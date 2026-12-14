@@ -1,0 +1,68 @@
+import { z } from 'zod'
+import { deriveStats, expToNextLevel, isValidName, levelCap } from './character'
+
+/** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒。 */
+export const saveVersion = 1
+
+const attributeValue = z.int().min(1)
+
+const characterSchema = z
+  .object({
+    name: z.string().refine(isValidName),
+    level: z.int().min(1).max(levelCap),
+    exp: z.int().min(0),
+    unspentPoints: z.int().min(0),
+    hp: z.int().min(1),
+    mp: z.int().min(0),
+    attributes: z.object({ str: attributeValue, dex: attributeValue, con: attributeValue, int: attributeValue }),
+  })
+  .check(ctx => {
+    const { level, exp, hp, mp, attributes } = ctx.value
+    const derived = deriveStats(attributes, level)
+    if (hp > derived.hpMax) ctx.issues.push({ code: 'custom', message: 'hp 超過上限', input: hp, path: ['hp'] })
+    if (mp > derived.mpMax) ctx.issues.push({ code: 'custom', message: 'mp 超過上限', input: mp, path: ['mp'] })
+    // 已在等級上限時經驗恆為 0。
+    if (exp >= (expToNextLevel(level) ?? 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['exp'] })
+  })
+
+const saveSchema = z.object({
+  version: z.literal(saveVersion),
+  /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
+  savedAt: z.iso.datetime(),
+  character: characterSchema,
+  /** 玩家所在格；怪物不存，載入時依地圖資料重新生成。 */
+  player: z.object({ x: z.int().min(0), y: z.int().min(0) }),
+})
+
+export type SaveData = z.infer<typeof saveSchema>
+
+export type SaveRejection = 'not-json' | 'unsupported-version' | 'invalid-structure'
+
+export type SaveParseResult =
+  | { readonly ok: true; readonly save: SaveData }
+  /** detail：結構不符時第一個出問題的欄位路徑，例如 character.hp。 */
+  | { readonly ok: false; readonly reason: SaveRejection; readonly detail?: string }
+
+const versionProbe = z.object({ version: z.int() })
+
+/** 驗證任意值是否為目前版本的存檔；失敗時回報原因，不丟例外。 */
+export function parseSave(raw: unknown): SaveParseResult {
+  const probe = versionProbe.safeParse(raw)
+  if (probe.success && probe.data.version !== saveVersion) return { ok: false, reason: 'unsupported-version' }
+  const result = saveSchema.safeParse(raw)
+  if (result.success) return { ok: true, save: result.data }
+  return { ok: false, reason: 'invalid-structure', detail: result.error.issues[0]?.path.join('.') }
+}
+
+/** 從 JSON 文字讀入存檔（匯入檔案、localStorage 都走這裡）。 */
+export function parseSaveText(text: string): SaveParseResult {
+  try {
+    return parseSave(JSON.parse(text))
+  } catch {
+    return { ok: false, reason: 'not-json' }
+  }
+}
+
+export function serializeSave(save: SaveData): string {
+  return JSON.stringify(save, null, 2)
+}

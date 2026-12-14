@@ -1,5 +1,6 @@
 import { characterRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
+import type { SaveRejection } from '../../core/save'
 
 export const attributeLabels: Readonly<Record<AttributeKey, string>> = {
   str: '力量',
@@ -26,4 +27,15 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'attribute-over-cap': `單項屬性最高 ${characterRules.attributeCap}`,
   'insufficient-points': '可用點數不足',
   'monster-not-found': '找不到這隻怪物',
+}
+
+const saveRejectMessages: Readonly<Record<SaveRejection, string>> = {
+  'not-json': '這不是有效的 JSON 檔案',
+  'unsupported-version': '存檔版本不相容，無法匯入',
+  'invalid-structure': '存檔內容不正確',
+}
+
+/** 存檔被拒的原因；結構不符時附上出問題的欄位。 */
+export function describeSaveRejection(reason: SaveRejection, detail?: string): string {
+  return detail ? `${saveRejectMessages[reason]}（${detail}）` : saveRejectMessages[reason]
 }

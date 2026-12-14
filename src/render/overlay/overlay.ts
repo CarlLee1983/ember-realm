@@ -1,28 +1,34 @@
 import type { Game } from '../../core/game'
+import type { SaveStore } from '../../persistence/save-store'
 import { domTheme } from '../theme'
 import { createCharacterWindow } from './character-window'
-import { mountCreateScreen } from './create-screen'
+import { mountCreateScreen, type UnreadableSave } from './create-screen'
+import { createOptionsWindow } from './options-window'
 import './overlay.css'
 import { el } from './dom'
 
 const characterWindowCode = 'KeyC'
+const optionsWindowCode = 'KeyO'
 
 /**
- * DOM 覆蓋層：建角畫面與角色資訊視窗。用 DOM 而不用 Phaser 文字，是因為名稱輸入需要
+ * DOM 覆蓋層：建角畫面、角色資訊視窗與選項視窗。用 DOM 而不用 Phaser 文字，是因為名稱輸入需要
  * 中文輸入法（IME）組字，原生 input 才可靠；覆蓋層只攔自己範圍內的點擊，其餘穿透到畫布。
  */
-export function mountOverlay(game: Game): void {
+export function mountOverlay(game: Game, store: SaveStore, unreadable?: UnreadableSave): void {
   const root = el('div', { id: 'overlay' })
   for (const [name, value] of Object.entries(domTheme)) root.style.setProperty(name, value)
   document.body.append(root)
 
-  const characterWindow = createCharacterWindow(root, game)
+  const toggles: Readonly<Record<string, () => void>> = {
+    [characterWindowCode]: createCharacterWindow(root, game).toggle,
+    [optionsWindowCode]: createOptionsWindow(root, game, store).toggle,
+  }
   window.addEventListener('keydown', event => {
-    if (event.code !== characterWindowCode || event.repeat || event.isComposing) return
+    if (event.repeat || event.isComposing) return
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]')) return
-    characterWindow.toggle()
+    toggles[event.code]?.()
   })
 
-  if (!game.snapshot().character) mountCreateScreen(root, game)
+  if (!game.snapshot().character) mountCreateScreen(root, game, store, unreadable)
 }

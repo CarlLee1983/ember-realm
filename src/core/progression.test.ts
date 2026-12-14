@@ -52,6 +52,7 @@ describe('擊殺與經驗', () => {
       { type: 'killed', monsterId: 1 },
       { type: 'exp-gained', amount: toLevel2 + 5 },
       { type: 'level-up', newLevel: 2 },
+      { type: 'save-due' },
     ])
     expect(events.some(event => event.type === 'attack' && event.target.kind === 'player' && event.hit)).toBe(true)
     expect(game.snapshot().character).toMatchObject({

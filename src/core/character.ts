@@ -48,7 +48,7 @@ function normalizeName(name: string): string {
   return name.trim()
 }
 
-function isValidName(name: string): boolean {
+export function isValidName(name: string): boolean {
   const normalized = normalizeName(name)
   const length = [...normalized].length
   return length >= 1 && length <= characterRules.nameMaxLength && !invisibleCharacter.test(normalized)

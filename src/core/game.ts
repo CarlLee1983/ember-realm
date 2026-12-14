@@ -19,11 +19,12 @@ import {
 } from './character'
 import { rollAttack } from './combat'
 import { freezeDeep, type Actor, type GameEvent } from './events'
-import { tileOf, type GameMap, type Point, type Tile } from './map'
+import { terrainAt, tileOf, walkable, type GameMap, type Point, type Tile } from './map'
 import { attacked, calm, damaged, monsterSnapshot, provoke, spawnMonsters, type MonsterSnapshot, type MonsterState } from './monsters'
 import { canStrike, chase, planRoute, walk, type Mover } from './movement'
 import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
+import { saveVersion, type SaveData } from './save'
 
 /** 模擬的固定步長，外部給多少時間都切成這個大小推進。 */
 export const STEP_MS = 10
@@ -63,6 +64,8 @@ export interface Game {
   snapshot(): Snapshot
   /** 取走自上次呼叫後發生的事件（凍結陣列）並清空。 */
   drainEvents(): readonly GameEvent[]
+  /** 目前可存的狀態；savedAt 由呼叫端給（核心不讀時鐘）。建角前沒有東西可存，回傳 null。 */
+  save(savedAt: Date): SaveData | null
 }
 
 export interface GameOptions {
@@ -71,15 +74,23 @@ export interface GameOptions {
   readonly random: Random
   /** 生成點引用的怪物種類資料。 */
   readonly monsterKinds: MonsterKinds
+  /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
+  readonly save?: SaveData
 }
 
-export function createGame({ map, random, monsterKinds }: GameOptions): Game {
+/** 存檔裡的位置若在這張地圖上走不到（地圖改版、被竄改），回到出生點。 */
+function restoredPosition(map: GameMap, saved: Tile): Tile {
+  const terrain = terrainAt(map, saved)
+  return terrain && walkable[terrain] ? { x: saved.x, y: saved.y } : map.spawn
+}
+
+export function createGame({ map, random, monsterKinds, save }: GameOptions): Game {
   const pathfinder = new Pathfinder(map)
   const playerActor: Actor = { kind: 'player' }
   let timeMs = 0
   let pending = 0
-  let player: Mover = { position: map.spawn, route: [], chaseGoal: null }
-  let character: CharacterState | null = null
+  let player: Mover = { position: save ? restoredPosition(map, save.player) : map.spawn, route: [], chaseGoal: null }
+  let character: CharacterState | null = save ? { ...save.character, attributes: { ...save.character.attributes } } : null
   let target: number | null = null
   let nextAttackAt = 0
   let nextRegenAt = 0
@@ -108,6 +119,7 @@ export function createGame({ map, random, monsterKinds }: GameOptions): Game {
     if (gain.credited > 0) emit({ type: 'exp-gained', amount: gain.credited })
     for (const newLevel of gain.levelsReached) emit({ type: 'level-up', newLevel })
     if (gain.levelsReached.includes(levelCap)) emit({ type: 'level-cap-reached' })
+    if (gain.levelsReached.length > 0) emit({ type: 'save-due' })
     return gain.state
   }
 
@@ -239,6 +251,11 @@ export function createGame({ map, random, monsterKinds }: GameOptions): Game {
       const drained = Object.freeze(events)
       events = []
       return drained
+    },
+    save(savedAt) {
+      if (!character) return null
+      const { x, y } = tileOf(player.position)
+      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { x, y } }
     },
   }
 }

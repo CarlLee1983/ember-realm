@@ -5,6 +5,8 @@ import { mulberry32 } from './core/random'
 import { monsterKinds } from './data/monsters'
 import { recordAttackDistances } from './dev-hooks'
 import { townMap } from './data/town-map'
+import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
+import { createSaveStore } from './persistence/save-store'
 import { mountOverlay } from './render/overlay/overlay'
 import { launch } from './render/phaser'
 
@@ -22,11 +24,21 @@ declare global {
   }
 }
 
-const core = createGame({ map: townMap, random: mulberry32(Date.now()), monsterKinds })
+const store = createSaveStore(localStorage)
+const stored = store.load()
+if (stored.status === 'rejected') store.backUpRaw()
+const core = createGame({
+  map: townMap,
+  random: mulberry32(Date.now()),
+  monsterKinds,
+  save: stored.status === 'found' ? stored.save : undefined,
+})
+const autosave = createAutosave(core, store)
+setInterval(autosave.persist, autosaveIntervalMs)
 const attackDistances: number[] = []
-const game = import.meta.env.DEV ? recordAttackDistances(core, attackDistances) : core
+const game = import.meta.env.DEV ? recordAttackDistances(autosave.game, attackDistances) : autosave.game
 const scene = launch(game)
-mountOverlay(game)
+mountOverlay(game, store, stored.status === 'rejected' ? stored : undefined)
 
 if (import.meta.env.DEV) {
   window.__ember = {

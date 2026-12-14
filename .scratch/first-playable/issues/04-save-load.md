@@ -4,14 +4,14 @@
 
 **Blocked by:** 03（打第一隻怪：戰鬥、經驗、升級）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 存檔是帶版本號的資料結構，讀入時以 schema 驗證（選用專案內慣用的驗證函式庫，先查證）
-- [ ] 核心可由存檔資料建立遊戲；「存出再讀入」得到相同的可觀察狀態（Vitest 驗證）
-- [ ] 核心在升級等時機發出存檔時機事件；外層另外每 30 秒存一次
-- [ ] 損壞或版本不符的存檔被拒且不覆蓋 localStorage 中的現有存檔（Vitest 驗證）
-- [ ] 匯出與匯入 JSON 檔
-- [ ] AGENTS.md 註明：之後的 ticket 新增狀態時必須擴充存檔結構並補往返測試
-- [ ] Playwright：打一隻怪後重新載入頁面，等級與經驗保留
+- [x] 存檔是帶版本號的資料結構，讀入時以 schema 驗證（選用專案內慣用的驗證函式庫，先查證）
+- [x] 核心可由存檔資料建立遊戲；「存出再讀入」得到相同的可觀察狀態（Vitest 驗證）
+- [x] 核心在升級等時機發出存檔時機事件；外層另外每 30 秒存一次
+- [x] 損壞或版本不符的存檔被拒且不覆蓋 localStorage 中的現有存檔（Vitest 驗證）
+- [x] 匯出與匯入 JSON 檔
+- [x] AGENTS.md 註明：之後的 ticket 新增狀態時必須擴充存檔結構並補往返測試
+- [x] Playwright：打一隻怪後重新載入頁面，等級與經驗保留
 
 參考：`.scratch/first-playable/spec.md`、`GLOSSARY.md`、`docs/adr/`。

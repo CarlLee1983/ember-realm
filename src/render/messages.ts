@@ -23,6 +23,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return `已達等級上限 ${levelCap} 級，不再累積經驗`
     case 'player-died':
       return '你倒下了，在城鎮重生'
+    case 'save-due':
+      return null
   }
 }
 
