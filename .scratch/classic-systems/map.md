@@ -17,6 +17,8 @@ Label: wayfinder:map
 
 ## Decisions so far
 
+- [新職業與召喚物的 CC0 美術來源](issues/16-class-art-sources.md)：DCSS 足以涵蓋四職業、召喚物與新武器；只缺狀態效果圖示（暫代或自繪），不引進第二來源。
+
 ## Not yet specified
 
 - 各練功區的怪物、地圖與內容規劃（隨 99 級名目上限分段補）。
