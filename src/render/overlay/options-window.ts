@@ -26,7 +26,7 @@ function download(filename: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
-/** 選項視窗：顯示最後存檔時間、調整倍率、切換休閒模式，匯出目前進度成 JSON 檔、匯入 JSON 檔還原。 */
+/** 選項視窗：顯示最後存檔時間、調整倍率、切換休閒模式與靜音，匯出目前進度成 JSON 檔、匯入 JSON 檔還原。 */
 export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveStore, now: () => Date = () => new Date()): OptionsWindow {
   let panel: HTMLElement | null = null
   let timer = 0
@@ -62,6 +62,13 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
       casual.checked = game.snapshot().casualMode
     })
 
+    const muted = el('input', { type: 'checkbox', 'aria-label': '靜音' })
+    muted.checked = game.snapshot().muted
+    muted.addEventListener('change', () => {
+      game.dispatch({ type: 'set-muted', muted: muted.checked })
+      muted.checked = game.snapshot().muted
+    })
+
     refresh()
     timer = window.setInterval(refresh, refreshMs)
     panel = el(
@@ -71,6 +78,7 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
       el('dl', { class: 'info' }, el('dt', {}, '最後存檔'), lastSaved),
       createRatesField(game, message),
       el('label', { class: 'toggle-field' }, casual, '休閒模式：死亡只扣經驗，不降級、不掉裝備'),
+      el('label', { class: 'toggle-field' }, muted, '靜音：關閉音效與背景音樂（快捷鍵 M）'),
       message,
       el('div', { class: 'actions' }, exportSave),
       createImportField(store, message),

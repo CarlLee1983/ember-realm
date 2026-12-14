@@ -7,6 +7,7 @@ import { monsterKinds } from './data/monsters'
 import { skills } from './data/skills'
 import { starterKit } from './data/starter-kit'
 import { recordAttackDistances } from './dev-hooks'
+import type { AudioReport } from './render/audio/sound-player'
 import { tapEvents } from './render/event-tap'
 import { world } from './data/world'
 import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
@@ -28,6 +29,8 @@ declare global {
       messages(): readonly string[]
       /** 每個 attack 事件發生時，玩家與該怪物的距離（格）。 */
       attackDistances(): readonly number[]
+      /** 各音效實際播過幾次（靜音時不算）與背景音樂是否正在播。 */
+      audio(): AudioReport
     }
   }
 }
@@ -59,5 +62,6 @@ if (import.meta.env.DEV) {
     drawnMapId: () => scene.drawnMapId(),
     messages: () => scene.messages(),
     attackDistances: () => attackDistances,
+    audio: () => scene.audioReport(),
   }
 }

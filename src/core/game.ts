@@ -104,6 +104,8 @@ export type Command =
   | { readonly type: 'set-casual-mode'; readonly enabled: boolean }
   /** 調整倍率（見 GLOSSARY）：只改給了的項目，立即生效；範圍見 rateRules，超出就整筆拒絕。存檔層級的設定。 */
   | ({ readonly type: 'set-rates' } & Partial<Rates>)
+  /** 靜音（音效與背景音樂）；存檔層級的設定。建角畫面就有音樂，所以建角前也能下。 */
+  | { readonly type: 'set-muted'; readonly muted: boolean }
 
 export type RejectReason =
   | 'no-character'
@@ -151,6 +153,7 @@ export interface Snapshot {
   /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
   readonly hotbar: readonly HotbarSlotSnapshot[]
   readonly casualMode: boolean
+  readonly muted: boolean
   readonly rates: Rates
 }
 
@@ -219,6 +222,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
   let cooldowns: Readonly<Record<string, number>> = {}
   let buffs: readonly ActiveBuff[] = []
   let casualMode = save?.casualMode ?? false
+  let muted = save?.muted ?? false
   let rates: Rates = save?.rates ?? defaultRates
   let ground: readonly GroundItem[] = save ? restoreGroundItems(save.groundItems, items, world, timeMs) : []
   let nextGroundId = ground.length + 1
@@ -630,6 +634,12 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
           emit({ type: 'save-due' })
         }
         return { ok: true }
+      case 'set-muted':
+        if (command.muted !== muted) {
+          muted = command.muted
+          emit({ type: 'save-due' })
+        }
+        return { ok: true }
       case 'set-rates': {
         if (!character) return { ok: false, reason: 'no-character' }
         const change = changeRates(rates, command)
@@ -688,6 +698,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
         buffs: buffSnapshots(buffs, timeMs),
         hotbar: hotbarSnapshot(hotbar, skills, cooldowns, timeMs, inventory.pack, items),
         casualMode,
+        muted,
         rates: Object.freeze({ ...rates }),
       })
     },
@@ -699,7 +710,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
     save(savedAt) {
       if (!character) return null
       const { x, y } = tileOf(player.position)
-      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { mapId, x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }), casualMode, rates: { ...rates }, groundItems: savedGroundItems(ground, timeMs) }
+      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { mapId, x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }), casualMode, muted, rates: { ...rates }, groundItems: savedGroundItems(ground, timeMs) }
     },
   }
 }

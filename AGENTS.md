@@ -29,7 +29,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id 載入時丟掉。
 - **之後的 ticket 新增任何需要保留的狀態（背包、金幣、倍率、快捷欄、死亡與回城相關設定等）時，必須擴充存檔結構（必要時遞增版本）並補「存出再讀入」的往返測試**；不存的狀態要在 ticket 裡寫明理由。
 - 啟動時讀不出來的存檔，原文先複製到 `ember-realm:save.corrupt` 再開新遊戲，建角畫面顯示說明；建角畫面也有「匯入存檔」（與選項視窗共用 `import-field.ts`），給換電腦的玩家。
-- 背包視窗按 `I`、角色資訊按 `C`、技能視窗按 `K`。選項視窗按 `O` 開關：顯示最後存檔時間，匯出／匯入 JSON；匯入成功後重新載入頁面。
+- 背包視窗按 `I`、角色資訊按 `C`、技能視窗按 `K`、靜音按 `M`。選項視窗按 `O` 開關：顯示最後存檔時間，匯出／匯入 JSON；匯入成功後重新載入頁面。
 
 ## 死亡懲罰與休閒模式
 
@@ -69,8 +69,16 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 內部解析度 960×540，整數倍放大（`pixelArt`）；地塊 64×32 菱形；物件依 `x + y` 排深度；底部面板高 96 px。
 
+## 音效與靜音
+
+- 播放只在畫面層（`src/render/audio/`）：`cues.ts` 把核心事件對到音效（玩家打中 `hit`、被打中 `hurt`、升級 `level-up`、撿金幣 `coin`、稀有度達 `lootRules.notableRarity` 的道具掉落 `rare-drop`、死亡 `death`；未命中不出聲），`sound-player.ts` 用 Phaser 的 sound manager 播放並管理背景音樂，核心不碰音訊。檔名與音量在 `src/data/audio.ts`，檔案放 `public/audio/`。
+- 所有音訊是 CC0，來源、作者、授權與取得日期記在 `docs/assets.md`；新增或替換素材要在那裡補一列，授權確認不了就不放進 repo。
+- 靜音是存檔層級的 `muted`（指令 `set-muted`，快照 `muted`，變更時發出 `save-due`；建角前也能下，因為建角畫面就有音樂）。選項視窗有勾選框，`M` 鍵切換；場景每幀把快照的 `muted` 套到 sound manager，靜音時音效不播、輸出歸零。
+- 瀏覽器自動播放限制：背景音樂在第一次點擊或按鍵之後才開始，環境還沒解鎖就等 Phaser 的 `unlocked` 事件。E2E 經 `window.__ember.audio()` 看各音效播過幾次與音樂是否在播，不斷言實際聲音。
+
 ## 文件位置
 
+- 素材清單（音訊來源與授權）：`docs/assets.md`
 - 用語表：`GLOSSARY.md`（命名先查這裡，避開 _Avoid_ 的詞）
 - ADR：`docs/adr/`
 - Issue tracker：本地 Markdown，規則見 `docs/agents/issue-tracker.md`

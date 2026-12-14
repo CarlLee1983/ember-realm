@@ -3,6 +3,8 @@ import type { GameEvent } from '../core/events'
 import type { Game, Snapshot } from '../core/game'
 import type { GameMap, Point, Tile } from '../core/map'
 import { isNotable } from '../core/items'
+import { bindMuteKey } from './audio/mute-key'
+import { SoundPlayer, type AudioReport } from './audio/sound-player'
 import { floatText } from './floating-text'
 import { GroundItemViews } from './ground-item-views'
 import { bindHotbarKeys } from './hotbar-keys'
@@ -28,6 +30,7 @@ export class WorldScene extends Phaser.Scene {
   private groundItems!: GroundItemViews
   private hud!: Hud
   private hotbar!: HotbarView
+  private audio!: SoundPlayer
   /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
   private layer!: MapLayer
   private mapId = ''
@@ -37,6 +40,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create() {
+    this.audio = new SoundPlayer(this)
+    bindMuteKey(this.sim)
     this.drawPlayer()
     this.monsters = new MonsterViews(this)
     this.groundItems = new GroundItemViews(this)
@@ -67,6 +72,7 @@ export class WorldScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     this.sim.advance(Math.min(delta, maxFrameMs))
     const snapshot = this.sim.snapshot()
+    this.audio.setMuted(snapshot.muted)
     for (const event of this.sim.drainEvents()) this.show(event, snapshot)
     if (snapshot.mapId !== this.mapId) this.showMap(snapshot.mapId)
     const { player } = snapshot
@@ -89,8 +95,14 @@ export class WorldScene extends Phaser.Scene {
     return this.hud.messages
   }
 
-  /** 把一個核心事件變成訊息欄文字與浮動文字。 */
+  /** 音效與背景音樂的播放狀況，給 E2E 觀察。 */
+  audioReport(): AudioReport {
+    return this.audio.report()
+  }
+
+  /** 把一個核心事件變成訊息欄文字、浮動文字與音效。 */
   private show(event: GameEvent, snapshot: Snapshot) {
+    this.audio.play(event)
     const message = describeEvent(event, id => this.monsters.nameOf(id))
     if (message) this.hud.addMessage(message)
     for (const line of describeDeathLoss(event)) this.hud.addMessage(line)

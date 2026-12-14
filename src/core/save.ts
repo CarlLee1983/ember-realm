@@ -68,6 +68,8 @@ const saveSchema = z.object({
   hotbar: z.array(hotbarEntrySchema.nullable()).length(hotbarSize),
   /** 休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。 */
   casualMode: z.boolean(),
+  /** 靜音（音效與背景音樂）；只有畫面層用它，核心規則不讀。 */
+  muted: z.boolean(),
   /** 倍率（見 GLOSSARY）：經驗、金幣、掉寶三項，範圍由 rateRules 決定。 */
   rates: z.object({ exp: rateValue, gold: rateValue, drop: rateValue }),
 })
