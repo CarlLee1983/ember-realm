@@ -28,6 +28,7 @@ Label: wayfinder:map
 - [職業原創名稱與世界觀](issues/07-class-names-and-lore.md)：承接灰燼主題的六個原創職業：守爐衛（原劍士）、獵燼者、焰語者、煙行者、刃舞者、執燈者；名稱只放在資料表，邏輯以英文 id 為鍵。
 - [職業資料結構與建角流程](issues/08-class-data-model-and-creation.md)：職業資料表 src/data/classes.ts 決定基礎屬性、建角點數與上限、HP／MP 成長、可用武器、技能清單、起始配備；建角分名稱、職業、配點三步，建角後不能換職業。
 - [戰鬥共用系統](issues/14-combat-shared-systems.md)：射程以格數計，視線另設擋視線地形；範圍分單體、直線、指定圓、自身圓；狀態效果是資料，限制怪物 AI 的行動，不存檔；隱身縮短怪物偵測距離；耗 HP 技能不會致死；怪物施法併入本題。
+- [同伴實體核心](issues/15-companion-entity-core.md)：同伴是和怪物分開的實體，有 HP、四種指令、時限與名額；怪物可改打同伴，擊殺經驗歸主人；召喚物不存檔、傭兵存檔。
 
 ## Not yet specified
 
