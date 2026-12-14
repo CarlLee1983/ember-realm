@@ -14,6 +14,7 @@ const nearDungeonSave = {
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,
+  rates: { exp: 1, gold: 1, drop: 1 },
 }
 
 test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面重畫、怪物換成野外的、訊息欄提示；再走回北端的切換點回到城鎮', async ({ page }) => {

@@ -68,7 +68,7 @@ export type GameEvent =
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
   /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
-  /** 該存檔了（升級、交易、回城、死亡、切換休閒模式）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、死亡、切換休閒模式、調整倍率）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

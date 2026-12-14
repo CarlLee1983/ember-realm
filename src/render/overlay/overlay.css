@@ -176,6 +176,20 @@
   border: 1px solid var(--ember-block-border);
 }
 
+#overlay .rates-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+#overlay .rates-field label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 #overlay .file-field,
 #overlay .toggle-field {
   display: flex;

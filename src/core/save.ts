@@ -1,11 +1,13 @@
 import { z } from 'zod'
 import { deriveStats, expToNextLevel, isValidName, levelCap } from './character'
 import { hotbarSize } from '../data/hotbar'
+import { isValidRate } from './rates'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒。 */
 export const saveVersion = 1
 
 const attributeValue = z.int().min(1)
+const rateValue = z.number().refine(isValidRate)
 
 const characterSchema = z
   .object({
@@ -66,6 +68,8 @@ const saveSchema = z.object({
   hotbar: z.array(hotbarEntrySchema.nullable()).length(hotbarSize),
   /** 休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。 */
   casualMode: z.boolean(),
+  /** 倍率（見 GLOSSARY）：經驗、金幣、掉寶三項，範圍由 rateRules 決定。 */
+  rates: z.object({ exp: rateValue, gold: rateValue, drop: rateValue }),
 })
 
 export type SaveData = z.infer<typeof saveSchema>

@@ -38,6 +38,12 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 休閒模式是存檔層級的旗標 `casualMode`（指令 `set-casual-mode`，快照 `casualMode`，選項視窗有勾選框）：經驗只扣到該級起點，不降級、不掉裝備。
 - `player-died` 事件帶 `expLost`、`levelBefore`、`levelAfter`、`droppedItem`（道具 id，沒掉為 null，另附 `droppedName`／`droppedRarity` 給訊息欄上色）、`mapId`、`tile`（死亡地點）；死亡後在城鎮出生點重生並發出 `save-due`，訊息欄列出損失（`describeDeathLoss`）。
 
+## 倍率
+
+- 倍率（見 GLOSSARY）是存檔層級的 `rates: { exp, gold, drop }`（指令 `set-rates`，只改給了的項目、立即生效並發出 `save-due`，快照 `rates`）。預設值與範圍（1 到 20，含頭尾）在 `src/data/rates.ts`，規則在 `src/core/rates.ts`；範圍外或非有限數字整筆拒絕（`invalid-rate`），建角前不能調。存檔缺倍率或超出範圍會被 `parseSave` 拒絕。
+- 擊殺經驗 = `round(基礎經驗 × exp)`；金幣掉落數量 = `round(抽到的數量 × gold)`；掉寶機率（條目與金幣）= `min(1, 基礎機率 × drop)`，亂數取用順序不變。
+- 新遊戲預設是 10／5／3，所以測試要斷言基礎數值時：`createGameWithCharacter` 預設把倍率設成全 1（可用 `rates` 選項覆寫）；直接 `createGame` 的資料測試（`town.test.ts`）自己送 `set-rates`；Playwright 先呼叫 `e2e/support.ts` 的 `useBaseRates`（經選項視窗的「全部設為 1」）。選項視窗的倍率下拉在 `src/render/overlay/rates-field.ts`。
+
 ## 城鎮與 NPC
 
 - 安全區（`safeZone`，矩形清單）與 NPC（商人、倉庫管理員、守衛）都定義在地圖資料（`src/data/town-map.ts`，`parseMap` 的第四個參數）；商人的價目（購買價）寫在他的 NPC 資料裡，賣出價依道具基準價 × `shopRules.sellPriceRatio`。怪物不會進入安全區，玩家在安全區時追擊中的怪物放棄並走回生成點（見「世界、怪物與場景」），安全區內自然回復為 `regenRules.safeZoneMultiplier` 倍。NPC 佔著自己的格子。

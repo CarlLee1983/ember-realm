@@ -3,6 +3,7 @@ import { serializeSave } from '../../core/save'
 import type { SaveStore } from '../../persistence/save-store'
 import { button, el } from './dom'
 import { createImportField } from './import-field'
+import { createRatesField } from './rates-field'
 
 export interface OptionsWindow {
   toggle(): void
@@ -25,7 +26,7 @@ function download(filename: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
-/** 選項視窗：顯示最後存檔時間、切換休閒模式，匯出目前進度成 JSON 檔、匯入 JSON 檔還原。 */
+/** 選項視窗：顯示最後存檔時間、調整倍率、切換休閒模式，匯出目前進度成 JSON 檔、匯入 JSON 檔還原。 */
 export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveStore, now: () => Date = () => new Date()): OptionsWindow {
   let panel: HTMLElement | null = null
   let timer = 0
@@ -68,6 +69,7 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
       { class: 'window options-window', role: 'dialog', 'aria-label': '選項' },
       el('header', {}, el('h2', {}, '選項'), button('×', '關閉', close)),
       el('dl', { class: 'info' }, el('dt', {}, '最後存檔'), lastSaved),
+      createRatesField(game, message),
       el('label', { class: 'toggle-field' }, casual, '休閒模式：死亡只扣經驗，不降級、不掉裝備'),
       message,
       el('div', { class: 'actions' }, exportSave),

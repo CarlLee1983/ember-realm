@@ -7,6 +7,7 @@ import type { GameEvent } from './events'
 import { createGame, STEP_MS, type Game } from './game'
 import type { GameMap } from './map'
 import { mulberry32, type Random } from './random'
+import type { Rates } from './rates'
 import type { SaveData } from './save'
 import type { World } from './world'
 
@@ -55,6 +56,8 @@ export interface TestGameOptions {
   readonly storage?: SaveData['storage']
   /** 快捷欄配置（createGameWithInventory 用）；預設是全空。 */
   readonly hotbar?: SaveData['hotbar']
+  /** 倍率（createGameWithCharacter 起用）；預設全 1，讓測試用基礎數值斷言。 */
+  readonly rates?: Partial<Rates>
 }
 
 /** 測試用的遊戲：預設固定種子、沒有怪物種類資料。 */
@@ -62,10 +65,15 @@ export function createTestGame(place: GameMap | World, { random = mulberry32(1),
   return createGame({ world: worldOf(place), random, monsterKinds, items, skills, starterKit })
 }
 
-/** 已建好角色的遊戲；測試移動等與建角無關的行為時使用。 */
+/** 倍率全 1：不加成。 */
+const baseRates: Rates = { exp: 1, gold: 1, drop: 1 }
+
+/** 已建好角色的遊戲（倍率預設全 1）；測試移動等與建角無關的行為時使用。 */
 export function createGameWithCharacter(place: GameMap | World, options: TestGameOptions = {}): Game {
   const game = createTestGame(place, options)
   game.dispatch({ type: 'create-character', name: '艾倫', points: options.points ?? swordsmanPoints })
+  game.dispatch({ type: 'set-rates', ...baseRates, ...options.rates })
+  game.drainEvents()
   return game
 }
 

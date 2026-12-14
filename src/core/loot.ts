@@ -3,6 +3,7 @@ import { lootRules } from '../data/loot'
 import { itemInfo, type Items, type Rarity } from './items'
 import { isWalkable, type Tile } from './map'
 import type { Random } from './random'
+import type { Rates } from './rates'
 import type { SaveData } from './save'
 import type { World } from './world'
 
@@ -21,11 +22,8 @@ export interface GroundItem {
   readonly loot: Loot
 }
 
-/** 倍率（ticket 11 接上選項）：drop 乘在每個掉落機率上並封頂於 1，gold 乘在金幣數量上。 */
-export interface LootRates {
-  readonly drop: number
-  readonly gold: number
-}
+/** 倍率的掉寶部分：drop 乘在每個掉落機率上並封頂於 1，gold 乘在金幣數量上。 */
+export type LootRates = Pick<Rates, 'drop' | 'gold'>
 
 const baseRates: LootRates = { drop: 1, gold: 1 }
 

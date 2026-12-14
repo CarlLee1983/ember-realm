@@ -28,9 +28,10 @@ function reachable(map: GameMap, from: Tile, to: Tile): boolean {
   return false
 }
 
-/** 建好角色，從城鎮出生點走到南邊城門，進入野外（落在 (11, 1)）。 */
+/** 建好角色（倍率調成 1：這裡驗證的是資料本身的基礎數值），從城鎮出生點走到南邊城門，進入野外（落在 (11, 1)）。 */
 function enterField(game: Game) {
   game.dispatch({ type: 'create-character', name: '艾倫', points })
+  game.dispatch({ type: 'set-rates', exp: 1, gold: 1, drop: 1 })
   game.dispatch({ type: 'move', to: { x: 11, y: 19 } })
   collectUntil(game, events => events.some(event => event.type === 'map-changed'))
 }

@@ -1,5 +1,6 @@
 import { characterRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
+import { rateRules } from '../../data/rates'
 import type { SaveRejection } from '../../core/save'
 
 export const attributeLabels: Readonly<Record<AttributeKey, string>> = {
@@ -45,6 +46,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'not-usable': '這件道具不能使用',
   'on-cooldown': '技能冷卻中',
   'not-enough-mp': 'MP 不足',
+  'invalid-rate': `倍率需介於 ${rateRules.min} 到 ${rateRules.max}`,
   'no-target-in-range': '射程內沒有目標：先點選要攻擊的怪物並靠近它',
 }
 

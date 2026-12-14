@@ -47,6 +47,7 @@ describe('存出', () => {
       storage: [],
       hotbar: [null, null, null, null, null, null, null, null],
       casualMode: false,
+      rates: { exp: 1, gold: 1, drop: 1 },
     })
   })
 

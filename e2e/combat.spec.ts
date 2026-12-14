@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { clickTile, defeatNearestMonster, enterField, snapshotOf, walkTo } from './support'
+import { clickTile, defeatNearestMonster, enterField, snapshotOf, useBaseRates, walkTo } from './support'
 
 /** 野外入口附近（落腳點 (11, 1)）都是被動的灰燼甲蟲；站在這裡最近的怪還在畫面內。 */
 const fieldEntrance = { x: 11, y: 1 }
 
 test.beforeEach(async ({ page }) => {
   await enterField(page)
+  await useBaseRates(page)
 })
 
 test('走到怪旁點擊，角色追上去普攻，打倒後經驗增加，訊息欄顯示戰鬥訊息', async ({ page }) => {

@@ -22,6 +22,7 @@ const save = {
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,
+  rates: { exp: 1, gold: 1, drop: 1 },
 }
 
 test.beforeEach(async ({ page }) => {

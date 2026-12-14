@@ -45,6 +45,15 @@ export async function walkThroughPortal(page: Page, portal: { x: number; y: numb
   await expect.poll(() => page.evaluate(() => window.__ember!.drawnMapId())).toBe(mapId)
 }
 
+/** 在選項視窗按「全部設為 1」再關上視窗：新遊戲的倍率預設是 10／5／3，要斷言基礎數值的測試先呼叫它。 */
+export async function useBaseRates(page: Page) {
+  await page.keyboard.press('KeyO')
+  const options = page.getByRole('dialog', { name: '選項' })
+  await options.getByRole('button', { name: '全部倍率設為 1' }).click()
+  await page.keyboard.press('KeyO')
+  await expect(options).toBeHidden()
+}
+
 /** 建角後從城鎮出生點走出南邊城門，進入野外。 */
 export async function enterField(page: Page) {
   await enterTown(page)

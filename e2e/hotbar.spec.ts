@@ -22,6 +22,7 @@ const outsideSave = {
   hotbar: emptyHotbar.map((_, slot) => (slot === 3 ? { kind: 'item', itemId: 'hp-potion' } : slot === 5 ? { kind: 'item', itemId: 'return-scroll' } : null)),
   groundItems: [],
   casualMode: false,
+  rates: { exp: 1, gold: 1, drop: 1 },
 }
 
 async function startOutside(page: Parameters<typeof openGame>[0]) {

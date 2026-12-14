@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, walkThroughPortal } from './support'
+import { createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, useBaseRates, walkThroughPortal } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
 const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
@@ -15,6 +15,7 @@ const importedSave = {
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,
+  rates: { exp: 1, gold: 1, drop: 1 },
 }
 
 const storedText = (page: Page) => page.evaluate(key => localStorage.getItem(key), storageKey)
@@ -57,6 +58,7 @@ async function openOptions(page: Page) {
 test.describe('自動存檔與重新載入', () => {
   test.beforeEach(async ({ page }) => {
     await enterField(page)
+    await useBaseRates(page)
   })
 
   test('升級時存檔：重新載入後等級、經驗、位置保留，不再出現建角畫面，最後存檔時間顯示在選項視窗', async ({ page }) => {

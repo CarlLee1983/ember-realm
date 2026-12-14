@@ -61,6 +61,7 @@ import { canStrike, chase, planRoute, walk, withinReach, type Mover } from './mo
 import { checkNpcStock, npcSnapshot, type NpcSnapshot } from './npcs'
 import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
+import { changeRates, defaultRates, scaledExp, type Rates, type RatesRejection } from './rates'
 import { saveVersion, type SaveData } from './save'
 import { buffedBonuses, buffSnapshots, checkSkillUse, skillSnapshots, type ActiveBuff, type BuffSnapshot, type SkillRejection, type Skills, type SkillSnapshot } from './skills'
 import { checkStarterKit, giveStarterKit } from './starter-kit'
@@ -101,6 +102,8 @@ export type Command =
   | { readonly type: 'return-to-town' }
   /** 開關休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。存檔層級的設定。 */
   | { readonly type: 'set-casual-mode'; readonly enabled: boolean }
+  /** 調整倍率（見 GLOSSARY）：只改給了的項目，立即生效；範圍見 rateRules，超出就整筆拒絕。存檔層級的設定。 */
+  | ({ readonly type: 'set-rates' } & Partial<Rates>)
 
 export type RejectReason =
   | 'no-character'
@@ -115,6 +118,7 @@ export type RejectReason =
   | CreationRejection
   | AllocationRejection
   | InventoryRejection
+  | RatesRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 
@@ -147,6 +151,7 @@ export interface Snapshot {
   /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
   readonly hotbar: readonly HotbarSlotSnapshot[]
   readonly casualMode: boolean
+  readonly rates: Rates
 }
 
 export interface Game {
@@ -214,6 +219,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
   let cooldowns: Readonly<Record<string, number>> = {}
   let buffs: readonly ActiveBuff[] = []
   let casualMode = save?.casualMode ?? false
+  let rates: Rates = save?.rates ?? defaultRates
   let ground: readonly GroundItem[] = save ? restoreGroundItems(save.groundItems, items, world, timeMs) : []
   let nextGroundId = ground.length + 1
   let nextAttackAt = 0
@@ -268,7 +274,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
   function dropLoot(monster: MonsterState) {
     if (!monster.kindData.loot) return
     const at = tileOf(monster.position)
-    for (const loot of rollLoot(monster.kindData.loot, items, random)) {
+    for (const loot of rollLoot(monster.kindData.loot, items, random, rates)) {
       const item = placeLoot(loot, at)
       emit({ type: 'loot-dropped', groundItemId: item.id, loot, x: at.x, y: at.y })
     }
@@ -307,7 +313,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
     respawns = [...respawns, { id: monster.id, at: timeMs + monster.kindData.respawnMs }]
     target = null
     emit({ type: 'killed', monsterId: monster.id })
-    const gained = gainExperience(state, monster.kindData.exp)
+    const gained = gainExperience(state, scaledExp(monster.kindData.exp, rates))
     dropLoot(monster)
     return gained
   }
@@ -624,6 +630,14 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
           emit({ type: 'save-due' })
         }
         return { ok: true }
+      case 'set-rates': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        const change = changeRates(rates, command)
+        if (!change.ok) return change
+        rates = change.rates
+        if (change.changed) emit({ type: 'save-due' })
+        return { ok: true }
+      }
       case 'create-character': {
         if (character) return { ok: false, reason: 'character-exists' }
         const reason = checkCreation(command.name, command.points)
@@ -674,6 +688,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
         buffs: buffSnapshots(buffs, timeMs),
         hotbar: hotbarSnapshot(hotbar, skills, cooldowns, timeMs, inventory.pack, items),
         casualMode,
+        rates: Object.freeze({ ...rates }),
       })
     },
     drainEvents() {
@@ -684,7 +699,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
     save(savedAt) {
       if (!character) return null
       const { x, y } = tileOf(player.position)
-      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { mapId, x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }), casualMode, groundItems: savedGroundItems(ground, timeMs) }
+      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { mapId, x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }), casualMode, rates: { ...rates }, groundItems: savedGroundItems(ground, timeMs) }
     },
   }
 }
