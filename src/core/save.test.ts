@@ -40,11 +40,13 @@ describe('存出', () => {
     expect(game.save(savedAt)).toEqual({
       version: 1,
       savedAt: '2026-12-14T03:04:05.000Z',
-      character: { name: '艾倫', level: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+      character: { name: '艾倫', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
       player: { mapId: 'main', x: 3, y: 0 },
       inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
+      groundItems: [],
       storage: [],
       hotbar: [null, null, null, null, null, null, null, null],
+      casualMode: false,
     })
   })
 
@@ -142,7 +144,7 @@ describe('背包、裝備與金幣的存檔', () => {
     expect(loaded.save(savedAt)).toEqual(game.save(savedAt))
   })
 
-  it('撿到的金幣與道具進存檔；地上的掉落物不存', () => {
+  it('撿到的金幣與道具進存檔；地上的掉落物另存在 groundItems', () => {
     const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
     const table = { entries: [{ itemId: 'sword', chance: 1 }, { itemId: 'blade', chance: 1 }], gold: { min: 6, max: 6, chance: 1 } }
     const game = createGameWithCharacter(map, { monsterKinds: { dummy: monsterKind({ maxHp: 1, loot: table }) }, random: scriptedRandom(0.5, 0.5, 0, 0, 0, 0) })
@@ -157,7 +159,44 @@ describe('背包、裝備與金幣的存檔', () => {
     expect(game.snapshot().groundItems).toHaveLength(1)
 
     expect(game.save(savedAt)?.inventory).toEqual({ gold: 6, pack: [], equipment: { weapon: 'blade', armor: null } })
-    expect(load(game.save(savedAt) as SaveData).snapshot().groundItems).toEqual([])
+    expect(game.save(savedAt)?.groundItems).toEqual([{ mapId: 'main', x: 0, y: 0, remainingMs: 60_000, loot: { kind: 'item', itemId: 'sword', quantity: 1 } }])
+  })
+
+  it('地上的道具存出再讀入：各自剩下的時間接在新遊戲的時鐘上，名稱與稀有度依資料表重建；已消失的不存', () => {
+    const map = parseMap([row], { x: 0, y: 0 })
+    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'blade', quantity: 1 }, { itemId: 'potion', quantity: 2 }], equipment: { weapon: null, armor: null } })
+    game.dispatch({ type: 'drop', itemId: 'blade' })
+    game.advance(20_000)
+    game.dispatch({ type: 'drop', itemId: 'potion', quantity: 2 })
+    game.advance(45_000)
+
+    const saved = game.save(savedAt)
+    expect(saved?.groundItems).toEqual([{ mapId: 'main', x: 0, y: 0, remainingMs: 15_000, loot: { kind: 'item', itemId: 'potion', quantity: 2 } }])
+    const parsed = parseSaveText(serializeSave(saved as SaveData))
+    if (!parsed.ok) throw new Error('存檔應該能讀回')
+    const loaded = load(parsed.save)
+
+    expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 0, y: 0, expiresAt: 15_000, loot: { kind: 'item', itemId: 'potion', name: '藥水', rarity: 'common', quantity: 2 } }])
+    loaded.advance(14_990)
+    expect(loaded.snapshot().groundItems).toHaveLength(1)
+    loaded.advance(10)
+    expect(loaded.snapshot().groundItems).toEqual([])
+  })
+
+  it('讀入時資料表沒有的道具、不存在的地圖、走不到的格子上的地上道具丟掉', () => {
+    const base = validSave()
+    const ground = (overrides: object) => ({ mapId: 'main', x: 1, y: 0, remainingMs: 5000, loot: { kind: 'gold' as const, amount: 7 }, ...overrides })
+    const save = {
+      ...base,
+      groundItems: [
+        ground({ loot: { kind: 'item', itemId: 'nonexistent', quantity: 1 } }),
+        ground({ mapId: 'elsewhere' }),
+        ground({ x: 30 }),
+        ground({}),
+      ],
+    }
+
+    expect(load(save).snapshot().groundItems).toEqual([{ id: 1, x: 1, y: 0, expiresAt: 5000, loot: { kind: 'gold', amount: 7 } }])
   })
 
   it('倉庫內容進存檔：存出再讀入相同，且不計入負重；資料表沒有的道具丟掉、同種疊在一起', () => {
@@ -270,7 +309,8 @@ describe('讀入驗證', () => {
     expect(rejects({ ...validSave(), character: { ...character, hp: 111 } })).toMatchObject({ ok: false, detail: 'character.hp' })
     expect(rejects({ ...validSave(), character: { ...character, mp: 35 } })).toMatchObject({ ok: false, detail: 'character.mp' })
     expect(rejects({ ...validSave(), character: { ...character, exp: toLevel2 } })).toMatchObject({ ok: false, detail: 'character.exp' })
-    expect(rejects({ ...validSave(), character: { ...character, level: 15, hp: 1, exp: 1 } })).toMatchObject({ ok: false, detail: 'character.exp' })
+    expect(rejects({ ...validSave(), character: { ...character, level: 15, highestLevel: 15, hp: 1, exp: 1 } })).toMatchObject({ ok: false, detail: 'character.exp' })
+    expect(rejects({ ...validSave(), character: { ...character, level: 2, highestLevel: 1 } })).toMatchObject({ ok: false, detail: 'character.highestLevel' })
   })
 })
 

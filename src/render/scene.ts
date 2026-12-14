@@ -10,7 +10,7 @@ import { HotbarView } from './hotbar-view'
 import { Hud } from './hud'
 import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
 import { MapLayer } from './map-layer'
-import { describeEvent } from './messages'
+import { describeDeathLoss, describeEvent } from './messages'
 import { MonsterViews } from './monster-views'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
@@ -93,6 +93,7 @@ export class WorldScene extends Phaser.Scene {
   private show(event: GameEvent, snapshot: Snapshot) {
     const message = describeEvent(event, id => this.monsters.nameOf(id))
     if (message) this.hud.addMessage(message)
+    for (const line of describeDeathLoss(event)) this.hud.addMessage(line)
     const depth = panelDepth - 1
     if (event.type === 'level-up') {
       floatText(this, this.above(snapshot.player), '升級！', textColors.levelUp, depth)

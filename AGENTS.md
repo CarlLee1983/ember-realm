@@ -26,10 +26,17 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 存檔
 
-- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物與地上的掉落物不存（載入時依地圖重新生成怪物；掉落物只停留一分鐘）；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id 載入時丟掉。
+- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id 載入時丟掉。
 - **之後的 ticket 新增任何需要保留的狀態（背包、金幣、倍率、快捷欄、死亡與回城相關設定等）時，必須擴充存檔結構（必要時遞增版本）並補「存出再讀入」的往返測試**；不存的狀態要在 ticket 裡寫明理由。
 - 啟動時讀不出來的存檔，原文先複製到 `ember-realm:save.corrupt` 再開新遊戲，建角畫面顯示說明；建角畫面也有「匯入存檔」（與選項視窗共用 `import-field.ts`），給換電腦的玩家。
 - 背包視窗按 `I`、角色資訊按 `C`、技能視窗按 `K`。選項視窗按 `O` 開關：顯示最後存檔時間，匯出／匯入 JSON；匯入成功後重新載入頁面。
+
+## 死亡懲罰與休閒模式
+
+- 規則數值在 `src/data/death.ts`（扣經驗比例、掉裝備機率與停留時間），計算在 `src/core/death.ts`：扣「目前等級升下一級所需經驗」的 `expLossFraction`（在等級上限沿用最後一段），不夠扣就降級，屬性與未分配點數不動、HP/MP 依新等級補滿；另以 `gearDropChance` 抽一件身上裝備掉在死亡格（`gearLifetimeMs` 後消失）。亂數順序固定：死亡前的攻擊兩個，死亡結算「掉不掉」「掉哪件」兩個（休閒模式不取）。
+- `highestLevel`（存在存檔的 `character`）記錄到過的最高等級：降級後升回去只在超過它時才給屬性點，`level-up` 事件的 `pointsGained` 反映這點。
+- 休閒模式是存檔層級的旗標 `casualMode`（指令 `set-casual-mode`，快照 `casualMode`，選項視窗有勾選框）：經驗只扣到該級起點，不降級、不掉裝備。
+- `player-died` 事件帶 `expLost`、`levelBefore`、`levelAfter`、`droppedItem`（道具 id，沒掉為 null，另附 `droppedName`／`droppedRarity` 給訊息欄上色）、`mapId`、`tile`（死亡地點）；死亡後在城鎮出生點重生並發出 `save-due`，訊息欄列出損失（`describeDeathLoss`）。
 
 ## 城鎮與 NPC
 

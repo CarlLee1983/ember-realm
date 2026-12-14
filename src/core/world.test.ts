@@ -151,7 +151,7 @@ describe('回城與死亡', () => {
 
     const events = collectUntil(game, found => found.some(event => event.type === 'player-died'))
 
-    expect(events.slice(-2)).toEqual([{ type: 'player-died' }, { type: 'map-changed', mapId: 'a', name: '甲' }])
+    expect(events.slice(-3)).toMatchObject([{ type: 'player-died', mapId: 'b' }, { type: 'map-changed', mapId: 'a', name: '甲' }, { type: 'save-due' }])
     expect(game.snapshot()).toMatchObject({ mapId: 'a', character: { hp: 110 }, player: { x: 0, y: 0 } })
     expect(game.snapshot().monsters.map(({ kind }) => kind)).toEqual(['dummy'])
   })

@@ -27,7 +27,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
   return { storage, items, writes }
 }
 
-function savedGame(overrides: { hp?: number; level?: number } = {}): SaveData {
+function savedGame(overrides: { hp?: number; level?: number; highestLevel?: number } = {}): SaveData {
   const save = createGameWithCharacter(bareMap).save(new Date('2026-12-14T01:00:00.000Z'))
   if (!save) throw new Error('已建角的遊戲應該能存檔')
   return { ...save, character: { ...save.character, ...overrides } }
@@ -96,7 +96,7 @@ describe('存檔儲存', () => {
   it('匯入有效的檔案：覆蓋現有存檔，之後讀得到新的', () => {
     const { storage } = memoryStorage({ [saveStorageKey]: serializeSave(savedGame()) })
     const store = createSaveStore(storage)
-    const imported = savedGame({ level: 3, hp: 100 })
+    const imported = savedGame({ level: 3, highestLevel: 3, hp: 100 })
 
     expect(store.importText(JSON.stringify(imported))).toEqual({ ok: true, save: imported })
 

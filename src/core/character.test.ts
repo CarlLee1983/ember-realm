@@ -18,6 +18,7 @@ describe('建角與屬性', () => {
     expect(game.snapshot().character).toEqual({
       name: '艾倫',
       level: 1,
+      highestLevel: 1,
       exp: 0,
       unspentPoints: 0,
       hp: 110,

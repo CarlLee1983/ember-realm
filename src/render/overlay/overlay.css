@@ -176,7 +176,8 @@
   border: 1px solid var(--ember-block-border);
 }
 
-#overlay .file-field {
+#overlay .file-field,
+#overlay .toggle-field {
   display: flex;
   gap: 8px;
   align-items: center;

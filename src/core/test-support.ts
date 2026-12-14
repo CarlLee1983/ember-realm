@@ -74,7 +74,8 @@ export function createGameWithInventory(place: GameMap | World, inventory: SaveD
   const save = createGameWithCharacter(place, options).save(new Date('2026-12-14T00:00:00.000Z'))
   if (!save) throw new Error('已建角的遊戲應該能存檔')
   const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, character, storage = [], hotbar = save.hotbar } = options
-  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, save: { ...save, character: { ...save.character, ...character }, inventory, storage, hotbar } })
+  const restored = { ...save.character, ...character }
+  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, save: { ...save, character: { ...restored, highestLevel: Math.max(restored.highestLevel, restored.level) }, inventory, storage, hotbar } })
 }
 
 /** 依序回傳給定的值並循環；用來把命中與傷害的亂數釘死（核心每次出手先取命中、再取傷害浮動）。 */

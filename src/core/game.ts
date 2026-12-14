@@ -1,5 +1,6 @@
 import { characterRules } from '../data/character'
 import { regenRules } from '../data/combat'
+import { deathRules } from '../data/death'
 import type { MonsterKinds } from '../data/monsters'
 import type { StarterKit } from '../data/starter-kit'
 import {
@@ -11,6 +12,7 @@ import {
   grantExperience,
   levelCap,
   newCharacter,
+  pointsForReaching,
   regenerate,
   type AllocationRejection,
   type Attributes,
@@ -21,6 +23,7 @@ import {
 } from './character'
 import { rollAttack } from './combat'
 import { consumeItem, restore, type ConsumeRejection } from './consumables'
+import { applyDeath } from './death'
 import { canCarry, loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type Actor, type GameEvent } from './events'
 import {
@@ -50,7 +53,7 @@ import {
   type InventoryState,
 } from './inventory'
 import type { EquipmentSlot, Items } from './items'
-import { checkLootTable, groundItemSnapshot, placeOnGround, rollLoot, type GroundItem, type GroundItemSnapshot } from './loot'
+import { checkLootTable, groundItemSnapshot, placeOnGround, restoreGroundItems, rollLoot, savedGroundItems, type GroundItem, type GroundItemSnapshot } from './loot'
 import { inSafeZone, portalAt, tileOf, type Point, type Tile } from './map'
 import { monsterTurn } from './monster-ai'
 import { attacked, calm, damaged, freeTileNear, monsterSnapshot, provoke, spawnMonster, spawnMonsters, type MonsterSnapshot, type MonsterState } from './monsters'
@@ -96,6 +99,8 @@ export type Command =
   | { readonly type: 'use-item'; readonly itemId: string }
   /** 用掉背包裡的一張回城卷軸，立刻回到城鎮。 */
   | { readonly type: 'return-to-town' }
+  /** 開關休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。存檔層級的設定。 */
+  | { readonly type: 'set-casual-mode'; readonly enabled: boolean }
 
 export type RejectReason =
   | 'no-character'
@@ -141,6 +146,7 @@ export interface Snapshot {
   readonly buffs: readonly BuffSnapshot[]
   /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
   readonly hotbar: readonly HotbarSlotSnapshot[]
+  readonly casualMode: boolean
 }
 
 export interface Game {
@@ -207,8 +213,9 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
   /** 技能冷卻結束的模擬時間；沒有記錄就是可以用。 */
   let cooldowns: Readonly<Record<string, number>> = {}
   let buffs: readonly ActiveBuff[] = []
-  let ground: readonly GroundItem[] = []
-  let nextGroundId = 1
+  let casualMode = save?.casualMode ?? false
+  let ground: readonly GroundItem[] = save ? restoreGroundItems(save.groundItems, items, world, timeMs) : []
+  let nextGroundId = ground.length + 1
   let nextAttackAt = 0
   let nextRegenAt = 0
   let events: GameEvent[] = []
@@ -251,8 +258,8 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
     emit({ type: 'encumbrance-changed', load: now })
   }
 
-  function placeLoot(loot: GroundItem['loot'], at: Tile): GroundItem {
-    const item = placeOnGround(nextGroundId, mapId, loot, at, timeMs)
+  function placeLoot(loot: GroundItem['loot'], at: Tile, lifetimeMs?: number): GroundItem {
+    const item = placeOnGround(nextGroundId, mapId, loot, at, timeMs, lifetimeMs)
     nextGroundId += 1
     ground = [...ground, item]
     return item
@@ -289,7 +296,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
   function gainExperience(state: CharacterState, amount: number): CharacterState {
     const gain = grantExperience(state, amount)
     if (gain.credited > 0) emit({ type: 'exp-gained', amount: gain.credited })
-    for (const newLevel of gain.levelsReached) emit({ type: 'level-up', newLevel })
+    for (const newLevel of gain.levelsReached) emit({ type: 'level-up', newLevel, pointsGained: pointsForReaching(newLevel, state.highestLevel) })
     if (gain.levelsReached.includes(levelCap)) emit({ type: 'level-cap-reached' })
     if (gain.levelsReached.length > 0) emit({ type: 'save-due' })
     return gain.state
@@ -351,11 +358,31 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
     monsters = monsters.map(calm)
   }
 
-  /** 暫行規則（ticket 10 才有死亡懲罰）：城鎮重生點滿血復活，怪物解除鎖定，無任何損失。 */
-  function respawn(state: CharacterState): CharacterState {
-    emit({ type: 'player-died' })
+  /**
+   * 死亡：先結算懲罰（扣經驗、可能降級、可能掉一件裝備在死亡地點），再回城鎮重生點，HP/MP 依新等級與剩下的裝備補滿；
+   * 損失與掉落要撐過重新載入，所以最後發 save-due。
+   */
+  function die(state: CharacterState): CharacterState {
+    const at = tileOf(player.position)
+    const death = applyDeath(state, inventory, items, casualMode, random)
+    inventory = death.inventory
+    if (death.dropped) placeLoot(death.dropped, at, deathRules.gearLifetimeMs)
+    const { dropped } = death
+    emit({
+      type: 'player-died',
+      expLost: death.expLost,
+      levelBefore: state.level,
+      levelAfter: death.state.level,
+      droppedItem: dropped?.itemId ?? null,
+      droppedName: dropped?.name ?? null,
+      droppedRarity: dropped?.rarity ?? null,
+      mapId,
+      tile: at,
+    })
     moveToTown()
-    return { ...state, hp: playerStats(state).hpMax }
+    emit({ type: 'save-due' })
+    const stats = playerStats(death.state)
+    return { ...death.state, hp: stats.hpMax, mp: stats.mpMax }
   }
 
   function returnToTown() {
@@ -413,7 +440,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
     const { hit, damage } = rollAttack(random, monster.kindData, playerStats(state))
     emit({ type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: playerActor, hit, damage })
     const hurt = { ...state, hp: Math.max(0, state.hp - damage) }
-    return hurt.hp === 0 ? respawn(hurt) : hurt
+    return hurt.hp === 0 ? die(hurt) : hurt
   }
 
   function playerAct(state: CharacterState): CharacterState {
@@ -590,6 +617,13 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
         const scroll = inventory.pack.find(({ itemId }) => items[itemId]?.use?.kind === 'return-to-town')
         return scroll ? useItem(character, scroll.itemId) : { ok: false, reason: 'item-not-found' }
       }
+      case 'set-casual-mode':
+        if (!character) return { ok: false, reason: 'no-character' }
+        if (command.enabled !== casualMode) {
+          casualMode = command.enabled
+          emit({ type: 'save-due' })
+        }
+        return { ok: true }
       case 'create-character': {
         if (character) return { ok: false, reason: 'character-exists' }
         const reason = checkCreation(command.name, command.points)
@@ -639,6 +673,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
         skills: skillSnapshots(skills, cooldowns, timeMs),
         buffs: buffSnapshots(buffs, timeMs),
         hotbar: hotbarSnapshot(hotbar, skills, cooldowns, timeMs, inventory.pack, items),
+        casualMode,
       })
     },
     drainEvents() {
@@ -649,7 +684,7 @@ export function createGame({ world, random, monsterKinds, items, skills, starter
     save(savedAt) {
       if (!character) return null
       const { x, y } = tileOf(player.position)
-      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { mapId, x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }) }
+      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { mapId, x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }), casualMode, groundItems: savedGroundItems(ground, timeMs) }
     },
   }
 }

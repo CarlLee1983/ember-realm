@@ -11,6 +11,7 @@ const characterSchema = z
   .object({
     name: z.string().refine(isValidName),
     level: z.int().min(1).max(levelCap),
+    highestLevel: z.int().min(1).max(levelCap),
     exp: z.int().min(0),
     unspentPoints: z.int().min(0),
     hp: z.int().min(1),
@@ -18,10 +19,11 @@ const characterSchema = z
     attributes: z.object({ str: attributeValue, dex: attributeValue, con: attributeValue, int: attributeValue }),
   })
   .check(ctx => {
-    const { level, exp, hp, mp, attributes } = ctx.value
+    const { level, highestLevel, exp, hp, mp, attributes } = ctx.value
     const derived = deriveStats(attributes, level)
     if (hp > derived.hpMax) ctx.issues.push({ code: 'custom', message: 'hp 超過上限', input: hp, path: ['hp'] })
     if (mp > derived.mpMax) ctx.issues.push({ code: 'custom', message: 'mp 超過上限', input: mp, path: ['mp'] })
+    if (highestLevel < level) ctx.issues.push({ code: 'custom', message: 'highestLevel 低於目前等級', input: highestLevel, path: ['highestLevel'] })
     // 已在等級上限時經驗恆為 0。
     if (exp >= (expToNextLevel(level) ?? 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['exp'] })
   })
@@ -34,6 +36,12 @@ const inventorySchema = z.object({
   pack: packSchema,
   equipment: z.object({ weapon: z.string().nullable(), armor: z.string().nullable() }),
 })
+
+/** 地上道具的內容：道具只存 id 與數量，名稱與稀有度載入時依資料表重建。 */
+const groundLootSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('item'), itemId: z.string(), quantity: z.int().min(1) }),
+  z.object({ kind: z.literal('gold'), amount: z.int().min(1) }),
+])
 
 /** 快捷欄一格：只驗形狀，資料表裡沒有的技能或道具 id 載入時清成空格。 */
 const hotbarEntrySchema = z.discriminatedUnion('kind', [
@@ -48,12 +56,16 @@ const saveSchema = z.object({
   character: characterSchema,
   /** 玩家所在的地圖與格子；怪物不存，載入時依地圖資料重新生成。地圖 id 或位置在資料裡對不上時，載入回到城鎮出生點。 */
   player: z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0) }),
-  /** 金幣、背包與身上裝備。地上的掉落物不存：它們本來就只停留一分鐘，重新載入視同消失。 */
+  /** 金幣、背包與身上裝備。 */
   inventory: inventorySchema,
+  /** 各地圖地上的道具與它們還能停留多久（毫秒）；死亡掉落的裝備要能撐過重新載入。 */
+  groundItems: z.array(z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0), remainingMs: z.int().min(1), loot: groundLootSchema })),
   /** 倉庫內容（不計負重）。 */
   storage: packSchema,
   /** 快捷欄配置（固定格數，空格為 null）。冷卻與增益不存：重新載入視同結束。 */
   hotbar: z.array(hotbarEntrySchema.nullable()).length(hotbarSize),
+  /** 休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。 */
+  casualMode: z.boolean(),
 })
 
 export type SaveData = z.infer<typeof saveSchema>

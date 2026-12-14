@@ -8,11 +8,13 @@ const storageKey = 'ember-realm:save'
 const importedSave = {
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 3, exp: 7, unspentPoints: 2, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '阿水', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
   player: fieldEntrance,
   inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
   storage: [],
   hotbar: emptyHotbar,
+  groundItems: [],
+  casualMode: false,
 }
 
 const storedText = (page: Page) => page.evaluate(key => localStorage.getItem(key), storageKey)
@@ -62,7 +64,7 @@ test.describe('自動存檔與重新載入', () => {
     await defeatNearestMonster(page)
     await defeatNearestMonster(page)
 
-    await expect.poll(() => storedSave(page)).toMatchObject({ version: 1, character: { name: '艾倫', level: 2, exp: 4, unspentPoints: 1 } })
+    await expect.poll(() => storedSave(page)).toMatchObject({ version: 1, character: { name: '艾倫', level: 2, highestLevel: 2, exp: 4, unspentPoints: 1 } })
     const saved = await storedSave(page)
     await page.reload()
     await openGame(page)
@@ -145,6 +147,21 @@ test.describe('選項視窗', () => {
     await page.keyboard.press('KeyO')
 
     await expect(options).toBeHidden()
+  })
+
+  test('勾選休閒模式：快照與存檔都帶著旗標，重新載入後仍勾著', async ({ page }) => {
+    const options = await openOptions(page)
+    const casual = options.getByLabel('休閒模式')
+    await expect(casual).not.toBeChecked()
+
+    await casual.check()
+
+    await expect.poll(async () => (await snapshotOf(page)).casualMode).toBe(true)
+    await expect.poll(() => storedSave(page)).toMatchObject({ casualMode: true })
+    await page.reload()
+    await openGame(page)
+    expect((await snapshotOf(page)).casualMode).toBe(true)
+    await expect((await openOptions(page)).getByLabel('休閒模式')).toBeChecked()
   })
 
   test('匯入有效的存檔檔案：重新載入後以該存檔繼續，並寫進 localStorage；再匯出得到同一份內容', async ({ page }) => {

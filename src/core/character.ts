@@ -78,6 +78,8 @@ export function checkAllocation(points: Partial<Attributes>, unspentPoints: numb
 export interface CharacterState {
   readonly name: string
   readonly level: number
+  /** 曾經到過的最高等級；降級後再升回去不會重複得到屬性點。 */
+  readonly highestLevel: number
   readonly exp: number
   readonly unspentPoints: number
   readonly hp: number
@@ -93,7 +95,7 @@ export function newCharacter(name: string, points: Attributes): CharacterState {
   const { startingLevel, baseAttribute } = characterRules
   const attributes = mapAttributes(key => baseAttribute + points[key])
   const derived = deriveStats(attributes, startingLevel)
-  return { name: normalizeName(name), level: startingLevel, exp: 0, unspentPoints: 0, hp: derived.hpMax, mp: derived.mpMax, attributes }
+  return { name: normalizeName(name), level: startingLevel, highestLevel: startingLevel, exp: 0, unspentPoints: 0, hp: derived.hpMax, mp: derived.mpMax, attributes }
 }
 
 /** 確認即生效；本核心沒有重置屬性點的路徑。 */
@@ -120,9 +122,16 @@ export interface ExperienceGain {
   readonly levelsReached: readonly number[]
   /** 實際入帳的經驗；跨過等級上限時只算到上限為止，已在上限則為 0。 */
   readonly credited: number
+  /** 這次得到的屬性點；只有超過 highestLevel 的等級才給。 */
+  readonly pointsGained: number
 }
 
-/** 加經驗並處理連升多級；升級時屬性點 +1、HP/MP 補滿。到達上限後經驗歸零且不再累積。 */
+/** 升到 level 得到的屬性點：只有超過 highestLevel 的等級才給。 */
+export function pointsForReaching(level: number, highestLevel: number): number {
+  return level > highestLevel ? characterRules.pointsPerLevel : 0
+}
+
+/** 加經驗並處理連升多級；升到沒到過的等級才給屬性點，升級都會 HP/MP 補滿。到達上限後經驗歸零且不再累積。 */
 export function grantExperience(state: CharacterState, amount: number): ExperienceGain {
   let { level, exp } = state
   const levelsReached: number[] = []
@@ -137,10 +146,11 @@ export function grantExperience(state: CharacterState, amount: number): Experien
     credited -= exp
     exp = 0
   }
-  if (levelsReached.length === 0) return { state: { ...state, exp }, levelsReached, credited }
+  if (levelsReached.length === 0) return { state: { ...state, exp }, levelsReached, credited, pointsGained: 0 }
   const derived = deriveStats(state.attributes, level)
-  const unspentPoints = state.unspentPoints + levelsReached.length * characterRules.pointsPerLevel
-  return { state: { ...state, level, exp, unspentPoints, hp: derived.hpMax, mp: derived.mpMax }, levelsReached, credited }
+  const pointsGained = sumOf(levelsReached.map(reached => pointsForReaching(reached, state.highestLevel)))
+  const unspentPoints = state.unspentPoints + pointsGained
+  return { state: { ...state, level, highestLevel: Math.max(state.highestLevel, level), exp, unspentPoints, hp: derived.hpMax, mp: derived.mpMax }, levelsReached, credited, pointsGained }
 }
 
 /** 自然回復一次：體質回 HP、智力回 MP，不超過上限；multiplier 放大每次回復的量（安全區）。 */

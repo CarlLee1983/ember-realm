@@ -1,7 +1,7 @@
 import type { EquipmentSlot, Rarity } from '../data/items'
 import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
-import type { NpcRole } from './map'
+import type { NpcRole, Tile } from './map'
 
 /** 事件裡指稱戰鬥雙方的方式。 */
 export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number }
@@ -13,9 +13,24 @@ export type GameEvent =
   | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number }
   | { readonly type: 'killed'; readonly monsterId: number }
   | { readonly type: 'exp-gained'; readonly amount: number }
-  | { readonly type: 'level-up'; readonly newLevel: number }
+  /** pointsGained：這次升級實際得到的屬性點；降級後重新升回到過的等級為 0。 */
+  | { readonly type: 'level-up'; readonly newLevel: number; readonly pointsGained: number }
   | { readonly type: 'level-cap-reached' }
-  | { readonly type: 'player-died' }
+  /**
+   * 玩家死亡與損失內容；mapId、tile 是死亡的地點，之後玩家已在城鎮重生。
+   * droppedItem 是掉落的那件裝備的道具 id，沒掉為 null（此時 droppedName、droppedRarity 也是 null）；它躺在 mapId 的 tile 上。
+   */
+  | {
+      readonly type: 'player-died'
+      readonly expLost: number
+      readonly levelBefore: number
+      readonly levelAfter: number
+      readonly droppedItem: string | null
+      readonly droppedName: string | null
+      readonly droppedRarity: Rarity | null
+      readonly mapId: string
+      readonly tile: Tile
+    }
   /** 怪物死亡後掉在地上的東西；x、y 是掉落的格子。 */
   | { readonly type: 'loot-dropped'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }
   | { readonly type: 'picked-up'; readonly groundItemId: number; readonly loot: Loot }
@@ -53,7 +68,7 @@ export type GameEvent =
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
   /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
-  /** 該存檔了（升級、交易、回城）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、死亡、切換休閒模式）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

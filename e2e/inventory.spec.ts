@@ -7,7 +7,7 @@ const storageKey = 'ember-realm:save'
 const save = {
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 3, exp: 7, unspentPoints: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '阿水', level: 3, highestLevel: 3, exp: 7, unspentPoints: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: {
     gold: 12,
@@ -20,6 +20,8 @@ const save = {
   },
   storage: [],
   hotbar: emptyHotbar,
+  groundItems: [],
+  casualMode: false,
 }
 
 test.beforeEach(async ({ page }) => {

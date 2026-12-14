@@ -7,11 +7,13 @@ const storageKey = 'ember-realm:save'
 const nearDungeonSave = {
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '阿水', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
   player: { mapId: 'field', x: 11, y: 54 },
   inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
   storage: [],
   hotbar: emptyHotbar,
+  groundItems: [],
+  casualMode: false,
 }
 
 test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面重畫、怪物換成野外的、訊息欄提示；再走回北端的切換點回到城鎮', async ({ page }) => {

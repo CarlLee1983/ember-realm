@@ -4,12 +4,12 @@
 
 **Blocked by:** 05（掉寶、背包、裝備）、09（怪物生態與世界地圖）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 固定種子下的死亡結果：扣除經驗量、是否降級、掉落哪件裝備，以字面期望值驗證（Vitest）
-- [ ] 休閒模式下死亡不降級、不掉裝備（Vitest）
-- [ ] 死亡事件攜帶損失內容；復活於城鎮
-- [ ] 掉落的裝備以地上道具形式存在於死亡地點
-- [ ] 存檔擴充：休閒模式旗標
+- [x] 固定種子下的死亡結果：扣除經驗量、是否降級、掉落哪件裝備，以字面期望值驗證（Vitest）（`src/core/death.test.ts`）
+- [x] 休閒模式下死亡不降級、不掉裝備（Vitest）（`death.test.ts` 的「休閒模式」；選項視窗勾選框的 e2e 在 `e2e/save.spec.ts`）
+- [x] 死亡事件攜帶損失內容；復活於城鎮（`death.test.ts`「掉在野外的裝備」、`world.test.ts`）
+- [x] 掉落的裝備以地上道具形式存在於死亡地點（`death.test.ts`；存出再讀入與剩餘時間也在其中與 `save.test.ts`）
+- [x] 存檔擴充：休閒模式旗標（`casualMode`；另有 `character.highestLevel`、`groundItems`，往返測試在 `death.test.ts`、`save.test.ts`）
 
 參考：`.scratch/first-playable/spec.md`、`GLOSSARY.md`、`docs/adr/`。

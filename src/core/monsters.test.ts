@@ -91,8 +91,8 @@ describe('被動怪', () => {
   })
 })
 
-describe('玩家死亡（ticket 10 之前的暫行規則：無懲罰）', () => {
-  it('HP 歸零時發出 player-died，在城鎮重生點滿血復活，怪物解除鎖定', () => {
+describe('玩家死亡後的重生', () => {
+  it('HP 歸零時發出 player-died 與 save-due，在城鎮重生點滿血復活，怪物解除鎖定', () => {
     const game = createGameWithCharacter(line(6), {
       monsterKinds: { dummy: monsterKind({ maxHp: 1000, attack: 200, attackIntervalMs: 1000 }) },
       random: scriptedRandom(0.5, 0.5),
@@ -101,7 +101,8 @@ describe('玩家死亡（ticket 10 之前的暫行規則：無懲罰）', () => 
 
     const events = collectUntil(game, found => found.some(event => event.type === 'player-died'))
 
-    expect(events.at(-1)).toEqual({ type: 'player-died' })
+    expect(events.at(-1)).toEqual({ type: 'save-due' })
+    expect(events.at(-2)).toMatchObject({ type: 'player-died', mapId: 'main' })
     expect(events).toContainEqual({ type: 'attack', attacker: { kind: 'monster', id: 1 }, target: { kind: 'player' }, hit: true, damage: 194 })
     const { character, player, monsters } = game.snapshot()
     expect(character).toMatchObject({ hp: 110, mp: 34, level: 1, exp: 0 })

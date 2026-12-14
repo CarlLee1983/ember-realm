@@ -51,7 +51,7 @@ describe('擊殺與經驗', () => {
     expect(events.filter(event => event.type !== 'attack')).toEqual([
       { type: 'killed', monsterId: 1 },
       { type: 'exp-gained', amount: toLevel2 + 5 },
-      { type: 'level-up', newLevel: 2 },
+      { type: 'level-up', newLevel: 2, pointsGained: 1 },
       { type: 'save-due' },
     ])
     expect(events.some(event => event.type === 'attack' && event.target.kind === 'player' && event.hit)).toBe(true)
@@ -71,8 +71,8 @@ describe('擊殺與經驗', () => {
     const events = killNext(game, 1)
 
     expect(events.filter(event => event.type === 'level-up')).toEqual([
-      { type: 'level-up', newLevel: 2 },
-      { type: 'level-up', newLevel: 3 },
+      { type: 'level-up', newLevel: 2, pointsGained: 1 },
+      { type: 'level-up', newLevel: 3, pointsGained: 1 },
     ])
     expect(game.snapshot().character).toMatchObject({ level: 3, exp: 1, unspentPoints: 2 })
   })

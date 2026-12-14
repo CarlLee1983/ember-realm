@@ -1,8 +1,10 @@
 import type { LootTable } from '../data/loot'
 import { lootRules } from '../data/loot'
 import { itemInfo, type Items, type Rarity } from './items'
-import type { Tile } from './map'
+import { isWalkable, type Tile } from './map'
 import type { Random } from './random'
+import type { SaveData } from './save'
+import type { World } from './world'
 
 /** 掉在地上、也出現在事件裡的東西：一件道具（可多個）或一筆金幣。 */
 export type Loot =
@@ -53,8 +55,35 @@ export function rollLoot(table: LootTable, items: Items, random: Random, rates: 
   return drops
 }
 
-export function placeOnGround(id: number, mapId: string, loot: Loot, tile: Tile, timeMs: number): GroundItem {
-  return { id, mapId, tile: { x: tile.x, y: tile.y }, expiresAt: timeMs + lootRules.groundLifetimeMs, loot }
+export function placeOnGround(id: number, mapId: string, loot: Loot, tile: Tile, timeMs: number, lifetimeMs: number = lootRules.groundLifetimeMs): GroundItem {
+  return { id, mapId, tile: { x: tile.x, y: tile.y }, expiresAt: timeMs + lifetimeMs, loot }
+}
+
+/** 存檔裡的地上道具：只記還剩多久，載入時接在新遊戲的時鐘上。 */
+export function savedGroundItems(ground: readonly GroundItem[], timeMs: number): SaveData['groundItems'] {
+  return ground.map(({ mapId, tile, expiresAt, loot }) => ({
+    mapId,
+    x: tile.x,
+    y: tile.y,
+    remainingMs: expiresAt - timeMs,
+    loot: loot.kind === 'gold' ? { kind: 'gold', amount: loot.amount } : { kind: 'item', itemId: loot.itemId, quantity: loot.quantity },
+  }))
+}
+
+/**
+ * 從存檔還原，編號從 1 起依序給。道具 id 不在資料表、地圖不在世界裡、那格走不到的（存檔來自別的版本）直接丟掉，
+ * 與背包的還原一樣不讓遊戲開不起來。
+ */
+export function restoreGroundItems(saved: SaveData['groundItems'], items: Items, world: World, timeMs: number): readonly GroundItem[] {
+  const restored: GroundItem[] = []
+  for (const { mapId, x, y, remainingMs, loot } of saved) {
+    const map = world.maps[mapId]
+    const info = loot.kind === 'item' ? itemInfo(items, loot.itemId) : null
+    const known: Loot | null = loot.kind === 'gold' ? loot : info && { kind: 'item', itemId: info.id, name: info.name, rarity: info.rarity, quantity: loot.quantity }
+    if (!map || !known || !isWalkable(map, { x, y })) continue
+    restored.push(placeOnGround(restored.length + 1, mapId, known, { x, y }, timeMs, remainingMs))
+  }
+  return restored
 }
 
 export interface GroundItemSnapshot {

@@ -8,7 +8,7 @@ const townSpawn = { x: 11, y: 9 }
 const outsideSave = {
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 1, exp: 0, unspentPoints: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '阿水', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
   player: { mapId: 'field', x: 11, y: 2 },
   inventory: {
     gold: 0,
@@ -20,6 +20,8 @@ const outsideSave = {
   },
   storage: [],
   hotbar: emptyHotbar.map((_, slot) => (slot === 3 ? { kind: 'item', itemId: 'hp-potion' } : slot === 5 ? { kind: 'item', itemId: 'return-scroll' } : null)),
+  groundItems: [],
+  casualMode: false,
 }
 
 async function startOutside(page: Parameters<typeof openGame>[0]) {

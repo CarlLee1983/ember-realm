@@ -77,6 +77,7 @@ test.describe('建角畫面', () => {
     expect(await page.evaluate(() => window.__ember!.snapshot().character)).toEqual({
       name: '艾倫',
       level: 1,
+      highestLevel: 1,
       exp: 0,
       unspentPoints: 0,
       hp: 110,

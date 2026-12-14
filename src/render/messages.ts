@@ -1,4 +1,4 @@
-import { characterRules, levelCap } from '../core/character'
+import { levelCap } from '../core/character'
 import type { Actor, GameEvent } from '../core/events'
 import { isNotable } from '../core/items'
 import type { Loot } from '../core/loot'
@@ -37,7 +37,7 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'exp-gained':
       return plain(`獲得 ${event.amount} 點經驗`)
     case 'level-up':
-      return plain(`升級了！現在是 ${event.newLevel} 級，獲得 ${characterRules.pointsPerLevel} 點屬性點`)
+      return plain(event.pointsGained > 0 ? `升級了！現在是 ${event.newLevel} 級，獲得 ${event.pointsGained} 點屬性點` : `升級了！現在是 ${event.newLevel} 級（之前到過這個等級，沒有新的屬性點）`)
     case 'level-cap-reached':
       return plain(`已達等級上限 ${levelCap} 級，不再累積經驗`)
     case 'player-died':
@@ -79,6 +79,17 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'transaction':
       return { text: transactionText(event), color: rarityColors[event.rarity] }
   }
+}
+
+/** 死亡的損失明細（主訊息之外的幾行）：扣了多少經驗、降了幾級、掉了哪件裝備（依稀有度上色）。 */
+export function describeDeathLoss(event: GameEvent): readonly Message[] {
+  if (event.type !== 'player-died') return []
+  const { expLost, levelBefore, levelAfter, droppedName, droppedRarity } = event
+  return [
+    ...(expLost > 0 ? [plain(`損失了 ${expLost} 點經驗`)] : []),
+    ...(levelAfter < levelBefore ? [plain(`等級從 ${levelBefore} 級降到 ${levelAfter} 級`)] : []),
+    ...(droppedName && droppedRarity ? [{ text: `${droppedName}從你身上掉落在死亡的地點，記得去撿回來`, color: rarityColors[droppedRarity] }] : []),
+  ]
 }
 
 function itemUsedText({ name, hp, mp }: Extract<GameEvent, { type: 'item-used' }>): string {
