@@ -50,6 +50,7 @@ Label: wayfinder:map
 - [多職業的平衡回歸測試](issues/30-multi-class-balance-regression.md)：balance-bot 一套流程加上每職業的策略資料；按「職業 × 練功區」從進場存檔起跑，每格 3 個種子放進 npm test，跑完整程與 10 個種子另開指令；全職業共用每區 1–1.5 小時的窗口。
 - [連擊近戰與領袖輔助職業](issues/26-combo-melee-and-leader-classes.md)：刃舞者疊連擊層數與烙痕再引爆，另有一階覺醒變身；執燈者靠施放當下結算的友方範圍增益與治療，加上同伴強化被動與燈靈召喚；兩職業都不新增存檔欄位。
 - [練功區地圖的產出方式](issues/33-zone-map-production.md)：地圖手寫 ASCII，不做程序生成也不用編輯器；checkWorld 加驗生成點與首領位置；美術沿用 DCSS 圖塊；分批交付：現有三區先補首領，再做 15–27 級，最後 27–50 級。
+- [新系統的介面配置](issues/31-new-systems-ui-layout.md)：主視窗收成左右兩個槽位，每槽一個；常駐量表放底部面板與狀態圖示列，同伴用常駐的同伴列下令；快捷欄擴成 2 頁 × 8 格；新增傳送師、祭司、招募官三種 NPC 視窗。
 
 ## Not yet specified
 
