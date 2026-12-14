@@ -1,7 +1,7 @@
 # 30: 多職業的平衡回歸測試
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

@@ -1,7 +1,7 @@
 # 26: 連擊近戰與領袖輔助職業
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 10, 11, 12, 13, 24
 
 ## Question

@@ -1,7 +1,7 @@
 # 32: 練功區結構與等級段
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

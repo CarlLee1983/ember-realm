@@ -1,7 +1,7 @@
 # 29: 首領生成與怪物範圍攻擊
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 
