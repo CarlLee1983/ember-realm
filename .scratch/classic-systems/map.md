@@ -29,6 +29,7 @@ Label: wayfinder:map
 - [職業資料結構與建角流程](issues/08-class-data-model-and-creation.md)：職業資料表 src/data/classes.ts 決定基礎屬性、建角點數與上限、HP／MP 成長、可用武器、技能清單、起始配備；建角分名稱、職業、配點三步，建角後不能換職業。
 - [戰鬥共用系統](issues/14-combat-shared-systems.md)：射程以格數計，視線另設擋視線地形；範圍分單體、直線、指定圓、自身圓；狀態效果是資料，限制怪物 AI 的行動，不存檔；隱身縮短怪物偵測距離；耗 HP 技能不會致死；怪物施法併入本題。
 - [同伴實體核心](issues/15-companion-entity-core.md)：同伴是和怪物分開的實體，有 HP、四種指令、時限與名額；怪物可改打同伴，擊殺經驗歸主人；召喚物不存檔、傭兵存檔。
+- [裝備強化規則](issues/17-enhancement-rules.md)：強化卷軸分武器、防具兩種：安全線內必成功，過線成功率遞減、失敗毀裝；普通卷軸商店賣、祝福卷軸深處掉落；不做詛咒卷軸；強化階存在裝備實例上。
 
 ## Not yet specified
 
