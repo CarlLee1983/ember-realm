@@ -23,7 +23,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 測試
 
-- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下打 5 隻甲蟲升 2 級）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、無孤兒道具、每個練功區有獨有裝備、裝備與怪物隨區域成長）、`src/core/balance.test.ts` 跑平衡模擬（見「平衡」）、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致。
+- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下連打約 10 隻甲蟲升 2 級）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、無孤兒道具、每個練功區有獨有裝備、裝備與怪物隨區域成長）、`src/core/balance.test.ts` 跑平衡模擬（見「平衡」）、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致。
 - E2E 只測瀏覽器行為（載入、點擊、狀態改變）。開發／測試模式下 `window.__ember` 提供快照與格子座標換算，正式建置不存在。
 
 ## 存檔
@@ -36,14 +36,14 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 ## 平衡
 
 - 內容資料（道具、怪物、掉寶表、商店價目、經驗曲線）已填成正式內容；練功區是近野外（甲蟲、飛蛾）、野外深處（野狼、野豬）、地城（小鬼、石像），每區有獨有的優良以上裝備掉落，往深處掉的裝備更強。經驗曲線每級約前一級的 1.4 倍；怪物經驗依區域遞增，深處怪的單隻經驗遠高於淺處，所以裝備不夠、留在淺處刷的玩家升級很慢。
-- `src/core/balance-bot.ts` 是腳本化的「典型玩家」，只經核心入口（dispatch、advance、snapshot、drainEvents）玩：依等級與身上裝備分數選練功區（裝備不夠就留在前一區刷裝備）、點最近的怪、血低喝藥、脫戰休息、背包重了或沒藥就走回城鎮賣貨補給、換上更好的裝備。走路、休息、往返城鎮的時間都由核心照實算。`src/core/balance.test.ts` 用它以固定種子練到 15 級，量遊戲時間（1 倍約 4.4 小時、預設倍率平均約 0.7 小時，窗口與已知落差寫在測試裡）。
+- `src/core/balance-bot.ts` 是腳本化的「典型玩家」，只經核心入口（dispatch、advance、snapshot、drainEvents）玩：依等級與身上裝備分數選練功區（裝備不夠就留在前一區刷裝備）、點最近的怪、血低喝藥、脫戰休息、背包重了或沒藥就走回城鎮賣貨補給、換上更好的裝備。走路、休息、往返城鎮的時間都由核心照實算。`src/core/balance.test.ts` 用它以固定種子練到 15 級，量遊戲時間（1 倍約 4.4 小時、預設倍率平均約 1.46 小時，窗口寫在測試裡）。
 - 改怪物數值、掉寶表、經驗曲線、商店價目後，先跑 `npx vitest run src/core/balance.test.ts src/core/content.test.ts`；balance 約 10 秒。經驗曲線也寫在 `src/core/death.test.ts` 的字面期望值裡（3 級 505、15 級最後一段 23860），改曲線要同步改。
-- 已知落差：規格要預設倍率 1 到 1.5 小時、1 倍 3 到 5 小時，兩者比值只有約 3.3，但經驗倍率是 10 倍，打怪時間本質上是 1/10；掉寶倍率只有 3，靠「稀有裝備要等」也只能把比值壓到約 6。目前取 1 倍在規格內、預設倍率偏短。
+- 預設倍率（5／5／3）下 1→15 級平均約 1.46 小時，貼著規格 1–1.5 小時的上緣（種子 2 單獨超過）；1 倍約 4.4 小時，在規格 3–5 小時內。調曲線、怪物或掉寶後平均可能越過上緣，先跑 balance 測試。為何從 10 倍改為 5 倍見 ticket 13（`.scratch/first-playable/issues/13-balance-pass.md`）。
 
 ## 死亡懲罰與休閒模式
 
 - 規則數值在 `src/data/death.ts`（扣經驗比例、掉裝備機率與停留時間），計算在 `src/core/death.ts`：扣「目前等級升下一級所需經驗」的 `expLossFraction`（在等級上限沿用最後一段），不夠扣就降級，屬性與未分配點數不動、HP/MP 依新等級補滿；另以 `gearDropChance` 抽一件身上裝備掉在死亡格（`gearLifetimeMs` 後消失）。亂數順序固定：死亡前的攻擊兩個，死亡結算「掉不掉」「掉哪件」兩個（休閒模式不取）。
-- `highestLevel`（存在存檔的 `character`）記錄到過的最高等級：降級後升回去只在超過它時才給屬性點，`level-up` 事件的 `pointsGained` 反映這點。
+- `highestLevel`（存在存檔的 `character`）記錄到過的最高等級：降級後升回去只在超過它時才給屬性點，`level-up` 事件的 `pointsGained` 反映這點（刻意偏離「每升一級給一點」，見 ADR 0003）。
 - 休閒模式是存檔層級的旗標 `casualMode`（指令 `set-casual-mode`，快照 `casualMode`，選項視窗有勾選框）：經驗只扣到該級起點，不降級、不掉裝備。
 - `player-died` 事件帶 `expLost`、`levelBefore`、`levelAfter`、`dropped`（掉落的裝備 `ItemRef`：`itemId`、`name`、`rarity`，沒掉為 null）、`mapId`、`tile`（死亡地點）；死亡後在城鎮出生點重生並發出 `save-due`，訊息欄列出損失（`describeDeathLoss`）。
 
@@ -51,7 +51,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 - 倍率（見 GLOSSARY）是存檔層級的 `rates: { exp, gold, drop }`（指令 `set-rates`，只改給了的項目、立即生效並發出 `save-due`，快照 `rates`）。預設值與範圍（1 到 20，含頭尾）在 `src/data/rates.ts`，規則在 `src/core/rates.ts`；範圍外或非有限數字整筆拒絕（`invalid-rate`），建角前不能調。存檔缺倍率或超出範圍會被 `parseSave` 拒絕。
 - 擊殺經驗 = `round(基礎經驗 × exp)`；金幣掉落數量 = `round(抽到的數量 × gold)`；掉寶機率（條目與金幣）= `min(1, 基礎機率 × drop)`，亂數取用順序不變。
-- 新遊戲預設是 10／5／3，所以測試要斷言基礎數值時：`createGameWithCharacter` 預設把倍率設成全 1（可用 `rates` 選項覆寫）；直接 `createGame` 的資料測試（`town.test.ts`）自己送 `set-rates`；Playwright 先呼叫 `e2e/support.ts` 的 `useBaseRates`（經選項視窗的「全部設為 1」）。選項視窗的倍率下拉在 `src/render/overlay/rates-field.ts`。
+- 新遊戲預設是 5／5／3，所以測試要斷言基礎數值時：`createGameWithCharacter` 預設把倍率設成全 1（可用 `rates` 選項覆寫）；直接 `createGame` 的資料測試（`town.test.ts`）自己送 `set-rates`；Playwright 先呼叫 `e2e/support.ts` 的 `useBaseRates`（經選項視窗的「全部設為 1」）。選項視窗的倍率下拉在 `src/render/overlay/rates-field.ts`。
 
 ## 城鎮與 NPC
 

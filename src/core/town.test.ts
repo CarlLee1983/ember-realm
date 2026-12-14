@@ -126,7 +126,7 @@ describe('世界資料', () => {
     expect(gold?.kind === 'gold' && gold.amount).toBeLessThanOrEqual(6)
   })
 
-  it('剛建角的劍士在 1 倍下打倒一隻甲蟲得 6 點經驗；預設倍率（經驗 10 倍）下打倒 5 隻甲蟲就升到 2 級', () => {
+  it('剛建角的劍士在 1 倍下打倒一隻甲蟲得 6 點經驗；預設倍率（經驗 5 倍）下連打約 10 隻甲蟲（含重生的）就升到 2 級', () => {
     const game = newGame()
     enterField(game)
     expect(game.snapshot().monsters.slice(0, 2).map(({ kind, hp, mode }) => ({ kind, hp, mode }))).toEqual([
@@ -137,8 +137,8 @@ describe('世界資料', () => {
     collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
     expect(game.snapshot().character).toMatchObject({ level: 1, exp: 6, unspentPoints: 0 })
 
-    game.dispatch({ type: 'set-rates', exp: 10 })
-    for (const monsterId of [2, 3, 4, 5, 6]) {
+    game.dispatch({ type: 'set-rates', exp: 5 })
+    for (const monsterId of [2, 3, 4, 5, 1, 2, 3, 4, 5, 1]) {
       game.dispatch({ type: 'attack', monsterId })
       collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
     }

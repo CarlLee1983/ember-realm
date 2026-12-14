@@ -22,8 +22,8 @@ function kill(rates: { exp?: number; gold?: number; drop?: number }, loot: LootT
 }
 
 describe('倍率預設與指令', () => {
-  it('新遊戲預設經驗 10、金幣 5、掉寶 3', () => {
-    expect(createTestGame(line, { monsterKinds }).snapshot().rates).toEqual({ exp: 10, gold: 5, drop: 3 })
+  it('新遊戲預設經驗 5、金幣 5、掉寶 3', () => {
+    expect(createTestGame(line, { monsterKinds }).snapshot().rates).toEqual({ exp: 5, gold: 5, drop: 3 })
   })
 
   it('set-rates 只改給了的項目，立即生效並發出 save-due', () => {

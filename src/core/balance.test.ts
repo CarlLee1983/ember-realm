@@ -5,8 +5,8 @@ import { levelCap } from './character'
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
-/** 預設倍率（經驗 10、金幣 5、掉寶 3）與全 1 倍；數值同 src/data/rates.ts 的預設。 */
-const defaultRates = { exp: 10, gold: 5, drop: 3 }
+/** 預設倍率（經驗 5、金幣 5、掉寶 3）與全 1 倍；數值同 src/data/rates.ts 的預設。 */
+const defaultRates = { exp: 5, gold: 5, drop: 3 }
 const baseRates = { exp: 1, gold: 1, drop: 1 }
 
 /** 固定種子；掉寶運氣差很多（要等稀有裝備才能深入），預設倍率取三個種子的平均；1 倍跑一次要 7 秒左右，只跑一個種子。 */
@@ -32,15 +32,10 @@ describe('平衡模擬：典型玩家 1 到 15 級的遊戲時間', () => {
     expect(meanTotalMs(base)).toBeLessThan(5 * HOUR)
   })
 
-  /**
-   * 已知落差（ticket 13 回報）：規格要預設倍率 1 到 1.5 小時，同時 1 倍 3 到 5 小時，比值只有約 3.3；
-   * 但經驗倍率是 10 倍，怪物與掉寶表固定下，花在打怪的時間本質上就是 1 / 10。
-   * 靠「裝備不夠不敢深入、稀有掉寶要等」把比值壓到約 6 仍到不了 3.3，所以 1 倍取規格內、預設倍率落在約 0.7 小時。
-   * 下限放在 0.5 小時；要回到 1 小時以上，需要讓經驗倍率以外的東西（例如越級怪物的經驗衰減）拖慢預設節奏。
-   */
-  it('預設倍率：平均約 0.7 小時（規格目標 1 到 1.5 小時，見上方已知落差），每個種子都練到上限', () => {
+  /** 規格要預設倍率 1 到 1.5 小時；經驗倍率 5 倍下，打怪時間本質上是 1 倍的 1 / 5，三個種子平均約 1.46 小時，貼著上緣。 */
+  it('預設倍率：平均約 1.46 小時，落在規格的 1 到 1.5 小時內，每個種子都練到上限', () => {
     for (const run of fast) expect(run.reachedMs.length - 1, '每個種子都練到上限').toBe(levelCap)
-    expect(meanTotalMs(fast)).toBeGreaterThan(0.5 * HOUR)
+    expect(meanTotalMs(fast)).toBeGreaterThan(1 * HOUR)
     expect(meanTotalMs(fast)).toBeLessThan(1.5 * HOUR)
   })
 
