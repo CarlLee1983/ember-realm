@@ -32,7 +32,7 @@ test('背包視窗列出道具、重量與金幣；穿上前顯示新舊數值�
   const inventory = page.getByRole('dialog', { name: '背包' })
 
   await expect(page.getByTestId('inventory-gold')).toHaveText('12')
-  await expect(page.getByTestId('inventory-weight')).toHaveText('18')
+  await expect(page.getByTestId('inventory-weight')).toHaveText('18 / 90（20.0%）')
   await expect(inventory.getByTestId('pack-item')).toHaveText([/生鏽短劍.*武器.*重 4.*攻擊 17 → 19（\+2）/, /餘燼長劍.*武器.*重 6.*攻擊 17 → 24（\+7）.*命中 23 → 26（\+3）/, /灰燼甲殼 ×3.*雜物.*重 3/])
   await expect(inventory.getByTestId('slot-armor')).toHaveText(/皮背心/)
   await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
@@ -61,7 +61,7 @@ test('丟棄：道具離開背包、掉在角色腳下，重量減少', async ({
   await inventory.getByRole('button', { name: '丟棄灰燼甲殼' }).click()
 
   await expect(inventory.getByTestId('pack-item').filter({ hasText: '灰燼甲殼' })).toHaveText(/×2/)
-  await expect(page.getByTestId('inventory-weight')).toHaveText('17')
+  await expect(page.getByTestId('inventory-weight')).toHaveText('17 / 90（18.9%）')
   const { groundItems, player } = await snapshotOf(page)
   expect(groundItems.map(item => ({ x: item.x, y: item.y, loot: item.loot }))).toEqual([
     { x: player.x, y: player.y, loot: { kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', quantity: 1 } },

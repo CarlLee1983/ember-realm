@@ -37,4 +37,11 @@ export const statCoefficients = {
   mpBase: 10,
   mpPerInt: 3,
   mpPerLevel: 3,
+  carryBase: 20,
+  carryPerStr: 5,
+} as const
+
+/** 負重比例超過 heavyAbove 時停止自然回復；達到 100% 時不能再撿取（見 GLOSSARY「負重」）。 */
+export const encumbranceRules = {
+  heavyAbove: 0.5,
 } as const

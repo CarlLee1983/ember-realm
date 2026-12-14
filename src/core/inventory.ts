@@ -1,4 +1,5 @@
 import { deriveStats, type DerivedStats, type CharacterState } from './character'
+import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { equipmentSlots, isStackable, itemInfo, slotOf, sumBonuses, type EquipmentSlot, type ItemInfo, type Items } from './items'
 import type { Loot } from './loot'
@@ -58,6 +59,11 @@ function removeItem(inventory: InventoryState, itemId: string, quantity: number)
   return { ...inventory, pack }
 }
 
+/** 地上這件東西放進背包後增加的重量；金幣是 0。 */
+export function lootWeight(items: Items, loot: Loot): number {
+  return loot.kind === 'gold' ? 0 : (itemInfo(items, loot.itemId)?.weight ?? 0) * loot.quantity
+}
+
 export function addLoot(inventory: InventoryState, items: Items, loot: Loot): InventoryState {
   return loot.kind === 'gold' ? { ...inventory, gold: inventory.gold + loot.amount } : addItem(inventory, items, loot.itemId, loot.quantity)
 }
@@ -114,7 +120,8 @@ export function equipmentBonuses(inventory: InventoryState, items: Items) {
   return sumBonuses(equippedInfos(inventory, items))
 }
 
-function totalWeight(inventory: InventoryState, items: Items): number {
+/** 背包加身上裝備的總重量（金幣沒有重量）。 */
+export function totalWeight(inventory: InventoryState, items: Items): number {
   const packed = inventory.pack.reduce((total, { itemId, quantity }) => total + (itemInfo(items, itemId)?.weight ?? 0) * quantity, 0)
   return packed + equippedInfos(inventory, items).reduce((total, info) => total + info.weight, 0)
 }
@@ -132,6 +139,9 @@ export interface InventorySnapshot {
   readonly equipment: Readonly<Record<EquipmentSlot, ItemInfo | null>>
   /** 背包加身上裝備的總重量。 */
   readonly weight: number
+  /** 負重上限；建角前為 0。 */
+  readonly capacity: number
+  readonly load: LoadBand
 }
 
 function statsIfEquipped(inventory: InventoryState, items: Items, character: CharacterState | null, info: ItemInfo): DerivedStats | null {
@@ -151,11 +161,15 @@ export function inventorySnapshot(inventory: InventoryState, items: Items, chara
     const info = id ? itemInfo(items, id) : null
     return info && freezeDeep(info)
   }
+  const weight = totalWeight(inventory, items)
+  const capacity = character ? deriveStats(character.attributes, character.level, equipmentBonuses(inventory, items)).carryCapacity : 0
   return Object.freeze({
     gold: inventory.gold,
     pack: Object.freeze(entries),
     equipment: Object.freeze({ weapon: worn('weapon'), armor: worn('armor') }),
-    weight: totalWeight(inventory, items),
+    weight,
+    capacity,
+    load: loadBand(weight, capacity),
   })
 }
 

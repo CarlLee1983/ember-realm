@@ -1,7 +1,9 @@
 import Phaser from 'phaser'
 import { expToNextLevel, type CharacterSnapshot } from '../core/character'
+import type { InventorySnapshot } from '../core/inventory'
+import { loadSummary } from './item-labels'
 import type { Message } from './messages'
-import { goldColor, palette, panelDepth, hudLayout, textColors } from './theme'
+import { goldColor, loadColors, palette, panelDepth, hudLayout, textColors } from './theme'
 
 /** 底部面板的動態內容：HP/MP 條、經驗條與百分比、金幣、訊息欄。區塊外框由場景畫。 */
 export class Hud {
@@ -11,6 +13,7 @@ export class Hud {
   private readonly expText: Phaser.GameObjects.Text
   private readonly levelText: Phaser.GameObjects.Text
   private readonly goldText: Phaser.GameObjects.Text
+  private readonly loadText: Phaser.GameObjects.Text
   /** 訊息欄每一行各用一個文字物件，才能各自上色。 */
   private readonly lines: Phaser.GameObjects.Text[]
   private readonly log: Message[] = []
@@ -25,6 +28,7 @@ export class Hud {
     this.expText = text(hudLayout.expText.x, hudLayout.expText.y)
     this.levelText = text(hudLayout.level.x, hudLayout.level.y)
     this.goldText = text(hudLayout.gold.x, hudLayout.gold.y, goldColor)
+    this.loadText = text(hudLayout.load.x, hudLayout.load.y)
     this.lines = Array.from({ length: messages.lines }, () =>
       scene.add
         .text(messages.x, messages.y, '', { ...font, color: textColors.body, wordWrap: { width: messages.wrapWidth } })
@@ -49,7 +53,7 @@ export class Hud {
     })
   }
 
-  update(character: CharacterSnapshot | null, gold: number) {
+  update(character: CharacterSnapshot | null, inventory: InventorySnapshot) {
     this.bars.clear()
     if (!character) return
     const { hp, mp, exp, level, derived } = character
@@ -61,7 +65,8 @@ export class Hud {
     this.mpText.setText(`MP ${mp} / ${derived.mpMax}`)
     this.expText.setText(needed === null ? '已達上限' : `${exp} / ${needed}（${((exp / needed) * 100).toFixed(1)}%）`)
     this.levelText.setText(`Lv ${level}`)
-    this.goldText.setText(`金幣 ${gold}`)
+    this.goldText.setText(`金幣 ${inventory.gold}`)
+    this.loadText.setText(`負重 ${loadSummary(inventory.weight, inventory.capacity)}`).setColor(loadColors[inventory.load])
   }
 
   private visible(): readonly Message[] {

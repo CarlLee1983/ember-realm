@@ -16,6 +16,7 @@ export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
   dodge: '迴避',
   hpMax: 'HP 上限',
   mpMax: 'MP 上限',
+  carryCapacity: '負重上限',
 }
 
 export const rejectMessages: Readonly<Record<RejectReason, string>> = {

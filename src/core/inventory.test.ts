@@ -5,7 +5,7 @@ import { collectUntil, createGameWithInventory, createTestGame, monsterKind, scr
 
 const row = '..........'
 const bare = { weapon: null, armor: null }
-const baseStats = { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34 }
+const baseStats = { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34, carryCapacity: 90 }
 const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
 const packOf = (game: Game) => game.snapshot().inventory.pack.map(({ item, quantity }) => ({ id: item.id, quantity }))
 const wornOf = (game: Game) => ({ weapon: game.snapshot().inventory.equipment.weapon?.id ?? null, armor: game.snapshot().inventory.equipment.armor?.id ?? null })
@@ -98,7 +98,7 @@ describe('穿上與卸下', () => {
 
     const [blade, shell] = game.snapshot().inventory.pack
 
-    expect(blade?.statsIfEquipped).toEqual({ attack: 24, defense: 6, hit: 23, dodge: 10, hpMax: 110, mpMax: 34 })
+    expect(blade?.statsIfEquipped).toEqual({ attack: 24, defense: 6, hit: 23, dodge: 10, hpMax: 110, mpMax: 34, carryCapacity: 90 })
     expect(shell?.statsIfEquipped).toBeNull()
   })
 })
@@ -174,6 +174,8 @@ describe('背包內容與重量', () => {
       pack: [],
       equipment: { weapon: { id: 'blade', name: '長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 90, bonuses: { attack: 9, hit: 2 } }, armor: null },
       weight: 6,
+      capacity: 90,
+      load: 'normal',
     })
   })
 

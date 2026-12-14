@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import type { LootTable } from '../data/loot'
+import { parseMap } from './map'
+import { collect, collectUntil, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions } from './test-support'
+import type { GameEvent } from './events'
+
+const row = '..........'
+type Worn = { weapon: string | null; armor: string | null }
+const bare: Worn = { weapon: null, armor: null }
+const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
+const killed = (events: readonly GameEvent[]) => events.some(event => event.type === 'killed')
+const loadEvents = (events: readonly GameEvent[]) => events.filter(event => event.type === 'encumbrance-changed')
+
+/** 力 14 的劍士負重上限 90（20 + 力量 × 5）；測試用的甲殼每個重 1，方便湊出 50% 與 100%。 */
+function withPack(pack: ReturnType<typeof entry>[], options: TestGameOptions = {}, equipment = bare) {
+  return createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack, equipment }, options)
+}
+
+/** 玩家站在原點、怪物在隔壁格，一擊斃命後必掉 table 的內容；回傳擊殺後的遊戲。 */
+function killedMonsterDropping(pack: ReturnType<typeof entry>[], table: LootTable, rolls: readonly number[]) {
+  const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
+  const game = createGameWithInventory(map, { gold: 0, pack, equipment: bare }, { monsterKinds: { dummy: monsterKind({ maxHp: 1, loot: table }) }, random: scriptedRandom(0.5, 0.5, ...rolls) })
+  game.dispatch({ type: 'attack', monsterId: 1 })
+  collectUntil(game, killed)
+  game.drainEvents()
+  return game
+}
+
+const swordTable: LootTable = { entries: [{ itemId: 'sword', chance: 1 }] }
+const potionTable: LootTable = { entries: [{ itemId: 'potion', chance: 1 }] }
+const goldTable: LootTable = { entries: [], gold: { min: 5, max: 5, chance: 1 } }
+
+describe('負重上限', () => {
+  it('由力量決定：力 14 時是 90，快照的角色數值與背包都帶這個上限', () => {
+    const game = withPack([entry('shell', 3)])
+
+    expect(game.snapshot().character?.derived.carryCapacity).toBe(90)
+    expect(game.snapshot().inventory).toMatchObject({ weight: 3, capacity: 90, load: 'normal' })
+  })
+
+  it('分配力量點數後上限提高：每點力量 +5', () => {
+    const game = withPack([], { character: { unspentPoints: 3 } })
+
+    game.dispatch({ type: 'allocate-points', points: { str: 1 } })
+    expect(game.snapshot().inventory.capacity).toBe(95)
+
+    game.dispatch({ type: 'allocate-points', points: { str: 2 } })
+    expect(game.snapshot().character?.derived.carryCapacity).toBe(105)
+  })
+
+  it('分配力量讓比例降回 50% 以下：發出 encumbrance-changed 回到 normal', () => {
+    const game = withPack([entry('shell', 46)], { character: { unspentPoints: 1 } })
+    expect(game.snapshot().inventory.load).toBe('heavy')
+
+    game.dispatch({ type: 'allocate-points', points: { str: 1 } })
+
+    expect(game.drainEvents()).toEqual([{ type: 'encumbrance-changed', load: 'normal' }])
+    expect(game.snapshot().inventory).toMatchObject({ weight: 46, capacity: 95, load: 'normal' })
+  })
+})
+
+describe('負重狀態', () => {
+  it('50% 以內是 normal、超過 50% 是 heavy、達到 100% 是 full；穿在身上的裝備也計入', () => {
+    const loadOf = (pack: ReturnType<typeof entry>[], equipment = bare) => withPack(pack, {}, equipment).snapshot().inventory.load
+
+    expect(loadOf([entry('shell', 45)])).toBe('normal')
+    expect(loadOf([entry('shell', 46)])).toBe('heavy')
+    expect(loadOf([entry('shell', 89)])).toBe('heavy')
+    expect(loadOf([entry('shell', 90)])).toBe('full')
+    expect(loadOf([entry('shell', 40)], { weapon: 'sword', armor: 'vest' })).toBe('heavy')
+  })
+
+  it('丟棄使比例跨過 50%：發出 encumbrance-changed，撿回來再跨回去又發一次；讀檔當下不發', () => {
+    const game = withPack([entry('shell', 46)])
+    expect(game.drainEvents()).toEqual([])
+
+    game.dispatch({ type: 'drop', itemId: 'shell' })
+    expect(loadEvents(game.drainEvents())).toEqual([{ type: 'encumbrance-changed', load: 'normal' }])
+
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    const events = collect(game, 100)
+    expect(loadEvents(events)).toEqual([{ type: 'encumbrance-changed', load: 'heavy' }])
+    expect(game.snapshot().inventory.weight).toBe(46)
+  })
+
+  it('同一個狀態內重量改變不重複發事件', () => {
+    const game = withPack([entry('shell', 60)])
+
+    game.dispatch({ type: 'drop', itemId: 'shell', quantity: 10 })
+
+    expect(game.drainEvents().map(event => event.type)).toEqual(['dropped'])
+  })
+})
+
+describe('負重與自然回復', () => {
+  it('負重剛好 50% 時照常回復；超過 50% 就停止，降回來後恢復', () => {
+    const half = withPack([entry('shell', 45)], { character: { hp: 50 } })
+    collect(half, 10)
+    expect(half.snapshot().character?.hp).toBe(56)
+
+    const heavy = withPack([entry('shell', 46)], { character: { hp: 50 } })
+    collect(heavy, 60_000)
+    expect(heavy.snapshot().character?.hp).toBe(50)
+
+    heavy.dispatch({ type: 'drop', itemId: 'shell' })
+    collect(heavy, 10)
+    expect(heavy.snapshot().character?.hp).toBe(56)
+  })
+
+  it('負重已滿也不回復', () => {
+    const game = withPack([entry('shell', 90)], { character: { hp: 50 } })
+
+    collect(game, 60_000)
+
+    expect(game.snapshot().character?.hp).toBe(50)
+  })
+})
+
+describe('負重與撿取', () => {
+  it('撿起後剛好 100%：允許，並發出 full', () => {
+    const game = killedMonsterDropping([entry('shell', 88)], potionTable, [0.5])
+
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    const events = collect(game, 1000)
+
+    expect(events.map(event => event.type)).toEqual(['picked-up', 'encumbrance-changed'])
+    expect(game.snapshot().inventory).toMatchObject({ weight: 90, load: 'full' })
+  })
+
+  it('撿起後會超過 100%：被拒，東西留在地上，發一次 pickup-refused', () => {
+    const game = killedMonsterDropping([entry('shell', 88)], swordTable, [0.5])
+    const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', quantity: 1 }
+
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    const events = collect(game, 3000)
+
+    expect(events).toEqual([{ type: 'pickup-refused', groundItemId: 1, loot: sword, reason: 'overweight' }])
+    expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([sword])
+    expect(game.snapshot().inventory.weight).toBe(88)
+    expect(game.snapshot().player.pickupTarget).toBeNull()
+  })
+
+  it('背包已滿（100%）時連最輕的東西都撿不起來，丟掉東西後就撿得起來', () => {
+    const game = killedMonsterDropping([entry('shell', 88), entry('potion')], swordTable, [0.5])
+    expect(game.snapshot().inventory.load).toBe('full')
+
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    expect(collect(game, 1000).map(event => event.type)).toEqual(['pickup-refused'])
+
+    game.dispatch({ type: 'drop', itemId: 'shell', quantity: 4 })
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    const events = collect(game, 1000)
+
+    expect(events.filter(event => event.type === 'picked-up')).toHaveLength(1)
+    expect(game.snapshot().inventory.weight).toBe(90)
+  })
+
+  it('金幣沒有重量：負重已滿時仍可撿', () => {
+    const game = killedMonsterDropping([entry('shell', 90)], goldTable, [0, 0.5])
+
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    const events = collect(game, 1000)
+
+    expect(events.map(event => event.type)).toEqual(['picked-up'])
+    expect(game.snapshot().inventory).toMatchObject({ gold: 5, weight: 90, load: 'full' })
+  })
+})

@@ -2,7 +2,7 @@ import { characterRules, levelCap } from '../core/character'
 import type { Actor, GameEvent } from '../core/events'
 import { isNotable } from '../core/items'
 import type { Loot } from '../core/loot'
-import { rarityLabels } from './item-labels'
+import { loadMessages, rarityLabels } from './item-labels'
 import { goldColor, rarityColors, textColors } from './theme'
 
 /** 訊息欄的一行：道具相關的行用稀有度（或金幣）的顏色。 */
@@ -56,6 +56,10 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return { text: `你穿上了${event.name}`, color: rarityColors[event.rarity] }
     case 'unequipped':
       return { text: `你卸下了${event.name}`, color: rarityColors[event.rarity] }
+    case 'pickup-refused':
+      return { text: `負重已滿，撿不起${lootText(event.loot)}`, color: textColors.damageTaken }
+    case 'encumbrance-changed':
+      return plain(loadMessages[event.load])
     case 'save-due':
       return null
   }

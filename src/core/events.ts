@@ -1,4 +1,5 @@
 import type { EquipmentSlot, Rarity } from '../data/items'
+import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
 
 /** 事件裡指稱戰鬥雙方的方式。 */
@@ -15,6 +16,10 @@ export type GameEvent =
   /** 怪物死亡後掉在地上的東西；x、y 是掉落的格子。 */
   | { readonly type: 'loot-dropped'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }
   | { readonly type: 'picked-up'; readonly groundItemId: number; readonly loot: Loot }
+  /** 撿起後會超過負重上限；東西留在地上。 */
+  | { readonly type: 'pickup-refused'; readonly groundItemId: number; readonly loot: Loot; readonly reason: 'overweight' }
+  /** 負重狀態換了一檔（normal／heavy／full）；load 是換過去的新狀態。 */
+  | { readonly type: 'encumbrance-changed'; readonly load: LoadBand }
   /** 地上的東西停留時間到了，消失。 */
   | { readonly type: 'item-expired'; readonly groundItemId: number; readonly loot: Loot }
   /** 玩家自己丟到腳下的東西，groundItemId 是它在地上的編號。 */

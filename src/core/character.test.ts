@@ -23,14 +23,14 @@ describe('建角與屬性', () => {
       hp: 110,
       mp: 34,
       attributes: { str: 14, dex: 10, con: 12, int: 8 },
-      derived: { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34 },
+      derived: { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34, carryCapacity: 90 },
     })
   })
 
   it.each([
-    ['偏敏捷', { str: 0, dex: 10, con: 0, int: 2 }, { attack: 9, defense: 4, hit: 37, dodge: 18, hpMax: 90, mpMax: 40 }],
-    ['體質為奇數時防禦向下取整', { str: 4, dex: 3, con: 5, int: 0 }, { attack: 13, defense: 6, hit: 23, dodge: 11, hpMax: 115, mpMax: 34 }],
-    ['偏智力', { str: 0, dex: 0, con: 2, int: 10 }, { attack: 9, defense: 5, hit: 17, dodge: 8, hpMax: 100, mpMax: 64 }],
+    ['偏敏捷', { str: 0, dex: 10, con: 0, int: 2 }, { attack: 9, defense: 4, hit: 37, dodge: 18, hpMax: 90, mpMax: 40, carryCapacity: 60 }],
+    ['體質為奇數時防禦向下取整', { str: 4, dex: 3, con: 5, int: 0 }, { attack: 13, defense: 6, hit: 23, dodge: 11, hpMax: 115, mpMax: 34, carryCapacity: 80 }],
+    ['偏智力', { str: 0, dex: 0, con: 2, int: 10 }, { attack: 9, defense: 5, hit: 17, dodge: 8, hpMax: 100, mpMax: 64, carryCapacity: 60 }],
   ])('%s：衍生數值', (_label, points, derived) => {
     const game = createTestGame(map)
     game.dispatch({ type: 'create-character', name: '艾倫', points })

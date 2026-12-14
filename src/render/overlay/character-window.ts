@@ -1,7 +1,9 @@
 import type { Attributes, CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
+import type { InventorySnapshot } from '../../core/inventory'
 import { createAllocator } from './allocator'
 import { button, el } from './dom'
+import { loadLabels, loadSummary } from '../item-labels'
 import { rejectMessages } from './labels'
 
 export interface CharacterWindow {
@@ -14,8 +16,8 @@ interface Built {
   readonly shape: string
   /** 預覽中、尚未確認的屬性分配。 */
   points(): Attributes
-  /** 就地更新會隨戰鬥變動的數值（經驗、HP/MP），不動到預覽中的屬性分配。 */
-  refresh(character: CharacterSnapshot): void
+  /** 就地更新會隨戰鬥與撿取變動的數值（經驗、HP/MP、負重），不動到預覽中的屬性分配。 */
+  refresh(character: CharacterSnapshot, inventory: InventorySnapshot): void
 }
 
 const shapeOf = ({ level, unspentPoints }: CharacterSnapshot) => `${level}:${unspentPoints}`
@@ -32,24 +34,24 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
   }
 
   function sync() {
-    const { character } = game.snapshot()
+    const { character, inventory } = game.snapshot()
     if (!panel || !character) return
     if (shapeOf(character) !== panel.shape) open(panel.points())
-    else panel.refresh(character)
+    else panel.refresh(character, inventory)
     frame = requestAnimationFrame(sync)
   }
 
   /** preview：重建時沿用的預覽配點（升級或點數變動後仍合法才會保留）。 */
   function open(preview?: Attributes) {
-    const { character } = game.snapshot()
+    const { character, inventory } = game.snapshot()
     if (!character) return
     close()
-    panel = build(character, preview)
+    panel = build(character, inventory, preview)
     root.append(panel.element)
     frame = requestAnimationFrame(sync)
   }
 
-  function build(character: CharacterSnapshot, preview?: Attributes): Built {
+  function build(character: CharacterSnapshot, inventory: InventorySnapshot, preview?: Attributes): Built {
     const { level, derived, attributes, unspentPoints } = character
     const editable = unspentPoints > 0
     const message = el('p', { class: 'message', role: 'status' })
@@ -84,14 +86,15 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       { label: '經驗', id: 'info-exp', valueOf: (state: CharacterSnapshot) => String(state.exp) },
       { label: 'HP', id: 'info-hp', valueOf: (state: CharacterSnapshot) => `${state.hp} / ${state.derived.hpMax}` },
       { label: 'MP', id: 'info-mp', valueOf: (state: CharacterSnapshot) => `${state.mp} / ${state.derived.mpMax}` },
+      { label: '負重', id: 'info-load', valueOf: (_: CharacterSnapshot, held: InventorySnapshot) => `${loadSummary(held.weight, held.capacity)} ${loadLabels[held.load]}` },
     ].map(row => ({ ...row, cell: el('dd', { 'data-testid': row.id }) }))
-    const refresh = (state: CharacterSnapshot) => {
+    const refresh = (state: CharacterSnapshot, held: InventorySnapshot) => {
       for (const { valueOf, cell } of rows) {
-        const value = valueOf(state)
+        const value = valueOf(state, held)
         if (cell.textContent !== value) cell.textContent = value
       }
     }
-    refresh(character)
+    refresh(character, inventory)
     const info = el('dl', { class: 'info' }, ...rows.flatMap(({ label, cell }) => [el('dt', {}, label), cell]))
 
     const element = el(

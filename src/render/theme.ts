@@ -1,3 +1,4 @@
+import type { LoadBand } from '../core/encumbrance'
 import type { Rarity } from '../core/items'
 import type { Terrain } from '../core/map'
 import { PANEL_HEIGHT, VIEW } from './iso'
@@ -52,6 +53,13 @@ export const rarityColors: Readonly<Record<Rarity, string>> = {
 
 export const goldColor = '#f5d76e'
 
+/** 底部面板負重文字的顏色：越重越醒目。 */
+export const loadColors: Readonly<Record<LoadBand, string>> = {
+  normal: textColors.body,
+  heavy: textColors.levelUp,
+  full: textColors.damageTaken,
+}
+
 /** 地上道具色塊用的數值色。 */
 export const colorValue = (css: string) => Number.parseInt(css.slice(1), 16)
 
@@ -78,6 +86,7 @@ export const hudLayout = {
   exp: { x: 224, y: panelLayout.top + 34, width: 124 },
   level: { x: 300, y: panelLayout.top + 12 },
   gold: { x: 16, y: panelLayout.top + 70 },
+  load: { x: 224, y: panelLayout.top + 70 },
   expText: { x: 224, y: panelLayout.top + 54 },
   messages: { x: 620, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 324 },
   font: { ...panelLayout.labelFont, fontSize: '11px' },

@@ -4,7 +4,7 @@ import { regenRules } from '../data/combat'
 export { attributeKeys, characterRules, type AttributeKey, type Attributes }
 
 /** 衍生數值鍵；順序即畫面顯示順序。 */
-export const derivedStatKeys = ['attack', 'defense', 'hit', 'dodge', 'hpMax', 'mpMax'] as const
+export const derivedStatKeys = ['attack', 'defense', 'hit', 'dodge', 'hpMax', 'mpMax', 'carryCapacity'] as const
 export type DerivedStatKey = (typeof derivedStatKeys)[number]
 export type DerivedStats = Readonly<Record<DerivedStatKey, number>>
 
@@ -19,6 +19,7 @@ const statFormulas: Readonly<Record<DerivedStatKey, Formula>> = {
   dodge: a => a.dex * k.dodgePerDex,
   hpMax: (a, level) => k.hpBase + a.con * k.hpPerCon + (level - 1) * k.hpPerLevel,
   mpMax: (a, level) => k.mpBase + a.int * k.mpPerInt + (level - 1) * k.mpPerLevel,
+  carryCapacity: a => k.carryBase + a.str * k.carryPerStr,
 }
 
 function sumOf(values: readonly number[]): number {

@@ -82,7 +82,7 @@ test.describe('建角畫面', () => {
       hp: 110,
       mp: 34,
       attributes: { str: 14, dex: 10, con: 12, int: 8 },
-      derived: { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34 },
+      derived: { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34, carryCapacity: 90 },
     })
     const start = await page.evaluate(() => window.__ember!.snapshot().player)
     const point = await page.evaluate(tile => window.__ember!.clientPointOf(tile), { x: start.x + 3, y: start.y })

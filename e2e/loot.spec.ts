@@ -29,5 +29,5 @@ test('擊殺甲蟲後撿起掉落的灰燼甲殼與金幣：訊息欄、背包�
   const inventory = page.getByRole('dialog', { name: '背包' })
   await expect(inventory.getByTestId('pack-item')).toHaveText(/灰燼甲殼/)
   await expect(page.getByTestId('inventory-gold')).toHaveText(String(coins.loot.amount))
-  await expect(page.getByTestId('inventory-weight')).toHaveText('1')
+  await expect(page.getByTestId('inventory-weight')).toHaveText('1 / 90（1.1%）')
 })

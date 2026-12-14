@@ -18,6 +18,7 @@ import {
   type CreationRejection,
 } from './character'
 import { rollAttack } from './combat'
+import { canCarry, loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type Actor, type GameEvent } from './events'
 import {
   addLoot,
@@ -26,7 +27,9 @@ import {
   equipItem,
   equipmentBonuses,
   inventorySnapshot,
+  lootWeight,
   restoreInventory,
+  totalWeight,
   unequipItem,
   type InventoryRejection,
   type InventorySnapshot,
@@ -134,6 +137,8 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
   let nextRegenAt = 0
   let events: GameEvent[] = []
   let monsters = spawnMonsters(map, monsterKinds)
+  /** 上一次對外報告的負重狀態；讀檔當下的狀態是起點，不發事件。 */
+  let load = currentLoad()
 
   function emit(event: GameEvent) {
     events.push(freezeDeep(event))
@@ -152,6 +157,18 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     return deriveStats(state.attributes, state.level, equipmentBonuses(inventory, items))
   }
 
+  function currentLoad(): LoadBand {
+    return character ? loadBand(totalWeight(inventory, items), playerStats(character).carryCapacity) : 'normal'
+  }
+
+  /** 重量或上限變動後呼叫：負重狀態換檔就發一次事件。 */
+  function reportLoad() {
+    const now = currentLoad()
+    if (now === load) return
+    load = now
+    emit({ type: 'encumbrance-changed', load: now })
+  }
+
   function placeLoot(loot: GroundItem['loot'], at: Tile): GroundItem {
     const item = placeOnGround(nextGroundId, loot, at, timeMs)
     nextGroundId += 1
@@ -168,9 +185,13 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     }
   }
 
-  function pickUp(item: GroundItem) {
-    ground = ground.filter(other => other.id !== item.id)
+  function pickUp(item: GroundItem, state: CharacterState) {
     pickupTarget = null
+    if (!canCarry(totalWeight(inventory, items), lootWeight(items, item.loot), playerStats(state).carryCapacity)) {
+      emit({ type: 'pickup-refused', groundItemId: item.id, loot: item.loot, reason: 'overweight' })
+      return
+    }
+    ground = ground.filter(other => other.id !== item.id)
     inventory = addLoot(inventory, items, item.loot)
     emit({ type: 'picked-up', groundItemId: item.id, loot: item.loot })
   }
@@ -236,7 +257,7 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     const distance = distancePerStep(WALK_SPEED)
     const wanted = ground.find(item => item.id === pickupTarget)
     if (!monster && wanted) {
-      if (canStrike(map, player, wanted.tile)) pickUp(wanted)
+      if (canStrike(map, player, wanted.tile)) pickUp(wanted, state)
       else player = chase(pathfinder, player, wanted.tile, distance)
       return state
     }
@@ -257,7 +278,7 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
   }
 
   function regen(state: CharacterState): CharacterState {
-    if (timeMs < nextRegenAt) return state
+    if (timeMs < nextRegenAt || load !== 'normal') return state
     nextRegenAt = timeMs + regenRules.intervalMs
     return regenerate(state)
   }
@@ -272,6 +293,7 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
       if (monster) state = monsterAct(state, monster)
     }
     character = regen(state)
+    reportLoad()
   }
 
   function savedInventory(): SaveData['inventory'] {
@@ -284,65 +306,71 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     return last ? Object.freeze({ x: last.x, y: last.y }) : null
   }
 
+  function execute(command: Command): CommandResult {
+    switch (command.type) {
+      case 'move':
+        if (!character) return { ok: false, reason: 'no-character' }
+        target = null
+        pickupTarget = null
+        player = { ...player, route: planRoute(pathfinder, player.position, command.to), chaseGoal: null }
+        return { ok: true }
+      case 'attack': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        if (!monsters.some(monster => monster.id === command.monsterId)) return { ok: false, reason: 'monster-not-found' }
+        target = command.monsterId
+        pickupTarget = null
+        player = { ...player, route: [], chaseGoal: null }
+        return { ok: true }
+      }
+      case 'pick-up': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        if (!ground.some(item => item.id === command.groundItemId)) return { ok: false, reason: 'ground-item-not-found' }
+        target = null
+        pickupTarget = command.groundItemId
+        player = { ...player, route: [], chaseGoal: null }
+        return { ok: true }
+      }
+      case 'equip':
+      case 'unequip': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        const change = command.type === 'equip' ? equipItem(inventory, items, command.itemId) : unequipItem(inventory, items, command.slot)
+        if (!change.ok) return change
+        inventory = change.inventory
+        change.events.forEach(emit)
+        return { ok: true }
+      }
+      case 'drop': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        const dropped = dropItem(inventory, items, command.itemId, command.quantity ?? 1)
+        if (!dropped.ok) return dropped
+        inventory = dropped.inventory
+        const item = placeLoot(dropped.loot, tileOf(player.position))
+        emit({ type: 'dropped', groundItemId: item.id, loot: dropped.loot })
+        return { ok: true }
+      }
+      case 'create-character': {
+        if (character) return { ok: false, reason: 'character-exists' }
+        const reason = checkCreation(command.name, command.points)
+        if (reason) return { ok: false, reason }
+        character = newCharacter(command.name, command.points)
+        return { ok: true }
+      }
+      case 'allocate-points': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        const reason = checkAllocation(command.points, character.unspentPoints)
+        if (reason) return { ok: false, reason }
+        character = allocatePoints(character, command.points)
+        return { ok: true }
+      }
+    }
+  }
+
   return {
     map,
     dispatch(command) {
-      switch (command.type) {
-        case 'move':
-          if (!character) return { ok: false, reason: 'no-character' }
-          target = null
-          pickupTarget = null
-          player = { ...player, route: planRoute(pathfinder, player.position, command.to), chaseGoal: null }
-          return { ok: true }
-        case 'attack': {
-          if (!character) return { ok: false, reason: 'no-character' }
-          if (!monsters.some(monster => monster.id === command.monsterId)) return { ok: false, reason: 'monster-not-found' }
-          target = command.monsterId
-          pickupTarget = null
-          player = { ...player, route: [], chaseGoal: null }
-          return { ok: true }
-        }
-        case 'pick-up': {
-          if (!character) return { ok: false, reason: 'no-character' }
-          if (!ground.some(item => item.id === command.groundItemId)) return { ok: false, reason: 'ground-item-not-found' }
-          target = null
-          pickupTarget = command.groundItemId
-          player = { ...player, route: [], chaseGoal: null }
-          return { ok: true }
-        }
-        case 'equip':
-        case 'unequip': {
-          if (!character) return { ok: false, reason: 'no-character' }
-          const change = command.type === 'equip' ? equipItem(inventory, items, command.itemId) : unequipItem(inventory, items, command.slot)
-          if (!change.ok) return change
-          inventory = change.inventory
-          change.events.forEach(emit)
-          return { ok: true }
-        }
-        case 'drop': {
-          if (!character) return { ok: false, reason: 'no-character' }
-          const dropped = dropItem(inventory, items, command.itemId, command.quantity ?? 1)
-          if (!dropped.ok) return dropped
-          inventory = dropped.inventory
-          const item = placeLoot(dropped.loot, tileOf(player.position))
-          emit({ type: 'dropped', groundItemId: item.id, loot: dropped.loot })
-          return { ok: true }
-        }
-        case 'create-character': {
-          if (character) return { ok: false, reason: 'character-exists' }
-          const reason = checkCreation(command.name, command.points)
-          if (reason) return { ok: false, reason }
-          character = newCharacter(command.name, command.points)
-          return { ok: true }
-        }
-        case 'allocate-points': {
-          if (!character) return { ok: false, reason: 'no-character' }
-          const reason = checkAllocation(command.points, character.unspentPoints)
-          if (reason) return { ok: false, reason }
-          character = allocatePoints(character, command.points)
-          return { ok: true }
-        }
-      }
+      const result = execute(command)
+      reportLoad()
+      return result
     },
     advance(ms) {
       pending += ms

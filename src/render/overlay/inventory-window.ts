@@ -2,7 +2,7 @@ import { derivedStatKeys, type CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
 import type { PackEntrySnapshot } from '../../core/inventory'
 import { equipmentSlots, type EquipmentSlot, type ItemInfo } from '../../core/items'
-import { kindLabels, slotLabels } from '../item-labels'
+import { kindLabels, loadLabels, loadSummary, slotLabels } from '../item-labels'
 import { button, el } from './dom'
 import { rejectMessages, statLabels } from './labels'
 
@@ -25,7 +25,7 @@ function comparison(character: CharacterSnapshot, after: PackEntrySnapshot['stat
     })
 }
 
-/** 背包視窗：金幣、總重量、身上裝備（可卸下）與背包清單（可穿上、丟棄），穿上前顯示新舊數值比較。 */
+/** 背包視窗：金幣、負重、身上裝備（可卸下）與背包清單（可穿上、丟棄），穿上前顯示新舊數值比較。 */
 export function createInventoryWindow(root: HTMLElement, game: Game): InventoryWindow {
   let panel: HTMLElement | null = null
   let shown = ''
@@ -79,8 +79,10 @@ export function createInventoryWindow(root: HTMLElement, game: Game): InventoryW
         { class: 'info' },
         el('dt', {}, '金幣'),
         el('dd', { 'data-testid': 'inventory-gold' }, String(inventory.gold)),
-        el('dt', {}, '總重量'),
-        el('dd', { 'data-testid': 'inventory-weight' }, String(inventory.weight)),
+        el('dt', {}, '負重'),
+        el('dd', { 'data-testid': 'inventory-weight' }, loadSummary(inventory.weight, inventory.capacity)),
+        el('dt', {}, '負重狀態'),
+        el('dd', { 'data-testid': 'inventory-load' }, loadLabels[inventory.load]),
       ),
       el('p', { class: 'message', role: 'status' }, message),
       el('h3', {}, '裝備'),

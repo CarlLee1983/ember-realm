@@ -72,7 +72,7 @@ export class TownScene extends Phaser.Scene {
     this.player.setPosition(at.x, at.y).setDepth(depthOf(player))
     this.monsters.sync(snapshot.monsters, player.target)
     this.groundItems.sync(snapshot.groundItems)
-    this.hud.update(snapshot.character, snapshot.inventory.gold)
+    this.hud.update(snapshot.character, snapshot.inventory)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
   }
 
