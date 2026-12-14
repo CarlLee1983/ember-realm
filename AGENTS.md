@@ -14,7 +14,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 ## 分層（ADR 0002）
 
 - `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame()`：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
-- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。
+- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/data/`：資料定義（地圖、之後的道具、怪物、掉寶表等），與規則程式分離。
 - 尋路使用 `easystarjs`（同步模式），不自己寫尋路。
 

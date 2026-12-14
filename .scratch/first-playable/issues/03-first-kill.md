@@ -13,5 +13,7 @@
 - [ ] 自然回復在戰鬥中停止、脫戰後恢復
 - [ ] 以上皆以 Vitest 透過核心入口驗證
 - [ ] Playwright：建角後走到怪旁點擊，最終看到經驗增加
+- [ ] 補測 ticket 02 遺留的正向路徑：升級取得屬性點後，「分配屬性點」指令生效（Vitest），角色資訊視窗預覽並確認後數值改變（Playwright）
+- [ ] 角色資訊視窗開著時隨核心狀態即時更新（等級、經驗、HP/MP、可用點數）
 
 參考：`.scratch/first-playable/spec.md`、`GLOSSARY.md`、`docs/adr/`。

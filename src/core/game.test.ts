@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createGame, STEP_MS } from './game'
+import { STEP_MS } from './game'
 import { parseMap, type GameMap } from './map'
+import { createGameWithCharacter } from './test-support'
 
 function walkUntilStill(map: GameMap, target: { x: number; y: number }, maxMs = 20_000) {
-  const game = createGame({ map })
+  const game = createGameWithCharacter(map)
   game.dispatch({ type: 'move', to: target })
   const visited: { x: number; y: number }[] = []
   for (let elapsed = 0; elapsed < maxMs && game.snapshot().player.destination; elapsed += STEP_MS) {
@@ -41,7 +42,7 @@ describe('移動到某格', () => {
   })
 
   it('推進時間時位置逐步前進，每秒走 5 格', () => {
-    const game = createGame({ map: parseMap(['..........'], { x: 0, y: 0 }) })
+    const game = createGameWithCharacter(parseMap(['..........'], { x: 0, y: 0 }))
     game.dispatch({ type: 'move', to: { x: 9, y: 0 } })
 
     game.advance(500)
@@ -54,7 +55,7 @@ describe('移動到某格', () => {
   })
 
   it('走到一半重下指令會改道，不再前往舊目的地', () => {
-    const game = createGame({ map: parseMap(['..........', '..........', '..........'], { x: 0, y: 0 }) })
+    const game = createGameWithCharacter(parseMap(['..........', '..........', '..........'], { x: 0, y: 0 }))
     game.dispatch({ type: 'move', to: { x: 9, y: 0 } })
     game.advance(600)
     expect(game.snapshot().player.x).toBeCloseTo(3)
@@ -66,7 +67,7 @@ describe('移動到某格', () => {
   })
 
   it('快照是唯讀的，外部改不到核心狀態', () => {
-    const game = createGame({ map: parseMap(['.....'], { x: 0, y: 0 }) })
+    const game = createGameWithCharacter(parseMap(['.....'], { x: 0, y: 0 }))
     const snapshot = game.snapshot()
 
     expect(() => {
@@ -76,7 +77,7 @@ describe('移動到某格', () => {
   })
 
   it('改快照裡的目的地不會讓角色改道', () => {
-    const game = createGame({ map: parseMap(['.....', '.....'], { x: 0, y: 0 }) })
+    const game = createGameWithCharacter(parseMap(['.....', '.....'], { x: 0, y: 0 }))
     game.dispatch({ type: 'move', to: { x: 4, y: 0 } })
     game.advance(100)
     const { destination } = game.snapshot().player
@@ -90,7 +91,7 @@ describe('移動到某格', () => {
   })
 
   it('走在兩格之間改下目前所在格，會回到那一格的中心', () => {
-    const game = createGame({ map: parseMap(['..........'], { x: 0, y: 0 }) })
+    const game = createGameWithCharacter(parseMap(['..........'], { x: 0, y: 0 }))
     game.dispatch({ type: 'move', to: { x: 9, y: 0 } })
     game.advance(250)
     expect(game.snapshot().player.x).toBeCloseTo(1.25)
@@ -106,7 +107,7 @@ describe('移動到某格', () => {
     const blocked = [{ x: 3, y: 1 }, { x: 1, y: 3 }]
     for (const to of [{ x: 4, y: 0 }, { x: 0, y: 4 }, { x: 5, y: 0 }, { x: 0, y: 5 }]) {
       for (let reroutedAt = 50; reroutedAt <= 700; reroutedAt += 50) {
-        const game = createGame({ map: parseMap(rows, { x: 0, y: 0 }) })
+        const game = createGameWithCharacter(parseMap(rows, { x: 0, y: 0 }))
         game.dispatch({ type: 'move', to: { x: 5, y: 5 } })
         game.advance(reroutedAt)
         game.dispatch({ type: 'move', to })

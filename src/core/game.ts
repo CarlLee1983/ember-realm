@@ -1,3 +1,15 @@
+import {
+  allocatePoints,
+  characterSnapshot,
+  checkAllocation,
+  checkCreation,
+  newCharacter,
+  type AllocationRejection,
+  type Attributes,
+  type CharacterSnapshot,
+  type CharacterState,
+  type CreationRejection,
+} from './character'
 import { tileOf, type GameMap, type Point, type Tile } from './map'
 import { Pathfinder } from './pathfinding'
 
@@ -6,10 +18,19 @@ export const STEP_MS = 10
 /** 角色步行速度，單位為格／秒。 */
 export const WALK_SPEED = 5
 
-export type Command = { readonly type: 'move'; readonly to: Tile }
+export type Command =
+  | { readonly type: 'move'; readonly to: Tile }
+  | { readonly type: 'create-character'; readonly name: string; readonly points: Attributes }
+  | { readonly type: 'allocate-points'; readonly points: Partial<Attributes> }
+
+export type RejectReason = 'no-character' | 'character-exists' | CreationRejection | AllocationRejection
+
+export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 
 export interface Snapshot {
   readonly timeMs: number
+  /** 建角前為 null。 */
+  readonly character: CharacterSnapshot | null
   readonly player: Point & {
     /** 移動中的最終目的格；沒有在走時為 null。 */
     readonly destination: Tile | null
@@ -18,7 +39,7 @@ export interface Snapshot {
 
 export interface Game {
   readonly map: GameMap
-  dispatch(command: Command): void
+  dispatch(command: Command): CommandResult
   advance(ms: number): void
   snapshot(): Snapshot
 }
@@ -29,6 +50,7 @@ export function createGame({ map }: { map: GameMap }): Game {
   let pending = 0
   let position: Point = map.spawn
   let route: Tile[] = []
+  let character: CharacterState | null = null
 
   function move(to: Tile) {
     const from = tileOf(position)
@@ -64,7 +86,26 @@ export function createGame({ map }: { map: GameMap }): Game {
   return {
     map,
     dispatch(command) {
-      move(command.to)
+      switch (command.type) {
+        case 'move':
+          if (!character) return { ok: false, reason: 'no-character' }
+          move(command.to)
+          return { ok: true }
+        case 'create-character': {
+          if (character) return { ok: false, reason: 'character-exists' }
+          const reason = checkCreation(command.name, command.points)
+          if (reason) return { ok: false, reason }
+          character = newCharacter(command.name, command.points)
+          return { ok: true }
+        }
+        case 'allocate-points': {
+          if (!character) return { ok: false, reason: 'no-character' }
+          const reason = checkAllocation(command.points, character.unspentPoints)
+          if (reason) return { ok: false, reason }
+          character = allocatePoints(character, command.points)
+          return { ok: true }
+        }
+      }
     },
     advance(ms) {
       pending += ms
@@ -76,6 +117,7 @@ export function createGame({ map }: { map: GameMap }): Game {
     snapshot() {
       return Object.freeze({
         timeMs,
+        character: character && characterSnapshot(character),
         player: Object.freeze({ x: position.x, y: position.y, destination: destination() }),
       })
     },

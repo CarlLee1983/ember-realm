@@ -2,6 +2,7 @@ import './style.css'
 import { createGame, type Snapshot } from './core/game'
 import type { Tile } from './core/map'
 import { townMap } from './data/town-map'
+import { mountOverlay } from './render/overlay/overlay'
 import { launch } from './render/phaser'
 
 declare global {
@@ -16,6 +17,7 @@ declare global {
 
 const game = createGame({ map: townMap })
 const scene = launch(game)
+mountOverlay(game)
 
 if (import.meta.env.DEV) {
   window.__ember = {

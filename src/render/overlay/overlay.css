@@ -1,0 +1,141 @@
+#overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  font-family: var(--ember-font);
+  font-size: var(--ember-font-size);
+  color: var(--ember-text);
+}
+
+#overlay .scrim {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: var(--ember-scrim);
+  pointer-events: auto;
+}
+
+#overlay .window {
+  box-sizing: border-box;
+  width: 340px;
+  max-height: 100vh;
+  overflow: auto;
+  padding: 12px 16px 16px;
+  background: var(--ember-bg);
+  border: 2px solid var(--ember-border);
+  pointer-events: auto;
+}
+
+#overlay .character-window {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  max-height: calc(100vh - 32px);
+}
+
+#overlay h2 {
+  margin: 0 0 12px;
+  font-size: 1.15em;
+  color: var(--ember-label);
+}
+
+#overlay header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+#overlay .name-field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+#overlay input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
+}
+
+#overlay .remaining {
+  margin: 0 0 8px;
+  color: var(--ember-label);
+}
+
+#overlay ul.attributes {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+#overlay ul.attributes li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+#overlay .label {
+  width: 3em;
+}
+
+#overlay .value {
+  min-width: 2em;
+  text-align: center;
+}
+
+#overlay dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  padding: 8px;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
+}
+
+#overlay dt {
+  color: var(--ember-muted);
+}
+
+#overlay dd {
+  margin: 0;
+}
+
+#overlay button {
+  min-width: 1.8em;
+  padding: 2px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
+  cursor: pointer;
+}
+
+#overlay button:disabled {
+  color: var(--ember-muted);
+  cursor: not-allowed;
+}
+
+#overlay .actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+#overlay .actions button {
+  padding: 4px 16px;
+}
+
+#overlay .message {
+  min-height: 1.4em;
+  margin: 0 0 8px;
+  color: var(--ember-warning);
+}

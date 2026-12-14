@@ -1,0 +1,155 @@
+import { expect, test } from '@playwright/test'
+import { addPoints, createCharacter, enterTown, expectPlayerStaysStill, openGame } from './support'
+
+test.describe('建角畫面', () => {
+  test.beforeEach(async ({ page }) => {
+    await openGame(page)
+  })
+
+  test('第一次開啟先顯示建角畫面，點數沒分完時不能確認並顯示原因', async ({ page }) => {
+    await expect(page.getByRole('dialog', { name: '建立角色' })).toBeVisible()
+    expect(await page.evaluate(() => window.__ember!.snapshot().character)).toBeNull()
+    await expect(page.getByTestId('remaining')).toHaveText('12')
+
+    await page.getByLabel('名稱').fill('艾倫')
+    await addPoints(page, '力量', 5)
+
+    await expect(page.getByTestId('remaining')).toHaveText('7')
+    await expect(page.getByRole('button', { name: '確認' })).toBeDisabled()
+    await expect(page.getByRole('status')).toContainText('全部分配完才能確認')
+  })
+
+  test('名稱空白或超過 12 個字元時不能確認並顯示原因', async ({ page }) => {
+    await addPoints(page, '力量', 10)
+    await addPoints(page, '敏捷', 2)
+
+    await page.getByLabel('名稱').fill('   ')
+    await expect(page.getByRole('button', { name: '確認' })).toBeDisabled()
+    await expect(page.getByRole('status')).toContainText('名稱需為 1 到 12 個字元')
+
+    await page.getByLabel('名稱').fill('一二三四五六七八九十甲乙丙')
+    await expect(page.getByRole('button', { name: '確認' })).toBeDisabled()
+
+    await page.getByLabel('名稱').fill('一二三四五六七八九十甲乙')
+    await expect(page.getByRole('button', { name: '確認' })).toBeEnabled()
+  })
+
+  test('預覽隨配點更新，單項屬性最多加到 18', async ({ page }) => {
+    await expect(page.getByTestId('stat-attack')).toHaveText('9')
+    await expect(page.getByTestId('stat-hpMax')).toHaveText('90')
+
+    await addPoints(page, '力量', 10)
+
+    await expect(page.getByTestId('attribute-str')).toHaveText('18')
+    await expect(page.getByTestId('stat-attack')).toHaveText('19')
+    await expect(page.getByTestId('remaining')).toHaveText('2')
+    await expect(page.getByRole('button', { name: '增加力量' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '增加敏捷' })).toBeEnabled()
+  })
+
+  test('建角畫面蓋住畫布：點擊座標最上層的元素是覆蓋層，不是畫布', async ({ page }) => {
+    const box = (await page.locator('#game canvas').boundingBox())!
+    const at = { x: box.x + box.width * 0.7, y: box.y + box.height * 0.3 }
+
+    const coveredByOverlay = await page.evaluate(
+      ({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('#overlay')),
+      at,
+    )
+
+    expect(coveredByOverlay).toBe(true)
+  })
+
+  test('預覽與確認後核心的數值一致，名稱去掉前後空白，之後可以走動', async ({ page }) => {
+    await page.getByLabel('名稱').fill('  艾倫  ')
+    await addPoints(page, '力量', 6)
+    await addPoints(page, '敏捷', 2)
+    await addPoints(page, '體質', 4)
+    await expect(page.getByTestId('stat-attack')).toHaveText('15')
+    await expect(page.getByTestId('stat-hit')).toHaveText('21')
+    await expect(page.getByTestId('stat-dodge')).toHaveText('10')
+    await expect(page.getByTestId('stat-defense')).toHaveText('6')
+    await expect(page.getByTestId('stat-hpMax')).toHaveText('110')
+    await expect(page.getByTestId('stat-mpMax')).toHaveText('34')
+
+    await page.getByRole('button', { name: '確認' }).click()
+
+    await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
+    expect(await page.evaluate(() => window.__ember!.snapshot().character)).toEqual({
+      name: '艾倫',
+      level: 1,
+      exp: 0,
+      unspentPoints: 0,
+      hp: 110,
+      mp: 34,
+      attributes: { str: 14, dex: 10, con: 12, int: 8 },
+      derived: { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34 },
+    })
+    const start = await page.evaluate(() => window.__ember!.snapshot().player)
+    const point = await page.evaluate(tile => window.__ember!.clientPointOf(tile), { x: start.x + 3, y: start.y })
+    await page.mouse.click(point.x, point.y)
+    await expect.poll(() => page.evaluate(() => window.__ember!.snapshot().player.x)).toBeGreaterThan(start.x)
+  })
+
+  test('建角前按 C 不會開出角色資訊視窗', async ({ page }) => {
+    await page.locator('body').press('KeyC')
+
+    await expect(page.getByRole('dialog', { name: '角色資訊' })).toBeHidden()
+  })
+})
+
+test.describe('角色資訊視窗', () => {
+  test.beforeEach(async ({ page }) => {
+    await openGame(page)
+    await createCharacter(page)
+  })
+
+  test('按 C 開關，顯示名稱、等級、經驗、屬性與衍生數值，沒有可用點數時不能分配', async ({ page }) => {
+    const characterWindow = page.getByRole('dialog', { name: '角色資訊' })
+    await expect(characterWindow).toBeHidden()
+
+    await page.keyboard.press('KeyC')
+
+    await expect(characterWindow).toBeVisible()
+    await expect(page.getByTestId('info-name')).toHaveText('艾倫')
+    await expect(page.getByTestId('info-level')).toHaveText('1')
+    await expect(page.getByTestId('info-exp')).toHaveText('0')
+    await expect(page.getByTestId('info-hp')).toHaveText('110 / 110')
+    await expect(page.getByTestId('info-mp')).toHaveText('34 / 34')
+    await expect(page.getByTestId('attribute-str')).toHaveText('14')
+    await expect(page.getByTestId('attribute-dex')).toHaveText('10')
+    await expect(page.getByTestId('attribute-con')).toHaveText('12')
+    await expect(page.getByTestId('attribute-int')).toHaveText('8')
+    await expect(page.getByTestId('stat-attack')).toHaveText('15')
+    await expect(page.getByTestId('stat-defense')).toHaveText('6')
+    await expect(page.getByTestId('remaining')).toHaveText('0')
+    await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)
+
+    await page.keyboard.press('KeyC')
+
+    await expect(characterWindow).toBeHidden()
+  })
+
+  test('視窗開著時，點視窗不會穿透成地面移動；關掉後同一個位置點得動', async ({ page }) => {
+    await page.keyboard.press('KeyC')
+    const box = (await page.getByRole('dialog', { name: '角色資訊' }).boundingBox())!
+    const inside = { x: box.x + box.width / 2, y: box.y + 8 }
+
+    await expectPlayerStaysStill(page, () => page.mouse.click(inside.x, inside.y))
+
+    await page.keyboard.press('KeyC')
+    await page.mouse.click(inside.x, inside.y)
+    await expect
+      .poll(() => page.evaluate(() => window.__ember!.snapshot().player.destination))
+      .not.toBeNull()
+  })
+})
+
+test('建角後進入城鎮，可以走動', async ({ page }) => {
+  await enterTown(page)
+
+  const start = await page.evaluate(() => window.__ember!.snapshot().player)
+  const point = await page.evaluate(tile => window.__ember!.clientPointOf(tile), { x: start.x - 3, y: start.y })
+  await page.mouse.click(point.x, point.y)
+
+  await expect.poll(() => page.evaluate(() => window.__ember!.snapshot().player.x)).toBeLessThan(start.x)
+})

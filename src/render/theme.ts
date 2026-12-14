@@ -37,5 +37,22 @@ export const panelLayout = {
   ],
 } as const
 
+const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`
+
+/** DOM 覆蓋層（建角畫面、角色資訊視窗）的 CSS 變數；面板顏色沿用 palette，其餘是覆蓋層專用。 */
+export const domTheme = {
+  '--ember-font': panelLayout.labelFont.fontFamily,
+  '--ember-font-size': '14px',
+  '--ember-bg': css(palette.panelBackground),
+  '--ember-border': css(palette.panelBorder),
+  '--ember-block-bg': css(palette.panelBlockBackground),
+  '--ember-block-border': css(palette.panelBlockBorder),
+  '--ember-label': palette.panelLabel,
+  '--ember-text': '#e8dcc0',
+  '--ember-muted': '#8f846a',
+  '--ember-warning': '#e0836b',
+  '--ember-scrim': 'rgba(11, 10, 8, 0.88)',
+} as const
+
 /** 面板與文字蓋在所有世界物件之上。 */
 export const panelDepth = 100_000

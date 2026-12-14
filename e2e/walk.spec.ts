@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { enterTown } from './support'
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
-  await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
+  await enterTown(page)
 })
 
 async function canvasBox(page: import('@playwright/test').Page) {
