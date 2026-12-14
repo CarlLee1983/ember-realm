@@ -1,6 +1,6 @@
 import type { LootTable } from '../data/loot'
 import { lootRules } from '../data/loot'
-import { itemInfo, type Items, type Rarity } from './items'
+import { itemInfo, itemRef, type ItemInfo, type ItemRef, type Items } from './items'
 import { isWalkable, type Tile } from './map'
 import type { Random } from './random'
 import type { Rates } from './rates'
@@ -8,9 +8,13 @@ import type { SaveData } from './save'
 import type { World } from './world'
 
 /** 掉在地上、也出現在事件裡的東西：一件道具（可多個）或一筆金幣。 */
-export type Loot =
-  | { readonly kind: 'item'; readonly itemId: string; readonly name: string; readonly rarity: Rarity; readonly quantity: number }
-  | { readonly kind: 'gold'; readonly amount: number }
+export type ItemLoot = ItemRef & { readonly kind: 'item'; readonly quantity: number }
+export type GoldLoot = { readonly kind: 'gold'; readonly amount: number }
+export type Loot = ItemLoot | GoldLoot
+
+export function itemLoot(info: ItemInfo, quantity: number): ItemLoot {
+  return { kind: 'item', ...itemRef(info), quantity }
+}
 
 export interface GroundItem {
   readonly id: number
@@ -42,7 +46,7 @@ export function rollLoot(table: LootTable, items: Items, random: Random, rates: 
   const drops: Loot[] = []
   for (const { itemId, chance } of table.entries) {
     const info = itemInfo(items, itemId)
-    if (random() < chanceOf(chance) && info) drops.push({ kind: 'item', itemId, name: info.name, rarity: info.rarity, quantity: 1 })
+    if (random() < chanceOf(chance) && info) drops.push(itemLoot(info, 1))
   }
   const { gold } = table
   if (gold) {
@@ -77,7 +81,7 @@ export function restoreGroundItems(saved: SaveData['groundItems'], items: Items,
   for (const { mapId, x, y, remainingMs, loot } of saved) {
     const map = world.maps[mapId]
     const info = loot.kind === 'item' ? itemInfo(items, loot.itemId) : null
-    const known: Loot | null = loot.kind === 'gold' ? loot : info && { kind: 'item', itemId: info.id, name: info.name, rarity: info.rarity, quantity: loot.quantity }
+    const known: Loot | null = loot.kind === 'gold' ? loot : info && itemLoot(info, loot.quantity)
     if (!map || !known || !isWalkable(map, { x, y })) continue
     restored.push(placeOnGround(restored.length + 1, mapId, known, { x, y }, timeMs, remainingMs))
   }

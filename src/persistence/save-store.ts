@@ -21,6 +21,7 @@ export type ImportResult =
 
 export interface SaveStore {
   load(): StoredSave
+  /** 匯入成功之後就不再寫入：頁面即將重新載入，舊局的狀態不能蓋掉剛匯入的存檔。 */
   write(save: SaveData): void
   /** 把主存檔的原文複製到備份欄位；主存檔不動。沒有存檔時什麼都不做。 */
   backUpRaw(): void
@@ -29,6 +30,7 @@ export interface SaveStore {
 }
 
 export function createSaveStore(storage: StorageLike): SaveStore {
+  let imported = false
   return {
     load() {
       const text = storage.getItem(saveStorageKey)
@@ -41,11 +43,14 @@ export function createSaveStore(storage: StorageLike): SaveStore {
       if (text !== null) storage.setItem(corruptBackupKey, text)
     },
     write(save) {
-      storage.setItem(saveStorageKey, serializeSave(save))
+      if (!imported) storage.setItem(saveStorageKey, serializeSave(save))
     },
     importText(text) {
       const parsed = parseSaveText(text)
-      if (parsed.ok) storage.setItem(saveStorageKey, serializeSave(parsed.save))
+      if (parsed.ok) {
+        storage.setItem(saveStorageKey, serializeSave(parsed.save))
+        imported = true
+      }
       return parsed
     },
   }

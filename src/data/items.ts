@@ -42,7 +42,6 @@ export const items: Items = {
   'boar-tusk': { name: '野豬獠牙', kind: 'misc', rarity: 'uncommon', weight: 2, price: 22 },
   'imp-horn': { name: '小鬼之角', kind: 'misc', rarity: 'uncommon', weight: 1, price: 50 },
   'golem-core': { name: '熔渣核心', kind: 'misc', rarity: 'rare', weight: 3, price: 110 },
-  // 武器。
   'rusty-sword': { name: '生鏽短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 12, bonuses: { attack: 2 } },
   'veil-fang': { name: '蛾翼短刃', kind: 'weapon', rarity: 'uncommon', weight: 3, price: 60, bonuses: { attack: 4, hit: 4 } },
   'iron-sword': { name: '鍛鐵長劍', kind: 'weapon', rarity: 'uncommon', weight: 5, price: 90, bonuses: { attack: 5, hit: 1 } },
@@ -50,14 +49,12 @@ export const items: Items = {
   'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 220, bonuses: { attack: 7, hit: 3 } },
   'magma-axe': { name: '熔岩戰斧', kind: 'weapon', rarity: 'rare', weight: 9, price: 420, bonuses: { attack: 12, hit: 2 } },
   'slag-maul': { name: '熔渣巨錘', kind: 'weapon', rarity: 'epic', weight: 14, price: 900, bonuses: { attack: 17 } },
-  // 防具。
   'leather-vest': { name: '皮背心', kind: 'armor', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
   'carapace-vest': { name: '甲殼護胸', kind: 'armor', rarity: 'uncommon', weight: 6, price: 60, bonuses: { defense: 4 } },
   'scale-armor': { name: '鱗片護甲', kind: 'armor', rarity: 'uncommon', weight: 8, price: 100, bonuses: { defense: 6 } },
   'charred-hide': { name: '焦炭獸皮甲', kind: 'armor', rarity: 'rare', weight: 9, price: 200, bonuses: { defense: 9, dodge: 1 } },
   'slag-mail': { name: '熔渣鎖甲', kind: 'armor', rarity: 'rare', weight: 14, price: 360, bonuses: { defense: 12, dodge: 1 } },
   'ember-plate': { name: '煉火板甲', kind: 'armor', rarity: 'epic', weight: 16, price: 700, bonuses: { defense: 16, dodge: 2 } },
-  // 消耗品。
   'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },

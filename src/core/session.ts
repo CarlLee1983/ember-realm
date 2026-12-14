@@ -1,0 +1,177 @@
+import type { MonsterKinds } from '../data/monsters'
+import type { StarterKit } from '../data/starter-kit'
+import { deriveStats, type CharacterState, type DerivedStats } from './character'
+import { loadBand, type LoadBand } from './encumbrance'
+import { freezeDeep, type GameEvent } from './events'
+import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
+import { emptyInventory, equipmentBonuses, restoreInventory, totalWeight, type InventoryState } from './inventory'
+import type { Items } from './items'
+import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
+import type { GameMap } from './map'
+import { spawnMonsters, type MonsterState } from './monsters'
+import type { Mover } from './movement'
+import { checkNpcStock } from './npcs'
+import { Pathfinder } from './pathfinding'
+import type { Random } from './random'
+import { defaultRates, type Rates } from './rates'
+import type { SaveData } from './save'
+import { buffedBonuses, type ActiveBuff, type Skills } from './skills'
+import { checkStarterKit } from './starter-kit'
+import { restoreStorage, type Storage } from './storage'
+import { checkWorld, mapOf, openingPlace, type MapId, type World } from './world'
+
+export interface GameOptions {
+  readonly world: World
+  /** 核心唯一的亂數來源；遊戲用時間種子，測試用固定種子。 */
+  readonly random: Random
+  /** 每張地圖的生成點引用的怪物種類資料。 */
+  readonly monsterKinds: MonsterKinds
+  /** 道具資料；掉寶表與存檔引用的道具 id 都以它為準。 */
+  readonly items: Items
+  /** 劍士的技能資料；快捷欄與存檔引用的技能 id 都以它為準。 */
+  readonly skills: Skills
+  /** 新角色的起始配備與快捷欄；沒給就是空手、快捷欄全空。 */
+  readonly starterKit?: StarterKit
+  /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
+  readonly save?: SaveData
+}
+
+/** 被擊殺的怪物排隊等重生；id 就是它的生成點序號 + 1。 */
+interface PendingRespawn {
+  readonly id: number
+  readonly at: number
+}
+
+interface MapFinders {
+  readonly player: Pathfinder
+  readonly monster: Pathfinder
+}
+
+/**
+ * 一局遊戲的全部可變狀態；只有核心自己的模組持有並改寫它，外部只看得到 createGame 給的快照。
+ * 各模組（fight、travel、abilities、tick、commands）都是對這個物件操作的函式，各管一塊規則。
+ */
+export interface Session {
+  readonly world: World
+  readonly random: Random
+  readonly monsterKinds: MonsterKinds
+  readonly items: Items
+  readonly skills: Skills
+  readonly starterKit: StarterKit | undefined
+  /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
+  readonly finders: ReadonlyMap<MapId, MapFinders>
+  mapId: MapId
+  map: GameMap
+  pathfinder: Pathfinder
+  monsterPathfinder: Pathfinder
+  timeMs: number
+  player: Mover
+  character: CharacterState | null
+  target: number | null
+  pickupTarget: number | null
+  interactTarget: string | null
+  inventory: InventoryState
+  storage: Storage
+  hotbar: Hotbar
+  /** 技能冷卻結束的模擬時間；沒有記錄就是可以用。 */
+  cooldowns: Readonly<Record<string, number>>
+  buffs: readonly ActiveBuff[]
+  casualMode: boolean
+  muted: boolean
+  rates: Rates
+  ground: readonly GroundItem[]
+  nextGroundId: number
+  nextAttackAt: number
+  nextRegenAt: number
+  events: GameEvent[]
+  monsters: readonly MonsterState[]
+  respawns: readonly PendingRespawn[]
+  /** 上一次對外報告的負重狀態；讀檔當下的狀態是起點，不發事件。 */
+  load: LoadBand
+}
+
+/** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
+export function createSession({ world, random, monsterKinds, items, skills, starterKit, save }: GameOptions): Session {
+  checkWorld(world, monsterKinds)
+  for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
+  for (const map of Object.values(world.maps)) checkNpcStock(map, items)
+  if (starterKit) checkStarterKit(starterKit, items, skills)
+  const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }) }]))
+  const opening = openingPlace(world, save?.player)
+  const map = mapOf(world, opening.mapId)
+  const found = finders.get(opening.mapId)
+  if (!found) throw new Error(`世界沒有這張地圖：${opening.mapId}`)
+  const ground = save ? restoreGroundItems(save.groundItems, items, world, 0) : []
+  const session: Session = {
+    world,
+    random,
+    monsterKinds,
+    items,
+    skills,
+    starterKit,
+    finders,
+    mapId: opening.mapId,
+    map,
+    pathfinder: found.player,
+    monsterPathfinder: found.monster,
+    timeMs: 0,
+    player: { position: opening.at, route: [], chaseGoal: null },
+    character: save ? { ...save.character, attributes: { ...save.character.attributes } } : null,
+    target: null,
+    pickupTarget: null,
+    interactTarget: null,
+    inventory: save ? restoreInventory(save.inventory, items) : emptyInventory,
+    storage: save ? restoreStorage(save.storage, items) : [],
+    hotbar: save ? restoreHotbar(save.hotbar, skills, items) : emptyHotbar,
+    cooldowns: {},
+    buffs: [],
+    casualMode: save?.casualMode ?? false,
+    muted: save?.muted ?? false,
+    rates: save?.rates ?? defaultRates,
+    ground,
+    nextGroundId: ground.length + 1,
+    nextAttackAt: 0,
+    nextRegenAt: 0,
+    events: [],
+    monsters: spawnMonsters(map, monsterKinds),
+    respawns: [],
+    load: 'normal',
+  }
+  session.load = currentLoad(session)
+  return session
+}
+
+export function findersOf(s: Session, id: MapId): MapFinders {
+  const found = s.finders.get(id)
+  if (!found) throw new Error(`世界沒有這張地圖：${id}`)
+  return found
+}
+
+export function emit(s: Session, event: GameEvent) {
+  s.events.push(freezeDeep(event))
+}
+
+export function replaceMonster(s: Session, updated: MonsterState) {
+  s.monsters = s.monsters.map(monster => (monster.id === updated.id ? updated : monster))
+}
+
+/** 裝備與生效中增益提供的衍生數值加成。 */
+export function bonusesFor(s: Session, state: CharacterState, held: InventoryState): Partial<DerivedStats> {
+  return buffedBonuses(equipmentBonuses(held, s.items), s.buffs, state.attributes, state.level)
+}
+
+export function playerStats(s: Session, state: CharacterState): DerivedStats {
+  return deriveStats(state.attributes, state.level, bonusesFor(s, state, s.inventory))
+}
+
+function currentLoad(s: Session): LoadBand {
+  return s.character ? loadBand(totalWeight(s.inventory, s.items), playerStats(s, s.character).carryCapacity) : 'normal'
+}
+
+/** 重量或上限變動後呼叫：負重狀態換檔就發一次事件。 */
+export function reportLoad(s: Session) {
+  const now = currentLoad(s)
+  if (now === s.load) return
+  s.load = now
+  emit(s, { type: 'encumbrance-changed', load: now })
+}

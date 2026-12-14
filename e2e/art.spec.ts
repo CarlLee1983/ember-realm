@@ -121,11 +121,12 @@ function observePoses(page: Page, wanted: readonly string[]) {
 test('玩家有待機、移動、攻擊三種姿勢：站著待機、走向怪物時移動、打怪時出手', async ({ page }) => {
   test.setTimeout(120_000)
   await enterField(page)
+  // 待機姿勢在點擊前確認：點擊後第一次取樣時角色可能已經在走，事後才找待機會因機器忙碌而漏掉。
   await page.waitForFunction(() => window.__ember!.art().playerPose === 'idle', null, { polling: 'raf', timeout: 10_000 })
   const first = (await snapshotOf(page)).monsters[0]
   if (!first) throw new Error('場上沒有怪物')
   await clickTile(page, first)
-  expect(await observePoses(page, ['player:move', 'player:attack'])).toEqual(expect.arrayContaining(['player:idle', 'player:move', 'player:attack']))
+  expect(await observePoses(page, ['player:move', 'player:attack'])).toEqual(expect.arrayContaining(['player:move', 'player:attack']))
   await page.screenshot({ path: 'test-results/art-combat.png' })
 })
 

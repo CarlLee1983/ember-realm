@@ -2,11 +2,8 @@ import { experienceCurve } from '../data/character'
 import { deathRules } from '../data/death'
 import { expToNextLevel, type CharacterState } from './character'
 import type { InventoryState } from './inventory'
-import { equipmentSlots, itemInfo, type Items } from './items'
-import type { Loot } from './loot'
+import { equipmentSlots, itemInfo, type ItemInfo, type Items } from './items'
 import type { Random } from './random'
-
-type ItemLoot = Extract<Loot, { readonly kind: 'item' }>
 
 export interface DeathOutcome {
   /** 等級與經驗已扣；HP/MP 由呼叫端依重生後的數值補滿。 */
@@ -16,7 +13,7 @@ export interface DeathOutcome {
   /** 實際扣掉的經驗：經驗不足扣、已在底線（1 級、或休閒模式的該級起點）時比應扣的少。 */
   readonly expLost: number
   /** 掉在地上的那件裝備；沒掉為 null。 */
-  readonly dropped: ItemLoot | null
+  readonly dropped: ItemInfo | null
 }
 
 /** 累計經驗：到這個等級所需的總和加上這一級已有的經驗。 */
@@ -51,9 +48,8 @@ function dropGear(inventory: InventoryState, items: Items, random: Random): Pick
   })
   const chosen = chance < deathRules.gearDropChance ? worn[Math.floor(pick * worn.length)] : undefined
   if (!chosen) return { inventory, dropped: null }
-  const { info } = chosen
   const bare = { ...inventory, equipment: { ...inventory.equipment, [chosen.slot]: null } }
-  return { inventory: bare, dropped: { kind: 'item', itemId: info.id, name: info.name, rarity: info.rarity, quantity: 1 } }
+  return { inventory: bare, dropped: chosen.info }
 }
 
 /**

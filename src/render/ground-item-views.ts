@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { isNotable } from '../core/items'
+import { isNotableLoot } from './notable'
 import type { GroundItemSnapshot, Loot } from '../core/loot'
 import type { Point } from '../core/map'
 import { artSizes } from '../data/art'
@@ -92,8 +92,7 @@ export class GroundItemViews {
     }
     parts.push(this.scene.add.image(0, 0, lootArt(item.loot)).setOrigin(0.5, feetY / height))
     const sprite = this.scene.add.container(0, 0, parts)
-    const showLabel = item.loot.kind === 'item' && isNotable(item.loot.rarity)
-    const label = showLabel && item.loot.kind === 'item' ? this.createLabel(item.loot.name, rarityColors[item.loot.rarity]) : null
+    const label = isNotableLoot(item.loot) ? this.createLabel(item.loot.name, rarityColors[item.loot.rarity]) : null
     const view = { sprite, label, at: project(item), depth: depthOf(item) }
     this.views.set(item.id, view)
     return view

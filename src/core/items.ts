@@ -14,6 +14,17 @@ export interface ItemInfo {
   readonly bonuses: StatBonuses
 }
 
+/** 事件與掉落指稱一件道具的方式：id、名稱、稀有度（畫面據此上色，不必再查資料表）。 */
+export interface ItemRef {
+  readonly itemId: string
+  readonly name: string
+  readonly rarity: Rarity
+}
+
+export function itemRef({ id, name, rarity }: ItemInfo): ItemRef {
+  return { itemId: id, name, rarity }
+}
+
 /** 資料表裡沒有這個 id 時回傳 null（存檔來自別的版本、被竄改）。 */
 export function itemInfo(items: Items, id: string): ItemInfo | null {
   const def = items[id]

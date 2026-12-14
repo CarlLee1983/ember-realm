@@ -1,0 +1,40 @@
+import type { Session } from '../session'
+import { runCharacterCommand } from './character'
+import { runGearCommand } from './gear'
+import { runHotbarCommand } from './hotbar'
+import { runSettingsCommand } from './settings'
+import { runTargetingCommand } from './targeting'
+import type { Command, CommandResult } from './types'
+
+export type { Command, CommandResult, RejectReason } from './types'
+
+/** 依指令所屬的領域交給對應的處理函式。 */
+export function executeCommand(s: Session, command: Command): CommandResult {
+  switch (command.type) {
+    case 'move':
+    case 'attack':
+    case 'pick-up':
+    case 'interact':
+      return runTargetingCommand(s, command)
+    case 'equip':
+    case 'unequip':
+    case 'drop':
+    case 'buy':
+    case 'sell':
+    case 'deposit':
+    case 'withdraw':
+      return runGearCommand(s, command)
+    case 'set-hotbar':
+    case 'use-hotbar':
+    case 'use-item':
+    case 'return-to-town':
+      return runHotbarCommand(s, command)
+    case 'set-casual-mode':
+    case 'set-muted':
+    case 'set-rates':
+      return runSettingsCommand(s, command)
+    case 'create-character':
+    case 'allocate-points':
+      return runCharacterCommand(s, command)
+  }
+}

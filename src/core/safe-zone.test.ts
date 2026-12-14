@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { STEP_MS } from './game'
-import { inSafeZone, parseMap, tileOf } from './map'
+import { parseMap } from './map'
 import { createGameWithInventory, monsterKind, scriptedRandom } from './test-support'
 
 const bare = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
 const row = '..........'
 /** x 0–3 是安全區；怪物在 (6, 0)。 */
 const zone = [{ x: 0, y: 0, width: 4, height: 1 }]
-const map = parseMap([row], { x: 5, y: 0 }, [{ kind: 'dummy', at: { x: 7, y: 0 } }], { safeZone: zone })
 const dummy = monsterKind({ maxHp: 1000, attack: 5, attackIntervalMs: 500, moveSpeed: 3 })
 
 function gameAt(spawn: { x: number; y: number }, monsterAt = { x: 7, y: 0 }) {
@@ -15,28 +14,31 @@ function gameAt(spawn: { x: number; y: number }, monsterAt = { x: 7, y: 0 }) {
   return createGameWithInventory(spawned, bare, { monsterKinds: { dummy }, random: scriptedRandom(0.5) })
 }
 
+/** 快照裡的怪物所在格（座標四捨五入）；用來比對「走過哪些格」。 */
+const tileKey = (monster: { readonly x: number; readonly y: number }) => `${Math.round(monster.x)},${Math.round(monster.y)}`
+
 describe('安全區：怪物', () => {
-  it('追擊中的怪物不會踩進安全區；玩家進了安全區它就放棄，不再出手', () => {
+  it('追擊中的怪物不會踩進安全區；玩家進了安全區它就放棄回到生成點，不再出手', () => {
     const game = gameAt({ x: 6, y: 0 })
     game.dispatch({ type: 'attack', monsterId: 1 })
     game.advance(1000)
-    expect(game.snapshot().monsters[0]?.mode).toBe('aggro')
+    expect(game.snapshot().monsters[0]).toMatchObject({ x: 7, y: 0, mode: 'aggro' })
+    game.drainEvents()
 
     game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
+    let closest = Infinity
     const attacksOnPlayer: number[] = []
     for (let elapsed = 0; elapsed < 6000; elapsed += STEP_MS) {
       game.advance(STEP_MS)
-      const [monster] = game.snapshot().monsters
-      expect(monster && inSafeZone(map, monster)).toBe(false)
-      for (const event of game.drainEvents()) {
-        if (event.type === 'attack' && event.attacker.kind === 'monster' && inSafeZone(map, game.snapshot().player)) attacksOnPlayer.push(elapsed)
-      }
+      closest = Math.min(closest, game.snapshot().monsters[0]?.x ?? Infinity)
+      for (const event of game.drainEvents()) if (event.type === 'attack' && event.attacker.kind === 'monster') attacksOnPlayer.push(elapsed)
     }
 
+    expect(closest).toBeCloseTo(5.8, 5)
     expect(game.snapshot().player).toMatchObject({ x: 0, y: 0 })
-    expect(attacksOnPlayer).toEqual([])
-    expect(game.snapshot().monsters[0]).toMatchObject({ mode: 'idle' })
-    expect(tileOf(game.snapshot().monsters[0] ?? { x: 0, y: 0 }).x).toBeGreaterThanOrEqual(4)
+    // 唯一一次出手發生在玩家剛起步、還在安全區外的第一個步長。
+    expect(attacksOnPlayer).toEqual([0])
+    expect(game.snapshot().monsters[0]).toMatchObject({ x: 7, y: 0, mode: 'idle' })
   })
 
   it('最短路徑穿過安全區時，怪物繞路而不是走進去；玩家繞到安全區另一側，它照樣追得到', () => {
@@ -45,23 +47,26 @@ describe('安全區：怪物', () => {
     const game = createGameWithInventory(block, bare, { monsterKinds: { dummy }, random: scriptedRandom(0.5) })
     game.dispatch({ type: 'attack', monsterId: 1 })
     game.advance(1000)
+    const visited = new Set<string>()
+    const watch = () => visited.add(tileKey(game.snapshot().monsters[0] ?? { x: -1, y: -1 }))
 
-    // 玩家沿著安全區外圍繞：往下、往西、再往上，每一步怪物都不能踩進安全區。
+    // 玩家沿著安全區外圍繞：往下、往西、再往上，每一步怪物都不能踩進安全區（x 3–5、y 0–3）。
     for (const to of [{ x: 7, y: 4 }, { x: 0, y: 4 }, { x: 0, y: 1 }]) {
       game.dispatch({ type: 'move', to })
       while (game.snapshot().player.destination) {
         game.advance(STEP_MS)
-        expect(inSafeZone(block, game.snapshot().monsters[0] ?? { x: 0, y: 0 })).toBe(false)
+        watch()
       }
     }
     for (let elapsed = 0; elapsed < 6000; elapsed += STEP_MS) {
       game.advance(STEP_MS)
-      expect(inSafeZone(block, game.snapshot().monsters[0] ?? { x: 0, y: 0 })).toBe(false)
+      watch()
     }
 
-    const [monster] = game.snapshot().monsters
-    expect(monster?.mode).toBe('aggro')
-    expect(Math.hypot((monster?.x ?? 99) - 0, (monster?.y ?? 99) - 1)).toBeLessThan(2)
+    const zoneTiles = ['3,0', '4,0', '5,0', '3,1', '4,1', '5,1', '3,2', '4,2', '5,2', '3,3', '4,3', '5,3']
+    expect(zoneTiles.filter(tile => visited.has(tile))).toEqual([])
+    expect([...visited].sort()).toEqual(['0,2', '1,3', '2,4', '3,4', '4,4', '5,4', '6,3', '6,4', '7,2', '8,1'])
+    expect(game.snapshot().monsters[0]).toMatchObject({ x: 0, y: 2, mode: 'aggro' })
   })
 
   it('站在安全區邊緣、怪物就在隔壁格：怪物被打了也不會還手', () => {

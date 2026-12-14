@@ -1,0 +1,96 @@
+import { characterSnapshot, type CharacterSnapshot } from './character'
+import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
+import { equipmentBonuses, inventorySnapshot, type InventorySnapshot } from './inventory'
+import { groundItemSnapshot, savedGroundItems, type GroundItemSnapshot } from './loot'
+import { tileOf, type Point, type Tile } from './map'
+import { monsterSnapshot, type MonsterSnapshot } from './monsters'
+import { npcSnapshot, type NpcSnapshot } from './npcs'
+import type { Rates } from './rates'
+import { saveVersion, type SaveData } from './save'
+import { bonusesFor, type Session } from './session'
+import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
+import { storageSnapshot, type StorageEntrySnapshot } from './storage'
+import type { MapId } from './world'
+
+export interface Snapshot {
+  readonly timeMs: number
+  /** 玩家目前所在的地圖（World.maps 的鍵）；怪物、NPC、地上道具都只列這張地圖的。 */
+  readonly mapId: MapId
+  /** 建角前為 null。 */
+  readonly character: CharacterSnapshot | null
+  readonly player: Point & {
+    /** 移動中的最終目的格；沒有在走時為 null。 */
+    readonly destination: Tile | null
+    /** 正在追打的怪物 id；沒有攻擊目標時為 null。 */
+    readonly target: number | null
+    /** 正在走去撿的地上道具 id；沒有撿取目標時為 null。 */
+    readonly pickupTarget: number | null
+    /** 正在走去互動的 NPC id；沒有互動目標時為 null。 */
+    readonly interactTarget: string | null
+  }
+  readonly monsters: readonly MonsterSnapshot[]
+  readonly groundItems: readonly GroundItemSnapshot[]
+  readonly inventory: InventorySnapshot
+  readonly npcs: readonly NpcSnapshot[]
+  /** 倉庫內容；不計入負重。 */
+  readonly storage: readonly StorageEntrySnapshot[]
+  /** 劍士的全部主動技能與各自的冷卻。 */
+  readonly skills: readonly SkillSnapshot[]
+  /** 生效中的增益與剩餘時間。 */
+  readonly buffs: readonly BuffSnapshot[]
+  /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
+  readonly hotbar: readonly HotbarSlotSnapshot[]
+  readonly casualMode: boolean
+  readonly muted: boolean
+  readonly rates: Rates
+}
+
+function destination(s: Session): Tile | null {
+  const last = s.player.route.at(-1)
+  return last ? Object.freeze({ x: last.x, y: last.y }) : null
+}
+
+export function buildSnapshot(s: Session): Snapshot {
+  const { character } = s
+  return Object.freeze({
+    timeMs: s.timeMs,
+    mapId: s.mapId,
+    character: character && characterSnapshot(character, bonusesFor(s, character, s.inventory)),
+    player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
+    monsters: Object.freeze(s.monsters.map(monsterSnapshot)),
+    groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
+    inventory: inventorySnapshot(s.inventory, s.items, character, held => (character ? bonusesFor(s, character, held) : equipmentBonuses(held, s.items))),
+    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position))),
+    storage: storageSnapshot(s.storage, s.items),
+    skills: skillSnapshots(s.skills, s.cooldowns, s.timeMs),
+    buffs: buffSnapshots(s.buffs, s.timeMs),
+    hotbar: hotbarSnapshot(s.hotbar, s.skills, s.cooldowns, s.timeMs, s.inventory.pack, s.items),
+    casualMode: s.casualMode,
+    muted: s.muted,
+    rates: Object.freeze({ ...s.rates }),
+  })
+}
+
+function savedInventory({ inventory }: Session): SaveData['inventory'] {
+  const { gold, pack, equipment } = inventory
+  return { gold, pack: pack.map(({ itemId, quantity }) => ({ itemId, quantity })), equipment: { ...equipment } }
+}
+
+/** 目前可存的狀態；建角前沒有東西可存，回傳 null。 */
+export function buildSave(s: Session, savedAt: Date): SaveData | null {
+  if (!s.character) return null
+  const { x, y } = tileOf(s.player.position)
+  return {
+    version: saveVersion,
+    savedAt: savedAt.toISOString(),
+    character: { ...s.character, attributes: { ...s.character.attributes } },
+    player: { mapId: s.mapId, x, y },
+    inventory: savedInventory(s),
+    storage: s.storage.map(({ itemId, quantity }) => ({ itemId, quantity })),
+    hotbar: s.hotbar.map(entry => entry && { ...entry }),
+    casualMode: s.casualMode,
+    muted: s.muted,
+    rates: { ...s.rates },
+    groundItems: savedGroundItems(s.ground, s.timeMs),
+  }
+}

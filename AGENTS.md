@@ -9,12 +9,14 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 | `npm run dev` | 開發伺服器（綁 127.0.0.1） |
 | `npm run build` | `tsc --noEmit` 型別檢查後 `vite build` |
 | `npm test` | Vitest，只跑 `src/**/*.test.ts` |
+| `npm run test:coverage` | Vitest 加 v8 覆蓋率，只量 `src/core/`（排除測試、`test-support.ts` 與 `balance-bot.ts`：後兩者不是遊戲規則）；目前行覆蓋率約 99.9% |
 | `npm run test:e2e` | Playwright，測試在 `e2e/`，自動啟動 dev server（port 46201） |
 
 ## 分層（ADR 0002）
 
 - `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, starterKit?, save? })`：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
-- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
+- `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）。
+- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
 - `src/data/`：資料定義（地圖、之後的道具、怪物、掉寶表等），與規則程式分離。
 - 尋路使用 `easystarjs`（同步模式），不自己寫尋路。
@@ -43,7 +45,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 規則數值在 `src/data/death.ts`（扣經驗比例、掉裝備機率與停留時間），計算在 `src/core/death.ts`：扣「目前等級升下一級所需經驗」的 `expLossFraction`（在等級上限沿用最後一段），不夠扣就降級，屬性與未分配點數不動、HP/MP 依新等級補滿；另以 `gearDropChance` 抽一件身上裝備掉在死亡格（`gearLifetimeMs` 後消失）。亂數順序固定：死亡前的攻擊兩個，死亡結算「掉不掉」「掉哪件」兩個（休閒模式不取）。
 - `highestLevel`（存在存檔的 `character`）記錄到過的最高等級：降級後升回去只在超過它時才給屬性點，`level-up` 事件的 `pointsGained` 反映這點。
 - 休閒模式是存檔層級的旗標 `casualMode`（指令 `set-casual-mode`，快照 `casualMode`，選項視窗有勾選框）：經驗只扣到該級起點，不降級、不掉裝備。
-- `player-died` 事件帶 `expLost`、`levelBefore`、`levelAfter`、`droppedItem`（道具 id，沒掉為 null，另附 `droppedName`／`droppedRarity` 給訊息欄上色）、`mapId`、`tile`（死亡地點）；死亡後在城鎮出生點重生並發出 `save-due`，訊息欄列出損失（`describeDeathLoss`）。
+- `player-died` 事件帶 `expLost`、`levelBefore`、`levelAfter`、`dropped`（掉落的裝備 `ItemRef`：`itemId`、`name`、`rarity`，沒掉為 null）、`mapId`、`tile`（死亡地點）；死亡後在城鎮出生點重生並發出 `save-due`，訊息欄列出損失（`describeDeathLoss`）。
 
 ## 倍率
 

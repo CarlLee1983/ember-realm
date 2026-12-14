@@ -104,6 +104,34 @@ describe('存檔儲存', () => {
   })
 })
 
+describe('匯入之後、重新載入之前', () => {
+  it('匯入成功後自動存檔再怎麼寫都不會蓋掉匯入的存檔', () => {
+    const { storage, writes } = memoryStorage({ [saveStorageKey]: serializeSave(savedGame()) })
+    const store = createSaveStore(storage)
+    const autosave = createAutosave(createGameWithCharacter(bareMap), store, () => new Date('2026-12-14T03:00:00.000Z'))
+    const imported = savedGame({ level: 3, highestLevel: 3, hp: 100 })
+
+    expect(store.importText(JSON.stringify(imported))).toEqual({ ok: true, save: imported })
+    autosave.persist()
+    autosave.game.dispatch({ type: 'set-muted', muted: true })
+    autosave.game.drainEvents()
+
+    expect(store.load()).toEqual({ status: 'found', save: imported })
+    expect(writes).toEqual([saveStorageKey])
+  })
+
+  it('匯入被拒時存檔照常寫入：只有成功匯入才停寫', () => {
+    const { storage } = memoryStorage()
+    const store = createSaveStore(storage)
+    const autosave = createAutosave(createGameWithCharacter(bareMap), store, () => new Date('2026-12-14T03:00:00.000Z'))
+
+    expect(store.importText('這不是 JSON')).toEqual({ ok: false, reason: 'not-json' })
+    autosave.persist()
+
+    expect(store.load()).toMatchObject({ status: 'found', save: { savedAt: '2026-12-14T03:00:00.000Z' } })
+  })
+})
+
 describe('自動存檔', () => {
   const clock = () => new Date('2026-12-14T02:00:00.000Z')
 

@@ -38,9 +38,7 @@ describe('死亡懲罰：經驗與降級', () => {
       expLost: 50,
       levelBefore: 3,
       levelAfter: 3,
-      droppedItem: null,
-      droppedName: null,
-      droppedRarity: null,
+      dropped: null,
       mapId: 'main',
       tile: { x: 0, y: 0 },
     })
@@ -100,7 +98,7 @@ describe('死亡懲罰：掉裝備', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ droppedItem: 'vest', droppedName: '背心', droppedRarity: 'uncommon', mapId: 'main', tile: { x: 0, y: 0 } })
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'vest', name: '背心', rarity: 'uncommon' }, mapId: 'main', tile: { x: 0, y: 0 } })
     const { inventory, character, groundItems, timeMs } = game.snapshot()
     expect(inventory.equipment.armor).toBeNull()
     expect(inventory.equipment.weapon).toMatchObject({ id: 'blade' })
@@ -113,7 +111,7 @@ describe('死亡懲罰：掉裝備', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ droppedItem: 'blade', droppedName: '長劍', droppedRarity: 'rare' })
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'blade', name: '長劍', rarity: 'rare' } })
     expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: null, armor: { id: 'vest' } })
     expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', quantity: 1 }])
   })
@@ -123,7 +121,7 @@ describe('死亡懲罰：掉裝備', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ droppedItem: null })
+    expect(deathOf(events)).toMatchObject({ dropped: null })
     expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: { id: 'blade' }, armor: { id: 'vest' } })
     expect(game.snapshot().groundItems).toEqual([])
   })
@@ -133,7 +131,7 @@ describe('死亡懲罰：掉裝備', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ droppedItem: null })
+    expect(deathOf(events)).toMatchObject({ dropped: null })
     expect(game.snapshot().inventory.pack.map(({ item }) => item.id)).toEqual(['sword'])
     expect(game.snapshot().groundItems).toEqual([])
   })
@@ -146,7 +144,7 @@ describe('休閒模式', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 5, levelBefore: 3, levelAfter: 3, droppedItem: null })
+    expect(deathOf(events)).toMatchObject({ expLost: 5, levelBefore: 3, levelAfter: 3, dropped: null })
     expect(game.snapshot().character).toMatchObject({ level: 3, exp: 0, hp: 130 })
     expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: { id: 'blade' }, armor: { id: 'vest' } })
     expect(game.snapshot().groundItems).toEqual([])
@@ -220,7 +218,7 @@ describe('掉在野外的裝備', () => {
   it('在野外死亡：在城鎮復活，裝備留在野外的死亡格；回野外撿起來可以再穿上', () => {
     const { game, events } = dieInField()
 
-    expect(deathOf(events)).toMatchObject({ droppedItem: 'vest', mapId: 'field', tile: { x: 1, y: 0 } })
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'vest', name: '背心', rarity: 'uncommon' }, mapId: 'field', tile: { x: 1, y: 0 } })
     expect(game.snapshot()).toMatchObject({ mapId: 'town', player: { x: 0, y: 0 }, groundItems: [] })
 
     game.dispatch({ type: 'move', to: { x: 7, y: 0 } })

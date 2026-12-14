@@ -2,7 +2,6 @@ import Phaser from 'phaser'
 import type { Actor, GameEvent } from '../core/events'
 import type { Game, Snapshot } from '../core/game'
 import type { GameMap, Point, Tile } from '../core/map'
-import { isNotable } from '../core/items'
 import { playerArt } from '../data/art'
 import { ActorSprite, type Pose } from './actor-sprite'
 import { artPaths, loadArt, missingArt } from './art'
@@ -17,6 +16,7 @@ import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, 
 import { MapLayer } from './map-layer'
 import { describeDeathLoss, describeEvent } from './messages'
 import { MonsterViews } from './monster-views'
+import { notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
@@ -136,12 +136,14 @@ export class WorldScene extends Phaser.Scene {
     if (message) this.hud.addMessage(message)
     for (const line of describeDeathLoss(event)) this.hud.addMessage(line)
     const depth = panelDepth - 1
+    const drop = notableDrop(event)
+    const gold = goldPickup(event)
     if (event.type === 'level-up') {
       floatText(this, this.above(snapshot.player), '升級！', textColors.levelUp, depth)
-    } else if (event.type === 'loot-dropped' && event.loot.kind === 'item' && isNotable(event.loot.rarity)) {
-      floatText(this, this.above(event), event.loot.name, rarityColors[event.loot.rarity], depth)
-    } else if (event.type === 'picked-up' && event.loot.kind === 'gold') {
-      floatText(this, this.above(snapshot.player), `+${event.loot.amount}`, goldColor, depth)
+    } else if (event.type === 'loot-dropped' && drop) {
+      floatText(this, this.above(event), drop.name, rarityColors[drop.rarity], depth)
+    } else if (gold) {
+      floatText(this, this.above(snapshot.player), `+${gold.amount}`, goldColor, depth)
     } else if (event.type === 'attack') {
       const toPlayer = event.target.kind === 'player'
       const at = toPlayer ? snapshot.player : this.monsters.positionOf(event.target.id)

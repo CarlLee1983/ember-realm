@@ -1,0 +1,42 @@
+import { dropItem, equipItem, unequipItem } from '../inventory'
+import { tileOf } from '../map'
+import { emit, playerStats, type Session } from '../session'
+import { placeLoot } from '../ground-items'
+import { runTownCommand, type TownCommand } from '../town-services'
+import type { CommandOf, CommandResult } from './types'
+
+type GearCommand = CommandOf<'equip' | 'unequip' | 'drop'> | TownCommand
+
+/** 裝備、丟棄與城鎮買賣存取：改的是背包、身上裝備、倉庫與地上的道具。 */
+export function runGearCommand(s: Session, command: GearCommand): CommandResult {
+  if (!s.character) return { ok: false, reason: 'no-character' }
+  switch (command.type) {
+    case 'equip':
+    case 'unequip': {
+      const change = command.type === 'equip' ? equipItem(s.inventory, s.items, command.itemId) : unequipItem(s.inventory, s.items, command.slot)
+      if (!change.ok) return change
+      s.inventory = change.inventory
+      for (const event of change.events) emit(s, event)
+      return { ok: true }
+    }
+    case 'drop': {
+      const dropped = dropItem(s.inventory, s.items, command.itemId, command.quantity ?? 1)
+      if (!dropped.ok) return dropped
+      s.inventory = dropped.inventory
+      const item = placeLoot(s, dropped.loot, tileOf(s.player.position))
+      emit(s, { type: 'dropped', groundItemId: item.id, loot: dropped.loot })
+      return { ok: true }
+    }
+    case 'buy':
+    case 'sell':
+    case 'deposit':
+    case 'withdraw': {
+      const change = runTownCommand(command, { inventory: s.inventory, storage: s.storage }, { map: s.map, items: s.items, position: s.player.position, capacity: playerStats(s, s.character).carryCapacity })
+      if (!change.ok) return change
+      s.inventory = change.state.inventory
+      s.storage = change.state.storage
+      for (const event of change.events) emit(s, event)
+      return { ok: true }
+    }
+  }
+}

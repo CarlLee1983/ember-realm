@@ -65,7 +65,7 @@ export function createTestGame(place: GameMap | World, { random = mulberry32(1),
   return createGame({ world: worldOf(place), random, monsterKinds, items, skills, starterKit })
 }
 
-/** 倍率全 1：不加成。 */
+/** 倍率全 1：基礎數值原樣。 */
 const baseRates: Rates = { exp: 1, gold: 1, drop: 1 }
 
 /** 已建好角色的遊戲（倍率預設全 1）；測試移動等與建角無關的行為時使用。 */

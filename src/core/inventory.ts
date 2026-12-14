@@ -1,8 +1,8 @@
 import { deriveStats, type DerivedStats, type CharacterState } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
-import { equipmentSlots, isStackable, itemInfo, slotOf, sumBonuses, type EquipmentSlot, type ItemInfo, type Items } from './items'
-import type { Loot } from './loot'
+import { equipmentSlots, isStackable, itemInfo, itemRef, slotOf, sumBonuses, type EquipmentSlot, type ItemInfo, type Items } from './items'
+import { itemLoot, type Loot } from './loot'
 
 export interface PackEntry {
   readonly itemId: string
@@ -90,15 +90,14 @@ export function equipItem(inventory: InventoryState, items: Items, itemId: strin
   if (!slot) return { ok: false, reason: 'not-equippable' }
   const previous = inventory.equipment[slot]
   const worn = { ...removed, equipment: { ...removed.equipment, [slot]: itemId } }
-  return { ok: true, inventory: previous ? addItem(worn, items, previous, 1) : worn, events: [{ type: 'equipped', slot, itemId, name: info.name, rarity: info.rarity }] }
+  return { ok: true, inventory: previous ? addItem(worn, items, previous, 1) : worn, events: [{ type: 'equipped', slot, ...itemRef(info) }] }
 }
 
 export function unequipItem(inventory: InventoryState, items: Items, slot: EquipmentSlot): InventoryChange {
   const worn = inventory.equipment[slot]
   if (!worn) return { ok: false, reason: 'nothing-equipped' }
   const bare = { ...inventory, equipment: { ...inventory.equipment, [slot]: null } }
-  const { name, rarity } = infoOf(items, worn)
-  return { ok: true, inventory: addItem(bare, items, worn, 1), events: [{ type: 'unequipped', slot, itemId: worn, name, rarity }] }
+  return { ok: true, inventory: addItem(bare, items, worn, 1), events: [{ type: 'unequipped', slot, ...itemRef(infoOf(items, worn)) }] }
 }
 
 export type RemovalRejection = 'item-not-found' | 'item-equipped' | 'invalid-quantity'
@@ -132,7 +131,7 @@ export function dropItem(inventory: InventoryState, items: Items, itemId: string
   if (!info || countInPack(inventory.pack, itemId) === 0) return { ok: false, reason: 'item-not-found' }
   const removed = isValidQuantity(quantity) ? removeItem(inventory, itemId, quantity) : null
   if (!removed) return { ok: false, reason: 'invalid-quantity' }
-  return { ok: true, inventory: removed, loot: { kind: 'item', itemId, name: info.name, rarity: info.rarity, quantity } }
+  return { ok: true, inventory: removed, loot: itemLoot(info, quantity) }
 }
 
 function equippedInfos(inventory: InventoryState, items: Items): ItemInfo[] {

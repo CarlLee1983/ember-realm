@@ -1,6 +1,6 @@
 import type { GameEvent, TransactionAction } from './events'
 import type { InventoryState } from './inventory'
-import { itemInfo, type ItemInfo, type Items } from './items'
+import { itemInfo, itemRef, type ItemInfo, type Items } from './items'
 import type { GameMap, Point } from './map'
 import { npcInReach } from './npcs'
 import { buyItem, sellItem, type PurchaseRejection } from './shop'
@@ -32,7 +32,7 @@ export type TownChange =
   | { readonly ok: false; readonly reason: TownRejection }
 
 function transaction(action: TransactionAction, item: ItemInfo, quantity: number, gold: number): readonly GameEvent[] {
-  return [{ type: 'transaction', action, itemId: item.id, name: item.name, rarity: item.rarity, quantity, gold }, { type: 'save-due' }]
+  return [{ type: 'transaction', action, ...itemRef(item), quantity, gold }, { type: 'save-due' }]
 }
 
 /** 買、賣、存、取：要站在對應 NPC（商人／倉庫管理員）旁邊。成功時一併回報交易事件與存檔時機。 */

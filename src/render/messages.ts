@@ -1,8 +1,8 @@
 import { levelCap } from '../core/character'
 import type { Actor, GameEvent } from '../core/events'
-import { isNotable } from '../core/items'
 import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
+import { notableDrop, notableExpiry } from './notable'
 import { goldColor, rarityColors, textColors } from './theme'
 
 /** 訊息欄的一行：道具相關的行用稀有度（或金幣）的顏色。 */
@@ -42,14 +42,16 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`已達等級上限 ${levelCap} 級，不再累積經驗`)
     case 'player-died':
       return plain('你倒下了，在城鎮重生')
-    case 'loot-dropped':
-      return event.loot.kind === 'item' && isNotable(event.loot.rarity)
-        ? { text: `【${rarityLabels[event.loot.rarity]}掉寶】${event.loot.name}掉在地上了！`, color: colorOf(event.loot) }
-        : null
+    case 'loot-dropped': {
+      const drop = notableDrop(event)
+      return drop && { text: `【${rarityLabels[drop.rarity]}掉寶】${drop.name}掉在地上了！`, color: colorOf(drop) }
+    }
     case 'picked-up':
       return { text: `你撿起了${lootText(event.loot)}`, color: colorOf(event.loot) }
-    case 'item-expired':
-      return event.loot.kind === 'item' && isNotable(event.loot.rarity) ? { text: `${event.loot.name}消失在地上了`, color: colorOf(event.loot) } : null
+    case 'item-expired': {
+      const expired = notableExpiry(event)
+      return expired && { text: `${expired.name}消失在地上了`, color: colorOf(expired) }
+    }
     case 'dropped':
       return { text: `你丟下了${lootText(event.loot)}`, color: colorOf(event.loot) }
     case 'equipped':
@@ -84,11 +86,11 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
 /** 死亡的損失明細（主訊息之外的幾行）：扣了多少經驗、降了幾級、掉了哪件裝備（依稀有度上色）。 */
 export function describeDeathLoss(event: GameEvent): readonly Message[] {
   if (event.type !== 'player-died') return []
-  const { expLost, levelBefore, levelAfter, droppedName, droppedRarity } = event
+  const { expLost, levelBefore, levelAfter, dropped } = event
   return [
     ...(expLost > 0 ? [plain(`損失了 ${expLost} 點經驗`)] : []),
     ...(levelAfter < levelBefore ? [plain(`等級從 ${levelBefore} 級降到 ${levelAfter} 級`)] : []),
-    ...(droppedName && droppedRarity ? [{ text: `${droppedName}從你身上掉落在死亡的地點，記得去撿回來`, color: rarityColors[droppedRarity] }] : []),
+    ...(dropped ? [{ text: `${dropped.name}從你身上掉落在死亡的地點，記得去撿回來`, color: rarityColors[dropped.rarity] }] : []),
   ]
 }
 

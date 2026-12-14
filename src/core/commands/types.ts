@@ -1,0 +1,59 @@
+import type { AllocationRejection, Attributes, CreationRejection } from '../character'
+import type { ConsumeRejection } from '../consumables'
+import type { HotbarEntry, HotbarRejection } from '../hotbar'
+import type { InventoryRejection } from '../inventory'
+import type { EquipmentSlot } from '../items'
+import type { Tile } from '../map'
+import type { RatesRejection, Rates } from '../rates'
+import type { SkillRejection } from '../skills'
+import type { TownCommand, TownRejection } from '../town-services'
+
+export type Command =
+  | { readonly type: 'move'; readonly to: Tile }
+  | { readonly type: 'attack'; readonly monsterId: number }
+  | { readonly type: 'create-character'; readonly name: string; readonly points: Attributes }
+  | { readonly type: 'allocate-points'; readonly points: Partial<Attributes> }
+  /** 走到地上的道具旁撿起來（與它同格或相鄰）。 */
+  | { readonly type: 'pick-up'; readonly groundItemId: number }
+  | { readonly type: 'equip'; readonly itemId: string }
+  | { readonly type: 'unequip'; readonly slot: EquipmentSlot }
+  /** 把背包裡的道具丟在腳下；quantity 預設 1。 */
+  | { readonly type: 'drop'; readonly itemId: string; readonly quantity?: number }
+  /** 走到 NPC 旁邊，到了就發出 npc-interacted。 */
+  | { readonly type: 'interact'; readonly npcId: string }
+  /** 買賣與倉庫存取（quantity 預設 1）：要站在對應 NPC 旁邊。 */
+  | TownCommand
+  /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
+  | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
+  /** 使用快捷欄第 slot 格的技能或消耗品。 */
+  | { readonly type: 'use-hotbar'; readonly slot: number }
+  /** 使用背包裡的一個消耗品（背包視窗的「使用」）；與快捷欄走同一套規則。 */
+  | { readonly type: 'use-item'; readonly itemId: string }
+  /** 用掉背包裡的一張回城卷軸，立刻回到城鎮。 */
+  | { readonly type: 'return-to-town' }
+  /** 開關休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。存檔層級的設定。 */
+  | { readonly type: 'set-casual-mode'; readonly enabled: boolean }
+  /** 調整倍率（見 GLOSSARY）：只改給了的項目，立即生效；範圍見 rateRules，超出就整筆拒絕。存檔層級的設定。 */
+  | ({ readonly type: 'set-rates' } & Partial<Rates>)
+  /** 靜音（音效與背景音樂）；存檔層級的設定。建角畫面就有音樂，所以建角前也能下。 */
+  | { readonly type: 'set-muted'; readonly muted: boolean }
+
+export type RejectReason =
+  | 'no-character'
+  | 'character-exists'
+  | 'monster-not-found'
+  | 'ground-item-not-found'
+  | 'npc-not-found'
+  | TownRejection
+  | HotbarRejection
+  | SkillRejection
+  | ConsumeRejection
+  | CreationRejection
+  | AllocationRejection
+  | InventoryRejection
+  | RatesRejection
+
+export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
+
+/** 某個領域處理的那幾種指令。 */
+export type CommandOf<T extends Command['type']> = Extract<Command, { readonly type: T }>
