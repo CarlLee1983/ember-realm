@@ -10,6 +10,7 @@ const importedSave = {
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', level: 3, exp: 7, unspentPoints: 2, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
   player: outsideTown,
+  inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
 }
 
 const storedText = (page: Page) => page.evaluate(key => localStorage.getItem(key), storageKey)

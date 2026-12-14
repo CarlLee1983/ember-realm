@@ -34,9 +34,9 @@ export function mapAttributes(valueOf: (key: AttributeKey) => number): Attribute
   return mapKeys(attributeKeys, valueOf)
 }
 
-/** 建角預覽與核心共用同一組公式，畫面不重寫。 */
-export function deriveStats(attributes: Attributes, level: number): DerivedStats {
-  return mapKeys(derivedStatKeys, key => statFormulas[key](attributes, level))
+/** 建角預覽與核心共用同一組公式，畫面不重寫。bonuses 是裝備等額外加成，直接加在公式結果上。 */
+export function deriveStats(attributes: Attributes, level: number, bonuses: Partial<DerivedStats> = {}): DerivedStats {
+  return mapKeys(derivedStatKeys, key => statFormulas[key](attributes, level) + (bonuses[key] ?? 0))
 }
 
 export type CreationRejection = 'invalid-name' | 'invalid-points' | 'points-sum-mismatch' | 'attribute-over-cap'
@@ -150,10 +150,10 @@ export function regenerate(state: CharacterState): CharacterState {
   return hp === state.hp && mp === state.mp ? state : { ...state, hp, mp }
 }
 
-export function characterSnapshot(state: CharacterState): CharacterSnapshot {
+export function characterSnapshot(state: CharacterState, bonuses: Partial<DerivedStats> = {}): CharacterSnapshot {
   return Object.freeze({
     ...state,
     attributes: Object.freeze({ ...state.attributes }),
-    derived: Object.freeze(deriveStats(state.attributes, state.level)),
+    derived: Object.freeze(deriveStats(state.attributes, state.level, bonuses)),
   })
 }

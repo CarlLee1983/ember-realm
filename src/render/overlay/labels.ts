@@ -27,6 +27,11 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'attribute-over-cap': `單項屬性最高 ${characterRules.attributeCap}`,
   'insufficient-points': '可用點數不足',
   'monster-not-found': '找不到這隻怪物',
+  'ground-item-not-found': '那件東西已經不在地上了',
+  'item-not-found': '背包裡沒有這件道具',
+  'not-equippable': '這件道具不能穿戴',
+  'nothing-equipped': '這個欄位沒有裝備',
+  'invalid-quantity': '數量不正確',
 }
 
 const saveRejectMessages: Readonly<Record<SaveRejection, string>> = {

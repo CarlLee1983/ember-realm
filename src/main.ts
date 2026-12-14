@@ -2,6 +2,7 @@ import './style.css'
 import { createGame, type Snapshot } from './core/game'
 import type { Tile } from './core/map'
 import { mulberry32 } from './core/random'
+import { items } from './data/items'
 import { monsterKinds } from './data/monsters'
 import { recordAttackDistances } from './dev-hooks'
 import { townMap } from './data/town-map'
@@ -16,6 +17,8 @@ declare global {
     __ember?: {
       snapshot(): Snapshot
       clientPointOf(tile: Tile): { x: number; y: number }
+      /** 地上掉落物的瀏覽器座標；不在地上時為 null。 */
+      clientPointOfGroundItem(id: number): { x: number; y: number } | null
       /** 訊息欄目前顯示的訊息，由舊到新。 */
       messages(): readonly string[]
       /** 每個 attack 事件發生時，玩家與該怪物的距離（格）。 */
@@ -31,6 +34,7 @@ const core = createGame({
   map: townMap,
   random: mulberry32(Date.now()),
   monsterKinds,
+  items,
   save: stored.status === 'found' ? stored.save : undefined,
 })
 const autosave = createAutosave(core, store)
@@ -44,6 +48,7 @@ if (import.meta.env.DEV) {
   window.__ember = {
     snapshot: () => game.snapshot(),
     clientPointOf: tile => scene.clientPointOf(tile),
+    clientPointOfGroundItem: id => scene.clientPointOfGroundItem(id),
     messages: () => scene.messages(),
     attackDistances: () => attackDistances,
   }

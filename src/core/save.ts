@@ -25,6 +25,13 @@ const characterSchema = z
     if (exp >= (expToNextLevel(level) ?? 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['exp'] })
   })
 
+const inventorySchema = z.object({
+  gold: z.int().min(0),
+  /** 背包清單；裝備每件一筆。資料表裡沒有的道具 id 載入時丟掉，所以這裡只驗形狀。 */
+  pack: z.array(z.object({ itemId: z.string(), quantity: z.int().min(1) })),
+  equipment: z.object({ weapon: z.string().nullable(), armor: z.string().nullable() }),
+})
+
 const saveSchema = z.object({
   version: z.literal(saveVersion),
   /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
@@ -32,6 +39,8 @@ const saveSchema = z.object({
   character: characterSchema,
   /** 玩家所在格；怪物不存，載入時依地圖資料重新生成。 */
   player: z.object({ x: z.int().min(0), y: z.int().min(0) }),
+  /** 金幣、背包與身上裝備。地上的掉落物不存：它們本來就只停留一分鐘，重新載入視同消失。 */
+  inventory: inventorySchema,
 })
 
 export type SaveData = z.infer<typeof saveSchema>

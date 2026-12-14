@@ -1,3 +1,5 @@
+import type { LootTable } from './loot'
+
 export interface MonsterKind {
   readonly name: string
   readonly maxHp: number
@@ -9,6 +11,8 @@ export interface MonsterKind {
   readonly exp: number
   /** 追擊時的移動速度，單位為格／秒。 */
   readonly moveSpeed: number
+  /** 沒有掉寶表的怪物什麼都不掉。 */
+  readonly loot?: LootTable
 }
 
 export type MonsterKinds = Readonly<Record<string, MonsterKind>>
@@ -25,5 +29,16 @@ export const monsterKinds: MonsterKinds = {
     attackIntervalMs: 2000,
     exp: 12,
     moveSpeed: 3,
+    // 佔位：甲殼與金幣必掉，讓 E2E 不必靠運氣；其餘數字在 ticket 13 調整。
+    loot: {
+      entries: [
+        { itemId: 'ash-shell', chance: 1 },
+        { itemId: 'rusty-sword', chance: 0.1 },
+        { itemId: 'leather-vest', chance: 0.1 },
+        { itemId: 'cinder-blade', chance: 0.02 },
+        { itemId: 'ember-plate', chance: 0.005 },
+      ],
+      gold: { min: 2, max: 6, chance: 1 },
+    },
   },
 }

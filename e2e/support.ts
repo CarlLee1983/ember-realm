@@ -51,6 +51,13 @@ export async function defeatNearestMonster(page: Page) {
   await expect.poll(async () => (await snapshotOf(page)).monsters.length, { timeout: 30_000 }).toBe(monsters.length - 1)
 }
 
+/** 點地上的掉落物（走過去撿起）；點擊位置由畫面提供，同格多件掉落物時才不會點錯。 */
+export async function clickGroundItem(page: Page, id: number) {
+  const point = await page.evaluate(target => window.__ember!.clientPointOfGroundItem(target), id)
+  if (!point) throw new Error(`地上沒有編號 ${id} 的掉落物`)
+  await page.mouse.click(point.x, point.y)
+}
+
 /** 做完 act 之後，等模擬時間再走 300 ms，角色的位置仍沒變，代表點擊沒有穿透成移動。 */
 export async function expectPlayerStaysStill(page: Page, act: () => Promise<void>) {
   const before = await page.evaluate(() => window.__ember!.snapshot())

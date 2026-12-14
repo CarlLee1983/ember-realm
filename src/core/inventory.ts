@@ -1,0 +1,176 @@
+import { deriveStats, type DerivedStats, type CharacterState } from './character'
+import { freezeDeep, type GameEvent } from './events'
+import { equipmentSlots, isStackable, itemInfo, slotOf, sumBonuses, type EquipmentSlot, type ItemInfo, type Items } from './items'
+import type { Loot } from './loot'
+
+export interface PackEntry {
+  readonly itemId: string
+  readonly quantity: number
+}
+
+/** 玩家身上的東西：金幣、背包、穿在身上的裝備。穿在身上的裝備不在背包清單裡，但計入負重。 */
+export interface InventoryState {
+  readonly gold: number
+  readonly pack: readonly PackEntry[]
+  readonly equipment: Readonly<Record<EquipmentSlot, string | null>>
+}
+
+export const emptyInventory: InventoryState = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
+
+export type InventoryRejection = 'item-not-found' | 'not-equippable' | 'nothing-equipped' | 'invalid-quantity'
+
+export type InventoryChange =
+  | { readonly ok: true; readonly inventory: InventoryState; readonly events: readonly GameEvent[] }
+  | { readonly ok: false; readonly reason: InventoryRejection }
+
+function stackable(items: Items, itemId: string): boolean {
+  const def = items[itemId]
+  return def ? isStackable(def.kind) : false
+}
+
+/** 放進背包：消耗品與雜物疊在同一格，裝備每件各佔一格。 */
+export function addItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): InventoryState {
+  const existing = inventory.pack.some(entry => entry.itemId === itemId)
+  if (stackable(items, itemId)) {
+    const pack = existing
+      ? inventory.pack.map(entry => (entry.itemId === itemId ? { ...entry, quantity: entry.quantity + quantity } : entry))
+      : [...inventory.pack, { itemId, quantity }]
+    return { ...inventory, pack }
+  }
+  const copies = Array.from({ length: quantity }, () => ({ itemId, quantity: 1 }))
+  return { ...inventory, pack: [...inventory.pack, ...copies] }
+}
+
+function ownedCount(inventory: InventoryState, itemId: string): number {
+  return inventory.pack.filter(entry => entry.itemId === itemId).reduce((total, entry) => total + entry.quantity, 0)
+}
+
+/** 從背包拿走 quantity 個；數量不夠回傳 null。 */
+function removeItem(inventory: InventoryState, itemId: string, quantity: number): InventoryState | null {
+  if (ownedCount(inventory, itemId) < quantity) return null
+  let remaining = quantity
+  const pack = inventory.pack.flatMap(entry => {
+    if (entry.itemId !== itemId || remaining === 0) return [entry]
+    const taken = Math.min(remaining, entry.quantity)
+    remaining -= taken
+    return entry.quantity > taken ? [{ ...entry, quantity: entry.quantity - taken }] : []
+  })
+  return { ...inventory, pack }
+}
+
+export function addLoot(inventory: InventoryState, items: Items, loot: Loot): InventoryState {
+  return loot.kind === 'gold' ? { ...inventory, gold: inventory.gold + loot.amount } : addItem(inventory, items, loot.itemId, loot.quantity)
+}
+
+function infoOf(items: Items, itemId: string): ItemInfo {
+  const info = itemInfo(items, itemId)
+  if (!info) throw new Error(`未知的道具：${itemId}`)
+  return info
+}
+
+/** 穿上背包裡的一件裝備；該欄位原有的裝備回到背包。 */
+export function equipItem(inventory: InventoryState, items: Items, itemId: string): InventoryChange {
+  const info = itemInfo(items, itemId)
+  const removed = info && removeItem(inventory, itemId, 1)
+  if (!info || !removed) return { ok: false, reason: 'item-not-found' }
+  const slot = slotOf(info.kind)
+  if (!slot) return { ok: false, reason: 'not-equippable' }
+  const previous = inventory.equipment[slot]
+  const worn = { ...removed, equipment: { ...removed.equipment, [slot]: itemId } }
+  return { ok: true, inventory: previous ? addItem(worn, items, previous, 1) : worn, events: [{ type: 'equipped', slot, itemId, name: info.name, rarity: info.rarity }] }
+}
+
+export function unequipItem(inventory: InventoryState, items: Items, slot: EquipmentSlot): InventoryChange {
+  const worn = inventory.equipment[slot]
+  if (!worn) return { ok: false, reason: 'nothing-equipped' }
+  const bare = { ...inventory, equipment: { ...inventory.equipment, [slot]: null } }
+  const { name, rarity } = infoOf(items, worn)
+  return { ok: true, inventory: addItem(bare, items, worn, 1), events: [{ type: 'unequipped', slot, itemId: worn, name, rarity }] }
+}
+
+export type DropResult =
+  | { readonly ok: true; readonly inventory: InventoryState; readonly loot: Loot }
+  | { readonly ok: false; readonly reason: InventoryRejection }
+
+/** 從背包丟出 quantity 個；實際放到地上由呼叫端處理。 */
+export function dropItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): DropResult {
+  const info = itemInfo(items, itemId)
+  if (!info || ownedCount(inventory, itemId) === 0) return { ok: false, reason: 'item-not-found' }
+  const removed = Number.isInteger(quantity) && quantity >= 1 ? removeItem(inventory, itemId, quantity) : null
+  if (!removed) return { ok: false, reason: 'invalid-quantity' }
+  return { ok: true, inventory: removed, loot: { kind: 'item', itemId, name: info.name, rarity: info.rarity, quantity } }
+}
+
+function equippedInfos(inventory: InventoryState, items: Items): ItemInfo[] {
+  return equipmentSlots.flatMap(slot => {
+    const id = inventory.equipment[slot]
+    const info = id ? itemInfo(items, id) : null
+    return info ? [info] : []
+  })
+}
+
+/** 身上裝備提供的衍生數值加成。 */
+export function equipmentBonuses(inventory: InventoryState, items: Items) {
+  return sumBonuses(equippedInfos(inventory, items))
+}
+
+function totalWeight(inventory: InventoryState, items: Items): number {
+  const packed = inventory.pack.reduce((total, { itemId, quantity }) => total + (itemInfo(items, itemId)?.weight ?? 0) * quantity, 0)
+  return packed + equippedInfos(inventory, items).reduce((total, info) => total + info.weight, 0)
+}
+
+export interface PackEntrySnapshot {
+  readonly item: ItemInfo
+  readonly quantity: number
+  /** 穿上這件裝備後的衍生數值（取代同欄位原有的裝備）；不能穿的道具為 null。 */
+  readonly statsIfEquipped: DerivedStats | null
+}
+
+export interface InventorySnapshot {
+  readonly gold: number
+  readonly pack: readonly PackEntrySnapshot[]
+  readonly equipment: Readonly<Record<EquipmentSlot, ItemInfo | null>>
+  /** 背包加身上裝備的總重量。 */
+  readonly weight: number
+}
+
+function statsIfEquipped(inventory: InventoryState, items: Items, character: CharacterState | null, info: ItemInfo): DerivedStats | null {
+  const slot = slotOf(info.kind)
+  if (!slot || !character) return null
+  const swapped = { ...inventory, equipment: { ...inventory.equipment, [slot]: info.id } }
+  return Object.freeze(deriveStats(character.attributes, character.level, equipmentBonuses(swapped, items)))
+}
+
+export function inventorySnapshot(inventory: InventoryState, items: Items, character: CharacterState | null): InventorySnapshot {
+  const entries = inventory.pack.flatMap(({ itemId, quantity }) => {
+    const item = itemInfo(items, itemId)
+    return item ? [Object.freeze({ item: freezeDeep(item), quantity, statsIfEquipped: statsIfEquipped(inventory, items, character, item) })] : []
+  })
+  const worn = (slot: EquipmentSlot) => {
+    const id = inventory.equipment[slot]
+    const info = id ? itemInfo(items, id) : null
+    return info && freezeDeep(info)
+  }
+  return Object.freeze({
+    gold: inventory.gold,
+    pack: Object.freeze(entries),
+    equipment: Object.freeze({ weapon: worn('weapon'), armor: worn('armor') }),
+    weight: totalWeight(inventory, items),
+  })
+}
+
+/**
+ * 從存檔還原。資料表裡沒有的道具（存檔來自別的版本）直接丟掉，不讓遊戲開不起來；
+ * 裝備欄位放了不屬於它的道具，改放回背包。
+ */
+export function restoreInventory(saved: InventoryState, items: Items): InventoryState {
+  const known = (itemId: string) => itemInfo(items, itemId) !== null
+  const packed = saved.pack.filter(entry => known(entry.itemId)).reduce((state, { itemId, quantity }) => addItem(state, items, itemId, quantity), emptyInventory)
+  return equipmentSlots.reduce((state, slot) => {
+    const itemId = saved.equipment[slot]
+    if (!itemId || !known(itemId)) return state
+    const info = infoOf(items, itemId)
+    if (slotOf(info.kind) !== slot) return addItem(state, items, itemId, 1)
+    return { ...state, equipment: { ...state.equipment, [slot]: itemId } }
+  }, { ...packed, gold: saved.gold })
+}

@@ -19,6 +19,20 @@ import {
 } from './character'
 import { rollAttack } from './combat'
 import { freezeDeep, type Actor, type GameEvent } from './events'
+import {
+  addLoot,
+  dropItem,
+  emptyInventory,
+  equipItem,
+  equipmentBonuses,
+  inventorySnapshot,
+  restoreInventory,
+  unequipItem,
+  type InventoryRejection,
+  type InventorySnapshot,
+} from './inventory'
+import type { EquipmentSlot, Items } from './items'
+import { checkLootTable, groundItemSnapshot, placeOnGround, rollLoot, type GroundItem, type GroundItemSnapshot } from './loot'
 import { terrainAt, tileOf, walkable, type GameMap, type Point, type Tile } from './map'
 import { attacked, calm, damaged, monsterSnapshot, provoke, spawnMonsters, type MonsterSnapshot, type MonsterState } from './monsters'
 import { canStrike, chase, planRoute, walk, type Mover } from './movement'
@@ -39,8 +53,21 @@ export type Command =
   | { readonly type: 'attack'; readonly monsterId: number }
   | { readonly type: 'create-character'; readonly name: string; readonly points: Attributes }
   | { readonly type: 'allocate-points'; readonly points: Partial<Attributes> }
+  /** 走到地上的道具旁撿起來（與它同格或相鄰）。 */
+  | { readonly type: 'pick-up'; readonly groundItemId: number }
+  | { readonly type: 'equip'; readonly itemId: string }
+  | { readonly type: 'unequip'; readonly slot: EquipmentSlot }
+  /** 把背包裡的道具丟在腳下；quantity 預設 1。 */
+  | { readonly type: 'drop'; readonly itemId: string; readonly quantity?: number }
 
-export type RejectReason = 'no-character' | 'character-exists' | 'monster-not-found' | CreationRejection | AllocationRejection
+export type RejectReason =
+  | 'no-character'
+  | 'character-exists'
+  | 'monster-not-found'
+  | 'ground-item-not-found'
+  | CreationRejection
+  | AllocationRejection
+  | InventoryRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 
@@ -53,8 +80,12 @@ export interface Snapshot {
     readonly destination: Tile | null
     /** 正在追打的怪物 id；沒有攻擊目標時為 null。 */
     readonly target: number | null
+    /** 正在走去撿的地上道具 id；沒有撿取目標時為 null。 */
+    readonly pickupTarget: number | null
   }
   readonly monsters: readonly MonsterSnapshot[]
+  readonly groundItems: readonly GroundItemSnapshot[]
+  readonly inventory: InventorySnapshot
 }
 
 export interface Game {
@@ -74,6 +105,8 @@ export interface GameOptions {
   readonly random: Random
   /** 生成點引用的怪物種類資料。 */
   readonly monsterKinds: MonsterKinds
+  /** 道具資料；掉寶表與存檔引用的道具 id 都以它為準。 */
+  readonly items: Items
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -84,7 +117,8 @@ function restoredPosition(map: GameMap, saved: Tile): Tile {
   return terrain && walkable[terrain] ? { x: saved.x, y: saved.y } : map.spawn
 }
 
-export function createGame({ map, random, monsterKinds, save }: GameOptions): Game {
+export function createGame({ map, random, monsterKinds, items, save }: GameOptions): Game {
+  for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   const pathfinder = new Pathfinder(map)
   const playerActor: Actor = { kind: 'player' }
   let timeMs = 0
@@ -92,6 +126,10 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
   let player: Mover = { position: save ? restoredPosition(map, save.player) : map.spawn, route: [], chaseGoal: null }
   let character: CharacterState | null = save ? { ...save.character, attributes: { ...save.character.attributes } } : null
   let target: number | null = null
+  let pickupTarget: number | null = null
+  let inventory = save ? restoreInventory(save.inventory, items) : emptyInventory
+  let ground: readonly GroundItem[] = []
+  let nextGroundId = 1
   let nextAttackAt = 0
   let nextRegenAt = 0
   let events: GameEvent[] = []
@@ -111,7 +149,38 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
   }
 
   function playerStats(state: CharacterState) {
-    return deriveStats(state.attributes, state.level)
+    return deriveStats(state.attributes, state.level, equipmentBonuses(inventory, items))
+  }
+
+  function placeLoot(loot: GroundItem['loot'], at: Tile): GroundItem {
+    const item = placeOnGround(nextGroundId, loot, at, timeMs)
+    nextGroundId += 1
+    ground = [...ground, item]
+    return item
+  }
+
+  function dropLoot(monster: MonsterState) {
+    if (!monster.kindData.loot) return
+    const at = tileOf(monster.position)
+    for (const loot of rollLoot(monster.kindData.loot, items, random)) {
+      const item = placeLoot(loot, at)
+      emit({ type: 'loot-dropped', groundItemId: item.id, loot, x: at.x, y: at.y })
+    }
+  }
+
+  function pickUp(item: GroundItem) {
+    ground = ground.filter(other => other.id !== item.id)
+    pickupTarget = null
+    inventory = addLoot(inventory, items, item.loot)
+    emit({ type: 'picked-up', groundItemId: item.id, loot: item.loot })
+  }
+
+  function expireGround() {
+    const gone = ground.filter(item => timeMs >= item.expiresAt)
+    if (gone.length === 0) return
+    ground = ground.filter(item => timeMs < item.expiresAt)
+    for (const item of gone) emit({ type: 'item-expired', groundItemId: item.id, loot: item.loot })
+    if (!ground.some(item => item.id === pickupTarget)) pickupTarget = null
   }
 
   function gainExperience(state: CharacterState, amount: number): CharacterState {
@@ -127,7 +196,9 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
     monsters = monsters.filter(other => other.id !== monster.id)
     target = null
     emit({ type: 'killed', monsterId: monster.id })
-    return gainExperience(state, monster.kindData.exp)
+    const gained = gainExperience(state, monster.kindData.exp)
+    dropLoot(monster)
+    return gained
   }
 
   function playerAttack(state: CharacterState, monster: MonsterState): CharacterState {
@@ -146,6 +217,7 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
     emit({ type: 'player-died' })
     player = { position: map.spawn, route: [], chaseGoal: null }
     target = null
+    pickupTarget = null
     monsters = monsters.map(calm)
     return { ...state, hp: playerStats(state).hpMax }
   }
@@ -162,6 +234,12 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
   function playerAct(state: CharacterState): CharacterState {
     const monster = monsters.find(other => other.id === target)
     const distance = distancePerStep(WALK_SPEED)
+    const wanted = ground.find(item => item.id === pickupTarget)
+    if (!monster && wanted) {
+      if (canStrike(map, player, wanted.tile)) pickUp(wanted)
+      else player = chase(pathfinder, player, wanted.tile, distance)
+      return state
+    }
     if (!monster) {
       player = walk(player, distance)
       return state
@@ -186,6 +264,7 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
 
   function step() {
     timeMs += STEP_MS
+    expireGround()
     if (!character) return
     let state = playerAct(character)
     for (const { id } of monsters) {
@@ -193,6 +272,11 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
       if (monster) state = monsterAct(state, monster)
     }
     character = regen(state)
+  }
+
+  function savedInventory(): SaveData['inventory'] {
+    const { gold, pack, equipment } = inventory
+    return { gold, pack: pack.map(({ itemId, quantity }) => ({ itemId, quantity })), equipment: { ...equipment } }
   }
 
   function destination(): Tile | null {
@@ -207,13 +291,41 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
         case 'move':
           if (!character) return { ok: false, reason: 'no-character' }
           target = null
+          pickupTarget = null
           player = { ...player, route: planRoute(pathfinder, player.position, command.to), chaseGoal: null }
           return { ok: true }
         case 'attack': {
           if (!character) return { ok: false, reason: 'no-character' }
           if (!monsters.some(monster => monster.id === command.monsterId)) return { ok: false, reason: 'monster-not-found' }
           target = command.monsterId
+          pickupTarget = null
           player = { ...player, route: [], chaseGoal: null }
+          return { ok: true }
+        }
+        case 'pick-up': {
+          if (!character) return { ok: false, reason: 'no-character' }
+          if (!ground.some(item => item.id === command.groundItemId)) return { ok: false, reason: 'ground-item-not-found' }
+          target = null
+          pickupTarget = command.groundItemId
+          player = { ...player, route: [], chaseGoal: null }
+          return { ok: true }
+        }
+        case 'equip':
+        case 'unequip': {
+          if (!character) return { ok: false, reason: 'no-character' }
+          const change = command.type === 'equip' ? equipItem(inventory, items, command.itemId) : unequipItem(inventory, items, command.slot)
+          if (!change.ok) return change
+          inventory = change.inventory
+          change.events.forEach(emit)
+          return { ok: true }
+        }
+        case 'drop': {
+          if (!character) return { ok: false, reason: 'no-character' }
+          const dropped = dropItem(inventory, items, command.itemId, command.quantity ?? 1)
+          if (!dropped.ok) return dropped
+          inventory = dropped.inventory
+          const item = placeLoot(dropped.loot, tileOf(player.position))
+          emit({ type: 'dropped', groundItemId: item.id, loot: dropped.loot })
           return { ok: true }
         }
         case 'create-character': {
@@ -242,9 +354,11 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
     snapshot() {
       return Object.freeze({
         timeMs,
-        character: character && characterSnapshot(character),
-        player: Object.freeze({ x: player.position.x, y: player.position.y, destination: destination(), target }),
+        character: character && characterSnapshot(character, equipmentBonuses(inventory, items)),
+        player: Object.freeze({ x: player.position.x, y: player.position.y, destination: destination(), target, pickupTarget }),
         monsters: Object.freeze(monsters.map(monsterSnapshot)),
+        groundItems: Object.freeze(ground.map(groundItemSnapshot)),
+        inventory: inventorySnapshot(inventory, items, character),
       })
     },
     drainEvents() {
@@ -255,7 +369,7 @@ export function createGame({ map, random, monsterKinds, save }: GameOptions): Ga
     save(savedAt) {
       if (!character) return null
       const { x, y } = tileOf(player.position)
-      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { x, y } }
+      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { x, y }, inventory: savedInventory() }
     },
   }
 }

@@ -1,0 +1,68 @@
+import type { LootTable } from '../data/loot'
+import { lootRules } from '../data/loot'
+import { itemInfo, type Items, type Rarity } from './items'
+import type { Tile } from './map'
+import type { Random } from './random'
+
+/** 掉在地上、也出現在事件裡的東西：一件道具（可多個）或一筆金幣。 */
+export type Loot =
+  | { readonly kind: 'item'; readonly itemId: string; readonly name: string; readonly rarity: Rarity; readonly quantity: number }
+  | { readonly kind: 'gold'; readonly amount: number }
+
+export interface GroundItem {
+  readonly id: number
+  readonly tile: Tile
+  /** 模擬時間到了這一刻就消失。 */
+  readonly expiresAt: number
+  readonly loot: Loot
+}
+
+/** 倍率（ticket 11 接上選項）：drop 乘在每個掉落機率上並封頂於 1，gold 乘在金幣數量上。 */
+export interface LootRates {
+  readonly drop: number
+  readonly gold: number
+}
+
+const baseRates: LootRates = { drop: 1, gold: 1 }
+
+export function checkLootTable(table: LootTable, items: Items, kind: string) {
+  for (const { itemId } of table.entries) {
+    if (!items[itemId]) throw new Error(`掉寶表引用了未知的道具：${kind} → ${itemId}`)
+  }
+}
+
+/**
+ * 依掉寶表抽一次：先依條目順序各取一個亂數，再取金幣的機率與數量兩個亂數（金幣沒掉也照取數量），
+ * 讓亂數序列只取決於掉寶表，與抽中與否無關。
+ */
+export function rollLoot(table: LootTable, items: Items, random: Random, rates: LootRates = baseRates): readonly Loot[] {
+  const chanceOf = (base: number) => Math.min(1, base * rates.drop)
+  const drops: Loot[] = []
+  for (const { itemId, chance } of table.entries) {
+    const info = itemInfo(items, itemId)
+    if (random() < chanceOf(chance) && info) drops.push({ kind: 'item', itemId, name: info.name, rarity: info.rarity, quantity: 1 })
+  }
+  const { gold } = table
+  if (gold) {
+    const hit = random() < chanceOf(gold.chance)
+    const base = gold.min + Math.floor(random() * (gold.max - gold.min + 1))
+    if (hit) drops.push({ kind: 'gold', amount: Math.max(1, Math.round(base * rates.gold)) })
+  }
+  return drops
+}
+
+export function placeOnGround(id: number, loot: Loot, tile: Tile, timeMs: number): GroundItem {
+  return { id, tile: { x: tile.x, y: tile.y }, expiresAt: timeMs + lootRules.groundLifetimeMs, loot }
+}
+
+export interface GroundItemSnapshot {
+  readonly id: number
+  readonly x: number
+  readonly y: number
+  readonly expiresAt: number
+  readonly loot: Loot
+}
+
+export function groundItemSnapshot(item: GroundItem): GroundItemSnapshot {
+  return Object.freeze({ id: item.id, x: item.tile.x, y: item.tile.y, expiresAt: item.expiresAt, loot: Object.freeze({ ...item.loot }) })
+}

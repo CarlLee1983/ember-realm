@@ -1,0 +1,119 @@
+import { derivedStatKeys, type CharacterSnapshot } from '../../core/character'
+import type { Game } from '../../core/game'
+import type { PackEntrySnapshot } from '../../core/inventory'
+import { equipmentSlots, type EquipmentSlot, type ItemInfo } from '../../core/items'
+import { kindLabels, slotLabels } from '../item-labels'
+import { button, el } from './dom'
+import { rejectMessages, statLabels } from './labels'
+
+export interface InventoryWindow {
+  toggle(): void
+}
+
+const itemName = (item: ItemInfo, quantity = 1) => el('span', { class: `item-name rarity-${item.rarity}` }, quantity > 1 ? `${item.name} ×${quantity}` : item.name)
+
+const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
+
+/** 穿上這件裝備前後有變的衍生數值，一項一行，例如「攻擊 15 → 19（+4）」；沒有變化時回傳空陣列。 */
+function comparison(character: CharacterSnapshot, after: PackEntrySnapshot['statsIfEquipped']): HTMLElement[] {
+  if (!after) return []
+  return derivedStatKeys
+    .filter(key => after[key] !== character.derived[key])
+    .map(key => {
+      const change = after[key] - character.derived[key]
+      return el('span', { class: change > 0 ? 'compare gain' : 'compare loss' }, `${statLabels[key]} ${character.derived[key]} → ${after[key]}（${signed(change)}）`)
+    })
+}
+
+/** 背包視窗：金幣、總重量、身上裝備（可卸下）與背包清單（可穿上、丟棄），穿上前顯示新舊數值比較。 */
+export function createInventoryWindow(root: HTMLElement, game: Game): InventoryWindow {
+  let panel: HTMLElement | null = null
+  let shown = ''
+  let message = ''
+  let frame = 0
+
+  function close() {
+    cancelAnimationFrame(frame)
+    panel?.remove()
+    panel = null
+    shown = ''
+    message = ''
+  }
+
+  function run(command: Parameters<Game['dispatch']>[0]) {
+    const result = game.dispatch(command)
+    message = result.ok ? '' : rejectMessages[result.reason]
+  }
+
+  function equippedRow(slot: EquipmentSlot, item: ItemInfo | null): HTMLElement {
+    const action = item ? [button('卸下', `卸下${slotLabels[slot]}`, () => run({ type: 'unequip', slot }))] : []
+    return el('li', { 'data-testid': `slot-${slot}` }, el('span', { class: 'slot' }, slotLabels[slot]), item ? itemName(item) : el('span', { class: 'empty' }, '（空）'), ...action)
+  }
+
+  function packRow(character: CharacterSnapshot, { item, quantity, statsIfEquipped }: PackEntrySnapshot): HTMLElement {
+    const actions = [
+      ...(statsIfEquipped ? [button('穿上', `穿上${item.name}`, () => run({ type: 'equip', itemId: item.id }))] : []),
+      button('丟棄', `丟棄${item.name}`, () => run({ type: 'drop', itemId: item.id })),
+    ]
+    const compare = comparison(character, statsIfEquipped)
+    return el(
+      'li',
+      { 'data-testid': 'pack-item' },
+      itemName(item, quantity),
+      el('span', { class: 'kind' }, kindLabels[item.kind]),
+      el('span', { class: 'weight' }, `重 ${item.weight * quantity}`),
+      ...actions,
+      ...(compare.length > 0 ? [el('div', { class: 'compare-lines' }, ...compare)] : []),
+    )
+  }
+
+  function build(): HTMLElement | null {
+    const { character, inventory } = game.snapshot()
+    if (!character) return null
+    return el(
+      'section',
+      { class: 'window inventory-window', role: 'dialog', 'aria-label': '背包' },
+      el('header', {}, el('h2', {}, '背包'), button('×', '關閉', close)),
+      el(
+        'dl',
+        { class: 'info' },
+        el('dt', {}, '金幣'),
+        el('dd', { 'data-testid': 'inventory-gold' }, String(inventory.gold)),
+        el('dt', {}, '總重量'),
+        el('dd', { 'data-testid': 'inventory-weight' }, String(inventory.weight)),
+      ),
+      el('p', { class: 'message', role: 'status' }, message),
+      el('h3', {}, '裝備'),
+      el('ul', { class: 'items' }, ...equipmentSlots.map(slot => equippedRow(slot, inventory.equipment[slot]))),
+      el('h3', {}, '背包'),
+      el('ul', { class: 'items' }, ...(inventory.pack.length > 0 ? inventory.pack.map(entry => packRow(character, entry)) : [el('li', { class: 'empty' }, '（空）')])),
+    )
+  }
+
+  /** 快照內容變了才重建，避免每幀重畫讓按鈕在點擊中途消失。 */
+  function sync() {
+    const { character, inventory } = game.snapshot()
+    const key = JSON.stringify([inventory, character?.derived, message])
+    if (panel && key !== shown) {
+      const next = build()
+      if (next) {
+        panel.replaceWith(next)
+        panel = next
+        shown = key
+      }
+    }
+    frame = requestAnimationFrame(sync)
+  }
+
+  function open() {
+    const next = build()
+    if (!next) return
+    panel = next
+    root.append(panel)
+    const { character, inventory } = game.snapshot()
+    shown = JSON.stringify([inventory, character?.derived, message])
+    frame = requestAnimationFrame(sync)
+  }
+
+  return { toggle: () => (panel ? close() : open()) }
+}

@@ -1,0 +1,35 @@
+/** 裝備欄位；武器與防具各一格。 */
+export const equipmentSlots = ['weapon', 'armor'] as const
+export type EquipmentSlot = (typeof equipmentSlots)[number]
+
+export type ItemKind = EquipmentSlot | 'consumable' | 'misc'
+
+/** 稀有度由低到高；順序即珍稀程度（見 GLOSSARY「稀有度」）。 */
+export const rarities = ['common', 'uncommon', 'rare', 'epic'] as const
+export type Rarity = (typeof rarities)[number]
+
+/** 裝備可以加成的衍生數值；不含 HP／MP 上限，卸下裝備時就不必處理目前 HP／MP 超過上限。 */
+export const bonusKeys = ['attack', 'defense', 'hit', 'dodge'] as const
+export type BonusKey = (typeof bonusKeys)[number]
+export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
+
+export interface ItemDef {
+  readonly name: string
+  readonly kind: ItemKind
+  readonly rarity: Rarity
+  readonly weight: number
+  /** 商店基準價（ticket 07 用）。 */
+  readonly price: number
+  readonly bonuses?: StatBonuses
+}
+
+export type Items = Readonly<Record<string, ItemDef>>
+
+/** 固定道具（無隨機詞綴）；鍵是掉寶表與存檔引用的 id。目前是佔位資料，數值平衡在 ticket 13 調整。 */
+export const items: Items = {
+  'ash-shell': { name: '灰燼甲殼', kind: 'misc', rarity: 'common', weight: 1, price: 2 },
+  'rusty-sword': { name: '生鏽短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 10, bonuses: { attack: 2 } },
+  'leather-vest': { name: '皮背心', kind: 'armor', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
+  'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 120, bonuses: { attack: 7, hit: 3 } },
+  'ember-plate': { name: '煉火板甲', kind: 'armor', rarity: 'epic', weight: 12, price: 300, bonuses: { defense: 8, dodge: 2 } },
+}

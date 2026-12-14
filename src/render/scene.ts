@@ -2,12 +2,14 @@ import Phaser from 'phaser'
 import type { GameEvent } from '../core/events'
 import type { Game, Snapshot } from '../core/game'
 import { terrainAt, type Point, type Tile } from '../core/map'
+import { isNotable } from '../core/items'
 import { floatText } from './floating-text'
+import { GroundItemViews } from './ground-item-views'
 import { Hud } from './hud'
 import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
 import { describeEvent } from './messages'
 import { MonsterViews } from './monster-views'
-import { palette, panelDepth, panelLayout, textColors } from './theme'
+import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
 
 type Vec = Phaser.Math.Vector2
 
@@ -30,6 +32,7 @@ function diamond(center: Point): Vec[] {
 export class TownScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Graphics
   private monsters!: MonsterViews
+  private groundItems!: GroundItemViews
   private hud!: Hud
   private buildings: Tile[] = []
 
@@ -42,14 +45,21 @@ export class TownScene extends Phaser.Scene {
     this.drawBuildings()
     this.drawPlayer()
     this.monsters = new MonsterViews(this)
+    this.groundItems = new GroundItemViews(this)
     this.drawPanel()
     this.hud = new Hud(this)
     this.setUpCamera()
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || pointer.y >= panelLayout.top) return
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
-      const monsterId = this.monsters.monsterAt(world, depth => this.isBuildingInFront(world, depth))
-      this.sim.dispatch(monsterId === null ? { type: 'move', to: unproject(world) } : { type: 'attack', monsterId })
+      const covered = (depth: number) => this.isBuildingInFront(world, depth)
+      const monsterId = this.monsters.monsterAt(world, covered)
+      if (monsterId !== null) {
+        this.sim.dispatch({ type: 'attack', monsterId })
+        return
+      }
+      const groundItemId = this.groundItems.itemAt(world, covered)
+      this.sim.dispatch(groundItemId === null ? { type: 'move', to: unproject(world) } : { type: 'pick-up', groundItemId })
     })
   }
 
@@ -61,7 +71,8 @@ export class TownScene extends Phaser.Scene {
     const at = project(player)
     this.player.setPosition(at.x, at.y).setDepth(depthOf(player))
     this.monsters.sync(snapshot.monsters, player.target)
-    this.hud.update(snapshot.character)
+    this.groundItems.sync(snapshot.groundItems)
+    this.hud.update(snapshot.character, snapshot.inventory.gold)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
   }
 
@@ -77,6 +88,10 @@ export class TownScene extends Phaser.Scene {
     const depth = panelDepth - 1
     if (event.type === 'level-up') {
       floatText(this, this.above(snapshot.player), '升級！', textColors.levelUp, depth)
+    } else if (event.type === 'loot-dropped' && event.loot.kind === 'item' && isNotable(event.loot.rarity)) {
+      floatText(this, this.above(event), event.loot.name, rarityColors[event.loot.rarity], depth)
+    } else if (event.type === 'picked-up' && event.loot.kind === 'gold') {
+      floatText(this, this.above(snapshot.player), `+${event.loot.amount}`, goldColor, depth)
     } else if (event.type === 'attack') {
       const toPlayer = event.target.kind === 'player'
       const at = toPlayer ? snapshot.player : this.monsters.positionOf(event.target.id)
@@ -99,8 +114,17 @@ export class TownScene extends Phaser.Scene {
 
   /** 格子在瀏覽器視窗中的位置（像素），給 E2E 點擊用。 */
   clientPointOf(tile: Tile): Point {
+    return this.clientPointOfWorld(project(tile))
+  }
+
+  /** 地上掉落物在瀏覽器視窗中的位置（像素），給 E2E 點擊用；已經不在地上時回傳 null。 */
+  clientPointOfGroundItem(id: number): Point | null {
+    const world = this.groundItems.pointOf(id)
+    return world && this.clientPointOfWorld(world)
+  }
+
+  private clientPointOfWorld(world: Point): Point {
     const camera = this.cameras.main
-    const world = project(tile)
     const rect = this.game.canvas.getBoundingClientRect()
     const scale = rect.width / VIEW.width
     return {

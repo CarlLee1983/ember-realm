@@ -1,3 +1,4 @@
+import type { Rarity } from '../core/items'
 import type { Terrain } from '../core/map'
 import { PANEL_HEIGHT, VIEW } from './iso'
 
@@ -41,6 +42,19 @@ export const textColors = {
   outline: '#0b0a08',
 } as const
 
+/** 道具名稱依稀有度上色（訊息欄、地上、背包視窗共用）。 */
+export const rarityColors: Readonly<Record<Rarity, string>> = {
+  common: '#d8d2c0',
+  uncommon: '#7fd47a',
+  rare: '#5aa7ff',
+  epic: '#c77dff',
+}
+
+export const goldColor = '#f5d76e'
+
+/** 地上道具色塊用的數值色。 */
+export const colorValue = (css: string) => Number.parseInt(css.slice(1), 16)
+
 export const panelLayout = {
   top: VIEW.height - PANEL_HEIGHT,
   padding: 8,
@@ -63,6 +77,7 @@ export const hudLayout = {
   mp: { x: 16, y: panelLayout.top + 52, width: 184 },
   exp: { x: 224, y: panelLayout.top + 34, width: 124 },
   level: { x: 300, y: panelLayout.top + 12 },
+  gold: { x: 16, y: panelLayout.top + 70 },
   expText: { x: 224, y: panelLayout.top + 54 },
   messages: { x: 620, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 324 },
   font: { ...panelLayout.labelFont, fontSize: '11px' },
@@ -83,6 +98,10 @@ export const domTheme = {
   '--ember-muted': '#8f846a',
   '--ember-warning': '#e0836b',
   '--ember-scrim': 'rgba(11, 10, 8, 0.88)',
+  '--ember-gain': '#7fd47a',
+  '--ember-loss': '#e0836b',
+  '--ember-gold': goldColor,
+  ...Object.fromEntries(Object.entries(rarityColors).map(([rarity, color]) => [`--ember-rarity-${rarity}`, color])),
 } as const
 
 /** 面板與文字蓋在所有世界物件之上。 */

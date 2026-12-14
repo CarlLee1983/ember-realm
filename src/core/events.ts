@@ -1,3 +1,6 @@
+import type { EquipmentSlot, Rarity } from '../data/items'
+import type { Loot } from './loot'
+
 /** 事件裡指稱戰鬥雙方的方式。 */
 export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number }
 
@@ -9,6 +12,15 @@ export type GameEvent =
   | { readonly type: 'level-up'; readonly newLevel: number }
   | { readonly type: 'level-cap-reached' }
   | { readonly type: 'player-died' }
+  /** 怪物死亡後掉在地上的東西；x、y 是掉落的格子。 */
+  | { readonly type: 'loot-dropped'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }
+  | { readonly type: 'picked-up'; readonly groundItemId: number; readonly loot: Loot }
+  /** 地上的東西停留時間到了，消失。 */
+  | { readonly type: 'item-expired'; readonly groundItemId: number; readonly loot: Loot }
+  /** 玩家自己丟到腳下的東西，groundItemId 是它在地上的編號。 */
+  | { readonly type: 'dropped'; readonly groundItemId: number; readonly loot: Loot }
+  | { readonly type: 'equipped'; readonly slot: EquipmentSlot; readonly itemId: string; readonly name: string; readonly rarity: Rarity }
+  | { readonly type: 'unequipped'; readonly slot: EquipmentSlot; readonly itemId: string; readonly name: string; readonly rarity: Rarity }
   /** 該存檔了（目前是升級；之後回城、交易也會發）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 

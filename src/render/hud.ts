@@ -1,16 +1,19 @@
 import Phaser from 'phaser'
 import { expToNextLevel, type CharacterSnapshot } from '../core/character'
-import { palette, panelDepth, hudLayout, textColors } from './theme'
+import type { Message } from './messages'
+import { goldColor, palette, panelDepth, hudLayout, textColors } from './theme'
 
-/** 底部面板的動態內容：HP/MP 條、經驗條與百分比、訊息欄。區塊外框由場景畫。 */
+/** 底部面板的動態內容：HP/MP 條、經驗條與百分比、金幣、訊息欄。區塊外框由場景畫。 */
 export class Hud {
   private readonly bars: Phaser.GameObjects.Graphics
   private readonly hpText: Phaser.GameObjects.Text
   private readonly mpText: Phaser.GameObjects.Text
   private readonly expText: Phaser.GameObjects.Text
   private readonly levelText: Phaser.GameObjects.Text
-  private readonly logText: Phaser.GameObjects.Text
-  private readonly log: string[] = []
+  private readonly goldText: Phaser.GameObjects.Text
+  /** 訊息欄每一行各用一個文字物件，才能各自上色。 */
+  private readonly lines: Phaser.GameObjects.Text[]
+  private readonly log: Message[] = []
 
   constructor(scene: Phaser.Scene) {
     const { font, messages } = hudLayout
@@ -21,23 +24,32 @@ export class Hud {
     this.mpText = text(hudLayout.mp.x + 4, hudLayout.mp.y)
     this.expText = text(hudLayout.expText.x, hudLayout.expText.y)
     this.levelText = text(hudLayout.level.x, hudLayout.level.y)
-    this.logText = scene.add
-      .text(messages.x, messages.y, '', { ...font, color: textColors.body, wordWrap: { width: messages.wrapWidth }, lineSpacing: messages.lineHeight - 11 })
-      .setScrollFactor(0)
-      .setDepth(panelDepth + 2)
+    this.goldText = text(hudLayout.gold.x, hudLayout.gold.y, goldColor)
+    this.lines = Array.from({ length: messages.lines }, () =>
+      scene.add
+        .text(messages.x, messages.y, '', { ...font, color: textColors.body, wordWrap: { width: messages.wrapWidth } })
+        .setScrollFactor(0)
+        .setDepth(panelDepth + 2),
+    )
   }
 
   /** 目前顯示在訊息欄的訊息，由舊到新。 */
   get messages(): readonly string[] {
-    return this.log.slice(-hudLayout.messages.lines)
+    return this.visible().map(message => message.text)
   }
 
-  addMessage(message: string) {
+  addMessage(message: Message) {
     this.log.push(message)
-    this.logText.setText(this.messages.join('\n'))
+    const { messages } = hudLayout
+    let y = messages.y
+    this.lines.forEach((line, index) => {
+      const shown = this.visible()[index]
+      line.setText(shown?.text ?? '').setColor(shown?.color ?? textColors.body).setY(y)
+      y += shown ? messages.lineHeight * line.getWrappedText().length : 0
+    })
   }
 
-  update(character: CharacterSnapshot | null) {
+  update(character: CharacterSnapshot | null, gold: number) {
     this.bars.clear()
     if (!character) return
     const { hp, mp, exp, level, derived } = character
@@ -49,6 +61,11 @@ export class Hud {
     this.mpText.setText(`MP ${mp} / ${derived.mpMax}`)
     this.expText.setText(needed === null ? '已達上限' : `${exp} / ${needed}（${((exp / needed) * 100).toFixed(1)}%）`)
     this.levelText.setText(`Lv ${level}`)
+    this.goldText.setText(`金幣 ${gold}`)
+  }
+
+  private visible(): readonly Message[] {
+    return this.log.slice(-hudLayout.messages.lines)
   }
 
   private drawBar(bar: { x: number; y: number; width: number }, ratio: number, fill: number) {

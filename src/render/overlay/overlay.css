@@ -152,3 +152,74 @@
   margin: 0 0 8px;
   color: var(--ember-warning);
 }
+
+#overlay .inventory-window {
+  position: absolute;
+  top: 16px;
+  right: 372px;
+  width: 400px;
+  max-height: calc(100vh - 32px);
+}
+
+#overlay h3 {
+  margin: 0 0 6px;
+  font-size: 1em;
+  color: var(--ember-label);
+}
+
+#overlay ul.items {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+#overlay ul.items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 3px 0;
+}
+
+#overlay .slot,
+#overlay .kind,
+#overlay .weight,
+#overlay .empty {
+  color: var(--ember-muted);
+}
+
+#overlay .items .item-name {
+  flex: 1;
+}
+
+#overlay .compare-lines {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 0.9em;
+}
+
+#overlay .gain {
+  color: var(--ember-gain);
+}
+
+#overlay .loss {
+  color: var(--ember-loss);
+}
+
+#overlay .rarity-common {
+  color: var(--ember-rarity-common);
+}
+
+#overlay .rarity-uncommon {
+  color: var(--ember-rarity-uncommon);
+}
+
+#overlay .rarity-rare {
+  color: var(--ember-rarity-rare);
+}
+
+#overlay .rarity-epic {
+  color: var(--ember-rarity-epic);
+}
