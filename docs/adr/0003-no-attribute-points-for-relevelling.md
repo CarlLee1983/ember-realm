@@ -15,4 +15,4 @@ status: accepted
 
 存檔多一個欄位，`parseSave` 拒絕 `highestLevel` 低於目前等級的存檔；休閒模式不降級，所以不受影響。
 
-**Falsified if:** 死亡懲罰不再會降級（`src/core/death.ts` 的扣經驗只扣到該級起點），或屬性點改成可以重置——那就沒有可刷的東西，`src/core/character.ts` 的 `highestLevel` 檢查可以拿掉、回到每升一級給一點。
+**Falsified if:** 死亡懲罰不再會降級（`src/core/death.ts` 的扣經驗只扣到該級起點），或屬性重置不再依 `highestLevel` 計算可分配點數（ADR 0004 的重置道具依它計點，因此不推翻本決定）——那就沒有可刷的東西，`src/core/character.ts` 的 `highestLevel` 檢查可以拿掉、回到每升一級給一點。
