@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import type { GameEvent } from '../core/events'
 import type { Game, Snapshot } from '../core/game'
-import { terrainAt, type Point, type Tile } from '../core/map'
+import type { GameMap, Point, Tile } from '../core/map'
 import { isNotable } from '../core/items'
 import { floatText } from './floating-text'
 import { GroundItemViews } from './ground-item-views'
@@ -9,55 +9,42 @@ import { bindHotbarKeys } from './hotbar-keys'
 import { HotbarView } from './hotbar-view'
 import { Hud } from './hud'
 import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
+import { MapLayer } from './map-layer'
 import { describeEvent } from './messages'
 import { MonsterViews } from './monster-views'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
 
-type Vec = Phaser.Math.Vector2
-
 /** 一幀最多推進的時間，避免分頁切回來時一次跳很遠。 */
 const maxFrameMs = 100
 /** 浮動文字出現的位置離腳下的高度（像素）。 */
 const floatHeight = 18
 
-function diamond(center: Point): Vec[] {
-  const halfW = TILE.width / 2
-  const halfH = TILE.height / 2
-  return [
-    new Phaser.Math.Vector2(center.x, center.y - halfH),
-    new Phaser.Math.Vector2(center.x + halfW, center.y),
-    new Phaser.Math.Vector2(center.x, center.y + halfH),
-    new Phaser.Math.Vector2(center.x - halfW, center.y),
-  ]
-}
-
-export class TownScene extends Phaser.Scene {
+export class WorldScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Graphics
   private monsters!: MonsterViews
   private npcs!: NpcViews
   private groundItems!: GroundItemViews
   private hud!: Hud
   private hotbar!: HotbarView
-  private buildings: Tile[] = []
+  /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
+  private layer!: MapLayer
+  private mapId = ''
 
   constructor(private readonly sim: Game) {
-    super('town')
+    super('world')
   }
 
   create() {
-    this.drawGround()
-    this.drawBuildings()
     this.drawPlayer()
     this.monsters = new MonsterViews(this)
-    this.npcs = new NpcViews(this, this.sim.snapshot().npcs)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
     this.hud = new Hud(this)
     this.hotbar = new HotbarView(this)
     bindHotbarKeys(this.sim, reason => this.hud.addMessage({ text: rejectMessages[reason], color: textColors.damageTaken }))
-    this.setUpCamera()
+    this.showMap(this.sim.snapshot().mapId)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || pointer.y >= panelLayout.top) return
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
@@ -81,6 +68,7 @@ export class TownScene extends Phaser.Scene {
     this.sim.advance(Math.min(delta, maxFrameMs))
     const snapshot = this.sim.snapshot()
     for (const event of this.sim.drainEvents()) this.show(event, snapshot)
+    if (snapshot.mapId !== this.mapId) this.showMap(snapshot.mapId)
     const { player } = snapshot
     const at = project(player)
     this.player.setPosition(at.x, at.y).setDepth(depthOf(player))
@@ -89,6 +77,11 @@ export class TownScene extends Phaser.Scene {
     this.hud.update(snapshot.character, snapshot.inventory)
     this.hotbar.update(snapshot.hotbar)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
+  }
+
+  /** 畫面目前畫的是哪張地圖，給 E2E 觀察場景切換後畫面確實重畫。 */
+  drawnMapId(): string {
+    return this.mapId
   }
 
   /** 訊息欄目前的訊息，給 E2E 觀察。 */
@@ -119,7 +112,7 @@ export class TownScene extends Phaser.Scene {
 
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */
   private isBuildingInFront(world: Point, depth: number): boolean {
-    return this.buildings.some(building => depthOf(building) > depth && buildingCovers(building, world))
+    return this.layer.buildings.some(building => depthOf(building) > depth && buildingCovers(building, world))
   }
 
   private above(tile: Point): Point {
@@ -148,40 +141,6 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
-  private drawGround() {
-    const ground = this.add.graphics().setDepth(-1)
-    const { map } = this.sim
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        const shape = diamond(project({ x, y }))
-        ground.fillStyle(palette.ground[terrainAt(map, { x, y })!])
-        ground.fillPoints(shape, true)
-        ground.lineStyle(1, palette.gridLine, 0.12)
-        ground.strokePoints(shape, true)
-      }
-    }
-  }
-
-  private drawBuildings() {
-    const { map } = this.sim
-    const [top, right, bottom, left] = diamond({ x: 0, y: 0 }) as [Vec, Vec, Vec, Vec]
-    const lift = (v: Vec) => new Phaser.Math.Vector2(v.x, v.y - BUILDING_HEIGHT)
-    const roof = [lift(top), lift(right), lift(bottom), lift(left)]
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        if (terrainAt(map, { x, y }) !== 'building') continue
-        this.buildings.push({ x, y })
-        const block = this.add.graphics().setDepth(depthOf({ x, y }))
-        block.fillStyle(palette.buildingLeftWall).fillPoints([left, bottom, lift(bottom), lift(left)], true)
-        block.fillStyle(palette.buildingRightWall).fillPoints([bottom, right, lift(right), lift(bottom)], true)
-        block.fillStyle(palette.buildingRoof).fillPoints(roof, true)
-        block.lineStyle(1, palette.buildingOutline, 0.25).strokePoints(roof, true)
-        const at = project({ x, y })
-        block.setPosition(at.x, at.y)
-      }
-    }
-  }
-
   private drawPlayer() {
     this.player = this.add.graphics()
     this.player.fillStyle(palette.playerShadow, 0.3).fillEllipse(0, 0, 20, 10)
@@ -205,8 +164,21 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
-  private setUpCamera() {
-    const { width, height } = this.sim.map
+  /** 換到 mapId 這張地圖：重畫地面與建築、NPC，清掉上一張地圖的怪物精靈，鏡頭範圍改成新地圖的大小。 */
+  private showMap(mapId: string) {
+    const { maps } = this.sim.world
+    const map = maps[mapId]
+    if (!map) throw new Error(`世界沒有這張地圖：${mapId}`)
+    this.mapId = mapId
+    this.layer?.destroy()
+    this.npcs?.destroy()
+    this.layer = new MapLayer(this, map, id => maps[id]?.name ?? id)
+    this.npcs = new NpcViews(this, this.sim.snapshot().npcs)
+    this.monsters.reset()
+    this.setUpCamera(map)
+  }
+
+  private setUpCamera({ width, height }: GameMap) {
     const left = project({ x: 0, y: height - 1 }).x - TILE.width / 2
     const right = project({ x: width - 1, y: 0 }).x + TILE.width / 2
     const top = project({ x: 0, y: 0 }).y - TILE.height / 2 - BUILDING_HEIGHT

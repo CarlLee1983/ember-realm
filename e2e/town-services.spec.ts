@@ -8,7 +8,7 @@ const save = {
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', level: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
-  player: { x: 11, y: 9 },
+  player: { mapId: 'town', x: 11, y: 9 },
   inventory: { gold: 50, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
   storage: [],
   hotbar: emptyHotbar,
@@ -85,7 +85,7 @@ test('守衛：走過去出現對話框，指引往地城的方向', async ({ pa
 
   const dialogue = page.getByRole('dialog', { name: '對話' })
   await expect(dialogue).toBeVisible()
-  await expect(dialogue.getByTestId('dialogue-line')).toContainText('地城在城外更南邊')
+  await expect(dialogue.getByTestId('dialogue-line')).toContainText('地城在野外的最南端')
 })
 
 test('走開之後商店視窗自己關閉', async ({ page }) => {

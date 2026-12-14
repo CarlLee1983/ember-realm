@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import type { Point } from '../core/map'
 import type { MonsterSnapshot } from '../core/monsters'
 import { depthOf, project } from './iso'
-import { palette, panelDepth, panelLayout, textColors } from './theme'
+import { aggressiveMark, defaultMonsterLook, monsterLooks, palette, panelDepth, panelLayout, textColors } from './theme'
 
 /** 精靈的點擊範圍（相對於格心的像素）；涵蓋格心，點格子中央也算點到怪。 */
 const hitBox = { left: -14, top: -30, width: 28, height: 34 }
@@ -14,7 +14,7 @@ interface View {
   position: Point
 }
 
-/** 怪物的色塊佔位精靈，加上選中怪物頭上的名稱與血條。 */
+/** 怪物的色塊佔位精靈（外觀依種類，主動怪頭上多一對紅角），加上選中怪物頭上的名稱與血條。 */
 export class MonsterViews {
   private readonly views = new Map<number, View>()
   private readonly targetBars: Phaser.GameObjects.Graphics
@@ -53,6 +53,12 @@ export class MonsterViews {
     return found?.id ?? null
   }
 
+  /** 換地圖時清掉所有精靈：怪物 id 每張地圖各自從 1 編起，不能沿用上一張的。 */
+  reset() {
+    for (const view of this.views.values()) view.sprite.destroy()
+    this.views.clear()
+  }
+
   sync(monsters: readonly MonsterSnapshot[], targetId: number | null) {
     const alive = new Set(monsters.map(monster => monster.id))
     for (const [id, view] of this.views) {
@@ -70,10 +76,17 @@ export class MonsterViews {
   }
 
   private create(monster: MonsterSnapshot): View {
+    const look = monsterLooks[monster.kind] ?? defaultMonsterLook
     const sprite = this.scene.add.graphics()
-    sprite.fillStyle(palette.monsterShadow, 0.3).fillEllipse(0, 0, 24, 12)
-    sprite.fillStyle(palette.monsterBody).fillRect(-12, -18, 24, 16)
-    sprite.fillStyle(palette.monsterEye).fillRect(-7, -14, 4, 4).fillRect(3, -14, 4, 4)
+    sprite.fillStyle(palette.monsterShadow, 0.3).fillEllipse(0, 0, look.width, 12)
+    sprite.fillStyle(look.body).fillRect(-look.width / 2, -2 - look.height, look.width, look.height)
+    sprite.fillStyle(look.eye).fillRect(-7, -look.height + 2, 4, 4).fillRect(3, -look.height + 2, 4, 4)
+    if (monster.behaviour === 'aggressive') {
+      const roof = -2 - look.height
+      sprite.fillStyle(aggressiveMark.horn)
+      sprite.fillTriangle(-look.width / 2, roof, -look.width / 2 + 7, roof, -look.width / 2 + 2, roof - 9)
+      sprite.fillTriangle(look.width / 2, roof, look.width / 2 - 7, roof, look.width / 2 - 2, roof - 9)
+    }
     const view = { sprite, name: monster.name, position: { x: monster.x, y: monster.y } }
     this.views.set(monster.id, view)
     return view
@@ -89,6 +102,9 @@ export class MonsterViews {
     this.targetBars
       .fillStyle(palette.hpFill)
       .fillRect(at.x - targetBar.width / 2, top, (targetBar.width * monster.hp) / monster.maxHp, targetBar.height)
-    this.targetName.setText(monster.name).setPosition(at.x, top - 2)
+    this.targetName
+      .setText(monster.name)
+      .setColor(monster.behaviour === 'aggressive' ? aggressiveMark.name : textColors.body)
+      .setPosition(at.x, top - 2)
   }
 }

@@ -32,6 +32,25 @@ export function snapshotOf(page: Page) {
   return page.evaluate(() => window.__ember!.snapshot())
 }
 
+/** 城鎮南邊城門的場景切換點（通往野外，落在野外的 (11, 1)）。 */
+export const townGate = { x: 11, y: 19 }
+/** 野外北端的場景切換點（回城鎮）與南端的（通往地城）。 */
+export const fieldNorthGate = { x: 11, y: 0 }
+export const fieldSouthGate = { x: 11, y: 55 }
+
+/** 點擊場景切換點所在的格子，等角色走上去、核心換到 mapId、畫面也重畫成那張地圖。 */
+export async function walkThroughPortal(page: Page, portal: { x: number; y: number }, mapId: string) {
+  await clickTile(page, portal)
+  await expect.poll(async () => (await snapshotOf(page)).mapId, { timeout: 15_000 }).toBe(mapId)
+  await expect.poll(() => page.evaluate(() => window.__ember!.drawnMapId())).toBe(mapId)
+}
+
+/** 建角後從城鎮出生點走出南邊城門，進入野外。 */
+export async function enterField(page: Page) {
+  await enterTown(page)
+  await walkThroughPortal(page, townGate, 'field')
+}
+
 /** 點格子 tile 上的地面（或站在上面的怪物），回傳點擊的瀏覽器座標。 */
 export async function clickTile(page: Page, tile: { x: number; y: number }) {
   const point = await page.evaluate(target => window.__ember!.clientPointOf(target), tile)

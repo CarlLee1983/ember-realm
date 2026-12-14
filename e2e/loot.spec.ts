@@ -1,12 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { clickGroundItem, defeatNearestMonster, enterTown, snapshotOf, walkTo } from './support'
-
-/** 城外的怪物生成在 y ≥ 20；先走到城門外，離最近的怪還在畫面內。 */
-const outsideTown = { x: 11, y: 19 }
+import { clickGroundItem, defeatNearestMonster, enterField, snapshotOf } from './support'
 
 test('擊殺甲蟲後撿起掉落的灰燼甲殼與金幣：訊息欄、背包視窗與金幣都反映出來', async ({ page }) => {
-  await enterTown(page)
-  await walkTo(page, outsideTown)
+  await enterField(page)
   await defeatNearestMonster(page)
 
   const { groundItems } = await snapshotOf(page)

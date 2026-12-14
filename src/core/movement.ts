@@ -1,4 +1,4 @@
-import { terrainAt, tileOf, walkable, type GameMap, type Point, type Tile } from './map'
+import { isWalkable, tileOf, type GameMap, type Point, type Tile } from './map'
 import type { Pathfinder } from './pathfinding'
 
 /** 會走路的東西（玩家、怪物）共用的移動狀態。 */
@@ -9,11 +9,6 @@ export interface Mover {
   readonly chaseGoal: Tile | null
 }
 
-function passable(map: GameMap, tile: Tile): boolean {
-  const terrain = terrainAt(map, tile)
-  return terrain !== undefined && walkable[terrain]
-}
-
 /** 所在格相同或相鄰；斜角相鄰時兩側的正交格都要可通行，與尋路不切角一致。 */
 function isAdjacent(map: GameMap, a: Point, b: Point): boolean {
   const from = tileOf(a)
@@ -22,7 +17,7 @@ function isAdjacent(map: GameMap, a: Point, b: Point): boolean {
   const dy = to.y - from.y
   if (Math.max(Math.abs(dx), Math.abs(dy)) > 1) return false
   if (dx === 0 || dy === 0) return true
-  return passable(map, { x: from.x + dx, y: from.y }) && passable(map, { x: from.x, y: from.y + dy })
+  return isWalkable(map, { x: from.x + dx, y: from.y }) && isWalkable(map, { x: from.x, y: from.y + dy })
 }
 
 /** 站定在某格的格心上（沒有剩餘路徑）。出手要在格心上，畫面上才會貼著目標。 */
@@ -71,6 +66,12 @@ export function walk(mover: Mover, distance: number): Mover {
     }
   }
   return { ...mover, position, route }
+}
+
+/** 走到 goal 格本身；目標格不變就沿用已規劃的路徑。 */
+export function travel(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number): Mover {
+  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance)
+  return walk({ ...mover, route: planRoute(pathfinder, mover.position, goal), chaseGoal: goal }, distance)
 }
 
 /** 朝 goal 格上的目標前進 distance 格，走到它旁邊的格子為止（不踩上目標所在格）。 */

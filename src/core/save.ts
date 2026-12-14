@@ -46,8 +46,8 @@ const saveSchema = z.object({
   /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
   savedAt: z.iso.datetime(),
   character: characterSchema,
-  /** 玩家所在格；怪物不存，載入時依地圖資料重新生成。 */
-  player: z.object({ x: z.int().min(0), y: z.int().min(0) }),
+  /** 玩家所在的地圖與格子；怪物不存，載入時依地圖資料重新生成。地圖 id 或位置在資料裡對不上時，載入回到城鎮出生點。 */
+  player: z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0) }),
   /** 金幣、背包與身上裝備。地上的掉落物不存：它們本來就只停留一分鐘，重新載入視同消失。 */
   inventory: inventorySchema,
   /** 倉庫內容（不計負重）。 */

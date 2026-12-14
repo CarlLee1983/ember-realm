@@ -8,6 +8,15 @@ import { createGame, STEP_MS, type Game } from './game'
 import type { GameMap } from './map'
 import { mulberry32, type Random } from './random'
 import type { SaveData } from './save'
+import type { World } from './world'
+
+/** 只有一張地圖的世界（id 為 main，起點與城鎮都在這張）；單一地圖的測試用。 */
+export function singleMapWorld(map: GameMap): World {
+  return { maps: { main: map }, start: 'main', town: 'main' }
+}
+
+/** 測試的地圖參數：給一張地圖就包成單圖世界，給 World 就原樣使用。 */
+const worldOf = (place: GameMap | World): World => ('maps' in place ? place : singleMapWorld(place))
 
 /** 劍士的初始配點：力 14、敏 10、體 12、智 8。 */
 export const swordsmanPoints = { str: 6, dex: 2, con: 4, int: 0 } as const
@@ -49,23 +58,23 @@ export interface TestGameOptions {
 }
 
 /** 測試用的遊戲：預設固定種子、沒有怪物種類資料。 */
-export function createTestGame(map: GameMap, { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, starterKit }: TestGameOptions = {}): Game {
-  return createGame({ map, random, monsterKinds, items, skills, starterKit })
+export function createTestGame(place: GameMap | World, { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, starterKit }: TestGameOptions = {}): Game {
+  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, starterKit })
 }
 
 /** 已建好角色的遊戲；測試移動等與建角無關的行為時使用。 */
-export function createGameWithCharacter(map: GameMap, options: TestGameOptions = {}): Game {
-  const game = createTestGame(map, options)
+export function createGameWithCharacter(place: GameMap | World, options: TestGameOptions = {}): Game {
+  const game = createTestGame(place, options)
   game.dispatch({ type: 'create-character', name: '艾倫', points: options.points ?? swordsmanPoints })
   return game
 }
 
 /** 已建好角色、背包與身上裝備已是給定內容的遊戲（經由存檔讀入，與玩家重新開啟遊戲的路徑相同）。 */
-export function createGameWithInventory(map: GameMap, inventory: SaveData['inventory'], options: TestGameOptions = {}): Game {
-  const save = createGameWithCharacter(map, options).save(new Date('2026-12-14T00:00:00.000Z'))
+export function createGameWithInventory(place: GameMap | World, inventory: SaveData['inventory'], options: TestGameOptions = {}): Game {
+  const save = createGameWithCharacter(place, options).save(new Date('2026-12-14T00:00:00.000Z'))
   if (!save) throw new Error('已建角的遊戲應該能存檔')
   const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, character, storage = [], hotbar = save.hotbar } = options
-  return createGame({ map, random, monsterKinds, items, skills, save: { ...save, character: { ...save.character, ...character }, inventory, storage, hotbar } })
+  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, save: { ...save, character: { ...save.character, ...character }, inventory, storage, hotbar } })
 }
 
 /** 依序回傳給定的值並循環；用來把命中與傷害的亂數釘死（核心每次出手先取命中、再取傷害浮動）。 */
@@ -83,6 +92,7 @@ export function scriptedRandom(...values: readonly number[]): Random {
 export function monsterKind(overrides: Partial<MonsterKind> = {}): MonsterKind {
   return {
     name: '木樁',
+    behaviour: 'passive',
     maxHp: 40,
     attack: 5,
     defense: 2,
@@ -91,6 +101,9 @@ export function monsterKind(overrides: Partial<MonsterKind> = {}): MonsterKind {
     attackIntervalMs: 2000,
     exp: 10,
     moveSpeed: 3,
+    sightRange: 5,
+    leashRange: 50,
+    respawnMs: 10_000,
     ...overrides,
   }
 }

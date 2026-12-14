@@ -3,30 +3,65 @@ import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { starterKit } from '../data/starter-kit'
-import { townMap } from '../data/town-map'
-import { createGame } from './game'
-import { inSafeZone } from './map'
+import { world } from '../data/world'
+import { createGame, type Game } from './game'
+import { inSafeZone, isWalkable, type GameMap, type Tile } from './map'
 import { mulberry32 } from './random'
 import { collectUntil } from './test-support'
 
-describe('城鎮地圖資料', () => {
-  it('城外有 5 隻灰燼甲蟲，生成點都在城外的可通行格', () => {
-    const game = createGame({ map: townMap, random: mulberry32(1), monsterKinds, items, skills })
+const points = { str: 6, dex: 2, con: 4, int: 0 }
+const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills })
 
-    expect(game.snapshot().monsters.map(({ kind, name, hp, maxHp, mode }) => ({ kind, name, hp, maxHp, mode }))).toEqual(
-      Array.from({ length: 5 }, () => ({ kind: 'ash-beetle', name: '灰燼甲蟲', hp: 30, maxHp: 30, mode: 'idle' })),
-    )
-    for (const monster of game.snapshot().monsters) {
-      expect(monster.y).toBeGreaterThanOrEqual(20)
-      expect(townMap.terrain[monster.y]?.[monster.x]).toBe('grass')
+/** 地形上走得到：從 from 以四向相鄰一格格擴張，看能不能到 to（不依賴尋路內部）。 */
+function reachable(map: GameMap, from: Tile, to: Tile): boolean {
+  const seen = new Set([`${from.x},${from.y}`])
+  const queue = [from]
+  for (const tile of queue) {
+    if (tile.x === to.x && tile.y === to.y) return true
+    for (const next of [{ x: tile.x + 1, y: tile.y }, { x: tile.x - 1, y: tile.y }, { x: tile.x, y: tile.y + 1 }, { x: tile.x, y: tile.y - 1 }]) {
+      const key = `${next.x},${next.y}`
+      if (seen.has(key) || !isWalkable(map, next)) continue
+      seen.add(key)
+      queue.push(next)
+    }
+  }
+  return false
+}
+
+/** 建好角色，從城鎮出生點走到南邊城門，進入野外（落在 (11, 1)）。 */
+function enterField(game: Game) {
+  game.dispatch({ type: 'create-character', name: '艾倫', points })
+  game.dispatch({ type: 'move', to: { x: 11, y: 19 } })
+  collectUntil(game, events => events.some(event => event.type === 'map-changed'))
+}
+
+describe('世界資料', () => {
+  it('三張地圖：城鎮、野外、地城；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+    expect(() => newGame()).not.toThrow()
+
+    expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
+      ['town', '城鎮', 2],
+      ['field', '野外', 4],
+      ['dungeon', '地城', 2],
+    ])
+    for (const map of Object.values(world.maps)) {
+      for (const portal of map.portals) {
+        expect(world.maps[portal.to], `通往 ${portal.to}`).toBeDefined()
+        expect(reachable(map, map.spawn, portal.at), `(${portal.at.x}, ${portal.at.y}) 走不到`).toBe(true)
+      }
     }
   })
 
-  it('整個城鎮（y 0–19）是安全區，城外不是；三位 NPC 各司其職，商人賣藥水與回城卷軸', () => {
-    const game = createGame({ map: townMap, random: mulberry32(1), monsterKinds, items, skills })
+  it('城鎮整張都是安全區、沒有怪物；三位 NPC 各司其職，商人賣藥水與回城卷軸', () => {
+    const game = newGame()
+    const town = world.maps.town
 
-    expect(inSafeZone(townMap, { x: 23, y: 19 })).toBe(true)
-    expect(inSafeZone(townMap, { x: 0, y: 20 })).toBe(false)
+    expect(game.snapshot().mapId).toBe('town')
+    expect(game.snapshot().monsters).toEqual([])
+    expect(inSafeZone(town, { x: 0, y: 0 })).toBe(true)
+    expect(inSafeZone(town, { x: 23, y: 19 })).toBe(true)
+    expect((world.maps.field).safeZone).toEqual([])
+    expect((world.maps.dungeon).safeZone).toEqual([])
     expect(game.snapshot().npcs.map(({ id, role, name }) => ({ id, role, name }))).toEqual([
       { id: 'merchant', role: 'merchant', name: '商人' },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員' },
@@ -40,9 +75,42 @@ describe('城鎮地圖資料', () => {
     expect(game.snapshot().npcs[2]?.line).toContain('地城')
   })
 
+  it('新角色從城鎮出生點走得到野外；野外走得到地城', () => {
+    const game = newGame()
+
+    enterField(game)
+
+    expect(game.snapshot()).toMatchObject({ mapId: 'field', player: { x: 11, y: 1 } })
+    const field = world.maps.field
+    const toDungeon = field.portals.find(portal => portal.to === 'dungeon')
+    expect(toDungeon && reachable(field, field.spawn, toDungeon.at)).toBe(true)
+    const dungeon = world.maps.dungeon
+    expect(dungeon.portals.every(portal => reachable(dungeon, dungeon.spawn, portal.at))).toBe(true)
+  })
+
+  it('5 到 6 種怪物：野外入口附近是被動的甲蟲與飛蛾，往深處是主動的野狼與野豬，地城是更強的主動小鬼與石像，一路掉寶更好', () => {
+    const kindsOf = (map: GameMap) => [...new Set(map.monsterSpawns.map(spawn => spawn.kind))]
+    const field = world.maps.field
+    const dungeon = world.maps.dungeon
+    const behaviours = (kinds: readonly string[]) => kinds.map(kind => monsterKinds[kind]?.behaviour)
+
+    expect(kindsOf(field)).toEqual(['ash-beetle', 'ember-moth', 'ash-wolf', 'cinder-boar'])
+    expect(behaviours(kindsOf(field))).toEqual(['passive', 'passive', 'aggressive', 'aggressive'])
+    expect(kindsOf(dungeon)).toEqual(['magma-imp', 'slag-golem'])
+    expect(behaviours(kindsOf(dungeon))).toEqual(['aggressive', 'aggressive'])
+    const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))
+    expect(Math.min(...kindsOf(dungeon).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
+    // 入口附近（離城門落腳點 10 格內）沒有主動怪，主動怪的視野也碰不到落腳點。
+    for (const spawn of field.monsterSpawns) {
+      const kind = monsterKinds[spawn.kind]
+      if (kind?.behaviour !== 'aggressive') continue
+      expect(Math.hypot(spawn.at.x - field.spawn.x, spawn.at.y - field.spawn.y)).toBeGreaterThan(20)
+    }
+  })
+
   it('甲蟲必掉灰燼甲殼與 2 到 6 枚金幣，掉寶表引用的道具都存在', () => {
-    const game = createGame({ map: townMap, random: mulberry32(1), monsterKinds, items, skills })
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0 } })
+    const game = newGame()
+    enterField(game)
     game.dispatch({ type: 'attack', monsterId: 1 })
 
     const dropped = collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000).flatMap(event => (event.type === 'loot-dropped' ? [event.loot] : []))
@@ -53,9 +121,13 @@ describe('城鎮地圖資料', () => {
     expect(gold?.kind === 'gold' && gold.amount).toBeLessThanOrEqual(6)
   })
 
-  it('剛建角的劍士在城外打倒兩隻甲蟲就升到 2 級', () => {
-    const game = createGame({ map: townMap, random: mulberry32(1), monsterKinds, items, skills })
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0 } })
+  it('剛建角的劍士在野外打倒兩隻甲蟲就升到 2 級', () => {
+    const game = newGame()
+    enterField(game)
+    expect(game.snapshot().monsters.slice(0, 2).map(({ kind, hp, mode }) => ({ kind, hp, mode }))).toEqual([
+      { kind: 'ash-beetle', hp: 30, mode: 'idle' },
+      { kind: 'ash-beetle', hp: 30, mode: 'idle' },
+    ])
 
     for (const monsterId of [1, 2]) {
       game.dispatch({ type: 'attack', monsterId })
@@ -66,7 +138,7 @@ describe('城鎮地圖資料', () => {
   })
 
   it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，快捷欄 1 到 6 格依序是三個技能與三種消耗品', () => {
-    const game = createGame({ map: townMap, random: mulberry32(1), monsterKinds, items, skills, starterKit })
+    const game = createGame({ world, random: mulberry32(1), monsterKinds, items, skills, starterKit })
 
     game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0 } })
 

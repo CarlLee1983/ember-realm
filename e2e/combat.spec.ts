@@ -1,17 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { clickTile, defeatNearestMonster, enterTown, snapshotOf, walkTo } from './support'
+import { clickTile, defeatNearestMonster, enterField, snapshotOf, walkTo } from './support'
 
-/** 城外的怪物生成在 y ≥ 20；先走到城門外，離最近的怪還在畫面內。 */
-const outsideTown = { x: 11, y: 19 }
+/** 野外入口附近（落腳點 (11, 1)）都是被動的灰燼甲蟲；站在這裡最近的怪還在畫面內。 */
+const fieldEntrance = { x: 11, y: 1 }
 
 test.beforeEach(async ({ page }) => {
-  await enterTown(page)
-  await walkTo(page, outsideTown)
+  await enterField(page)
 })
 
 test('走到怪旁點擊，角色追上去普攻，打倒後經驗增加，訊息欄顯示戰鬥訊息', async ({ page }) => {
   const { monsters } = await snapshotOf(page)
-  expect(monsters.map(monster => monster.name)).toEqual(Array.from({ length: 5 }, () => '灰燼甲蟲'))
+  expect(monsters.slice(0, 5).map(monster => monster.name)).toEqual(Array.from({ length: 5 }, () => '灰燼甲蟲'))
   const [first] = monsters
   if (!first) throw new Error('場上沒有怪物')
 
@@ -30,14 +29,13 @@ test('走到怪旁點擊，角色追上去普攻，打倒後經驗增加，訊�
 })
 
 test('被建築擋住的怪物：點擊當作點地面，不會觸發攻擊', async ({ page }) => {
-  await walkTo(page, { x: 16, y: 21 })
-  const hidden = (await snapshotOf(page)).monsters.at(-1)
+  await walkTo(page, { x: 16, y: 1 })
+  const hidden = (await snapshotOf(page)).monsters.find(monster => monster.x === 21 && monster.y === 4)
   if (!hidden) throw new Error('場上沒有怪物')
-  expect(hidden).toMatchObject({ x: 21, y: 24 })
 
   await clickTile(page, hidden)
 
-  await expect.poll(async () => (await snapshotOf(page)).player.destination).toEqual({ x: 21, y: 24 })
+  await expect.poll(async () => (await snapshotOf(page)).player.destination).toEqual({ x: 21, y: 4 })
   expect((await snapshotOf(page)).player.target).toBeNull()
 })
 
@@ -47,12 +45,12 @@ test('攻擊途中點地面會中斷攻擊，改成移動', async ({ page }) => 
   await clickTile(page, first)
   await expect.poll(async () => (await snapshotOf(page)).player.target).toBe(first.id)
 
-  await clickTile(page, outsideTown)
+  await clickTile(page, fieldEntrance)
 
   await expect.poll(async () => (await snapshotOf(page)).player.target).toBeNull()
   await expect
     .poll(async () => (await snapshotOf(page)).player, { timeout: 15_000 })
-    .toMatchObject({ ...outsideTown, destination: null })
+    .toMatchObject({ ...fieldEntrance, destination: null })
 })
 
 test('角色資訊視窗開著時隨戰鬥即時更新；升級後預覽並確認分配屬性點，數值改變', async ({ page }) => {

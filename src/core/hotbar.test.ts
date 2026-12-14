@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
 import { createGame } from './game'
 import { mulberry32 } from './random'
-import { createGameWithCharacter, createGameWithInventory, createTestGame, testItems, testSkills } from './test-support'
+import { createGameWithCharacter, createGameWithInventory, createTestGame, singleMapWorld, testItems, testSkills } from './test-support'
 import type { StarterKit } from '../data/starter-kit'
 
 const map = parseMap(['..........'], { x: 0, y: 0 })
@@ -96,7 +96,7 @@ describe('起始配備', () => {
   })
 
   it('起始配備引用資料表沒有的技能或道具，建立遊戲就丟錯', () => {
-    const build = (kit: StarterKit) => () => createGame({ map, random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, starterKit: kit })
+    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, starterKit: kit })
 
     expect(build({ ...starterKit, items: [{ itemId: 'nope', quantity: 1 }] })).toThrow('nope')
     expect(build({ ...starterKit, hotbar: [{ kind: 'skill', skillId: 'nope' }, null, null, null, null, null, null, null] })).toThrow('nope')

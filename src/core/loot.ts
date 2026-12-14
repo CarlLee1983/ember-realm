@@ -11,6 +11,8 @@ export type Loot =
 
 export interface GroundItem {
   readonly id: number
+  /** 掉在哪張地圖；換場景後仍留在原地圖上，直到消失。 */
+  readonly mapId: string
   readonly tile: Tile
   /** 模擬時間到了這一刻就消失。 */
   readonly expiresAt: number
@@ -51,8 +53,8 @@ export function rollLoot(table: LootTable, items: Items, random: Random, rates: 
   return drops
 }
 
-export function placeOnGround(id: number, loot: Loot, tile: Tile, timeMs: number): GroundItem {
-  return { id, tile: { x: tile.x, y: tile.y }, expiresAt: timeMs + lootRules.groundLifetimeMs, loot }
+export function placeOnGround(id: number, mapId: string, loot: Loot, tile: Tile, timeMs: number): GroundItem {
+  return { id, mapId, tile: { x: tile.x, y: tile.y }, expiresAt: timeMs + lootRules.groundLifetimeMs, loot }
 }
 
 export interface GroundItemSnapshot {

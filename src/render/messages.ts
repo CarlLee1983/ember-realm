@@ -60,7 +60,10 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return { text: `負重已滿，撿不起${lootText(event.loot)}`, color: textColors.damageTaken }
     case 'encumbrance-changed':
       return plain(loadMessages[event.load])
+    case 'map-changed':
+      return plain(`進入${event.name}`)
     case 'npc-interacted':
+    case 'monster-respawned':
     case 'save-due':
       return null
     case 'skill-used':

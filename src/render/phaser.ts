@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import type { Game } from '../core/game'
 import { VIEW } from './iso'
-import { TownScene } from './scene'
+import { WorldScene } from './scene'
 import { palette } from './theme'
 
 /** 放得下就取最大整數倍；視窗比 960×540 小時改成整張縮小，面板才不會被裁掉。 */
@@ -10,8 +10,8 @@ function zoomFor(width: number, height: number): number {
   return fit >= 1 ? Math.floor(fit) : fit
 }
 
-export function launch(sim: Game): TownScene {
-  const scene = new TownScene(sim)
+export function launch(sim: Game): WorldScene {
+  const scene = new WorldScene(sim)
   const fit = (game: Phaser.Game) => game.scale.setZoom(zoomFor(window.innerWidth, window.innerHeight))
   const game = new Phaser.Game({
     type: Phaser.CANVAS,

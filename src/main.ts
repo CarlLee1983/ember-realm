@@ -8,7 +8,7 @@ import { skills } from './data/skills'
 import { starterKit } from './data/starter-kit'
 import { recordAttackDistances } from './dev-hooks'
 import { tapEvents } from './render/event-tap'
-import { townMap } from './data/town-map'
+import { world } from './data/world'
 import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
 import { createSaveStore } from './persistence/save-store'
 import { mountOverlay } from './render/overlay/overlay'
@@ -22,6 +22,8 @@ declare global {
       clientPointOf(tile: Tile): { x: number; y: number }
       /** 地上掉落物的瀏覽器座標；不在地上時為 null。 */
       clientPointOfGroundItem(id: number): { x: number; y: number } | null
+      /** 畫面目前畫的地圖 id；場景切換後應與快照的 mapId 一致。 */
+      drawnMapId(): string
       /** 訊息欄目前顯示的訊息，由舊到新。 */
       messages(): readonly string[]
       /** 每個 attack 事件發生時，玩家與該怪物的距離（格）。 */
@@ -34,7 +36,7 @@ const store = createSaveStore(localStorage)
 const stored = store.load()
 if (stored.status === 'rejected') store.backUpRaw()
 const core = createGame({
-  map: townMap,
+  world,
   random: mulberry32(Date.now()),
   monsterKinds,
   items,
@@ -54,6 +56,7 @@ if (import.meta.env.DEV) {
     snapshot: () => game.snapshot(),
     clientPointOf: tile => scene.clientPointOf(tile),
     clientPointOfGroundItem: id => scene.clientPointOfGroundItem(id),
+    drawnMapId: () => scene.drawnMapId(),
     messages: () => scene.messages(),
     attackDistances: () => attackDistances,
   }

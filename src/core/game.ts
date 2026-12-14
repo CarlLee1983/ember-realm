@@ -51,8 +51,9 @@ import {
 } from './inventory'
 import type { EquipmentSlot, Items } from './items'
 import { checkLootTable, groundItemSnapshot, placeOnGround, rollLoot, type GroundItem, type GroundItemSnapshot } from './loot'
-import { inSafeZone, terrainAt, tileOf, walkable, type GameMap, type Point, type Tile } from './map'
-import { attacked, calm, damaged, monsterSnapshot, provoke, spawnMonsters, type MonsterSnapshot, type MonsterState } from './monsters'
+import { inSafeZone, portalAt, tileOf, type Point, type Tile } from './map'
+import { monsterTurn } from './monster-ai'
+import { attacked, calm, damaged, freeTileNear, monsterSnapshot, provoke, spawnMonster, spawnMonsters, type MonsterSnapshot, type MonsterState } from './monsters'
 import { canStrike, chase, planRoute, walk, withinReach, type Mover } from './movement'
 import { checkNpcStock, npcSnapshot, type NpcSnapshot } from './npcs'
 import { Pathfinder } from './pathfinding'
@@ -62,6 +63,7 @@ import { buffedBonuses, buffSnapshots, checkSkillUse, skillSnapshots, type Activ
 import { checkStarterKit, giveStarterKit } from './starter-kit'
 import { restoreStorage, storageSnapshot, type Storage, type StorageEntrySnapshot } from './storage'
 import { runTownCommand, type TownCommand, type TownRejection } from './town-services'
+import { checkWorld, mapOf, openingPlace, type MapId, type World } from './world'
 
 /** 模擬的固定步長，外部給多少時間都切成這個大小推進。 */
 export const STEP_MS = 10
@@ -113,6 +115,8 @@ export type CommandResult = { readonly ok: true } | { readonly ok: false; readon
 
 export interface Snapshot {
   readonly timeMs: number
+  /** 玩家目前所在的地圖（World.maps 的鍵）；怪物、NPC、地上道具都只列這張地圖的。 */
+  readonly mapId: MapId
   /** 建角前為 null。 */
   readonly character: CharacterSnapshot | null
   readonly player: Point & {
@@ -140,7 +144,8 @@ export interface Snapshot {
 }
 
 export interface Game {
-  readonly map: GameMap
+  /** 所有地圖的資料；目前這張是 world.maps[snapshot().mapId]。 */
+  readonly world: World
   dispatch(command: Command): CommandResult
   advance(ms: number): void
   snapshot(): Snapshot
@@ -151,10 +156,10 @@ export interface Game {
 }
 
 export interface GameOptions {
-  readonly map: GameMap
+  readonly world: World
   /** 核心唯一的亂數來源；遊戲用時間種子，測試用固定種子。 */
   readonly random: Random
-  /** 生成點引用的怪物種類資料。 */
+  /** 每張地圖的生成點引用的怪物種類資料。 */
   readonly monsterKinds: MonsterKinds
   /** 道具資料；掉寶表與存檔引用的道具 id 都以它為準。 */
   readonly items: Items
@@ -166,23 +171,32 @@ export interface GameOptions {
   readonly save?: SaveData
 }
 
-/** 存檔裡的位置若在這張地圖上走不到（地圖改版、被竄改），回到出生點。 */
-function restoredPosition(map: GameMap, saved: Tile): Tile {
-  const terrain = terrainAt(map, saved)
-  return terrain && walkable[terrain] ? { x: saved.x, y: saved.y } : map.spawn
+/** 被擊殺的怪物排隊等重生；id 就是它的生成點序號 + 1。 */
+interface PendingRespawn {
+  readonly id: number
+  readonly at: number
 }
 
-export function createGame({ map, random, monsterKinds, items, skills, starterKit, save }: GameOptions): Game {
+export function createGame({ world, random, monsterKinds, items, skills, starterKit, save }: GameOptions): Game {
+  checkWorld(world, monsterKinds)
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
-  checkNpcStock(map, items)
+  for (const map of Object.values(world.maps)) checkNpcStock(map, items)
   if (starterKit) checkStarterKit(starterKit, items, skills)
-  const pathfinder = new Pathfinder(map)
-  /** 怪物的路徑不穿過安全區（城鎮）。 */
-  const monsterPathfinder = new Pathfinder(map, { avoidSafeZone: true })
+  /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
+  const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }) }]))
   const playerActor: Actor = { kind: 'player' }
+  const opening = openingPlace(world, save?.player)
+  let mapId = opening.mapId
+  let map = mapOf(world, mapId)
+  function findersOf(id: MapId) {
+    const found = finders.get(id)
+    if (!found) throw new Error(`世界沒有這張地圖：${id}`)
+    return found
+  }
+  let { player: pathfinder, monster: monsterPathfinder } = findersOf(mapId)
   let timeMs = 0
   let pending = 0
-  let player: Mover = { position: save ? restoredPosition(map, save.player) : map.spawn, route: [], chaseGoal: null }
+  let player: Mover = { position: opening.at, route: [], chaseGoal: null }
   let character: CharacterState | null = save ? { ...save.character, attributes: { ...save.character.attributes } } : null
   let target: number | null = null
   let pickupTarget: number | null = null
@@ -199,6 +213,7 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
   let nextRegenAt = 0
   let events: GameEvent[] = []
   let monsters = spawnMonsters(map, monsterKinds)
+  let respawns: readonly PendingRespawn[] = []
   /** 上一次對外報告的負重狀態；讀檔當下的狀態是起點，不發事件。 */
   let load = currentLoad()
 
@@ -237,7 +252,7 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
   }
 
   function placeLoot(loot: GroundItem['loot'], at: Tile): GroundItem {
-    const item = placeOnGround(nextGroundId, loot, at, timeMs)
+    const item = placeOnGround(nextGroundId, mapId, loot, at, timeMs)
     nextGroundId += 1
     ground = [...ground, item]
     return item
@@ -282,6 +297,7 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
 
   function kill(monster: MonsterState, state: CharacterState): CharacterState {
     monsters = monsters.filter(other => other.id !== monster.id)
+    respawns = [...respawns, { id: monster.id, at: timeMs + monster.kindData.respawnMs }]
     target = null
     emit({ type: 'killed', monsterId: monster.id })
     const gained = gainExperience(state, monster.kindData.exp)
@@ -306,12 +322,32 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
     return hitMonster(state, monster, playerStats(state))
   }
 
-  /** 把玩家放回城鎮出生點並解除所有鎖定；回城與死亡重生共用（ticket 09 有多張地圖後，在這裡切換目前地圖）。 */
-  function moveToTown() {
-    player = { position: map.spawn, route: [], chaseGoal: null }
+  /** 把玩家放到某一格並解除所有鎖定（追擊、撿取、互動、移動路徑）。 */
+  function placePlayer(at: Tile) {
+    player = { position: at, route: [], chaseGoal: null }
     target = null
     pickupTarget = null
     interactTarget = null
+  }
+
+  /** 換到另一張地圖：怪物只存在於目前的地圖，進場時依生成點重新生成，之前排隊的重生一併作廢；地上的道具各留在自己的地圖。 */
+  function enterMap(id: MapId, arrival: Tile) {
+    mapId = id
+    map = mapOf(world, id)
+    ;({ player: pathfinder, monster: monsterPathfinder } = findersOf(id))
+    placePlayer(arrival)
+    monsters = spawnMonsters(map, monsterKinds)
+    respawns = []
+    emit({ type: 'map-changed', mapId: id, name: map.name })
+  }
+
+  /** 把玩家送回城鎮出生點；回城與死亡重生共用。已在城鎮那張地圖時只是回到出生點，怪物解除鎖定。 */
+  function moveToTown() {
+    if (mapId !== world.town) {
+      enterMap(world.town, mapOf(world, world.town).spawn)
+      return
+    }
+    placePlayer(map.spawn)
     monsters = monsters.map(calm)
   }
 
@@ -409,14 +445,29 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
   }
 
   function monsterAct(state: CharacterState, monster: MonsterState): CharacterState {
-    if (monster.mode === 'idle') return state
-    if (inSafeZone(map, player.position)) {
-      replaceMonster(calm(monster))
-      return state
-    }
-    if (canStrike(map, monster, player.position)) return timeMs >= monster.nextAttackAt ? monsterAttack(state, monster) : state
-    replaceMonster({ ...monster, ...chase(monsterPathfinder, monster, tileOf(player.position), distancePerStep(monster.kindData.moveSpeed)) })
+    const turn = monsterTurn(monster, { map, pathfinder: monsterPathfinder, player: player.position, timeMs, stepDistance: distancePerStep })
+    if (turn.attack) return monsterAttack(state, turn.monster)
+    replaceMonster(turn.monster)
     return state
+  }
+
+  /** 重生時間到的怪物回到生成點；生成點被佔住就找附近最近的空格，半徑內都沒有就下一步再試。 */
+  function respawnDue() {
+    for (const entry of respawns.filter(({ at }) => timeMs >= at)) {
+      const spawn = map.monsterSpawns[entry.id - 1]
+      const occupied = [...monsters.map(monster => tileOf(monster.position)), tileOf(player.position)]
+      const at = spawn && freeTileNear(map, spawn.at, occupied)
+      if (!at) continue
+      monsters = [...monsters, spawnMonster(map, monsterKinds, entry.id - 1, at)].sort((a, b) => a.id - b.id)
+      respawns = respawns.filter(other => other !== entry)
+      emit({ type: 'monster-respawned', monsterId: entry.id })
+    }
+  }
+
+  /** 玩家走上場景切換點就換到目標地圖。 */
+  function takePortal() {
+    const portal = portalAt(map, player.position)
+    if (portal) enterMap(portal.to, portal.arrival)
   }
 
   function regen(state: CharacterState): CharacterState {
@@ -431,11 +482,15 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
     expireGround()
     if (!character) return
     let state = playerAct(character)
+    respawnDue()
+    const here = mapId
     for (const { id } of monsters) {
+      if (mapId !== here) break
       const monster = monsters.find(other => other.id === id)
       if (monster) state = monsterAct(state, monster)
     }
     character = regen(state)
+    takePortal()
     reportLoad()
   }
 
@@ -469,7 +524,7 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
       }
       case 'pick-up': {
         if (!character) return { ok: false, reason: 'no-character' }
-        if (!ground.some(item => item.id === command.groundItemId)) return { ok: false, reason: 'ground-item-not-found' }
+        if (!ground.some(item => item.id === command.groundItemId && item.mapId === mapId)) return { ok: false, reason: 'ground-item-not-found' }
         target = null
         pickupTarget = command.groundItemId
         interactTarget = null
@@ -557,7 +612,7 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
   }
 
   return {
-    map,
+    world,
     dispatch(command) {
       const result = execute(command)
       reportLoad()
@@ -573,10 +628,11 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
     snapshot() {
       return Object.freeze({
         timeMs,
+        mapId,
         character: character && characterSnapshot(character, bonusesFor(character, inventory)),
         player: Object.freeze({ x: player.position.x, y: player.position.y, destination: destination(), target, pickupTarget, interactTarget }),
         monsters: Object.freeze(monsters.map(monsterSnapshot)),
-        groundItems: Object.freeze(ground.map(groundItemSnapshot)),
+        groundItems: Object.freeze(ground.filter(item => item.mapId === mapId).map(groundItemSnapshot)),
         inventory: inventorySnapshot(inventory, items, character, held => (character ? bonusesFor(character, held) : equipmentBonuses(held, items))),
         npcs: Object.freeze(map.npcs.map(npc => npcSnapshot(map, items, npc, player.position))),
         storage: storageSnapshot(storage, items),
@@ -593,7 +649,7 @@ export function createGame({ map, random, monsterKinds, items, skills, starterKi
     save(savedAt) {
       if (!character) return null
       const { x, y } = tileOf(player.position)
-      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }) }
+      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { mapId, x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }) }
     },
   }
 }

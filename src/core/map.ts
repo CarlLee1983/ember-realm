@@ -8,13 +8,14 @@ export function tileOf(point: Point): Tile {
   return { x: Math.round(point.x), y: Math.round(point.y) }
 }
 
-export type Terrain = 'grass' | 'road' | 'water' | 'building'
+export type Terrain = 'grass' | 'road' | 'water' | 'building' | 'stone'
 
 export const walkable: Readonly<Record<Terrain, boolean>> = {
   grass: true,
   road: true,
   water: false,
   building: false,
+  stone: true,
 }
 
 /** 怪物生成點：種類 id（對應 src/data/monsters.ts）與所在格。 */
@@ -51,7 +52,18 @@ export type NpcDef =
 
 export type NpcRole = NpcDef['role']
 
+/** 場景切換點（見 GLOSSARY）：玩家走上 at 這一格，就被送到地圖 to 的 arrival 格。 */
+export interface Portal {
+  readonly at: Tile
+  /** 目標地圖的 id（World.maps 的鍵）。 */
+  readonly to: string
+  /** 在目標地圖上落腳的格子；必須可通行，且本身不能是切換點（否則會來回彈跳）。 */
+  readonly arrival: Tile
+}
+
 export interface GameMap {
+  /** 進入場景時訊息欄顯示的名稱。 */
+  readonly name: string
   readonly width: number
   readonly height: number
   readonly terrain: readonly (readonly Terrain[])[]
@@ -62,12 +74,15 @@ export interface GameMap {
   readonly safeZone: readonly Rect[]
   /** NPC 站的格子不能通行。 */
   readonly npcs: readonly NpcDef[]
+  readonly portals: readonly Portal[]
 }
 
-/** 地圖上除了地形與怪物之外的城鎮設定。 */
-export interface TownLayout {
+/** 地圖上除了地形與怪物之外的設定：名稱、城鎮的安全區與 NPC、場景切換點。 */
+export interface MapLayout {
+  readonly name?: string
   readonly safeZone?: readonly Rect[]
   readonly npcs?: readonly NpcDef[]
+  readonly portals?: readonly Portal[]
 }
 
 const glyphs: Readonly<Record<string, Terrain>> = {
@@ -75,6 +90,7 @@ const glyphs: Readonly<Record<string, Terrain>> = {
   '=': 'road',
   '~': 'water',
   '#': 'building',
+  ',': 'stone',
 }
 
 export function inSafeZone(map: GameMap, point: Point): boolean {
@@ -82,8 +98,8 @@ export function inSafeZone(map: GameMap, point: Point): boolean {
   return map.safeZone.some(zone => x >= zone.x && x < zone.x + zone.width && y >= zone.y && y < zone.y + zone.height)
 }
 
-/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）。NPC 站在不可通行的格子、id 重複、怪物生成在安全區內都視為地圖資料錯誤。 */
-export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { safeZone = [], npcs = [] }: TownLayout = {}): GameMap {
+/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內都視為地圖資料錯誤。 */
+export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', safeZone = [], npcs = [], portals = [] }: MapLayout = {}): GameMap {
   const terrain = rows.map(row =>
     [...row].map(glyph => {
       const kind = glyphs[glyph]
@@ -91,16 +107,28 @@ export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: re
       return kind
     }),
   )
-  const map = { width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs }
+  const map = { name, width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs, portals }
   for (const npc of npcs) {
-    const ground = terrainAt(map, npc.at)
-    if (!ground || !walkable[ground]) throw new Error(`NPC ${npc.id} 站在不可通行的格子`)
+    if (!isWalkable(map, npc.at)) throw new Error(`NPC ${npc.id} 站在不可通行的格子`)
     if (npcs.some(other => other !== npc && other.id === npc.id)) throw new Error(`NPC id 重複：${npc.id}`)
   }
+  for (const portal of portals) if (!isWalkable(map, portal.at)) throw new Error(`場景切換點在不可通行的格子：(${portal.at.x}, ${portal.at.y})`)
   for (const { kind, at } of monsterSpawns) if (inSafeZone(map, at)) throw new Error(`怪物 ${kind} 生成在安全區內`)
   return map
 }
 
 export function terrainAt(map: GameMap, tile: Tile): Terrain | undefined {
   return map.terrain[tile.y]?.[tile.x]
+}
+
+/** 地形可通行（不計 NPC 站的格子）。 */
+export function isWalkable(map: GameMap, tile: Tile): boolean {
+  const terrain = terrainAt(map, tile)
+  return terrain !== undefined && walkable[terrain]
+}
+
+/** 玩家所在格上的場景切換點；沒有就是 undefined。 */
+export function portalAt(map: GameMap, point: Point): Portal | undefined {
+  const { x, y } = tileOf(point)
+  return map.portals.find(portal => portal.at.x === x && portal.at.y === y)
 }

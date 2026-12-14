@@ -4,12 +4,12 @@ import { emptyHotbar, enterTown, openGame, snapshotOf } from './support'
 const storageKey = 'ember-realm:save'
 const townSpawn = { x: 11, y: 9 }
 
-/** 站在城外（城鎮在 y 0–19）的 1 級劍士，背包有 2 張回城卷軸、1 瓶 HP 藥水；第 6 格放回城卷軸、第 4 格放 HP 藥水。 */
+/** 站在野外的 1 級劍士，背包有 2 張回城卷軸、1 瓶 HP 藥水；第 6 格放回城卷軸、第 4 格放 HP 藥水。 */
 const outsideSave = {
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', level: 1, exp: 0, unspentPoints: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
-  player: { x: 11, y: 21 },
+  player: { mapId: 'field', x: 11, y: 2 },
   inventory: {
     gold: 0,
     pack: [
@@ -32,14 +32,14 @@ async function startOutside(page: Parameters<typeof openGame>[0]) {
 
 test('按數字鍵 6 使用回城卷軸：角色回到城鎮出生點，卷軸少一張，訊息欄提示', async ({ page }) => {
   await startOutside(page)
-  expect((await snapshotOf(page)).player).toMatchObject({ x: 11, y: 21 })
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: { x: 11, y: 2 } })
 
   await page.keyboard.press('Digit6')
 
-  await expect.poll(async () => (await snapshotOf(page)).player).toMatchObject(townSpawn)
+  await expect.poll(async () => snapshotOf(page)).toMatchObject({ mapId: 'town', player: townSpawn })
   const { inventory } = await snapshotOf(page)
   expect(inventory.pack.map(({ item, quantity }) => ({ id: item.id, quantity }))).toEqual([{ id: 'hp-potion', quantity: 1 }, { id: 'return-scroll', quantity: 1 }])
-  await expect.poll(() => page.evaluate(() => window.__ember!.messages().slice(-2))).toEqual(['你使用了回城卷軸', '你回到了城鎮'])
+  await expect.poll(() => page.evaluate(() => window.__ember!.messages().slice(-3))).toEqual(['你使用了回城卷軸', '進入城鎮', '你回到了城鎮'])
 })
 
 test('按數字鍵 4 喝 HP 藥水：HP 增加、數量歸零後格子仍在，再按一次被拒並顯示原因', async ({ page }) => {

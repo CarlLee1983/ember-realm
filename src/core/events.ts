@@ -49,6 +49,10 @@ export type GameEvent =
   | { readonly type: 'item-used'; readonly itemId: string; readonly name: string; readonly rarity: Rarity; readonly hp: number; readonly mp: number }
   /** 玩家被傳回城鎮（回城卷軸）。 */
   | { readonly type: 'returned-to-town' }
+  /** 玩家走上場景切換點或被傳回城鎮，換到另一張地圖；name 是新地圖的名稱。 */
+  | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
+  /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */
+  | { readonly type: 'monster-respawned'; readonly monsterId: number }
   /** 該存檔了（升級、交易、回城）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 

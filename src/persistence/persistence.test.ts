@@ -3,7 +3,7 @@ import { createGame } from '../core/game'
 import { parseMap } from '../core/map'
 import { mulberry32 } from '../core/random'
 import { serializeSave, type SaveData } from '../core/save'
-import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, testItems, testSkills } from '../core/test-support'
+import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills } from '../core/test-support'
 import { experienceCurve } from '../data/character'
 import { createAutosave } from './autosave'
 import { corruptBackupKey, createSaveStore, saveStorageKey, type StorageLike } from './save-store'
@@ -152,7 +152,7 @@ describe('自動存檔', () => {
 
     const stored = createSaveStore(storage).load()
     if (stored.status !== 'found') throw new Error('應該已有存檔')
-    const loaded = createGame({ map, random: mulberry32(1), monsterKinds: { dummy: monsterKind() }, items: testItems, skills: testSkills, save: stored.save })
+    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: { dummy: monsterKind() }, items: testItems, skills: testSkills, save: stored.save })
 
     expect(loaded.snapshot().character).toMatchObject({ level: 2, exp: 5 })
   })

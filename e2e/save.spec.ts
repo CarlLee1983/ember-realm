@@ -1,15 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createCharacter, defeatNearestMonster, emptyHotbar, enterTown, openGame, snapshotOf, walkTo } from './support'
+import { createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, walkThroughPortal } from './support'
 
-/** 城外的怪物生成在 y ≥ 20；先走到城門外，離最近的怪還在畫面內。 */
-const outsideTown = { x: 11, y: 19 }
+/** 野外入口的落腳點：離最近的怪還在畫面內。 */
+const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
 const storageKey = 'ember-realm:save'
 
 const importedSave = {
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', level: 3, exp: 7, unspentPoints: 2, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
-  player: outsideTown,
+  player: fieldEntrance,
   inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
   storage: [],
   hotbar: emptyHotbar,
@@ -54,11 +54,11 @@ async function openOptions(page: Page) {
 
 test.describe('自動存檔與重新載入', () => {
   test.beforeEach(async ({ page }) => {
-    await enterTown(page)
-    await walkTo(page, outsideTown)
+    await enterField(page)
   })
 
   test('升級時存檔：重新載入後等級、經驗、位置保留，不再出現建角畫面，最後存檔時間顯示在選項視窗', async ({ page }) => {
+    const fieldMonsterCount = (await snapshotOf(page)).monsters.length
     await defeatNearestMonster(page)
     await defeatNearestMonster(page)
 
@@ -70,8 +70,10 @@ test.describe('自動存檔與重新載入', () => {
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     const after = await snapshotOf(page)
     expect(after.character).toMatchObject({ name: '艾倫', level: 2, exp: 4, unspentPoints: 1, attributes: { str: 14, dex: 10, con: 12, int: 8 } })
-    expect(after.player).toMatchObject(saved.player)
-    expect(after.monsters).toHaveLength(5)
+    expect(saved.player.mapId).toBe('field')
+    expect(after.mapId).toBe('field')
+    expect(after.player).toMatchObject({ x: saved.player.x, y: saved.player.y })
+    expect(after.monsters).toHaveLength(fieldMonsterCount)
     const expectedTime = await page.evaluate(iso => new Date(iso).toLocaleString('zh-TW', { hour12: false }), saved.savedAt)
     await expect((await openOptions(page)).getByTestId('last-saved')).toHaveText(expectedTime)
   })
@@ -107,7 +109,7 @@ test.describe('建角畫面的存檔入口', () => {
 
   test('全新瀏覽器在建角畫面匯入先前匯出的存檔：遊戲以該角色繼續；壞檔顯示原因且不動存檔', async ({ page }) => {
     await createCharacter(page, '小火')
-    await walkTo(page, outsideTown)
+    await walkThroughPortal(page, townGate, 'field')
     await openOptions(page)
     const exportedTexts = await captureExports(page)
     await page.getByRole('button', { name: '匯出存檔' }).click()
@@ -126,7 +128,7 @@ test.describe('建角畫面的存檔入口', () => {
 
     await expect.poll(async () => (await snapshotOf(page)).character?.name, { timeout: 15_000 }).toBe('小火')
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
-    expect((await snapshotOf(page)).player).toMatchObject(outsideTown)
+    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: { x: 11, y: 1 } })
   })
 })
 
@@ -153,7 +155,7 @@ test.describe('選項視窗', () => {
     await expect.poll(async () => (await snapshotOf(page)).character?.name, { timeout: 15_000 }).toBe('阿水')
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     expect((await snapshotOf(page)).character).toMatchObject({ level: 3, exp: 7, unspentPoints: 2, hp: 130 })
-    expect((await snapshotOf(page)).player).toMatchObject(outsideTown)
+    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: { x: 11, y: 1 } })
     expect(await storedSave(page)).toEqual(importedSave)
 
     const reopened = await openOptions(page)
@@ -162,7 +164,7 @@ test.describe('選項視窗', () => {
     await reopened.getByRole('button', { name: '匯出存檔' }).click()
     expect((await downloading).suggestedFilename()).toMatch(/^ember-realm-\d{4}-\d{2}-\d{2}\.json$/)
     const [exported] = await exportedTexts()
-    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: 1, character: importedSave.character, player: outsideTown })
+    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: 1, character: importedSave.character, player: fieldEntrance })
   })
 
   test('匯入損壞或不相容的檔案：顯示明確錯誤，遊戲與 localStorage 的存檔都不變', async ({ page }) => {
