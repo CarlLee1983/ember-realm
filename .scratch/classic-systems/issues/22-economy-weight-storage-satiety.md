@@ -1,7 +1,7 @@
 # 22: 負重、倉庫與飽食度
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 17
 
 ## Question

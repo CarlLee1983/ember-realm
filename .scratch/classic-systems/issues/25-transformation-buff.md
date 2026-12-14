@@ -1,7 +1,7 @@
 # 25: 限時變身式增益
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 14
 
 ## Question

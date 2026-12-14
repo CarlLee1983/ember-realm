@@ -1,7 +1,7 @@
 # 19: 職業專屬武器類型
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 08
 
 ## Question

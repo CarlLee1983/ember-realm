@@ -1,7 +1,7 @@
 # 24: 傭兵
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 15
 
 ## Question

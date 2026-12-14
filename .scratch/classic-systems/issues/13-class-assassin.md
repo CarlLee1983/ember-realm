@@ -1,7 +1,7 @@
 # 13: 刺客職業
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 08, 09, 14
 
 ## Question

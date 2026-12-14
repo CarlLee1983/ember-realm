@@ -1,7 +1,7 @@
 # 10: 重裝近戰職業
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 08, 09, 14
 
 ## Question

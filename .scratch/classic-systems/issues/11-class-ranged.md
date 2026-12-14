@@ -1,7 +1,7 @@
 # 11: 遠程射手職業
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 08, 09, 14
 
 ## Question
