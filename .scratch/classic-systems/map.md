@@ -20,6 +20,7 @@ Label: wayfinder:map
 
 - [新職業與召喚物的 CC0 美術來源](issues/16-class-art-sources.md)：DCSS 足以涵蓋四職業、召喚物與新武器；只缺狀態效果圖示（暫代或自繪），不引進第二來源。
 - [屬性組成：四項或六項](issues/01-attribute-set.md)：五項。力量管近戰、敏捷管遠程與迴避、體質管 HP 與防禦、智力管魔法傷害、新增的精神管 MP 與魔抗；不做魅力。
+- [經驗曲線與按區平衡指標](issues/03-exp-curve-and-zone-balance.md)：兩段式曲線（指數後趨平）算到 99 級，怪物經驗固定；預設倍率下每區練等與刷目標裝備各約 1–1.5 小時，由 balance-bot 按區量測。
 
 ## Not yet specified
 
