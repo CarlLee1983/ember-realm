@@ -130,6 +130,31 @@
   justify-content: flex-end;
 }
 
+#overlay .service-window {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 420px;
+  max-height: calc(100vh - 32px);
+}
+
+#overlay .dialogue-window {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: 360px;
+  transform: translateX(-50%);
+}
+
+#overlay .dialogue-window .line {
+  margin: 0;
+  line-height: 1.6;
+}
+
+#overlay .price {
+  color: var(--ember-gold);
+}
+
 #overlay .options-window {
   position: absolute;
   top: 16px;

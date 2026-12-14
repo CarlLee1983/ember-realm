@@ -33,6 +33,12 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'not-equippable': '這件道具不能穿戴',
   'nothing-equipped': '這個欄位沒有裝備',
   'invalid-quantity': '數量不正確',
+  'npc-not-found': '找不到這位 NPC',
+  'out-of-reach': '離得太遠了，先走到對方旁邊',
+  'not-for-sale': '商人不賣這件東西',
+  'insufficient-gold': '金幣不足',
+  overweight: '負重已滿，裝不下',
+  'item-equipped': '穿在身上的裝備要先卸下',
 }
 
 const saveRejectMessages: Readonly<Record<SaveRejection, string>> = {

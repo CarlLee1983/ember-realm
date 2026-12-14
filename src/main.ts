@@ -5,6 +5,7 @@ import { mulberry32 } from './core/random'
 import { items } from './data/items'
 import { monsterKinds } from './data/monsters'
 import { recordAttackDistances } from './dev-hooks'
+import { tapEvents } from './render/event-tap'
 import { townMap } from './data/town-map'
 import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
 import { createSaveStore } from './persistence/save-store'
@@ -41,8 +42,8 @@ const autosave = createAutosave(core, store)
 setInterval(autosave.persist, autosaveIntervalMs)
 const attackDistances: number[] = []
 const game = import.meta.env.DEV ? recordAttackDistances(autosave.game, attackDistances) : autosave.game
-const scene = launch(game)
-mountOverlay(game, store, stored.status === 'rejected' ? stored : undefined)
+const overlay = mountOverlay(game, store, stored.status === 'rejected' ? stored : undefined)
+const scene = launch(tapEvents(game, overlay.onEvent))
 
 if (import.meta.env.DEV) {
   window.__ember = {

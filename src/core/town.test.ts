@@ -3,6 +3,7 @@ import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { townMap } from '../data/town-map'
 import { createGame } from './game'
+import { inSafeZone } from './map'
 import { mulberry32 } from './random'
 import { collectUntil } from './test-support'
 
@@ -17,6 +18,24 @@ describe('城鎮地圖資料', () => {
       expect(monster.y).toBeGreaterThanOrEqual(20)
       expect(townMap.terrain[monster.y]?.[monster.x]).toBe('grass')
     }
+  })
+
+  it('整個城鎮（y 0–19）是安全區，城外不是；三位 NPC 各司其職，商人賣藥水與回城卷軸', () => {
+    const game = createGame({ map: townMap, random: mulberry32(1), monsterKinds, items })
+
+    expect(inSafeZone(townMap, { x: 23, y: 19 })).toBe(true)
+    expect(inSafeZone(townMap, { x: 0, y: 20 })).toBe(false)
+    expect(game.snapshot().npcs.map(({ id, role, name }) => ({ id, role, name }))).toEqual([
+      { id: 'merchant', role: 'merchant', name: '商人' },
+      { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員' },
+      { id: 'guard', role: 'guard', name: '守衛' },
+    ])
+    expect(game.snapshot().npcs[0]?.stock.map(({ item, price }) => ({ name: item.name, price }))).toEqual([
+      { name: 'HP 藥水', price: 30 },
+      { name: 'MP 藥水', price: 30 },
+      { name: '回城卷軸', price: 60 },
+    ])
+    expect(game.snapshot().npcs[2]?.line).toContain('地城')
   })
 
   it('甲蟲必掉灰燼甲殼與 2 到 6 枚金幣，掉寶表引用的道具都存在', () => {

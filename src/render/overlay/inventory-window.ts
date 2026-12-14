@@ -4,13 +4,12 @@ import type { PackEntrySnapshot } from '../../core/inventory'
 import { equipmentSlots, type EquipmentSlot, type ItemInfo } from '../../core/items'
 import { kindLabels, loadLabels, loadSummary, slotLabels } from '../item-labels'
 import { button, el } from './dom'
+import { itemName } from './item-parts'
 import { rejectMessages, statLabels } from './labels'
 
 export interface InventoryWindow {
   toggle(): void
 }
-
-const itemName = (item: ItemInfo, quantity = 1) => el('span', { class: `item-name rarity-${item.rarity}` }, quantity > 1 ? `${item.name} ×${quantity}` : item.name)
 
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value))
 

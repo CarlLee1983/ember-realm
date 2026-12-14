@@ -143,11 +143,11 @@ export function grantExperience(state: CharacterState, amount: number): Experien
   return { state: { ...state, level, exp, unspentPoints, hp: derived.hpMax, mp: derived.mpMax }, levelsReached, credited }
 }
 
-/** 自然回復一次：體質回 HP、智力回 MP，不超過上限。 */
-export function regenerate(state: CharacterState): CharacterState {
+/** 自然回復一次：體質回 HP、智力回 MP，不超過上限；multiplier 放大每次回復的量（安全區）。 */
+export function regenerate(state: CharacterState, multiplier = 1): CharacterState {
   const derived = deriveStats(state.attributes, state.level)
-  const hp = Math.min(derived.hpMax, state.hp + Math.floor(state.attributes.con * regenRules.hpPerCon))
-  const mp = Math.min(derived.mpMax, state.mp + Math.floor(state.attributes.int * regenRules.mpPerInt))
+  const hp = Math.min(derived.hpMax, state.hp + Math.floor(state.attributes.con * regenRules.hpPerCon * multiplier))
+  const mp = Math.min(derived.mpMax, state.mp + Math.floor(state.attributes.int * regenRules.mpPerInt * multiplier))
   return hp === state.hp && mp === state.mp ? state : { ...state, hp, mp }
 }
 

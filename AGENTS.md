@@ -26,10 +26,16 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 存檔
 
-- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物與地上的掉落物不存（載入時依地圖重新生成怪物；掉落物只停留一分鐘），金幣、背包、身上裝備存在 `inventory`；存檔裡資料表沒有的道具 id 載入時丟掉。
+- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物與地上的掉落物不存（載入時依地圖重新生成怪物；掉落物只停留一分鐘），金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id 載入時丟掉。
 - **之後的 ticket 新增任何需要保留的狀態（背包、金幣、倍率、快捷欄、死亡與回城相關設定等）時，必須擴充存檔結構（必要時遞增版本）並補「存出再讀入」的往返測試**；不存的狀態要在 ticket 裡寫明理由。
 - 啟動時讀不出來的存檔，原文先複製到 `ember-realm:save.corrupt` 再開新遊戲，建角畫面顯示說明；建角畫面也有「匯入存檔」（與選項視窗共用 `import-field.ts`），給換電腦的玩家。
 - 背包視窗按 `I`、角色資訊按 `C`。選項視窗按 `O` 開關：顯示最後存檔時間，匯出／匯入 JSON；匯入成功後重新載入頁面。
+
+## 城鎮與 NPC
+
+- 安全區（`safeZone`，矩形清單）與 NPC（商人、倉庫管理員、守衛）都定義在地圖資料（`src/data/town-map.ts`，`parseMap` 的第四個參數）；商人的價目（購買價）寫在他的 NPC 資料裡，賣出價依道具基準價 × `shopRules.sellPriceRatio`。怪物不會進入安全區，玩家在安全區時怪物放棄追擊（完整的脫戰與回原處在 ticket 09），安全區內自然回復為 `regenRules.safeZoneMultiplier` 倍。NPC 佔著自己的格子。
+- 指令 `interact`（走到旁邊後發出 `npc-interacted`，畫面依身分開商店、倉庫或對話框）、`buy`／`sell`／`deposit`／`withdraw`（要站在對應 NPC 旁邊，成交發出 `transaction` 與 `save-due`）。規則在 `src/core/shop.ts`、`storage.ts`、`town-services.ts`。倉庫不計負重；取出與購買同樣不得超過負重上限；穿在身上的裝備不能賣或存。
+- 視窗（`src/render/overlay/` 的 shop／storage／dialogue）由 `mountOverlay` 回傳的 `onEvent` 打開，場景以 `tapEvents` 把事件轉給它；NPC 走遠（快照 `inReach` 變 false）就自動關閉。
 
 ## 畫面
 

@@ -16,4 +16,6 @@ export const regenRules = {
   intervalMs: 1000,
   hpPerCon: 0.5,
   mpPerInt: 0.5,
+  /** 站在安全區（城鎮）時每次回復的量是平常的幾倍。 */
+  safeZoneMultiplier: 3,
 } as const

@@ -18,6 +18,7 @@ const save = {
     ],
     equipment: { weapon: null, armor: 'leather-vest' },
   },
+  storage: [],
 }
 
 test.beforeEach(async ({ page }) => {

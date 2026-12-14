@@ -1,6 +1,6 @@
 import type { LoadBand } from '../core/encumbrance'
 import type { Rarity } from '../core/items'
-import type { Terrain } from '../core/map'
+import type { NpcRole, Terrain } from '../core/map'
 import { PANEL_HEIGHT, VIEW } from './iso'
 
 export const palette = {
@@ -42,6 +42,13 @@ export const textColors = {
   body: '#e8dcc0',
   outline: '#0b0a08',
 } as const
+
+/** NPC 色塊佔位的身體顏色，依身分區分。 */
+export const npcColors: Readonly<Record<NpcRole, number>> = {
+  merchant: 0xc8a63a,
+  storekeeper: 0x4f9a6a,
+  guard: 0x9a4a4a,
+}
 
 /** 道具名稱依稀有度上色（訊息欄、地上、背包視窗共用）。 */
 export const rarityColors: Readonly<Record<Rarity, string>> = {

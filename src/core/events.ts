@@ -1,9 +1,12 @@
 import type { EquipmentSlot, Rarity } from '../data/items'
 import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
+import type { NpcRole } from './map'
 
 /** 事件裡指稱戰鬥雙方的方式。 */
 export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number }
+
+export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
 
 /** 自上次讀取後發生的事；miss 時 damage 為 0。 */
 export type GameEvent =
@@ -26,7 +29,19 @@ export type GameEvent =
   | { readonly type: 'dropped'; readonly groundItemId: number; readonly loot: Loot }
   | { readonly type: 'equipped'; readonly slot: EquipmentSlot; readonly itemId: string; readonly name: string; readonly rarity: Rarity }
   | { readonly type: 'unequipped'; readonly slot: EquipmentSlot; readonly itemId: string; readonly name: string; readonly rarity: Rarity }
-  /** 該存檔了（目前是升級；之後回城、交易也會發）；外層收到就寫入存檔。 */
+  /** 走到 NPC 旁邊了；畫面依 role 打開商店、倉庫或對話框。 */
+  | { readonly type: 'npc-interacted'; readonly npcId: string; readonly role: NpcRole }
+  /** 買賣與倉庫存取成交；gold 是花掉或賺到的金幣（存取為 0）。 */
+  | {
+      readonly type: 'transaction'
+      readonly action: TransactionAction
+      readonly itemId: string
+      readonly name: string
+      readonly rarity: Rarity
+      readonly quantity: number
+      readonly gold: number
+    }
+  /** 該存檔了（升級、交易；之後回城也會發）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

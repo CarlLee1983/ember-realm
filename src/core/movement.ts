@@ -33,10 +33,14 @@ function isSettled({ position, route }: Mover): boolean {
 /** 斜角相鄰兩格的格心距離；目標走到格子之間時，離得比這遠就還不能出手。 */
 const strikeRange = Math.SQRT2 + 1e-9
 
-/** 站定、與目標所在格相鄰、且實際距離在範圍內，可以出手。 */
+/** 與目標所在格相鄰、且實際距離在範圍內（不要求站定）；商店與倉庫的互動範圍。 */
+export function withinReach(map: GameMap, position: Point, target: Point): boolean {
+  return Math.hypot(target.x - position.x, target.y - position.y) <= strikeRange && isAdjacent(map, position, target)
+}
+
+/** 站定且在互動範圍內，可以出手。 */
 export function canStrike(map: GameMap, mover: Mover, target: Point): boolean {
-  const near = Math.hypot(target.x - mover.position.x, target.y - mover.position.y) <= strikeRange
-  return isSettled(mover) && near && isAdjacent(map, mover.position, target)
+  return isSettled(mover) && withinReach(map, mover.position, target)
 }
 
 /** 從目前位置規劃到目的格的路徑；先回到所在格的中心再接新路徑，避免從兩格之間直線切過建築角落。 */

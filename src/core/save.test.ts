@@ -43,6 +43,7 @@ describe('存出', () => {
       character: { name: '艾倫', level: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
       player: { x: 3, y: 0 },
       inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
+      storage: [],
     })
   })
 
@@ -81,7 +82,7 @@ describe('存出再讀入', () => {
 
     expect(loaded.snapshot().character).toEqual(before.character)
     expect(loaded.snapshot().character).toMatchObject({ level: 2, exp: 5, unspentPoints: 1, hp: 120 })
-    expect(loaded.snapshot().player).toEqual({ x: 4, y: 0, destination: null, target: null, pickupTarget: null })
+    expect(loaded.snapshot().player).toEqual({ x: 4, y: 0, destination: null, target: null, pickupTarget: null, interactTarget: null })
     expect(loaded.snapshot().monsters.map(({ x, y, hp }) => ({ x, y, hp }))).toEqual([{ x: 1, y: 0, hp: 40 }, { x: 5, y: 1, hp: 40 }])
     expect(loaded.save(savedAt)).toEqual(game.save(savedAt))
   })
@@ -156,6 +157,33 @@ describe('背包、裝備與金幣的存檔', () => {
 
     expect(game.save(savedAt)?.inventory).toEqual({ gold: 6, pack: [], equipment: { weapon: 'blade', armor: null } })
     expect(load(game.save(savedAt) as SaveData).snapshot().groundItems).toEqual([])
+  })
+
+  it('倉庫內容進存檔：存出再讀入相同，且不計入負重；資料表沒有的道具丟掉、同種疊在一起', () => {
+    const storage = [{ itemId: 'potion', quantity: 3 }, { itemId: 'sword', quantity: 1 }]
+    const game = createGameWithInventory(bareMap, inventory, { storage })
+    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData))
+    if (!parsed.ok) throw new Error('存檔應該能讀回')
+
+    const loaded = load(parsed.save)
+
+    expect(parsed.save.storage).toEqual(storage)
+    expect(loaded.snapshot().storage).toEqual(game.snapshot().storage)
+    expect(loaded.snapshot().storage).toMatchObject([{ item: { id: 'potion' }, quantity: 3 }, { item: { id: 'sword' }, quantity: 1 }])
+    expect(loaded.snapshot().inventory.weight).toBe(game.snapshot().inventory.weight)
+    expect(loaded.save(savedAt)).toEqual(game.save(savedAt))
+
+    const messy = { ...validSave(), storage: [{ itemId: 'gone', quantity: 2 }, { itemId: 'potion', quantity: 1 }, { itemId: 'potion', quantity: 2 }] }
+    expect(load(messy).snapshot().storage).toMatchObject([{ item: { id: 'potion' }, quantity: 3 }])
+  })
+
+  it('倉庫欄位不合格的存檔被拒，並指出欄位', () => {
+    const save = validSave()
+    const { storage: _, ...withoutStorage } = save
+
+    expect(parseSave(withoutStorage)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage' })
+    expect(parseSave({ ...save, storage: [{ itemId: 'potion', quantity: 0 }] })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage.0.quantity' })
+    expect(parseSave({ ...save, storage: [{ quantity: 1 }] })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage.0.itemId' })
   })
 
   it('存檔裡資料表沒有的道具直接丟掉，其餘照常載入', () => {

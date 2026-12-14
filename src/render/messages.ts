@@ -60,8 +60,25 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return { text: `負重已滿，撿不起${lootText(event.loot)}`, color: textColors.damageTaken }
     case 'encumbrance-changed':
       return plain(loadMessages[event.load])
+    case 'npc-interacted':
     case 'save-due':
       return null
+    case 'transaction':
+      return { text: transactionText(event), color: rarityColors[event.rarity] }
+  }
+}
+
+function transactionText({ action, name, quantity, gold }: Extract<GameEvent, { type: 'transaction' }>): string {
+  const item = quantity > 1 ? `${name} ×${quantity}` : name
+  switch (action) {
+    case 'buy':
+      return `你花了 ${gold} 金幣買下 ${item}`
+    case 'sell':
+      return `你賣掉了 ${item}，得到 ${gold} 金幣`
+    case 'deposit':
+      return `你把 ${item} 存進倉庫`
+    case 'withdraw':
+      return `你從倉庫取出 ${item}`
   }
 }
 

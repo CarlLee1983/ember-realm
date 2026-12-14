@@ -29,34 +29,41 @@ function stackable(items: Items, itemId: string): boolean {
   return def ? isStackable(def.kind) : false
 }
 
-/** 放進背包：消耗品與雜物疊在同一格，裝備每件各佔一格。 */
-export function addItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): InventoryState {
-  const existing = inventory.pack.some(entry => entry.itemId === itemId)
+/** 放進清單：消耗品與雜物疊在同一格，裝備每件各佔一格。背包與倉庫共用。 */
+export function addToPack(pack: readonly PackEntry[], items: Items, itemId: string, quantity: number): readonly PackEntry[] {
   if (stackable(items, itemId)) {
-    const pack = existing
-      ? inventory.pack.map(entry => (entry.itemId === itemId ? { ...entry, quantity: entry.quantity + quantity } : entry))
-      : [...inventory.pack, { itemId, quantity }]
-    return { ...inventory, pack }
+    return pack.some(entry => entry.itemId === itemId)
+      ? pack.map(entry => (entry.itemId === itemId ? { ...entry, quantity: entry.quantity + quantity } : entry))
+      : [...pack, { itemId, quantity }]
   }
-  const copies = Array.from({ length: quantity }, () => ({ itemId, quantity: 1 }))
-  return { ...inventory, pack: [...inventory.pack, ...copies] }
+  return [...pack, ...Array.from({ length: quantity }, () => ({ itemId, quantity: 1 }))]
 }
 
-function ownedCount(inventory: InventoryState, itemId: string): number {
-  return inventory.pack.filter(entry => entry.itemId === itemId).reduce((total, entry) => total + entry.quantity, 0)
+/** 清單裡這種道具的總數量。 */
+export function countInPack(pack: readonly PackEntry[], itemId: string): number {
+  return pack.filter(entry => entry.itemId === itemId).reduce((total, entry) => total + entry.quantity, 0)
 }
 
-/** 從背包拿走 quantity 個；數量不夠回傳 null。 */
-function removeItem(inventory: InventoryState, itemId: string, quantity: number): InventoryState | null {
-  if (ownedCount(inventory, itemId) < quantity) return null
+/** 從清單拿走 quantity 個；數量不夠回傳 null。 */
+export function takeFromPack(pack: readonly PackEntry[], itemId: string, quantity: number): readonly PackEntry[] | null {
+  if (countInPack(pack, itemId) < quantity) return null
   let remaining = quantity
-  const pack = inventory.pack.flatMap(entry => {
+  return pack.flatMap(entry => {
     if (entry.itemId !== itemId || remaining === 0) return [entry]
     const taken = Math.min(remaining, entry.quantity)
     remaining -= taken
     return entry.quantity > taken ? [{ ...entry, quantity: entry.quantity - taken }] : []
   })
-  return { ...inventory, pack }
+}
+
+export function addItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): InventoryState {
+  return { ...inventory, pack: addToPack(inventory.pack, items, itemId, quantity) }
+}
+
+/** 從背包拿走 quantity 個；數量不夠回傳 null。 */
+export function removeItem(inventory: InventoryState, itemId: string, quantity: number): InventoryState | null {
+  const pack = takeFromPack(inventory.pack, itemId, quantity)
+  return pack && { ...inventory, pack }
 }
 
 /** 地上這件東西放進背包後增加的重量；金幣是 0。 */
@@ -94,6 +101,27 @@ export function unequipItem(inventory: InventoryState, items: Items, slot: Equip
   return { ok: true, inventory: addItem(bare, items, worn, 1), events: [{ type: 'unequipped', slot, itemId: worn, name, rarity }] }
 }
 
+export type RemovalRejection = 'item-not-found' | 'item-equipped' | 'invalid-quantity'
+
+export type Removal =
+  | { readonly ok: true; readonly inventory: InventoryState }
+  | { readonly ok: false; readonly reason: RemovalRejection }
+
+/** 數量要是正整數。 */
+export function isValidQuantity(quantity: number): boolean {
+  return Number.isInteger(quantity) && quantity >= 1
+}
+
+/** 從背包拿走 quantity 個（賣出、存倉庫）；只穿在身上、背包裡沒有的裝備要先卸下。 */
+export function removeFromPack(inventory: InventoryState, items: Items, itemId: string, quantity: number): Removal {
+  if (!itemInfo(items, itemId)) return { ok: false, reason: 'item-not-found' }
+  if (countInPack(inventory.pack, itemId) === 0) {
+    return { ok: false, reason: equipmentSlots.some(slot => inventory.equipment[slot] === itemId) ? 'item-equipped' : 'item-not-found' }
+  }
+  const removed = isValidQuantity(quantity) ? removeItem(inventory, itemId, quantity) : null
+  return removed ? { ok: true, inventory: removed } : { ok: false, reason: 'invalid-quantity' }
+}
+
 export type DropResult =
   | { readonly ok: true; readonly inventory: InventoryState; readonly loot: Loot }
   | { readonly ok: false; readonly reason: InventoryRejection }
@@ -101,8 +129,8 @@ export type DropResult =
 /** 從背包丟出 quantity 個；實際放到地上由呼叫端處理。 */
 export function dropItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): DropResult {
   const info = itemInfo(items, itemId)
-  if (!info || ownedCount(inventory, itemId) === 0) return { ok: false, reason: 'item-not-found' }
-  const removed = Number.isInteger(quantity) && quantity >= 1 ? removeItem(inventory, itemId, quantity) : null
+  if (!info || countInPack(inventory.pack, itemId) === 0) return { ok: false, reason: 'item-not-found' }
+  const removed = isValidQuantity(quantity) ? removeItem(inventory, itemId, quantity) : null
   if (!removed) return { ok: false, reason: 'invalid-quantity' }
   return { ok: true, inventory: removed, loot: { kind: 'item', itemId, name: info.name, rarity: info.rarity, quantity } }
 }

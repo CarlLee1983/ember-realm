@@ -18,7 +18,7 @@ export interface ItemDef {
   readonly kind: ItemKind
   readonly rarity: Rarity
   readonly weight: number
-  /** 商店基準價（ticket 07 用）。 */
+  /** 基準價：賣給商人時依 shopRules.sellPriceRatio 折算；商人的購買價另寫在他的價目裡。 */
   readonly price: number
   readonly bonuses?: StatBonuses
 }
@@ -32,4 +32,7 @@ export const items: Items = {
   'leather-vest': { name: '皮背心', kind: 'armor', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
   'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 120, bonuses: { attack: 7, hit: 3 } },
   'ember-plate': { name: '煉火板甲', kind: 'armor', rarity: 'epic', weight: 12, price: 300, bonuses: { defense: 8, dodge: 2 } },
+  'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30 },
+  'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30 },
+  'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60 },
 }

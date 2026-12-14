@@ -27,6 +27,8 @@ export interface TestGameOptions {
   readonly points?: Attributes
   /** 覆寫存檔裡的角色欄位（createGameWithInventory 用），例如造出受傷或有未分配點數的角色。 */
   readonly character?: Partial<SaveData['character']>
+  /** 倉庫裡的東西（createGameWithInventory 用）；預設是空的。 */
+  readonly storage?: SaveData['storage']
 }
 
 /** 測試用的遊戲：預設固定種子、沒有怪物種類資料。 */
@@ -45,8 +47,8 @@ export function createGameWithCharacter(map: GameMap, options: TestGameOptions =
 export function createGameWithInventory(map: GameMap, inventory: SaveData['inventory'], options: TestGameOptions = {}): Game {
   const save = createGameWithCharacter(map, options).save(new Date('2026-12-14T00:00:00.000Z'))
   if (!save) throw new Error('已建角的遊戲應該能存檔')
-  const { random = mulberry32(1), monsterKinds = {}, items = testItems, character } = options
-  return createGame({ map, random, monsterKinds, items, save: { ...save, character: { ...save.character, ...character }, inventory } })
+  const { random = mulberry32(1), monsterKinds = {}, items = testItems, character, storage = [] } = options
+  return createGame({ map, random, monsterKinds, items, save: { ...save, character: { ...save.character, ...character }, inventory, storage } })
 }
 
 /** 依序回傳給定的值並循環；用來把命中與傷害的亂數釘死（核心每次出手先取命中、再取傷害浮動）。 */

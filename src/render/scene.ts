@@ -9,6 +9,7 @@ import { Hud } from './hud'
 import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
 import { describeEvent } from './messages'
 import { MonsterViews } from './monster-views'
+import { NpcViews } from './npc-views'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
 
 type Vec = Phaser.Math.Vector2
@@ -32,6 +33,7 @@ function diamond(center: Point): Vec[] {
 export class TownScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Graphics
   private monsters!: MonsterViews
+  private npcs!: NpcViews
   private groundItems!: GroundItemViews
   private hud!: Hud
   private buildings: Tile[] = []
@@ -45,6 +47,7 @@ export class TownScene extends Phaser.Scene {
     this.drawBuildings()
     this.drawPlayer()
     this.monsters = new MonsterViews(this)
+    this.npcs = new NpcViews(this, this.sim.snapshot().npcs)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
     this.hud = new Hud(this)
@@ -56,6 +59,11 @@ export class TownScene extends Phaser.Scene {
       const monsterId = this.monsters.monsterAt(world, covered)
       if (monsterId !== null) {
         this.sim.dispatch({ type: 'attack', monsterId })
+        return
+      }
+      const npcId = this.npcs.npcAt(world, covered)
+      if (npcId !== null) {
+        this.sim.dispatch({ type: 'interact', npcId })
         return
       }
       const groundItemId = this.groundItems.itemAt(world, covered)

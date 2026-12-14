@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 城鎮在 y 0–19；y ≥ 20 是城外，怪物生成點都在城外。 */
+/** 城鎮在 y 0–19（整段都是安全區）；y ≥ 20 是城外，怪物生成點都在城外。 */
 export const townMap = parseMap(
   [
     '...........==...........',
@@ -41,4 +41,22 @@ export const townMap = parseMap(
     // 緊貼在建築後方（畫面上被建築擋住），驗證點擊判定要考慮遮擋。
     { kind: 'ash-beetle', at: { x: 21, y: 24 } },
   ],
+  {
+    safeZone: [{ x: 0, y: 0, width: 24, height: 20 }],
+    npcs: [
+      {
+        id: 'merchant',
+        role: 'merchant',
+        name: '商人',
+        at: { x: 9, y: 8 },
+        stock: [
+          { itemId: 'hp-potion', price: 30 },
+          { itemId: 'mp-potion', price: 30 },
+          { itemId: 'return-scroll', price: 60 },
+        ],
+      },
+      { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員', at: { x: 14, y: 8 } },
+      { id: 'guard', role: 'guard', name: '守衛', at: { x: 13, y: 18 }, line: '地城在城外更南邊，出了城門沿著大路一直往南走。小心，越深入的地方怪物越凶。' },
+    ],
+  },
 )

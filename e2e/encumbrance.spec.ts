@@ -10,6 +10,7 @@ const save = {
   character: { name: '阿水', level: 1, exp: 0, unspentPoints: 0, hp: 50, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
   player: { x: 11, y: 19 },
   inventory: { gold: 0, pack: [{ itemId: 'ash-shell', quantity: 50 }], equipment: { weapon: null, armor: null } },
+  storage: [],
 }
 
 test.beforeEach(async ({ page }) => {

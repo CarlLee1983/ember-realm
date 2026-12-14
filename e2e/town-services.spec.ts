@@ -1,0 +1,97 @@
+import { expect, test } from '@playwright/test'
+import { clickTile, openGame, snapshotOf } from './support'
+
+const storageKey = 'ember-realm:save'
+
+/** 站在城鎮出生點的 1 級劍士，帶 50 金幣與 3 個灰燼甲殼；商人、倉庫管理員、守衛都在步行距離內。 */
+const save = {
+  version: 1,
+  savedAt: '2026-12-01T08:00:00.000Z',
+  character: { name: '阿水', level: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  player: { x: 11, y: 9 },
+  inventory: { gold: 50, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
+  storage: [],
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(save)] as const)
+  await page.reload()
+  await openGame(page)
+  // 場景跑過幾幀之後鏡頭才就位，點擊座標換算才準。
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+})
+
+/** 點 NPC 所在的格子（NPC 站著不動，位置取自核心快照）。 */
+async function clickNpc(page: Parameters<typeof clickTile>[0], id: string) {
+  const npc = (await snapshotOf(page)).npcs.find(other => other.id === id)
+  if (!npc) throw new Error(`城鎮沒有 NPC ${id}`)
+  await clickTile(page, npc)
+}
+
+test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包視窗；賣掉灰燼甲殼換金幣', async ({ page }) => {
+  await clickNpc(page, 'merchant')
+  const shop = page.getByRole('dialog', { name: '商店' })
+  await expect(shop).toBeVisible()
+  await expect(shop.getByTestId('stock-item')).toHaveText([/HP 藥水.*30 金幣/, /MP 藥水.*30 金幣/, /回城卷軸.*60 金幣/])
+
+  await shop.getByRole('button', { name: '購買HP 藥水' }).click()
+
+  await expect(shop.getByTestId('shop-gold')).toHaveText('20')
+  const { inventory } = await snapshotOf(page)
+  expect(inventory.gold).toBe(20)
+  expect(inventory.pack.map(({ item, quantity }) => ({ id: item.id, quantity }))).toEqual([{ id: 'ash-shell', quantity: 3 }, { id: 'hp-potion', quantity: 1 }])
+  expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('你花了 30 金幣買下 HP 藥水')
+
+  await shop.getByRole('button', { name: '全部賣出灰燼甲殼' }).click()
+  await expect(shop.getByTestId('shop-gold')).toHaveText('23')
+
+  await page.keyboard.press('KeyI')
+  const bag = page.getByRole('dialog', { name: '背包' })
+  await expect(bag.getByTestId('pack-item')).toHaveText([/HP 藥水/])
+  await expect(page.getByTestId('inventory-gold')).toHaveText('23')
+})
+
+test('金幣不足時購買被拒，視窗顯示原因、金幣不變', async ({ page }) => {
+  await clickNpc(page, 'merchant')
+  const shop = page.getByRole('dialog', { name: '商店' })
+  await shop.getByRole('button', { name: '購買回城卷軸' }).click()
+  await expect(shop.getByTestId('shop-gold')).toHaveText('50')
+  await shop.getByRole('button', { name: '購買回城卷軸' }).click()
+
+  await expect(shop.getByRole('status')).toHaveText('金幣不足')
+  expect((await snapshotOf(page)).inventory.gold).toBe(50)
+})
+
+test('倉庫管理員：存入的灰燼甲殼離開背包、不計負重，取出後回來', async ({ page }) => {
+  await clickNpc(page, 'storekeeper')
+  const vault = page.getByRole('dialog', { name: '倉庫' })
+  await expect(vault).toBeVisible()
+  await expect(vault.getByTestId('storage-weight')).toHaveText('3 / 90（3.3%）')
+
+  await vault.getByRole('button', { name: '全部存入灰燼甲殼' }).click()
+
+  await expect(vault.getByTestId('storage-weight')).toHaveText('0 / 90（0.0%）')
+  await expect(vault.getByTestId('withdraw-item')).toHaveText(/灰燼甲殼 ×3/)
+  expect((await snapshotOf(page)).storage.map(({ item, quantity }) => ({ id: item.id, quantity }))).toEqual([{ id: 'ash-shell', quantity: 3 }])
+
+  await vault.getByRole('button', { name: '取出灰燼甲殼', exact: true }).click()
+  await expect(vault.getByTestId('storage-weight')).toHaveText('1 / 90（1.1%）')
+})
+
+test('守衛：走過去出現對話框，指引往地城的方向', async ({ page }) => {
+  await clickNpc(page, 'guard')
+
+  const dialogue = page.getByRole('dialog', { name: '對話' })
+  await expect(dialogue).toBeVisible()
+  await expect(dialogue.getByTestId('dialogue-line')).toContainText('地城在城外更南邊')
+})
+
+test('走開之後商店視窗自己關閉', async ({ page }) => {
+  await clickNpc(page, 'merchant')
+  await expect(page.getByRole('dialog', { name: '商店' })).toBeVisible()
+
+  await clickTile(page, { x: 11, y: 4 })
+
+  await expect(page.getByRole('dialog', { name: '商店' })).toBeHidden()
+})
