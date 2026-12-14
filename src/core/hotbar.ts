@@ -1,0 +1,76 @@
+import { hotbarSize, type Hotbar, type HotbarEntry } from '../data/hotbar'
+import { freezeDeep } from './events'
+import { countInPack, type PackEntry } from './inventory'
+import { itemInfo, type ItemInfo, type Items } from './items'
+import { skillSnapshot, type Skills, type SkillSnapshot } from './skills'
+
+export { hotbarSize, type Hotbar, type HotbarEntry }
+
+export type HotbarRejection = 'invalid-slot' | 'empty-slot' | 'unknown-skill' | 'item-not-found' | 'not-usable'
+
+export type HotbarSlotSnapshot =
+  | { readonly kind: 'skill'; readonly skill: SkillSnapshot }
+  /** quantity 是背包裡目前的數量；用完了格子仍留著，顯示 0。 */
+  | { readonly kind: 'item'; readonly item: ItemInfo; readonly quantity: number }
+  | null
+
+export const emptyHotbar: Hotbar = Array.from({ length: hotbarSize }, () => null)
+
+/** 這一格是否存在（0 起算的整數，小於格數）。 */
+function isSlot(slot: number): boolean {
+  return Number.isInteger(slot) && slot >= 0 && slot < hotbarSize
+}
+
+/** 放得進快捷欄的條件：技能存在，或道具存在且是有效果的消耗品。 */
+function checkEntry(entry: HotbarEntry, skills: Skills, items: Items): 'unknown-skill' | 'item-not-found' | 'not-usable' | null {
+  if (entry.kind === 'skill') return skills[entry.skillId] ? null : 'unknown-skill'
+  const def = items[entry.itemId]
+  if (!def) return 'item-not-found'
+  return def.use ? null : 'not-usable'
+}
+
+export type HotbarChange = { readonly ok: true; readonly hotbar: Hotbar } | { readonly ok: false; readonly reason: HotbarRejection }
+
+/** 設定第 slot 格（0 起算）；entry 為 null 就清空。 */
+export function setHotbarSlot(hotbar: Hotbar, slot: number, entry: HotbarEntry | null, skills: Skills, items: Items): HotbarChange {
+  if (!isSlot(slot)) return { ok: false, reason: 'invalid-slot' }
+  const reason = entry && checkEntry(entry, skills, items)
+  if (reason) return { ok: false, reason }
+  return { ok: true, hotbar: hotbar.map((current, index) => (index === slot ? entry && { ...entry } : current)) }
+}
+
+/** 第 slot 格的內容：格子不存在或是空的，回傳對應的拒絕原因。 */
+export function hotbarEntryAt(hotbar: Hotbar, slot: number): { readonly ok: true; readonly entry: HotbarEntry } | { readonly ok: false; readonly reason: 'invalid-slot' | 'empty-slot' } {
+  if (!isSlot(slot)) return { ok: false, reason: 'invalid-slot' }
+  const entry = hotbar[slot]
+  return entry ? { ok: true, entry } : { ok: false, reason: 'empty-slot' }
+}
+
+/** 從存檔還原：資料表沒有的技能或道具（存檔來自別的版本）清成空格，格數補齊或截到固定大小。 */
+export function restoreHotbar(saved: Hotbar, skills: Skills, items: Items): Hotbar {
+  return emptyHotbar.map((_, index) => {
+    const entry = saved[index]
+    return entry && checkEntry(entry, skills, items) === null ? { ...entry } : null
+  })
+}
+
+/** 起始配置引用的技能與道具都要在資料表裡；不在就是資料錯誤。 */
+export function checkHotbarData(hotbar: Hotbar, skills: Skills, items: Items): void {
+  for (const entry of hotbar) {
+    if (!entry) continue
+    if (checkEntry(entry, skills, items)) throw new Error(`快捷欄引用的${entry.kind === 'skill' ? '技能' : '道具'}不存在或不能使用：${entry.kind === 'skill' ? entry.skillId : entry.itemId}`)
+  }
+}
+
+export function hotbarSnapshot(hotbar: Hotbar, skills: Skills, cooldowns: Readonly<Record<string, number>>, now: number, pack: readonly PackEntry[], items: Items): readonly HotbarSlotSnapshot[] {
+  const slots = hotbar.map((entry): HotbarSlotSnapshot => {
+    if (!entry) return null
+    if (entry.kind === 'skill') {
+      const skill = skills[entry.skillId]
+      return skill ? { kind: 'skill', skill: skillSnapshot(entry.skillId, skill, cooldowns[entry.skillId] ?? 0, now) } : null
+    }
+    const item = itemInfo(items, entry.itemId)
+    return item ? { kind: 'item', item, quantity: countInPack(pack, entry.itemId) } : null
+  })
+  return freezeDeep(slots)
+}

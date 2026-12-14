@@ -172,17 +172,20 @@ export interface InventorySnapshot {
   readonly load: LoadBand
 }
 
-function statsIfEquipped(inventory: InventoryState, items: Items, character: CharacterState | null, info: ItemInfo): DerivedStats | null {
+/** 這份背包與裝備對應的衍生數值加成（裝備之外還可能含增益）。 */
+export type BonusesFor = (inventory: InventoryState) => Partial<DerivedStats>
+
+function statsIfEquipped(inventory: InventoryState, bonusesFor: BonusesFor, character: CharacterState | null, info: ItemInfo): DerivedStats | null {
   const slot = slotOf(info.kind)
   if (!slot || !character) return null
   const swapped = { ...inventory, equipment: { ...inventory.equipment, [slot]: info.id } }
-  return Object.freeze(deriveStats(character.attributes, character.level, equipmentBonuses(swapped, items)))
+  return Object.freeze(deriveStats(character.attributes, character.level, bonusesFor(swapped)))
 }
 
-export function inventorySnapshot(inventory: InventoryState, items: Items, character: CharacterState | null): InventorySnapshot {
+export function inventorySnapshot(inventory: InventoryState, items: Items, character: CharacterState | null, bonusesFor: BonusesFor): InventorySnapshot {
   const entries = inventory.pack.flatMap(({ itemId, quantity }) => {
     const item = itemInfo(items, itemId)
-    return item ? [Object.freeze({ item: freezeDeep(item), quantity, statsIfEquipped: statsIfEquipped(inventory, items, character, item) })] : []
+    return item ? [Object.freeze({ item: freezeDeep(item), quantity, statsIfEquipped: statsIfEquipped(inventory, bonusesFor, character, item) })] : []
   })
   const worn = (slot: EquipmentSlot) => {
     const id = inventory.equipment[slot]
@@ -190,7 +193,7 @@ export function inventorySnapshot(inventory: InventoryState, items: Items, chara
     return info && freezeDeep(info)
   }
   const weight = totalWeight(inventory, items)
-  const capacity = character ? deriveStats(character.attributes, character.level, equipmentBonuses(inventory, items)).carryCapacity : 0
+  const capacity = character ? deriveStats(character.attributes, character.level, bonusesFor(inventory)).carryCapacity : 0
   return Object.freeze({
     gold: inventory.gold,
     pack: Object.freeze(entries),

@@ -1,6 +1,7 @@
 import { characterRules } from '../data/character'
 import { regenRules } from '../data/combat'
 import type { MonsterKinds } from '../data/monsters'
+import type { StarterKit } from '../data/starter-kit'
 import {
   allocatePoints,
   characterSnapshot,
@@ -16,10 +17,23 @@ import {
   type CharacterSnapshot,
   type CharacterState,
   type CreationRejection,
+  type DerivedStats,
 } from './character'
 import { rollAttack } from './combat'
+import { consumeItem, restore, type ConsumeRejection } from './consumables'
 import { canCarry, loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type Actor, type GameEvent } from './events'
+import {
+  emptyHotbar,
+  hotbarEntryAt,
+  hotbarSnapshot,
+  restoreHotbar,
+  setHotbarSlot,
+  type Hotbar,
+  type HotbarEntry,
+  type HotbarRejection,
+  type HotbarSlotSnapshot,
+} from './hotbar'
 import {
   addLoot,
   dropItem,
@@ -33,16 +47,19 @@ import {
   unequipItem,
   type InventoryRejection,
   type InventorySnapshot,
+  type InventoryState,
 } from './inventory'
 import type { EquipmentSlot, Items } from './items'
 import { checkLootTable, groundItemSnapshot, placeOnGround, rollLoot, type GroundItem, type GroundItemSnapshot } from './loot'
 import { inSafeZone, terrainAt, tileOf, walkable, type GameMap, type Point, type Tile } from './map'
 import { attacked, calm, damaged, monsterSnapshot, provoke, spawnMonsters, type MonsterSnapshot, type MonsterState } from './monsters'
-import { canStrike, chase, planRoute, walk, type Mover } from './movement'
+import { canStrike, chase, planRoute, walk, withinReach, type Mover } from './movement'
 import { checkNpcStock, npcSnapshot, type NpcSnapshot } from './npcs'
 import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
 import { saveVersion, type SaveData } from './save'
+import { buffedBonuses, buffSnapshots, checkSkillUse, skillSnapshots, type ActiveBuff, type BuffSnapshot, type SkillRejection, type Skills, type SkillSnapshot } from './skills'
+import { checkStarterKit, giveStarterKit } from './starter-kit'
 import { restoreStorage, storageSnapshot, type Storage, type StorageEntrySnapshot } from './storage'
 import { runTownCommand, type TownCommand, type TownRejection } from './town-services'
 
@@ -69,6 +86,14 @@ export type Command =
   | { readonly type: 'interact'; readonly npcId: string }
   /** 買賣與倉庫存取（quantity 預設 1）：要站在對應 NPC 旁邊。 */
   | TownCommand
+  /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
+  | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
+  /** 使用快捷欄第 slot 格的技能或消耗品。 */
+  | { readonly type: 'use-hotbar'; readonly slot: number }
+  /** 使用背包裡的一個消耗品（背包視窗的「使用」）；與快捷欄走同一套規則。 */
+  | { readonly type: 'use-item'; readonly itemId: string }
+  /** 用掉背包裡的一張回城卷軸，立刻回到城鎮。 */
+  | { readonly type: 'return-to-town' }
 
 export type RejectReason =
   | 'no-character'
@@ -77,6 +102,9 @@ export type RejectReason =
   | 'ground-item-not-found'
   | 'npc-not-found'
   | TownRejection
+  | HotbarRejection
+  | SkillRejection
+  | ConsumeRejection
   | CreationRejection
   | AllocationRejection
   | InventoryRejection
@@ -103,6 +131,12 @@ export interface Snapshot {
   readonly npcs: readonly NpcSnapshot[]
   /** 倉庫內容；不計入負重。 */
   readonly storage: readonly StorageEntrySnapshot[]
+  /** 劍士的全部主動技能與各自的冷卻。 */
+  readonly skills: readonly SkillSnapshot[]
+  /** 生效中的增益與剩餘時間。 */
+  readonly buffs: readonly BuffSnapshot[]
+  /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
+  readonly hotbar: readonly HotbarSlotSnapshot[]
 }
 
 export interface Game {
@@ -124,6 +158,10 @@ export interface GameOptions {
   readonly monsterKinds: MonsterKinds
   /** 道具資料；掉寶表與存檔引用的道具 id 都以它為準。 */
   readonly items: Items
+  /** 劍士的技能資料；快捷欄與存檔引用的技能 id 都以它為準。 */
+  readonly skills: Skills
+  /** 新角色的起始配備與快捷欄；沒給就是空手、快捷欄全空。 */
+  readonly starterKit?: StarterKit
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -134,9 +172,10 @@ function restoredPosition(map: GameMap, saved: Tile): Tile {
   return terrain && walkable[terrain] ? { x: saved.x, y: saved.y } : map.spawn
 }
 
-export function createGame({ map, random, monsterKinds, items, save }: GameOptions): Game {
+export function createGame({ map, random, monsterKinds, items, skills, starterKit, save }: GameOptions): Game {
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   checkNpcStock(map, items)
+  if (starterKit) checkStarterKit(starterKit, items, skills)
   const pathfinder = new Pathfinder(map)
   /** 怪物的路徑不穿過安全區（城鎮）。 */
   const monsterPathfinder = new Pathfinder(map, { avoidSafeZone: true })
@@ -150,6 +189,10 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
   let interactTarget: string | null = null
   let inventory = save ? restoreInventory(save.inventory, items) : emptyInventory
   let storage: Storage = save ? restoreStorage(save.storage, items) : []
+  let hotbar: Hotbar = save ? restoreHotbar(save.hotbar, skills, items) : emptyHotbar
+  /** 技能冷卻結束的模擬時間；沒有記錄就是可以用。 */
+  let cooldowns: Readonly<Record<string, number>> = {}
+  let buffs: readonly ActiveBuff[] = []
   let ground: readonly GroundItem[] = []
   let nextGroundId = 1
   let nextAttackAt = 0
@@ -172,8 +215,13 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     nextRegenAt = timeMs + regenRules.delayMs
   }
 
+  /** 裝備與生效中增益提供的衍生數值加成。 */
+  function bonusesFor(state: CharacterState, held: InventoryState): Partial<DerivedStats> {
+    return buffedBonuses(equipmentBonuses(held, items), buffs, state.attributes, state.level)
+  }
+
   function playerStats(state: CharacterState) {
-    return deriveStats(state.attributes, state.level, equipmentBonuses(inventory, items))
+    return deriveStats(state.attributes, state.level, bonusesFor(state, inventory))
   }
 
   function currentLoad(): LoadBand {
@@ -241,26 +289,86 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     return gained
   }
 
-  function playerAttack(state: CharacterState, monster: MonsterState): CharacterState {
-    nextAttackAt = timeMs + characterRules.attackIntervalMs
+  /** 玩家對怪物出一次手（普攻或技能）：算命中與傷害，傷害再乘 damageMultiplier；怪物被激怒，打倒時結算。 */
+  function hitMonster(state: CharacterState, monster: MonsterState, stats: DerivedStats, damageMultiplier = 1): CharacterState {
     enterCombat()
-    const { hit, damage } = rollAttack(random, playerStats(state), monster.kindData)
-    emit({ type: 'attack', attacker: playerActor, target: { kind: 'monster', id: monster.id }, hit, damage })
+    const roll = rollAttack(random, stats, monster.kindData)
+    const damage = Math.round(roll.damage * damageMultiplier)
+    emit({ type: 'attack', attacker: playerActor, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage })
     const hurt = damaged(provoke(monster, timeMs), damage)
     if (hurt.hp <= 0) return kill(hurt, state)
     replaceMonster(hurt)
     return state
   }
 
-  /** 暫行規則（ticket 10 才有死亡懲罰）：城鎮重生點滿血復活，怪物解除鎖定，無任何損失。 */
-  function respawn(state: CharacterState): CharacterState {
-    emit({ type: 'player-died' })
+  function playerAttack(state: CharacterState, monster: MonsterState): CharacterState {
+    nextAttackAt = timeMs + characterRules.attackIntervalMs
+    return hitMonster(state, monster, playerStats(state))
+  }
+
+  /** 把玩家放回城鎮出生點並解除所有鎖定；回城與死亡重生共用（ticket 09 有多張地圖後，在這裡切換目前地圖）。 */
+  function moveToTown() {
     player = { position: map.spawn, route: [], chaseGoal: null }
     target = null
     pickupTarget = null
     interactTarget = null
     monsters = monsters.map(calm)
+  }
+
+  /** 暫行規則（ticket 10 才有死亡懲罰）：城鎮重生點滿血復活，怪物解除鎖定，無任何損失。 */
+  function respawn(state: CharacterState): CharacterState {
+    emit({ type: 'player-died' })
+    moveToTown()
     return { ...state, hp: playerStats(state).hpMax }
+  }
+
+  function returnToTown() {
+    moveToTown()
+    emit({ type: 'returned-to-town' })
+    emit({ type: 'save-due' })
+  }
+
+  /** 用掉一個消耗品並套用效果；用藥不算戰鬥。 */
+  function useItem(state: CharacterState, itemId: string): CommandResult {
+    const used = consumeItem(inventory, items, itemId)
+    if (!used.ok) return used
+    inventory = used.inventory
+    const { item, use } = used
+    const restored = use.kind === 'restore' ? restore(state, use, playerStats(state)) : { state, hp: 0, mp: 0 }
+    character = restored.state
+    emit({ type: 'item-used', itemId, name: item.name, rarity: item.rarity, hp: restored.hp, mp: restored.mp })
+    if (use.kind === 'return-to-town') returnToTown()
+    return { ok: true }
+  }
+
+  /** 施放技能：先檢查冷卻、MP、（重擊）目標，通過才扣 MP、開始冷卻並生效。 */
+  function useSkill(state: CharacterState, skillId: string): CommandResult {
+    const skill = skills[skillId]
+    if (!skill) return { ok: false, reason: 'unknown-skill' }
+    const refused = checkSkillUse(skill, state.mp, cooldowns[skillId] ?? 0, timeMs)
+    if (refused) return { ok: false, reason: refused }
+    const { effect } = skill
+    const monster = effect.kind === 'strike' ? monsters.find(other => other.id === target) : undefined
+    if (effect.kind === 'strike' && !(monster && withinReach(map, player.position, monster.position))) return { ok: false, reason: 'no-target-in-range' }
+    const paid = { ...state, mp: state.mp - skill.mpCost }
+    cooldowns = { ...cooldowns, [skillId]: timeMs + skill.cooldownMs }
+    emit({ type: 'skill-used', skillId, name: skill.name })
+    if (effect.kind === 'strike' && monster) {
+      const stats = playerStats(paid)
+      character = hitMonster(paid, monster, { ...stats, hit: stats.hit + effect.hitBonus }, effect.damageMultiplier)
+    } else if (effect.kind === 'buff') {
+      buffs = [...buffs.filter(buff => buff.skillId !== skillId), { skillId, name: skill.name, effect, endsAt: timeMs + effect.durationMs }]
+      character = paid
+      emit({ type: 'buff-started', skillId, name: skill.name, durationMs: effect.durationMs })
+    }
+    return { ok: true }
+  }
+
+  function expireBuffs() {
+    const ended = buffs.filter(buff => timeMs >= buff.endsAt)
+    if (ended.length === 0) return
+    buffs = buffs.filter(buff => timeMs < buff.endsAt)
+    for (const { skillId, name } of ended) emit({ type: 'buff-ended', skillId, name })
   }
 
   function monsterAttack(state: CharacterState, monster: MonsterState): CharacterState {
@@ -319,6 +427,7 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
 
   function step() {
     timeMs += STEP_MS
+    expireBuffs()
     expireGround()
     if (!character) return
     let state = playerAct(character)
@@ -405,11 +514,36 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
         change.events.forEach(emit)
         return { ok: true }
       }
+      case 'set-hotbar': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        const change = setHotbarSlot(hotbar, command.slot, command.entry, skills, items)
+        if (!change.ok) return change
+        hotbar = change.hotbar
+        return { ok: true }
+      }
+      case 'use-hotbar': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        const slot = hotbarEntryAt(hotbar, command.slot)
+        if (!slot.ok) return slot
+        return slot.entry.kind === 'skill' ? useSkill(character, slot.entry.skillId) : useItem(character, slot.entry.itemId)
+      }
+      case 'use-item':
+        if (!character) return { ok: false, reason: 'no-character' }
+        return useItem(character, command.itemId)
+      case 'return-to-town': {
+        if (!character) return { ok: false, reason: 'no-character' }
+        const scroll = inventory.pack.find(({ itemId }) => items[itemId]?.use?.kind === 'return-to-town')
+        return scroll ? useItem(character, scroll.itemId) : { ok: false, reason: 'item-not-found' }
+      }
       case 'create-character': {
         if (character) return { ok: false, reason: 'character-exists' }
         const reason = checkCreation(command.name, command.points)
         if (reason) return { ok: false, reason }
         character = newCharacter(command.name, command.points)
+        if (starterKit) {
+          inventory = giveStarterKit(inventory, items, starterKit)
+          hotbar = restoreHotbar(starterKit.hotbar, skills, items)
+        }
         return { ok: true }
       }
       case 'allocate-points': {
@@ -439,13 +573,16 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     snapshot() {
       return Object.freeze({
         timeMs,
-        character: character && characterSnapshot(character, equipmentBonuses(inventory, items)),
+        character: character && characterSnapshot(character, bonusesFor(character, inventory)),
         player: Object.freeze({ x: player.position.x, y: player.position.y, destination: destination(), target, pickupTarget, interactTarget }),
         monsters: Object.freeze(monsters.map(monsterSnapshot)),
         groundItems: Object.freeze(ground.map(groundItemSnapshot)),
-        inventory: inventorySnapshot(inventory, items, character),
+        inventory: inventorySnapshot(inventory, items, character, held => (character ? bonusesFor(character, held) : equipmentBonuses(held, items))),
         npcs: Object.freeze(map.npcs.map(npc => npcSnapshot(map, items, npc, player.position))),
         storage: storageSnapshot(storage, items),
+        skills: skillSnapshots(skills, cooldowns, timeMs),
+        buffs: buffSnapshots(buffs, timeMs),
+        hotbar: hotbarSnapshot(hotbar, skills, cooldowns, timeMs, inventory.pack, items),
       })
     },
     drainEvents() {
@@ -456,7 +593,7 @@ export function createGame({ map, random, monsterKinds, items, save }: GameOptio
     save(savedAt) {
       if (!character) return null
       const { x, y } = tileOf(player.position)
-      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })) }
+      return { version: saveVersion, savedAt: savedAt.toISOString(), character: { ...character, attributes: { ...character.attributes } }, player: { x, y }, inventory: savedInventory(), storage: storage.map(({ itemId, quantity }) => ({ itemId, quantity })), hotbar: hotbar.map(entry => entry && { ...entry }) }
     },
   }
 }

@@ -4,13 +4,13 @@
 
 **Blocked by:** 05（掉寶、背包、裝備）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 核心支援設定快捷欄與使用第 N 格指令
-- [ ] 技能 MP 不足或冷卻中時拒絕；增益到時結束（Vitest）
-- [ ] 藥水使用後數量減少、HP/MP 回復且不超過上限（Vitest）
-- [ ] 回城後角色位於城鎮並發出存檔時機事件（Vitest）
-- [ ] 快捷欄顯示冷卻與數量；存檔擴充：快捷欄設定
-- [ ] Playwright：按數字鍵使用回城卷軸，角色回到城鎮
+- [x] 核心支援設定快捷欄與使用第 N 格指令
+- [x] 技能 MP 不足或冷卻中時拒絕；增益到時結束（Vitest）
+- [x] 藥水使用後數量減少、HP/MP 回復且不超過上限（Vitest）
+- [x] 回城後角色位於城鎮並發出存檔時機事件（Vitest）
+- [x] 快捷欄顯示冷卻與數量；存檔擴充：快捷欄設定
+- [x] Playwright：按數字鍵使用回城卷軸，角色回到城鎮
 
 參考：`.scratch/first-playable/spec.md`、`GLOSSARY.md`、`docs/adr/`。

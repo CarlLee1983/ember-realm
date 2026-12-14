@@ -63,9 +63,24 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'npc-interacted':
     case 'save-due':
       return null
+    case 'skill-used':
+      return plain(`你使用了${event.name}`)
+    case 'buff-started':
+      return plain(`${event.name}生效，持續 ${event.durationMs / 1000} 秒`)
+    case 'buff-ended':
+      return plain(`${event.name}的效果結束了`)
+    case 'item-used':
+      return { text: itemUsedText(event), color: rarityColors[event.rarity] }
+    case 'returned-to-town':
+      return plain('你回到了城鎮')
     case 'transaction':
       return { text: transactionText(event), color: rarityColors[event.rarity] }
   }
+}
+
+function itemUsedText({ name, hp, mp }: Extract<GameEvent, { type: 'item-used' }>): string {
+  const restored = [...(hp > 0 ? [`${hp} 點 HP`] : []), ...(mp > 0 ? [`${mp} 點 MP`] : [])]
+  return restored.length > 0 ? `你使用了${name}，回復 ${restored.join('、')}` : `你使用了${name}`
 }
 
 function transactionText({ action, name, quantity, gold }: Extract<GameEvent, { type: 'transaction' }>): string {

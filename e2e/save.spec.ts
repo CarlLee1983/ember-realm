@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createCharacter, defeatNearestMonster, enterTown, openGame, snapshotOf, walkTo } from './support'
+import { createCharacter, defeatNearestMonster, emptyHotbar, enterTown, openGame, snapshotOf, walkTo } from './support'
 
 /** 城外的怪物生成在 y ≥ 20；先走到城門外，離最近的怪還在畫面內。 */
 const outsideTown = { x: 11, y: 19 }
@@ -12,6 +12,7 @@ const importedSave = {
   player: outsideTown,
   inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
   storage: [],
+  hotbar: emptyHotbar,
 }
 
 const storedText = (page: Page) => page.evaluate(key => localStorage.getItem(key), storageKey)

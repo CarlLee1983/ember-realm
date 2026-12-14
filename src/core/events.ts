@@ -41,7 +41,15 @@ export type GameEvent =
       readonly quantity: number
       readonly gold: number
     }
-  /** 該存檔了（升級、交易；之後回城也會發）；外層收到就寫入存檔。 */
+  /** 使用了技能（扣了 MP、進入冷卻）；效果另有 attack 或 buff-started 事件。 */
+  | { readonly type: 'skill-used'; readonly skillId: string; readonly name: string }
+  | { readonly type: 'buff-started'; readonly skillId: string; readonly name: string; readonly durationMs: number }
+  | { readonly type: 'buff-ended'; readonly skillId: string; readonly name: string }
+  /** 用掉一個消耗品；hp、mp 是實際回復的量（補到上限為止），沒有回復效果的為 0。 */
+  | { readonly type: 'item-used'; readonly itemId: string; readonly name: string; readonly rarity: Rarity; readonly hp: number; readonly mp: number }
+  /** 玩家被傳回城鎮（回城卷軸）。 */
+  | { readonly type: 'returned-to-town' }
+  /** 該存檔了（升級、交易、回城）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

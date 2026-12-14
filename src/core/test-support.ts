@@ -1,5 +1,7 @@
 import type { Attributes } from './character'
 import type { Items } from '../data/items'
+import type { Skills } from '../data/skills'
+import type { StarterKit } from '../data/starter-kit'
 import type { MonsterKind, MonsterKinds } from '../data/monsters'
 import type { GameEvent } from './events'
 import { createGame, STEP_MS, type Game } from './game'
@@ -18,22 +20,37 @@ export const testItems: Items = {
   blade: { name: '長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 90, bonuses: { attack: 9, hit: 2 } },
   vest: { name: '背心', kind: 'armor', rarity: 'uncommon', weight: 5, price: 12, bonuses: { defense: 3 } },
   crown: { name: '王冠', kind: 'armor', rarity: 'epic', weight: 3, price: 400, bonuses: { defense: 10, dodge: 5 } },
+  tonic: { name: '傷藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', hp: 30 } },
+  elixir: { name: '魔藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', mp: 20 } },
+  scroll: { name: '卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 20, use: { kind: 'return-to-town' } },
+}
+
+/** 測試用的小型技能資料；劍士 1 級（力 14）攻擊 15、MP 34。 */
+export const testSkills: Skills = {
+  smash: { name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, effect: { kind: 'strike', damageMultiplier: 2, hitBonus: 20 } },
+  rally: { name: '激勵', description: '攻擊提高', mpCost: 10, cooldownMs: 8000, effect: { kind: 'buff', durationMs: 3000, attackPercent: 50 } },
+  guard: { name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, effect: { kind: 'buff', durationMs: 3000, defenseBonus: 5 } },
 }
 
 export interface TestGameOptions {
   readonly random?: Random
   readonly monsterKinds?: MonsterKinds
   readonly items?: Items
+  readonly skills?: Skills
+  /** 新角色的起始配備與快捷欄；預設沒有。 */
+  readonly starterKit?: StarterKit
   readonly points?: Attributes
   /** 覆寫存檔裡的角色欄位（createGameWithInventory 用），例如造出受傷或有未分配點數的角色。 */
   readonly character?: Partial<SaveData['character']>
   /** 倉庫裡的東西（createGameWithInventory 用）；預設是空的。 */
   readonly storage?: SaveData['storage']
+  /** 快捷欄配置（createGameWithInventory 用）；預設是全空。 */
+  readonly hotbar?: SaveData['hotbar']
 }
 
 /** 測試用的遊戲：預設固定種子、沒有怪物種類資料。 */
-export function createTestGame(map: GameMap, { random = mulberry32(1), monsterKinds = {}, items = testItems }: TestGameOptions = {}): Game {
-  return createGame({ map, random, monsterKinds, items })
+export function createTestGame(map: GameMap, { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, starterKit }: TestGameOptions = {}): Game {
+  return createGame({ map, random, monsterKinds, items, skills, starterKit })
 }
 
 /** 已建好角色的遊戲；測試移動等與建角無關的行為時使用。 */
@@ -47,8 +64,8 @@ export function createGameWithCharacter(map: GameMap, options: TestGameOptions =
 export function createGameWithInventory(map: GameMap, inventory: SaveData['inventory'], options: TestGameOptions = {}): Game {
   const save = createGameWithCharacter(map, options).save(new Date('2026-12-14T00:00:00.000Z'))
   if (!save) throw new Error('已建角的遊戲應該能存檔')
-  const { random = mulberry32(1), monsterKinds = {}, items = testItems, character, storage = [] } = options
-  return createGame({ map, random, monsterKinds, items, save: { ...save, character: { ...save.character, ...character }, inventory, storage } })
+  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, character, storage = [], hotbar = save.hotbar } = options
+  return createGame({ map, random, monsterKinds, items, skills, save: { ...save, character: { ...save.character, ...character }, inventory, storage, hotbar } })
 }
 
 /** 依序回傳給定的值並循環；用來把命中與傷害的亂數釘死（核心每次出手先取命中、再取傷害浮動）。 */

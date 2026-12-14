@@ -39,6 +39,13 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'insufficient-gold': '金幣不足',
   overweight: '負重已滿，裝不下',
   'item-equipped': '穿在身上的裝備要先卸下',
+  'invalid-slot': '沒有這個快捷欄格子',
+  'empty-slot': '這一格是空的',
+  'unknown-skill': '沒有這個技能',
+  'not-usable': '這件道具不能使用',
+  'on-cooldown': '技能冷卻中',
+  'not-enough-mp': 'MP 不足',
+  'no-target-in-range': '射程內沒有目標：先點選要攻擊的怪物並靠近它',
 }
 
 const saveRejectMessages: Readonly<Record<SaveRejection, string>> = {

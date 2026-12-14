@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 
+/** 存檔裡全空的快捷欄（8 格）。 */
+export const emptyHotbar = Array.from({ length: 8 }, () => null)
+
 export async function openGame(page: Page) {
   await page.goto('/')
   await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)

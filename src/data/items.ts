@@ -13,6 +13,9 @@ export const bonusKeys = ['attack', 'defense', 'hit', 'dodge'] as const
 export type BonusKey = (typeof bonusKeys)[number]
 export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
 
+/** 消耗品的效果：回復 HP／MP（不超過上限），或立刻傳回城鎮。 */
+export type ItemUse = { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number } | { readonly kind: 'return-to-town' }
+
 export interface ItemDef {
   readonly name: string
   readonly kind: ItemKind
@@ -21,6 +24,8 @@ export interface ItemDef {
   /** 基準價：賣給商人時依 shopRules.sellPriceRatio 折算；商人的購買價另寫在他的價目裡。 */
   readonly price: number
   readonly bonuses?: StatBonuses
+  /** 只有消耗品有；沒有效果的消耗品不能使用。 */
+  readonly use?: ItemUse
 }
 
 export type Items = Readonly<Record<string, ItemDef>>
@@ -32,7 +37,7 @@ export const items: Items = {
   'leather-vest': { name: '皮背心', kind: 'armor', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
   'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 120, bonuses: { attack: 7, hit: 3 } },
   'ember-plate': { name: '煉火板甲', kind: 'armor', rarity: 'epic', weight: 12, price: 300, bonuses: { defense: 8, dodge: 2 } },
-  'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30 },
-  'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30 },
-  'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60 },
+  'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
+  'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },
+  'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'return-to-town' } },
 }

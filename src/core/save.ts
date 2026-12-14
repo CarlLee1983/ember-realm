@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { deriveStats, expToNextLevel, isValidName, levelCap } from './character'
+import { hotbarSize } from '../data/hotbar'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒。 */
 export const saveVersion = 1
@@ -34,6 +35,12 @@ const inventorySchema = z.object({
   equipment: z.object({ weapon: z.string().nullable(), armor: z.string().nullable() }),
 })
 
+/** 快捷欄一格：只驗形狀，資料表裡沒有的技能或道具 id 載入時清成空格。 */
+const hotbarEntrySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('skill'), skillId: z.string() }),
+  z.object({ kind: z.literal('item'), itemId: z.string() }),
+])
+
 const saveSchema = z.object({
   version: z.literal(saveVersion),
   /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
@@ -45,6 +52,8 @@ const saveSchema = z.object({
   inventory: inventorySchema,
   /** 倉庫內容（不計負重）。 */
   storage: packSchema,
+  /** 快捷欄配置（固定格數，空格為 null）。冷卻與增益不存：重新載入視同結束。 */
+  hotbar: z.array(hotbarEntrySchema.nullable()).length(hotbarSize),
 })
 
 export type SaveData = z.infer<typeof saveSchema>

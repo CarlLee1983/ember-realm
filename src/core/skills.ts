@@ -1,0 +1,62 @@
+import { deriveStats, type Attributes } from './character'
+import type { BuffEffect, SkillDef, Skills } from '../data/skills'
+import type { StatBonuses } from './items'
+
+export { type BuffEffect, type SkillDef, type Skills, type StrikeEffect } from '../data/skills'
+
+/** 生效中的增益；冷卻與增益都不存檔，重新載入視同結束。 */
+export interface ActiveBuff {
+  readonly skillId: string
+  readonly name: string
+  readonly effect: BuffEffect
+  /** 結束的模擬時間（毫秒）。 */
+  readonly endsAt: number
+}
+
+export interface SkillSnapshot {
+  readonly id: string
+  readonly name: string
+  readonly description: string
+  readonly mpCost: number
+  readonly cooldownMs: number
+  readonly cooldownRemainingMs: number
+}
+
+export interface BuffSnapshot {
+  readonly skillId: string
+  readonly name: string
+  readonly remainingMs: number
+}
+
+export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | 'no-target-in-range'
+
+/** 冷卻與 MP 的檢查；目標要不要檢查看技能種類，由呼叫端處理。readyAt 是冷卻結束的模擬時間。 */
+export function checkSkillUse(skill: SkillDef, mp: number, readyAt: number, now: number): 'on-cooldown' | 'not-enough-mp' | null {
+  if (now < readyAt) return 'on-cooldown'
+  return mp < skill.mpCost ? 'not-enough-mp' : null
+}
+
+export function skillSnapshot(id: string, skill: SkillDef, readyAt: number, now: number): SkillSnapshot {
+  const { name, description, mpCost, cooldownMs } = skill
+  return Object.freeze({ id, name, description, mpCost, cooldownMs, cooldownRemainingMs: Math.max(0, readyAt - now) })
+}
+
+export function skillSnapshots(skills: Skills, cooldowns: Readonly<Record<string, number>>, now: number): readonly SkillSnapshot[] {
+  return Object.freeze(Object.entries(skills).map(([id, skill]) => skillSnapshot(id, skill, cooldowns[id] ?? 0, now)))
+}
+
+export function buffSnapshots(buffs: readonly ActiveBuff[], now: number): readonly BuffSnapshot[] {
+  return Object.freeze(buffs.map(({ skillId, name, endsAt }) => Object.freeze({ skillId, name, remainingMs: endsAt - now })))
+}
+
+/** 裝備加成再加上增益；攻擊的百分比以含裝備的攻擊計算，無條件捨去。 */
+export function buffedBonuses(equipment: StatBonuses, buffs: readonly ActiveBuff[], attributes: Attributes, level: number): StatBonuses {
+  if (buffs.length === 0) return equipment
+  const sumOf = (valueOf: (effect: BuffEffect) => number) => buffs.reduce((total, { effect }) => total + valueOf(effect), 0)
+  const base = deriveStats(attributes, level, equipment)
+  return {
+    ...equipment,
+    attack: (equipment.attack ?? 0) + Math.floor((base.attack * sumOf(effect => effect.attackPercent ?? 0)) / 100),
+    defense: (equipment.defense ?? 0) + sumOf(effect => effect.defenseBonus ?? 0),
+  }
+}

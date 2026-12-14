@@ -4,6 +4,7 @@ import type { PackEntrySnapshot } from '../../core/inventory'
 import { equipmentSlots, type EquipmentSlot, type ItemInfo } from '../../core/items'
 import { kindLabels, loadLabels, loadSummary, slotLabels } from '../item-labels'
 import { button, el } from './dom'
+import { hotbarAssign } from './hotbar-assign'
 import { itemName } from './item-parts'
 import { rejectMessages, statLabels } from './labels'
 
@@ -24,7 +25,7 @@ function comparison(character: CharacterSnapshot, after: PackEntrySnapshot['stat
     })
 }
 
-/** 背包視窗：金幣、負重、身上裝備（可卸下）與背包清單（可穿上、丟棄），穿上前顯示新舊數值比較。 */
+/** 背包視窗：金幣、負重、身上裝備（可卸下）與背包清單（可穿上、丟棄、使用消耗品、設到快捷欄），穿上前顯示新舊數值比較。 */
 export function createInventoryWindow(root: HTMLElement, game: Game): InventoryWindow {
   let panel: HTMLElement | null = null
   let shown = ''
@@ -51,6 +52,9 @@ export function createInventoryWindow(root: HTMLElement, game: Game): InventoryW
 
   function packRow(character: CharacterSnapshot, { item, quantity, statsIfEquipped }: PackEntrySnapshot): HTMLElement {
     const actions = [
+      ...(item.kind === 'consumable'
+        ? [button('使用', `使用${item.name}`, () => run({ type: 'use-item', itemId: item.id })), ...hotbarAssign(game, { kind: 'item', itemId: item.id }, item.name, text => (message = text))]
+        : []),
       ...(statsIfEquipped ? [button('穿上', `穿上${item.name}`, () => run({ type: 'equip', itemId: item.id }))] : []),
       button('丟棄', `丟棄${item.name}`, () => run({ type: 'drop', itemId: item.id })),
     ]

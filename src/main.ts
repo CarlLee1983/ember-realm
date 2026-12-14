@@ -4,6 +4,8 @@ import type { Tile } from './core/map'
 import { mulberry32 } from './core/random'
 import { items } from './data/items'
 import { monsterKinds } from './data/monsters'
+import { skills } from './data/skills'
+import { starterKit } from './data/starter-kit'
 import { recordAttackDistances } from './dev-hooks'
 import { tapEvents } from './render/event-tap'
 import { townMap } from './data/town-map'
@@ -36,6 +38,8 @@ const core = createGame({
   random: mulberry32(Date.now()),
   monsterKinds,
   items,
+  skills,
+  starterKit,
   save: stored.status === 'found' ? stored.save : undefined,
 })
 const autosave = createAutosave(core, store)

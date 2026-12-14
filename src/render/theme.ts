@@ -31,6 +31,9 @@ export const palette = {
   panelBlockBackground: 0x2a241d,
   panelBlockBorder: 0x8a7448,
   panelLabel: '#d8c79a',
+  hotbarSlot: 0x1b1713,
+  hotbarSlotBorder: 0x6d5a3a,
+  cooldownShade: 0x000000,
 } as const
 
 /** 浮動文字與頭上名稱的顏色。 */
@@ -96,6 +99,8 @@ export const hudLayout = {
   load: { x: 224, y: panelLayout.top + 70 },
   expText: { x: 224, y: panelLayout.top + 54 },
   messages: { x: 620, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 324 },
+  /** 快捷欄的格子：從 x 起往右排，每格 width × height；數字鍵標在左上、數量在右下。 */
+  hotbar: { x: 372, y: panelLayout.top + 30, slotWidth: 28, slotHeight: 48, keyFontSize: '9px', countFontSize: '10px', dimColor: '#6f6652' },
   font: { ...panelLayout.labelFont, fontSize: '11px' },
 } as const
 

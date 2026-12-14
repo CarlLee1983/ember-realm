@@ -5,11 +5,14 @@ import { terrainAt, type Point, type Tile } from '../core/map'
 import { isNotable } from '../core/items'
 import { floatText } from './floating-text'
 import { GroundItemViews } from './ground-item-views'
+import { bindHotbarKeys } from './hotbar-keys'
+import { HotbarView } from './hotbar-view'
 import { Hud } from './hud'
 import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
 import { describeEvent } from './messages'
 import { MonsterViews } from './monster-views'
 import { NpcViews } from './npc-views'
+import { rejectMessages } from './overlay/labels'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
 
 type Vec = Phaser.Math.Vector2
@@ -36,6 +39,7 @@ export class TownScene extends Phaser.Scene {
   private npcs!: NpcViews
   private groundItems!: GroundItemViews
   private hud!: Hud
+  private hotbar!: HotbarView
   private buildings: Tile[] = []
 
   constructor(private readonly sim: Game) {
@@ -51,6 +55,8 @@ export class TownScene extends Phaser.Scene {
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
     this.hud = new Hud(this)
+    this.hotbar = new HotbarView(this)
+    bindHotbarKeys(this.sim, reason => this.hud.addMessage({ text: rejectMessages[reason], color: textColors.damageTaken }))
     this.setUpCamera()
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || pointer.y >= panelLayout.top) return
@@ -81,6 +87,7 @@ export class TownScene extends Phaser.Scene {
     this.monsters.sync(snapshot.monsters, player.target)
     this.groundItems.sync(snapshot.groundItems)
     this.hud.update(snapshot.character, snapshot.inventory)
+    this.hotbar.update(snapshot.hotbar)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
   }
 

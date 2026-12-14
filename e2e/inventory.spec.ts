@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openGame, snapshotOf } from './support'
+import { emptyHotbar, openGame, snapshotOf } from './support'
 
 const storageKey = 'ember-realm:save'
 
@@ -19,6 +19,7 @@ const save = {
     equipment: { weapon: null, armor: 'leather-vest' },
   },
   storage: [],
+  hotbar: emptyHotbar,
 }
 
 test.beforeEach(async ({ page }) => {

@@ -155,10 +155,25 @@
   color: var(--ember-gold);
 }
 
-#overlay .options-window {
+#overlay .options-window,
+#overlay .skill-window {
   position: absolute;
   top: 16px;
   left: 16px;
+}
+
+#overlay .skill-window .item-name {
+  flex: none;
+  min-width: 5em;
+  white-space: nowrap;
+}
+
+#overlay select {
+  padding: 2px 4px;
+  font: inherit;
+  color: inherit;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
 }
 
 #overlay .file-field {
