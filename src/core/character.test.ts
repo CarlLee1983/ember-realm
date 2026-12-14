@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { createGame } from './game'
 import { parseMap } from './map'
-import { swordsmanPoints } from './test-support'
+import { createTestGame, swordsmanPoints } from './test-support'
 
 const map = parseMap(['.....'], { x: 0, y: 0 })
 
 describe('建角與屬性', () => {
   it('建角前沒有角色', () => {
-    expect(createGame({ map }).snapshot().character).toBeNull()
+    expect(createTestGame(map).snapshot().character).toBeNull()
   })
 
   it('建角後讀出名稱、等級、經驗、屬性、衍生數值，HP/MP 是滿的', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
 
     const result = game.dispatch({ type: 'create-character', name: '艾倫', points: swordsmanPoints })
 
@@ -33,7 +32,7 @@ describe('建角與屬性', () => {
     ['體質為奇數時防禦向下取整', { str: 4, dex: 3, con: 5, int: 0 }, { attack: 13, defense: 6, hit: 23, dodge: 11, hpMax: 115, mpMax: 34 }],
     ['偏智力', { str: 0, dex: 0, con: 2, int: 10 }, { attack: 9, defense: 5, hit: 17, dodge: 8, hpMax: 100, mpMax: 64 }],
   ])('%s：衍生數值', (_label, points, derived) => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
     game.dispatch({ type: 'create-character', name: '艾倫', points })
 
     expect(game.snapshot().character?.derived).toEqual(derived)
@@ -51,7 +50,7 @@ describe('建角與屬性', () => {
     ['只有零寬空白（格式字元）', '\u200B'],
     ['含 RTL 反轉字元（格式字元）', '\u202Eabc'],
   ])('名稱%s時拒絕建角，角色維持不存在', (_label, name) => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
 
     expect(game.dispatch({ type: 'create-character', name, points: swordsmanPoints })).toEqual({ ok: false, reason: 'invalid-name' })
     expect(game.snapshot().character).toBeNull()
@@ -64,7 +63,7 @@ describe('建角與屬性', () => {
     ['前後空白去掉後剛好 12 字', '  一二三四五六七八九十甲乙  ', '一二三四五六七八九十甲乙'],
     ['前後空白去掉', '  艾倫\t', '艾倫'],
   ])('名稱%s可建角，存下去掉前後空白的名稱', (_label, name, stored) => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
 
     expect(game.dispatch({ type: 'create-character', name, points: swordsmanPoints })).toEqual({ ok: true })
     expect(game.snapshot().character?.name).toBe(stored)
@@ -80,14 +79,14 @@ describe('建角與屬性', () => {
     ['有 NaN', { str: Number.NaN, dex: 6, con: 6, int: 0 }, 'invalid-points'],
     ['單項分配後超過 18', { str: 11, dex: 1, con: 0, int: 0 }, 'attribute-over-cap'],
   ] as const)('配點%s時拒絕建角，角色維持不存在', (_label, points, reason) => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
 
     expect(game.dispatch({ type: 'create-character', name: '艾倫', points })).toEqual({ ok: false, reason })
     expect(game.snapshot().character).toBeNull()
   })
 
   it('單項分配後剛好 18 可以建角', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
 
     expect(game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 10, dex: 2, con: 0, int: 0 } })).toEqual({ ok: true })
     expect(game.snapshot().character?.attributes).toEqual({ str: 18, dex: 10, con: 8, int: 8 })
@@ -95,7 +94,7 @@ describe('建角與屬性', () => {
 
 
   it('已建角後再建角被拒，原角色不變', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
     game.dispatch({ type: 'create-character', name: '艾倫', points: swordsmanPoints })
     const before = game.snapshot().character
 
@@ -107,7 +106,7 @@ describe('建角與屬性', () => {
 
 
   it('建角前移動被拒，位置不變', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
 
     expect(game.dispatch({ type: 'move', to: { x: 4, y: 0 } })).toEqual({ ok: false, reason: 'no-character' })
     game.advance(1000)
@@ -115,7 +114,7 @@ describe('建角與屬性', () => {
   })
 
   it('建角後移動被接受', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
     game.dispatch({ type: 'create-character', name: '艾倫', points: swordsmanPoints })
 
     expect(game.dispatch({ type: 'move', to: { x: 4, y: 0 } })).toEqual({ ok: true })
@@ -125,7 +124,7 @@ describe('建角與屬性', () => {
 
 
   it('建角前分配屬性點被拒', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
 
     expect(game.dispatch({ type: 'allocate-points', points: { str: 1 } })).toEqual({ ok: false, reason: 'no-character' })
   })
@@ -140,7 +139,7 @@ describe('建角與屬性', () => {
     ['沒有指定任何屬性', {}, 'invalid-points'],
     ['其中一項無效', { str: 1, dex: -1 }, 'invalid-points'],
   ] as const)('分配屬性點：%s時拒絕，角色不變', (_label, points, reason) => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
     game.dispatch({ type: 'create-character', name: '艾倫', points: swordsmanPoints })
     const before = game.snapshot().character
 
@@ -150,7 +149,7 @@ describe('建角與屬性', () => {
 
 
   it('角色快照每一層物件都是凍結的', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
     game.dispatch({ type: 'create-character', name: '艾倫', points: swordsmanPoints })
     game.advance(100)
 
@@ -166,7 +165,7 @@ describe('建角與屬性', () => {
   })
 
   it('改快照裡的屬性與衍生數值，不會改到核心', () => {
-    const game = createGame({ map })
+    const game = createTestGame(map)
     game.dispatch({ type: 'create-character', name: '艾倫', points: swordsmanPoints })
     const { character } = game.snapshot()
 

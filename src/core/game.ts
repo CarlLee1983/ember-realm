@@ -1,29 +1,45 @@
+import { characterRules } from '../data/character'
+import { regenRules } from '../data/combat'
+import type { MonsterKinds } from '../data/monsters'
 import {
   allocatePoints,
   characterSnapshot,
   checkAllocation,
   checkCreation,
+  deriveStats,
+  grantExperience,
+  levelCap,
   newCharacter,
+  regenerate,
   type AllocationRejection,
   type Attributes,
   type CharacterSnapshot,
   type CharacterState,
   type CreationRejection,
 } from './character'
+import { rollAttack } from './combat'
+import { freezeDeep, type Actor, type GameEvent } from './events'
 import { tileOf, type GameMap, type Point, type Tile } from './map'
+import { attacked, calm, damaged, monsterSnapshot, provoke, spawnMonsters, type MonsterSnapshot, type MonsterState } from './monsters'
+import { canStrike, chase, planRoute, walk, type Mover } from './movement'
 import { Pathfinder } from './pathfinding'
+import type { Random } from './random'
 
 /** 模擬的固定步長，外部給多少時間都切成這個大小推進。 */
 export const STEP_MS = 10
 /** 角色步行速度，單位為格／秒。 */
 export const WALK_SPEED = 5
 
+/** 一個步長內以 speed（格／秒）能走的距離。 */
+const distancePerStep = (speed: number) => (speed * STEP_MS) / 1000
+
 export type Command =
   | { readonly type: 'move'; readonly to: Tile }
+  | { readonly type: 'attack'; readonly monsterId: number }
   | { readonly type: 'create-character'; readonly name: string; readonly points: Attributes }
   | { readonly type: 'allocate-points'; readonly points: Partial<Attributes> }
 
-export type RejectReason = 'no-character' | 'character-exists' | CreationRejection | AllocationRejection
+export type RejectReason = 'no-character' | 'character-exists' | 'monster-not-found' | CreationRejection | AllocationRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 
@@ -34,7 +50,10 @@ export interface Snapshot {
   readonly player: Point & {
     /** 移動中的最終目的格；沒有在走時為 null。 */
     readonly destination: Tile | null
+    /** 正在追打的怪物 id；沒有攻擊目標時為 null。 */
+    readonly target: number | null
   }
+  readonly monsters: readonly MonsterSnapshot[]
 }
 
 export interface Game {
@@ -42,45 +61,131 @@ export interface Game {
   dispatch(command: Command): CommandResult
   advance(ms: number): void
   snapshot(): Snapshot
+  /** 取走自上次呼叫後發生的事件（凍結陣列）並清空。 */
+  drainEvents(): readonly GameEvent[]
 }
 
-export function createGame({ map }: { map: GameMap }): Game {
+export interface GameOptions {
+  readonly map: GameMap
+  /** 核心唯一的亂數來源；遊戲用時間種子，測試用固定種子。 */
+  readonly random: Random
+  /** 生成點引用的怪物種類資料。 */
+  readonly monsterKinds: MonsterKinds
+}
+
+export function createGame({ map, random, monsterKinds }: GameOptions): Game {
   const pathfinder = new Pathfinder(map)
+  const playerActor: Actor = { kind: 'player' }
   let timeMs = 0
   let pending = 0
-  let position: Point = map.spawn
-  let route: Tile[] = []
+  let player: Mover = { position: map.spawn, route: [], chaseGoal: null }
   let character: CharacterState | null = null
+  let target: number | null = null
+  let nextAttackAt = 0
+  let nextRegenAt = 0
+  let events: GameEvent[] = []
+  let monsters = spawnMonsters(map, monsterKinds)
 
-  function move(to: Tile) {
-    const from = tileOf(position)
-    // 先回到目前所在格的中心再接新路徑，避免從兩格之間直線切過建築角落。
-    const backToCenter = position.x === from.x && position.y === from.y ? [] : [from]
-    route = [...backToCenter, ...pathfinder.findNearest(from, to)]
+  function emit(event: GameEvent) {
+    events.push(freezeDeep(event))
   }
 
-  function destination(): Tile | null {
-    const last = route.at(-1)
-    return last ? Object.freeze({ x: last.x, y: last.y }) : null
+  function replaceMonster(updated: MonsterState) {
+    monsters = monsters.map(monster => (monster.id === updated.id ? updated : monster))
+  }
+
+  /** 出手（無論命中）都算戰鬥，自然回復從此刻起重新等待。 */
+  function enterCombat() {
+    nextRegenAt = timeMs + regenRules.delayMs
+  }
+
+  function playerStats(state: CharacterState) {
+    return deriveStats(state.attributes, state.level)
+  }
+
+  function gainExperience(state: CharacterState, amount: number): CharacterState {
+    const gain = grantExperience(state, amount)
+    if (gain.credited > 0) emit({ type: 'exp-gained', amount: gain.credited })
+    for (const newLevel of gain.levelsReached) emit({ type: 'level-up', newLevel })
+    if (gain.levelsReached.includes(levelCap)) emit({ type: 'level-cap-reached' })
+    return gain.state
+  }
+
+  function kill(monster: MonsterState, state: CharacterState): CharacterState {
+    monsters = monsters.filter(other => other.id !== monster.id)
+    target = null
+    emit({ type: 'killed', monsterId: monster.id })
+    return gainExperience(state, monster.kindData.exp)
+  }
+
+  function playerAttack(state: CharacterState, monster: MonsterState): CharacterState {
+    nextAttackAt = timeMs + characterRules.attackIntervalMs
+    enterCombat()
+    const { hit, damage } = rollAttack(random, playerStats(state), monster.kindData)
+    emit({ type: 'attack', attacker: playerActor, target: { kind: 'monster', id: monster.id }, hit, damage })
+    const hurt = damaged(provoke(monster, timeMs), damage)
+    if (hurt.hp <= 0) return kill(hurt, state)
+    replaceMonster(hurt)
+    return state
+  }
+
+  /** 暫行規則（ticket 10 才有死亡懲罰）：城鎮重生點滿血復活，怪物解除鎖定，無任何損失。 */
+  function respawn(state: CharacterState): CharacterState {
+    emit({ type: 'player-died' })
+    player = { position: map.spawn, route: [], chaseGoal: null }
+    target = null
+    monsters = monsters.map(calm)
+    return { ...state, hp: playerStats(state).hpMax }
+  }
+
+  function monsterAttack(state: CharacterState, monster: MonsterState): CharacterState {
+    replaceMonster(attacked(monster, timeMs))
+    enterCombat()
+    const { hit, damage } = rollAttack(random, monster.kindData, playerStats(state))
+    emit({ type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: playerActor, hit, damage })
+    const hurt = { ...state, hp: Math.max(0, state.hp - damage) }
+    return hurt.hp === 0 ? respawn(hurt) : hurt
+  }
+
+  function playerAct(state: CharacterState): CharacterState {
+    const monster = monsters.find(other => other.id === target)
+    const distance = distancePerStep(WALK_SPEED)
+    if (!monster) {
+      player = walk(player, distance)
+      return state
+    }
+    if (canStrike(map, player, monster.position)) return timeMs >= nextAttackAt ? playerAttack(state, monster) : state
+    player = chase(pathfinder, player, tileOf(monster.position), distance)
+    return state
+  }
+
+  function monsterAct(state: CharacterState, monster: MonsterState): CharacterState {
+    if (monster.mode === 'idle') return state
+    if (canStrike(map, monster, player.position)) return timeMs >= monster.nextAttackAt ? monsterAttack(state, monster) : state
+    replaceMonster({ ...monster, ...chase(pathfinder, monster, tileOf(player.position), distancePerStep(monster.kindData.moveSpeed)) })
+    return state
+  }
+
+  function regen(state: CharacterState): CharacterState {
+    if (timeMs < nextRegenAt) return state
+    nextRegenAt = timeMs + regenRules.intervalMs
+    return regenerate(state)
   }
 
   function step() {
-    let budget = (WALK_SPEED * STEP_MS) / 1000
-    while (route.length > 0 && budget > 0) {
-      const next = route[0]!
-      const dx = next.x - position.x
-      const dy = next.y - position.y
-      const distance = Math.hypot(dx, dy)
-      if (distance <= budget) {
-        position = next
-        route = route.slice(1)
-        budget -= distance
-      } else {
-        position = { x: position.x + (dx / distance) * budget, y: position.y + (dy / distance) * budget }
-        budget = 0
-      }
-    }
     timeMs += STEP_MS
+    if (!character) return
+    let state = playerAct(character)
+    for (const { id } of monsters) {
+      const monster = monsters.find(other => other.id === id)
+      if (monster) state = monsterAct(state, monster)
+    }
+    character = regen(state)
+  }
+
+  function destination(): Tile | null {
+    const last = player.route.at(-1)
+    return last ? Object.freeze({ x: last.x, y: last.y }) : null
   }
 
   return {
@@ -89,8 +194,16 @@ export function createGame({ map }: { map: GameMap }): Game {
       switch (command.type) {
         case 'move':
           if (!character) return { ok: false, reason: 'no-character' }
-          move(command.to)
+          target = null
+          player = { ...player, route: planRoute(pathfinder, player.position, command.to), chaseGoal: null }
           return { ok: true }
+        case 'attack': {
+          if (!character) return { ok: false, reason: 'no-character' }
+          if (!monsters.some(monster => monster.id === command.monsterId)) return { ok: false, reason: 'monster-not-found' }
+          target = command.monsterId
+          player = { ...player, route: [], chaseGoal: null }
+          return { ok: true }
+        }
         case 'create-character': {
           if (character) return { ok: false, reason: 'character-exists' }
           const reason = checkCreation(command.name, command.points)
@@ -118,8 +231,14 @@ export function createGame({ map }: { map: GameMap }): Game {
       return Object.freeze({
         timeMs,
         character: character && characterSnapshot(character),
-        player: Object.freeze({ x: position.x, y: position.y, destination: destination() }),
+        player: Object.freeze({ x: player.position.x, y: player.position.y, destination: destination(), target }),
+        monsters: Object.freeze(monsters.map(monsterSnapshot)),
       })
+    },
+    drainEvents() {
+      const drained = Object.freeze(events)
+      events = []
+      return drained
     },
   }
 }

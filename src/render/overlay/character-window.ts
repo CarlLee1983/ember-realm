@@ -1,4 +1,4 @@
-import type { CharacterSnapshot } from '../../core/character'
+import type { Attributes, CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
 import { createAllocator } from './allocator'
 import { button, el } from './dom'
@@ -8,25 +8,49 @@ export interface CharacterWindow {
   toggle(): void
 }
 
-/** 角色資訊視窗：每次開啟重讀核心快照；有可用點數時可預覽並確認。 */
+interface Built {
+  readonly element: HTMLElement
+  /** 視窗內容依據的等級與可用點數；變了就要重建，預覽的衍生數值才會跟著等級改。 */
+  readonly shape: string
+  /** 預覽中、尚未確認的屬性分配。 */
+  points(): Attributes
+  /** 就地更新會隨戰鬥變動的數值（經驗、HP/MP），不動到預覽中的屬性分配。 */
+  refresh(character: CharacterSnapshot): void
+}
+
+const shapeOf = ({ level, unspentPoints }: CharacterSnapshot) => `${level}:${unspentPoints}`
+
+/** 角色資訊視窗：開著時每幀跟核心快照同步；有可用點數時可預覽並確認。 */
 export function createCharacterWindow(root: HTMLElement, game: Game): CharacterWindow {
-  let panel: HTMLElement | null = null
+  let panel: Built | null = null
+  let frame = 0
 
   function close() {
-    panel?.remove()
+    cancelAnimationFrame(frame)
+    panel?.element.remove()
     panel = null
   }
 
-  function open() {
+  function sync() {
+    const { character } = game.snapshot()
+    if (!panel || !character) return
+    if (shapeOf(character) !== panel.shape) open(panel.points())
+    else panel.refresh(character)
+    frame = requestAnimationFrame(sync)
+  }
+
+  /** preview：重建時沿用的預覽配點（升級或點數變動後仍合法才會保留）。 */
+  function open(preview?: Attributes) {
     const { character } = game.snapshot()
     if (!character) return
     close()
-    panel = build(character)
-    root.append(panel)
+    panel = build(character, preview)
+    root.append(panel.element)
+    frame = requestAnimationFrame(sync)
   }
 
-  function build(character: CharacterSnapshot): HTMLElement {
-    const { name, level, exp, hp, mp, derived, attributes, unspentPoints } = character
+  function build(character: CharacterSnapshot, preview?: Attributes): Built {
+    const { level, derived, attributes, unspentPoints } = character
     const editable = unspentPoints > 0
     const message = el('p', { class: 'message', role: 'status' })
     const confirm = el('button', { type: 'button', disabled: '' }, '確認分配')
@@ -38,6 +62,7 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       maxPerAttribute: Number.POSITIVE_INFINITY,
       editable,
       remainingLabel: '可用點數',
+      initial: preview,
       onChange: () => {
         confirm.disabled = allocator.remaining() === unspentPoints
       },
@@ -53,20 +78,23 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       else message.textContent = rejectMessages[result.reason]
     })
 
-    const rows: readonly { label: string; value: string; id: string }[] = [
-      { label: '名稱', value: name, id: 'info-name' },
-      { label: '等級', value: String(level), id: 'info-level' },
-      { label: '經驗', value: String(exp), id: 'info-exp' },
-      { label: 'HP', value: `${hp} / ${derived.hpMax}`, id: 'info-hp' },
-      { label: 'MP', value: `${mp} / ${derived.mpMax}`, id: 'info-mp' },
-    ]
-    const info = el(
-      'dl',
-      { class: 'info' },
-      ...rows.flatMap(({ label, value, id }) => [el('dt', {}, label), el('dd', { 'data-testid': id }, value)]),
-    )
+    const rows = [
+      { label: '名稱', id: 'info-name', valueOf: (state: CharacterSnapshot) => state.name },
+      { label: '等級', id: 'info-level', valueOf: (state: CharacterSnapshot) => String(state.level) },
+      { label: '經驗', id: 'info-exp', valueOf: (state: CharacterSnapshot) => String(state.exp) },
+      { label: 'HP', id: 'info-hp', valueOf: (state: CharacterSnapshot) => `${state.hp} / ${state.derived.hpMax}` },
+      { label: 'MP', id: 'info-mp', valueOf: (state: CharacterSnapshot) => `${state.mp} / ${state.derived.mpMax}` },
+    ].map(row => ({ ...row, cell: el('dd', { 'data-testid': row.id }) }))
+    const refresh = (state: CharacterSnapshot) => {
+      for (const { valueOf, cell } of rows) {
+        const value = valueOf(state)
+        if (cell.textContent !== value) cell.textContent = value
+      }
+    }
+    refresh(character)
+    const info = el('dl', { class: 'info' }, ...rows.flatMap(({ label, cell }) => [el('dt', {}, label), cell]))
 
-    return el(
+    const element = el(
       'section',
       { class: 'window character-window', role: 'dialog', 'aria-label': '角色資訊' },
       el('header', {}, el('h2', {}, '角色資訊'), button('×', '關閉', close)),
@@ -74,6 +102,8 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       allocator.element,
       ...(editable ? [message, el('div', { class: 'actions' }, confirm)] : []),
     )
+    confirm.disabled = allocator.remaining() === unspentPoints
+    return { element, shape: shapeOf(character), points: allocator.points, refresh }
   }
 
   return { toggle: () => (panel ? close() : open()) }

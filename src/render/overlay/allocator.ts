@@ -21,6 +21,8 @@ export interface AllocatorOptions {
   /** false 時只顯示數值，不出現 +/− 按鈕。 */
   readonly editable: boolean
   readonly remainingLabel: string
+  /** 沿用的預覽分配；總和超過 budget 時不採用。 */
+  readonly initial?: Attributes
   readonly onChange: () => void
 }
 
@@ -33,8 +35,9 @@ export interface Allocator {
 
 /** 屬性 +/− 與衍生數值預覽；預覽用核心的 deriveStats，不在畫面重寫公式。 */
 export function createAllocator(options: AllocatorOptions): Allocator {
-  const { base, level, budget, maxPerAttribute, editable, remainingLabel, onChange } = options
-  let pending = mapAttributes(() => 0)
+  const { base, level, budget, maxPerAttribute, editable, remainingLabel, initial, onChange } = options
+  const fits = initial !== undefined && attributeKeys.reduce((sum, key) => sum + initial[key], 0) <= budget
+  let pending = initial && fits ? initial : mapAttributes(() => 0)
 
   const total = (key: AttributeKey) => base[key] + pending[key]
   const remaining = () => budget - attributeKeys.reduce((sum, key) => sum + pending[key], 0)

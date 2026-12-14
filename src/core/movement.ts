@@ -1,0 +1,79 @@
+import { terrainAt, tileOf, walkable, type GameMap, type Point, type Tile } from './map'
+import type { Pathfinder } from './pathfinding'
+
+/** 會走路的東西（玩家、怪物）共用的移動狀態。 */
+export interface Mover {
+  readonly position: Point
+  readonly route: readonly Tile[]
+  /** 追擊路徑規劃時對準的格子；目標換格才重新規劃。 */
+  readonly chaseGoal: Tile | null
+}
+
+function passable(map: GameMap, tile: Tile): boolean {
+  const terrain = terrainAt(map, tile)
+  return terrain !== undefined && walkable[terrain]
+}
+
+/** 所在格相同或相鄰；斜角相鄰時兩側的正交格都要可通行，與尋路不切角一致。 */
+function isAdjacent(map: GameMap, a: Point, b: Point): boolean {
+  const from = tileOf(a)
+  const to = tileOf(b)
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 1) return false
+  if (dx === 0 || dy === 0) return true
+  return passable(map, { x: from.x + dx, y: from.y }) && passable(map, { x: from.x, y: from.y + dy })
+}
+
+/** 站定在某格的格心上（沒有剩餘路徑）。出手要在格心上，畫面上才會貼著目標。 */
+function isSettled({ position, route }: Mover): boolean {
+  return route.length === 0 && Number.isInteger(position.x) && Number.isInteger(position.y)
+}
+
+/** 斜角相鄰兩格的格心距離；目標走到格子之間時，離得比這遠就還不能出手。 */
+const strikeRange = Math.SQRT2 + 1e-9
+
+/** 站定、與目標所在格相鄰、且實際距離在範圍內，可以出手。 */
+export function canStrike(map: GameMap, mover: Mover, target: Point): boolean {
+  const near = Math.hypot(target.x - mover.position.x, target.y - mover.position.y) <= strikeRange
+  return isSettled(mover) && near && isAdjacent(map, mover.position, target)
+}
+
+/** 從目前位置規劃到目的格的路徑；先回到所在格的中心再接新路徑，避免從兩格之間直線切過建築角落。 */
+export function planRoute(pathfinder: Pathfinder, position: Point, to: Tile): Tile[] {
+  const from = tileOf(position)
+  const backToCenter = position.x === from.x && position.y === from.y ? [] : [from]
+  return [...backToCenter, ...pathfinder.findNearest(from, to)]
+}
+
+/** 沿路徑前進 distance 格。 */
+export function walk(mover: Mover, distance: number): Mover {
+  let { position } = mover
+  let route = [...mover.route]
+  let budget = distance
+  while (budget > 0) {
+    const next = route[0]
+    if (!next) break
+    const dx = next.x - position.x
+    const dy = next.y - position.y
+    const remaining = Math.hypot(dx, dy)
+    if (remaining <= budget) {
+      position = next
+      route = route.slice(1)
+      budget -= remaining
+    } else {
+      position = { x: position.x + (dx / remaining) * budget, y: position.y + (dy / remaining) * budget }
+      budget = 0
+    }
+  }
+  return { ...mover, position, route }
+}
+
+/** 朝 goal 格上的目標前進 distance 格，走到它旁邊的格子為止（不踩上目標所在格）。 */
+export function chase(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number): Mover {
+  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance)
+  const full = planRoute(pathfinder, mover.position, goal)
+  const last = full.at(-1)
+  const route = last?.x === goal.x && last.y === goal.y ? full.slice(0, -1) : full
+  return walk({ ...mover, route, chaseGoal: goal }, distance)
+}

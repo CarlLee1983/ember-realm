@@ -1,4 +1,5 @@
-import { attributeKeys, characterRules, statCoefficients, type AttributeKey, type Attributes } from '../data/character'
+import { attributeKeys, characterRules, experienceCurve, statCoefficients, type AttributeKey, type Attributes } from '../data/character'
+import { regenRules } from '../data/combat'
 
 export { attributeKeys, characterRules, type AttributeKey, type Attributes }
 
@@ -102,6 +103,51 @@ export function allocatePoints(state: CharacterState, points: Partial<Attributes
     unspentPoints: state.unspentPoints - sumOf(Object.values(spent)),
     attributes: mapAttributes(key => state.attributes[key] + spent[key]),
   }
+}
+
+/** 等級上限；由經驗曲線的長度決定。 */
+export const levelCap = experienceCurve.length + 1
+
+/** 從該等級升到下一級所需的經驗；已在上限時為 null。畫面可用它畫經驗條。 */
+export function expToNextLevel(level: number): number | null {
+  return experienceCurve[level - 1] ?? null
+}
+
+export interface ExperienceGain {
+  readonly state: CharacterState
+  /** 這次連升到的每一級，依序排列。 */
+  readonly levelsReached: readonly number[]
+  /** 實際入帳的經驗；跨過等級上限時只算到上限為止，已在上限則為 0。 */
+  readonly credited: number
+}
+
+/** 加經驗並處理連升多級；升級時屬性點 +1、HP/MP 補滿。到達上限後經驗歸零且不再累積。 */
+export function grantExperience(state: CharacterState, amount: number): ExperienceGain {
+  let { level, exp } = state
+  const levelsReached: number[] = []
+  exp += amount
+  for (let needed = expToNextLevel(level); needed !== null && exp >= needed; needed = expToNextLevel(level)) {
+    exp -= needed
+    level += 1
+    levelsReached.push(level)
+  }
+  let credited = amount
+  if (level >= levelCap) {
+    credited -= exp
+    exp = 0
+  }
+  if (levelsReached.length === 0) return { state: { ...state, exp }, levelsReached, credited }
+  const derived = deriveStats(state.attributes, level)
+  const unspentPoints = state.unspentPoints + levelsReached.length * characterRules.pointsPerLevel
+  return { state: { ...state, level, exp, unspentPoints, hp: derived.hpMax, mp: derived.mpMax }, levelsReached, credited }
+}
+
+/** 自然回復一次：體質回 HP、智力回 MP，不超過上限。 */
+export function regenerate(state: CharacterState): CharacterState {
+  const derived = deriveStats(state.attributes, state.level)
+  const hp = Math.min(derived.hpMax, state.hp + Math.floor(state.attributes.con * regenRules.hpPerCon))
+  const mp = Math.min(derived.mpMax, state.mp + Math.floor(state.attributes.int * regenRules.mpPerInt))
+  return hp === state.hp && mp === state.mp ? state : { ...state, hp, mp }
 }
 
 export function characterSnapshot(state: CharacterState): CharacterSnapshot {

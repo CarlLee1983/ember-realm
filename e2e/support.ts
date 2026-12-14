@@ -25,6 +25,32 @@ export async function enterTown(page: Page) {
   await createCharacter(page)
 }
 
+export function snapshotOf(page: Page) {
+  return page.evaluate(() => window.__ember!.snapshot())
+}
+
+/** 點格子 tile 上的地面（或站在上面的怪物），回傳點擊的瀏覽器座標。 */
+export async function clickTile(page: Page, tile: { x: number; y: number }) {
+  const point = await page.evaluate(target => window.__ember!.clientPointOf(target), tile)
+  await page.mouse.click(point.x, point.y)
+}
+
+/** 點地面走到 tile，等角色走到停下。 */
+export async function walkTo(page: Page, tile: { x: number; y: number }) {
+  await clickTile(page, tile)
+  await expect.poll(async () => (await snapshotOf(page)).player, { timeout: 15_000 }).toMatchObject({ ...tile, destination: null })
+}
+
+/** 點離角色最近的怪，等到它被打倒（怪物清單少一隻）。 */
+export async function defeatNearestMonster(page: Page) {
+  const { player, monsters } = await snapshotOf(page)
+  const distance = (monster: { x: number; y: number }) => Math.hypot(monster.x - player.x, monster.y - player.y)
+  const nearest = [...monsters].sort((a, b) => distance(a) - distance(b))[0]
+  if (!nearest) throw new Error('場上沒有怪物可打')
+  await clickTile(page, nearest)
+  await expect.poll(async () => (await snapshotOf(page)).monsters.length, { timeout: 30_000 }).toBe(monsters.length - 1)
+}
+
 /** 做完 act 之後，等模擬時間再走 300 ms，角色的位置仍沒變，代表點擊沒有穿透成移動。 */
 export async function expectPlayerStaysStill(page: Page, act: () => Promise<void>) {
   const before = await page.evaluate(() => window.__ember!.snapshot())

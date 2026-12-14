@@ -1,13 +1,20 @@
 import Phaser from 'phaser'
-import type { Game } from '../core/game'
+import type { GameEvent } from '../core/events'
+import type { Game, Snapshot } from '../core/game'
 import { terrainAt, type Point, type Tile } from '../core/map'
-import { BUILDING_HEIGHT, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
-import { palette, panelDepth, panelLayout } from './theme'
+import { floatText } from './floating-text'
+import { Hud } from './hud'
+import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
+import { describeEvent } from './messages'
+import { MonsterViews } from './monster-views'
+import { palette, panelDepth, panelLayout, textColors } from './theme'
 
 type Vec = Phaser.Math.Vector2
 
 /** 一幀最多推進的時間，避免分頁切回來時一次跳很遠。 */
 const maxFrameMs = 100
+/** 浮動文字出現的位置離腳下的高度（像素）。 */
+const floatHeight = 18
 
 function diamond(center: Point): Vec[] {
   const halfW = TILE.width / 2
@@ -22,6 +29,9 @@ function diamond(center: Point): Vec[] {
 
 export class TownScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Graphics
+  private monsters!: MonsterViews
+  private hud!: Hud
+  private buildings: Tile[] = []
 
   constructor(private readonly sim: Game) {
     super('town')
@@ -31,21 +41,60 @@ export class TownScene extends Phaser.Scene {
     this.drawGround()
     this.drawBuildings()
     this.drawPlayer()
+    this.monsters = new MonsterViews(this)
     this.drawPanel()
+    this.hud = new Hud(this)
     this.setUpCamera()
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || pointer.y >= panelLayout.top) return
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
-      this.sim.dispatch({ type: 'move', to: unproject(world) })
+      const monsterId = this.monsters.monsterAt(world, depth => this.isBuildingInFront(world, depth))
+      this.sim.dispatch(monsterId === null ? { type: 'move', to: unproject(world) } : { type: 'attack', monsterId })
     })
   }
 
   update(_time: number, delta: number) {
     this.sim.advance(Math.min(delta, maxFrameMs))
-    const { player } = this.sim.snapshot()
+    const snapshot = this.sim.snapshot()
+    for (const event of this.sim.drainEvents()) this.show(event, snapshot)
+    const { player } = snapshot
     const at = project(player)
     this.player.setPosition(at.x, at.y).setDepth(depthOf(player))
+    this.monsters.sync(snapshot.monsters, player.target)
+    this.hud.update(snapshot.character)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
+  }
+
+  /** 訊息欄目前的訊息，給 E2E 觀察。 */
+  messages(): readonly string[] {
+    return this.hud.messages
+  }
+
+  /** 把一個核心事件變成訊息欄文字與浮動文字。 */
+  private show(event: GameEvent, snapshot: Snapshot) {
+    const message = describeEvent(event, id => this.monsters.nameOf(id))
+    if (message) this.hud.addMessage(message)
+    const depth = panelDepth - 1
+    if (event.type === 'level-up') {
+      floatText(this, this.above(snapshot.player), '升級！', textColors.levelUp, depth)
+    } else if (event.type === 'attack') {
+      const toPlayer = event.target.kind === 'player'
+      const at = toPlayer ? snapshot.player : this.monsters.positionOf(event.target.id)
+      if (!at) return
+      const text = event.hit ? String(event.damage) : '未命中'
+      const color = !event.hit ? textColors.miss : toPlayer ? textColors.damageTaken : textColors.damageDealt
+      floatText(this, this.above(at), text, color, depth)
+    }
+  }
+
+  /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */
+  private isBuildingInFront(world: Point, depth: number): boolean {
+    return this.buildings.some(building => depthOf(building) > depth && buildingCovers(building, world))
+  }
+
+  private above(tile: Point): Point {
+    const at = project(tile)
+    return { x: at.x, y: at.y - floatHeight }
   }
 
   /** 格子在瀏覽器視窗中的位置（像素），給 E2E 點擊用。 */
@@ -82,6 +131,7 @@ export class TownScene extends Phaser.Scene {
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         if (terrainAt(map, { x, y }) !== 'building') continue
+        this.buildings.push({ x, y })
         const block = this.add.graphics().setDepth(depthOf({ x, y }))
         block.fillStyle(palette.buildingLeftWall).fillPoints([left, bottom, lift(bottom), lift(left)], true)
         block.fillStyle(palette.buildingRightWall).fillPoints([bottom, right, lift(right), lift(bottom)], true)

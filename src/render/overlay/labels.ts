@@ -25,4 +25,5 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'points-sum-mismatch': `初始的 ${characterRules.initialPoints} 點要全部分配完才能確認`,
   'attribute-over-cap': `單項屬性最高 ${characterRules.attributeCap}`,
   'insufficient-points': '可用點數不足',
+  'monster-not-found': '找不到這隻怪物',
 }

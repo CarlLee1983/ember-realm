@@ -17,11 +17,28 @@ export const palette = {
   playerShadow: 0x000000,
   playerBody: 0x3a6fb5,
   playerHead: 0xe8c9a0,
+  monsterShadow: 0x000000,
+  monsterBody: 0x8a5a2a,
+  monsterEye: 0xf0e0b0,
+  hpFill: 0xb23a3a,
+  mpFill: 0x3a6fb5,
+  expFill: 0xc8a63a,
+  barBackground: 0x0b0a08,
   panelBackground: 0x1b1713,
   panelBorder: 0x6d5a3a,
   panelBlockBackground: 0x2a241d,
   panelBlockBorder: 0x8a7448,
   panelLabel: '#d8c79a',
+} as const
+
+/** 浮動文字與頭上名稱的顏色。 */
+export const textColors = {
+  damageDealt: '#ffffff',
+  damageTaken: '#ff7a6b',
+  miss: '#b8b09a',
+  levelUp: '#f5d76e',
+  body: '#e8dcc0',
+  outline: '#0b0a08',
 } as const
 
 export const panelLayout = {
@@ -35,6 +52,20 @@ export const panelLayout = {
     { label: '快捷欄', x: 364, width: 240 },
     { label: '訊息欄', x: 612, width: 340 },
   ],
+} as const
+
+const barHeight = 14
+
+/** 底部面板的動態內容（條、數字、訊息）位置；區塊外框在 panelLayout。 */
+export const hudLayout = {
+  barHeight,
+  hp: { x: 16, y: panelLayout.top + 30, width: 184 },
+  mp: { x: 16, y: panelLayout.top + 52, width: 184 },
+  exp: { x: 224, y: panelLayout.top + 34, width: 124 },
+  level: { x: 300, y: panelLayout.top + 12 },
+  expText: { x: 224, y: panelLayout.top + 54 },
+  messages: { x: 620, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 324 },
+  font: { ...panelLayout.labelFont, fontSize: '11px' },
 } as const
 
 const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`

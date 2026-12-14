@@ -24,3 +24,16 @@ export function unproject(point: Point): Tile {
 export function depthOf(tile: Point): number {
   return tile.x + tile.y
 }
+
+/**
+ * 點 world 是否落在格子 building 上建築方塊的輪廓內（地塊菱形往上拉高 BUILDING_HEIGHT 的外框）。
+ * 輪廓左右對稱：在水平偏移 dx 處，上緣是屋頂菱形的上緣、下緣是地塊菱形的下緣。
+ */
+export function buildingCovers(building: Point, world: Point): boolean {
+  const at = project(building)
+  const dx = Math.abs(world.x - at.x)
+  const dy = world.y - at.y
+  if (dx > TILE.width / 2) return false
+  const halfHeight = (TILE.height / 2) * (1 - dx / (TILE.width / 2))
+  return dy >= -halfHeight - BUILDING_HEIGHT && dy <= halfHeight
+}
