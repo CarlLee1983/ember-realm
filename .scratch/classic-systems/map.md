@@ -1,0 +1,29 @@
+# Map：天堂式制度結構（成長到同伴的七階段）
+
+Label: wayfinder:map
+
+## Destination
+
+七個階段（成長、職業、裝備、死亡、經濟、世界、同伴與增益）的設計決策都定案，每個階段都能直接交給 `/to-spec` 寫成 spec；實作不在這張地圖裡。
+
+## Notes
+
+- 每個 session 先讀 `docs/adr/0004-borrow-lineage-structures-high-rate-pacing.md`、`docs/adr/0003-no-attribute-points-for-relevelling.md`、`docs/research/lineage-classic-comparison.md`、`docs/research/lineage-class-archetypes.md`。
+- 只借天堂的制度結構；名稱、數值、職業設定、地圖、道具、美術一律原創。新用語寫進 `GLOSSARY.md`。
+- 節奏：預設經驗與金幣約 10 倍、掉寶約 3 倍、範圍 1–50；名目上限 99 級；平衡按練功區量測。
+- grilling ticket 同時呼叫 `grilling` 與 `domain-modeling`；遊戲設計題另參考專案技能 `rpg`（必要時先讀 `router`）。
+- 遊戲規則與指令見 `AGENTS.md`；分層規則見 ADR 0002。
+- 每階段做完要試玩，後段 ticket 定案時可參考前段試玩回饋。
+
+## Decisions so far
+
+## Not yet specified
+
+- 各練功區的怪物、地圖與內容規劃（隨 99 級名目上限分段補）。
+- 各階段之間的平衡回歸測試怎麼累積（balance-bot 要不要支援多職業）。
+- 新系統帶來的 UI：職業選擇、配點、強化、傳送、同伴指令等視窗的配置。
+- 倍率範圍放寬到 1–50 對畫面（`src/render/overlay/rates-field.ts`）與存檔驗證的影響。
+
+## Out of scope
+
+- PvP、交易、血盟與任何多人功能（單機，規格維持）。
