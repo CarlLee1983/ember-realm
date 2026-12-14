@@ -49,6 +49,7 @@ Label: wayfinder:map
 - [首領生成與怪物範圍攻擊](issues/29-boss-spawn-and-aoe.md)：首領是帶首領旗標的怪物種類，固定生成點、固定間隔重生、可無限重打，重生計時跨換圖保留並存檔；怪物範圍技能打玩家與同伴、不傷其他怪物，可以有前搖預警。
 - [多職業的平衡回歸測試](issues/30-multi-class-balance-regression.md)：balance-bot 一套流程加上每職業的策略資料；按「職業 × 練功區」從進場存檔起跑，每格 3 個種子放進 npm test，跑完整程與 10 個種子另開指令；全職業共用每區 1–1.5 小時的窗口。
 - [連擊近戰與領袖輔助職業](issues/26-combo-melee-and-leader-classes.md)：刃舞者疊連擊層數與烙痕再引爆，另有一階覺醒變身；執燈者靠施放當下結算的友方範圍增益與治療，加上同伴強化被動與燈靈召喚；兩職業都不新增存檔欄位。
+- [練功區地圖的產出方式](issues/33-zone-map-production.md)：地圖手寫 ASCII，不做程序生成也不用編輯器；checkWorld 加驗生成點與首領位置；美術沿用 DCSS 圖塊；分批交付：現有三區先補首領，再做 15–27 級，最後 27–50 級。
 
 ## Not yet specified
 

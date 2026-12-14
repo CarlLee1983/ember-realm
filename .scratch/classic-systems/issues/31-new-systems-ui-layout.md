@@ -1,7 +1,7 @@
 # 31: 新系統的介面配置
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 26
 
 ## Question
