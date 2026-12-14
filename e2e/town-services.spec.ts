@@ -38,7 +38,7 @@ test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包�
   await clickNpc(page, 'merchant')
   const shop = page.getByRole('dialog', { name: '商店' })
   await expect(shop).toBeVisible()
-  await expect(shop.getByTestId('stock-item')).toHaveText([/HP 藥水.*30 金幣/, /MP 藥水.*30 金幣/, /回城卷軸.*60 金幣/])
+  await expect(shop.getByTestId('stock-item')).toHaveText([/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /回城卷軸.*60 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/])
 
   await shop.getByRole('button', { name: '購買HP 藥水' }).click()
 

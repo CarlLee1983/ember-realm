@@ -19,11 +19,12 @@ export const characterRules = {
 
 /**
  * 經驗曲線：第 n 項是從 n 級升到 n + 1 級所需的經驗；長度決定等級上限（項數 + 1）。
- * 前段升得快、後段明顯變慢；實際平衡在 ticket 13 調整。
+ * 每級約為前一級的 1.4 倍：1 級到 2 級在 1 倍下約 3 分鐘，之後每級越來越久，前期快、後期明顯變慢。
+ * 數字與怪物經驗、掉寶表一起由平衡模擬（src/core/balance.test.ts）驗證。
  */
-export const experienceCurve = [20, 45, 80, 130, 200, 290, 400, 540, 720, 940, 1200, 1500, 1850, 2250] as const
+export const experienceCurve = [250, 355, 505, 715, 1015, 1445, 2050, 2910, 4135, 5870, 8335, 11835, 16805, 23860] as const
 
-/** 衍生數值公式的係數；平衡調整（ticket 13）只改這裡，公式形狀在 core。 */
+/** 衍生數值公式的係數；平衡調整只改這裡，公式形狀在 core。 */
 export const statCoefficients = {
   attackPerStr: 1,
   attackPerLevel: 1,

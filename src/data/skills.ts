@@ -25,7 +25,7 @@ export interface SkillDef {
 
 export type Skills = Readonly<Record<string, SkillDef>>
 
-/** 劍士的主動技能（一級就能用，沒有學習系統）；鍵是快捷欄與存檔引用的 id。數值平衡在 ticket 13 調整。 */
+/** 劍士的主動技能（一級就能用，沒有學習系統）；鍵是快捷欄與存檔引用的 id。 */
 export const skills: Skills = {
   'flame-strike': {
     name: '烈焰重擊',

@@ -53,7 +53,7 @@ describe('世界資料', () => {
     }
   })
 
-  it('城鎮整張都是安全區、沒有怪物；三位 NPC 各司其職，商人賣藥水與回城卷軸', () => {
+  it('城鎮整張都是安全區、沒有怪物；三位 NPC 各司其職，商人賣藥水、回城卷軸與入門裝備', () => {
     const game = newGame()
     const town = world.maps.town
 
@@ -70,8 +70,12 @@ describe('世界資料', () => {
     ])
     expect(game.snapshot().npcs[0]?.stock.map(({ item, price }) => ({ name: item.name, price }))).toEqual([
       { name: 'HP 藥水', price: 30 },
+      { name: '強效 HP 藥水', price: 90 },
       { name: 'MP 藥水', price: 30 },
       { name: '回城卷軸', price: 60 },
+      { name: '生鏽短劍', price: 45 },
+      { name: '鍛鐵長劍', price: 220 },
+      { name: '皮背心', price: 50 },
     ])
     expect(game.snapshot().npcs[2]?.line).toContain('地城')
   })
@@ -122,15 +126,19 @@ describe('世界資料', () => {
     expect(gold?.kind === 'gold' && gold.amount).toBeLessThanOrEqual(6)
   })
 
-  it('剛建角的劍士在野外打倒兩隻甲蟲就升到 2 級', () => {
+  it('剛建角的劍士在 1 倍下打倒一隻甲蟲得 6 點經驗；預設倍率（經驗 10 倍）下打倒 5 隻甲蟲就升到 2 級', () => {
     const game = newGame()
     enterField(game)
     expect(game.snapshot().monsters.slice(0, 2).map(({ kind, hp, mode }) => ({ kind, hp, mode }))).toEqual([
       { kind: 'ash-beetle', hp: 30, mode: 'idle' },
       { kind: 'ash-beetle', hp: 30, mode: 'idle' },
     ])
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
+    expect(game.snapshot().character).toMatchObject({ level: 1, exp: 6, unspentPoints: 0 })
 
-    for (const monsterId of [1, 2]) {
+    game.dispatch({ type: 'set-rates', exp: 10 })
+    for (const monsterId of [2, 3, 4, 5, 6]) {
       game.dispatch({ type: 'attack', monsterId })
       collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
     }

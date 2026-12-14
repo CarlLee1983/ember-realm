@@ -30,23 +30,36 @@ export interface ItemDef {
 
 export type Items = Readonly<Record<string, ItemDef>>
 
-/** 固定道具（無隨機詞綴）；鍵是掉寶表與存檔引用的 id。目前是佔位資料，數值平衡在 ticket 13 調整。 */
+/**
+ * 固定道具（無隨機詞綴）；鍵是掉寶表與存檔引用的 id。
+ * 裝備依來源排成一條成長線：商店賣的是中段貨，各練功區有自己獨有的裝備掉落（見 src/core/content.test.ts 的分區）。
+ */
 export const items: Items = {
+  // 雜物：只拿來賣錢，價格隨怪物深度遞增。
   'ash-shell': { name: '灰燼甲殼', kind: 'misc', rarity: 'common', weight: 1, price: 2 },
-  'rusty-sword': { name: '生鏽短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 10, bonuses: { attack: 2 } },
+  'moth-dust': { name: '飛蛾鱗粉', kind: 'misc', rarity: 'common', weight: 1, price: 4 },
+  'wolf-pelt': { name: '野狼皮', kind: 'misc', rarity: 'common', weight: 2, price: 10 },
+  'boar-tusk': { name: '野豬獠牙', kind: 'misc', rarity: 'uncommon', weight: 2, price: 22 },
+  'imp-horn': { name: '小鬼之角', kind: 'misc', rarity: 'uncommon', weight: 1, price: 50 },
+  'golem-core': { name: '熔渣核心', kind: 'misc', rarity: 'rare', weight: 3, price: 110 },
+  // 武器。
+  'rusty-sword': { name: '生鏽短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 12, bonuses: { attack: 2 } },
+  'veil-fang': { name: '蛾翼短刃', kind: 'weapon', rarity: 'uncommon', weight: 3, price: 60, bonuses: { attack: 4, hit: 4 } },
+  'iron-sword': { name: '鍛鐵長劍', kind: 'weapon', rarity: 'uncommon', weight: 5, price: 90, bonuses: { attack: 5, hit: 1 } },
+  'wolf-fang': { name: '灰狼牙刃', kind: 'weapon', rarity: 'uncommon', weight: 4, price: 110, bonuses: { attack: 6, hit: 5 } },
+  'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 220, bonuses: { attack: 7, hit: 3 } },
+  'magma-axe': { name: '熔岩戰斧', kind: 'weapon', rarity: 'rare', weight: 9, price: 420, bonuses: { attack: 12, hit: 2 } },
+  'slag-maul': { name: '熔渣巨錘', kind: 'weapon', rarity: 'epic', weight: 14, price: 900, bonuses: { attack: 17 } },
+  // 防具。
   'leather-vest': { name: '皮背心', kind: 'armor', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
-  'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 120, bonuses: { attack: 7, hit: 3 } },
-  'ember-plate': { name: '煉火板甲', kind: 'armor', rarity: 'epic', weight: 12, price: 300, bonuses: { defense: 8, dodge: 2 } },
-  'moth-dust': { name: '飛蛾鱗粉', kind: 'misc', rarity: 'common', weight: 1, price: 3 },
-  'wolf-pelt': { name: '野狼皮', kind: 'misc', rarity: 'common', weight: 2, price: 8 },
-  'boar-tusk': { name: '野豬獠牙', kind: 'misc', rarity: 'uncommon', weight: 2, price: 15 },
-  'imp-horn': { name: '小鬼之角', kind: 'misc', rarity: 'uncommon', weight: 1, price: 60 },
-  'golem-core': { name: '熔渣核心', kind: 'misc', rarity: 'rare', weight: 3, price: 120 },
-  'iron-sword': { name: '鐵劍', kind: 'weapon', rarity: 'uncommon', weight: 5, price: 45, bonuses: { attack: 4, hit: 1 } },
-  'scale-armor': { name: '鱗片護甲', kind: 'armor', rarity: 'uncommon', weight: 8, price: 70, bonuses: { defense: 5 } },
-  'magma-axe': { name: '熔岩戰斧', kind: 'weapon', rarity: 'rare', weight: 9, price: 220, bonuses: { attack: 11, hit: 2 } },
-  'slag-mail': { name: '熔渣鎖甲', kind: 'armor', rarity: 'rare', weight: 14, price: 260, bonuses: { defense: 10, dodge: 1 } },
+  'carapace-vest': { name: '甲殼護胸', kind: 'armor', rarity: 'uncommon', weight: 6, price: 60, bonuses: { defense: 4 } },
+  'scale-armor': { name: '鱗片護甲', kind: 'armor', rarity: 'uncommon', weight: 8, price: 100, bonuses: { defense: 6 } },
+  'charred-hide': { name: '焦炭獸皮甲', kind: 'armor', rarity: 'rare', weight: 9, price: 200, bonuses: { defense: 9, dodge: 1 } },
+  'slag-mail': { name: '熔渣鎖甲', kind: 'armor', rarity: 'rare', weight: 14, price: 360, bonuses: { defense: 12, dodge: 1 } },
+  'ember-plate': { name: '煉火板甲', kind: 'armor', rarity: 'epic', weight: 16, price: 700, bonuses: { defense: 16, dodge: 2 } },
+  // 消耗品。
   'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
+  'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },
   'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'return-to-town' } },
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, useBaseRates, walkThroughPortal } from './support'
+import { createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, useBaseRates, useExpRate, walkThroughPortal } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
 const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
@@ -63,18 +63,20 @@ test.describe('自動存檔與重新載入', () => {
   })
 
   test('升級時存檔：重新載入後等級、經驗、位置保留，不再出現建角畫面，最後存檔時間顯示在選項視窗', async ({ page }) => {
+    await useExpRate(page, 20)
     const fieldMonsterCount = (await snapshotOf(page)).monsters.length
     await defeatNearestMonster(page)
     await defeatNearestMonster(page)
+    await defeatNearestMonster(page)
 
-    await expect.poll(() => storedSave(page)).toMatchObject({ version: 1, character: { name: '艾倫', level: 2, highestLevel: 2, exp: 4, unspentPoints: 1 } })
+    await expect.poll(() => storedSave(page)).toMatchObject({ version: 1, character: { name: '艾倫', level: 2, highestLevel: 2, exp: 110, unspentPoints: 1 } })
     const saved = await storedSave(page)
     await page.reload()
     await openGame(page)
 
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     const after = await snapshotOf(page)
-    expect(after.character).toMatchObject({ name: '艾倫', level: 2, exp: 4, unspentPoints: 1, attributes: { str: 14, dex: 10, con: 12, int: 8 } })
+    expect(after.character).toMatchObject({ name: '艾倫', level: 2, exp: 110, unspentPoints: 1, attributes: { str: 14, dex: 10, con: 12, int: 8 } })
     expect(saved.player.mapId).toBe('field')
     expect(after.mapId).toBe('field')
     expect(after.player).toMatchObject({ x: saved.player.x, y: saved.player.y })
@@ -87,11 +89,11 @@ test.describe('自動存檔與重新載入', () => {
     test.setTimeout(120_000)
     await defeatNearestMonster(page)
 
-    await expect.poll(() => storedSave(page), { timeout: 40_000 }).toMatchObject({ character: { level: 1, exp: 12 } })
+    await expect.poll(() => storedSave(page), { timeout: 40_000 }).toMatchObject({ character: { level: 1, exp: 6 } })
     await page.reload()
     await openGame(page)
 
-    expect((await snapshotOf(page)).character).toMatchObject({ level: 1, exp: 12 })
+    expect((await snapshotOf(page)).character).toMatchObject({ level: 1, exp: 6 })
   })
 })
 

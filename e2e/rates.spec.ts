@@ -20,11 +20,11 @@ test('選項視窗列出三項倍率與休閒模式，新遊戲預設經驗 10�
   expect((await snapshotOf(page)).rates).toEqual({ exp: 10, gold: 5, drop: 3 })
 })
 
-test('調高經驗倍率後擊殺同一種怪得到更多經驗（基礎 12：1 倍得 12，5 倍得 60）', async ({ page }) => {
+test('調高經驗倍率後擊殺同一種怪得到更多經驗（基礎 6：1 倍得 6，5 倍得 30）', async ({ page }) => {
   const messages = () => page.evaluate(() => window.__ember!.messages())
   await useBaseRates(page)
   await defeatNearestMonster(page)
-  await expect.poll(messages).toContain('獲得 12 點經驗')
+  await expect.poll(messages).toContain('獲得 6 點經驗')
   const options = await openOptions(page)
 
   await options.getByLabel('經驗倍率').selectOption({ value: '5' })
@@ -32,7 +32,7 @@ test('調高經驗倍率後擊殺同一種怪得到更多經驗（基礎 12：1 
   await page.keyboard.press('KeyO')
   await defeatNearestMonster(page)
 
-  await expect.poll(messages).toContain('獲得 60 點經驗')
+  await expect.poll(messages).toContain('獲得 30 點經驗')
 })
 
 test('倍率隨存檔保存：調整後重新載入仍是調整後的值，「全部設為 1」一鍵還原', async ({ page }) => {

@@ -54,6 +54,16 @@ export async function useBaseRates(page: Page) {
   await expect(options).toBeHidden()
 }
 
+/** 把經驗倍率調到 rate（選項視窗下拉的選項之一）再關上視窗；甲蟲 1 倍只給 6 點，要升級的測試用它加速。 */
+export async function useExpRate(page: Page, rate: 20) {
+  await page.keyboard.press('KeyO')
+  const options = page.getByRole('dialog', { name: '選項' })
+  await options.getByLabel('經驗倍率').selectOption({ value: String(rate) })
+  await expect.poll(async () => (await snapshotOf(page)).rates.exp).toBe(rate)
+  await page.keyboard.press('KeyO')
+  await expect(options).toBeHidden()
+}
+
 /** 建角後從城鎮出生點走出南邊城門，進入野外。 */
 export async function enterField(page: Page) {
   await enterTown(page)

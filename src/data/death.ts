@@ -1,4 +1,4 @@
-/** 死亡懲罰的規則數值（見 GLOSSARY「死亡懲罰」）；公式形狀在 src/core/death.ts，平衡調整（ticket 13）只改這裡。 */
+/** 死亡懲罰的規則數值（見 GLOSSARY「死亡懲罰」）；公式形狀在 src/core/death.ts，平衡調整只改這裡。 */
 export const deathRules = {
   /** 扣掉「目前等級升下一級所需經驗」的這個比例。 */
   expLossFraction: 0.1,

@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest'
+import { experienceCurve } from '../data/character'
+import { items, rarities, type ItemDef } from '../data/items'
+import { monsterKinds } from '../data/monsters'
+import { skills } from '../data/skills'
+import { starterKit } from '../data/starter-kit'
+import { world } from '../data/world'
+
+/**
+ * 內容資料的一致性：直接檢查正式資料（不是測試用的小資料），平衡調整後最常出的錯是名字重複、引用不存在的道具、
+ * 新道具沒人掉。數值本身好不好玩由 balance.test.ts 的模擬負責。
+ */
+
+/** 練功區：近野外、野外深處、地城各自的怪物種類（來源是 src/data/world.ts 各張地圖的生成點）。 */
+const zones: Readonly<Record<string, readonly string[]>> = {
+  近野外: ['ash-beetle', 'ember-moth'],
+  野外深處: ['ash-wolf', 'cinder-boar'],
+  地城: ['magma-imp', 'slag-golem'],
+}
+
+const placeholderWords = /placeholder|佔位|待補|待定|TODO|TBD|XXX/i
+
+const itemIds = Object.keys(items)
+const spawnedKinds = new Set(Object.values(world.maps).flatMap(map => map.monsterSpawns.map(spawn => spawn.kind)))
+const shopEntries = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock : [])))
+const dropsOf = (kind: string) => (monsterKinds[kind]?.loot?.entries ?? []).map(entry => entry.itemId)
+const rarityRank = (item: ItemDef) => rarities.indexOf(item.rarity)
+
+describe('內容資料', () => {
+  it('沒有佔位名稱：道具、怪物、技能、NPC、地圖的名稱與說明不含佔位字樣，名稱各自不重複', () => {
+    const names = [
+      ...Object.values(items).map(item => item.name),
+      ...Object.values(monsterKinds).map(kind => kind.name),
+      ...Object.values(skills).map(skill => skill.name),
+      ...Object.values(world.maps).flatMap(map => [map.name, ...map.npcs.map(npc => npc.name)]),
+    ]
+    const texts = [...names, ...Object.values(skills).map(skill => skill.description)]
+
+    expect(texts.filter(text => placeholderWords.test(text))).toEqual([])
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([])
+    expect(names.filter(name => name.trim() === '')).toEqual([])
+  })
+
+  it('每個掉寶表條目都指向存在的道具，機率在 0 到 1 之間（不含 0）', () => {
+    for (const [kind, { loot }] of Object.entries(monsterKinds)) {
+      for (const { itemId, chance } of loot?.entries ?? []) {
+        expect(items[itemId], kind + ' 掉 ' + itemId).toBeDefined()
+        expect(chance, kind + ' 掉 ' + itemId).toBeGreaterThan(0)
+        expect(chance, kind + ' 掉 ' + itemId).toBeLessThanOrEqual(1)
+      }
+      expect(loot?.gold, kind + ' 沒有金幣掉落').toBeDefined()
+    }
+  })
+
+  it('商店賣的每樣東西都存在，購買價不低於賣出價，也不低於道具基準價', () => {
+    expect(shopEntries.length).toBeGreaterThan(0)
+    for (const { itemId, price } of shopEntries) {
+      const item = items[itemId]
+      expect(item, itemId + ' 在商店價目裡').toBeDefined()
+      expect(price, itemId).toBeGreaterThanOrEqual(item?.price ?? Number.POSITIVE_INFINITY)
+    }
+  })
+
+  it('起始配備與快捷欄引用的道具、技能都存在', () => {
+    for (const { itemId } of starterKit.items) expect(items[itemId], itemId).toBeDefined()
+    for (const slot of starterKit.hotbar) {
+      if (slot?.kind === 'item') expect(items[slot.itemId], slot.itemId).toBeDefined()
+      if (slot?.kind === 'skill') expect(skills[slot.skillId], slot.skillId).toBeDefined()
+    }
+  })
+
+  it('每張地圖生成點的怪物種類都有資料，每種怪物都被某張地圖生成，且都歸在某個練功區', () => {
+    for (const kind of spawnedKinds) expect(monsterKinds[kind], kind).toBeDefined()
+    expect([...Object.keys(monsterKinds)].filter(kind => !spawnedKinds.has(kind))).toEqual([])
+    expect(Object.values(zones).flat().sort()).toEqual([...spawnedKinds].sort())
+  })
+
+  it('沒有孤兒道具：每個道具要嘛有怪物掉、要嘛商店賣、要嘛是起始配備', () => {
+    const obtainable = new Set([
+      ...Object.keys(monsterKinds).flatMap(dropsOf),
+      ...shopEntries.map(entry => entry.itemId),
+      ...starterKit.items.map(entry => entry.itemId),
+    ])
+    expect(itemIds.filter(id => !obtainable.has(id))).toEqual([])
+  })
+
+  it('每個練功區都有至少一件該區獨有、優良（含）以上的裝備掉落', () => {
+    for (const [zone, kinds] of Object.entries(zones)) {
+      const others = Object.entries(zones).filter(([name]) => name !== zone).flatMap(([, otherKinds]) => otherKinds.flatMap(dropsOf))
+      const exclusive = kinds
+        .flatMap(dropsOf)
+        .filter(id => !others.includes(id))
+        .filter(id => {
+          const item = items[id]
+          return item !== undefined && (item.kind === 'weapon' || item.kind === 'armor') && rarityRank(item) >= rarities.indexOf('uncommon')
+        })
+      expect(exclusive.length, zone + ' 獨有的裝備掉落').toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  it('裝備隨區域成長：每往深一區，該區能掉的最強武器攻擊與最強防具防禦都更高', () => {
+    const best = (kinds: readonly string[], kind: 'weapon' | 'armor', key: 'attack' | 'defense') =>
+      Math.max(0, ...kinds.flatMap(dropsOf).flatMap(id => (items[id]?.kind === kind ? [items[id]?.bonuses?.[key] ?? 0] : [])))
+    const ladder = Object.values(zones)
+    for (const [kind, key] of [['weapon', 'attack'], ['armor', 'defense']] as const) {
+      const bests = ladder.map(kinds => best(kinds, kind, key))
+      expect(bests, kind).toEqual([...bests].sort((a, b) => a - b))
+      expect(new Set(bests).size, kind).toBe(bests.length)
+    }
+  })
+
+  it('怪物隨區域變強：往深一區，所有怪物的經驗、血量、金幣上限都高過前一區最強的那隻', () => {
+    const measures = [
+      (kind: string) => monsterKinds[kind]?.exp ?? 0,
+      (kind: string) => monsterKinds[kind]?.maxHp ?? 0,
+      (kind: string) => monsterKinds[kind]?.loot?.gold?.max ?? 0,
+    ]
+    const ladder = Object.values(zones)
+    for (const measure of measures) {
+      ladder.slice(1).forEach((kinds, index) => {
+        const previous = Math.max(...(ladder[index] ?? []).map(measure))
+        expect(Math.min(...kinds.map(measure))).toBeGreaterThan(previous)
+      })
+    }
+  })
+
+  it('商店價格合理：每件商品不貴過野外深處怪物 30 次擊殺的金幣期望，一瓶 HP 藥水不貴過近野外 10 次擊殺', () => {
+    const goldPerKill = (kinds: readonly string[]) => {
+      const drops = kinds.flatMap(kind => (monsterKinds[kind]?.loot?.gold ? [monsterKinds[kind]?.loot?.gold] : []))
+      return drops.reduce((sum, drop) => sum + (drop ? ((drop.min + drop.max) / 2) * drop.chance : 0), 0) / drops.length
+    }
+    const deep = goldPerKill(zones['野外深處'] ?? [])
+    const near = goldPerKill(zones['近野外'] ?? [])
+    for (const { itemId, price } of shopEntries) expect(price, itemId).toBeLessThanOrEqual(30 * deep)
+    expect(shopEntries.find(entry => entry.itemId === 'hp-potion')?.price).toBeLessThanOrEqual(10 * near)
+  })
+
+  it('經驗曲線嚴格遞增、每級至少是前一級的 1.2 倍；上限 15 級', () => {
+    expect(experienceCurve.length + 1).toBe(15)
+    experienceCurve.forEach((needed, index) => {
+      const previous = experienceCurve[index - 1]
+      if (previous !== undefined) expect(needed / previous, '第 ' + (index + 1) + ' 級').toBeGreaterThanOrEqual(1.2)
+    })
+  })
+})

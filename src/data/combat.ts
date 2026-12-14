@@ -1,4 +1,4 @@
-/** 命中與傷害公式的係數；公式形狀在 src/core/combat.ts，平衡調整（ticket 13）只改這裡。 */
+/** 命中與傷害公式的係數；公式形狀在 src/core/combat.ts，平衡調整只改這裡。 */
 export const combatCoefficients = {
   /** 命中率 = 基底 + (命中 − 迴避) × 每點係數，再夾在上下限之間。 */
   hitChanceBase: 0.7,

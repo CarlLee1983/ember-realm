@@ -41,8 +41,12 @@ export const townMap = parseMap(
         at: { x: 9, y: 8 },
         stock: [
           { itemId: 'hp-potion', price: 30 },
+          { itemId: 'greater-hp-potion', price: 90 },
           { itemId: 'mp-potion', price: 30 },
           { itemId: 'return-scroll', price: 60 },
+          { itemId: 'rusty-sword', price: 45 },
+          { itemId: 'iron-sword', price: 220 },
+          { itemId: 'leather-vest', price: 50 },
         ],
       },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員', at: { x: 14, y: 8 } },
