@@ -1,7 +1,7 @@
 # 14: 戰鬥共用系統
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

@@ -1,7 +1,7 @@
 # 15: 同伴實體核心
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

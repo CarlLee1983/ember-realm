@@ -1,7 +1,7 @@
 # 23: 第二城鎮、傳送與等級任務
 
 Type: grilling
-Status: open
+Status: claimed
 Blocked by: 03
 
 ## Question

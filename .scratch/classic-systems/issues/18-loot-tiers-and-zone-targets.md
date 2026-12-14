@@ -1,7 +1,7 @@
 # 18: 掉寶分層與各區目標裝備
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

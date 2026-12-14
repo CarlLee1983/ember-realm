@@ -1,7 +1,7 @@
 # 08: 職業資料結構與建角流程
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

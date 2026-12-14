@@ -23,6 +23,7 @@ Label: wayfinder:map
 - [經驗曲線與按區平衡指標](issues/03-exp-curve-and-zone-balance.md)：兩段式曲線（指數後趨平）算到 99 級，怪物經驗固定；預設倍率下每區練等與刷目標裝備各約 1–1.5 小時，由 balance-bot 按區量測。
 - [階梯式屬性獎勵的結構](issues/02-tiered-attribute-bonus.md)：門檻之上每隔幾點 +1 的斷點表取代線性公式；命中與傷害拆成近戰、遠程；HP／MP 每級成長依目前體質／精神重算，不抽亂數。
 - [屬性重置道具](issues/05-attribute-reset-item.md)：商人以金幣販售、價格隨最高等級上升，不限次數；重置後依最高等級計點，用比照建角的畫面重新分配。
+- [舊存檔處理](issues/06-legacy-save-handling.md)：不做遷移：存檔版本不符就拒絕，原文保留到 save.corrupt 後開新遊戲；成長系統這次發布只升一次版本。
 
 ## Not yet specified
 

@@ -1,7 +1,7 @@
 # 17: 裝備強化規則
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

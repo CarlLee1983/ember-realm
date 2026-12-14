@@ -1,7 +1,7 @@
 # 07: 職業原創名稱與世界觀
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

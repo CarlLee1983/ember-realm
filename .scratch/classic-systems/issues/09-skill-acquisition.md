@@ -1,7 +1,7 @@
 # 09: 技能取得方式
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 

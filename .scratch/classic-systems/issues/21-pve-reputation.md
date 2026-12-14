@@ -1,7 +1,7 @@
 # 21: PvE 聲望
 
 Type: grilling
-Status: open
+Status: claimed
 
 ## Question
 
