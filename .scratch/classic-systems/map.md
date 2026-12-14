@@ -24,6 +24,7 @@ Label: wayfinder:map
 - [階梯式屬性獎勵的結構](issues/02-tiered-attribute-bonus.md)：門檻之上每隔幾點 +1 的斷點表取代線性公式；命中與傷害拆成近戰、遠程；HP／MP 每級成長依目前體質／精神重算，不抽亂數。
 - [屬性重置道具](issues/05-attribute-reset-item.md)：商人以金幣販售、價格隨最高等級上升，不限次數；重置後依最高等級計點，用比照建角的畫面重新分配。
 - [舊存檔處理](issues/06-legacy-save-handling.md)：不做遷移：存檔版本不符就拒絕，原文保留到 save.corrupt 後開新遊戲；成長系統這次發布只升一次版本。
+- [技能取得方式](issues/09-skill-acquisition.md)：混合制：等級達標再用技能書一次學會；入門書在商店、中階書靠掉落、招牌書來自等級任務；建角送起手技能，降級不會失去技能。
 
 ## Not yet specified
 
