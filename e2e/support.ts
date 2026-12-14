@@ -28,8 +28,16 @@ export async function enterTown(page: Page) {
   await createCharacter(page)
 }
 
-export function snapshotOf(page: Page) {
-  return page.evaluate(() => window.__ember!.snapshot())
+/** 觀察入口要等美術載完、場景建好才出現，所以先等它；頁面剛好在重新載入（匯入存檔）時，執行環境被丟掉就重試。 */
+export async function snapshotOf(page: Page) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await page.waitForFunction(() => window.__ember !== undefined)
+      return await page.evaluate(() => window.__ember!.snapshot())
+    } catch (error) {
+      if (attempt >= 5 || !(error instanceof Error) || !error.message.includes('Execution context was destroyed')) throw error
+    }
+  }
 }
 
 /** 城鎮南邊城門的場景切換點（通往野外，落在野外的 (11, 1)）。 */

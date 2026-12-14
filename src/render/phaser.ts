@@ -10,8 +10,9 @@ function zoomFor(width: number, height: number): number {
   return fit >= 1 ? Math.floor(fit) : fit
 }
 
-export function launch(sim: Game): WorldScene {
-  const scene = new WorldScene(sim)
+/** onReady：美術載完、場景建好後呼叫一次。 */
+export function launch(sim: Game, onReady: () => void): WorldScene {
+  const scene = new WorldScene(sim, onReady)
   const fit = (game: Phaser.Game) => game.scale.setZoom(zoomFor(window.innerWidth, window.innerHeight))
   const game = new Phaser.Game({
     type: Phaser.CANVAS,

@@ -62,7 +62,7 @@ test.describe('地城入口', () => {
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   })
 
-  test('走進野外最南端的切換點到達地城：怪物都是主動怪，頭上有紅角的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
+  test('走進野外最南端的切換點到達地城：怪物都是主動怪，腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)

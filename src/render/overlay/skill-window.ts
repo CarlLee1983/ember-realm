@@ -2,6 +2,7 @@ import type { Game } from '../../core/game'
 import type { SkillSnapshot } from '../../core/skills'
 import { button, el } from './dom'
 import { hotbarAssign } from './hotbar-assign'
+import { skillName } from './item-parts'
 
 export interface SkillWindow {
   toggle(): void
@@ -26,7 +27,7 @@ export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
     return el(
       'li',
       { 'data-testid': 'skill-item' },
-      el('span', { class: 'item-name' }, name),
+      skillName(id, name),
       el('span', { class: 'kind' }, `MP ${mpCost}`),
       el('span', { class: 'weight' }, `冷卻 ${cooldownMs / 1000} 秒`),
       ...hotbarAssign(game, { kind: 'skill', skillId: id }, name, report),

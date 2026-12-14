@@ -2,25 +2,28 @@ import Phaser from 'phaser'
 import { isNotable } from '../core/items'
 import type { GroundItemSnapshot, Loot } from '../core/loot'
 import type { Point } from '../core/map'
+import { artSizes } from '../data/art'
+import { lootArt } from './art'
 import { depthOf, project } from './iso'
-import { colorValue, goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
+import { colorValue, panelDepth, panelLayout, rarityColors, textColors } from './theme'
 
-/** 道具色塊的點擊範圍（相對於它所在位置的像素）。 */
-const hitBox = { left: -10, top: -20, width: 20, height: 24 }
+/** 道具圖示的點擊範圍（相對於它所在位置的像素）。 */
+const hitBox = { left: -14, top: -26, width: 28, height: 30 }
 /** 同一格有多件掉落物時，彼此錯開的水平距離（像素）。 */
 const spread = 18
 const labelGap = 24
 
+/** 道具腳下依稀有度上色的圈（寬高，像素）；金幣不畫。 */
+const rarityRing = { width: 22, height: 10 }
+
 interface View {
-  readonly sprite: Phaser.GameObjects.Graphics
+  readonly sprite: Phaser.GameObjects.Container
   readonly label: Phaser.GameObjects.Text | null
   at: Point
   depth: number
 }
 
-const colorOf = (loot: Loot) => colorValue(loot.kind === 'gold' ? goldColor : rarityColors[loot.rarity])
-
-/** 地上掉落物的色塊佔位：金幣是圓、道具是菱形，顏色依稀有度；稀有以上多一個名稱標籤。 */
+/** 地上掉落物：金幣堆或道具圖示，道具腳下的圈依稀有度上色；稀有以上多一個名稱標籤。 */
 export class GroundItemViews {
   private readonly views = new Map<number, View>()
 
@@ -82,15 +85,13 @@ export class GroundItemViews {
   }
 
   private create(item: GroundItemSnapshot): View {
-    const color = colorOf(item.loot)
-    const sprite = this.scene.add.graphics()
-    sprite.fillStyle(palette.monsterShadow, 0.3).fillEllipse(0, 0, 16, 8)
-    if (item.loot.kind === 'gold') {
-      sprite.fillStyle(color).fillCircle(0, -6, 6)
-    } else {
-      sprite.fillStyle(color).fillPoints([new Phaser.Math.Vector2(0, -16), new Phaser.Math.Vector2(7, -8), new Phaser.Math.Vector2(0, 0), new Phaser.Math.Vector2(-7, -8)], true)
-      sprite.lineStyle(1, palette.buildingOutline, 0.6).strokePoints([new Phaser.Math.Vector2(0, -16), new Phaser.Math.Vector2(7, -8), new Phaser.Math.Vector2(0, 0), new Phaser.Math.Vector2(-7, -8)], true)
+    const { height, feetY } = artSizes.sprite
+    const parts: Phaser.GameObjects.GameObject[] = [this.scene.add.ellipse(0, 0, 16, 8, 0x000000, 0.35)]
+    if (item.loot.kind === 'item') {
+      parts.push(this.scene.add.ellipse(0, 0, rarityRing.width, rarityRing.height).setStrokeStyle(1, colorValue(rarityColors[item.loot.rarity])))
     }
+    parts.push(this.scene.add.image(0, 0, lootArt(item.loot)).setOrigin(0.5, feetY / height))
+    const sprite = this.scene.add.container(0, 0, parts)
     const showLabel = item.loot.kind === 'item' && isNotable(item.loot.rarity)
     const label = showLabel && item.loot.kind === 'item' ? this.createLabel(item.loot.name, rarityColors[item.loot.rarity]) : null
     const view = { sprite, label, at: project(item), depth: depthOf(item) }

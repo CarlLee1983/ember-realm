@@ -1,0 +1,78 @@
+import type { NpcRole, Terrain } from '../core/map'
+
+/**
+ * 美術檔放在 public/art/（副檔名 .png），這裡的路徑不含副檔名，同時是 Phaser 的紋理鍵。
+ * 來源與授權記錄在 docs/assets.md，檔案由 tools/build-art.py 產生。
+ */
+export const artSizes = {
+  /** 地塊的菱形，對齊 TILE（64×32）。 */
+  tile: { width: 64, height: 32 },
+  /** 建築方塊：頂面菱形加左右兩面，底面菱形的中心在 (32, 48)。 */
+  block: { width: 64, height: 64, baseCenterY: 48 },
+  /** 角色、怪物、道具與技能圖示都是 32×32，腳底大約在第 28 列。 */
+  sprite: { width: 32, height: 32, feetY: 28 },
+} as const
+
+/** 每種地形的地塊變體（依格子座標挑，避免大片重複）；建築是方塊，畫在地面之上。 */
+export const terrainArt = {
+  grass: ['terrain/grass-0', 'terrain/grass-1', 'terrain/grass-2'],
+  road: ['terrain/road-0', 'terrain/road-1', 'terrain/road-2'],
+  stone: ['terrain/stone-0', 'terrain/stone-1', 'terrain/stone-2'],
+  water: ['terrain/water-0', 'terrain/water-1'],
+  building: ['terrain/building-0', 'terrain/building-1'],
+} as const satisfies Readonly<Record<Terrain, readonly string[]>>
+
+export const playerArt = 'actors/player'
+
+export const npcArt = {
+  merchant: 'actors/merchant',
+  storekeeper: 'actors/storekeeper',
+  guard: 'actors/guard',
+} as const satisfies Readonly<Record<NpcRole, string>>
+
+/** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
+export const monsterArt: Readonly<Record<string, string>> = {
+  'ash-beetle': 'monsters/ash-beetle',
+  'ember-moth': 'monsters/ember-moth',
+  'ash-wolf': 'monsters/ash-wolf',
+  'cinder-boar': 'monsters/cinder-boar',
+  'magma-imp': 'monsters/magma-imp',
+  'slag-golem': 'monsters/slag-golem',
+}
+
+/** 道具 id（src/data/items.ts）對到的圖示：地上的掉落物、快捷欄與各視窗共用。 */
+export const itemArt: Readonly<Record<string, string>> = {
+  'ash-shell': 'items/ash-shell',
+  'moth-dust': 'items/moth-dust',
+  'wolf-pelt': 'items/wolf-pelt',
+  'boar-tusk': 'items/boar-tusk',
+  'imp-horn': 'items/imp-horn',
+  'golem-core': 'items/golem-core',
+  'rusty-sword': 'items/rusty-sword',
+  'veil-fang': 'items/veil-fang',
+  'iron-sword': 'items/iron-sword',
+  'wolf-fang': 'items/wolf-fang',
+  'cinder-blade': 'items/cinder-blade',
+  'magma-axe': 'items/magma-axe',
+  'slag-maul': 'items/slag-maul',
+  'leather-vest': 'items/leather-vest',
+  'carapace-vest': 'items/carapace-vest',
+  'scale-armor': 'items/scale-armor',
+  'charred-hide': 'items/charred-hide',
+  'slag-mail': 'items/slag-mail',
+  'ember-plate': 'items/ember-plate',
+  'hp-potion': 'items/hp-potion',
+  'greater-hp-potion': 'items/greater-hp-potion',
+  'mp-potion': 'items/mp-potion',
+  'return-scroll': 'items/return-scroll',
+}
+
+/** 金幣不是道具表裡的道具，圖另外列。 */
+export const goldArt = 'items/gold'
+
+/** 技能 id（src/data/skills.ts）對到的圖示。 */
+export const skillArt: Readonly<Record<string, string>> = {
+  'flame-strike': 'skills/flame-strike',
+  'battle-fervor': 'skills/battle-fervor',
+  'ash-ward': 'skills/ash-ward',
+}

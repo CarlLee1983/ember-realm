@@ -1,11 +1,15 @@
 import Phaser from 'phaser'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
-import { BUILDING_HEIGHT, depthOf, project, TILE } from './iso'
+import { artSizes, terrainArt } from '../data/art'
+import { variantFor } from './art'
+import { depthOf, project, TILE } from './iso'
 import { palette, panelDepth, panelLayout, textColors } from './theme'
 
 type Vec = Phaser.Math.Vector2
 
 const portalLabelGap = 34
+/** 地面畫布紋理的流水號，換地圖時各自一個鍵。 */
+let groundCounter = 0
 
 export function diamond(center: Point, scale = 1): Vec[] {
   const halfW = (TILE.width / 2) * scale
@@ -18,11 +22,12 @@ export function diamond(center: Point, scale = 1): Vec[] {
   ]
 }
 
-/** 一張地圖的靜態畫面：地面、建築方塊、場景切換點（發光的菱形，上方標著通往哪裡）。換地圖時整層丟掉重建。 */
+/** 一張地圖的靜態畫面：地面（烤成一張圖）、建築方塊、場景切換點（發光的菱形，上方標著通往哪裡）。換地圖時整層丟掉重建。 */
 export class MapLayer {
   /** 建築所在的格子，給點擊判定算遮擋。 */
   readonly buildings: Tile[] = []
   private readonly objects: Phaser.GameObjects.GameObject[] = []
+  private groundKey = ''
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -37,6 +42,7 @@ export class MapLayer {
 
   destroy() {
     for (const object of this.objects) object.destroy()
+    this.scene.textures.remove(this.groundKey)
   }
 
   private track<T extends Phaser.GameObjects.GameObject>(object: T): T {
@@ -44,36 +50,36 @@ export class MapLayer {
     return object
   }
 
+  /** 地面整張烤進一個畫布紋理，之後只畫一張圖；建築格底下也鋪草，方塊之間不會露出背景。 */
   private drawGround() {
-    const ground = this.track(this.scene.add.graphics().setDepth(-1))
-    const { map } = this
+    const { map, scene } = this
+    const key = `ground-${groundCounter++}`
+    const left = project({ x: 0, y: map.height - 1 }).x - TILE.width / 2
+    const top = project({ x: 0, y: 0 }).y - TILE.height / 2
+    const canvas = scene.textures.createCanvas(key, (map.width + map.height) * (TILE.width / 2), (map.width + map.height) * (TILE.height / 2))
+    if (!canvas) throw new Error(`地面紋理鍵重複：${key}`)
+    this.groundKey = key
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
-        const shape = diamond(project({ x, y }))
-        ground.fillStyle(palette.ground[terrainAt(map, { x, y }) ?? 'grass'])
-        ground.fillPoints(shape, true)
-        ground.lineStyle(1, palette.gridLine, 0.12)
-        ground.strokePoints(shape, true)
+        const terrain = terrainAt(map, { x, y }) ?? 'grass'
+        const path = variantFor(terrainArt[terrain === 'building' ? 'grass' : terrain], { x, y })
+        const at = project({ x, y })
+        canvas.draw(at.x - TILE.width / 2 - left, at.y - TILE.height / 2 - top, scene.textures.get(path).getSourceImage() as HTMLImageElement, false)
       }
     }
+    canvas.refresh()
+    this.track(scene.add.image(left, top, key).setOrigin(0, 0).setDepth(-1))
   }
 
   private drawBuildings() {
     const { map } = this
-    const [top, right, bottom, left] = diamond({ x: 0, y: 0 }) as [Vec, Vec, Vec, Vec]
-    const lift = (v: Vec) => new Phaser.Math.Vector2(v.x, v.y - BUILDING_HEIGHT)
-    const roof = [lift(top), lift(right), lift(bottom), lift(left)]
+    const { block } = artSizes
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         if (terrainAt(map, { x, y }) !== 'building') continue
         this.buildings.push({ x, y })
-        const block = this.track(this.scene.add.graphics().setDepth(depthOf({ x, y })))
-        block.fillStyle(palette.buildingLeftWall).fillPoints([left, bottom, lift(bottom), lift(left)], true)
-        block.fillStyle(palette.buildingRightWall).fillPoints([bottom, right, lift(right), lift(bottom)], true)
-        block.fillStyle(palette.buildingRoof).fillPoints(roof, true)
-        block.lineStyle(1, palette.buildingOutline, 0.25).strokePoints(roof, true)
         const at = project({ x, y })
-        block.setPosition(at.x, at.y)
+        this.track(this.scene.add.image(at.x, at.y, variantFor(terrainArt.building, { x, y })).setOrigin(0.5, block.baseCenterY / block.height).setDepth(depthOf({ x, y })))
       }
     }
   }

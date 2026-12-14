@@ -1,10 +1,11 @@
 import { tileOf, type Point, type Tile } from '../core/map'
+import { artSizes } from '../data/art'
 
 export const VIEW = { width: 960, height: 540 }
 export const TILE = { width: 64, height: 32 }
 export const PANEL_HEIGHT = 96
-/** 建築佔位方塊的高度（像素）。 */
-export const BUILDING_HEIGHT = 40
+/** 建築方塊側面的高度（像素）：方塊圖高度扣掉頂面菱形。 */
+export const BUILDING_HEIGHT = artSizes.block.height - artSizes.tile.height
 
 /** 格子（格心在整數座標）轉成世界像素座標。 */
 export function project(tile: Point): Point {

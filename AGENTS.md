@@ -21,7 +21,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 測試
 
-- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下打 5 隻甲蟲升 2 級）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、無孤兒道具、每個練功區有獨有裝備、裝備與怪物隨區域成長）、`src/core/balance.test.ts` 跑平衡模擬（見「平衡」）。
+- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下打 5 隻甲蟲升 2 級）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、無孤兒道具、每個練功區有獨有裝備、裝備與怪物隨區域成長）、`src/core/balance.test.ts` 跑平衡模擬（見「平衡」）、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致。
 - E2E 只測瀏覽器行為（載入、點擊、狀態改變）。開發／測試模式下 `window.__ember` 提供快照與格子座標換算，正式建置不存在。
 
 ## 存檔
@@ -70,7 +70,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 場景切換點（`Portal`，地圖資料 `parseMap` 的 layout `portals`）：玩家走上那一格就換到目標地圖的落腳點、清掉路徑與所有鎖定目標，發出 `map-changed`（帶新地圖名稱）。怪物只存在於目前的地圖，進場時依生成點重新生成（排隊中的重生作廢）；地上的道具各留在掉落的那張地圖，照自己的計時消失，快照只列目前地圖的。
 - 怪物種類（`src/data/monsters.ts`）有 `behaviour`（`passive` 被動、`aggressive` 主動）、`sightRange`（主動怪看到玩家的距離，被動怪填 0）、`leashRange`（追擊時離生成點多遠就放棄）、`respawnMs`。行為邏輯在 `src/core/monster-ai.ts`：idle 的主動怪在玩家進入視野且不在安全區時開始追；追擊中離生成點超過 `leashRange` 或玩家進了安全區就放棄（`returning`）：走回生成點、路上不理會玩家、到了補滿 HP 回到 idle。`returning` 的怪被打不會重新鎖定。
 - 重生：被擊殺的怪物排進重生佇列，`respawnMs` 後在生成點（被占住就找 `monsterRules.respawnSearchRadius` 內最近的空格）以同一個 id 回來，發出 `monster-respawned`；附近都沒有空格就下一步再試。怪物 id = 生成點序號 + 1，每張地圖各自編號，畫面換地圖時要清掉怪物精靈。
-- 畫面：`WorldScene` 偵測到快照的 `mapId` 變了就用 `MapLayer` 重畫地面、建築與切換點（發光菱形加「→ 目的地」標籤），重建 NPC、清怪物精靈、重設鏡頭範圍；怪物外觀依種類（`monsterLooks`），主動怪頭上多一對紅角、選中時名稱偏紅。
+- 畫面：`WorldScene` 偵測到快照的 `mapId` 變了就用 `MapLayer` 重畫地面、建築與切換點（發光菱形加「→ 目的地」標籤），重建 NPC、清怪物精靈、重設鏡頭範圍；怪物的圖依種類（`monsterArt`），主動怪腳下多一圈紅圈、選中時名稱偏紅。
 
 ## 畫面
 
@@ -83,9 +83,17 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 靜音是存檔層級的 `muted`（指令 `set-muted`，快照 `muted`，變更時發出 `save-due`；建角前也能下，因為建角畫面就有音樂）。選項視窗有勾選框，`M` 鍵切換；場景每幀把快照的 `muted` 套到 sound manager，靜音時音效不播、輸出歸零。
 - 瀏覽器自動播放限制：背景音樂在第一次點擊或按鍵之後才開始，環境還沒解鎖就等 Phaser 的 `unlocked` 事件。E2E 經 `window.__ember.audio()` 看各音效播過幾次與音樂是否在播，不斷言實際聲音。
 
+## 美術
+
+- 地塊、玩家、NPC、怪物、地上道具與介面圖示都是 CC0 的像素圖（Dungeon Crawl Stone Soup 圖塊），放在 `public/art/`，來源與授權在 `docs/assets.md`，由 `tools/build-art.py` 產生（指令寫在檔案開頭）。
+- 資料表在 `src/data/art.ts`（路徑即 Phaser 紋理鍵、尺寸、哪個地形／怪物／NPC／道具／技能配哪張圖）；新增怪物、道具或技能時要補圖並更新 `docs/assets.md`，`src/core/art.test.ts` 會擋漏掉的。載入在 `src/render/art.ts`，要在場景 `preload` 載完整批才進 `create`，所以 `window.__ember` 等場景建好（`launch` 的 `onReady`）才出現。
+- 地面整張烤進一個畫布紋理（`MapLayer`），建築是 64×64 的方塊（底面菱形中心在 (32, 48)，高度 `BUILDING_HEIGHT` 由資料表尺寸推出）；角色與怪物是 32×32 的圖，腳底在容器原點。
+- 角色、怪物的待機、移動、攻擊姿勢由 `src/render/actor-sprite.ts` 用位移做出來（只位移不縮放，像素才不會糊）；`window.__ember.art()` 回報美術是否都載入與各角色目前的姿勢，Playwright 的 `e2e/art.spec.ts` 逐場景截圖到 `test-results/art-*.png`。
+- 道具與技能圖示也出現在 DOM 視窗（`item-parts.ts` 的 `itemName`、`skillName`）與底部快捷欄；稀有度顏色仍只在名稱與外框。
+
 ## 文件位置
 
-- 素材清單（音訊來源與授權）：`docs/assets.md`
+- 素材清單（音訊與美術的來源、授權、產生方式）：`docs/assets.md`
 - 用語表：`GLOSSARY.md`（命名先查這裡，避開 _Avoid_ 的詞）
 - ADR：`docs/adr/`
 - Issue tracker：本地 Markdown，規則見 `docs/agents/issue-tracker.md`

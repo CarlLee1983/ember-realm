@@ -1,8 +1,11 @@
 import Phaser from 'phaser'
-import type { GameEvent } from '../core/events'
+import type { Actor, GameEvent } from '../core/events'
 import type { Game, Snapshot } from '../core/game'
 import type { GameMap, Point, Tile } from '../core/map'
 import { isNotable } from '../core/items'
+import { playerArt } from '../data/art'
+import { ActorSprite, type Pose } from './actor-sprite'
+import { artPaths, loadArt, missingArt } from './art'
 import { bindMuteKey } from './audio/mute-key'
 import { SoundPlayer, type AudioReport } from './audio/sound-player'
 import { floatText } from './floating-text'
@@ -18,13 +21,21 @@ import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
 
+/** 給 E2E 觀察：美術是否都載入，以及玩家與怪物此刻的姿勢。 */
+export interface ArtReport {
+  readonly total: number
+  readonly missing: readonly string[]
+  readonly playerPose: Pose
+  readonly monsterPoses: Readonly<Record<number, Pose>>
+}
+
 /** 一幀最多推進的時間，避免分頁切回來時一次跳很遠。 */
 const maxFrameMs = 100
 /** 浮動文字出現的位置離腳下的高度（像素）。 */
 const floatHeight = 18
 
 export class WorldScene extends Phaser.Scene {
-  private player!: Phaser.GameObjects.Graphics
+  private player!: ActorSprite
   private monsters!: MonsterViews
   private npcs!: NpcViews
   private groundItems!: GroundItemViews
@@ -34,15 +45,25 @@ export class WorldScene extends Phaser.Scene {
   /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
   private layer!: MapLayer
   private mapId = ''
+  /** 最近一幀的時間（毫秒），姿勢動畫與事件觸發的出手共用。 */
+  private now = 0
 
-  constructor(private readonly sim: Game) {
+  /** onReady 在美術載完、場景建好之後呼叫一次；E2E 的觀察入口等到那時才出現。 */
+  constructor(
+    private readonly sim: Game,
+    private readonly onReady: () => void,
+  ) {
     super('world')
+  }
+
+  preload() {
+    loadArt(this)
   }
 
   create() {
     this.audio = new SoundPlayer(this)
     bindMuteKey(this.sim)
-    this.drawPlayer()
+    this.player = new ActorSprite(this, playerArt)
     this.monsters = new MonsterViews(this)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
@@ -67,9 +88,11 @@ export class WorldScene extends Phaser.Scene {
       const groundItemId = this.groundItems.itemAt(world, covered)
       this.sim.dispatch(groundItemId === null ? { type: 'move', to: unproject(world) } : { type: 'pick-up', groundItemId })
     })
+    this.onReady()
   }
 
-  update(_time: number, delta: number) {
+  update(time: number, delta: number) {
+    this.now = time
     this.sim.advance(Math.min(delta, maxFrameMs))
     const snapshot = this.sim.snapshot()
     this.audio.setMuted(snapshot.muted)
@@ -77,8 +100,8 @@ export class WorldScene extends Phaser.Scene {
     if (snapshot.mapId !== this.mapId) this.showMap(snapshot.mapId)
     const { player } = snapshot
     const at = project(player)
-    this.player.setPosition(at.x, at.y).setDepth(depthOf(player))
-    this.monsters.sync(snapshot.monsters, player.target)
+    this.player.update(time, at, depthOf(player))
+    this.monsters.sync(snapshot.monsters, player.target, time)
     this.groundItems.sync(snapshot.groundItems)
     this.hud.update(snapshot.character, snapshot.inventory)
     this.hotbar.update(snapshot.hotbar)
@@ -100,6 +123,12 @@ export class WorldScene extends Phaser.Scene {
     return this.audio.report()
   }
 
+  /** 美術載入與姿勢狀況，給 E2E 觀察。 */
+  artReport(): ArtReport {
+    const missing = missingArt(this)
+    return { total: artPaths.length, missing, playerPose: this.player.pose(this.now), monsterPoses: this.monsters.poses(this.now) }
+  }
+
   /** 把一個核心事件變成訊息欄文字、浮動文字與音效。 */
   private show(event: GameEvent, snapshot: Snapshot) {
     this.audio.play(event)
@@ -117,10 +146,18 @@ export class WorldScene extends Phaser.Scene {
       const toPlayer = event.target.kind === 'player'
       const at = toPlayer ? snapshot.player : this.monsters.positionOf(event.target.id)
       if (!at) return
+      this.swing(event.attacker, at)
       const text = event.hit ? String(event.damage) : '未命中'
       const color = !event.hit ? textColors.miss : toPlayer ? textColors.damageTaken : textColors.damageDealt
       floatText(this, this.above(at), text, color, depth)
     }
+  }
+
+  /** 出手的一方朝被打的格子 target 做攻擊姿勢。 */
+  private swing(attacker: Actor, target: Point) {
+    const toward = project(target)
+    if (attacker.kind === 'player') this.player.attackToward(this.now, toward)
+    else this.monsters.attackToward(attacker.id, toward, this.now)
   }
 
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */
@@ -152,13 +189,6 @@ export class WorldScene extends Phaser.Scene {
       x: rect.left + (world.x - camera.scrollX) * scale,
       y: rect.top + (world.y - camera.scrollY) * scale,
     }
-  }
-
-  private drawPlayer() {
-    this.player = this.add.graphics()
-    this.player.fillStyle(palette.playerShadow, 0.3).fillEllipse(0, 0, 20, 10)
-    this.player.fillStyle(palette.playerBody).fillRect(-5, -22, 10, 18)
-    this.player.fillStyle(palette.playerHead).fillRect(-4, -30, 8, 8)
   }
 
   private drawPanel() {

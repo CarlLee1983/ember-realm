@@ -14,6 +14,7 @@ import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
 import { createSaveStore } from './persistence/save-store'
 import { mountOverlay } from './render/overlay/overlay'
 import { launch } from './render/phaser'
+import type { ArtReport } from './render/scene'
 
 declare global {
   interface Window {
@@ -31,6 +32,8 @@ declare global {
       attackDistances(): readonly number[]
       /** 各音效實際播過幾次（靜音時不算）與背景音樂是否正在播。 */
       audio(): AudioReport
+      /** 美術有沒有都載入，以及玩家與怪物此刻的姿勢。 */
+      art(): ArtReport
     }
   }
 }
@@ -52,9 +55,9 @@ setInterval(autosave.persist, autosaveIntervalMs)
 const attackDistances: number[] = []
 const game = import.meta.env.DEV ? recordAttackDistances(autosave.game, attackDistances) : autosave.game
 const overlay = mountOverlay(game, store, stored.status === 'rejected' ? stored : undefined)
-const scene = launch(tapEvents(game, overlay.onEvent))
-
-if (import.meta.env.DEV) {
+/** 觀察入口等美術載完、場景建好才出現，E2E 開場等它就不會碰到還沒建好的畫面。 */
+const scene = launch(tapEvents(game, overlay.onEvent), () => {
+  if (!import.meta.env.DEV) return
   window.__ember = {
     snapshot: () => game.snapshot(),
     clientPointOf: tile => scene.clientPointOf(tile),
@@ -63,5 +66,6 @@ if (import.meta.env.DEV) {
     messages: () => scene.messages(),
     attackDistances: () => attackDistances,
     audio: () => scene.audioReport(),
+    art: () => scene.artReport(),
   }
-}
+})

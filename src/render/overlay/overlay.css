@@ -245,6 +245,9 @@
 
 #overlay .items .item-name {
   flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 11em;
 }
 
 #overlay .compare-lines {
@@ -277,4 +280,13 @@
 
 #overlay .rarity-epic {
   color: var(--ember-rarity-epic);
+}
+
+#overlay .icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-right: 6px;
+  vertical-align: middle;
+  image-rendering: pixelated;
 }
