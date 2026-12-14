@@ -83,7 +83,6 @@ export const monsterKinds: MonsterKinds = {
       gold: { min: 3, max: 7, chance: 0.9 },
     },
   },
-  // 野外深處：主動怪。
   'ash-wolf': {
     name: '灰燼野狼',
     behaviour: 'aggressive',
