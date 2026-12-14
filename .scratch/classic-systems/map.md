@@ -26,6 +26,7 @@ Label: wayfinder:map
 - [舊存檔處理](issues/06-legacy-save-handling.md)：不做遷移：存檔版本不符就拒絕，原文保留到 save.corrupt 後開新遊戲；成長系統這次發布只升一次版本。
 - [技能取得方式](issues/09-skill-acquisition.md)：混合制：等級達標再用技能書一次學會；入門書在商店、中階書靠掉落、招牌書來自等級任務；建角送起手技能，降級不會失去技能。
 - [職業原創名稱與世界觀](issues/07-class-names-and-lore.md)：承接灰燼主題的六個原創職業：守爐衛（原劍士）、獵燼者、焰語者、煙行者、刃舞者、執燈者；名稱只放在資料表，邏輯以英文 id 為鍵。
+- [職業資料結構與建角流程](issues/08-class-data-model-and-creation.md)：職業資料表 src/data/classes.ts 決定基礎屬性、建角點數與上限、HP／MP 成長、可用武器、技能清單、起始配備；建角分名稱、職業、配點三步，建角後不能換職業。
 
 ## Not yet specified
 
