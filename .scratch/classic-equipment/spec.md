@@ -1,6 +1,6 @@
 # 裝備系統：道具實例與強化、掉寶分層、目標裝備與首領
 
-Status: ready-for-agent
+Status: done
 
 來源：wayfinder 地圖 `.scratch/classic-systems/map.md` 的裝備階段（ticket 17、18，銜接 19，並讀 05、20、22、29、31 的相關部分），ADR 0002、0003、0004；建立在成長階段 spec `.scratch/classic-growth/spec.md`（存檔版本 2）與職業階段 spec `.scratch/classic-classes/spec.md`（存檔版本 3：十格裝備欄位、武器類型、防具材質、彈藥欄）之上。
 
