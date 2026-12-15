@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { deathRules } from '../data/death'
 import { rateRules } from '../data/rates'
+import { reputationRules } from '../data/reputation'
 import { trainingZones } from '../data/zones'
 import { runBalanceBot, type BotRun } from './balance-bot'
+import { expToNextLevel } from './experience'
+import { recoveryPrice } from './recovery'
 
 const HOUR = 60 * 60_000
 
@@ -29,6 +33,24 @@ const meanOf = (zone: string, key: 'level' | 'gear') => runs().reduce((sum, run)
  * 在預設倍率下量每個練功區（src/data/zones.ts）的兩項時間：練過等級段、湊齊目標裝備（必要欄位都穿上該區目標裝備，前進下一區的條件）。
  * 改怪物數值、掉寶表、經驗曲線後，這裡會告訴你哪一區的哪一項跑掉了。首領史詩的指標二在 balance-boss.test.ts（兩個檔案平行跑）。
  */
+/** 復原價格的窗口：一次一般損失的價格約等於該區 5 到 15 分鐘的金幣收入（規格 133）。 */
+const recoveryWindowMinutes = { min: 5, max: 15 }
+
+describe('平衡模擬：死亡的復原價格', () => {
+  for (const zone of trainingZones) {
+    // 前兩個練功區的低段在豁免等級以內，不會有損失；取豁免之上與區間中段的較大者。
+    const level = Math.max(Math.round((zone.levels.from + zone.levels.to) / 2), deathRules.exemptLevel + 1)
+    it(zone.name + '：' + level + ' 級時一次一般損失的復原價格約等於 5 到 15 分鐘的金幣收入', () => {
+      const incomes = runs().map(run => run.zoneIncome[zone.id] ?? { gold: 0, ms: 1 })
+      const goldPerMinute = incomes.reduce((sum, income) => sum + income.gold, 0) / (incomes.reduce((sum, income) => sum + income.ms, 0) / 60_000)
+      const expLost = Math.floor((expToNextLevel(level) ?? 0) * deathRules.expLossFraction * deathRules.grades.normal.expLoss)
+      const minutes = recoveryPrice(deathRules.recovery, level, expLost) / goldPerMinute
+      expect(minutes).toBeGreaterThan(recoveryWindowMinutes.min)
+      expect(minutes).toBeLessThan(recoveryWindowMinutes.max)
+    })
+  }
+}, 600_000)
+
 describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
   it('預設倍率就是資料裡的預設（經驗 10、金幣 10、掉寶 3）', () => {
     expect(rateRules.defaults).toEqual({ exp: 10, gold: 10, drop: 3 })
@@ -53,10 +75,26 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
     }
   })
 
+  it('典型玩家在主流程沒死過；真死了的話，祭司復原的次數不會比死亡多', () => {
+    for (const run of runs()) {
+      expect(Object.values(run.deathsByZone).reduce((sum, count) => sum + count, 0)).toBe(run.deaths)
+      expect(run.restoredCount).toBeLessThanOrEqual(run.deaths)
+    }
+  })
+
   it('機器人用商店卷軸強化過身上的裝備，只在安全線以內、沒有毀損', () => {
     for (const run of runs()) {
       expect(run.enhanced).toBeGreaterThan(0)
       expect(run.destroyed).toBe(0)
+    }
+  })
+
+  it('典型玩家沒打過溫馴生物，練到 10 級就是受敬重，之後聲望只增不減', () => {
+    for (const run of runs()) {
+      expect(run.reputationAtLevel[10] ?? 0).toBeGreaterThan(reputationRules.respectedAbove)
+      run.reputationAtLevel.forEach((value, level) => {
+        if (level >= 2) expect(value, '等級 ' + level).toBeGreaterThanOrEqual(run.reputationAtLevel[level - 1] ?? 0)
+      })
     }
   })
 

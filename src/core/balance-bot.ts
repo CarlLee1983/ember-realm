@@ -68,6 +68,15 @@ export interface BotRun {
   readonly kills: number
   /** 主流程（量兩項時間）裡的死亡次數；首領挑戰裡的死亡在 bosses。 */
   readonly deaths: number
+  /** 主流程各練功區裡的死亡次數（區 id 為鍵）。 */
+  readonly deathsByZone: Readonly<Record<string, number>>
+  /** 回祭司復原經驗的次數與花掉的金幣。 */
+  readonly restoredCount: number
+  readonly recoverySpent: number
+  /** 各練功區在區內打怪賺到的金幣（撿金幣加賣東西）與待在這一區的遊戲毫秒，用來算每分鐘收入。 */
+  readonly zoneIncome: Readonly<Record<string, { readonly gold: number; readonly ms: number }>>
+  /** 練到各等級當下的聲望；索引是等級。 */
+  readonly reputationAtLevel: readonly number[]
   readonly townTrips: number
   readonly potionsUsed: number
   /** 強化嘗試成功與毀損的次數（機器人只在安全線以內用普通卷軸強化，毀損不會發生）。 */
@@ -106,6 +115,13 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const skillsUsed: Record<string, number> = {}
   let kills = 0
   let deaths = 0
+  const deathsByZone: Record<string, number> = {}
+  let restoredCount = 0
+  let recoverySpent = 0
+  const zoneIncome: Record<string, { gold: number; ms: number }> = {}
+  const reputationAtLevel: number[] = [0, 0]
+  let activeZone = firstZone.id
+  const refusedRecords = new Set<number>()
   let townTrips = 0
   let potionsUsed = 0
   let enhanced = 0
@@ -141,6 +157,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   function huntZone(snap: Snapshot, playerLevel: number): TrainingZone {
     const open = trainingZones.filter((zone, index) => zone.levels.from <= playerLevel && (index === 0 || gear.zoneDone(index - 1, snap)))
     const zone = open.at(-1) ?? firstZone
+    activeZone = zone.id
     if (zoneEnteredMs[zone.id] === undefined) {
       zoneEnteredMs[zone.id] = now
       if (playerLevel >= zone.levels.to) zoneLevelMs[zone.id] = 0
@@ -243,6 +260,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
         } else if (snap.player.interactTarget === null) send({ type: 'interact', npcId: 'merchant' })
         return
       }
+      const record = [...c.recoveryRecords].reverse().find(entry => !refusedRecords.has(entry.id) && entry.price <= snap.inventory.gold)
+      const priest = snap.npcs.find(npc => npc.role === 'priest')
+      if (record && priest) {
+        if (priest.inReach) {
+          if (!send({ type: 'restore-experience', recordId: record.id })) refusedRecords.add(record.id)
+        } else if (snap.player.interactTarget === null) send({ type: 'interact', npcId: priest.id })
+        return
+      }
       if (!rested(hpRatio, mpRatio) && snap.inventory.load === 'normal') return
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, destinationMap(game.snapshot(), c.level)) })
       return
@@ -329,12 +354,15 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     act()
     game.advance(DECISION_MS)
     now += DECISION_MS
+    const income = (zoneIncome[activeZone] ??= { gold: 0, ms: 0 })
+    income.ms += DECISION_MS
     let geared = false
     for (const event of game.drainEvents()) {
       const boss = bossZone()
       if (event.type === 'level-up') {
         level = event.newLevel
         reachedMs[event.newLevel] = now
+        reputationAtLevel[event.newLevel] = game.snapshot().character?.reputation ?? 0
         for (const zone of trainingZones) noteLevel(zone, event.newLevel)
       } else if (event.type === 'equipped') geared = true
       else if (event.type === 'killed') {
@@ -351,8 +379,16 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       else if (event.type === 'player-died') {
         const record = bossTimes[bossIndex]
         if (boss && record) record.deaths += 1
-        else deaths += 1
-      } else if (event.type === 'item-used' && event.hp > 0) potionsUsed += 1
+        else {
+          deaths += 1
+          deathsByZone[activeZone] = (deathsByZone[activeZone] ?? 0) + 1
+        }
+      } else if (event.type === 'experience-restored') {
+        restoredCount += 1
+        recoverySpent += event.gold
+      } else if (event.type === 'picked-up' && event.loot.kind === 'gold') income.gold += event.loot.amount
+      else if (event.type === 'transaction' && event.action === 'sell') income.gold += event.gold
+      else if (event.type === 'item-used' && event.hp > 0) potionsUsed += 1
       else if (event.type === 'enhanced') {
         if (event.result === 'success') enhanced += 1
         else destroyed += 1
@@ -369,5 +405,5 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (geared) noteGear()
   }
   const zones = trainingZones.map(zone => ({ zone: zone.id, levelSegmentMs: zoneLevelMs[zone.id] ?? null, targetGearMs: zoneGearMs[zone.id] ?? null }))
-  return { reachedMs, zones, bosses: challengeBosses ? bossTimes : [], kills, deaths, townTrips, potionsUsed, enhanced, destroyed, killsByKind, skillsUsed }
+  return { reachedMs, zones, bosses: challengeBosses ? bossTimes : [], kills, deaths, deathsByZone, restoredCount, recoverySpent, zoneIncome, reputationAtLevel, townTrips, potionsUsed, enhanced, destroyed, killsByKind, skillsUsed }
 }
