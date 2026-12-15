@@ -19,7 +19,7 @@ import { checkStatusData } from './status-data'
 import { emptyInventory, restoreInventory, totalWeight, type InventoryState } from './inventory'
 import type { Items } from './items'
 import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
-import type { GameMap } from './map'
+import type { GameMap, NpcRole } from './map'
 import { monstersOnEntry, restoreBossTimers } from './bosses'
 import type { MonsterState } from './monsters'
 import type { Mover } from './movement'
@@ -67,6 +67,8 @@ export interface GameOptions {
   readonly reputationRules?: ReputationRules
   /** 等級任務表（見 src/data/quests.ts）；任務引用的職業、NPC、怪物與道具都以其他資料表為準，開局檢查。預設沒有任務。 */
   readonly quests?: Quests
+  /** 據點必備的 NPC 角色（見 src/data/settlement-roles.ts）；每張據點地圖都要有，開局檢查。預設不要求（測試用的小世界）。 */
+  readonly settlementRoles?: readonly NpcRole[]
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -154,8 +156,8 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, quests = [], save }: GameOptions): Session {
-  checkWorld(world, monsterKinds, deathRules)
+export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, quests = [], settlementRoles = [], save }: GameOptions): Session {
+  checkWorld(world, monsterKinds, deathRules, settlementRoles)
   const gear = { items, slots: equipmentSlots, weaponTypes, enhancement }
   checkGearData(gear, classes)
   checkEnhancementData(gear, weaponTypes)

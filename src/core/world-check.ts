@@ -1,6 +1,6 @@
 import type { DeathRules } from '../data/death'
 import type { MonsterKinds } from '../data/monsters'
-import { isWalkable, portalAt, type Rect } from './map'
+import { isWalkable, portalAt, type NpcRole, type Rect } from './map'
 import { mapOf, type World } from './world'
 import { checkSpawns } from './world-check-spawns'
 import { hopsFrom, key, reachableTiles } from './world-paths'
@@ -18,8 +18,8 @@ function checkPortals(world: World): void {
   }
 }
 
-/** 據點：id 唯一、世界至少有一個、從起點經場景切換點走得到，出生點走得到，每個切換點與每個 NPC 的相鄰格從出生點走得到。 */
-function checkSettlements(world: World): void {
+/** 據點：id 唯一、世界至少有一個、含必備的 NPC 角色、從起點經場景切換點走得到，出生點走得到，每個切換點與每個 NPC 的相鄰格從出生點走得到。 */
+function checkSettlements(world: World, roles: readonly NpcRole[]): void {
   const settlements = settlementsOf(world)
   if (settlements.length === 0) throw new Error('世界沒有據點')
   settlementsWithFee(world)
@@ -30,6 +30,7 @@ function checkSettlements(world: World): void {
   for (const { id, mapId } of settlements) {
     const map = mapOf(world, mapId)
     if (!hops.has(mapId)) throw new Error(`據點 ${id} 從起點走不到`)
+    for (const role of roles) if (!map.npcs.some(npc => npc.role === role)) throw new Error(`據點 ${id} 缺少必備的 NPC 角色：${role}`)
     if (!isWalkable(map, map.spawn)) throw new Error(`據點 ${id} 的出生點走不到`)
     const reachable = reachableTiles(map)
     for (const portal of map.portals) if (!reachable.has(key(portal.at))) throw new Error(`據點 ${id} 的出生點走不到場景切換點 (${portal.at.x}, ${portal.at.y})`)
@@ -83,13 +84,13 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
 
 /**
  * 世界資料的一致性檢查：起點存在、場景切換點通往存在的地圖且落腳點走得到、生成點引用的怪物種類存在，
- * 加上據點（id 唯一、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
+ * 加上據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
  */
-export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>): void {
+export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>, roles: readonly NpcRole[] = []): void {
   mapOf(world, world.start)
   for (const map of Object.values(world.maps)) for (const { kind } of map.monsterSpawns) if (!kinds[kind]) throw new Error(`未知的怪物種類：${kind}`)
   checkPortals(world)
-  checkSettlements(world)
+  checkSettlements(world, roles)
   checkZones(world, kinds, death)
   checkSpawns(world, kinds)
 }

@@ -71,6 +71,30 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     boss: 'forge-colossus',
     deathGrade: 'danger',
   },
+  {
+    id: 'rust-waste',
+    name: '鏽蝕荒原',
+    levels: { from: 15, to: 21 },
+    settlement: 'ember-ferry',
+    maps: [{ mapId: 'wastes' }],
+    shallow: ['rust-claw', 'soot-bat'],
+    deep: ['ruin-golem'],
+    tame: ['rust-jerboa'],
+    boss: 'rust-crown-lord',
+    deathGrade: 'normal',
+  },
+  {
+    id: 'dead-mine',
+    name: '熄火礦坑',
+    levels: { from: 21, to: 27 },
+    settlement: 'ember-ferry',
+    maps: [{ mapId: 'mine' }],
+    shallow: ['mine-worm', 'glare-bat'],
+    deep: ['vein-colossus', 'ember-miner'],
+    tame: [],
+    boss: 'snuffed-overseer',
+    deathGrade: 'danger',
+  },
 ]
 
 export const [firstZone] = trainingZones

@@ -26,6 +26,20 @@ describe('世界資料檢查：據點', () => {
     expect(build({ ...twoTownWorld(), maps: { ...maps, island } })).toThrow('據點 island 從起點走不到')
   })
 
+  it('據點缺少必備的 NPC 角色（傳入的角色清單是資料），建立失敗；角色補齊就建得起來', () => {
+    const roles = ['merchant', 'storekeeper'] as const
+    const buildWith = (world: World) => () => createTestGame(world, { monsterKinds: kinds, settlementRoles: roles })
+    expect(buildWith(twoTownWorld())).toThrow('缺少必備的 NPC 角色：merchant')
+    const { maps } = twoTownWorld()
+    const crew = [
+      { id: 'shop', role: 'merchant', name: '商人', at: { x: 1, y: 0 }, stock: [] },
+      { id: 'keeper', role: 'storekeeper', name: '管理員', at: { x: 2, y: 0 } },
+    ] as const
+    const full = { ...maps, alpha: { ...maps.alpha!, npcs: crew }, beta: { ...maps.beta!, npcs: crew } }
+    expect(buildWith({ ...twoTownWorld(), maps: full })).not.toThrow()
+    expect(buildWith({ ...twoTownWorld(), maps: { ...full, beta: { ...full.beta!, npcs: full.beta!.npcs.slice(1) } } })).toThrow('據點 beta 缺少必備的 NPC 角色：merchant')
+  })
+
   it('據點地圖要整張是安全區，所以也不能放怪物（組地圖時就擋）', () => {
     expect(() => parseMap(['...'], { x: 0, y: 0 }, [], { settlement: { id: 's', name: '鎮' }, safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })).toThrow('必須整張都是安全區')
     expect(() => parseMap(['...'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 2, y: 0 } }], { settlement: { id: 's', name: '鎮' }, safeZone: [{ x: 0, y: 0, width: 3, height: 1 }] })).toThrow('生成在安全區內')

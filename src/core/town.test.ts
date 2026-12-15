@@ -42,13 +42,16 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('三張地圖：城鎮、野外、地城；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('六張地圖：城鎮、野外、地城、餘燼渡、鏽蝕荒原、熄火礦坑；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
       ['town', '城鎮', 2],
       ['field', '野外', 4],
-      ['dungeon', '地城', 2],
+      ['dungeon', '地城', 4],
+      ['ferry', '餘燼渡', 4],
+      ['wastes', '鏽蝕荒原', 4],
+      ['mine', '熄火礦坑', 2],
     ])
     for (const map of Object.values(world.maps)) {
       for (const portal of map.portals) {
@@ -165,7 +168,7 @@ describe('世界資料', () => {
     expect(behaviours(kindsOf(field))).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
     expect(kindsOf(dungeon)).toEqual(['slag-bat', 'magma-imp', 'slag-golem'])
     expect(behaviours(kindsOf(dungeon))).toEqual(['aggressive', 'aggressive', 'aggressive'])
-    expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(['passive', 'passive', 'passive'])
+    expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(['passive', 'passive', 'passive', 'passive', 'passive'])
     expect(field.bossSpawns.map(spawn => spawn.kind)).toEqual(['ash-broodmother', 'ash-packlord'])
     expect(dungeon.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
     const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))

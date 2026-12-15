@@ -8,6 +8,7 @@ import { equipmentSlots } from './data/equipment'
 import { items as realItems } from './data/items'
 import { monsterKinds } from './data/monsters'
 import { quests as realQuests } from './data/quests'
+import { settlementRoles } from './data/settlement-roles'
 import { skills } from './data/skills'
 import { recordAttackDistances } from './dev-hooks'
 import { devScenario } from './dev-scenarios'
@@ -71,6 +72,7 @@ const core = createGame({
   equipmentSlots,
   enhancement: enhancementData,
   quests,
+  settlementRoles: scenario ? [] : settlementRoles,
   save: stored.status === 'found' ? stored.save : undefined,
 })
 const autosave = createAutosave(core, store)

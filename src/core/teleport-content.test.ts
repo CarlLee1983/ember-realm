@@ -18,13 +18,16 @@ const waymarks = Object.entries(items).filter(([, item]) => item.use?.kind === '
 describe('傳送資料', () => {
   it('傳送費依據點順序 150／600／2000，越遠越貴；正式世界的據點都查得到價格', () => {
     expect(teleportRules.fees).toEqual([150, 600, 2000])
-    expect(newGame().snapshot().settlements).toEqual([{ id: 'ember-hearth', name: '爐火鎮', visited: true, fee: 150, here: true }])
+    expect(newGame().snapshot().settlements).toEqual([
+      { id: 'ember-hearth', name: '爐火鎮', visited: true, fee: 150, here: true },
+      { id: 'ember-ferry', name: '餘燼渡', visited: false, fee: 600, here: false },
+    ])
   })
 
-  it('第一個據點有傳送師：開局就能走到他旁邊（世界載入檢查擋住走不到的 NPC）', () => {
+  it('每個據點都有傳送師：開局就能走到第一個據點的傳送師旁邊（世界載入檢查擋住走不到的 NPC）', () => {
     const teleporters = Object.values(world.maps).flatMap(map => map.npcs.filter(npc => npc.role === 'teleporter'))
 
-    expect(teleporters.map(npc => npc.name)).toEqual(['傳送師'])
+    expect(teleporters.map(npc => npc.name)).toEqual(['傳送師', '渡口傳送師'])
     expect(() => newGame()).not.toThrow()
   })
 

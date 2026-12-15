@@ -267,7 +267,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
           refused.clear()
           bossRestock = false
           shopped = true
-        } else if (snap.player.interactTarget === null) send({ type: 'interact', npcId: 'merchant' })
+        } else if (merchant && snap.player.interactTarget === null) send({ type: 'interact', npcId: merchant.id })
         return
       }
       const record = [...c.recoveryRecords].reverse().find(entry => !refusedRecords.has(entry.id) && entry.price <= snap.inventory.gold)

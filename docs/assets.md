@@ -215,3 +215,74 @@
 | `public/art/skills/twin-fang.png` | `gui/spells/enchantment/tukimas_dance_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/desperation.png` | `gui/spells/necromancy/excruciating_wounds_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/blood-strike.png` | `gui/spells/necromancy/pain_new.png` | 原封複製，只改檔名 |
+| `public/art/terrain/ash-0.png` | `floor/grey_dirt_0_new.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/ash-1.png` | `floor/grey_dirt_1_new.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/ash-2.png` | `floor/grey_dirt_2_new.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/rubble-0.png` | `floor/pebble_brown_0_new.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/rubble-1.png` | `floor/pebble_brown_1_new.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/rubble-2.png` | `floor/pebble_brown_2_new.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/pit-0.png` | `floor/black_cobalt_1.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/pit-1.png` | `floor/black_cobalt_3.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/ruin-0.png` | `wall/stone_dark_0.png`（左右牆面）、`wall/brick_dark_0.png`（頂面） | 建築方塊 64×64（衍生）|
+| `public/art/terrain/ruin-1.png` | `wall/stone_dark_1.png`（左右牆面）、`wall/brick_dark_2.png`（頂面） | 建築方塊 64×64（衍生）|
+| `public/art/monsters/rust-claw.png` | `monster/animals/komodo_dragon.png` | 原封複製，只改檔名 |
+| `public/art/monsters/soot-bat.png` | `monster/animals/giant_bat.png` | 原封複製，只改檔名 |
+| `public/art/monsters/ruin-golem.png` | `monster/nonliving/clay_golem.png` | 原封複製，只改檔名 |
+| `public/art/monsters/rust-jerboa.png` | `monster/animals/quokka_new.png` | 原封複製，只改檔名 |
+| `public/art/monsters/rust-crown-lord.png` | `monster/animals/basilisk.png` | 原封複製，只改檔名 |
+| `public/art/monsters/mine-worm.png` | `monster/animals/rock_worm.png` | 原封複製，只改檔名 |
+| `public/art/monsters/glare-bat.png` | `monster/animals/bat.png` | 原封複製，只改檔名 |
+| `public/art/monsters/vein-colossus.png` | `monster/nonliving/crystal_golem.png` | 原封複製，只改檔名 |
+| `public/art/monsters/ember-miner.png` | `monster/deep_dwarf_berserker.png` | 原封複製，只改檔名 |
+| `public/art/monsters/snuffed-overseer.png` | `monster/cyclops_new.png` | 原封複製，只改檔名 |
+| `public/art/items/rust-scale.png` | `item/misc/misc_crystal_old.png` | 原封複製，只改檔名 |
+| `public/art/items/ruin-core.png` | `item/misc/misc_orb_2.png` | 原封複製，只改檔名 |
+| `public/art/items/cinder-grit.png` | `item/misc/misc_stone_old.png` | 原封複製，只改檔名 |
+| `public/art/items/vein-crystal.png` | `item/misc/misc_quad.png` | 原封複製，只改檔名 |
+| `public/art/items/rust-claw-shard.png` | `item/misc/misc_rune.png` | 原封複製，只改檔名 |
+| `public/art/items/superior-hp-potion.png` | `item/potion/orange_new.png` | 原封複製，只改檔名 |
+| `public/art/items/superior-mp-potion.png` | `item/potion/sky_blue.png` | 原封複製，只改檔名 |
+| `public/art/items/rustfang-saber.png` | `item/weapon/cutlass_3.png` | 原封複製，只改檔名 |
+| `public/art/items/corroded-claymore.png` | `item/weapon/claymore_2.png` | 原封複製，只改檔名 |
+| `public/art/items/ruin-flail.png` | `item/weapon/spiked_flail_1_new.png` | 原封複製，只改檔名 |
+| `public/art/items/soot-longbow.png` | `item/weapon/ranged/longbow_2.png` | 原封複製，只改檔名 |
+| `public/art/items/rustwood-staff.png` | `item/staff/staff_4.png` | 原封複製，只改檔名 |
+| `public/art/items/batwing-knives.png` | `item/weapon/orcish_dagger.png` | 原封複製，只改檔名 |
+| `public/art/items/crownlord-maul.png` | `item/weapon/dire_flail_2.png` | 原封複製，只改檔名 |
+| `public/art/items/soot-hood.png` | `item/armor/headgear/hat_2.png` | 原封複製，只改檔名 |
+| `public/art/items/soot-gloves.png` | `item/armor/hands/glove_5.png` | 原封複製，只改檔名 |
+| `public/art/items/soot-boots.png` | `item/armor/feet/boots_4_green.png` | 原封複製，只改檔名 |
+| `public/art/items/rust-silk-robe.png` | `item/armor/torso/robe_3.png` | 原封複製，只改檔名 |
+| `public/art/items/rust-scale-mail.png` | `item/armor/torso/scale_mail_2_new.png` | 原封複製，只改檔名 |
+| `public/art/items/ruin-plate.png` | `item/armor/torso/banded_mail_2.png` | 原封複製，只改檔名 |
+| `public/art/items/crownlord-plate.png` | `item/armor/torso/orcish_platemail.png` | 原封複製，只改檔名 |
+| `public/art/items/cinder-saber.png` | `item/weapon/sabre_2.png` | 原封複製，只改檔名 |
+| `public/art/items/vein-greataxe.png` | `item/weapon/broad_axe_3.png` | 原封複製，只改檔名 |
+| `public/art/items/rockbreaker.png` | `item/weapon/eveningstar_2_new.png` | 原封複製，只改檔名 |
+| `public/art/items/lantern-longbow.png` | `item/weapon/ranged/longbow.png` | 原封複製，只改檔名 |
+| `public/art/items/quench-staff.png` | `item/staff/staff_8.png` | 原封複製，只改檔名 |
+| `public/art/items/shard-knives.png` | `item/weapon/rapier_2.png` | 原封複製，只改檔名 |
+| `public/art/items/overseer-maul.png` | `item/weapon/lucern_hammer.png` | 原封複製，只改檔名 |
+| `public/art/items/miner-hood.png` | `item/armor/headgear/wizard_hat_1.png` | 原封複製，只改檔名 |
+| `public/art/items/miner-gloves.png` | `item/armor/hands/glove_4_gauntlets.png` | 原封複製，只改檔名 |
+| `public/art/items/miner-boots.png` | `item/armor/feet/boots_3_stripe_old.png` | 原封複製，只改檔名 |
+| `public/art/items/slate-silk-robe.png` | `item/armor/torso/robe_ego_1.png` | 原封複製，只改檔名 |
+| `public/art/items/slate-hauberk.png` | `item/armor/torso/elven_scalemail.png` | 原封複製，只改檔名 |
+| `public/art/items/slate-plate.png` | `item/armor/torso/orcish_plate_2.png` | 原封複製，只改檔名 |
+| `public/art/items/overseer-plate.png` | `item/armor/torso/crystal_plate_mail.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-cutlass.png` | `item/weapon/cutlass_5.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-greatsword.png` | `item/weapon/greatsword_2.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-mace.png` | `item/weapon/mace_2_new.png` | 原封複製，只改檔名 |
+| `public/art/items/laminated-bow.png` | `item/weapon/ranged/bow_2.png` | 原封複製，只改檔名 |
+| `public/art/items/bronze-staff.png` | `item/staff/staff_2.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-daggers.png` | `item/weapon/dagger_old.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-helm.png` | `item/armor/headgear/helmet_1.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-gauntlets.png` | `item/armor/hands/glove_3_old.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-greaves.png` | `item/armor/feet/boots_1_brown_old.png` | 原封複製，只改檔名 |
+| `public/art/items/quilted-vest.png` | `item/armor/torso/leather_armor_2.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-hauberk.png` | `item/armor/torso/ring_mail_2_new.png` | 原封複製，只改檔名 |
+| `public/art/items/steel-plate.png` | `item/armor/torso/chain_mail_3.png` | 原封複製，只改檔名 |
+| `public/art/items/warden-cleaver.png` | `item/weapon/orcish_great_sword.png` | 原封複製，只改檔名 |
+| `public/art/items/ashhunter-longbow.png` | `item/weapon/ranged/shortbow_3.png` | 原封複製，只改檔名 |
+| `public/art/items/flamespeaker-rod.png` | `item/staff/staff_6.png` | 原封複製，只改檔名 |
+| `public/art/items/smokewalker-knives.png` | `item/weapon/knife.png` | 原封複製，只改檔名 |

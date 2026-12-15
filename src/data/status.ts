@@ -20,6 +20,9 @@ export interface OnHitStatus {
 /** 無法行動的狀態：不移動、不攻擊、不施法；同時是「控制」類，結束後有重複被控保護。 */
 export const controlStatuses: readonly StatusKind[] = ['stun', 'bind', 'freeze', 'sleep']
 
+/** 首領預設免疫的狀態：無法行動的四種（暈眩、束縛、冰凍、睡眠）；吃減速與持續傷害，沉默也有效（沉默只擋魔法技能）。 */
+export const bossImmunities: readonly HarmfulStatus[] = ['stun', 'bind', 'freeze', 'sleep']
+
 /** 狀態規則；公式形狀在 src/core/status.ts，時間與成功率都不隨倍率縮放。 */
 export const statusRules = {
   /** 控制結束後，目標不吃同類控制的時間。 */

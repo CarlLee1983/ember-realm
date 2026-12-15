@@ -20,7 +20,14 @@ export const terrainArt = {
   stone: ['terrain/stone-0', 'terrain/stone-1', 'terrain/stone-2'],
   water: ['terrain/water-0', 'terrain/water-1'],
   building: ['terrain/building-0', 'terrain/building-1'],
+  ash: ['terrain/ash-0', 'terrain/ash-1', 'terrain/ash-2'],
+  rubble: ['terrain/rubble-0', 'terrain/rubble-1', 'terrain/rubble-2'],
+  ruin: ['terrain/ruin-0', 'terrain/ruin-1'],
+  pit: ['terrain/pit-0', 'terrain/pit-1'],
 } as const satisfies Readonly<Record<Terrain, readonly string[]>>
+
+/** 畫成方塊（畫在地面之上）的地形，對到方塊底下鋪的地面地形。 */
+export const blockFloors: Readonly<Partial<Record<Terrain, Terrain>>> = { building: 'grass', ruin: 'ash' }
 
 export const playerArt = 'actors/player'
 
@@ -38,6 +45,8 @@ export const monsterScale: Readonly<Record<string, number>> = {
   'ash-broodmother': 2,
   'ash-packlord': 2,
   'forge-colossus': 2,
+  'rust-crown-lord': 2,
+  'snuffed-overseer': 2,
 }
 
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
@@ -57,6 +66,16 @@ export const monsterArt: Readonly<Record<string, string>> = {
   'ash-broodmother': 'monsters/ash-broodmother',
   'ash-packlord': 'monsters/ash-packlord',
   'forge-colossus': 'monsters/forge-colossus',
+  'rust-claw': 'monsters/rust-claw',
+  'soot-bat': 'monsters/soot-bat',
+  'ruin-golem': 'monsters/ruin-golem',
+  'rust-jerboa': 'monsters/rust-jerboa',
+  'rust-crown-lord': 'monsters/rust-crown-lord',
+  'mine-worm': 'monsters/mine-worm',
+  'glare-bat': 'monsters/glare-bat',
+  'vein-colossus': 'monsters/vein-colossus',
+  'ember-miner': 'monsters/ember-miner',
+  'snuffed-overseer': 'monsters/snuffed-overseer',
 }
 
 /** 道具 id（src/data/items.ts）對到的圖示：地上的掉落物、快捷欄與各視窗共用。 */
@@ -173,6 +192,57 @@ export const itemArt: Readonly<Record<string, string>> = {
   'book-arrow-rain': 'items/book-arrow-rain',
   'book-ember-fall': 'items/book-ember-fall',
   'book-blood-strike': 'items/book-blood-strike',
+  'rust-scale': 'items/rust-scale',
+  'ruin-core': 'items/ruin-core',
+  'cinder-grit': 'items/cinder-grit',
+  'vein-crystal': 'items/vein-crystal',
+  'rust-claw-shard': 'items/rust-claw-shard',
+  'superior-hp-potion': 'items/superior-hp-potion',
+  'superior-mp-potion': 'items/superior-mp-potion',
+  'rustfang-saber': 'items/rustfang-saber',
+  'corroded-claymore': 'items/corroded-claymore',
+  'ruin-flail': 'items/ruin-flail',
+  'soot-longbow': 'items/soot-longbow',
+  'rustwood-staff': 'items/rustwood-staff',
+  'batwing-knives': 'items/batwing-knives',
+  'crownlord-maul': 'items/crownlord-maul',
+  'soot-hood': 'items/soot-hood',
+  'soot-gloves': 'items/soot-gloves',
+  'soot-boots': 'items/soot-boots',
+  'rust-silk-robe': 'items/rust-silk-robe',
+  'rust-scale-mail': 'items/rust-scale-mail',
+  'ruin-plate': 'items/ruin-plate',
+  'crownlord-plate': 'items/crownlord-plate',
+  'cinder-saber': 'items/cinder-saber',
+  'vein-greataxe': 'items/vein-greataxe',
+  'rockbreaker': 'items/rockbreaker',
+  'lantern-longbow': 'items/lantern-longbow',
+  'quench-staff': 'items/quench-staff',
+  'shard-knives': 'items/shard-knives',
+  'overseer-maul': 'items/overseer-maul',
+  'miner-hood': 'items/miner-hood',
+  'miner-gloves': 'items/miner-gloves',
+  'miner-boots': 'items/miner-boots',
+  'slate-silk-robe': 'items/slate-silk-robe',
+  'slate-hauberk': 'items/slate-hauberk',
+  'slate-plate': 'items/slate-plate',
+  'overseer-plate': 'items/overseer-plate',
+  'steel-cutlass': 'items/steel-cutlass',
+  'steel-greatsword': 'items/steel-greatsword',
+  'steel-mace': 'items/steel-mace',
+  'laminated-bow': 'items/laminated-bow',
+  'bronze-staff': 'items/bronze-staff',
+  'steel-daggers': 'items/steel-daggers',
+  'steel-helm': 'items/steel-helm',
+  'steel-gauntlets': 'items/steel-gauntlets',
+  'steel-greaves': 'items/steel-greaves',
+  'quilted-vest': 'items/quilted-vest',
+  'steel-hauberk': 'items/steel-hauberk',
+  'steel-plate': 'items/steel-plate',
+  'warden-cleaver': 'items/warden-cleaver',
+  'ashhunter-longbow': 'items/ashhunter-longbow',
+  'flamespeaker-rod': 'items/flamespeaker-rod',
+  'smokewalker-knives': 'items/smokewalker-knives',
 }
 
 /** 金幣不是道具表裡的道具，圖另外列。 */

@@ -5,13 +5,14 @@ import { items, type ItemDef } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import type { TargetShape } from '../data/skills'
 import { controlStatuses } from '../data/status'
+import { settlementRoles } from '../data/settlement-roles'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { trainingZones, type TrainingZone } from '../data/zones'
 import { inSafeZone, type Tile } from './map'
 import { gearGroupOf, mainStatOf, targetGearOf } from './target-gear'
 import { distancesFrom, entranceTiles, key } from './world-paths'
-import { zoneAt, zoneMonsters } from './zones'
+import { firstSettlement, settlementsOf, zoneAt, zoneMonsters } from './zones'
 
 /**
  * 練功區的目標裝備與首領（見 GLOSSARY「目標裝備」「首領」）：直接檢查正式資料。
@@ -26,7 +27,8 @@ const rareTargetsOf = (zone: TrainingZone) => targetsOf(zone).filter(({ item }) 
 const epicTargetsOf = (zone: TrainingZone) => targetsOf(zone).filter(({ item }) => item.rarity === 'epic')
 const regularDrops = (zone: TrainingZone) => new Set(zoneMonsters(zone).flatMap(lootOf))
 const requiredSlots = equipmentSlots.filter(slot => slot.required)
-const shopIds = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : [])))
+/** 第一個據點的商店：第一區的目標裝備要強過它（後面據點的商人賣的是更後面區段的入門裝備）。 */
+const shopIds = (world.maps[firstSettlement(world).mapId]?.npcs ?? []).flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : []))
 const bodySlot = 'body'
 
 const bestByGroup = (list: readonly { readonly item: ItemDef }[]) => {
@@ -224,5 +226,21 @@ describe('首領', () => {
       expect(loot?.gold?.min ?? 0, zone.name).toBeGreaterThanOrEqual(5 * regularGoldMax)
       for (const { id } of epicTargetsOf(zone)) expect(lootOf(zone.boss), zone.name).toContain(id)
     }
+  })
+})
+
+describe('據點', () => {
+  it('每個據點服務至少一個練功區、含清單裡的每個必備 NPC 角色（商人不賣目標裝備）；第二個據點的商人賣自己區段的新一階回復藥水', () => {
+    for (const { id, mapId } of settlementsOf(world)) {
+      const map = world.maps[mapId]
+      expect(trainingZones.some(zone => zone.settlement === id), id).toBe(true)
+      for (const role of settlementRoles) expect(map?.npcs.some(npc => npc.role === role), id + ' ' + role).toBe(true)
+      const stocked = (map?.npcs ?? []).flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : []))
+      const targets = trainingZones.filter(zone => zone.settlement === id).flatMap(zone => targetsOf(zone).map(({ id: itemId }) => itemId))
+      expect(stocked.filter(itemId => targets.includes(itemId)), id).toEqual([])
+    }
+    const ferry = world.maps.ferry?.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : [])) ?? []
+    expect(ferry).toContain('superior-hp-potion')
+    expect(ferry).toContain('superior-mp-potion')
   })
 })

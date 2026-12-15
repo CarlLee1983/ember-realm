@@ -1,6 +1,7 @@
 import type { LootTable } from './loot'
 import type { SkillDef } from './skills'
-import type { HarmfulStatus } from './status'
+import { ferryMonsterKinds } from './monsters-ferry'
+import { bossImmunities, type HarmfulStatus } from './status'
 
 /** 被動怪只有被攻擊才反擊；主動怪看到玩家（見 sightRange）就追上去。見 GLOSSARY。 */
 export type MonsterBehaviour = 'passive' | 'aggressive'
@@ -96,12 +97,9 @@ export const monsterRules = {
   minSpawnSpacing: 3,
 } as const
 
-/** 首領預設免疫的狀態：無法行動的四種（暈眩、束縛、冰凍、睡眠）；吃減速與持續傷害，沉默也有效（沉默只擋魔法技能）。 */
-const bossImmunities: readonly HarmfulStatus[] = ['stun', 'bind', 'freeze', 'sleep']
-
 export type MonsterKinds = Readonly<Record<string, MonsterKind>>
 
-/** 怪物種類；鍵是生成點（地圖資料）引用的 id。強度與經驗隨區域遞增：近野外、野外深處、地城；每區末尾各有一隻首領（見 src/data/zones.ts）。 */
+/** 怪物種類；鍵是生成點（地圖資料）引用的 id。強度與經驗隨區域遞增：近野外、野外深處、地城，再往後的鏽蝕荒原與熄火礦坑在 monsters-ferry.ts；每區末尾各有一隻首領（見 src/data/zones.ts）。 */
 export const monsterKinds: MonsterKinds = {
   // 近野外：被動怪，新手區。甲蟲的甲殼與金幣必掉，讓 E2E 不必靠運氣。
   'ash-beetle': {
@@ -423,14 +421,6 @@ export const monsterKinds: MonsterKinds = {
         { itemId: 'ember-scepter', ratio: 0.5 },
         { itemId: 'slag-hauberk', ratio: 1 },
         { itemId: 'ember-silk-robe', ratio: 1 },
-        { itemId: 'book-hearth-quake', ratio: 0.5 },
-        { itemId: 'book-hearth-wall', ratio: 0.5 },
-        { itemId: 'book-undying-ember', ratio: 0.5 },
-        { itemId: 'book-pierce-shot', ratio: 0.5 },
-        { itemId: 'book-blood-for-mana', ratio: 0.5 },
-        { itemId: 'book-ward-of-ash', ratio: 0.5 },
-        { itemId: 'book-riposte-stance', ratio: 0.5 },
-        { itemId: 'book-arrow-rain', ratio: 0.5 },
         { itemId: 'greater-hp-potion', ratio: 1.6 },
         { itemId: 'clinging-arrow', quantity: 8 },
         { itemId: 'weapon-enhance-scroll', ratio: 0.6 },
@@ -515,13 +505,6 @@ export const monsterKinds: MonsterKinds = {
         { itemId: 'ember-boots', ratio: 1 },
         { itemId: 'cinder-blade', ratio: 1 },
         { itemId: 'magma-mace', ratio: 1 },
-        { itemId: 'book-hush', ratio: 0.5 },
-        { itemId: 'book-smoke-shroud', ratio: 0.5 },
-        { itemId: 'book-firestorm', ratio: 0.5 },
-        { itemId: 'book-twin-fang', ratio: 0.5 },
-        { itemId: 'book-desperation', ratio: 0.5 },
-        { itemId: 'book-ember-fall', ratio: 0.5 },
-        { itemId: 'book-blood-strike', ratio: 0.5 },
         { itemId: 'greater-hp-potion', ratio: 1.8 },
         { itemId: 'clinging-arrow', ratio: 1.2, quantity: 10 },
         { itemId: 'weapon-enhance-scroll', ratio: 0.6 },
@@ -679,4 +662,5 @@ export const monsterKinds: MonsterKinds = {
       gold: { min: 800, max: 1200, chance: 1 },
     },
   },
+  ...ferryMonsterKinds,
 }

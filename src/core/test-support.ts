@@ -14,7 +14,7 @@ import type { BossMonsterKind, BossTraits, MonsterKinds, OrdinaryMonsterKind } f
 import type { GameEvent } from './events'
 import { createGame, STEP_MS, type Game, type GameOptions } from './game'
 import { emptyEquipment } from './inventory'
-import type { GameMap } from './map'
+import type { GameMap, NpcRole } from './map'
 import { mulberry32, type Random } from './random'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
@@ -298,6 +298,8 @@ export interface TestGameOptions {
   readonly reputationRules?: ReputationRules
   /** 等級任務表；預設沒有任務。 */
   readonly quests?: Quests
+  /** 據點必備的 NPC 角色；預設不要求。 */
+  readonly settlementRoles?: readonly NpcRole[]
   /** 強化資料；預設是正式資料。 */
   readonly enhancement?: EnhancementData
   /** 快捷欄配置（createGameWithInventory 用）；預設是全空。 */
@@ -310,8 +312,8 @@ export interface TestGameOptions {
 
 /** 測試用的遊戲資料：沒給的用小型測試資料；預設固定種子、沒有怪物種類資料。 */
 function gameOptionsOf(place: GameMap | World, options: TestGameOptions): GameOptions {
-  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData, deathRules, reputationRules, quests } = options
-  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}), ...(reputationRules ? { reputationRules } : {}), ...(quests ? { quests } : {}) }
+  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData, deathRules, reputationRules, quests, settlementRoles } = options
+  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}), ...(reputationRules ? { reputationRules } : {}), ...(quests ? { quests } : {}), ...(settlementRoles ? { settlementRoles } : {}) }
 }
 
 /** 讀檔會丟掉職業技能清單以外的技能，所以測試用 learned 額外學會的技能要先併進建角職業的清單（最低學習等級 1）。 */

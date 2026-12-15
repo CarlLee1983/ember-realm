@@ -16,7 +16,7 @@ import { settlementsOf } from './zones'
  * 等級任務的內容規則（見 GLOSSARY「等級任務」）：每個職業在每個節點有任務、沒有孤兒任務道具與孤兒技能書、招牌書由恰一個任務給、
  * 專屬裝備的限制與數值區間、任務份量。規則寫成 questProblems，對正式資料與一份小型內容各跑一次，再各注入一個錯誤確認規則真的會擋。
  * 正式的任務與專屬裝備隨各批練功區落地（15 級任務跟第四區、27 與 41 級任務跟第六到第八區）：節點要求「世界裡已有一個等級段從該節點起的練功區」才生效，
- * 所以現在的正式資料（三區，等級段 1、5、10 起）沒有節點生效，批次落地加進那一區的瞬間，這個測試就要求補齊每個職業的任務。
+ * 所以批次一（五區，等級段 1、5、10、15、21 起）只有 15 級節點生效，要求每個職業在 15 級各有一個任務；27 與 41 級節點等批次二加進那一區的瞬間，這個測試就要求補齊。
  */
 
 interface QuestContent {
@@ -106,8 +106,8 @@ describe('等級任務的內容規則：正式資料', () => {
     expect(questRules.nodeLevels).toEqual([15, 27, 41])
   })
 
-  it('現在的正式世界還沒有任何節點生效：沒有等級段從 15、27、41 起的練功區', () => {
-    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from))).toEqual([])
+  it('批次一只有 15 級節點生效（第四區的等級段從 15 起）：27 與 41 級節點等第三據點與後面的練功區落地才要求任務', () => {
+    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from)).map(zone => zone.id)).toEqual(['rust-waste'])
   })
 })
 
