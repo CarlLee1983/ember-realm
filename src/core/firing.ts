@@ -30,6 +30,8 @@ export interface StrikeBoost {
   readonly hitBonus: number
   readonly damageMultiplier: number
   readonly flatDamage?: number
+  /** 技能自己帶的命中附帶狀態；沒給就用彈藥的。 */
+  readonly onHit?: OnHitStatus
 }
 
 const single: TargetShape = { kind: 'single' }
@@ -119,7 +121,7 @@ function ammoOnHit(s: Session, plan: FirePlan): OnHitStatus | undefined {
 export function resolveFire(s: Session, state: CharacterState, plan: FirePlan, target: MonsterState | undefined, boost: StrikeBoost): CharacterState {
   const offense = playerOffense(s, state)
   const attacker = { ...offense, attack: offense.attack + ammoDamage(s, plan), hit: offense.hit + boost.hitBonus }
-  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: ammoOnHit(s, plan), flatDamage: boost.flatDamage }
+  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: boost.onHit ?? ammoOnHit(s, plan), flatDamage: boost.flatDamage }
   let current = state
   for (const { id } of targetsOf(s, plan, target)) {
     const monster = s.monsters.find(other => other.id === id)

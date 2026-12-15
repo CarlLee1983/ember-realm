@@ -12,7 +12,8 @@ import type { TownCommand, TownRejection } from '../town-services'
 export type Command =
   | { readonly type: 'move'; readonly to: Tile }
   | { readonly type: 'attack'; readonly monsterId: number }
-  | { readonly type: 'create-character'; readonly name: string; readonly points: Attributes }
+  /** 建角：職業 id 對職業資料表（不存在回報 unknown-class），配點的點數與上限讀該職業的資料；建角後沒有換職業的指令。 */
+  | { readonly type: 'create-character'; readonly name: string; readonly classId: string; readonly points: Attributes }
   | { readonly type: 'allocate-points'; readonly points: Partial<Attributes> }
   /** 用掉背包裡的一個重置道具並一次生效：creation 是建角池的分配（要分完、受建角上限），extra 是升級池加精華池的分配（可不分完）；屬性 = 職業基礎值 + 兩者。 */
   | { readonly type: 'reset-attributes'; readonly creation: Attributes; readonly extra: Attributes }

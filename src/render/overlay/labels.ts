@@ -1,5 +1,6 @@
 import { characterRules, growthRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
+import type { ArmorMaterial } from '../../data/equipment'
 import { rateRules } from '../../data/rates'
 import type { LearnStatus, SkillSource } from '../../core/learning'
 import type { SaveRejection } from '../../core/save'
@@ -35,6 +36,7 @@ export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
 export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'no-character': '還沒有建立角色',
   'character-exists': '已經建立過角色',
+  'unknown-class': '沒有這個職業',
   'invalid-name': `名稱需為 1 到 ${characterRules.nameMaxLength} 個字元，不可含控制字元或不可見的格式字元`,
   'invalid-points': '屬性點的分配數值無效',
   'points-sum-mismatch': '建角點數要全部分配完才能確認',
@@ -99,6 +101,12 @@ export const learnStatusLabels: Readonly<Record<LearnStatus, string>> = {
   'level-too-low': '等級不足',
   'already-learned': '已學過',
   'class-not-allowed': '職業不可用',
+}
+
+export const armorMaterialLabels: Readonly<Record<ArmorMaterial, string>> = {
+  light: '輕',
+  medium: '中',
+  heavy: '重',
 }
 
 export const skillSourceLabels: Readonly<Record<SkillSource, string>> = {

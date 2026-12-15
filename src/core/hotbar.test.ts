@@ -88,7 +88,7 @@ describe('起始配備', () => {
     const game = createTestGame(map, { classes: classesWith(starterKit) })
     expect(game.snapshot().inventory).toMatchObject({ gold: 0, pack: [] })
 
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
+    game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
     const { inventory, hotbar } = game.snapshot()
     expect(inventory).toMatchObject({ gold: 15, weight: 3, pack: [{ item: { id: 'tonic' }, quantity: 2 }, { item: { id: 'scroll' }, quantity: 1 }] })

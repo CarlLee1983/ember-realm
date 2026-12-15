@@ -36,7 +36,7 @@ describe('靜音設定', () => {
     const game = createTestGame(line)
 
     expect(game.dispatch({ type: 'set-muted', muted: true })).toEqual({ ok: true })
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
+    game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
     expect(game.snapshot().muted).toBe(true)
     expect(game.save(savedAt)?.muted).toBe(true)

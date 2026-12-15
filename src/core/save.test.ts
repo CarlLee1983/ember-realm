@@ -96,7 +96,7 @@ describe('存出再讀入', () => {
     const save = { ...validSave(), character: { ...validSave().character, level: 2, highestLevel: 2, unspentPoints: 1 } }
     const loaded = createGame({ world: singleMapWorld(parseMap([row], { x: 0, y: 0 })), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save })
 
-    expect(loaded.dispatch({ type: 'create-character', name: '別人', points: save.character.attributes })).toEqual({ ok: false, reason: 'character-exists' })
+    expect(loaded.dispatch({ type: 'create-character', classId: 'warden', name: '別人', points: save.character.attributes })).toEqual({ ok: false, reason: 'character-exists' })
     expect(loaded.dispatch({ type: 'allocate-points', points: { str: 1 } })).toEqual({ ok: true })
     expect(loaded.snapshot().character).toMatchObject({ unspentPoints: 0, attributes: { str: 15 } })
   })

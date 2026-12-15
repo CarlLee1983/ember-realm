@@ -40,7 +40,7 @@ test('背包使用重置道具先開配點彈出層，三池剩餘量照最高�
   await expect(page.getByTestId('reset-creation-remaining')).toHaveText('12')
   await expect(page.getByTestId('reset-level-remaining')).toHaveText('4')
   await expect(page.getByTestId('reset-essence-remaining')).toHaveText('1')
-  await expect(page.getByTestId('reset-attribute-str')).toHaveText('8')
+  await expect(page.getByTestId('reset-attribute-str')).toHaveText('10')
   await expect(page.getByRole('button', { name: '確認重置屬性' })).toBeDisabled()
 
   await page.getByRole('button', { name: '取消重置' }).click()
@@ -54,7 +54,7 @@ test('按快捷欄數字鍵使用重置道具也開彈出層；分配完按確�
 
   await page.keyboard.press('Digit1')
   await expect(resetDialog(page)).toBeVisible()
-  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: i < 10 ? '增加力量的建角點' : '增加體質的建角點' }).click()
+  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: i < 8 ? '增加力量的建角點' : '增加體質的建角點' }).click()
   await expect(page.getByRole('button', { name: '增加力量的建角點' })).toBeDisabled()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '增加智力的其餘點' }).click()
   await expect(page.getByTestId('reset-creation-remaining')).toHaveText('0')
@@ -67,7 +67,7 @@ test('按快捷欄數字鍵使用重置道具也開彈出層；分配完按確�
 
   await expect(resetDialog(page)).toBeHidden()
   expect(await snapshotOf(page)).toMatchObject({
-    character: { attributes: { str: 18, dex: 8, con: 10, int: 11, spi: 8 }, unspentPoints: 2, essenceUsed: 1 },
+    character: { attributes: { str: 18, dex: 8, con: 14, int: 9, spi: 6 }, unspentPoints: 2, essenceUsed: 1 },
     inventory: { pack: [] },
   })
 })
@@ -79,23 +79,23 @@ test('重置彈出層比照建角畫面：十六項衍生數值隨分配預覽�
   await expect(page.getByTestId('reset-stat-meleeDamage')).toHaveText('14')
   await expect(page.getByTestId('reset-stat-hpMax')).toHaveText('410')
   await expect(page.getByTestId('reset-threshold-str')).toHaveText('再 2 點：負重上限')
-  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 4 點：防禦、HP 回復')
+  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 2 點：防禦、HP 回復')
 
-  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: '增加力量的建角點' }).click()
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '增加力量的建角點' }).click()
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '增加體質的建角點' }).click()
 
   await expect(page.getByTestId('reset-stat-meleeDamage')).toHaveText('17')
   await expect(page.getByTestId('reset-stat-meleeHit')).toHaveText('53')
   await expect(page.getByTestId('reset-stat-carryCapacity')).toHaveText('110')
   await expect(page.getByTestId('reset-threshold-str')).toHaveText('再 2 點：近戰傷害、近戰命中、負重上限')
-  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 2 點：防禦、HP 回復')
+  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 2 點：HP 上限')
   expect((await snapshotOf(page)).character).toMatchObject({ derived: { meleeDamage: 18 } })
 })
 
 test('按右上角的關閉也不送指令：屬性與重置道具都不變', async ({ page }) => {
   await startVeteran(page)
   await page.keyboard.press('Digit1')
-  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: '增加力量的建角點' }).click()
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '增加力量的建角點' }).click()
 
   await resetDialog(page).getByRole('button', { name: '關閉' }).click()
 

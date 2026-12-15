@@ -41,11 +41,12 @@ test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包�
   const shop = page.getByRole('dialog', { name: '商店' })
   await expect(shop).toBeVisible()
   const stock = shop.getByTestId('stock-item')
-  await expect(stock).toHaveCount(27)
-  const head = [/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /回城卷軸.*60 金幣/, /屬性重置道具.*252 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/]
+  await expect(stock).toHaveCount(34)
+  const head = [/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /強效 MP 藥水.*90 金幣/, /回城卷軸.*60 金幣/, /屬性重置道具.*252 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/]
   for (const [index, text] of head.entries()) await expect(stock.nth(index)).toHaveText(text)
-  await expect(stock.nth(25)).toHaveText(/灰燼箭.*彈藥.*2 金幣/)
-  await expect(stock.last()).toHaveText(/技能書：戰意燃燒.*消耗品.*150 金幣/)
+  await expect(stock.nth(26)).toHaveText(/灰燼箭.*彈藥.*2 金幣/)
+  await expect(stock.nth(27)).toHaveText(/技能書：戰意燃燒.*消耗品.*150 金幣/)
+  await expect(stock.last()).toHaveText(/技能書：迅影.*消耗品.*220 金幣/)
 
   await shop.getByRole('button', { name: '購買HP 藥水' }).click()
 

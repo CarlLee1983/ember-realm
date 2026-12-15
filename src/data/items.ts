@@ -65,6 +65,8 @@ export interface ItemDef {
   readonly minLevel?: number
   /** 只有消耗品有；沒有效果的消耗品不能使用。 */
   readonly use?: ItemUse
+  /** 招牌技能書暫放在掉寶表（暫放，等級任務階段移除）：等級任務上線後改由任務給，屆時刪掉這個標記並把書移出掉寶表。 */
+  readonly interimDrop?: true
   /** 穿在哪個欄位（EquipmentSlots 的 id）；武器與防具必填，彈藥一律放彈藥欄。 */
   readonly slot?: string
   /** 武器類型 id（WeaponTypes 的鍵）；只有武器有。 */
@@ -101,16 +103,26 @@ export const items: Items = {
   'cinder-blade': { name: '餘燼長劍', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'rare', weight: 6, price: 220, bonuses: { weaponAttack: 7, weaponHit: 3 } },
   'magma-axe': { name: '熔岩戰斧', kind: 'weapon', slot: 'weapon', weaponType: 'two-handed-blade', rarity: 'rare', weight: 9, price: 420, bonuses: { weaponAttack: 12, weaponHit: 2 } },
   'slag-maul': { name: '熔渣巨錘', kind: 'weapon', slot: 'weapon', weaponType: 'blunt', rarity: 'epic', weight: 14, price: 900, bonuses: { weaponAttack: 17 } },
-  // 弓、法杖與雙短刃只有商店賣：這一輪還沒有用它們的職業，先讓類型有可取得的武器。
   'ash-bow': { name: '灰燼短弓', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'common', weight: 3, price: 120, bonuses: { weaponAttack: 4, weaponHit: 3 } },
   'ember-staff': { name: '餘燼法杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'uncommon', weight: 4, price: 140, bonuses: { weaponAttack: 1, magicDamage: 3, mpRegen: 1 } },
   'twin-daggers': { name: '煙燼雙刃', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'uncommon', weight: 3, price: 150, bonuses: { weaponAttack: 3, weaponHit: 4, attackSpeed: 10 } },
+  'moth-bow': { name: '蛾翅弓', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'uncommon', weight: 3, price: 70, bonuses: { weaponAttack: 5, weaponHit: 4 } },
+  'cinder-twig': { name: '焦枝法杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'uncommon', weight: 3, price: 80, bonuses: { weaponAttack: 1, magicDamage: 4, mpRegen: 1 } },
+  'moth-knives': { name: '蛾翼雙刃', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'uncommon', weight: 3, price: 75, bonuses: { weaponAttack: 4, weaponHit: 5, attackSpeed: 10 } },
+  'fang-bow': { name: '狼牙弓', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'uncommon', weight: 4, price: 130, bonuses: { weaponAttack: 8, weaponHit: 5 } },
+  'wolf-bone-staff': { name: '狼骨法杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'uncommon', weight: 4, price: 150, bonuses: { weaponAttack: 2, magicDamage: 7, mpRegen: 2 } },
+  'fang-knives': { name: '狼牙雙刃', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'uncommon', weight: 3, price: 140, bonuses: { weaponAttack: 7, weaponHit: 5, attackSpeed: 15 } },
+  'slag-bow': { name: '熔渣長弓', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'rare', weight: 5, price: 300, bonuses: { weaponAttack: 13, weaponHit: 6 } },
+  'ember-scepter': { name: '熔岩權杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'rare', weight: 5, price: 350, bonuses: { weaponAttack: 3, magicDamage: 11, mpRegen: 3 } },
+  'slag-knives': { name: '熔渣雙刃', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'rare', weight: 4, price: 320, bonuses: { weaponAttack: 11, weaponHit: 6, attackSpeed: 20 } },
   'leather-vest': { name: '皮背心', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
   'carapace-vest': { name: '甲殼護胸', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'uncommon', weight: 6, price: 60, bonuses: { defense: 4 } },
   'scale-armor': { name: '鱗片護甲', kind: 'armor', slot: 'body', armorMaterial: 'medium', rarity: 'uncommon', weight: 8, price: 100, bonuses: { defense: 6 } },
   'charred-hide': { name: '焦炭獸皮甲', kind: 'armor', slot: 'body', armorMaterial: 'medium', rarity: 'rare', weight: 9, price: 200, bonuses: { defense: 9, dodge: 1 } },
   'slag-mail': { name: '熔渣鎖甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'rare', weight: 14, price: 360, bonuses: { defense: 12, dodge: 1 } },
   'ember-plate': { name: '煉火板甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'epic', weight: 16, price: 700, bonuses: { defense: 16, dodge: 2 } },
+  'ash-weave-robe': { name: '灰織法袍', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'uncommon', weight: 4, price: 90, bonuses: { defense: 4, magicResist: 1, mpRegen: 1 } },
+  'ember-silk-robe': { name: '熔煙絲袍', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'rare', weight: 4, price: 260, bonuses: { defense: 7, magicResist: 3, mpRegen: 2 } },
   // 其餘欄位的防具：商店賣入門款與中段款，不進掉寶表（目標裝備的正式定義留給裝備階段）。
   'wooden-buckler': { name: '木製圓盾', kind: 'armor', slot: 'offhand', armorMaterial: 'light', rarity: 'common', weight: 3, price: 40, bonuses: { defense: 1, dodge: 1 } },
   'iron-kite-shield': { name: '鐵鑄鳶盾', kind: 'armor', slot: 'offhand', armorMaterial: 'heavy', rarity: 'uncommon', weight: 8, price: 160, bonuses: { defense: 3 } },
@@ -133,10 +145,35 @@ export const items: Items = {
   'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },
+  'greater-mp-potion': { name: '強效 MP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', mp: 80 } },
   'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'return-to-town' } },
   // 屬性重置道具只有商人賣（價格隨最高等級上升，見城鎮商人的價目）；餘燼精華只由地城怪物掉落。
   'attribute-reset': { name: '屬性重置道具', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 240, use: { kind: 'reset-attributes' } },
   'ember-essence': { name: '餘燼精華', kind: 'consumable', rarity: 'rare', weight: 1, price: 500, minLevel: 30, use: { kind: 'grant-points' } },
   // 技能書與技能一對一，用掉就永久學會；各職業的最低學習等級寫在職業資料的技能清單。
   'book-battle-fervor': { name: '技能書：戰意燃燒', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'battle-fervor' } },
+  'book-ember-sight': { name: '技能書：燼目', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'ember-sight' } },
+  'book-ash-stride': { name: '技能書：燼步', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'ash-stride' } },
+  'book-fireball': { name: '技能書：火球', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 140, use: { kind: 'learn-skill', skillId: 'fireball' } },
+  'book-lull': { name: '技能書：睡眠', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 160, use: { kind: 'learn-skill', skillId: 'lull' } },
+  'book-envenom': { name: '技能書：附毒', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'envenom' } },
+  'book-shadow-step': { name: '技能書：迅影', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'shadow-step' } },
+  'book-hearth-quake': { name: '技能書：爐震', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 240, use: { kind: 'learn-skill', skillId: 'hearth-quake' } },
+  'book-hearth-wall': { name: '技能書：爐壁', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 320, use: { kind: 'learn-skill', skillId: 'hearth-wall' } },
+  'book-undying-ember': { name: '技能書：殘燼不熄', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 360, use: { kind: 'learn-skill', skillId: 'undying-ember' } },
+  'book-multishot': { name: '技能書：多重射擊', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 200, use: { kind: 'learn-skill', skillId: 'multishot' } },
+  'book-pierce-shot': { name: '技能書：穿透射擊', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 260, use: { kind: 'learn-skill', skillId: 'pierce-shot' } },
+  'book-blood-for-mana': { name: '技能書：以血換魔', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 300, use: { kind: 'learn-skill', skillId: 'blood-for-mana' } },
+  'book-frostbind': { name: '技能書：冰封', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 190, use: { kind: 'learn-skill', skillId: 'frostbind' } },
+  'book-ward-of-ash': { name: '技能書：魔抗屏障', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 230, use: { kind: 'learn-skill', skillId: 'ward-of-ash' } },
+  'book-hush': { name: '技能書：沉默', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 260, use: { kind: 'learn-skill', skillId: 'hush' } },
+  'book-smoke-shroud': { name: '技能書：隱身術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 300, use: { kind: 'learn-skill', skillId: 'smoke-shroud' } },
+  'book-firestorm': { name: '技能書：烈焰風暴', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 360, use: { kind: 'learn-skill', skillId: 'firestorm' } },
+  'book-ember-surge': { name: '技能書：燼血激發', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 200, use: { kind: 'learn-skill', skillId: 'ember-surge' } },
+  'book-twin-fang': { name: '技能書：雙持', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 240, use: { kind: 'learn-skill', skillId: 'twin-fang' } },
+  'book-desperation': { name: '技能書：亡命', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 280, use: { kind: 'learn-skill', skillId: 'desperation' } },
+  'book-riposte-stance': { name: '技能書：回燼反擊', kind: 'consumable', rarity: 'rare', weight: 1, price: 700, interimDrop: true, use: { kind: 'learn-skill', skillId: 'riposte-stance' } },
+  'book-arrow-rain': { name: '技能書：箭雨', kind: 'consumable', rarity: 'rare', weight: 1, price: 600, interimDrop: true, use: { kind: 'learn-skill', skillId: 'arrow-rain' } },
+  'book-ember-fall': { name: '技能書：焚燼天降', kind: 'consumable', rarity: 'rare', weight: 1, price: 800, interimDrop: true, use: { kind: 'learn-skill', skillId: 'ember-fall' } },
+  'book-blood-strike': { name: '技能書：耗血重擊', kind: 'consumable', rarity: 'rare', weight: 1, price: 450, interimDrop: true, use: { kind: 'learn-skill', skillId: 'blood-strike' } },
 }

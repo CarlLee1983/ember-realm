@@ -19,6 +19,7 @@ import { spawnMonsters, type MonsterState } from './monsters'
 import type { Mover } from './movement'
 import { checkLearningData, restoreLearned, skillSources, type SkillSource } from './learning'
 import { checkNpcStock } from './npcs'
+import { giveStarterKit } from './starter-kit'
 import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
 import { defaultRates, type Rates } from './rates'
@@ -121,11 +122,11 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   checkWorld(world, monsterKinds)
   const gear = { items, slots: equipmentSlots, weaponTypes }
   checkGearData(gear, classes)
-  if (!classes[characterRules.startingClassId]) throw new Error(`職業資料缺少建角用的職業：${characterRules.startingClassId}`)
   if (save && !classes[save.character.classId]) throw new Error(`職業資料沒有存檔的職業：${save.character.classId}`)
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
   checkLearningData(classes, skills, items)
+  for (const [classId, classDef] of Object.entries(classes)) giveStarterKit(emptyInventory(equipmentSlots), gear, { classId, classDef, level: characterRules.startingLevel })
   const castable = { ...skills, ...monsterSpellSkills(monsterKinds) }
   checkFireData(castable, weaponTypes)
   checkStatusData(castable, items, weaponTypes)
@@ -202,11 +203,16 @@ export function replaceMonster(s: Session, updated: MonsterState) {
   s.monsters = s.monsters.map(monster => (monster.id === updated.id ? updated : monster))
 }
 
-/** 角色的職業資料；createSession 已確認建角用的職業與存檔的職業都在資料表裡。 */
-export function classOf(s: Session, state: CharacterState): ClassDef {
-  const classDef = s.classes[state.classId]
-  if (!classDef) throw new Error(`職業資料沒有：${state.classId}`)
+/** 職業 id 對到的職業資料；呼叫端已確認 id 在資料表裡（建角檢查、存檔解析），不在就是程式錯誤。 */
+export function classById(s: Session, classId: string): ClassDef {
+  const classDef = s.classes[classId]
+  if (!classDef) throw new Error(`職業資料沒有：${classId}`)
   return classDef
+}
+
+/** 角色的職業資料；createSession 已確認存檔的職業在資料表裡。 */
+export function classOf(s: Session, state: CharacterState): ClassDef {
+  return classById(s, state.classId)
 }
 
 /** 角色目前的屬性：基礎屬性加上增益給的臨時屬性（只用來算衍生數值，不存檔、不影響配點）。 */

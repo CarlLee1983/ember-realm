@@ -7,6 +7,7 @@ import { step } from './tick'
 import { STEP_MS } from './timing'
 import type { Classes } from '../data/classes'
 import type { EquipmentSlots } from '../data/equipment'
+import type { Skills } from '../data/skills'
 import type { WeaponTypes } from '../data/weapons'
 import type { World } from './world'
 
@@ -22,6 +23,8 @@ export interface Game {
   readonly classes: Classes
   /** 武器類型與裝備欄位資料；畫面用它排裝備欄與判斷握法。 */
   readonly weaponTypes: WeaponTypes
+  /** 技能資料；建角畫面用它顯示職業的起手技能名稱。 */
+  readonly skills: Skills
   readonly equipmentSlots: EquipmentSlots
   dispatch(command: Command): CommandResult
   advance(ms: number): void
@@ -39,6 +42,7 @@ export function createGame(options: GameOptions): Game {
     world: options.world,
     classes: options.classes,
     weaponTypes: options.weaponTypes,
+    skills: options.skills,
     equipmentSlots: options.equipmentSlots,
     dispatch(command) {
       const result = executeCommand(session, command)

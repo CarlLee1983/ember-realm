@@ -35,6 +35,8 @@ export function checkStatusData(skills: Skills, items: Items, weaponTypes: Weapo
     } else if (effect.kind === 'shield') {
       if (!positiveInteger(effect.durationMs)) throw new Error(`護盾的持續時間要是正整數（毫秒）：${id}`)
       if (!(effect.amount >= 0 && (effect.maxHpPercent ?? 0) >= 0 && effect.amount + (effect.maxHpPercent ?? 0) > 0)) throw new Error(`護盾的吸收量要大於 0：${id}`)
+    } else if (effect.kind === 'strike' && effect.onHit) {
+      checkOnHit(effect.onHit, id)
     } else if (effect.kind === 'buff' && effect.reaction) {
       checkReaction(effect.reaction, weaponTypes, id)
     } else if (effect.kind === 'passive' && effect.onHit) {

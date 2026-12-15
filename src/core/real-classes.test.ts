@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { classes } from '../data/classes'
+import { equipmentSlots } from '../data/equipment'
+import { items } from '../data/items'
+import { monsterKinds } from '../data/monsters'
+import { skills } from '../data/skills'
+import { weaponTypes } from '../data/weapons'
+import { world } from '../data/world'
+import { createGame } from './game'
+import { mulberry32 } from './random'
+import { parseSave } from './save'
+
+/** 用正式的世界與職業資料建角：每個職業的起始配備、起手技能、快捷欄與衍生數值，加上存檔來回。 */
+const newGame = (save?: Parameters<typeof createGame>[0]['save']) => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, save })
+const create = (classId: string, points: Partial<Record<'str' | 'dex' | 'con' | 'int' | 'spi', number>>) => {
+  const game = newGame()
+  const result = game.dispatch({ type: 'create-character', classId, name: '艾倫', points: { str: 0, dex: 0, con: 0, int: 0, spi: 0, ...points } })
+  return { game, result }
+}
+
+describe('用正式資料建角', () => {
+  it('守爐衛：徒手、起手技能烈焰重擊與灰燼護體、快捷欄與藥水、衍生數值', () => {
+    const { game, result } = create('warden', { str: 4, dex: 2, con: 2, int: 2, spi: 2 })
+
+    expect(result.ok).toBe(true)
+    const snapshot = game.snapshot()
+    expect(snapshot.character).toMatchObject({ classId: 'warden', className: '守爐衛', attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, hp: 110, mp: 34 })
+    expect(snapshot.skills.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
+    expect(snapshot.inventory.equipment.weapon).toEqual([null])
+    expect(snapshot.inventory.ammo).toBeNull()
+    expect(snapshot.inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['mp-potion', 1], ['return-scroll', 1]])
+  })
+
+  it('獵燼者：穿著灰燼短弓、彈藥欄一百支灰燼箭（不占背包）、起手技能精準射擊與滯燼箭', () => {
+    const { game } = create('ashhunter', { str: 2, dex: 4, con: 2, int: 2, spi: 2 })
+
+    const snapshot = game.snapshot()
+    expect(snapshot.character).toMatchObject({ classId: 'ashhunter', className: '獵燼者', attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 }, hp: 88, mp: 44 })
+    expect(snapshot.skills.map(skill => skill.id)).toEqual(['precise-shot', 'cinder-arrow'])
+    expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['ash-bow'])
+    expect(snapshot.inventory.weaponType).toBe('bow')
+    expect(snapshot.inventory.ammo).toMatchObject({ item: { id: 'ash-arrow' }, quantity: 100 })
+    expect(snapshot.inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'mp-potion', 'return-scroll'])
+    expect(snapshot.character?.derived).toMatchObject({ rangedDamage: 20, rangedHit: 25 })
+  })
+
+  it('焰語者：穿著餘燼法杖、點數 16、智力與精神可加到 20，起手技能火矢與癒光，MP 最多', () => {
+    const { game } = create('flamespeaker', { dex: 2, con: 2, int: 6, spi: 6 })
+
+    const snapshot = game.snapshot()
+    expect(snapshot.character).toMatchObject({ classId: 'flamespeaker', className: '焰語者', attributes: { str: 5, dex: 9, con: 8, int: 17, spi: 17 }, hp: 70, mp: 70 })
+    expect(snapshot.skills.map(skill => skill.id)).toEqual(['firebolt', 'mend'])
+    expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['ember-staff'])
+    expect(snapshot.character?.derived).toMatchObject({ magicDamage: 8, mpRegen: 7, magicResist: 4 })
+    expect(create('flamespeaker', { int: 10, spi: 6 }).result).toEqual({ ok: false, reason: 'attribute-over-cap' })
+  })
+
+  it('煙行者：穿著煙燼雙刃、起手技能煙遁與突襲，衍生數值', () => {
+    const { game } = create('smokewalker', { str: 4, dex: 4, con: 2, int: 2, spi: 2 })
+
+    const snapshot = game.snapshot()
+    expect(snapshot.character).toMatchObject({ classId: 'smokewalker', className: '煙行者', attributes: { str: 15, dex: 14, con: 10, int: 7, spi: 8 }, hp: 100, mp: 36 })
+    expect(snapshot.skills.map(skill => skill.id)).toEqual(['smoke-veil', 'ambush'])
+    expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['twin-daggers'])
+    expect(snapshot.inventory.weaponType).toBe('dual-daggers')
+  })
+
+  it('四個職業的存檔都能存回再讀：職業 id、已學技能、穿著與彈藥一樣', () => {
+    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }]] as const) {
+      const { game } = create(classId, points)
+      const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
+      expect(save, classId).not.toBeNull()
+      const parsed = parseSave(JSON.parse(JSON.stringify(save)), classes)
+      if (!parsed.ok) throw new Error(`${classId} 的存檔讀不回來`)
+
+      const reloaded = newGame(parsed.save).snapshot()
+
+      expect(reloaded.character?.classId, classId).toBe(classId)
+      expect(reloaded.skills.map(skill => skill.id), classId).toEqual(game.snapshot().skills.map(skill => skill.id))
+      expect(reloaded.inventory.equipment, classId).toEqual(game.snapshot().inventory.equipment)
+      expect(reloaded.inventory.ammo, classId).toEqual(game.snapshot().inventory.ammo)
+    }
+  })
+})

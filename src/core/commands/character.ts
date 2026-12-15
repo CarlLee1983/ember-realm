@@ -2,7 +2,7 @@ import { characterRules } from '../../data/character'
 import { allocatePoints, checkAllocation, checkCreation, checkReset, newCharacter, resetAttributes } from '../character'
 import { consumeItem } from '../consumables'
 import { restoreHotbar } from '../hotbar'
-import { classOf, emit, type Session } from '../session'
+import { classById, classOf, emit, type Session } from '../session'
 import { starterSkillIds } from '../learning'
 import { giveStarterKit } from '../starter-kit'
 import type { CommandOf, CommandResult } from './types'
@@ -14,13 +14,12 @@ export function runCharacterCommand(s: Session, command: CharacterCommand): Comm
   switch (command.type) {
     case 'create-character': {
       if (s.character) return { ok: false, reason: 'character-exists' }
-      const { startingClassId } = characterRules
-      const classDef = s.classes[startingClassId]
-      if (!classDef) throw new Error(`職業資料沒有：${startingClassId}`)
-      const reason = checkCreation(command.name, command.points, classDef)
+      const { classId } = command
+      const reason = checkCreation(command.name, classId, command.points, s.classes)
       if (reason) return { ok: false, reason }
-      s.character = newCharacter(command.name, command.points, startingClassId, classDef)
-      s.inventory = giveStarterKit(s.inventory, s.items, classDef.starterKit)
+      const classDef = classById(s, classId)
+      s.character = newCharacter(command.name, command.points, classId, classDef)
+      s.inventory = giveStarterKit(s.inventory, s.gear, { classId, classDef, level: characterRules.startingLevel })
       s.learned = starterSkillIds(classDef)
       s.hotbar = restoreHotbar(classDef.starterKit.hotbar, s.skills, s.items, s.learned)
       return { ok: true }

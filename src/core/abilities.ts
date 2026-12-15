@@ -75,7 +75,7 @@ export function useSkill(s: Session, state: CharacterState, skillId: string): Co
   const flatDamage = Math.round(hpCost * (skill.hpDamageRatio ?? 0))
   s.character = paid
   if (effect.kind === 'strike' && plan) {
-    s.character = resolveFire(s, paid, plan, monster, { hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage })
+    s.character = resolveFire(s, paid, plan, monster, { hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage, onHit: effect.onHit })
   } else if (effect.kind === 'magic-damage' && plan) {
     s.character = castMagicDamage(s, paid, plan, monster, effect.power, bonus, flatDamage)
   } else if (effect.kind === 'status') {

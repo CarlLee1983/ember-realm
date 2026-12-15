@@ -39,6 +39,9 @@ export const noStarterKit: StarterKit = { gold: 0, items: [], hotbar: Array.from
 export const testClasses: Classes = {
   warden: {
     name: '守爐衛',
+    role: '重裝近戰',
+    tags: ['近戰'],
+    summary: '測試用的守爐衛',
     base: {
       meleeDamage: 14,
       meleeHit: 19,
@@ -74,6 +77,9 @@ export const testClasses: Classes = {
   /** 只能用雙短刃與單手刃、只能穿輕材質的職業；載入存檔時把 classId 改成它，就能測職業限制。 */
   rogue: {
     name: '遊俠',
+    role: '輕裝',
+    tags: ['雙刃'],
+    summary: '測試用的遊俠',
     base: {
       meleeDamage: 14,
       meleeHit: 19,
@@ -157,6 +163,8 @@ export const testSkills: Skills = {
   pierce: { name: '貫穿', description: '沿直線打穿', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'line', length: 5, width: 1, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   blast: { name: '爆裂', description: '以目標為中心的圓', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'target-circle', radius: 2, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   quake: { name: '震地', description: '以自身為中心的圓', mpCost: 6, cooldownMs: 1000, shape: { kind: 'self-circle', radius: 2, maxTargets: 2 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
+  thump: { name: '震擊', description: '自身圓重擊，命中必定暈眩', mpCost: 1, cooldownMs: 0, shape: { kind: 'self-circle', radius: 2, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 100, onHit: { status: 'stun', chance: 1, durationMs: 2000 } } },
+  thumpMaybe: { name: '試探震擊', description: '自身圓重擊，命中有六成機率暈眩', mpCost: 1, cooldownMs: 0, shape: { kind: 'self-circle', radius: 2, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 100, onHit: { status: 'stun', chance: 0.6, durationMs: 2000 } } },
   ...statusTestSkills(),
   ...spellTestSkills(),
 }
@@ -239,6 +247,8 @@ export interface TestGameOptions {
   readonly items?: Items
   readonly skills?: Skills
   readonly classes?: Classes
+  /** 建角的職業 id（createGameWithCharacter 起用）；預設守爐衛。 */
+  readonly classId?: string
   readonly points?: Attributes
   /** 覆寫存檔裡的角色欄位（createGameWithInventory 用），例如造出受傷或有未分配點數的角色。 */
   readonly character?: Partial<SaveData['character']>
@@ -268,7 +278,7 @@ const baseRates: Rates = { exp: 1, gold: 1, drop: 1 }
 /** 已建好角色的遊戲（倍率預設全 1）；測試移動等與建角無關的行為時使用。 */
 export function createGameWithCharacter(place: GameMap | World, options: TestGameOptions = {}): Game {
   const game = createTestGame(place, options)
-  game.dispatch({ type: 'create-character', name: '艾倫', points: options.points ?? wardenPoints })
+  game.dispatch({ type: 'create-character', classId: options.classId ?? 'warden', name: '艾倫', points: options.points ?? wardenPoints })
   game.dispatch({ type: 'set-rates', ...baseRates, ...options.rates })
   game.drainEvents()
   if (!options.learned) return game

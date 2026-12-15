@@ -1,4 +1,3 @@
-import { characterRules } from '../data/character'
 import { classes, type ClassDef } from '../data/classes'
 import { equipmentSlots, weaponSlotId } from '../data/equipment'
 import { items } from '../data/items'
@@ -23,8 +22,9 @@ import type { Rates } from './rates'
 /** 每隔多久做一次決策（遊戲毫秒）；戰鬥與走路由核心自己推進。 */
 const DECISION_MS = 250
 
-/** 守爐衛的建角配點與之後升級點數的輪替。 */
-const creationPoints = { str: 5, dex: 2, con: 4, int: 0, spi: 1 } as const
+/** 典型玩家玩守爐衛（其他職業的策略在後續切片）：建角配點湊成力 13、敏 10、體 12、智 8、精 9，之後升級點數輪替分配。 */
+const botClassId = 'warden'
+const creationPoints = { str: 3, dex: 2, con: 2, int: 2, spi: 3 } as const
 const pointRotation: readonly AttributeKey[] = ['str', 'con', 'str', 'dex']
 
 const HP_POTION_TARGET = 4
@@ -71,7 +71,7 @@ const gearScore = (item: { readonly bonuses?: ItemInfo['bonuses'] } | null) => (
 const gearSlots = [weaponSlotId, 'body']
 
 /** 職業能用這件裝備（武器類型與防具材質都在職業的清單裡）；典型玩家不買穿不了的東西。 */
-const usableBy = (classDef: ClassDef, item: ItemInfo) =>
+const usableBy = (classDef: ClassDef, item: Pick<ItemInfo, 'weaponType' | 'armorMaterial'>) =>
   (item.weaponType === undefined || classDef.weaponTypes.includes(item.weaponType)) && (item.armorMaterial === undefined || classDef.armorMaterials.includes(item.armorMaterial))
 
 const targetGear = new Set(trainingZones.flatMap(zone => zone.targetGear))
@@ -112,13 +112,13 @@ const restoreOf = (itemId: string) => {
 
 export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
   const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots })
-  const classDef = game.classes[characterRules.startingClassId]
-  if (!classDef) throw new Error('職業資料沒有建角用的職業')
+  const classDef = game.classes[botClassId]
+  if (!classDef) throw new Error('職業資料沒有典型玩家的職業')
   /** 這個欄位目前穿的裝備；沒穿為 null。 */
   const wornIn = (snap: Snapshot, slot: string) => snap.inventory.equipment[slot]?.[0] ?? null
   /** 值得考慮的裝備：在典型玩家管的欄位、職業穿得了；回傳該穿的欄位 id，否則 null。 */
   const gearSlotOf = (item: ItemInfo) => (item.slot !== undefined && gearSlots.includes(item.slot) && usableBy(classDef, item) ? item.slot : null)
-  game.dispatch({ type: 'create-character', name: '艾倫', points: creationPoints })
+  game.dispatch({ type: 'create-character', classId: botClassId, name: '艾倫', points: creationPoints })
   game.dispatch({ type: 'set-rates', ...rates })
   game.drainEvents()
 
@@ -287,7 +287,7 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
       if (ground.loot.kind === 'gold') return true
       const item = items[ground.loot.itemId]
       if (item?.kind === 'consumable') return !stocked && (restoreOf(ground.loot.itemId)?.hp ?? 0) > 0
-      if (item?.kind === 'weapon' || item?.kind === 'armor') return gearScore(item) > gearScore(wornIn(snap, item.slot ?? '')) || targetGear.has(ground.loot.itemId)
+      if (item?.kind === 'weapon' || item?.kind === 'armor') return usableBy(classDef, item) && (gearScore(item) > gearScore(wornIn(snap, item.slot ?? '')) || targetGear.has(ground.loot.itemId))
       return false
     }
     const loot = nearest(snap.groundItems.filter(item => !refused.has(item.id) && wanted(item) && distance(item, here) <= PICKUP_RADIUS))

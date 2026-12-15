@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { addPoints, createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
+import { addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
 const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
@@ -192,10 +192,8 @@ test.describe('舊版存檔', () => {
     const dialog = page.getByRole('dialog', { name: '建立角色' })
     await expect(dialog.getByRole('alert')).toContainText('保留位置已經有另一份舊版存檔')
     expect(await page.evaluate(key => localStorage.getItem(key), legacyKey)).toBe(earlier)
-    await dialog.getByLabel('名稱').fill('新角')
-    await addPoints(page, '力量', 6)
-    await addPoints(page, '敏捷', 2)
-    await addPoints(page, '體質', 4)
+    await reachPoints(page, 'warden', '新角')
+    for (const [attribute, count] of pointPlans.warden ?? []) await addPoints(page, attribute, count)
     await expect(dialog.getByRole('button', { name: '確認' })).toBeDisabled()
 
     await dialog.getByLabel('取代已保留的舊版存檔').check()

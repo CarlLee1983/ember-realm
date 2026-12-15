@@ -14,6 +14,12 @@ export interface ClassSkill {
 /** 職業（見 GLOSSARY「職業」）：成長、裝備限制、可學技能與起始配備。 */
 export interface ClassDef {
   readonly name: string
+  /** 一句話定位（建角的職業清單顯示）。 */
+  readonly role: string
+  /** 玩法標籤（建角畫面顯示用，不參與規則）。 */
+  readonly tags: readonly string[]
+  /** 一兩句簡介（建角的職業詳情顯示）。 */
+  readonly summary: string
   /** 各衍生數值的基礎值（尚未加屬性階梯、等級與裝備）。 */
   readonly base: Readonly<Record<DerivedStatKey, number>>
   /** 近戰與遠程命中每升一級增加的量。 */
@@ -31,7 +37,7 @@ export interface ClassDef {
   readonly hpGrowth: Breakpoints
   /** 每級 MP 成長：[精神, 每級成長]。 */
   readonly mpGrowth: Breakpoints
-  /** 能用的武器類型（WeaponTypes 的鍵）。 */
+  /** 能用的武器類型（WeaponTypes 的鍵）；第一個是這個職業的主要武器。 */
   readonly weaponTypes: readonly string[]
   /** 能穿的防具材質。 */
   readonly armorMaterials: readonly ArmorMaterial[]
@@ -43,30 +49,19 @@ export interface ClassDef {
 
 export type Classes = Readonly<Record<string, ClassDef>>
 
-/** 職業資料；鍵是角色狀態與存檔引用的職業 id。 */
+/**
+ * 職業資料；鍵是角色狀態與存檔引用的職業 id。四個職業的基礎屬性總和都是 40，建角點數補足差距（總和落在 50 到 58，見 classes-content.test.ts）；
+ * HP／MP 數值依定位：守爐衛 HP 最高、MP 最低，焰語者 HP 最低、MP 最高，獵燼者居中，煙行者 HP 偏高、MP 偏低。
+ */
 export const classes: Classes = {
   warden: {
     name: '守爐衛',
-    base: {
-      meleeDamage: 14,
-      meleeHit: 19,
-      rangedDamage: 10,
-      rangedHit: 10,
-      dodge: 10,
-      defense: 5,
-      hpMax: 110,
-      hpRegen: 5,
-      magicDamage: 0,
-      mpMax: 34,
-      mpRegen: 4,
-      magicResist: 0,
-      attackSpeed: 100,
-      moveSpeed: 100,
-      damageReduction: 0,
-      carryCapacity: 60,
-    },
+    role: '重裝近戰',
+    tags: ['近戰', '減傷', '反擊'],
+    summary: '守著最後的爐火站在最前線，穿得起最重的甲，拿得動最沉的兵器；站得越久，越難被打倒。',
+    base: { meleeDamage: 14, meleeHit: 19, rangedDamage: 10, rangedHit: 10, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 60 },
     hitPerLevel: 1,
-    attributes: { str: 8, dex: 8, con: 8, int: 8, spi: 8 },
+    attributes: { str: 10, dex: 8, con: 10, int: 6, spi: 6 },
     creation: { points: 12, cap: 16, capOverrides: { str: 18, con: 18 } },
     hpGrowth: [[0, 10], [14, 12], [22, 14], [30, 16]],
     mpGrowth: [[0, 3], [14, 4], [22, 5], [30, 6]],
@@ -76,6 +71,10 @@ export const classes: Classes = {
       { skillId: 'flame-strike', minLevel: 1, starter: true },
       { skillId: 'ash-ward', minLevel: 1, starter: true },
       { skillId: 'battle-fervor', minLevel: 5 },
+      { skillId: 'hearth-quake', minLevel: 20 },
+      { skillId: 'hearth-wall', minLevel: 30 },
+      { skillId: 'undying-ember', minLevel: 35 },
+      { skillId: 'riposte-stance', minLevel: 45 },
     ],
     starterKit: {
       gold: 0,
@@ -87,6 +86,138 @@ export const classes: Classes = {
       hotbar: [
         { kind: 'skill', skillId: 'flame-strike' },
         { kind: 'skill', skillId: 'ash-ward' },
+        null,
+        { kind: 'item', itemId: 'hp-potion' },
+        { kind: 'item', itemId: 'mp-potion' },
+        { kind: 'item', itemId: 'return-scroll' },
+        null,
+        null,
+      ],
+    },
+  },
+  ashhunter: {
+    name: '獵燼者',
+    role: '遠程射手',
+    tags: ['遠程', '箭矢', '控場'],
+    summary: '在灰燼野地用弓追獵，靠敏捷拉開距離，一箭一箭把獵物磨倒；箭要自己補，沒箭就只是拿著弓的人。',
+    base: { meleeDamage: 12, meleeHit: 17, rangedDamage: 14, rangedHit: 19, dodge: 12, defense: 4, hpMax: 88, hpRegen: 4, magicDamage: 0, mpMax: 44, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 55 },
+    hitPerLevel: 1,
+    attributes: { str: 7, dex: 12, con: 8, int: 6, spi: 7 },
+    creation: { points: 12, cap: 16, capOverrides: { dex: 18 } },
+    hpGrowth: [[0, 8], [14, 10], [22, 12], [30, 14]],
+    mpGrowth: [[0, 4], [14, 5], [22, 6], [30, 7]],
+    weaponTypes: ['bow', 'one-handed-blade'],
+    armorMaterials: ['light', 'medium'],
+    skills: [
+      { skillId: 'precise-shot', minLevel: 1, starter: true },
+      { skillId: 'cinder-arrow', minLevel: 1, starter: true },
+      { skillId: 'ember-sight', minLevel: 6 },
+      { skillId: 'ash-stride', minLevel: 10 },
+      { skillId: 'multishot', minLevel: 18 },
+      { skillId: 'pierce-shot', minLevel: 24 },
+      { skillId: 'blood-for-mana', minLevel: 28 },
+      { skillId: 'arrow-rain', minLevel: 40 },
+    ],
+    starterKit: {
+      gold: 0,
+      items: [
+        { itemId: 'hp-potion', quantity: 3 },
+        { itemId: 'mp-potion', quantity: 1 },
+        { itemId: 'return-scroll', quantity: 1 },
+      ],
+      equipped: ['ash-bow'],
+      ammo: { itemId: 'ash-arrow', quantity: 100 },
+      hotbar: [
+        { kind: 'skill', skillId: 'precise-shot' },
+        { kind: 'skill', skillId: 'cinder-arrow' },
+        null,
+        { kind: 'item', itemId: 'hp-potion' },
+        { kind: 'item', itemId: 'mp-potion' },
+        { kind: 'item', itemId: 'return-scroll' },
+        null,
+        null,
+      ],
+    },
+  },
+  flamespeaker: {
+    name: '焰語者',
+    role: '法術與控場',
+    tags: ['法術', '範圍', '控場'],
+    summary: '向餘燼借火的施法者，智力與精神決定一切；MP 是命脈，身子骨薄，只穿得了輕便的衣袍。',
+    base: { meleeDamage: 8, meleeHit: 14, rangedDamage: 8, rangedHit: 12, dodge: 8, defense: 2, hpMax: 70, hpRegen: 3, magicDamage: 2, mpMax: 70, mpRegen: 5, magicResist: 2, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 45 },
+    hitPerLevel: 1,
+    attributes: { str: 5, dex: 7, con: 6, int: 11, spi: 11 },
+    creation: { points: 16, cap: 16, capOverrides: { int: 20, spi: 20 } },
+    hpGrowth: [[0, 6], [14, 8], [22, 10], [30, 12]],
+    mpGrowth: [[0, 5], [14, 7], [22, 9], [30, 11]],
+    weaponTypes: ['staff', 'one-handed-blade'],
+    armorMaterials: ['light'],
+    skills: [
+      { skillId: 'firebolt', minLevel: 1, starter: true },
+      { skillId: 'mend', minLevel: 1, starter: true },
+      { skillId: 'fireball', minLevel: 8 },
+      { skillId: 'lull', minLevel: 10 },
+      { skillId: 'frostbind', minLevel: 16 },
+      { skillId: 'ward-of-ash', minLevel: 20 },
+      { skillId: 'hush', minLevel: 24 },
+      { skillId: 'smoke-shroud', minLevel: 28 },
+      { skillId: 'firestorm', minLevel: 34 },
+      { skillId: 'ember-fall', minLevel: 46 },
+    ],
+    starterKit: {
+      gold: 0,
+      items: [
+        { itemId: 'hp-potion', quantity: 2 },
+        { itemId: 'mp-potion', quantity: 3 },
+        { itemId: 'return-scroll', quantity: 1 },
+      ],
+      equipped: ['ember-staff'],
+      hotbar: [
+        { kind: 'skill', skillId: 'firebolt' },
+        { kind: 'skill', skillId: 'mend' },
+        null,
+        { kind: 'item', itemId: 'hp-potion' },
+        { kind: 'item', itemId: 'mp-potion' },
+        { kind: 'item', itemId: 'return-scroll' },
+        null,
+        null,
+      ],
+    },
+  },
+  smokewalker: {
+    name: '煙行者',
+    role: '隱身突襲',
+    tags: ['近戰', '隱身', '耗血'],
+    summary: '藏身煙霧裡的刺客，先隱身再突襲，用自己的血換更狠的一擊；藥水是命，壓血與回血就是節奏。',
+    base: { meleeDamage: 15, meleeHit: 19, rangedDamage: 11, rangedHit: 13, dodge: 12, defense: 4, hpMax: 100, hpRegen: 4, magicDamage: 0, mpMax: 36, mpRegen: 3, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 60 },
+    hitPerLevel: 1,
+    attributes: { str: 11, dex: 10, con: 8, int: 5, spi: 6 },
+    creation: { points: 14, cap: 16, capOverrides: { str: 18, dex: 18 } },
+    hpGrowth: [[0, 9], [14, 11], [22, 13], [30, 15]],
+    mpGrowth: [[0, 3], [14, 4], [22, 5], [30, 6]],
+    weaponTypes: ['dual-daggers', 'one-handed-blade'],
+    armorMaterials: ['light', 'medium'],
+    skills: [
+      { skillId: 'smoke-veil', minLevel: 1, starter: true },
+      { skillId: 'ambush', minLevel: 1, starter: true },
+      { skillId: 'envenom', minLevel: 6 },
+      { skillId: 'shadow-step', minLevel: 10 },
+      { skillId: 'ember-surge', minLevel: 18 },
+      { skillId: 'twin-fang', minLevel: 22 },
+      { skillId: 'desperation', minLevel: 26 },
+      { skillId: 'blood-strike', minLevel: 35 },
+    ],
+    starterKit: {
+      gold: 0,
+      items: [
+        { itemId: 'hp-potion', quantity: 5 },
+        { itemId: 'mp-potion', quantity: 1 },
+        { itemId: 'return-scroll', quantity: 1 },
+      ],
+      equipped: ['twin-daggers'],
+      hotbar: [
+        { kind: 'skill', skillId: 'smoke-veil' },
+        { kind: 'skill', skillId: 'ambush' },
         null,
         { kind: 'item', itemId: 'hp-potion' },
         { kind: 'item', itemId: 'mp-potion' },

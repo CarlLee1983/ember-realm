@@ -96,8 +96,8 @@ test('視窗裡的道具與技能圖示是真的圖檔（32×32），不是破�
   await page.keyboard.press('KeyI')
   await page.keyboard.press('KeyK')
   const skills = page.getByRole('dialog', { name: '技能' })
-  await expect(skills.locator('img.icon')).toHaveCount(3)
-  await expect.poll(() => skills.locator('img.icon').evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([32, 32, 32])
+  await expect(skills.locator('img.icon')).toHaveCount(7)
+  await expect.poll(() => skills.locator('img.icon').evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual(Array.from({ length: 7 }, () => 32))
 })
 
 /** 每一幀記錄玩家與怪物的姿勢，直到想看的都出現過（或逾時）；姿勢只撐幾百毫秒，輪詢一次一次看會漏掉。 */

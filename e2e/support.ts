@@ -17,12 +17,38 @@ export async function addPoints(page: Page, attribute: '力量' | '敏捷' | '�
   for (let i = 0; i < count; i++) await plus.click()
 }
 
-/** 建出力 14、敏 10、體 12、智 8、精 8 的守爐衛並確認。 */
-export async function createCharacter(page: Page, name = '艾倫') {
+type PointPlan = readonly (readonly ['力量' | '敏捷' | '體質' | '智力' | '精神', number])[]
+
+/** 各職業建角時把點數分完的配法；守爐衛配成力 14、敏 10、體 12、智 8、精 8，既有的存檔與數值斷言都沿用這組。 */
+export const pointPlans: Readonly<Record<string, PointPlan>> = {
+  warden: [['力量', 4], ['敏捷', 2], ['體質', 2], ['智力', 2], ['精神', 2]],
+  ashhunter: [['力量', 2], ['敏捷', 4], ['體質', 2], ['智力', 2], ['精神', 2]],
+  flamespeaker: [['敏捷', 2], ['體質', 2], ['智力', 6], ['精神', 6]],
+  smokewalker: [['力量', 4], ['敏捷', 4], ['體質', 2], ['智力', 2], ['精神', 2]],
+}
+
+/** 建角第一步：填名稱、按下一步；停在選職業。 */
+export async function submitName(page: Page, name: string) {
   await page.getByLabel('名稱').fill(name)
-  await addPoints(page, '力量', 6)
-  await addPoints(page, '敏捷', 2)
-  await addPoints(page, '體質', 4)
+  await page.getByRole('button', { name: '下一步' }).click()
+}
+
+/** 建角第二步：選職業、按下一步；停在配點。 */
+export async function chooseClass(page: Page, classId: string) {
+  await page.getByTestId(`class-${classId}`).click()
+  await page.getByRole('button', { name: '下一步' }).click()
+}
+
+/** 走完建角的前兩步（名稱、職業），停在配點畫面。 */
+export async function reachPoints(page: Page, classId = 'warden', name = '艾倫') {
+  await submitName(page, name)
+  await chooseClass(page, classId)
+}
+
+/** 建出指定職業的角色並確認（預設守爐衛）。 */
+export async function createCharacter(page: Page, name = '艾倫', classId = 'warden') {
+  await reachPoints(page, classId, name)
+  for (const [attribute, count] of pointPlans[classId] ?? []) await addPoints(page, attribute, count)
   await page.getByRole('button', { name: '確認' }).click()
   await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
 }
@@ -91,7 +117,19 @@ export async function startNearLevelUp(page: Page) {
     muted: false,
     rates: { exp: 20, gold: 1, drop: 1 },
   }
-  await page.evaluate(text => localStorage.setItem('ember-realm:save', text), JSON.stringify(save))
+  // 先等兩個畫面幀：前一步（例如改倍率）排定的存檔在下一幀才寫，晚於這裡寫入就會把存檔 fixture 蓋掉。
+  await page.evaluate(
+    text =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            localStorage.setItem('ember-realm:save', text)
+            resolve()
+          }),
+        )
+      }),
+    JSON.stringify(save),
+  )
   await page.reload()
   await openGame(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)

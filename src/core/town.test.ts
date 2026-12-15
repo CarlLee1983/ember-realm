@@ -33,7 +33,7 @@ function reachable(map: GameMap, from: Tile, to: Tile): boolean {
 
 /** 建好角色（倍率調成 1：這裡驗證的是資料本身的基礎數值），從城鎮出生點走到南邊城門，進入野外（落在 (11, 1)）。 */
 function enterField(game: Game) {
-  game.dispatch({ type: 'create-character', name: '艾倫', points })
+  game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points })
   game.dispatch({ type: 'set-rates', exp: 1, gold: 1, drop: 1 })
   game.dispatch({ type: 'move', to: { x: 11, y: 19 } })
   collectUntil(game, events => events.some(event => event.type === 'map-changed'))
@@ -98,6 +98,7 @@ describe('世界資料', () => {
       { name: 'HP 藥水', price: 30 },
       { name: '強效 HP 藥水', price: 90 },
       { name: 'MP 藥水', price: 30 },
+      { name: '強效 MP 藥水', price: 90 },
       { name: '回城卷軸', price: 60 },
       { name: '屬性重置道具', price: 240 },
       { name: '生鏽短劍', price: 45 },
@@ -122,6 +123,12 @@ describe('世界資料', () => {
       { name: '灰燼印戒', price: 250 },
       { name: '灰燼箭', price: 2 },
       { name: '技能書：戰意燃燒', price: 150 },
+      { name: '技能書：燼目', price: 150 },
+      { name: '技能書：燼步', price: 220 },
+      { name: '技能書：火球', price: 200 },
+      { name: '技能書：睡眠', price: 230 },
+      { name: '技能書：附毒', price: 150 },
+      { name: '技能書：迅影', price: 220 },
     ])
     expect(game.snapshot().npcs[2]?.line).toContain('地城')
   })
@@ -194,7 +201,7 @@ describe('世界資料', () => {
 
   it('新遊戲的倍率預設是經驗 10、金幣 10、掉寶 3，建角時職業是守爐衛', () => {
     const game = newGame()
-    game.dispatch({ type: 'create-character', name: '艾倫', points })
+    game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points })
 
     expect(game.snapshot().rates).toEqual({ exp: 10, gold: 10, drop: 3 })
     expect(game.snapshot().character).toMatchObject({ classId: 'warden', className: '守爐衛' })
@@ -203,7 +210,7 @@ describe('世界資料', () => {
   it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，學會烈焰重擊與灰燼護體，快捷欄 1 到 5 格依序是兩個技能與三種消耗品', () => {
     const game = newGame()
 
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
+    game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
     const { inventory, hotbar, skills: learned } = game.snapshot()
     expect(learned.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])

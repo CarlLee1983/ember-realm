@@ -1,5 +1,5 @@
 import { characterRules, growthRules } from '../data/character'
-import type { ClassDef } from '../data/classes'
+import type { ClassDef, Classes } from '../data/classes'
 import { freezeDeep } from './events'
 import { expToNextLevel, levelCap } from './experience'
 import { attributeKeys, deriveStats, mapAttributes, sumOf, type AttributeKey, type Attributes, type DerivedStats } from './stats'
@@ -8,7 +8,7 @@ export { attributeKeys, characterRules, deriveStats, expToNextLevel, growthRules
 export { derivedStatKeys, nextThreshold, type DerivedStatKey, type Threshold } from './stats'
 
 export type CreationPointsRejection = 'invalid-points' | 'points-sum-mismatch' | 'attribute-over-cap'
-export type CreationRejection = 'invalid-name' | CreationPointsRejection
+export type CreationRejection = 'invalid-name' | 'unknown-class' | CreationPointsRejection
 
 /** 控制字元與格式字元（零寬空白、RTL 反轉等）都看不見，名稱不得含有。 */
 const invisibleCharacter = /[\p{Cc}\p{Cf}]/u
@@ -37,9 +37,16 @@ export function checkCreationPoints(points: Attributes, classDef: ClassDef): Cre
   return null
 }
 
-/** 建角指令的檢查，核心與建角畫面共用；通過回傳 null。 */
-export function checkCreation(name: string, points: Attributes, classDef: ClassDef): CreationRejection | null {
-  return isValidName(name) ? checkCreationPoints(points, classDef) : 'invalid-name'
+/** 職業 id 對到的職業資料；只認資料表自己的鍵（不吃原型鏈上的 constructor 之類）。 */
+export function findClass(classes: Classes, classId: string): ClassDef | null {
+  return Object.hasOwn(classes, classId) ? (classes[classId] ?? null) : null
+}
+
+/** 建角指令的檢查，核心與建角畫面共用，依序是名稱、職業 id、配點（點數與上限讀該職業的資料）；通過回傳 null。 */
+export function checkCreation(name: string, classId: string, points: Attributes, classes: Classes): CreationRejection | null {
+  if (!isValidName(name)) return 'invalid-name'
+  const classDef = findClass(classes, classId)
+  return classDef ? checkCreationPoints(points, classDef) : 'unknown-class'
 }
 
 export type AllocationRejection = 'invalid-points' | 'insufficient-points' | 'over-attribute-cap'
