@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { experienceCurve } from '../data/character'
+import { attributeBreakpoints, attributeKeys, derivedStatKeys, growthRules } from '../data/character'
+import { classes } from '../data/classes'
+import { experienceCurve } from './experience'
 import { items, rarities, type ItemDef } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
@@ -98,11 +100,11 @@ describe('內容資料', () => {
     }
   })
 
-  it('裝備隨區域成長：每往深一區，該區能掉的最強武器攻擊與最強防具防禦都更高', () => {
-    const best = (kinds: readonly string[], kind: 'weapon' | 'armor', key: 'attack' | 'defense') =>
+  it('裝備隨區域成長：每往深一區，該區能掉的最強武器近戰傷害與最強防具防禦都更高', () => {
+    const best = (kinds: readonly string[], kind: 'weapon' | 'armor', key: 'meleeDamage' | 'defense') =>
       Math.max(0, ...kinds.flatMap(dropsOf).flatMap(id => (items[id]?.kind === kind ? [items[id]?.bonuses?.[key] ?? 0] : [])))
     const ladder = Object.values(zones)
-    for (const [kind, key] of [['weapon', 'attack'], ['armor', 'defense']] as const) {
+    for (const [kind, key] of [['weapon', 'meleeDamage'], ['armor', 'defense']] as const) {
       const bests = ladder.map(kinds => best(kinds, kind, key))
       expect(bests, kind).toEqual([...bests].sort((a, b) => a - b))
       expect(new Set(bests).size, kind).toBe(bests.length)
@@ -135,11 +137,38 @@ describe('內容資料', () => {
     expect(shopEntries.find(entry => entry.itemId === 'hp-potion')?.price).toBeLessThanOrEqual(10 * near)
   })
 
-  it('經驗曲線嚴格遞增、每級至少是前一級的 1.2 倍；上限 15 級', () => {
-    expect(experienceCurve.length + 1).toBe(15)
+  it('經驗曲線嚴格遞增：40 級以前每級約前一級的 1.25 倍、之後約 1.05 倍；上限 99 級', () => {
+    expect(experienceCurve.length + 1).toBe(99)
     experienceCurve.forEach((needed, index) => {
       const previous = experienceCurve[index - 1]
-      if (previous !== undefined) expect(needed / previous, '第 ' + (index + 1) + ' 級').toBeGreaterThanOrEqual(1.2)
+      if (previous === undefined) return
+      expect(needed / previous, '第 ' + (index + 1) + ' 級').toBeGreaterThanOrEqual(index + 1 <= 40 ? 1.24 : 1.04)
     })
+  })
+
+  it('階梯斷點表：每張表的屬性值與累計加成都遞增，最後一項的屬性值就是屬性硬上限；衍生數值只掛在有定義的鍵上', () => {
+    for (const attribute of attributeKeys) {
+      for (const [stat, table] of Object.entries(attributeBreakpoints[attribute])) {
+        expect(derivedStatKeys, attribute + '→' + stat).toContain(stat)
+        expect(table.at(-1)?.[0], attribute + '→' + stat).toBe(growthRules.attributeHardCap)
+        table.slice(1).forEach(([from, bonus], index) => {
+          expect(from, attribute + '→' + stat).toBeGreaterThan(table[index]?.[0] ?? 0)
+          expect(bonus, attribute + '→' + stat).toBeGreaterThanOrEqual(table[index]?.[1] ?? 0)
+        })
+      }
+    }
+  })
+
+  it('職業資料：建角上限不超過屬性硬上限，基礎屬性在建角上限以內，HP／MP 成長表的最後一階在硬上限以內', () => {
+    for (const [id, classDef] of Object.entries(classes)) {
+      const { cap, capOverrides, points } = classDef.creation
+      expect(points, id).toBeGreaterThan(0)
+      for (const key of attributeKeys) {
+        const limit = capOverrides[key] ?? cap
+        expect(limit, id + '.' + key).toBeLessThanOrEqual(growthRules.attributeHardCap)
+        expect(classDef.attributes[key], id + '.' + key).toBeLessThanOrEqual(limit)
+      }
+      for (const table of [classDef.hpGrowth, classDef.mpGrowth]) expect(table.at(-1)?.[0], id).toBeLessThanOrEqual(growthRules.attributeHardCap)
+    }
   })
 })

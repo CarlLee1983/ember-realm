@@ -8,12 +8,12 @@ export async function openGame(page: Page) {
   await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
 }
 
-export async function addPoints(page: Page, attribute: '力量' | '敏捷' | '體質' | '智力', count: number) {
+export async function addPoints(page: Page, attribute: '力量' | '敏捷' | '體質' | '智力' | '精神', count: number) {
   const plus = page.getByRole('button', { name: `增加${attribute}` })
   for (let i = 0; i < count; i++) await plus.click()
 }
 
-/** 建出力 14、敏 10、體 12、智 8 的角色並確認。 */
+/** 建出力 14、敏 10、體 12、智 8、精 8 的守爐衛並確認。 */
 export async function createCharacter(page: Page, name = '艾倫') {
   await page.getByLabel('名稱').fill(name)
   await addPoints(page, '力量', 6)
@@ -53,7 +53,7 @@ export async function walkThroughPortal(page: Page, portal: { x: number; y: numb
   await expect.poll(() => page.evaluate(() => window.__ember!.drawnMapId())).toBe(mapId)
 }
 
-/** 在選項視窗按「全部設為 1」再關上視窗：新遊戲的倍率預設是 5／5／3，要斷言基礎數值的測試先呼叫它。 */
+/** 在選項視窗按「全部設為 1」再關上視窗：新遊戲的倍率預設是 10／10／3，要斷言基礎數值的測試先呼叫它。 */
 export async function useBaseRates(page: Page) {
   await page.keyboard.press('KeyO')
   const options = page.getByRole('dialog', { name: '選項' })

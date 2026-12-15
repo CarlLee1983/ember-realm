@@ -5,9 +5,9 @@ const storageKey = 'ember-realm:save'
 
 /** 3 級劍士（力 14、敏 10、體 12、智 8）：攻擊 17、防禦 8（含皮背心）、命中 23、迴避 10。 */
 const save = {
-  version: 1,
+  version: 2,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 3, highestLevel: 3, exp: 7, unspentPoints: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: {
     gold: 12,
@@ -39,7 +39,7 @@ test('背包視窗列出道具、重量與金幣；穿上前顯示新舊數值�
 
   await expect(page.getByTestId('inventory-gold')).toHaveText('12')
   await expect(page.getByTestId('inventory-weight')).toHaveText('18 / 90（20.0%）')
-  await expect(inventory.getByTestId('pack-item')).toHaveText([/生鏽短劍.*武器.*重 4.*攻擊 17 → 19（\+2）/, /餘燼長劍.*武器.*重 6.*攻擊 17 → 24（\+7）.*命中 23 → 26（\+3）/, /灰燼甲殼 ×3.*雜物.*重 3/])
+  await expect(inventory.getByTestId('pack-item')).toHaveText([/生鏽短劍.*武器.*重 4.*近戰傷害 15 → 17（\+2）/, /餘燼長劍.*武器.*重 6.*近戰傷害 15 → 22（\+7）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3.*雜物.*重 3/])
   await expect(inventory.getByTestId('slot-armor')).toHaveText(/皮背心/)
   await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
 })
@@ -49,14 +49,14 @@ test('穿上武器後數值改變、比較改以新武器為準；卸下後回�
 
   await inventory.getByRole('button', { name: '穿上生鏽短劍' }).click()
 
-  expect((await snapshotOf(page)).character?.derived).toMatchObject({ attack: 19, defense: 8 })
+  expect((await snapshotOf(page)).character?.derived).toMatchObject({ meleeDamage: 17, defense: 8 })
   await expect(inventory.getByTestId('slot-weapon')).toHaveText(/生鏽短劍/)
-  await expect(inventory.getByTestId('pack-item')).toHaveText([/餘燼長劍.*攻擊 19 → 24（\+5）.*命中 23 → 26（\+3）/, /灰燼甲殼 ×3/])
+  await expect(inventory.getByTestId('pack-item')).toHaveText([/餘燼長劍.*近戰傷害 17 → 22（\+5）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3/])
   expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('你穿上了生鏽短劍')
 
   await inventory.getByRole('button', { name: '卸下武器' }).click()
 
-  expect((await snapshotOf(page)).character?.derived).toMatchObject({ attack: 17, defense: 8 })
+  expect((await snapshotOf(page)).character?.derived).toMatchObject({ meleeDamage: 15, defense: 8 })
   await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
   await expect(inventory.getByTestId('pack-item')).toHaveCount(3)
 })

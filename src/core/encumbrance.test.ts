@@ -38,24 +38,27 @@ describe('負重上限', () => {
     expect(game.snapshot().inventory).toMatchObject({ weight: 3, capacity: 90, load: 'normal' })
   })
 
-  it('分配力量點數後上限提高：每點力量 +5', () => {
+  it('分配力量點數後上限依階梯提高：力量每 2 點 +10，14 到 15 不變、到 16 才 +10', () => {
     const game = withPack([], { character: { unspentPoints: 3 } })
 
     game.dispatch({ type: 'allocate-points', points: { str: 1 } })
-    expect(game.snapshot().inventory.capacity).toBe(95)
+    expect(game.snapshot().inventory.capacity).toBe(90)
 
-    game.dispatch({ type: 'allocate-points', points: { str: 2 } })
-    expect(game.snapshot().character?.derived.carryCapacity).toBe(105)
+    game.dispatch({ type: 'allocate-points', points: { str: 1 } })
+    expect(game.snapshot().inventory.capacity).toBe(100)
+
+    game.dispatch({ type: 'allocate-points', points: { str: 1 } })
+    expect(game.snapshot().character?.derived.carryCapacity).toBe(100)
   })
 
   it('分配力量讓比例降回 50% 以下：發出 encumbrance-changed 回到 normal', () => {
-    const game = withPack([entry('shell', 46)], { character: { unspentPoints: 1 } })
+    const game = withPack([entry('shell', 46)], { character: { unspentPoints: 2 } })
     expect(game.snapshot().inventory.load).toBe('heavy')
 
-    game.dispatch({ type: 'allocate-points', points: { str: 1 } })
+    game.dispatch({ type: 'allocate-points', points: { str: 2 } })
 
     expect(game.drainEvents()).toEqual([{ type: 'encumbrance-changed', load: 'normal' }])
-    expect(game.snapshot().inventory).toMatchObject({ weight: 46, capacity: 95, load: 'normal' })
+    expect(game.snapshot().inventory).toMatchObject({ weight: 46, capacity: 100, load: 'normal' })
   })
 })
 

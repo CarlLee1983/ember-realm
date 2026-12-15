@@ -1,4 +1,4 @@
-import { characterRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
+import { characterRules, growthRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
 import { rateRules } from '../../data/rates'
 import type { SaveRejection } from '../../core/save'
@@ -8,15 +8,22 @@ export const attributeLabels: Readonly<Record<AttributeKey, string>> = {
   dex: '敏捷',
   con: '體質',
   int: '智力',
+  spi: '精神',
 }
 
 export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
-  attack: '攻擊',
-  defense: '防禦',
-  hit: '命中',
+  meleeDamage: '近戰傷害',
+  meleeHit: '近戰命中',
+  rangedDamage: '遠程傷害',
+  rangedHit: '遠程命中',
   dodge: '迴避',
+  defense: '防禦',
   hpMax: 'HP 上限',
+  hpRegen: 'HP 回復',
+  magicDamage: '魔法傷害',
   mpMax: 'MP 上限',
+  mpRegen: 'MP 回復',
+  magicResist: '魔法抗性',
   carryCapacity: '負重上限',
 }
 
@@ -25,8 +32,9 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'character-exists': '已經建立過角色',
   'invalid-name': `名稱需為 1 到 ${characterRules.nameMaxLength} 個字元，不可含控制字元或不可見的格式字元`,
   'invalid-points': '屬性點的分配數值無效',
-  'points-sum-mismatch': `初始的 ${characterRules.initialPoints} 點要全部分配完才能確認`,
-  'attribute-over-cap': `單項屬性最高 ${characterRules.attributeCap}`,
+  'points-sum-mismatch': '建角點數要全部分配完才能確認',
+  'attribute-over-cap': '單項屬性超過建角上限',
+  'over-attribute-cap': `單項屬性最高 ${growthRules.attributeHardCap}`,
   'insufficient-points': '可用點數不足',
   'monster-not-found': '找不到這隻怪物',
   'ground-item-not-found': '那件東西已經不在地上了',
@@ -52,7 +60,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
 
 const saveRejectMessages: Readonly<Record<SaveRejection, string>> = {
   'not-json': '這不是有效的 JSON 檔案',
-  'unsupported-version': '存檔版本不相容，無法匯入',
+  'unsupported-version': '存檔版本不符：這是舊版存檔，無法匯入',
   'invalid-structure': '存檔內容不正確',
 }
 

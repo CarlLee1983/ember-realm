@@ -133,10 +133,10 @@ describe('攻擊指令', () => {
   })
 
   it.each([
-    ['命中遠高於迴避：命中率上限 95%，亂數 0.94 仍命中', { dex: 10, str: 0, con: 2, int: 0 }, 0, 0.94, true],
-    ['命中遠高於迴避：亂數 0.96 未命中', { dex: 10, str: 0, con: 2, int: 0 }, 0, 0.96, false],
-    ['迴避遠高於命中：命中率下限 5%，亂數 0.04 仍命中', { dex: 2, str: 6, con: 4, int: 0 }, 100, 0.04, true],
-    ['迴避遠高於命中：亂數 0.06 未命中', { dex: 2, str: 6, con: 4, int: 0 }, 100, 0.06, false],
+    ['命中遠高於迴避：命中率上限 95%，亂數 0.94 仍命中', { dex: 2, str: 6, con: 4, int: 0, spi: 0 }, -50, 0.94, true],
+    ['命中遠高於迴避：亂數 0.96 未命中', { dex: 2, str: 6, con: 4, int: 0, spi: 0 }, -50, 0.96, false],
+    ['迴避遠高於命中：命中率下限 5%，亂數 0.04 仍命中', { dex: 2, str: 6, con: 4, int: 0, spi: 0 }, 100, 0.04, true],
+    ['迴避遠高於命中：亂數 0.06 未命中', { dex: 2, str: 6, con: 4, int: 0, spi: 0 }, 100, 0.06, false],
   ])('%s', (_label, points, dodge, roll, hit) => {
     const game = createGameWithCharacter(line(1), {
       monsterKinds: { dummy: monsterKind({ dodge }) },

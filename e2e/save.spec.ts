@@ -1,14 +1,30 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, useBaseRates, useExpRate, walkThroughPortal } from './support'
+import { addPoints, createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, useBaseRates, useExpRate, walkThroughPortal } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
 const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
 const storageKey = 'ember-realm:save'
+const legacyKey = `${storageKey}.legacy`
 
-const importedSave = {
+/** 舊版（版本 1）存檔的原文；四項屬性、沒有職業。 */
+const legacyText = JSON.stringify({
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '舊檔', level: 5, highestLevel: 5, exp: 3, unspentPoints: 4, hp: 150, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  player: { mapId: 'town', x: 11, y: 9 },
+  inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
+  storage: [],
+  hotbar: emptyHotbar,
+  groundItems: [],
+  casualMode: false,
+  muted: false,
+  rates: { exp: 1, gold: 1, drop: 1 },
+})
+
+const importedSave = {
+  version: 2,
+  savedAt: '2026-12-01T08:00:00.000Z',
+  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: fieldEntrance,
   inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
   storage: [],
@@ -66,17 +82,15 @@ test.describe('自動存檔與重新載入', () => {
     await useExpRate(page, 20)
     const fieldMonsterCount = (await snapshotOf(page)).monsters.length
     await defeatNearestMonster(page)
-    await defeatNearestMonster(page)
-    await defeatNearestMonster(page)
 
-    await expect.poll(() => storedSave(page)).toMatchObject({ version: 1, character: { name: '艾倫', level: 2, highestLevel: 2, exp: 110, unspentPoints: 1 } })
+    await expect.poll(() => storedSave(page)).toMatchObject({ version: 2, character: { name: '艾倫', classId: 'warden', level: 2, highestLevel: 2, exp: 20, unspentPoints: 0, essenceUsed: 0 } })
     const saved = await storedSave(page)
     await page.reload()
     await openGame(page)
 
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     const after = await snapshotOf(page)
-    expect(after.character).toMatchObject({ name: '艾倫', level: 2, exp: 110, unspentPoints: 1, attributes: { str: 14, dex: 10, con: 12, int: 8 } })
+    expect(after.character).toMatchObject({ name: '艾倫', classId: 'warden', level: 2, exp: 20, unspentPoints: 0, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } })
     expect(saved.player.mapId).toBe('field')
     expect(after.mapId).toBe('field')
     expect(after.player).toMatchObject({ x: saved.player.x, y: saved.player.y })
@@ -139,6 +153,67 @@ test.describe('建角畫面的存檔入口', () => {
   })
 })
 
+/** 在 localStorage 放好給定的內容再重新載入，讓遊戲照啟動流程讀它。 */
+async function startWithStored(page: Page, stored: Record<string, string>) {
+  await page.goto('/')
+  await page.evaluate(entries => {
+    for (const [key, text] of Object.entries(entries)) localStorage.setItem(key, text)
+  }, stored)
+  await page.reload()
+  await openGame(page)
+}
+
+test.describe('舊版存檔', () => {
+  test('啟動時讀到版本 1 的存檔：說明原文已保留，原文複製到保留位置，主存檔不動，建角畫面照常可用，選項視窗可匯出舊版存檔', async ({ page }) => {
+    await startWithStored(page, { [storageKey]: legacyText })
+
+    const dialog = page.getByRole('dialog', { name: '建立角色' })
+    await expect(dialog.getByRole('alert')).toHaveText('這是舊版存檔，原文已保留，可從選項視窗匯出')
+    expect(await page.evaluate(key => localStorage.getItem(key), legacyKey)).toBe(legacyText)
+    expect(await page.evaluate(key => localStorage.getItem(key), `${storageKey}.corrupt`)).toBeNull()
+    expect(await storedText(page)).toBe(legacyText)
+    await expect(dialog.getByLabel('名稱')).toBeVisible()
+
+    await createCharacter(page)
+    expect(await page.evaluate(key => localStorage.getItem(key), legacyKey)).toBe(legacyText)
+    const options = await openOptions(page)
+    const exportedTexts = await captureExports(page)
+    await options.getByRole('button', { name: '匯出舊版存檔' }).click()
+    expect(await exportedTexts()).toEqual([legacyText])
+  })
+
+  test('保留位置已有另一份舊版存檔：不覆蓋，勾選確認後才能建角，建角時才用這份取代', async ({ page }) => {
+    const earlier = JSON.stringify({ version: 1, 先前保留的: true })
+    await startWithStored(page, { [storageKey]: legacyText, [legacyKey]: earlier })
+
+    const dialog = page.getByRole('dialog', { name: '建立角色' })
+    await expect(dialog.getByRole('alert')).toContainText('保留位置已經有另一份舊版存檔')
+    expect(await page.evaluate(key => localStorage.getItem(key), legacyKey)).toBe(earlier)
+    await dialog.getByLabel('名稱').fill('新角')
+    await addPoints(page, '力量', 6)
+    await addPoints(page, '敏捷', 2)
+    await addPoints(page, '體質', 4)
+    await expect(dialog.getByRole('button', { name: '確認' })).toBeDisabled()
+
+    await dialog.getByLabel('取代已保留的舊版存檔').check()
+    await expect(dialog.getByRole('button', { name: '確認' })).toBeEnabled()
+    await dialog.getByRole('button', { name: '確認' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(await page.evaluate(key => localStorage.getItem(key), legacyKey)).toBe(legacyText)
+  })
+})
+
+test('匯入的倍率在範圍內但不在下拉段數裡（30）：存檔照樣能讀，下拉臨時補上 30', async ({ page }) => {
+  await startWithStored(page, { [storageKey]: JSON.stringify({ ...importedSave, rates: { exp: 30, gold: 10, drop: 3 } }) })
+
+  const options = await openOptions(page)
+
+  await expect(options.getByLabel('經驗倍率')).toHaveValue('30')
+  await expect(options.getByLabel('經驗倍率').locator('option')).toHaveText(['1 倍', '2 倍', '3 倍', '5 倍', '10 倍', '20 倍', '30 倍', '50 倍'])
+  await expect(options.getByLabel('金幣倍率').locator('option')).toHaveCount(7)
+})
+
 test.describe('選項視窗', () => {
   test.beforeEach(async ({ page }) => {
     await enterTown(page)
@@ -186,7 +261,7 @@ test.describe('選項視窗', () => {
     await reopened.getByRole('button', { name: '匯出存檔' }).click()
     expect((await downloading).suggestedFilename()).toMatch(/^ember-realm-\d{4}-\d{2}-\d{2}\.json$/)
     const [exported] = await exportedTexts()
-    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: 1, character: importedSave.character, player: fieldEntrance })
+    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: 2, character: importedSave.character, player: fieldEntrance })
   })
 
   test('匯入損壞或不相容的檔案：顯示明確錯誤，遊戲與 localStorage 的存檔都不變', async ({ page }) => {
@@ -200,8 +275,8 @@ test.describe('選項視窗', () => {
     await chooseImportFile(page, '{壞掉的檔案')
     await expect(message).toHaveText('這不是有效的 JSON 檔案')
 
-    await chooseImportFile(page, { ...importedSave, version: 2 })
-    await expect(message).toHaveText('存檔版本不相容，無法匯入')
+    await chooseImportFile(page, legacyText)
+    await expect(message).toHaveText('存檔版本不符：這是舊版存檔，無法匯入')
 
     await chooseImportFile(page, { ...importedSave, character: { ...importedSave.character, hp: 9999 } })
     await expect(message).toHaveText('存檔內容不正確（character.hp）')

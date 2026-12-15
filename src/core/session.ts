@@ -1,3 +1,5 @@
+import { characterRules } from '../data/character'
+import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
 import type { StarterKit } from '../data/starter-kit'
 import { deriveStats, type CharacterState, type DerivedStats } from './character'
@@ -28,8 +30,10 @@ export interface GameOptions {
   readonly monsterKinds: MonsterKinds
   /** 道具資料；掉寶表與存檔引用的道具 id 都以它為準。 */
   readonly items: Items
-  /** 劍士的技能資料；快捷欄與存檔引用的技能 id 都以它為準。 */
+  /** 技能資料；快捷欄與存檔引用的技能 id 都以它為準。 */
   readonly skills: Skills
+  /** 職業資料；角色狀態與存檔引用的職業 id 都以它為準，必須含建角用的職業。 */
+  readonly classes: Classes
   /** 新角色的起始配備與快捷欄；沒給就是空手、快捷欄全空。 */
   readonly starterKit?: StarterKit
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
@@ -57,6 +61,7 @@ export interface Session {
   readonly monsterKinds: MonsterKinds
   readonly items: Items
   readonly skills: Skills
+  readonly classes: Classes
   readonly starterKit: StarterKit | undefined
   /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
   readonly finders: ReadonlyMap<MapId, MapFinders>
@@ -91,8 +96,10 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, starterKit, save }: GameOptions): Session {
+export function createSession({ world, random, monsterKinds, items, skills, classes, starterKit, save }: GameOptions): Session {
   checkWorld(world, monsterKinds)
+  if (!classes[characterRules.startingClassId]) throw new Error(`職業資料缺少建角用的職業：${characterRules.startingClassId}`)
+  if (save && !classes[save.character.classId]) throw new Error(`職業資料沒有存檔的職業：${save.character.classId}`)
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
   if (starterKit) checkStarterKit(starterKit, items, skills)
@@ -108,6 +115,7 @@ export function createSession({ world, random, monsterKinds, items, skills, star
     monsterKinds,
     items,
     skills,
+    classes,
     starterKit,
     finders,
     mapId: opening.mapId,
@@ -155,13 +163,25 @@ export function replaceMonster(s: Session, updated: MonsterState) {
   s.monsters = s.monsters.map(monster => (monster.id === updated.id ? updated : monster))
 }
 
+/** 角色的職業資料；createSession 已確認建角用的職業與存檔的職業都在資料表裡。 */
+export function classOf(s: Session, state: CharacterState): ClassDef {
+  const classDef = s.classes[state.classId]
+  if (!classDef) throw new Error(`職業資料沒有：${state.classId}`)
+  return classDef
+}
+
 /** 裝備與生效中增益提供的衍生數值加成。 */
 export function bonusesFor(s: Session, state: CharacterState, held: InventoryState): Partial<DerivedStats> {
-  return buffedBonuses(equipmentBonuses(held, s.items), s.buffs, state.attributes, state.level)
+  return buffedBonuses(equipmentBonuses(held, s.items), s.buffs, state.attributes, state.level, classOf(s, state))
+}
+
+/** 這個角色穿著 held 的裝備時的衍生數值。 */
+export function statsWith(s: Session, state: CharacterState, held: InventoryState): DerivedStats {
+  return deriveStats(state.attributes, state.level, classOf(s, state), bonusesFor(s, state, held))
 }
 
 export function playerStats(s: Session, state: CharacterState): DerivedStats {
-  return deriveStats(state.attributes, state.level, bonusesFor(s, state, s.inventory))
+  return statsWith(s, state, s.inventory)
 }
 
 function currentLoad(s: Session): LoadBand {

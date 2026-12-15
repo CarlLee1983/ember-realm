@@ -1,13 +1,13 @@
 import { characterSnapshot, type CharacterSnapshot } from './character'
 import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
-import { equipmentBonuses, inventorySnapshot, type InventorySnapshot } from './inventory'
+import { inventorySnapshot, type InventorySnapshot } from './inventory'
 import { groundItemSnapshot, savedGroundItems, type GroundItemSnapshot } from './loot'
 import { tileOf, type Point, type Tile } from './map'
 import { monsterSnapshot, type MonsterSnapshot } from './monsters'
 import { npcSnapshot, type NpcSnapshot } from './npcs'
 import type { Rates } from './rates'
 import { saveVersion, type SaveData } from './save'
-import { bonusesFor, type Session } from './session'
+import { bonusesFor, classOf, statsWith, type Session } from './session'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
 import { storageSnapshot, type StorageEntrySnapshot } from './storage'
 import type { MapId } from './world'
@@ -34,7 +34,7 @@ export interface Snapshot {
   readonly npcs: readonly NpcSnapshot[]
   /** 倉庫內容；不計入負重。 */
   readonly storage: readonly StorageEntrySnapshot[]
-  /** 劍士的全部主動技能與各自的冷卻。 */
+  /** 全部主動技能與各自的冷卻。 */
   readonly skills: readonly SkillSnapshot[]
   /** 生效中的增益與剩餘時間。 */
   readonly buffs: readonly BuffSnapshot[]
@@ -55,11 +55,11 @@ export function buildSnapshot(s: Session): Snapshot {
   return Object.freeze({
     timeMs: s.timeMs,
     mapId: s.mapId,
-    character: character && characterSnapshot(character, bonusesFor(s, character, s.inventory)),
+    character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monsterSnapshot)),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
-    inventory: inventorySnapshot(s.inventory, s.items, character, held => (character ? bonusesFor(s, character, held) : equipmentBonuses(held, s.items))),
+    inventory: inventorySnapshot(s.inventory, s.items, character && (held => statsWith(s, character, held))),
     npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position))),
     storage: storageSnapshot(s.storage, s.items),
     skills: skillSnapshots(s.skills, s.cooldowns, s.timeMs),

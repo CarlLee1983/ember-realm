@@ -5,6 +5,7 @@ import { buildSave, buildSnapshot, type Snapshot } from './snapshot'
 import type { SaveData } from './save'
 import { step } from './tick'
 import { STEP_MS } from './timing'
+import type { Classes } from '../data/classes'
 import type { World } from './world'
 
 export { STEP_MS, WALK_SPEED } from './timing'
@@ -15,6 +16,8 @@ export type { Snapshot } from './snapshot'
 export interface Game {
   /** 所有地圖的資料；目前這張是 world.maps[snapshot().mapId]。 */
   readonly world: World
+  /** 職業資料；畫面用它做建角與配點預覽。 */
+  readonly classes: Classes
   dispatch(command: Command): CommandResult
   advance(ms: number): void
   snapshot(): Snapshot
@@ -29,6 +32,7 @@ export function createGame(options: GameOptions): Game {
   let pending = 0
   return {
     world: options.world,
+    classes: options.classes,
     dispatch(command) {
       const result = executeCommand(session, command)
       reportLoad(session)

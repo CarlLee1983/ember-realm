@@ -1,7 +1,7 @@
 import type { CharacterState } from './character'
 import { checkSkillUse } from './skills'
 import { consumeItem, restore } from './consumables'
-import { hitMonster } from './fight'
+import { hitMonster, meleeStats } from './fight'
 import { itemRef } from './items'
 import { withinReach } from './movement'
 import { emit, playerStats, type Session } from './session'
@@ -34,8 +34,8 @@ export function useSkill(s: Session, state: CharacterState, skillId: string): Co
   s.cooldowns = { ...s.cooldowns, [skillId]: s.timeMs + skill.cooldownMs }
   emit(s, { type: 'skill-used', skillId, name: skill.name })
   if (effect.kind === 'strike' && monster) {
-    const stats = playerStats(s, paid)
-    s.character = hitMonster(s, paid, monster, { ...stats, hit: stats.hit + effect.hitBonus }, effect.damageMultiplier)
+    const attacker = meleeStats(playerStats(s, paid))
+    s.character = hitMonster(s, paid, monster, { ...attacker, hit: attacker.hit + effect.hitBonus }, effect.damageMultiplier)
   } else if (effect.kind === 'buff') {
     s.buffs = [...s.buffs.filter(buff => buff.skillId !== skillId), { skillId, name: skill.name, effect, endsAt: s.timeMs + effect.durationMs }]
     s.character = paid

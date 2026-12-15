@@ -117,14 +117,14 @@ describe('增益', () => {
       { type: 'skill-used', skillId: 'rally', name: '激勵' },
       { type: 'buff-started', skillId: 'rally', name: '激勵', durationMs: 3000 },
     ])
-    expect(game.snapshot().character).toMatchObject({ mp: 24, derived: { attack: 22 } })
+    expect(game.snapshot().character).toMatchObject({ mp: 24, derived: { meleeDamage: 22 } })
     expect(game.snapshot().buffs).toEqual([{ skillId: 'rally', name: '激勵', remainingMs: 3000 }])
 
     expect(collect(game, 2990)).toEqual([])
     expect(game.snapshot().buffs).toEqual([{ skillId: 'rally', name: '激勵', remainingMs: 10 }])
     expect(collect(game, 10)).toEqual([{ type: 'buff-ended', skillId: 'rally', name: '激勵' }])
     expect(game.snapshot().buffs).toEqual([])
-    expect(game.snapshot().character?.derived.attack).toBe(15)
+    expect(game.snapshot().character?.derived.meleeDamage).toBe(15)
   })
 
   it('增益生效時普攻打得更痛，結束後恢復', () => {
@@ -158,7 +158,7 @@ describe('增益', () => {
     game.dispatch({ type: 'use-hotbar', slot: 1 })
     game.dispatch({ type: 'use-hotbar', slot: 2 })
 
-    expect(game.snapshot().character?.derived).toMatchObject({ attack: 22, defense: 11 })
+    expect(game.snapshot().character?.derived).toMatchObject({ meleeDamage: 22, defense: 11 })
     expect(game.snapshot().buffs.map(buff => buff.skillId)).toEqual(['rally', 'guard'])
   })
 
@@ -176,7 +176,7 @@ describe('增益', () => {
     game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'rally' } })
     game.dispatch({ type: 'use-hotbar', slot: 0 })
 
-    expect(game.snapshot().inventory.pack[0]?.statsIfEquipped).toMatchObject({ attack: 28 })
+    expect(game.snapshot().inventory.pack[0]?.statsIfEquipped).toMatchObject({ meleeDamage: 28 })
   })
 
   it('增益本身不算戰鬥：自然回復照常等待', () => {

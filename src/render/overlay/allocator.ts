@@ -1,3 +1,4 @@
+import type { ClassDef } from '../../data/classes'
 import {
   attributeKeys,
   deriveStats,
@@ -14,10 +15,11 @@ export interface AllocatorOptions {
   /** 分配前的屬性。 */
   readonly base: Attributes
   readonly level: number
+  readonly classDef: ClassDef
   /** 可分配的總點數。 */
   readonly budget: number
   /** 單項屬性分配後的上限。 */
-  readonly maxPerAttribute: number
+  readonly capOf: (key: AttributeKey) => number
   /** false 時只顯示數值，不出現 +/− 按鈕。 */
   readonly editable: boolean
   readonly remainingLabel: string
@@ -35,7 +37,7 @@ export interface Allocator {
 
 /** 屬性 +/− 與衍生數值預覽；預覽用核心的 deriveStats，不在畫面重寫公式。 */
 export function createAllocator(options: AllocatorOptions): Allocator {
-  const { base, level, budget, maxPerAttribute, editable, remainingLabel, initial, onChange } = options
+  const { base, level, classDef, budget, capOf, editable, remainingLabel, initial, onChange } = options
   const fits = initial !== undefined && attributeKeys.reduce((sum, key) => sum + initial[key], 0) <= budget
   let pending = initial && fits ? initial : mapAttributes(() => 0)
 
@@ -66,9 +68,9 @@ export function createAllocator(options: AllocatorOptions): Allocator {
     for (const { key, value, minus, plus } of rows) {
       value.textContent = String(total(key))
       if (minus) minus.disabled = pending[key] === 0
-      if (plus) plus.disabled = remaining() === 0 || total(key) >= maxPerAttribute
+      if (plus) plus.disabled = remaining() === 0 || total(key) >= capOf(key)
     }
-    const derived: DerivedStats = deriveStats(mapAttributes(total), level)
+    const derived: DerivedStats = deriveStats(mapAttributes(total), level, classDef)
     for (const { key, value } of stats) value.textContent = String(derived[key])
   }
 

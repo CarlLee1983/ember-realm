@@ -1,3 +1,4 @@
+import { classes } from '../data/classes'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
@@ -30,8 +31,8 @@ const zonePlan: readonly { readonly fromLevel: number; readonly weapon: number; 
   { fromLevel: 13, weapon: 12, armor: 12, kinds: ['slag-golem'] },
 ]
 
-/** 劍士的建角配點與之後每級加點的輪替。 */
-const creationPoints = { str: 5, dex: 2, con: 4, int: 1 } as const
+/** 守爐衛的建角配點與之後升級點數的輪替。 */
+const creationPoints = { str: 5, dex: 2, con: 4, int: 0, spi: 1 } as const
 const pointRotation: readonly AttributeKey[] = ['str', 'con', 'str', 'dex']
 
 const HP_POTION_TARGET = 8
@@ -62,7 +63,7 @@ type Tile = { readonly x: number; readonly y: number }
 const distance = (a: Tile, b: Tile) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** 裝備好壞的粗略分數：典型玩家看攻擊與防禦，命中與迴避算一點。 */
-const gearScore = (item: ItemInfo | null) => (item ? (item.bonuses.attack ?? 0) + (item.bonuses.defense ?? 0) + ((item.bonuses.hit ?? 0) + (item.bonuses.dodge ?? 0)) / 4 : 0)
+const gearScore = (item: ItemInfo | null) => (item ? (item.bonuses.meleeDamage ?? 0) + (item.bonuses.defense ?? 0) + ((item.bonuses.meleeHit ?? 0) + (item.bonuses.dodge ?? 0)) / 4 : 0)
 
 /** 該種類怪物所在的地圖。 */
 function mapOfKind(kind: string): string {
@@ -92,7 +93,7 @@ const restoreOf = (itemId: string) => {
 }
 
 export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
-  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, starterKit })
+  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, starterKit })
   game.dispatch({ type: 'create-character', name: '艾倫', points: creationPoints })
   game.dispatch({ type: 'set-rates', ...rates })
   game.drainEvents()

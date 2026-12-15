@@ -69,6 +69,9 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
       muted.checked = game.snapshot().muted
     })
 
+    const legacyText = store.legacyText()
+    const exportLegacy = legacyText === null ? [] : [button('匯出舊版存檔', '匯出舊版存檔', () => download('ember-realm-legacy.json', legacyText))]
+
     refresh()
     timer = window.setInterval(refresh, refreshMs)
     panel = el(
@@ -80,7 +83,7 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
       el('label', { class: 'toggle-field' }, casual, '休閒模式：死亡只扣經驗，不降級、不掉裝備'),
       el('label', { class: 'toggle-field' }, muted, '靜音：關閉音效與背景音樂（快捷鍵 M）'),
       message,
-      el('div', { class: 'actions' }, exportSave),
+      el('div', { class: 'actions' }, exportSave, ...exportLegacy),
       createImportField(store, message),
     )
     root.append(panel)

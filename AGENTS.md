@@ -14,7 +14,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 分層（ADR 0002）
 
-- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, starterKit?, save? })`：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
+- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, starterKit?, save? })`（`classes` 是職業資料表，核心只查表；`Game.classes` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
 - `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）。
 - `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
@@ -28,17 +28,17 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 存檔
 
-- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id 載入時丟掉。
+- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`（目前 2：五項屬性、`classId`、`essenceUsed`；`parseSave`／`parseSaveText` 要傳入職業資料表，`classId` 必須在表內，屬性不得超過硬上限 35，HP/MP 不得超過該職業算出的上限，`highestLevel` 不得低於 `level`；版本 1 一律拒為 `unsupported-version`，不遷移）；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id 載入時丟掉。
 - **之後的 ticket 新增任何需要保留的狀態（背包、金幣、倍率、快捷欄、死亡與回城相關設定等）時，必須擴充存檔結構（必要時遞增版本）並補「存出再讀入」的往返測試**；不存的狀態要在 ticket 裡寫明理由。
-- 啟動時讀不出來的存檔，原文先複製到 `ember-realm:save.corrupt` 再開新遊戲，建角畫面顯示說明；建角畫面也有「匯入存檔」（與選項視窗共用 `import-field.ts`），給換電腦的玩家。
+- 啟動時讀到版本 1 的舊版存檔：原文複製到 `ember-realm:save.legacy`（`store.backUpRaw` 回報 `copied`；保留位置已有不同的另一份時回報 `needs-confirmation`，建角畫面要玩家勾選後才取代），建角畫面說明，選項視窗有「匯出舊版存檔」。其他讀不出來的存檔，原文先複製到 `ember-realm:save.corrupt` 再開新遊戲，建角畫面顯示說明；建角畫面也有「匯入存檔」（與選項視窗共用 `import-field.ts`），給換電腦的玩家。
 - 背包視窗按 `I`、角色資訊按 `C`、技能視窗按 `K`、靜音按 `M`。選項視窗按 `O` 開關：顯示最後存檔時間，匯出／匯入 JSON；匯入成功後重新載入頁面。
 
 ## 平衡
 
 - 內容資料（道具、怪物、掉寶表、商店價目、經驗曲線）已填成正式內容；練功區是近野外（甲蟲、飛蛾）、野外深處（野狼、野豬）、地城（小鬼、石像），每區有獨有的優良以上裝備掉落，往深處掉的裝備更強。經驗曲線每級約前一級的 1.4 倍；怪物經驗依區域遞增，深處怪的單隻經驗遠高於淺處，所以裝備不夠、留在淺處刷的玩家升級很慢。
 - `src/core/balance-bot.ts` 是腳本化的「典型玩家」，只經核心入口（dispatch、advance、snapshot、drainEvents）玩：依等級與身上裝備分數選練功區（裝備不夠就留在前一區刷裝備）、點最近的怪、血低喝藥、脫戰休息、背包重了或沒藥就走回城鎮賣貨補給、換上更好的裝備。走路、休息、往返城鎮的時間都由核心照實算。`src/core/balance.test.ts` 用它以固定種子練到 15 級，量遊戲時間（1 倍約 4.4 小時、預設倍率平均約 1.46 小時，窗口寫在測試裡）。
-- 改怪物數值、掉寶表、經驗曲線、商店價目後，先跑 `npx vitest run src/core/balance.test.ts src/core/content.test.ts`；balance 約 10 秒。經驗曲線也寫在 `src/core/death.test.ts` 的字面期望值裡（3 級 505、15 級最後一段 23860），改曲線要同步改。
-- 預設倍率（5／5／3）下 1→15 級平均約 1.46 小時，貼著規格 1–1.5 小時的上緣（種子 2 單獨超過）；1 倍約 4.4 小時，在規格 3–5 小時內。調曲線、怪物或掉寶後平均可能越過上緣，先跑 balance 測試。為何從 10 倍改為 5 倍見 ticket 13（`.scratch/first-playable/issues/13-balance-pass.md`）。
+- 改怪物數值、掉寶表、經驗曲線、商店價目後，先跑 `npx vitest run src/core/content.test.ts`。`balance.test.ts` 目前是 `describe.skip`（成長模型換新，切片 C 恢復並改成按練功區量測）。經驗曲線（`src/core/experience.ts`，99 級）也寫在 `src/core/death.test.ts` 的字面期望值裡（3 級連扣 15、99 級損失 1,019,694），改曲線要同步改。
+- 預設倍率是 10／10／3（ADR 0004），舊的「15 級 1–1.5 小時」目標已作廢，新目標按練功區量測（切片 C）。
 
 ## 死亡懲罰與休閒模式
 
@@ -49,9 +49,9 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 倍率
 
-- 倍率（見 GLOSSARY）是存檔層級的 `rates: { exp, gold, drop }`（指令 `set-rates`，只改給了的項目、立即生效並發出 `save-due`，快照 `rates`）。預設值與範圍（1 到 20，含頭尾）在 `src/data/rates.ts`，規則在 `src/core/rates.ts`；範圍外或非有限數字整筆拒絕（`invalid-rate`），建角前不能調。存檔缺倍率或超出範圍會被 `parseSave` 拒絕。
+- 倍率（見 GLOSSARY）是存檔層級的 `rates: { exp, gold, drop }`（指令 `set-rates`，只改給了的項目、立即生效並發出 `save-due`，快照 `rates`）。預設值與範圍（1 到 50，含頭尾；下拉段數 1、2、3、5、10、20、50，存檔裡範圍內但不在段數上的值照樣能讀）在 `src/data/rates.ts`，規則在 `src/core/rates.ts`；範圍外或非有限數字整筆拒絕（`invalid-rate`），建角前不能調。存檔缺倍率或超出範圍會被 `parseSave` 拒絕。
 - 擊殺經驗 = `round(基礎經驗 × exp)`；金幣掉落數量 = `round(抽到的數量 × gold)`；掉寶機率（條目與金幣）= `min(1, 基礎機率 × drop)`，亂數取用順序不變。
-- 新遊戲預設是 5／5／3，所以測試要斷言基礎數值時：`createGameWithCharacter` 預設把倍率設成全 1（可用 `rates` 選項覆寫）；直接 `createGame` 的資料測試（`town.test.ts`）自己送 `set-rates`；Playwright 先呼叫 `e2e/support.ts` 的 `useBaseRates`（經選項視窗的「全部設為 1」）。選項視窗的倍率下拉在 `src/render/overlay/rates-field.ts`。
+- 新遊戲預設是 10／10／3，所以測試要斷言基礎數值時：`createGameWithCharacter` 預設把倍率設成全 1（可用 `rates` 選項覆寫）；直接 `createGame` 的資料測試（`town.test.ts`）自己送 `set-rates`；Playwright 先呼叫 `e2e/support.ts` 的 `useBaseRates`（經選項視窗的「全部設為 1」）。選項視窗的倍率下拉在 `src/render/overlay/rates-field.ts`。
 
 ## 城鎮與 NPC
 

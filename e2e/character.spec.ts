@@ -34,17 +34,39 @@ test.describe('建角畫面', () => {
     await expect(page.getByRole('button', { name: '確認' })).toBeEnabled()
   })
 
-  test('預覽隨配點更新，單項屬性最多加到 18', async ({ page }) => {
-    await expect(page.getByTestId('stat-attack')).toHaveText('9')
-    await expect(page.getByTestId('stat-hpMax')).toHaveText('90')
+  test('五項屬性都能分配，預覽隨配點更新，力量最多加到 18、其他屬性到 16（守爐衛的建角上限）', async ({ page }) => {
+    for (const key of ['str', 'dex', 'con', 'int', 'spi']) await expect(page.getByTestId(`attribute-${key}`)).toHaveText('8')
+    await expect(page.getByTestId('stat-meleeDamage')).toHaveText('14')
+    await expect(page.getByTestId('stat-hpMax')).toHaveText('110')
 
     await addPoints(page, '力量', 10)
 
     await expect(page.getByTestId('attribute-str')).toHaveText('18')
-    await expect(page.getByTestId('stat-attack')).toHaveText('19')
+    await expect(page.getByTestId('stat-meleeDamage')).toHaveText('17')
     await expect(page.getByTestId('remaining')).toHaveText('2')
     await expect(page.getByRole('button', { name: '增加力量' })).toBeDisabled()
     await expect(page.getByRole('button', { name: '增加敏捷' })).toBeEnabled()
+
+    await addPoints(page, '精神', 2)
+
+    await expect(page.getByTestId('attribute-spi')).toHaveText('10')
+    await expect(page.getByTestId('remaining')).toHaveText('0')
+    await expect(page.getByRole('button', { name: '增加精神' })).toBeDisabled()
+  })
+
+  test('敏捷、體質、智力、精神的預覽：衍生數值列出十三項', async ({ page }) => {
+    await expect(page.locator('[data-testid^="stat-"]')).toHaveCount(13)
+
+    await addPoints(page, '敏捷', 8)
+
+    await expect(page.getByTestId('attribute-dex')).toHaveText('16')
+    await expect(page.getByTestId('stat-rangedDamage')).toHaveText('12')
+    await expect(page.getByTestId('stat-dodge')).toHaveText('13')
+    await expect(page.getByRole('button', { name: '增加敏捷' })).toBeDisabled()
+  })
+
+  test('建角畫面標題是守爐衛', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: '建立守爐衛' })).toBeVisible()
   })
 
   test('建角畫面蓋住畫布：點擊座標最上層的元素是覆蓋層，不是畫布', async ({ page }) => {
@@ -64,8 +86,8 @@ test.describe('建角畫面', () => {
     await addPoints(page, '力量', 6)
     await addPoints(page, '敏捷', 2)
     await addPoints(page, '體質', 4)
-    await expect(page.getByTestId('stat-attack')).toHaveText('15')
-    await expect(page.getByTestId('stat-hit')).toHaveText('21')
+    await expect(page.getByTestId('stat-meleeDamage')).toHaveText('15')
+    await expect(page.getByTestId('stat-meleeHit')).toHaveText('21')
     await expect(page.getByTestId('stat-dodge')).toHaveText('10')
     await expect(page.getByTestId('stat-defense')).toHaveText('6')
     await expect(page.getByTestId('stat-hpMax')).toHaveText('110')
@@ -76,14 +98,17 @@ test.describe('建角畫面', () => {
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     expect(await page.evaluate(() => window.__ember!.snapshot().character)).toEqual({
       name: '艾倫',
+      classId: 'warden',
+      className: '守爐衛',
       level: 1,
       highestLevel: 1,
       exp: 0,
       unspentPoints: 0,
+      essenceUsed: 0,
       hp: 110,
       mp: 34,
-      attributes: { str: 14, dex: 10, con: 12, int: 8 },
-      derived: { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34, carryCapacity: 90 },
+      attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
+      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 90 },
     })
     const start = await page.evaluate(() => window.__ember!.snapshot().player)
     const point = await page.evaluate(tile => window.__ember!.clientPointOf(tile), { x: start.x + 3, y: start.y })
@@ -112,6 +137,7 @@ test.describe('角色資訊視窗', () => {
 
     await expect(characterWindow).toBeVisible()
     await expect(page.getByTestId('info-name')).toHaveText('艾倫')
+    await expect(page.getByTestId('info-class')).toHaveText('守爐衛')
     await expect(page.getByTestId('info-level')).toHaveText('1')
     await expect(page.getByTestId('info-exp')).toHaveText('0')
     await expect(page.getByTestId('info-hp')).toHaveText('110 / 110')
@@ -120,7 +146,8 @@ test.describe('角色資訊視窗', () => {
     await expect(page.getByTestId('attribute-dex')).toHaveText('10')
     await expect(page.getByTestId('attribute-con')).toHaveText('12')
     await expect(page.getByTestId('attribute-int')).toHaveText('8')
-    await expect(page.getByTestId('stat-attack')).toHaveText('15')
+    await expect(page.getByTestId('attribute-spi')).toHaveText('8')
+    await expect(page.getByTestId('stat-meleeDamage')).toHaveText('15')
     await expect(page.getByTestId('stat-defense')).toHaveText('6')
     await expect(page.getByTestId('remaining')).toHaveText('0')
     await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)

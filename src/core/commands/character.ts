@@ -1,3 +1,4 @@
+import { characterRules } from '../../data/character'
 import { allocatePoints, checkAllocation, checkCreation, newCharacter } from '../character'
 import { restoreHotbar } from '../hotbar'
 import type { Session } from '../session'
@@ -11,9 +12,12 @@ export function runCharacterCommand(s: Session, command: CharacterCommand): Comm
   switch (command.type) {
     case 'create-character': {
       if (s.character) return { ok: false, reason: 'character-exists' }
-      const reason = checkCreation(command.name, command.points)
+      const { startingClassId } = characterRules
+      const classDef = s.classes[startingClassId]
+      if (!classDef) throw new Error(`職業資料沒有：${startingClassId}`)
+      const reason = checkCreation(command.name, command.points, classDef)
       if (reason) return { ok: false, reason }
-      s.character = newCharacter(command.name, command.points)
+      s.character = newCharacter(command.name, command.points, startingClassId, classDef)
       if (s.starterKit) {
         s.inventory = giveStarterKit(s.inventory, s.items, s.starterKit)
         s.hotbar = restoreHotbar(s.starterKit.hotbar, s.skills, s.items)
@@ -22,7 +26,7 @@ export function runCharacterCommand(s: Session, command: CharacterCommand): Comm
     }
     case 'allocate-points': {
       if (!s.character) return { ok: false, reason: 'no-character' }
-      const reason = checkAllocation(command.points, s.character.unspentPoints)
+      const reason = checkAllocation(command.points, s.character.unspentPoints, s.character.attributes)
       if (reason) return { ok: false, reason }
       s.character = allocatePoints(s.character, command.points)
       return { ok: true }

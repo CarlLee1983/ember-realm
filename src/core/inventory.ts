@@ -1,4 +1,4 @@
-import { deriveStats, type DerivedStats, type CharacterState } from './character'
+import type { DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { equipmentSlots, isStackable, itemInfo, itemRef, slotOf, sumBonuses, type EquipmentSlot, type ItemInfo, type Items } from './items'
@@ -171,20 +171,21 @@ export interface InventorySnapshot {
   readonly load: LoadBand
 }
 
-/** 這份背包與裝備對應的衍生數值加成（裝備之外還可能含增益）。 */
-export type BonusesFor = (inventory: InventoryState) => Partial<DerivedStats>
+/** 角色穿著這份背包與裝備時的衍生數值（含裝備與增益）。 */
+export type StatsFor = (inventory: InventoryState) => DerivedStats
 
-function statsIfEquipped(inventory: InventoryState, bonusesFor: BonusesFor, character: CharacterState | null, info: ItemInfo): DerivedStats | null {
+function statsIfEquipped(inventory: InventoryState, statsFor: StatsFor | null, info: ItemInfo): DerivedStats | null {
   const slot = slotOf(info.kind)
-  if (!slot || !character) return null
+  if (!slot || !statsFor) return null
   const swapped = { ...inventory, equipment: { ...inventory.equipment, [slot]: info.id } }
-  return Object.freeze(deriveStats(character.attributes, character.level, bonusesFor(swapped)))
+  return Object.freeze(statsFor(swapped))
 }
 
-export function inventorySnapshot(inventory: InventoryState, items: Items, character: CharacterState | null, bonusesFor: BonusesFor): InventorySnapshot {
+/** statsFor 為 null 表示還沒有角色：沒有穿上後的數值，負重上限為 0。 */
+export function inventorySnapshot(inventory: InventoryState, items: Items, statsFor: StatsFor | null): InventorySnapshot {
   const entries = inventory.pack.flatMap(({ itemId, quantity }) => {
     const item = itemInfo(items, itemId)
-    return item ? [Object.freeze({ item: freezeDeep(item), quantity, statsIfEquipped: statsIfEquipped(inventory, bonusesFor, character, item) })] : []
+    return item ? [Object.freeze({ item: freezeDeep(item), quantity, statsIfEquipped: statsIfEquipped(inventory, statsFor, item) })] : []
   })
   const worn = (slot: EquipmentSlot) => {
     const id = inventory.equipment[slot]
@@ -192,7 +193,7 @@ export function inventorySnapshot(inventory: InventoryState, items: Items, chara
     return info && freezeDeep(info)
   }
   const weight = totalWeight(inventory, items)
-  const capacity = character ? deriveStats(character.attributes, character.level, bonusesFor(inventory)).carryCapacity : 0
+  const capacity = statsFor ? statsFor(inventory).carryCapacity : 0
   return Object.freeze({
     gold: inventory.gold,
     pack: Object.freeze(entries),

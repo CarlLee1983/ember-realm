@@ -1,4 +1,4 @@
-import type { Attributes, CharacterSnapshot } from '../../core/character'
+import { growthRules, type Attributes, type CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
 import type { InventorySnapshot } from '../../core/inventory'
 import { createAllocator } from './allocator'
@@ -52,7 +52,9 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
   }
 
   function build(character: CharacterSnapshot, inventory: InventorySnapshot, preview?: Attributes): Built {
-    const { level, derived, attributes, unspentPoints } = character
+    const { level, attributes, unspentPoints } = character
+    const classDef = game.classes[character.classId]
+    if (!classDef) throw new Error(`職業資料沒有：${character.classId}`)
     const editable = unspentPoints > 0
     const message = el('p', { class: 'message', role: 'status' })
     const confirm = el('button', { type: 'button', disabled: '' }, '確認分配')
@@ -60,8 +62,9 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
     const allocator = createAllocator({
       base: attributes,
       level,
+      classDef,
       budget: unspentPoints,
-      maxPerAttribute: Number.POSITIVE_INFINITY,
+      capOf: () => growthRules.attributeHardCap,
       editable,
       remainingLabel: '可用點數',
       initial: preview,
@@ -82,6 +85,7 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
 
     const rows = [
       { label: '名稱', id: 'info-name', valueOf: (state: CharacterSnapshot) => state.name },
+      { label: '職業', id: 'info-class', valueOf: (state: CharacterSnapshot) => state.className },
       { label: '等級', id: 'info-level', valueOf: (state: CharacterSnapshot) => String(state.level) },
       { label: '經驗', id: 'info-exp', valueOf: (state: CharacterSnapshot) => String(state.exp) },
       { label: 'HP', id: 'info-hp', valueOf: (state: CharacterSnapshot) => `${state.hp} / ${state.derived.hpMax}` },

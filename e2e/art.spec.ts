@@ -13,9 +13,9 @@ const scenes = [
 function saveAt(mapId: string, at: { x: number; y: number }) {
   const ground = (dx: number, dy: number, loot: object) => ({ mapId, x: at.x + dx, y: at.y + dy, remainingMs: 120_000, loot })
   return {
-    version: 1,
+    version: 2,
     savedAt: '2026-12-01T08:00:00.000Z',
-    character: { name: '阿水', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+    character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
     player: { mapId, ...at },
     inventory: {
       gold: 120,

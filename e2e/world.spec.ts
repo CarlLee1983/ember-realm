@@ -5,9 +5,9 @@ const storageKey = 'ember-realm:save'
 
 /** 站在野外南端、離地城入口一步的 1 級劍士；最近的主動怪離這裡 6 格以上，視野碰不到。 */
 const nearDungeonSave = {
-  version: 1,
+  version: 2,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'field', x: 11, y: 54 },
   inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
   storage: [],

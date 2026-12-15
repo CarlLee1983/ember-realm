@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { classes } from '../data/classes'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
@@ -9,8 +10,8 @@ import { inSafeZone, isWalkable, type GameMap, type Tile } from './map'
 import { mulberry32 } from './random'
 import { collectUntil } from './test-support'
 
-const points = { str: 6, dex: 2, con: 4, int: 0 }
-const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills })
+const points = { str: 6, dex: 2, con: 4, int: 0, spi: 0 }
+const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes })
 
 /** 地形上走得到：從 from 以四向相鄰一格格擴張，看能不能到 to（不依賴尋路內部）。 */
 function reachable(map: GameMap, from: Tile, to: Tile): boolean {
@@ -126,7 +127,7 @@ describe('世界資料', () => {
     expect(gold?.kind === 'gold' && gold.amount).toBeLessThanOrEqual(6)
   })
 
-  it('剛建角的劍士在 1 倍下打倒一隻甲蟲得 6 點經驗；預設倍率（經驗 5 倍）下連打約 10 隻甲蟲（含重生的）就升到 2 級', () => {
+  it('剛建角的守爐衛在 1 倍下打倒一隻甲蟲得 6 點經驗；預設倍率（經驗 10、金幣 10、掉寶 3）下打倒兩隻甲蟲（含重生的）就升到 2 級', () => {
     const game = newGame()
     enterField(game)
     expect(game.snapshot().monsters.slice(0, 2).map(({ kind, hp, mode }) => ({ kind, hp, mode }))).toEqual([
@@ -137,19 +138,27 @@ describe('世界資料', () => {
     collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
     expect(game.snapshot().character).toMatchObject({ level: 1, exp: 6, unspentPoints: 0 })
 
-    game.dispatch({ type: 'set-rates', exp: 5 })
-    for (const monsterId of [2, 3, 4, 5, 1, 2, 3, 4, 5, 1]) {
+    game.dispatch({ type: 'set-rates', exp: 10 })
+    for (const monsterId of [2, 3]) {
       game.dispatch({ type: 'attack', monsterId })
       collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
     }
 
-    expect(game.snapshot().character).toMatchObject({ level: 2, unspentPoints: 1 })
+    expect(game.snapshot().character).toMatchObject({ level: 2, exp: 26, unspentPoints: 0 })
+  })
+
+  it('新遊戲的倍率預設是經驗 10、金幣 10、掉寶 3，建角時職業是守爐衛', () => {
+    const game = newGame()
+    game.dispatch({ type: 'create-character', name: '艾倫', points })
+
+    expect(game.snapshot().rates).toEqual({ exp: 10, gold: 10, drop: 3 })
+    expect(game.snapshot().character).toMatchObject({ classId: 'warden', className: '守爐衛' })
   })
 
   it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，快捷欄 1 到 6 格依序是三個技能與三種消耗品', () => {
-    const game = createGame({ world, random: mulberry32(1), monsterKinds, items, skills, starterKit })
+    const game = createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, starterKit })
 
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0 } })
+    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
     const { inventory, hotbar } = game.snapshot()
     expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['mp-potion', 1], ['return-scroll', 1]])

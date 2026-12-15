@@ -54,7 +54,7 @@ test('攻擊途中點地面會中斷攻擊，改成移動', async ({ page }) => 
     .toMatchObject({ ...fieldEntrance, destination: null })
 })
 
-test('角色資訊視窗開著時隨戰鬥即時更新；升級後預覽並確認分配屬性點，數值改變', async ({ page }) => {
+test('角色資訊視窗開著時隨戰鬥即時更新；30 級以前升級不給屬性點，視窗沒有分配按鈕', async ({ page }) => {
   await useExpRate(page, 20)
   const characterWindow = page.getByRole('dialog', { name: '角色資訊' })
   await page.keyboard.press('KeyC')
@@ -62,26 +62,11 @@ test('角色資訊視窗開著時隨戰鬥即時更新；升級後預覽並確�
   await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)
 
   await defeatNearestMonster(page)
-  await expect(page.getByTestId('info-exp')).toHaveText('120')
-  await expect(page.getByTestId('info-level')).toHaveText('1')
-
-  await defeatNearestMonster(page)
-  await defeatNearestMonster(page)
   await expect(page.getByTestId('info-level')).toHaveText('2')
-  await expect(page.getByTestId('info-exp')).toHaveText('110')
+  await expect(page.getByTestId('info-exp')).toHaveText('20')
   await expect(page.getByTestId('info-hp')).toHaveText('120 / 120')
-  await expect(page.getByTestId('remaining')).toHaveText('1')
-  expect(await page.evaluate(() => window.__ember!.messages().some(message => message.startsWith('升級了！')))).toBe(true)
-
-  await expect(page.getByTestId('stat-attack')).toHaveText('16')
-  await page.getByRole('button', { name: '增加力量' }).click()
-  await expect(page.getByTestId('attribute-str')).toHaveText('15')
-  await expect(page.getByTestId('stat-attack')).toHaveText('17')
-  expect((await snapshotOf(page)).character).toMatchObject({ attributes: { str: 14 }, unspentPoints: 1 })
-  await page.getByRole('button', { name: '確認分配' }).click()
-
   await expect(page.getByTestId('remaining')).toHaveText('0')
-  await expect(page.getByTestId('attribute-str')).toHaveText('15')
-  await expect(page.getByTestId('stat-attack')).toHaveText('17')
-  expect((await snapshotOf(page)).character).toMatchObject({ attributes: { str: 15 }, unspentPoints: 0, derived: { attack: 17 } })
+  await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)
+  expect(await page.evaluate(() => window.__ember!.messages().some(message => message.startsWith('升級了！')))).toBe(true)
+  expect((await snapshotOf(page)).character).toMatchObject({ level: 2, unspentPoints: 0 })
 })

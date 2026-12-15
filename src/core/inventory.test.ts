@@ -5,7 +5,7 @@ import { collectUntil, createGameWithInventory, createTestGame, monsterKind, scr
 
 const row = '..........'
 const bare = { weapon: null, armor: null }
-const baseStats = { attack: 15, defense: 6, hit: 21, dodge: 10, hpMax: 110, mpMax: 34, carryCapacity: 90 }
+const baseStats = { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 90 }
 const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
 const packOf = (game: Game) => game.snapshot().inventory.pack.map(({ item, quantity }) => ({ id: item.id, quantity }))
 const wornOf = (game: Game) => ({ weapon: game.snapshot().inventory.equipment.weapon?.id ?? null, armor: game.snapshot().inventory.equipment.armor?.id ?? null })
@@ -24,7 +24,7 @@ describe('穿上與卸下', () => {
     expect(game.drainEvents()).toEqual([{ type: 'equipped', slot: 'weapon', itemId: 'sword', name: '短劍', rarity: 'common' }])
     expect(wornOf(game)).toEqual({ weapon: 'sword', armor: null })
     expect(packOf(game)).toEqual([{ id: 'shell', quantity: 1 }])
-    expect(game.snapshot().character?.derived).toEqual({ ...baseStats, attack: 19 })
+    expect(game.snapshot().character?.derived).toEqual({ ...baseStats, meleeDamage: 19 })
   })
 
   it('防具與多項加成：背心防禦 +3；王冠防禦 +10 迴避 +5', () => {
@@ -40,23 +40,23 @@ describe('穿上與卸下', () => {
 
   it('換上另一把武器：新加成取代舊的，舊武器回到背包', () => {
     const game = withInventory([entry('blade')], { weapon: 'sword', armor: null })
-    expect(game.snapshot().character?.derived).toMatchObject({ attack: 19, hit: 21 })
+    expect(game.snapshot().character?.derived).toMatchObject({ meleeDamage: 19, meleeHit: 21 })
 
     game.dispatch({ type: 'equip', itemId: 'blade' })
 
-    expect(game.snapshot().character?.derived).toMatchObject({ attack: 24, hit: 23 })
+    expect(game.snapshot().character?.derived).toMatchObject({ meleeDamage: 24, meleeHit: 23 })
     expect(wornOf(game)).toEqual({ weapon: 'blade', armor: null })
     expect(packOf(game)).toEqual([{ id: 'sword', quantity: 1 }])
   })
 
   it('卸下：數值回到沒有裝備時，裝備回到背包並發出 unequipped', () => {
     const game = withInventory([], { weapon: 'blade', armor: 'vest' })
-    expect(game.snapshot().character?.derived).toMatchObject({ attack: 24, hit: 23, defense: 9 })
+    expect(game.snapshot().character?.derived).toMatchObject({ meleeDamage: 24, meleeHit: 23, defense: 9 })
 
     expect(game.dispatch({ type: 'unequip', slot: 'weapon' })).toEqual({ ok: true })
 
     expect(game.drainEvents()).toEqual([{ type: 'unequipped', slot: 'weapon', itemId: 'blade', name: '長劍', rarity: 'rare' }])
-    expect(game.snapshot().character?.derived).toMatchObject({ attack: 15, hit: 21, defense: 9 })
+    expect(game.snapshot().character?.derived).toMatchObject({ meleeDamage: 15, meleeHit: 21, defense: 9 })
     expect(packOf(game)).toEqual([{ id: 'blade', quantity: 1 }])
     expect(wornOf(game)).toEqual({ weapon: null, armor: 'vest' })
   })
@@ -98,7 +98,7 @@ describe('穿上與卸下', () => {
 
     const [blade, shell] = game.snapshot().inventory.pack
 
-    expect(blade?.statsIfEquipped).toEqual({ attack: 24, defense: 6, hit: 23, dodge: 10, hpMax: 110, mpMax: 34, carryCapacity: 90 })
+    expect(blade?.statsIfEquipped).toEqual({ ...baseStats, meleeDamage: 24, meleeHit: 23 })
     expect(shell?.statsIfEquipped).toBeNull()
   })
 })
@@ -172,7 +172,7 @@ describe('背包內容與重量', () => {
     expect(game.snapshot().inventory).toEqual({
       gold: 42,
       pack: [],
-      equipment: { weapon: { id: 'blade', name: '長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 90, bonuses: { attack: 9, hit: 2 } }, armor: null },
+      equipment: { weapon: { id: 'blade', name: '長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 90, bonuses: { meleeDamage: 9, meleeHit: 2 } }, armor: null },
       weight: 6,
       capacity: 90,
       load: 'normal',

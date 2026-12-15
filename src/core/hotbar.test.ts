@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
 import { createGame } from './game'
 import { mulberry32 } from './random'
-import { createGameWithCharacter, createGameWithInventory, createTestGame, singleMapWorld, testItems, testSkills } from './test-support'
+import { createGameWithCharacter, createGameWithInventory, createTestGame, singleMapWorld, testItems, testSkills, testClasses } from './test-support'
 import type { StarterKit } from '../data/starter-kit'
 
 const map = parseMap(['..........'], { x: 0, y: 0 })
@@ -86,7 +86,7 @@ describe('起始配備', () => {
     const game = createTestGame(map, { starterKit })
     expect(game.snapshot().inventory).toMatchObject({ gold: 0, pack: [] })
 
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0 } })
+    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
     const { inventory, hotbar } = game.snapshot()
     expect(inventory).toMatchObject({ gold: 15, weight: 3, pack: [{ item: { id: 'tonic' }, quantity: 2 }, { item: { id: 'scroll' }, quantity: 1 }] })
@@ -96,7 +96,7 @@ describe('起始配備', () => {
   })
 
   it('起始配備引用資料表沒有的技能或道具，建立遊戲就丟錯', () => {
-    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, starterKit: kit })
+    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, starterKit: kit })
 
     expect(build({ ...starterKit, items: [{ itemId: 'nope', quantity: 1 }] })).toThrow('nope')
     expect(build({ ...starterKit, hotbar: [{ kind: 'skill', skillId: 'nope' }, null, null, null, null, null, null, null] })).toThrow('nope')

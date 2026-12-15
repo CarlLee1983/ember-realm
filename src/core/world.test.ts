@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createGame } from './game'
 import { parseMap, type Portal } from './map'
 import { mulberry32 } from './random'
-import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills } from './test-support'
+import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills, testClasses } from './test-support'
 import type { World } from './world'
 
 const bare = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
@@ -168,7 +168,7 @@ describe('存檔裡的地圖', () => {
     if (!save) throw new Error('已建角的遊戲應該能存檔')
     expect(save.player).toEqual({ mapId: 'b', x: 4, y: 0 })
 
-    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, save })
+    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, save })
 
     expect(loaded.snapshot()).toMatchObject({ mapId: 'b', player: { x: 4, y: 0 } })
     expect(loaded.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }])
@@ -179,7 +179,7 @@ describe('存檔裡的地圖', () => {
     const world = twoMaps()
     const save = createGameWithCharacter(world, { monsterKinds: kinds }).save(new Date('2026-12-14T00:00:00.000Z'))
     if (!save) throw new Error('已建角的遊戲應該能存檔')
-    const load = (player: { mapId: string; x: number; y: number }) => createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, save: { ...save, player } })
+    const load = (player: { mapId: string; x: number; y: number }) => createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, save: { ...save, player } })
 
     expect(load({ mapId: 'gone', x: 3, y: 0 }).snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })
     expect(load({ mapId: 'b', x: 30, y: 0 }).snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })

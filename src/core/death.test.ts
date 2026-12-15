@@ -4,7 +4,8 @@ import type { GameEvent } from './events'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave, type SaveData } from './save'
-import { collectUntil, createGameWithInventory, monsterKind, scriptedRandom, testItems, testSkills, type TestGameOptions } from './test-support'
+import { experienceCurve } from './experience'
+import { collectUntil, createGameWithInventory, monsterKind, scriptedRandom, testItems, testSkills, type TestGameOptions, testClasses } from './test-support'
 import type { World } from './world'
 
 const row = '..........'
@@ -28,21 +29,21 @@ function fight(options: TestGameOptions, inventory: SaveData['inventory'] = bare
 const dieOnce = (game: Game) => collectUntil(game, died)
 
 describe('死亡懲罰：經驗與降級', () => {
-  it('扣目前等級升下一級所需經驗的 10%：3 級要 505，扣 50', () => {
+  it('扣目前等級升下一級所需經驗的 10%：3 級要 156，扣 15', () => {
     const game = fight({ character: { level: 3, exp: 100 } })
 
     const events = dieOnce(game)
 
     expect(deathOf(events)).toEqual({
       type: 'player-died',
-      expLost: 50,
+      expLost: 15,
       levelBefore: 3,
       levelAfter: 3,
       dropped: null,
       mapId: 'main',
       tile: { x: 0, y: 0 },
     })
-    expect(game.snapshot().character).toMatchObject({ level: 3, exp: 50 })
+    expect(game.snapshot().character).toMatchObject({ level: 3, exp: 85 })
   })
 
   it('經驗不夠扣就降一級：屬性與未分配點數不動，經驗補成上一級的差額，HP/MP 依新等級補滿', () => {
@@ -50,13 +51,13 @@ describe('死亡懲罰：經驗與降級', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 50, levelBefore: 3, levelAfter: 2 })
+    expect(deathOf(events)).toMatchObject({ expLost: 15, levelBefore: 3, levelAfter: 2 })
     expect(game.snapshot().character).toMatchObject({
       level: 2,
       highestLevel: 3,
-      exp: 310,
+      exp: 115,
       unspentPoints: 2,
-      attributes: { str: 14, dex: 10, con: 12, int: 8 },
+      attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
       hp: 120,
       mp: 37,
     })
@@ -71,13 +72,13 @@ describe('死亡懲罰：經驗與降級', () => {
     expect(game.snapshot().character).toMatchObject({ level: 1, exp: 0 })
   })
 
-  it('在等級上限（15 級，經驗恆為 0）死亡：以最後一段所需經驗 23860 的 10% 計，降到 14 級', () => {
-    const game = fight({ character: { level: 15, exp: 0, hp: 250 } })
+  it('在等級上限（99 級，經驗恆為 0）死亡：以最後一段所需經驗 10,196,940 的 10% 計，降到 98 級', () => {
+    const game = fight({ character: { level: 99, exp: 0, hp: 110 } })
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 2386, levelBefore: 15, levelAfter: 14 })
-    expect(game.snapshot().character).toMatchObject({ level: 14, highestLevel: 15, exp: 21474 })
+    expect(deathOf(events)).toMatchObject({ expLost: 1_019_694, levelBefore: 99, levelAfter: 98 })
+    expect(game.snapshot().character).toMatchObject({ level: 98, highestLevel: 99, exp: 9_177_246 })
   })
 
   it('死亡後在出生點復活並發出 save-due，損失才撐得過重新載入', () => {
@@ -87,7 +88,7 @@ describe('死亡懲罰：經驗與降級', () => {
 
     expect(events.at(-1)).toEqual({ type: 'save-due' })
     expect(game.snapshot()).toMatchObject({ mapId: 'main', player: { x: 0, y: 0 }, character: { hp: 130 } })
-    expect(game.save(new Date('2026-12-14T00:00:00.000Z'))?.character).toMatchObject({ level: 3, exp: 50, highestLevel: 3 })
+    expect(game.save(new Date('2026-12-14T00:00:00.000Z'))?.character).toMatchObject({ level: 3, exp: 85, highestLevel: 3 })
   })
 })
 
@@ -150,16 +151,16 @@ describe('休閒模式', () => {
     expect(game.snapshot().groundItems).toEqual([])
   })
 
-  it('經驗夠扣時照扣同樣的量（3 級 505 的 10% = 50）', () => {
+  it('經驗夠扣時照扣同樣的量（3 級 156 的 10% = 15）', () => {
     const game = fight({ character: { level: 3, exp: 100 } })
     game.dispatch({ type: 'set-casual-mode', enabled: true })
 
-    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 50, levelAfter: 3 })
-    expect(game.snapshot().character).toMatchObject({ exp: 50 })
+    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 15, levelAfter: 3 })
+    expect(game.snapshot().character).toMatchObject({ exp: 85 })
   })
 
   it('set-casual-mode：建角前被拒；切換時發出 save-due，沒變就不發；快照與存檔帶著旗標', () => {
-    const empty = createGame({ world: { maps: { main: arena }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills })
+    const empty = createGame({ world: { maps: { main: arena }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses })
     expect(empty.dispatch({ type: 'set-casual-mode', enabled: true })).toEqual({ ok: false, reason: 'no-character' })
 
     const game = fight({})
@@ -176,22 +177,24 @@ describe('休閒模式', () => {
 })
 
 describe('降級後重新升級', () => {
-  it('升回到過的等級不再給屬性點，升到沒到過的等級才給', () => {
+  it('升回到過的等級不再給屬性點，升到沒到過的等級才給（給點從 30 級起）', () => {
+    const [cost30, cost31] = [experienceCurve[29] ?? 0, experienceCurve[30] ?? 0]
     const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }, { kind: 'dummy', at: { x: 2, y: 0 } }], { safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })
-    const dummy = monsterKind({ maxHp: 1, exp: 557 })
-    const game = createGameWithInventory(map, bare, { monsterKinds: { wolf, dummy }, random: scriptedRandom(0.5, 0.5, 0.5, 0.5), character: { level: 3, exp: 5, unspentPoints: 2 } })
+    const afterDeathExp = cost30 + 5 - Math.floor(cost31 / 10)
+    const dummy = monsterKind({ maxHp: 1, exp: cost30 - afterDeathExp + cost31 + 7 })
+    const game = createGameWithInventory(map, bare, { monsterKinds: { wolf, dummy }, random: scriptedRandom(0.5, 0.5, 0.5, 0.5), character: { level: 31, highestLevel: 31, exp: 5, unspentPoints: 2 } })
     game.dispatch({ type: 'move', to: { x: 3, y: 0 } })
     dieOnce(game)
-    expect(game.snapshot().character).toMatchObject({ level: 2, highestLevel: 3, exp: 310, unspentPoints: 2 })
+    expect(game.snapshot().character).toMatchObject({ level: 30, highestLevel: 31, exp: afterDeathExp, unspentPoints: 2 })
 
     game.dispatch({ type: 'attack', monsterId: 2 })
     const events = collectUntil(game, found => found.some(event => event.type === 'killed'))
 
     expect(events.filter(event => event.type === 'level-up')).toEqual([
-      { type: 'level-up', newLevel: 3, pointsGained: 0 },
-      { type: 'level-up', newLevel: 4, pointsGained: 1 },
+      { type: 'level-up', newLevel: 31, pointsGained: 0 },
+      { type: 'level-up', newLevel: 32, pointsGained: 1 },
     ])
-    expect(game.snapshot().character).toMatchObject({ level: 4, highestLevel: 4, exp: 7, unspentPoints: 3 })
+    expect(game.snapshot().character).toMatchObject({ level: 32, highestLevel: 32, exp: 7, unspentPoints: 3 })
   })
 })
 
@@ -247,12 +250,12 @@ describe('掉在野外的裝備', () => {
     game.dispatch({ type: 'set-casual-mode', enabled: true })
     game.advance(100_000)
 
-    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData))
+    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', quantity: 1 } }])
-    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, save: parsed.save })
+    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, save: parsed.save })
 
-    expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 3, highestLevel: 3, exp: 50 } })
+    expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 3, highestLevel: 3, exp: 85 } })
     loaded.dispatch({ type: 'move', to: { x: 7, y: 0 } })
     collectUntil(loaded, found => found.some(event => event.type === 'map-changed'))
     expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 1, y: 0, expiresAt: 200_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', quantity: 1 } }])

@@ -9,7 +9,7 @@ export const rarities = ['common', 'uncommon', 'rare', 'epic'] as const
 export type Rarity = (typeof rarities)[number]
 
 /** 裝備可以加成的衍生數值；不含 HP／MP 上限，卸下裝備時就不必處理目前 HP／MP 超過上限。 */
-export const bonusKeys = ['attack', 'defense', 'hit', 'dodge'] as const
+export const bonusKeys = ['meleeDamage', 'defense', 'meleeHit', 'dodge'] as const
 export type BonusKey = (typeof bonusKeys)[number]
 export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
 
@@ -42,13 +42,13 @@ export const items: Items = {
   'boar-tusk': { name: '野豬獠牙', kind: 'misc', rarity: 'uncommon', weight: 2, price: 22 },
   'imp-horn': { name: '小鬼之角', kind: 'misc', rarity: 'uncommon', weight: 1, price: 50 },
   'golem-core': { name: '熔渣核心', kind: 'misc', rarity: 'rare', weight: 3, price: 110 },
-  'rusty-sword': { name: '生鏽短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 12, bonuses: { attack: 2 } },
-  'veil-fang': { name: '蛾翼短刃', kind: 'weapon', rarity: 'uncommon', weight: 3, price: 60, bonuses: { attack: 4, hit: 4 } },
-  'iron-sword': { name: '鍛鐵長劍', kind: 'weapon', rarity: 'uncommon', weight: 5, price: 90, bonuses: { attack: 5, hit: 1 } },
-  'wolf-fang': { name: '灰狼牙刃', kind: 'weapon', rarity: 'uncommon', weight: 4, price: 110, bonuses: { attack: 6, hit: 5 } },
-  'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 220, bonuses: { attack: 7, hit: 3 } },
-  'magma-axe': { name: '熔岩戰斧', kind: 'weapon', rarity: 'rare', weight: 9, price: 420, bonuses: { attack: 12, hit: 2 } },
-  'slag-maul': { name: '熔渣巨錘', kind: 'weapon', rarity: 'epic', weight: 14, price: 900, bonuses: { attack: 17 } },
+  'rusty-sword': { name: '生鏽短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 12, bonuses: { meleeDamage: 2 } },
+  'veil-fang': { name: '蛾翼短刃', kind: 'weapon', rarity: 'uncommon', weight: 3, price: 60, bonuses: { meleeDamage: 4, meleeHit: 4 } },
+  'iron-sword': { name: '鍛鐵長劍', kind: 'weapon', rarity: 'uncommon', weight: 5, price: 90, bonuses: { meleeDamage: 5, meleeHit: 1 } },
+  'wolf-fang': { name: '灰狼牙刃', kind: 'weapon', rarity: 'uncommon', weight: 4, price: 110, bonuses: { meleeDamage: 6, meleeHit: 5 } },
+  'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 220, bonuses: { meleeDamage: 7, meleeHit: 3 } },
+  'magma-axe': { name: '熔岩戰斧', kind: 'weapon', rarity: 'rare', weight: 9, price: 420, bonuses: { meleeDamage: 12, meleeHit: 2 } },
+  'slag-maul': { name: '熔渣巨錘', kind: 'weapon', rarity: 'epic', weight: 14, price: 900, bonuses: { meleeDamage: 17 } },
   'leather-vest': { name: '皮背心', kind: 'armor', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
   'carapace-vest': { name: '甲殼護胸', kind: 'armor', rarity: 'uncommon', weight: 6, price: 60, bonuses: { defense: 4 } },
   'scale-armor': { name: '鱗片護甲', kind: 'armor', rarity: 'uncommon', weight: 8, price: 100, bonuses: { defense: 6 } },

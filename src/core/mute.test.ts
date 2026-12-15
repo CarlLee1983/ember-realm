@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave } from './save'
-import { createGameWithCharacter, createTestGame, testItems, testSkills } from './test-support'
+import { createGameWithCharacter, createTestGame, testItems, testSkills, testClasses } from './test-support'
 
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
 const line = parseMap(['..........'], { x: 0, y: 0 })
@@ -36,7 +36,7 @@ describe('靜音設定', () => {
     const game = createTestGame(line)
 
     expect(game.dispatch({ type: 'set-muted', muted: true })).toEqual({ ok: true })
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0 } })
+    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
     expect(game.snapshot().muted).toBe(true)
     expect(game.save(savedAt)?.muted).toBe(true)
@@ -49,9 +49,9 @@ describe('靜音設定', () => {
       const save = game.save(savedAt)
       if (!save) throw new Error('已建角的遊戲應該能存檔')
 
-      const parsed = parseSaveText(serializeSave(save))
+      const parsed = parseSaveText(serializeSave(save), testClasses)
       if (!parsed.ok) throw new Error('存檔應該通過驗證')
-      const loaded = createGame({ world: { maps: { main: line }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, save: parsed.save })
+      const loaded = createGame({ world: { maps: { main: line }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, save: parsed.save })
 
       expect(loaded.snapshot().muted).toBe(muted)
     }
@@ -62,7 +62,7 @@ describe('靜音設定', () => {
     if (!save) throw new Error('已建角的遊戲應該能存檔')
     const { muted: _, ...withoutMuted } = save
 
-    expect(parseSaveText(JSON.stringify(withoutMuted))).toEqual({ ok: false, reason: 'invalid-structure', detail: 'muted' })
-    expect(parseSaveText(JSON.stringify({ ...save, muted: 'yes' }))).toEqual({ ok: false, reason: 'invalid-structure', detail: 'muted' })
+    expect(parseSaveText(JSON.stringify(withoutMuted), testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'muted' })
+    expect(parseSaveText(JSON.stringify({ ...save, muted: 'yes' }), testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'muted' })
   })
 })

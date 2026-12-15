@@ -1,7 +1,7 @@
 import { combatCoefficients } from '../data/combat'
 import type { Random } from './random'
 
-interface CombatStats {
+export interface CombatStats {
   readonly attack: number
   readonly defense: number
   readonly hit: number

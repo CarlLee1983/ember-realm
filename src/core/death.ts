@@ -1,6 +1,6 @@
-import { experienceCurve } from '../data/character'
 import { deathRules } from '../data/death'
-import { expToNextLevel, type CharacterState } from './character'
+import type { CharacterState } from './character'
+import { experienceCurve, expToNextLevel } from './experience'
 import type { InventoryState } from './inventory'
 import { equipmentSlots, itemInfo, type ItemInfo, type Items } from './items'
 import type { Random } from './random'

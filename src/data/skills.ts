@@ -9,8 +9,8 @@ export interface StrikeEffect {
 export interface BuffEffect {
   readonly kind: 'buff'
   readonly durationMs: number
-  /** 攻擊提升的百分比，以含裝備的攻擊計算。 */
-  readonly attackPercent?: number
+  /** 近戰傷害提升的百分比，以含裝備的近戰傷害計算。 */
+  readonly meleeDamagePercent?: number
   /** 防禦增加的固定值。 */
   readonly defenseBonus?: number
 }
@@ -36,10 +36,10 @@ export const skills: Skills = {
   },
   'battle-fervor': {
     name: '戰意燃燒',
-    description: '20 秒內攻擊提高 30%',
+    description: '20 秒內近戰傷害提高 30%',
     mpCost: 10,
     cooldownMs: 30_000,
-    effect: { kind: 'buff', durationMs: 20_000, attackPercent: 30 },
+    effect: { kind: 'buff', durationMs: 20_000, meleeDamagePercent: 30 },
   },
   'ash-ward': {
     name: '灰燼護體',

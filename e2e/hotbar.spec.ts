@@ -6,9 +6,9 @@ const townSpawn = { x: 11, y: 9 }
 
 /** 站在野外的 1 級劍士，背包有 2 張回城卷軸、1 瓶 HP 藥水；第 6 格放回城卷軸、第 4 格放 HP 藥水。 */
 const outsideSave = {
-  version: 1,
+  version: 2,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'field', x: 11, y: 2 },
   inventory: {
     gold: 0,
@@ -111,7 +111,7 @@ test('按數字鍵 2 使用戰意燃燒：攻擊提高並出現增益；背包�
   await page.keyboard.press('Digit2')
   await expect.poll(async () => (await snapshotOf(page)).buffs.map(buff => buff.skillId)).toEqual(['battle-fervor'])
   const buffed = (await snapshotOf(page)).character
-  expect(buffed?.derived.attack).toBeGreaterThan(before.derived.attack)
+  expect(buffed?.derived.meleeDamage).toBeGreaterThan(before.derived.meleeDamage)
 
   await page.keyboard.press('KeyI')
   await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: '使用MP 藥水' }).click()

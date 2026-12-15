@@ -1,13 +1,13 @@
 import { characterRules } from '../data/character'
 import { regenRules } from '../data/combat'
 import { grantExperience, levelCap, pointsForReaching, type CharacterState, type DerivedStats } from './character'
-import { rollAttack } from './combat'
+import { rollAttack, type CombatStats } from './combat'
 import { dropLoot } from './ground-items'
 import { attacked, damaged, freeTileNear, provoke, spawnMonster, type MonsterState } from './monsters'
 import { monsterTurn } from './monster-ai'
 import { tileOf } from './map'
 import { scaledExp } from './rates'
-import { emit, playerStats, replaceMonster, type Session } from './session'
+import { classOf, emit, playerStats, replaceMonster, type Session } from './session'
 import { distancePerStep } from './timing'
 import { die } from './travel'
 
@@ -17,7 +17,7 @@ export function enterCombat(s: Session) {
 }
 
 function gainExperience(s: Session, state: CharacterState, amount: number): CharacterState {
-  const gain = grantExperience(state, amount)
+  const gain = grantExperience(state, amount, classOf(s, state))
   if (gain.credited > 0) emit(s, { type: 'exp-gained', amount: gain.credited })
   for (const newLevel of gain.levelsReached) emit(s, { type: 'level-up', newLevel, pointsGained: pointsForReaching(newLevel, state.highestLevel) })
   if (gain.levelsReached.includes(levelCap)) emit(s, { type: 'level-cap-reached' })
@@ -35,10 +35,15 @@ function kill(s: Session, monster: MonsterState, state: CharacterState): Charact
   return gained
 }
 
+/** 玩家的近戰出手與受擊用的戰鬥數值；遠程與魔法由職業階段接上。 */
+export function meleeStats(stats: DerivedStats): CombatStats {
+  return { attack: stats.meleeDamage, defense: stats.defense, hit: stats.meleeHit, dodge: stats.dodge }
+}
+
 /** 玩家對怪物出一次手（普攻或技能）：算命中與傷害，傷害再乘 damageMultiplier；怪物被激怒，打倒時結算。 */
-export function hitMonster(s: Session, state: CharacterState, monster: MonsterState, stats: DerivedStats, damageMultiplier = 1): CharacterState {
+export function hitMonster(s: Session, state: CharacterState, monster: MonsterState, attacker: CombatStats, damageMultiplier = 1): CharacterState {
   enterCombat(s)
-  const roll = rollAttack(s.random, stats, monster.kindData)
+  const roll = rollAttack(s.random, attacker, monster.kindData)
   const damage = Math.round(roll.damage * damageMultiplier)
   emit(s, { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage })
   const hurt = damaged(provoke(monster, s.timeMs), damage)
@@ -49,13 +54,13 @@ export function hitMonster(s: Session, state: CharacterState, monster: MonsterSt
 
 export function playerAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
   s.nextAttackAt = s.timeMs + characterRules.attackIntervalMs
-  return hitMonster(s, state, monster, playerStats(s, state))
+  return hitMonster(s, state, monster, meleeStats(playerStats(s, state)))
 }
 
 function monsterAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
   replaceMonster(s, attacked(monster, s.timeMs))
   enterCombat(s)
-  const { hit, damage } = rollAttack(s.random, monster.kindData, playerStats(s, state))
+  const { hit, damage } = rollAttack(s.random, monster.kindData, meleeStats(playerStats(s, state)))
   emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'player' }, hit, damage })
   const hurt = { ...state, hp: Math.max(0, state.hp - damage) }
   return hurt.hp === 0 ? die(s, hurt) : hurt

@@ -37,7 +37,7 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'exp-gained':
       return plain(`獲得 ${event.amount} 點經驗`)
     case 'level-up':
-      return plain(event.pointsGained > 0 ? `升級了！現在是 ${event.newLevel} 級，獲得 ${event.pointsGained} 點屬性點` : `升級了！現在是 ${event.newLevel} 級（之前到過這個等級，沒有新的屬性點）`)
+      return plain(event.pointsGained > 0 ? `升級了！現在是 ${event.newLevel} 級，獲得 ${event.pointsGained} 點屬性點` : `升級了！現在是 ${event.newLevel} 級`)
     case 'level-cap-reached':
       return plain(`已達等級上限 ${levelCap} 級，不再累積經驗`)
     case 'player-died':

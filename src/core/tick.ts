@@ -5,7 +5,7 @@ import { monsterAct, playerAttack, respawnDue } from './fight'
 import { expireGround, pickUp } from './ground-items'
 import { inSafeZone, tileOf } from './map'
 import { canStrike, chase, walk } from './movement'
-import { emit, reportLoad, type Session } from './session'
+import { classOf, emit, reportLoad, type Session } from './session'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
 import { takePortal } from './travel'
 
@@ -41,7 +41,7 @@ function playerAct(s: Session, state: CharacterState): CharacterState {
 function regen(s: Session, state: CharacterState): CharacterState {
   if (s.timeMs < s.nextRegenAt || s.load !== 'normal') return state
   s.nextRegenAt = s.timeMs + regenRules.intervalMs
-  return regenerate(state, inSafeZone(s.map, s.player.position) ? regenRules.safeZoneMultiplier : 1)
+  return regenerate(state, classOf(s, state), inSafeZone(s.map, s.player.position) ? regenRules.safeZoneMultiplier : 1)
 }
 
 /** 推進一個固定步長：玩家先動，再重生、怪物依序行動、自然回復、過場景切換點。 */

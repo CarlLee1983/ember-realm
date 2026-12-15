@@ -2,6 +2,7 @@ import './style.css'
 import { createGame, type Snapshot } from './core/game'
 import type { Tile } from './core/map'
 import { mulberry32 } from './core/random'
+import { classes } from './data/classes'
 import { items } from './data/items'
 import { monsterKinds } from './data/monsters'
 import { skills } from './data/skills'
@@ -38,15 +39,16 @@ declare global {
   }
 }
 
-const store = createSaveStore(localStorage)
+const store = createSaveStore(localStorage, classes)
 const stored = store.load()
-if (stored.status === 'rejected') store.backUpRaw()
+const unreadable = stored.status === 'rejected' ? { reason: stored.reason, detail: stored.detail, backup: store.backUpRaw(stored.reason) } : undefined
 const core = createGame({
   world,
   random: mulberry32(Date.now()),
   monsterKinds,
   items,
   skills,
+  classes,
   starterKit,
   save: stored.status === 'found' ? stored.save : undefined,
 })
@@ -54,7 +56,7 @@ const autosave = createAutosave(core, store)
 setInterval(autosave.persist, autosaveIntervalMs)
 const attackDistances: number[] = []
 const game = import.meta.env.DEV ? recordAttackDistances(autosave.game, attackDistances) : autosave.game
-const overlay = mountOverlay(game, store, stored.status === 'rejected' ? stored : undefined)
+const overlay = mountOverlay(game, store, unreadable)
 /** 觀察入口等美術載完、場景建好才出現，E2E 開場等它就不會碰到還沒建好的畫面。 */
 const scene = launch(tapEvents(game, overlay.onEvent), () => {
   if (!import.meta.env.DEV) return
