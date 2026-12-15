@@ -5,6 +5,7 @@ import { monsterAct, respawnDue } from './fight'
 import { expireGround, pickUp } from './ground-items'
 import { inSafeZone } from './map'
 import { canStrike, chase, walk } from './movement'
+import { isLowSatiety, tickSatiety } from './satiety'
 import { tickRecords } from './recovery'
 import { pursue } from './pursuit'
 import { emit, playerStats, reportLoad, type Session } from './session'
@@ -49,7 +50,7 @@ function playerAct(s: Session, state: CharacterState): CharacterState {
 }
 
 function regen(s: Session, state: CharacterState): CharacterState {
-  if (s.timeMs < s.nextRegenAt || s.load !== 'normal') return state
+  if (s.timeMs < s.nextRegenAt || s.load !== 'normal' || isLowSatiety(state.satiety)) return state
   s.nextRegenAt = s.timeMs + regenRules.intervalMs
   return regenerate(state, playerStats(s, state), inSafeZone(s.map, s.player.position) ? regenRules.safeZoneMultiplier : 1)
 }
@@ -60,7 +61,7 @@ export function step(s: Session) {
   expireBuffs(s)
   expireGround(s)
   if (!s.character) return
-  let state = playerAct(s, tickStatuses(s, expireRecords(s, s.character)))
+  let state = playerAct(s, tickStatuses(s, expireRecords(s, tickSatiety(s, s.character, STEP_MS))))
   respawnDue(s)
   const here = s.mapId
   for (const { id } of s.monsters) {

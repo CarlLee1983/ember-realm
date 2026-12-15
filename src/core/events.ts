@@ -69,6 +69,8 @@ export type GameEvent =
   /** 撿起後會超過負重上限；東西留在地上。 */
   | { readonly type: 'pickup-refused'; readonly groundItemId: number; readonly loot: Loot; readonly reason: 'overweight' }
   /** 負重換了一檔；from 是原來的階，load 是換過去的新階。 */
+  /** 飽食度往下越過門檻（一次）；上升越過與載入時已在門檻下都不發。 */
+  | { readonly type: 'satiety-low'; readonly satiety: number }
   | { readonly type: 'encumbrance-changed'; readonly from: LoadBand; readonly load: LoadBand }
   /** 地上的東西停留時間到了，消失。 */
   | { readonly type: 'item-expired'; readonly groundItemId: number; readonly loot: Loot }
@@ -99,7 +101,7 @@ export type GameEvent =
   /** 用技能書學會了一個技能（技能書同時以 item-used 回報消耗）。 */
   | { readonly type: 'skill-learned'; readonly skillId: string; readonly name: string }
   /** 用掉一個消耗品；hp、mp 是實際回復的量（補到上限為止），沒有回復效果的為 0。 */
-  | (ItemRef & { readonly type: 'item-used'; readonly hp: number; readonly mp: number })
+  | (ItemRef & { readonly type: 'item-used'; readonly hp: number; readonly mp: number; readonly satiety: number })
   /** 用道具得到未分配的屬性點（餘燼精華）；points 是這次得到的點數。 */
   | { readonly type: 'points-gained'; readonly source: PointsSource; readonly points: number }
   /** 玩家被傳回城鎮（回城卷軸）。 */

@@ -58,6 +58,21 @@ export const restoreOf = (itemId: string) => {
   return use?.kind === 'restore' ? use : null
 }
 
+/** 食物恢復的飽食度；不是食物為 0。 */
+export const foodSatiety = (itemId: string): number => {
+  const use = items[itemId]?.use
+  return use?.kind === 'eat' ? use.satiety : 0
+}
+
+/** 背包裡的食物份數。 */
+export const foodCount = (snap: Snapshot): number => snap.inventory.pack.filter(entry => foodSatiety(entry.item.id) > 0).reduce((sum, entry) => sum + entry.quantity, 0)
+
+/** 背包裡恢復量最小的食物（不浪費大份的）；沒有就是 null。 */
+export function smallestFood(snap: Snapshot): string | null {
+  const foods = snap.inventory.pack.filter(entry => foodSatiety(entry.item.id) > 0)
+  return [...foods].sort((a, b) => foodSatiety(a.item.id) - foodSatiety(b.item.id))[0]?.item.id ?? null
+}
+
 export type PotionKind = 'hp' | 'mp'
 export const restores = (itemId: string, kind: PotionKind) => restoreOf(itemId)?.[kind] ?? 0
 

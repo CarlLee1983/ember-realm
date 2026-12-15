@@ -29,7 +29,7 @@ describe('用正式資料建角', () => {
     expect(snapshot.skills.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
     expect(snapshot.inventory.equipment.weapon).toEqual([null])
     expect(snapshot.inventory.ammo).toBeNull()
-    expect(snapshot.inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['mp-potion', 1], ['return-scroll', 1]])
+    expect(snapshot.inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['hearth-cake', 3], ['mp-potion', 1], ['return-scroll', 1]])
   })
 
   it('獵燼者：穿著灰燼短弓、彈藥欄一百支灰燼箭（不占背包）、起手技能精準射擊與滯燼箭', () => {
@@ -41,7 +41,7 @@ describe('用正式資料建角', () => {
     expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['ash-bow'])
     expect(snapshot.inventory.weaponType).toBe('bow')
     expect(snapshot.inventory.ammo).toMatchObject({ item: { id: 'ash-arrow' }, quantity: 100 })
-    expect(snapshot.inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'mp-potion', 'return-scroll'])
+    expect(snapshot.inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll'])
     expect(snapshot.character?.derived).toMatchObject({ rangedDamage: 20, rangedHit: 25 })
   })
 

@@ -44,6 +44,9 @@ export interface HudReport {
   readonly nameTag: { readonly text: string; readonly color: string }
   /** 目前所在位置的死亡分級標示（安全區、一般區、危險區）。 */
   readonly grade: string
+  /** 底部面板的負重與飽食度文字與顏色。 */
+  readonly load: { readonly text: string; readonly color: string }
+  readonly satiety: { readonly text: string; readonly color: string }
   /** 快捷欄旁的箭數小字；手上武器不吃彈藥時為 null。 */
   readonly ammo: { readonly text: string; readonly warn: boolean } | null
   /** 到目前為止畫過幾次飛行動畫。 */
@@ -173,7 +176,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 底部面板與動畫的狀況，給 E2E 觀察。 */
   hudReport(): HudReport {
-    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
+    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, load: this.hud.loadReport, satiety: this.hud.satietyReport, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
   }
 
   /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */

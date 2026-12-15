@@ -15,6 +15,7 @@ const characterOf = (overrides: Record<string, unknown> = {}) => ({
   hp: 1,
   mp: 40,
   attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
+  satiety: 1000,
   reputation: 0,
   recoveryRecords: [],
   nextRecordId: 1,

@@ -20,7 +20,7 @@ describe('藥水', () => {
     expect(game.snapshot().character).toMatchObject({ hp: 80, mp: 34 })
     expect(game.snapshot().inventory).toMatchObject({ weight: 1, pack: [{ item: { id: 'tonic' }, quantity: 1 }] })
     expect(game.snapshot().hotbar[3]).toMatchObject({ kind: 'item', quantity: 1 })
-    expect(game.drainEvents()).toEqual([{ type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', enhancement: 0, hp: 30, mp: 0 }])
+    expect(game.drainEvents()).toEqual([{ type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', enhancement: 0, hp: 30, mp: 0, satiety: 0 }])
   })
 
   it('MP 藥水回復 MP；回復量不超過上限，事件記的是實際回復的量', () => {
@@ -31,8 +31,8 @@ describe('藥水', () => {
 
     expect(game.snapshot().character).toMatchObject({ hp: 110, mp: 34 })
     expect(game.drainEvents()).toEqual([
-      { type: 'item-used', itemId: 'elixir', name: '魔藥', rarity: 'common', enhancement: 0, hp: 0, mp: 9 },
-      { type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', enhancement: 0, hp: 10, mp: 0 },
+      { type: 'item-used', itemId: 'elixir', name: '魔藥', rarity: 'common', enhancement: 0, hp: 0, mp: 9, satiety: 0 },
+      { type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', enhancement: 0, hp: 10, mp: 0, satiety: 0 },
     ])
   })
 
@@ -109,7 +109,7 @@ describe('回城', () => {
     expect(game.snapshot().player).toEqual({ x: 0, y: 0, destination: null, target: null, pickupTarget: null, interactTarget: null })
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'scroll' }, quantity: 1 }])
     expect(game.drainEvents()).toEqual([
-      { type: 'item-used', itemId: 'scroll', name: '卷軸', rarity: 'common', enhancement: 0, hp: 0, mp: 0 },
+      { type: 'item-used', itemId: 'scroll', name: '卷軸', rarity: 'common', enhancement: 0, hp: 0, mp: 0, satiety: 0 },
       { type: 'returned-to-town' },
       { type: 'save-due' },
     ])

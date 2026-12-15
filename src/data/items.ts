@@ -42,6 +42,8 @@ export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
 export type ItemUse =
   | { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number }
   | { readonly kind: 'return-to-town' }
+  /** 食物：補回固定的飽食度（補到上限為止；已滿不能吃）。 */
+  | { readonly kind: 'eat'; readonly satiety: number }
   | { readonly kind: 'reset-attributes' }
   | { readonly kind: 'grant-points' }
   | { readonly kind: 'enhance'; readonly enhanceClass: EnhanceClass; readonly blaze?: true }
@@ -171,6 +173,9 @@ export const items: Items = {
   'ash-arrow': { name: '灰燼箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 2, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
   'hardened-arrow': { name: '硬化箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 6, ammo: { category: 'arrow', damage: 2, stackLimit: 500 } },
   'clinging-arrow': { name: '纏灰箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 14, ammo: { category: 'arrow', damage: 4, stackLimit: 500, onHit: { status: 'slow', chance: 0.25, durationMs: 3000, strength: 30 } } },
+  'hearth-cake': { name: '爐邊麵餅', kind: 'consumable', rarity: 'common', weight: 1, price: 6, use: { kind: 'eat', satiety: 300 } },
+  'smoked-jerky': { name: '煙燻肉乾', kind: 'consumable', rarity: 'common', weight: 1, price: 14, use: { kind: 'eat', satiety: 600 } },
+  'game-meat': { name: '野味肉塊', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'eat', satiety: 250 } },
   'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },

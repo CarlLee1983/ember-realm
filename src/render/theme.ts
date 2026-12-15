@@ -136,6 +136,7 @@ export const hudLayout = {
   level: { x: 300, y: panelLayout.top + 12 },
   gold: { x: 16, y: panelLayout.top + 70 },
   load: { x: 224, y: panelLayout.top + 70 },
+  satiety: { x: 150, y: panelLayout.top + 70 },
   /** 目前所在位置的死亡分級（安全區、一般區、危險區），貼在「經驗」標題右邊。 */
   grade: { x: 256, y: panelLayout.top + 12 },
   expText: { x: 224, y: panelLayout.top + 54 },

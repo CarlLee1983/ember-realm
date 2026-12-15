@@ -16,6 +16,7 @@ export class Hud {
   private readonly levelText: Phaser.GameObjects.Text
   private readonly goldText: Phaser.GameObjects.Text
   private readonly loadText: Phaser.GameObjects.Text
+  private readonly satietyText: Phaser.GameObjects.Text
   private readonly gradeText: Phaser.GameObjects.Text
   /** 訊息欄每一行各用一個文字物件，才能各自上色。 */
   private readonly lines: Phaser.GameObjects.Text[]
@@ -32,6 +33,7 @@ export class Hud {
     this.levelText = text(hudLayout.level.x, hudLayout.level.y)
     this.goldText = text(hudLayout.gold.x, hudLayout.gold.y, goldColor)
     this.loadText = text(hudLayout.load.x, hudLayout.load.y)
+    this.satietyText = text(hudLayout.satiety.x, hudLayout.satiety.y)
     this.gradeText = text(hudLayout.grade.x, hudLayout.grade.y)
     this.lines = Array.from({ length: messages.lines }, () =>
       scene.add
@@ -49,6 +51,15 @@ export class Hud {
   /** HP 條上的文字，給 E2E 觀察。 */
   get hpLabel(): string {
     return this.hpText.text
+  }
+
+  /** 負重與飽食度的文字與顏色，給 E2E 觀察。 */
+  get loadReport(): { text: string; color: string } {
+    return { text: this.loadText.text, color: String(this.loadText.style.color) }
+  }
+
+  get satietyReport(): { text: string; color: string } {
+    return { text: this.satietyText.text, color: String(this.satietyText.style.color) }
   }
 
   /** 目前位置的死亡分級標示，給 E2E 觀察。 */
@@ -83,6 +94,7 @@ export class Hud {
     this.expText.setText(needed === null ? '已達上限' : `${exp} / ${needed}（${((exp / needed) * 100).toFixed(1)}%）`)
     this.levelText.setText(`Lv ${level}`)
     this.goldText.setText(`金幣 ${inventory.gold}`)
+    this.satietyText.setText(`飽食 ${Math.floor((character.satiety / character.satietyMax) * 100)}%`).setColor(character.satietyLow ? textColors.levelUp : textColors.body)
     this.loadText.setText(`負重 ${loadSummary(inventory.weight, inventory.capacity)}`).setColor(loadColors[inventory.load])
   }
 

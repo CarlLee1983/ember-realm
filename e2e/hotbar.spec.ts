@@ -9,7 +9,7 @@ const townSpawn = { x: 11, y: 9 }
 const outsideSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 2 },
   inventory: {
     gold: 0,
@@ -43,7 +43,7 @@ const startOutside = (page: Parameters<typeof openGame>[0]) => startWith(page, o
 const bookSave = (level: number) => ({
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+  character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', ...townSpawn },
   inventory: { gold: 0, pack: [{ itemId: 'book-battle-fervor', quantity: 1 }], ...noGear },
   storage: [],
@@ -105,7 +105,7 @@ test('新角色有預設快捷欄與起始配備：兩個起手技能在 1、2 �
     null,
     null,
   ])
-  expect(inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'mp-potion', 'return-scroll'])
+  expect(inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll'])
 })
 
 test('從背包視窗把藥水設到快捷欄第 7 格，再從技能視窗把技能設到第 8 格', async ({ page }) => {
@@ -216,5 +216,5 @@ test('背包視窗的「使用」鈕喝 MP 藥水', async ({ page }) => {
 
   await page.keyboard.press('KeyI')
   await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: '使用MP 藥水' }).click()
-  await expect.poll(async () => (await snapshotOf(page)).inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'return-scroll'])
+  await expect.poll(async () => (await snapshotOf(page)).inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'return-scroll'])
 })

@@ -103,6 +103,8 @@ describe('世界資料', () => {
       { name: 'MP 藥水', price: 30 },
       { name: '強效 MP 藥水', price: 90 },
       { name: '回城卷軸', price: 60 },
+      { name: '爐邊麵餅', price: 8 },
+      { name: '煙燻肉乾', price: 20 },
       { name: '武器強化卷軸', price: 150 },
       { name: '防具強化卷軸', price: 100 },
       { name: '屬性重置道具', price: 240 },
@@ -223,7 +225,7 @@ describe('世界資料', () => {
 
     const { inventory, hotbar, skills: learned } = game.snapshot()
     expect(learned.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
-    expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['mp-potion', 1], ['return-scroll', 1]])
+    expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['hearth-cake', 3], ['mp-potion', 1], ['return-scroll', 1]])
     expect(hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : slot?.kind === 'item' ? slot.item.id : null))).toEqual([
       'flame-strike',
       'ash-ward',

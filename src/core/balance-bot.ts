@@ -10,7 +10,8 @@ import { world } from '../data/world'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
 import { createGearPolicy, targetsOf } from './balance-bot-gear'
 import { shopTrip } from './balance-bot-shop'
-import { arrowCount, bestPotion, canKill, distance, mapOfKind, nextPortal, packCount, potionCount, restores, type Tile } from './balance-bot-support'
+import { satietyRules } from '../data/satiety'
+import { arrowCount, bestPotion, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, packCount, potionCount, restores, type Tile } from './balance-bot-support'
 import { createGame, type Game, type Snapshot } from './game'
 import { itemInfo } from './items'
 import { mulberry32 } from './random'
@@ -39,6 +40,9 @@ const PICKUP_RADIUS = 10
 const SCROLL_CARRY = 6
 /** 挑戰首領前備的藥水是平常補給的幾倍（長時間的硬仗要多帶藥）。 */
 const BOSS_SUPPLY_FACTOR = 3
+/** 補給清單的食物份數、背包最多撿到幾份、低於這個飽食度比例又沒食物就回城。 */
+const FOOD_CARRY = 6
+const FOOD_RESTOCK_BELOW = 0.5
 /** 打首領時，這個距離（格）內還在打自己的別的怪要先清掉。 */
 const ADD_RADIUS = 5
 
@@ -213,7 +217,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const item = items[ground.loot.itemId]
     if (item?.kind === 'consumable') {
       const scroll = item.use?.kind === 'enhance' && item.use.blaze !== true && packCount(snap, ground.loot.itemId) < SCROLL_CARRY
-      return scroll || (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
+      return scroll || (foodSatiety(ground.loot.itemId) > 0 && foodCount(snap) < FOOD_CARRY) || (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
     }
     if (item?.kind !== 'weapon' && item?.kind !== 'armor') return false
     const info = itemInfo(items, ground.loot.itemId)
@@ -230,6 +234,8 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       pointsSpent += 1
       return
     }
+    const food = smallestFood(snap)
+    if (food !== null && c.satiety < satietyRules.lowBelow + foodSatiety(food)) send({ type: 'use-item', itemId: food })
     const here = { x: snap.player.x, y: snap.player.y }
     const nearest = <T extends Tile>(list: readonly T[]) => [...list].sort((a, b) => distance(a, here) - distance(b, here))[0]
     const boss = bossZone()
@@ -287,13 +293,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const arrowPrice = ammo ? (items[ammo.itemId]?.price ?? 0) : 0
     const outOfArrows = ammo !== undefined && arrowCount(snap, strategy) < ammo.lowAt && snap.inventory.gold >= arrowPrice * ammo.lowAt
     const noPotions = potionCount(snap, 'hp') === 0 && snap.inventory.gold >= 90
+    const noFood = foodCount(snap) === 0 && c.satiety < c.satietyMax * FOOD_RESTOCK_BELOW && snap.inventory.gold >= 8
     // 下一個要穿的那件不算雜物；核心拒絕過（等級未到）的當雜物，回城賣掉。
     const junkWeight = snap.inventory.pack
       .filter(entry => entry.item.kind !== 'consumable' && entry.item.kind !== 'ammo')
       .reduce((sum, entry) => sum + entry.item.weight * (entry.quantity - (gear.isKeeper(snap, entry.item) ? 1 : 0)), 0)
     // 挑戰首領時不為了背包重量回城（換地圖會讓首領重生），只在補給用完或剛換區時回城。
-    const bagTrip = bossZone() === undefined && ((snap.inventory.load !== 'normal' && junkWeight > 0) || bagFull || junkWeight / snap.inventory.capacity >= BAG_TRIP_AT)
-    if (bagTrip || noPotions || outOfArrows || bossRestock) {
+    const bagTrip = bossZone() === undefined && ((snap.inventory.load !== 'normal' && junkWeight > 0) || snap.inventory.load === 'overloaded' || snap.inventory.load === 'full' || bagFull || junkWeight / snap.inventory.capacity >= BAG_TRIP_AT)
+    if (bagTrip || noPotions || noFood || outOfArrows || bossRestock) {
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, world.town) })
       return
     }

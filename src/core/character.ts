@@ -2,6 +2,7 @@ import { characterRules, growthRules } from '../data/character'
 import type { ClassDef, Classes } from '../data/classes'
 import { freezeDeep } from './events'
 import type { RecoveryLedger } from './recovery'
+import { satietyRules } from '../data/satiety'
 import type { ReputationHolder } from './reputation'
 import type { ReputationTier } from '../data/reputation'
 import { expToNextLevel, levelCap } from './experience'
@@ -75,6 +76,8 @@ export interface CharacterState extends RecoveryLedger, ReputationHolder {
   readonly hp: number
   readonly mp: number
   readonly attributes: Attributes
+  /** 飽食度：整數，0 到 satietyRules.max；低於門檻停止自然回復。 */
+  readonly satiety: number
 }
 
 export interface CharacterSnapshot extends CharacterState {
@@ -84,6 +87,9 @@ export interface CharacterSnapshot extends CharacterState {
   readonly derived: DerivedStats
   /** 每個角色的餘燼精華使用上限。 */
   readonly essenceLimit: number
+  /** 飽食度上限與是否低於門檻（畫面不自己判斷門檻）。 */
+  readonly satietyMax: number
+  readonly satietyLow: boolean
   /** 重置屬性畫面需要的點數池。 */
   readonly reset: ResetPlan
 }
@@ -102,6 +108,7 @@ export function newCharacter(name: string, points: Attributes, classId: string, 
     hp: derived.hpMax,
     mp: derived.mpMax,
     attributes,
+    satiety: satietyRules.max,
     reputation: 0,
     recoveryRecords: [],
     nextRecordId: 1,
@@ -236,6 +243,8 @@ export function characterSnapshot(state: CharacterState, classDef: ClassDef, bon
     recoveryRecords: freezeDeep(state.recoveryRecords.map(record => ({ ...record }))),
     derived: Object.freeze(deriveStats(effectiveAttributes, state.level, classDef, bonuses)),
     essenceLimit: growthRules.essenceLimit,
+    satietyMax: satietyRules.max,
+    satietyLow: state.satiety < satietyRules.lowBelow,
     reset: freezeDeep(resetPlan(state, classDef)),
   })
 }

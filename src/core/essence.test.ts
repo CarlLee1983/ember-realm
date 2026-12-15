@@ -32,7 +32,7 @@ describe('餘燼精華', () => {
     expect(game.snapshot().character).toMatchObject({ unspentPoints: 4, essenceUsed: 2, essenceLimit: 5 })
     expect(packOf(game)).toEqual([['essence', 1]])
     expect(game.drainEvents()).toEqual([
-      { type: 'item-used', itemId: 'essence', name: '餘燼精華', rarity: 'rare', enhancement: 0, hp: 0, mp: 0 },
+      { type: 'item-used', itemId: 'essence', name: '餘燼精華', rarity: 'rare', enhancement: 0, hp: 0, mp: 0, satiety: 0 },
       { type: 'points-gained', source: 'essence', points: 1 },
       { type: 'save-due' },
     ])

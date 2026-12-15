@@ -3,6 +3,7 @@ import { applyDeath } from './death'
 import { placeLoot } from './ground-items'
 import { itemLoot } from './loot'
 import { itemRef } from './items'
+import { satietyAfterRespawn } from './satiety'
 import { addRecord } from './recovery'
 import { tierRule } from './reputation'
 import { calm, spawnMonsters } from './monsters'
@@ -71,7 +72,7 @@ export function die(s: Session, state: CharacterState): CharacterState {
   moveToTown(s)
   emit(s, { type: 'save-due' })
   const stats = playerStats(s, death.state)
-  return { ...death.state, hp: stats.hpMax, mp: stats.mpMax }
+  return { ...death.state, hp: stats.hpMax, mp: stats.mpMax, satiety: satietyAfterRespawn(death.state.satiety) }
 }
 
 export function returnToTown(s: Session) {

@@ -39,7 +39,7 @@ describe('存出', () => {
     expect(game.save(savedAt)).toEqual({
       version: saveVersion,
       savedAt: '2026-12-14T03:04:05.000Z',
-      character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+      character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
       player: { mapId: 'main', x: 3, y: 0 },
       inventory: { gold: 0, pack: [], equipment: { weapon: [null], offhand: [null], head: [null], body: [null], hands: [null], feet: [null], cloak: [null], necklace: [null], ring: [null, null] }, ammo: null },
       groundItems: [],
@@ -422,5 +422,32 @@ describe('金幣上限與倉庫格數的存檔驗證', () => {
 
     const over = { ...validSave(), storage: [{ itemId: 'sword', enhancement: 0, quantity: 100 }, { itemId: 'gone', enhancement: 0, quantity: 1 }] }
     expect(reject(over)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage' })
+  })
+})
+
+describe('飽食度與版本 6 的存檔', () => {
+  const reject = (save: unknown) => parseSave(save, testClasses, saveGear)
+
+  it.each([0, 169, 170, 1000])('飽食度 %i 存出再讀入不變', satiety => {
+    const game = createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack: [], ...noGear }, { character: { satiety } })
+    const save = game.save(savedAt)
+    const parsed = reject(JSON.parse(serializeSave(save as SaveData)))
+    if (!parsed.ok) throw new Error('應該讀得回來')
+    const loaded = createGame({ world: singleMapWorld(parseMap([row], { x: 0, y: 0 })), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
+
+    expect(loaded.snapshot().character?.satiety).toBe(satiety)
+  })
+
+  it('飽食度超出 0 到 1000 或不是整數整筆拒絕；缺欄位也拒絕', () => {
+    const base = validSave()
+    expect(reject({ ...base, character: { ...base.character, satiety: 1001 } })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'character.satiety' })
+    expect(reject({ ...base, character: { ...base.character, satiety: -1 } }).ok).toBe(false)
+    expect(reject({ ...base, character: { ...base.character, satiety: 5.5 } }).ok).toBe(false)
+    const { satiety: _, ...without } = base.character
+    expect(reject({ ...base, character: without }).ok).toBe(false)
+  })
+
+  it('版本 5 的存檔以 unsupported-version 拒絕', () => {
+    expect(reject({ ...validSave(), version: 5 })).toEqual({ ok: false, reason: 'unsupported-version' })
   })
 })

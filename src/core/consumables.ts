@@ -1,3 +1,4 @@
+import { satietyRules } from '../data/satiety'
 import { growthRules } from '../data/character'
 import type { ItemUse } from '../data/items'
 import type { DerivedStats, CharacterState } from './character'
@@ -9,7 +10,7 @@ export type { ItemUse }
 export type ConsumeRejection = 'item-not-found' | 'not-usable'
 
 /** level-too-low：低於道具的最低使用等級；essence-cap-reached：餘燼精華用滿了；needs-allocation：重置道具要先在配點畫面分配，由 reset-attributes 指令生效；needs-target：強化卷軸要先選目標，由 enhance 指令生效。 */
-export type UseRejection = 'level-too-low' | 'essence-cap-reached' | 'needs-allocation' | 'needs-target'
+export type UseRejection = 'satiety-full' | 'level-too-low' | 'essence-cap-reached' | 'needs-allocation' | 'needs-target'
 
 export type Consumption =
   | { readonly ok: true; readonly inventory: InventoryState; readonly item: ItemInfo; readonly use: ItemUse }
@@ -27,6 +28,7 @@ export function consumeItem(inventory: InventoryState, items: Items, itemId: str
 /** 用掉前的條件：依序檢查等級、精華上限；重置道具與強化卷軸不能直接用。通過回傳 null，道具才真正消耗。 */
 export function checkUse(item: ItemInfo, use: ItemUse, state: CharacterState): UseRejection | null {
   if (item.minLevel !== undefined && state.level < item.minLevel) return 'level-too-low'
+  if (use.kind === 'eat' && state.satiety >= satietyRules.max) return 'satiety-full'
   if (use.kind === 'grant-points' && state.essenceUsed >= growthRules.essenceLimit) return 'essence-cap-reached'
   if (use.kind === 'reset-attributes') return 'needs-allocation'
   if (use.kind === 'enhance') return 'needs-target'

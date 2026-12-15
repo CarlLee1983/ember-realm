@@ -3,7 +3,7 @@ import { enhancementData } from '../data/enhancement'
 import { ammoSlotId, equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import type { GearPolicy } from './balance-bot-gear'
-import { arrowCount, gearScore, packCount, potionCount, restores, type PotionKind } from './balance-bot-support'
+import { arrowCount, foodCount, foodSatiety, gearScore, packCount, potionCount, restores, type PotionKind } from './balance-bot-support'
 import { enhanceClassOf, previewEnhance } from './enhancement'
 import type { Command, Game } from './game'
 import type { ItemInfo } from './items'
@@ -15,6 +15,9 @@ export interface ShopContext {
   readonly strategy: BotStrategy
   readonly gear: GearPolicy
 }
+
+/** 回城補到的食物份數（挑戰首領時乘補給倍數）。 */
+export const FOOD_TARGET = 3
 
 type StockEntry = { readonly item: ItemInfo; readonly price: number }
 
@@ -64,6 +67,7 @@ export function shopTrip(ctx: ShopContext, supplyFactor = 1) {
   const { game, send, strategy, gear } = ctx
   const hpTarget = strategy.potions.hp * supplyFactor
   const mpTarget = strategy.potions.mp * supplyFactor
+  const foodTarget = FOOD_TARGET * supplyFactor
   const read = () => game.snapshot()
   gear.equipBetter(send, read, read())
   /** 賣掉雜物與用不到的裝備；比身上好、只是等級未到而穿不上的裝備每個欄位留一件。 */
@@ -100,6 +104,13 @@ export function shopTrip(ctx: ShopContext, supplyFactor = 1) {
     const quantity = Math.min(ammo.target - arrowCount(read(), strategy), Math.floor(goldNow() / entry.price))
     if (quantity > 0 && buy(ammo.itemId, quantity)) send({ type: 'equip', itemId: ammo.itemId, slot: ammoSlotId })
   }
+  const topUpFood = () => {
+    const foods = stock.filter(entry => foodSatiety(entry.item.id) > 0).sort((a, b) => foodSatiety(b.item.id) / b.price - foodSatiety(a.item.id) / a.price)
+    const entry = foods[0]
+    if (!entry) return
+    const quantity = Math.min(foodTarget - foodCount(read()), Math.floor(goldNow() / entry.price))
+    if (quantity > 0) buy(entry.item.id, quantity)
+  }
   topUpPotions('hp', hpTarget / 2)
   topUpPotions('mp', mpTarget / 2)
   topUpAmmo()
@@ -110,6 +121,7 @@ export function shopTrip(ctx: ShopContext, supplyFactor = 1) {
       .sort((a, b) => gearScore(b.item) - gearScore(a.item))[0]
     if (upgrade && send({ type: 'buy', itemId: upgrade.item.id })) send({ type: 'equip', itemId: upgrade.item.id, slot })
   }
+  topUpFood()
   topUpPotions('hp', hpTarget)
   topUpPotions('mp', mpTarget)
   learnAffordableBooks(ctx, stock, goldNow)

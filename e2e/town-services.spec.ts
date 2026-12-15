@@ -8,7 +8,7 @@ const storageKey = 'ember-realm:save'
 const save = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: { gold: 50, pack: [{ itemId: 'ash-shell', quantity: 3 }], ...noGear },
   storage: [],
@@ -41,11 +41,11 @@ test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包�
   const shop = page.getByRole('dialog', { name: '商店' })
   await expect(shop).toBeVisible()
   const stock = shop.getByTestId('stock-item')
-  await expect(stock).toHaveCount(36)
-  const head = [/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /強效 MP 藥水.*90 金幣/, /回城卷軸.*60 金幣/, /武器強化卷軸.*150 金幣/, /防具強化卷軸.*100 金幣/, /屬性重置道具.*252 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/]
+  await expect(stock).toHaveCount(38)
+  const head = [/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /強效 MP 藥水.*90 金幣/, /回城卷軸.*60 金幣/, /爐邊麵餅.*8 金幣/, /煙燻肉乾.*20 金幣/, /武器強化卷軸.*150 金幣/, /防具強化卷軸.*100 金幣/, /屬性重置道具.*252 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/]
   for (const [index, text] of head.entries()) await expect(stock.nth(index)).toHaveText(text)
-  await expect(stock.nth(28)).toHaveText(/灰燼箭.*彈藥.*2 金幣/)
-  await expect(stock.nth(29)).toHaveText(/技能書：戰意燃燒.*消耗品.*150 金幣/)
+  await expect(stock.nth(30)).toHaveText(/灰燼箭.*彈藥.*2 金幣/)
+  await expect(stock.nth(31)).toHaveText(/技能書：戰意燃燒.*消耗品.*150 金幣/)
   await expect(stock.last()).toHaveText(/技能書：迅影.*消耗品.*220 金幣/)
 
   await shop.getByRole('button', { name: '購買HP 藥水' }).click()

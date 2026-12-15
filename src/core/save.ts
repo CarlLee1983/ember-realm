@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { growthRules } from '../data/character'
 import { deathRules } from '../data/death'
+import { satietyRules } from '../data/satiety'
 import { shopRules } from '../data/shop'
 import { storageRules } from '../data/storage'
 import { reputationRules } from '../data/reputation'
@@ -15,7 +16,7 @@ import { isValidRate } from './rates'
 import { deriveStats } from './stats'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒（不遷移）。 */
-export const saveVersion = 5
+export const saveVersion = 6
 
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
@@ -45,6 +46,8 @@ const characterSchemaFor = (classes: Classes) =>
       hp: z.int().min(1),
       mp: z.int().min(0),
       attributes: z.object({ str: attributeValue, dex: attributeValue, con: attributeValue, int: attributeValue, spi: attributeValue }),
+      /** 飽食度：0 到上限的整數。 */
+      satiety: z.int().min(0).max(satietyRules.max),
       /** 聲望（PvE）：正負整數，夾在規則表的上下限之內。 */
       reputation: z.int().min(-reputationRules.limit).max(reputationRules.limit),
       /** 經驗復原紀錄（最舊的在前）；剩餘時間超過目前期限時載入夾回期限。 */

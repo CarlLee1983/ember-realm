@@ -46,6 +46,8 @@ export const townMap = parseMap(
           { itemId: 'mp-potion', price: 30 },
           { itemId: 'greater-mp-potion', price: 90 },
           { itemId: 'return-scroll', price: 60 },
+          { itemId: 'hearth-cake', price: 8 },
+          { itemId: 'smoked-jerky', price: 20 },
           { itemId: 'weapon-enhance-scroll', price: 150 },
           { itemId: 'armor-enhance-scroll', price: 100 },
           { itemId: 'attribute-reset', price: 240, levelSurcharge: 12 },

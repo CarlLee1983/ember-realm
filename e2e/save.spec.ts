@@ -11,7 +11,7 @@ const legacyKey = `${storageKey}.legacy`
 const legacyText = JSON.stringify({
   version: 1,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '舊檔', level: 5, highestLevel: 5, exp: 3, unspentPoints: 4, hp: 150, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+  character: { name: '舊檔', level: 5, highestLevel: 5, exp: 3, unspentPoints: 4, hp: 150, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
@@ -26,7 +26,7 @@ const legacyText = JSON.stringify({
 const importedSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: fieldEntrance,
   inventory: { gold: 12, pack: [{ itemId: 'ash-shell', enhancement: 0, quantity: 3 }], ...noGear },
   storage: [],

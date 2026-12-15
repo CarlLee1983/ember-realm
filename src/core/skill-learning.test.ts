@@ -90,7 +90,7 @@ describe('技能書', () => {
     expect(game.dispatch({ type: 'use-item', itemId: 'guardBook' })).toEqual({ ok: true })
 
     expect(game.drainEvents()).toEqual([
-      { type: 'item-used', itemId: 'guardBook', name: '護身書', rarity: 'uncommon', enhancement: 0, hp: 0, mp: 0 },
+      { type: 'item-used', itemId: 'guardBook', name: '護身書', rarity: 'uncommon', enhancement: 0, hp: 0, mp: 0, satiety: 0 },
       { type: 'skill-learned', skillId: 'guard', name: '護身' },
       { type: 'save-due' },
     ])

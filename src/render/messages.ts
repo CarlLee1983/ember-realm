@@ -5,7 +5,7 @@ import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
 import { deathGradeLabels, rejectMessages, reputationLabels, statusLabels } from './overlay/labels'
 import { epicDrop, notableDrop, notableExpiry } from './notable'
-import { goldColor, rarityColors, textColors } from './theme'
+import { goldColor, loadColors, rarityColors, textColors } from './theme'
 
 /** 訊息欄的一行：道具相關的行用稀有度（或金幣）的顏色。 */
 export interface Message {
@@ -81,7 +81,9 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'pickup-refused':
       return { text: `負重已滿，撿不起${lootText(event.loot)}`, color: textColors.damageTaken }
     case 'encumbrance-changed':
-      return plain(loadMessages[event.load])
+      return { text: loadMessages[event.load], color: loadColors[event.load] }
+    case 'satiety-low':
+      return { text: '你餓了，自然回復停止：吃點東西吧', color: textColors.levelUp }
     case 'map-changed':
       return plain(`進入${event.name}`)
     case 'npc-interacted':
@@ -138,8 +140,8 @@ export function describeDeathLoss(event: GameEvent): readonly Message[] {
   ]
 }
 
-function itemUsedText({ name, hp, mp }: Extract<GameEvent, { type: 'item-used' }>): string {
-  const restored = [...(hp > 0 ? [`${hp} 點 HP`] : []), ...(mp > 0 ? [`${mp} 點 MP`] : [])]
+function itemUsedText({ name, hp, mp, satiety }: Extract<GameEvent, { type: 'item-used' }>): string {
+  const restored = [...(hp > 0 ? [`${hp} 點 HP`] : []), ...(mp > 0 ? [`${mp} 點 MP`] : []), ...(satiety > 0 ? [`${satiety} 點飽食度`] : [])]
   return restored.length > 0 ? `你使用了${name}，回復 ${restored.join('、')}` : `你使用了${name}`
 }
 

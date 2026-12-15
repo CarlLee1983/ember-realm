@@ -136,7 +136,7 @@ describe('指令用（道具 id，強化階）指到某一件', () => {
   })
 
   it('倉庫存入與領取保留強化階，倉庫快照帶它', () => {
-    const game = townGame({ pack: [entry('sword', 3), entry('sword')] }, { x: 8, y: 0 })
+    const game = townGame({ gold: 50, pack: [entry('sword', 3), entry('sword')] }, { x: 8, y: 0 })
 
     expect(game.dispatch({ type: 'deposit', itemId: 'sword', enhancement: 3 })).toEqual({ ok: true })
 

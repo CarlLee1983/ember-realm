@@ -1,3 +1,4 @@
+import { satietyRules } from '../data/satiety'
 import { growthRules, useEssence, type CharacterState } from './character'
 import { checkSkillUse, hpCostOf, type CastRejection, type SkillRejection } from './skills'
 import { checkUse, consumeItem, restore } from './consumables'
@@ -28,8 +29,9 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
   if (refused) return { ok: false, reason: refused }
   s.inventory = used.inventory
   const restored = use.kind === 'restore' ? restore(state, use, playerStats(s, state)) : { state, hp: 0, mp: 0 }
-  s.character = restored.state
-  emit(s, { type: 'item-used', ...itemRef(item), hp: restored.hp, mp: restored.mp })
+  const fed = use.kind === 'eat' ? Math.min(satietyRules.max, restored.state.satiety + use.satiety) : restored.state.satiety
+  s.character = { ...restored.state, satiety: fed }
+  emit(s, { type: 'item-used', ...itemRef(item), hp: restored.hp, mp: restored.mp, satiety: fed - restored.state.satiety })
   if (use.kind === 'return-to-town') returnToTown(s)
   if (use.kind === 'grant-points') {
     s.character = useEssence(restored.state)

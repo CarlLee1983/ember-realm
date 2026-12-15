@@ -80,6 +80,7 @@ export const classes: Classes = {
       gold: 0,
       items: [
         { itemId: 'hp-potion', quantity: 2 },
+        { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 1 },
         { itemId: 'return-scroll', quantity: 1 },
       ],
@@ -122,6 +123,7 @@ export const classes: Classes = {
       gold: 0,
       items: [
         { itemId: 'hp-potion', quantity: 3 },
+        { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 1 },
         { itemId: 'return-scroll', quantity: 1 },
       ],
@@ -168,6 +170,7 @@ export const classes: Classes = {
       gold: 0,
       items: [
         { itemId: 'hp-potion', quantity: 2 },
+        { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 3 },
         { itemId: 'return-scroll', quantity: 1 },
       ],
@@ -211,6 +214,7 @@ export const classes: Classes = {
       gold: 0,
       items: [
         { itemId: 'hp-potion', quantity: 5 },
+        { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 1 },
         { itemId: 'return-scroll', quantity: 1 },
       ],

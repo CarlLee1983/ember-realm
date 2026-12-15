@@ -28,9 +28,9 @@ const validSave = () => {
   return save
 }
 
-describe('存檔版本 5：道具實例與經驗復原', () => {
-  it('版本是 5', () => {
-    expect(saveVersion).toBe(5)
+describe('存檔版本 6：道具實例與經驗復原', () => {
+  it('版本是 6', () => {
+    expect(saveVersion).toBe(6)
   })
 
   it('存出再讀入：背包、身上（含兩個戒指）、倉庫與地上道具的強化階都原樣讀回', () => {

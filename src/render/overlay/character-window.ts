@@ -5,7 +5,7 @@ import { createAllocator } from './allocator'
 import { button, el } from './dom'
 import { loadLabels, loadSummary } from '../item-labels'
 import { rejectMessages, reputationLabels } from './labels'
-import { reputationColors } from '../theme'
+import { reputationColors, textColors } from '../theme'
 
 export interface CharacterWindow {
   toggle(): void
@@ -94,6 +94,7 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       { label: 'MP', id: 'info-mp', valueOf: (state: CharacterSnapshot) => `${state.mp} / ${state.derived.mpMax}` },
       { label: '聲望', id: 'info-reputation', valueOf: (state: CharacterSnapshot) => `${state.reputation}（${reputationLabels[state.reputationTier]}）`, colorOf: (state: CharacterSnapshot) => reputationColors[state.reputationTier] },
       { label: '餘燼精華 已用／上限', id: 'info-essence', valueOf: (state: CharacterSnapshot) => `${state.essenceUsed} / ${state.essenceLimit}` },
+      { label: '飽食度', id: 'info-satiety', valueOf: (state: CharacterSnapshot) => `${Math.floor((state.satiety / state.satietyMax) * 100)}%`, colorOf: (state: CharacterSnapshot) => (state.satietyLow ? textColors.levelUp : '') },
       { label: '負重', id: 'info-load', valueOf: (_: CharacterSnapshot, held: InventorySnapshot) => `${loadSummary(held.weight, held.capacity)} ${loadLabels[held.load]}` },
     ]
     const rows = definitions.map(row => ({ ...row, cell: el('dd', { 'data-testid': row.id }) }))

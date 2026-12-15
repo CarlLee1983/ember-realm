@@ -140,6 +140,9 @@
 | `public/art/items/book-arrow-rain.png` | `item/book/silver.png` | 原封複製，只改檔名 |
 | `public/art/items/book-ember-fall.png` | `item/book/glittering.png` | 原封複製，只改檔名 |
 | `public/art/items/book-blood-strike.png` | `item/book/bronze.png` | 原封複製，只改檔名 |
+| `public/art/items/hearth-cake.png` | `item/food/bread_ration_new.png` | 原封複製，只改檔名 |
+| `public/art/items/smoked-jerky.png` | `item/food/sausage.png` | 原封複製，只改檔名 |
+| `public/art/items/game-meat.png` | `item/food/chunk.png` | 原封複製，只改檔名 |
 | `public/art/items/hp-potion.png` | `item/potion/ruby_new.png` | 原封複製，只改檔名 |
 | `public/art/items/greater-hp-potion.png` | `item/potion/magenta_new.png` | 原封複製，只改檔名 |
 | `public/art/items/mp-potion.png` | `item/potion/brilliant_blue_new.png` | 原封複製，只改檔名 |
