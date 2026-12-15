@@ -4,6 +4,7 @@ import { classes } from '../data/classes'
 import { experienceCurve } from './experience'
 import { items, rarities } from '../data/items'
 import { rarityRules } from '../data/loot'
+import { deathGrades, deathRules } from '../data/death'
 import { monsterKinds } from '../data/monsters'
 import { rateRules } from '../data/rates'
 import { skills } from '../data/skills'
@@ -288,5 +289,35 @@ describe('狀態與魔法抗性', () => {
       expect(Number.isInteger(data.magicResist) && data.magicResist >= 0, kind).toBe(true)
       for (const status of [...Object.keys(data.statusResist ?? {}), ...(data.statusImmune ?? [])]) expect(harmfulStatuses as readonly string[], kind).toContain(status)
     }
+  })
+})
+
+describe('死亡分級資料', () => {
+  const mapsOf = (zone: (typeof trainingZones)[number]) =>
+    Object.entries(world.maps).filter(([, map]) => map.monsterSpawns.some(spawn => [...zone.monsters, zone.boss].includes(spawn.kind)))
+
+  it('每個練功區有合法分級；地圖的分級等於所屬區（含首領所在地），同一張地圖上的區同級', () => {
+    for (const zone of trainingZones) {
+      expect(deathGrades, zone.id).toContain(zone.deathGrade)
+      const homes = mapsOf(zone)
+      expect(homes.length, zone.id).toBeGreaterThan(0)
+      for (const [id, map] of homes) expect(map.deathGrade, `${zone.id} 在 ${id}`).toBe(zone.deathGrade)
+      const bossMap = Object.values(world.maps).find(map => map.monsterSpawns.some(spawn => spawn.kind === zone.boss))
+      expect(bossMap?.deathGrade, `${zone.id} 首領`).toBe(zone.deathGrade)
+    }
+  })
+
+  it('城鎮是安全；有怪物的地圖分級合法', () => {
+    expect(world.maps[world.town]?.deathGrade).toBe('safe')
+    for (const map of Object.values(world.maps)) expect(deathGrades).toContain(map.deathGrade)
+  })
+
+  it('規則表單調（安全 ≤ 一般 ≤ 危險）；豁免等級不超過第一個一般區之上的等級段', () => {
+    const { safe, normal, danger } = deathRules.grades
+    expect(safe.expLoss).toBeLessThanOrEqual(normal.expLoss)
+    expect(normal.expLoss).toBeLessThanOrEqual(danger.expLoss)
+    expect(safe.gearDrop).toBeLessThanOrEqual(normal.gearDrop)
+    expect(normal.gearDrop).toBeLessThanOrEqual(danger.gearDrop)
+    expect(deathRules.exemptLevel).toBeLessThan(trainingZones[0].levels.to)
   })
 })

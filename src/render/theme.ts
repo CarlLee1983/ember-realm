@@ -1,4 +1,5 @@
 import type { LoadBand } from '../core/encumbrance'
+import type { DeathGrade } from '../data/death'
 import type { Rarity } from '../core/items'
 import type { StatusKind } from '../core/status'
 import { PANEL_HEIGHT, VIEW } from './iso'
@@ -72,6 +73,13 @@ export const textColors = {
   outline: '#0b0a08',
 } as const
 
+/** 死亡分級的標示色：安全綠、一般本文色、危險紅。 */
+export const deathGradeColors: Readonly<Record<DeathGrade, string>> = {
+  safe: '#7fd47a',
+  normal: textColors.body,
+  danger: textColors.damageTaken,
+}
+
 /** 主動怪的醒目標記（腳下的紅圈）與頭頂名稱的顏色，一眼分得出會追人的怪。 */
 export const aggressiveMark = { ring: 0xd23b3b, name: '#ff9a8a' } as const
 
@@ -119,6 +127,8 @@ export const hudLayout = {
   level: { x: 300, y: panelLayout.top + 12 },
   gold: { x: 16, y: panelLayout.top + 70 },
   load: { x: 224, y: panelLayout.top + 70 },
+  /** 目前所在位置的死亡分級（安全區、一般區、危險區），貼在「經驗」標題右邊。 */
+  grade: { x: 256, y: panelLayout.top + 12 },
   expText: { x: 224, y: panelLayout.top + 54 },
   /** 狀態圖示列：貼在底部面板上緣、靠左，一枚一枚往右排。 */
   /** 護盾疊在 HP 條上緣的高度（像素）。 */

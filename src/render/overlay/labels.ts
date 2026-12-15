@@ -1,5 +1,6 @@
 import { characterRules, growthRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
+import type { DeathGrade } from '../../data/death'
 import type { ArmorMaterial, EnhanceClass } from '../../data/equipment'
 import type { BonusKey } from '../../data/items'
 import { rateRules } from '../../data/rates'
@@ -39,6 +40,9 @@ export const bonusLabels: Readonly<Record<BonusKey, string>> = { ...statLabels, 
 
 /** 強化類別的名稱；背包的卷軸資訊與強化視窗共用。 */
 export const enhanceClassLabels: Readonly<Record<EnhanceClass, string>> = { weapon: '武器', armor: '防具' }
+
+/** 死亡分級的名稱；HUD 與訊息欄共用。 */
+export const deathGradeLabels: Readonly<Record<DeathGrade, string>> = { safe: '安全區', normal: '一般區', danger: '危險區' }
 
 export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'no-character': '還沒有建立角色',

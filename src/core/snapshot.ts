@@ -4,7 +4,8 @@ import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
 import { inventorySnapshot, type InventorySnapshot } from './inventory'
 import { classSkillSnapshots, learnInfo, type ClassSkillSnapshot } from './learning'
 import { groundItemSnapshot, savedGroundItems, type GroundItemSnapshot } from './loot'
-import { tileOf, type Point, type Tile } from './map'
+import type { DeathGrade } from '../data/death'
+import { deathGradeAt, tileOf, type Point, type Tile } from './map'
 import { monsterSnapshot, type MonsterSnapshot } from './monsters'
 import { npcSnapshot, type NpcSnapshot } from './npcs'
 import type { Rates } from './rates'
@@ -19,6 +20,8 @@ export interface Snapshot {
   readonly timeMs: number
   /** 玩家目前所在的地圖（World.maps 的鍵）；怪物、NPC、地上道具都只列這張地圖的。 */
   readonly mapId: MapId
+  /** 玩家目前位置的死亡分級（畫面標示用，不自己判斷安全區矩形）。 */
+  readonly deathGrade: DeathGrade
   /** 建角前為 null。 */
   readonly character: CharacterSnapshot | null
   readonly player: Point & {
@@ -64,6 +67,7 @@ export function buildSnapshot(s: Session): Snapshot {
   return Object.freeze({
     timeMs: s.timeMs,
     mapId: s.mapId,
+    deathGrade: deathGradeAt(s.map, s.player.position),
     character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),

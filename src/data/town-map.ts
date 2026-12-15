@@ -28,6 +28,7 @@ export const townMap = parseMap(
   [],
   {
     name: '城鎮',
+    deathGrade: 'safe',
     safeZone: [{ x: 0, y: 0, width: 24, height: 20 }],
     portals: [
       { at: { x: 11, y: 19 }, to: 'field', arrival: { x: 11, y: 1 } },

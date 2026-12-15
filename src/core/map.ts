@@ -1,3 +1,5 @@
+import type { DeathGrade } from '../data/death'
+
 /** 整數格座標。 */
 export type Tile = { readonly x: number; readonly y: number }
 
@@ -75,6 +77,8 @@ export interface Portal {
 export interface GameMap {
   /** 進入場景時訊息欄顯示的名稱。 */
   readonly name: string
+  /** 死亡分級（見 GLOSSARY）；安全區矩形內一律視為安全，見 deathGradeAt。 */
+  readonly deathGrade: DeathGrade
   readonly width: number
   readonly height: number
   readonly terrain: readonly (readonly Terrain[])[]
@@ -91,6 +95,7 @@ export interface GameMap {
 /** 地圖上除了地形與怪物之外的設定：名稱、城鎮的安全區與 NPC、場景切換點。 */
 export interface MapLayout {
   readonly name?: string
+  readonly deathGrade?: DeathGrade
   readonly safeZone?: readonly Rect[]
   readonly npcs?: readonly NpcDef[]
   readonly portals?: readonly Portal[]
@@ -109,8 +114,13 @@ export function inSafeZone(map: GameMap, point: Point): boolean {
   return map.safeZone.some(zone => x >= zone.x && x < zone.x + zone.width && y >= zone.y && y < zone.y + zone.height)
 }
 
+/** 死亡當下的分級：站在安全區矩形內一律安全，否則取地圖的分級。 */
+export function deathGradeAt(map: GameMap, point: Point): DeathGrade {
+  return inSafeZone(map, point) ? 'safe' : map.deathGrade
+}
+
 /** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內都視為地圖資料錯誤。 */
-export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', safeZone = [], npcs = [], portals = [] }: MapLayout = {}): GameMap {
+export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', deathGrade = 'normal', safeZone = [], npcs = [], portals = [] }: MapLayout = {}): GameMap {
   const terrain = rows.map(row =>
     [...row].map(glyph => {
       const kind = glyphs[glyph]
@@ -118,7 +128,7 @@ export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: re
       return kind
     }),
   )
-  const map = { name, width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs, portals }
+  const map = { name, deathGrade, width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs, portals }
   for (const npc of npcs) {
     if (!isWalkable(map, npc.at)) throw new Error(`NPC ${npc.id} 站在不可通行的格子`)
     if (npcs.some(other => other !== npc && other.id === npc.id)) throw new Error(`NPC id 重複：${npc.id}`)

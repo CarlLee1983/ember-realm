@@ -1,4 +1,5 @@
 import { characterRules } from '../data/character'
+import { deathRules as defaultDeathRules, type DeathRules } from '../data/death'
 import { regenRules } from '../data/combat'
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
@@ -51,6 +52,8 @@ export interface GameOptions {
   readonly equipmentSlots: EquipmentSlots
   /** 強化資料：階數上限、安全線、成功率與每階加成；道具實例的有效加成與存檔的強化階夾值都以它為準。 */
   readonly enhancement: EnhancementData
+  /** 死亡規則表（分級倍率、豁免等級、基準比例與機率）；測試注入小表驗邊界，預設正式資料。 */
+  readonly deathRules?: DeathRules
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -78,6 +81,7 @@ export interface Session {
   readonly skills: Skills
   readonly classes: Classes
   readonly gear: GearRules
+  readonly deathRules: DeathRules
   /** 每個技能的書從哪裡拿得到（開局依世界與怪物資料算好）。 */
   readonly skillSources: Readonly<Record<string, readonly SkillSource[]>>
   /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
@@ -124,8 +128,8 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, save }: GameOptions): Session {
-  checkWorld(world, monsterKinds)
+export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, save }: GameOptions): Session {
+  checkWorld(world, monsterKinds, deathRules)
   const gear = { items, slots: equipmentSlots, weaponTypes, enhancement }
   checkGearData(gear, classes)
   checkEnhancementData(gear, weaponTypes)
@@ -154,6 +158,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     skills,
     classes,
     gear,
+    deathRules,
     skillSources: skillSources(items, world, monsterKinds),
     finders,
     mapId: opening.mapId,

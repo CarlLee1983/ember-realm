@@ -1,3 +1,4 @@
+import type { DeathGrade } from '../data/death'
 import type { ItemRef } from './items'
 import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
@@ -46,6 +47,8 @@ export type GameEvent =
       readonly levelBefore: number
       readonly levelAfter: number
       readonly dropped: ItemRef | null
+      /** 死亡地點的分級（安全區矩形內一律安全）。 */
+      readonly grade: DeathGrade
       readonly mapId: string
       readonly tile: Tile
     }

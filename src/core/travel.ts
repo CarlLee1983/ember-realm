@@ -1,4 +1,3 @@
-import { deathRules } from '../data/death'
 import type { CharacterState } from './character'
 import { applyDeath } from './death'
 import { placeLoot } from './ground-items'
@@ -6,7 +5,7 @@ import { itemLoot } from './loot'
 import { itemRef } from './items'
 import { calm, spawnMonsters } from './monsters'
 import { noStatus } from './status'
-import { portalAt, tileOf, type Tile } from './map'
+import { deathGradeAt, portalAt, tileOf, type Tile } from './map'
 import { emit, findersOf, playerStats, type Session } from './session'
 import { mapOf, type MapId } from './world'
 
@@ -47,17 +46,19 @@ function moveToTown(s: Session) {
  */
 export function die(s: Session, state: CharacterState): CharacterState {
   const at = tileOf(s.player.position)
-  const death = applyDeath(state, s.inventory, s.gear, s.casualMode, s.random)
+  const grade = deathGradeAt(s.map, s.player.position)
+  const death = applyDeath(state, s.inventory, s.gear, { grade, rules: s.deathRules, casual: s.casualMode, random: s.random })
   s.inventory = death.inventory
   s.playerStatus = noStatus
   const { dropped } = death
-  if (dropped) placeLoot(s, itemLoot(dropped, 1), at, deathRules.gearLifetimeMs)
+  if (dropped) placeLoot(s, itemLoot(dropped, 1), at, s.deathRules.gearLifetimeMs)
   emit(s, {
     type: 'player-died',
     expLost: death.expLost,
     levelBefore: state.level,
     levelAfter: death.state.level,
     dropped: dropped && itemRef(dropped),
+    grade,
     mapId: s.mapId,
     tile: at,
   })

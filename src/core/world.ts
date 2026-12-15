@@ -1,3 +1,4 @@
+import type { DeathRules } from '../data/death'
 import type { MonsterKinds } from '../data/monsters'
 import { isWalkable, portalAt, type GameMap, type Tile } from './map'
 
@@ -27,10 +28,11 @@ export function openingPlace(world: World, saved?: { readonly mapId: MapId; read
   return { mapId: world.town, at: mapOf(world, world.town).spawn }
 }
 
-/** 世界資料的一致性檢查；引用不存在的地圖、落腳點走不到或本身是切換點、生成點引用未知怪物種類都視為資料錯誤。 */
-export function checkWorld(world: World, kinds: MonsterKinds): void {
+/** 世界資料的一致性檢查；引用不存在的地圖、落腳點走不到或本身是切換點、死亡分級不在規則表裡、生成點引用未知怪物種類都視為資料錯誤。 */
+export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>): void {
   for (const id of [world.start, world.town]) mapOf(world, id)
   for (const [id, map] of Object.entries(world.maps)) {
+    if (!Object.hasOwn(death.grades, map.deathGrade)) throw new Error(`${id} 的死亡分級不合法：${map.deathGrade}`)
     for (const { kind } of map.monsterSpawns) if (!kinds[kind]) throw new Error(`未知的怪物種類：${kind}`)
     for (const portal of map.portals) {
       const target = world.maps[portal.to]

@@ -122,6 +122,7 @@ export function describeDeathLoss(event: GameEvent): readonly Message[] {
   if (event.type !== 'player-died') return []
   const { expLost, levelBefore, levelAfter, dropped } = event
   return [
+    ...(expLost === 0 && !dropped ? [plain('這次死亡沒有任何損失')] : []),
     ...(expLost > 0 ? [plain(`損失了 ${expLost} 點經驗`)] : []),
     ...(levelAfter < levelBefore ? [plain(`等級從 ${levelBefore} 級降到 ${levelAfter} 級`)] : []),
     ...(dropped ? [{ text: `${enhancedName(dropped)}從你身上掉落在死亡的地點，記得去撿回來`, color: rarityColors[dropped.rarity] }] : []),

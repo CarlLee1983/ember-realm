@@ -40,6 +40,8 @@ export interface HudReport {
   readonly statuses: readonly string[]
   /** HP 條上的文字（含護盾）。 */
   readonly hp: string
+  /** 目前所在位置的死亡分級標示（安全區、一般區、危險區）。 */
+  readonly grade: string
   /** 快捷欄旁的箭數小字；手上武器不吃彈藥時為 null。 */
   readonly ammo: { readonly text: string; readonly warn: boolean } | null
   /** 到目前為止畫過幾次飛行動畫。 */
@@ -136,7 +138,7 @@ export class WorldScene extends Phaser.Scene {
     this.player.update(time, at, depthOf(player))
     this.monsters.sync(snapshot.monsters, player.target, time)
     this.groundItems.sync(snapshot.groundItems)
-    this.hud.update(snapshot.character, snapshot.inventory, snapshot.shield)
+    this.hud.update(snapshot.character, snapshot.inventory, snapshot.shield, snapshot.deathGrade)
     this.hotbar.update(snapshot.hotbar, ammoDisplay(snapshot.inventory, this.sim.weaponTypes))
     this.statusBar.update(snapshot.statuses)
     this.preview.update(this.hoveredShape(snapshot), this.sim.world.maps[this.mapId] ?? null, player, snapshot.monsters, player.target)
@@ -155,7 +157,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 底部面板與動畫的狀況，給 E2E 觀察。 */
   hudReport(): HudReport {
-    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
+    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, grade: this.hud.gradeLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
   }
 
   /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */

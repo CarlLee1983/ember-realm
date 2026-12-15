@@ -182,11 +182,11 @@ describe('降級與重置不影響已學技能', () => {
   const died = (events: readonly GameEvent[]) => events.some(event => event.type === 'player-died')
 
   it('死亡降級後技能仍在、仍可放上快捷欄', () => {
-    const game = createGameWithInventory(arena, { gold: 0, pack: [], ...noGear }, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.5, 0.5), character: { level: 3, highestLevel: 3, exp: 5 }, learned: ['guard'] })
+    const game = createGameWithInventory(arena, { gold: 0, pack: [], ...noGear }, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.5, 0.5), character: { level: 11, highestLevel: 11, exp: 5 }, learned: ['guard'] })
 
     collectUntil(game, died)
 
-    expect(game.snapshot().character).toMatchObject({ level: 2 })
+    expect(game.snapshot().character).toMatchObject({ level: 10 })
     expect(learnedIds(game)).toEqual(['smash', 'rally', 'guard'])
     expect(game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'guard' } })).toEqual({ ok: true })
   })

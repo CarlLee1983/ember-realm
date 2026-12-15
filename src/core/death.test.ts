@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { deathRules } from '../data/death'
 import { createGame, type Game } from './game'
 import type { GameEvent } from './events'
 import { parseMap } from './map'
@@ -29,42 +30,43 @@ function fight(options: TestGameOptions, inventory: InventoryFixture = bare, { c
 const dieOnce = (game: Game) => collectUntil(game, died)
 
 describe('死亡懲罰：經驗與降級', () => {
-  it('扣目前等級升下一級所需經驗的 10%：3 級要 2,344，扣 234', () => {
-    const game = fight({ character: { level: 3, exp: 1000 } })
+  it('一般區扣目前等級升下一級所需經驗的 10%：11 級要 13,970，扣 1,397', () => {
+    const game = fight({ character: { level: 11, exp: 5000 } })
 
     const events = dieOnce(game)
 
     expect(deathOf(events)).toEqual({
       type: 'player-died',
-      expLost: 234,
-      levelBefore: 3,
-      levelAfter: 3,
+      expLost: 1397,
+      levelBefore: 11,
+      levelAfter: 11,
       dropped: null,
+      grade: 'normal',
       mapId: 'main',
       tile: { x: 0, y: 0 },
     })
-    expect(game.snapshot().character).toMatchObject({ level: 3, exp: 766 })
+    expect(game.snapshot().character).toMatchObject({ level: 11, exp: 3603 })
   })
 
   it('經驗不夠扣就降一級：屬性與未分配點數不動，經驗補成上一級的差額，HP/MP 依新等級補滿', () => {
-    const game = fight({ character: { level: 3, exp: 5, unspentPoints: 2 } })
+    const game = fight({ character: { level: 11, exp: 5, unspentPoints: 2 } })
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 234, levelBefore: 3, levelAfter: 2 })
+    expect(deathOf(events)).toMatchObject({ expLost: 1397, levelBefore: 11, levelAfter: 10 })
     expect(game.snapshot().character).toMatchObject({
-      level: 2,
-      highestLevel: 3,
-      exp: 1646,
+      level: 10,
+      highestLevel: 11,
+      exp: 9784,
       unspentPoints: 2,
       attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
-      hp: 120,
-      mp: 37,
+      hp: 200,
+      mp: 61,
     })
   })
 
-  it('1 級經驗不夠扣時只扣到 0，實際扣掉的量比應扣的少', () => {
-    const game = fight({ character: { level: 1, exp: 1 } })
+  it('1 級經驗不夠扣時只扣到 0，實際扣掉的量比應扣的少（豁免等級降為 0 才會扣）', () => {
+    const game = fight({ character: { level: 1, exp: 1 }, deathRules: { ...deathRules, exemptLevel: 0 } })
 
     const events = dieOnce(game)
 
@@ -82,19 +84,19 @@ describe('死亡懲罰：經驗與降級', () => {
   })
 
   it('死亡後在出生點復活並發出 save-due，損失才撐得過重新載入', () => {
-    const game = fight({ character: { level: 3, exp: 1000 } })
+    const game = fight({ character: { level: 11, exp: 5000 } })
 
     const events = dieOnce(game)
 
     expect(events.at(-1)).toEqual({ type: 'save-due' })
-    expect(game.snapshot()).toMatchObject({ mapId: 'main', player: { x: 0, y: 0 }, character: { hp: 130 } })
-    expect(game.save(new Date('2026-12-14T00:00:00.000Z'))?.character).toMatchObject({ level: 3, exp: 766, highestLevel: 3 })
+    expect(game.snapshot()).toMatchObject({ mapId: 'main', player: { x: 0, y: 0 }, character: { hp: 210 } })
+    expect(game.save(new Date('2026-12-14T00:00:00.000Z'))?.character).toMatchObject({ level: 11, exp: 3603, highestLevel: 11 })
   })
 })
 
 describe('死亡懲罰：掉裝備', () => {
   it('機率抽中、挑中第二件（防具）：背心離身掉在死亡地點，衍生數值更新', () => {
-    const game = fight({ character: { level: 3, exp: 1000 } }, geared, { chance: 0.01, pick: 0.99 })
+    const game = fight({ character: { level: 11, exp: 5000 } }, geared, { chance: 0.01, pick: 0.99 })
     expect(game.snapshot().character?.derived.defense).toBe(9)
 
     const events = dieOnce(game)
@@ -108,7 +110,7 @@ describe('死亡懲罰：掉裝備', () => {
   })
 
   it('挑中第一件（武器）：長劍掉在地上，背心還穿著', () => {
-    const game = fight({ character: { level: 3, exp: 1000 } }, geared, { chance: 0.01, pick: 0 })
+    const game = fight({ character: { level: 11, exp: 5000 } }, geared, { chance: 0.01, pick: 0 })
 
     const events = dieOnce(game)
 
@@ -119,7 +121,7 @@ describe('死亡懲罰：掉裝備', () => {
 
   it('掉出的裝備保留強化階：事件與地上道具都帶它，撿回後仍是原階', () => {
     const enhanced = { gold: 0, pack: [], ...wearing({ weapon: { itemId: 'blade', enhancement: 4 }, body: 'vest' }) }
-    const game = fight({ character: { level: 3, exp: 1000 } }, enhanced, { chance: 0.01, pick: 0 })
+    const game = fight({ character: { level: 11, exp: 5000 } }, enhanced, { chance: 0.01, pick: 0 })
 
     const events = dieOnce(game)
 
@@ -133,7 +135,7 @@ describe('死亡懲罰：掉裝備', () => {
   })
 
   it('機率沒抽中（0.05 以上）：什麼都不掉', () => {
-    const game = fight({ character: { level: 3, exp: 1000 } }, geared, { chance: 0.05, pick: 0 })
+    const game = fight({ character: { level: 11, exp: 5000 } }, geared, { chance: 0.05, pick: 0 })
 
     const events = dieOnce(game)
 
@@ -143,7 +145,7 @@ describe('死亡懲罰：掉裝備', () => {
   })
 
   it('身上沒穿裝備：就算機率抽中也沒東西可掉；背包裡的東西不會掉', () => {
-    const game = fight({ character: { level: 3, exp: 1000 } }, { ...bare, pack: [{ itemId: 'sword', quantity: 1 }] }, { chance: 0.01, pick: 0 })
+    const game = fight({ character: { level: 11, exp: 5000 } }, { ...bare, pack: [{ itemId: 'sword', quantity: 1 }] }, { chance: 0.01, pick: 0 })
 
     const events = dieOnce(game)
 
@@ -156,7 +158,7 @@ describe('死亡懲罰：掉裝備', () => {
 describe('死亡懲罰：掉裝備的抽選範圍', () => {
   it('戒指兩格各算一件、彈藥欄不參與：只穿兩枚戒指與一疊箭時，抽中的一定是戒指，箭留在彈藥欄', () => {
     const worn = { gold: 0, pack: [], ...wearing({ ring: ['ringA', 'ringB'] }, { itemId: 'arrow', quantity: 40 }) }
-    const second = fight({ character: { level: 3, exp: 1000 } }, worn, { chance: 0.01, pick: 0.99 })
+    const second = fight({ character: { level: 11, exp: 5000 } }, worn, { chance: 0.01, pick: 0.99 })
 
     const events = dieOnce(second)
 
@@ -167,7 +169,7 @@ describe('死亡懲罰：掉裝備的抽選範圍', () => {
   it('十格都穿滿也一樣：抽選的範圍是所有欄位的每一格', () => {
     const full = { gold: 0, pack: [], ...wearing({ weapon: 'blade', offhand: 'buckler', head: 'cap', body: 'vest', hands: 'gloves', feet: 'boots', cloak: 'cloak', necklace: 'charm', ring: ['ringA', 'ringB'] }) }
     const picked = (pick: number) => {
-      const death = deathOf(dieOnce(fight({ character: { level: 3, exp: 1000 } }, full, { chance: 0.01, pick })))
+      const death = deathOf(dieOnce(fight({ character: { level: 11, exp: 5000 } }, full, { chance: 0.01, pick })))
       return death?.type === 'player-died' ? death.dropped?.itemId : undefined
     }
     expect([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.99].map(picked)).toEqual(['blade', 'buckler', 'cap', 'vest', 'gloves', 'boots', 'cloak', 'charm', 'ringA', 'ringB'])
@@ -176,23 +178,23 @@ describe('死亡懲罰：掉裝備的抽選範圍', () => {
 
 describe('休閒模式', () => {
   it('死亡不降級也不掉裝備：經驗只扣到該級起點', () => {
-    const game = fight({ character: { level: 3, exp: 5 } }, geared, { chance: 0.01, pick: 0 })
+    const game = fight({ character: { level: 11, exp: 5 } }, geared, { chance: 0.01, pick: 0 })
     expect(game.dispatch({ type: 'set-casual-mode', enabled: true })).toEqual({ ok: true })
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 5, levelBefore: 3, levelAfter: 3, dropped: null })
-    expect(game.snapshot().character).toMatchObject({ level: 3, exp: 0, hp: 130 })
+    expect(deathOf(events)).toMatchObject({ expLost: 5, levelBefore: 11, levelAfter: 11, dropped: null })
+    expect(game.snapshot().character).toMatchObject({ level: 11, exp: 0, hp: 210 })
     expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: [{ id: 'blade' }], body: [{ id: 'vest' }] })
     expect(game.snapshot().groundItems).toEqual([])
   })
 
-  it('經驗夠扣時照扣同樣的量（3 級 2,344 的 10% = 234）', () => {
-    const game = fight({ character: { level: 3, exp: 1000 } })
+  it('經驗夠扣時照扣同樣的量（11 級 13,970 的 10% = 1,397）', () => {
+    const game = fight({ character: { level: 11, exp: 5000 } })
     game.dispatch({ type: 'set-casual-mode', enabled: true })
 
-    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 234, levelAfter: 3 })
-    expect(game.snapshot().character).toMatchObject({ exp: 766 })
+    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 1397, levelAfter: 11 })
+    expect(game.snapshot().character).toMatchObject({ exp: 3603 })
   })
 
   it('set-casual-mode：建角前被拒；切換時發出 save-due，沒變就不發；快照與存檔帶著旗標', () => {
@@ -244,7 +246,7 @@ describe('掉在野外的裝備', () => {
     start: 'town',
     town: 'town',
   }
-  const options = { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0.99), character: { level: 3, exp: 1000 } }
+  const options = { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0.99), character: { level: 11, exp: 5000 } }
   const savedAt = new Date('2026-12-14T00:00:00.000Z')
 
   function dieInField() {
@@ -291,9 +293,80 @@ describe('掉在野外的裝備', () => {
     expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', enhancement: 0, quantity: 1 } }])
     const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
-    expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 3, highestLevel: 3, exp: 766 } })
+    expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 11, highestLevel: 11, exp: 3603 } })
     loaded.dispatch({ type: 'move', to: { x: 7, y: 0 } })
     collectUntil(loaded, found => found.some(event => event.type === 'map-changed'))
     expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 1, y: 0, expiresAt: 200_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', enhancement: 0, quantity: 1 } }])
+  })
+})
+
+describe('死亡分級', () => {
+  const snapshotAt = (grade: 'safe' | 'normal' | 'danger', safeZone: { x: number; y: number; width: number; height: number }[] = []) =>
+    parseMap([row], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { deathGrade: grade, safeZone })
+  const loss = (map: ReturnType<typeof snapshotAt>, character = { level: 11, exp: 5000 }, inventory = geared) => {
+    const game = createGameWithInventory(map, inventory, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0), character })
+    const events = dieOnce(game)
+    return { game, death: deathOf(events) }
+  }
+
+  it('一般區是基準、危險區的經驗損失與掉裝機率都乘 2、安全區什麼都不損失', () => {
+    expect(loss(snapshotAt('normal')).death).toMatchObject({ grade: 'normal', expLost: 1397, dropped: { itemId: 'blade' } })
+    expect(loss(snapshotAt('danger')).death).toMatchObject({ grade: 'danger', expLost: 2794, dropped: { itemId: 'blade' } })
+    expect(loss(snapshotAt('safe')).death).toMatchObject({ grade: 'safe', expLost: 0, dropped: null })
+  })
+
+  it('危險區的掉裝機率是一般區的兩倍：亂數 0.07 在一般區（5%）不掉、在危險區（10%）掉', () => {
+    const dropAt = (grade: 'normal' | 'danger') => {
+      const game = createGameWithInventory(snapshotAt(grade), geared, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.07, 0), character: { level: 11, exp: 5000 } })
+      return deathOf(dieOnce(game))
+    }
+    expect(dropAt('normal')).toMatchObject({ dropped: null })
+    expect(dropAt('danger')).toMatchObject({ dropped: { itemId: 'blade' } })
+  })
+
+  it('死在安全區矩形內視為安全，即使地圖是危險：快照的分級也隨位置變化', () => {
+    const map = snapshotAt('danger', [{ x: 0, y: 0, width: 3, height: 1 }])
+    const game = createGameWithInventory(map, geared, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0), character: { level: 11, exp: 5000 } })
+    expect(game.snapshot().deathGrade).toBe('safe')
+    game.dispatch({ type: 'move', to: { x: 3, y: 0 } })
+    collectUntil(game, () => game.snapshot().player.x >= 3)
+    expect(game.snapshot().deathGrade).toBe('danger')
+  })
+
+  it('沒有指定分級的地圖是一般區', () => {
+    const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }])
+    expect(loss(map).death).toMatchObject({ grade: 'normal', expLost: 1397 })
+  })
+
+  it('死亡分級不在規則表裡：建立遊戲就丟例外', () => {
+    const small = { ...deathRules, grades: { ...deathRules.grades } } as { grades: Record<string, unknown> }
+    delete small.grades.danger
+    expect(() => createGameWithInventory(snapshotAt('danger'), bare, { deathRules: small as typeof deathRules })).toThrow('死亡分級不合法')
+  })
+
+  it('掉裝機率相乘後夾在 1：基準機率 0.6 乘危險區 2 仍是必掉，亂數序列不變', () => {
+    const rules = { ...deathRules, gearDropChance: 0.6 }
+    const game = createGameWithInventory(snapshotAt('danger'), geared, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.999, 0), character: { level: 11, exp: 5000 }, deathRules: rules })
+    expect(deathOf(dieOnce(game))).toMatchObject({ dropped: { itemId: 'blade' } })
+  })
+})
+
+describe('低等級豁免', () => {
+  it('10 級（含）死亡不扣經驗、不掉裝備，亂數照取：下一次死亡的亂數序列不位移', () => {
+    const game = fight({ character: { level: 10, exp: 5000 } }, geared, { chance: 0.01, pick: 0 })
+    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 0, levelBefore: 10, levelAfter: 10, dropped: null })
+    expect(game.snapshot().character).toMatchObject({ level: 10, exp: 5000 })
+    expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: [{ id: 'blade' }], body: [{ id: 'vest' }] })
+  })
+
+  it('11 級開始生效', () => {
+    const game = fight({ character: { level: 11, exp: 5000 } }, geared, { chance: 0.01, pick: 0 })
+    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 1397, dropped: { itemId: 'blade' } })
+  })
+
+  it('休閒模式在豁免等級同樣沒有損失', () => {
+    const game = fight({ character: { level: 10, exp: 5000 } })
+    game.dispatch({ type: 'set-casual-mode', enabled: true })
+    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 0 })
   })
 })
