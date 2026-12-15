@@ -68,9 +68,9 @@ export type GameEvent =
   | { readonly type: 'picked-up'; readonly groundItemId: number; readonly loot: Loot }
   /** 撿起後會超過負重上限；東西留在地上。 */
   | { readonly type: 'pickup-refused'; readonly groundItemId: number; readonly loot: Loot; readonly reason: 'overweight' }
-  /** 負重換了一檔；from 是原來的階，load 是換過去的新階。 */
   /** 飽食度往下越過門檻（一次）；上升越過與載入時已在門檻下都不發。 */
   | { readonly type: 'satiety-low'; readonly satiety: number }
+  /** 負重換了一檔；from 是原來的階，load 是換過去的新階。 */
   | { readonly type: 'encumbrance-changed'; readonly from: LoadBand; readonly load: LoadBand }
   /** 地上的東西停留時間到了，消失。 */
   | { readonly type: 'item-expired'; readonly groundItemId: number; readonly loot: Loot }

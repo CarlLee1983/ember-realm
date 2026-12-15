@@ -17,7 +17,7 @@ import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 import { entryChance } from './loot'
 import { inSafeZone } from './map'
-import { goldPerKill } from './economy'
+import { expPerKill, goldPerKill } from './economy'
 import { recoveryPrice } from './recovery'
 import { sellPrice, stockPrice } from './shop'
 import { targetGearOf } from './target-gear'
@@ -386,7 +386,10 @@ describe('死亡分級資料', () => {
     const table = deathRules.recovery.pricePerExp
     expect(table.map(entry => entry.fromLevel)).toEqual(trainingZones.map(zone => zone.levels.from))
     table.slice(1).forEach((entry, index) => expect(entry.price).toBeLessThan(table[index]?.price ?? 0))
-    for (const level of [deathRules.exemptLevel + 1, 20, 28]) expect(recoveryPrice(deathRules.recovery, level, 1000), level + ' 級').toBeGreaterThan(0)
+    for (const zone of trainingZones) {
+      const ratio = goldPerKill(zone, monsterKinds, rateRules.defaults.gold) / expPerKill(zone, monsterKinds, rateRules.defaults.exp)
+      expect(priceAt(table, zone.levels.from) / ratio, zone.id).toBeGreaterThanOrEqual(0.25)
+    }
   })
 
   it('祭司站在城鎮的安全區內', () => {
