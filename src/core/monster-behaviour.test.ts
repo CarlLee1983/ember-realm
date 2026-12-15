@@ -120,7 +120,7 @@ describe('重生', () => {
     expect(game.drainEvents()).toEqual([])
 
     game.advance(10)
-    expect(game.snapshot().monsters).toEqual([{ id: 1, kind: 'dummy', name: '木樁', behaviour: 'passive', hp: 13, maxHp: 13, x: 6, y: 0, mode: 'idle' }])
+    expect(game.snapshot().monsters).toEqual([{ id: 1, kind: 'dummy', name: '木樁', behaviour: 'passive', hp: 13, maxHp: 13, x: 6, y: 0, mode: 'idle', statuses: [] }])
     expect(game.drainEvents()).toEqual([{ type: 'monster-respawned', monsterId: 1 }])
   })
 

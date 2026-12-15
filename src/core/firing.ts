@@ -1,4 +1,5 @@
 import { ammoRules } from '../data/combat'
+import type { AmmoOnHit } from '../data/items'
 import type { WeaponTypes } from '../data/weapons'
 import type { SkillDef, Skills, TargetShape } from '../data/skills'
 import type { CharacterState } from './character'
@@ -31,19 +32,19 @@ export interface StrikeBoost {
 
 const single: TargetShape = { kind: 'single' }
 
-/** 彈藥只看手上武器吃不吃：吃彈藥的武器每次出手至少扣一支，不會退化成空手射擊。 */
-function ammoCostOf(weapon: WeaponProfile, declared: number | undefined): number {
-  return weapon.ammo === undefined ? 0 : (declared ?? 1)
+/** 彈藥只看手上武器吃不吃：吃彈藥的武器出手扣 declared 支（重擊類沒給就是 1，狀態技能沒給就是 0），不會退化成空手射擊。 */
+function ammoCostOf(weapon: WeaponProfile, declared: number | undefined, fallback: number): number {
+  return weapon.ammo === undefined ? 0 : (declared ?? fallback)
 }
 
 export function basicAttackPlan(s: Session): FirePlan {
   const weapon = weaponProfile(s.inventory, s.gear)
-  return { weapon, range: weapon.range, shape: single, requiresWeapon: undefined, ammoCost: ammoCostOf(weapon, undefined) }
+  return { weapon, range: weapon.range, shape: single, requiresWeapon: undefined, ammoCost: ammoCostOf(weapon, undefined, 1) }
 }
 
 export function skillPlan(s: Session, skill: SkillDef): FirePlan {
   const weapon = weaponProfile(s.inventory, s.gear)
-  return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost) }
+  return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost, skill.effect.kind === 'strike' ? 1 : 0) }
 }
 
 /** 彈藥欄裡沒有這把武器吃的彈藥，或數量不夠這次扣。 */
@@ -81,7 +82,7 @@ export function checkFireData(skills: Skills, weaponTypes: WeaponTypes): void {
 }
 
 /** 出手成功後扣彈藥（命中與否都扣），發出剩餘數量；剛降到門檻以下那一次另發彈藥不足事件。 */
-function spendAmmo(s: Session, plan: FirePlan) {
+export function spendAmmo(s: Session, plan: FirePlan) {
   const stack = s.inventory.ammo
   const info = stack && itemInfo(s.items, stack.itemId)
   if (plan.ammoCost === 0 || !stack || !info) return
@@ -97,6 +98,18 @@ function ammoDamage(s: Session, plan: FirePlan): number {
   return plan.ammoCost > 0 && stack ? (itemInfo(s.items, stack.itemId)?.ammo?.damage ?? 0) : 0
 }
 
+/** 這次出手影響到的怪物，依範圍規則的順序（距離由近到遠、再依 id）。 */
+export function targetsOf(s: Session, plan: FirePlan, target: MonsterState | undefined): readonly MonsterState[] {
+  const monsters = s.monsters.map(({ id, position }) => ({ id, x: position.x, y: position.y }))
+  return affectedMonsters(s.map, monsters, s.player.position, plan.shape, target?.id ?? null).flatMap(id => s.monsters.find(other => other.id === id) ?? [])
+}
+
+/** 彈藥附帶的狀態；這次出手不吃彈藥就沒有。 */
+function ammoOnHit(s: Session, plan: FirePlan): AmmoOnHit | undefined {
+  const stack = s.inventory.ammo
+  return plan.ammoCost > 0 && stack ? itemInfo(s.items, stack.itemId)?.ammo?.onHit : undefined
+}
+
 /**
  * 結算一次已通過檢查的出手：受影響的怪物依範圍規則取出，各自判命中與傷害（亂數依距離由近到遠的順序取），
  * 全部結算完才扣彈藥。傷害與命中依手上武器的傷害類別選近戰或遠程那一組；遠程武器的 attack 事件帶 ranged。
@@ -104,12 +117,11 @@ function ammoDamage(s: Session, plan: FirePlan): number {
 export function resolveFire(s: Session, state: CharacterState, plan: FirePlan, target: MonsterState | undefined, boost: StrikeBoost): CharacterState {
   const offense = playerOffense(s, state)
   const attacker = { ...offense, attack: offense.attack + ammoDamage(s, plan), hit: offense.hit + boost.hitBonus }
-  const ranged = plan.weapon.damageClass === 'ranged'
-  const monsters = s.monsters.map(({ id, position }) => ({ id, x: position.x, y: position.y }))
+  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: ammoOnHit(s, plan) }
   let current = state
-  for (const id of affectedMonsters(s.map, monsters, s.player.position, plan.shape, target?.id ?? null)) {
+  for (const { id } of targetsOf(s, plan, target)) {
     const monster = s.monsters.find(other => other.id === id)
-    if (monster) current = hitMonster(s, current, monster, attacker, boost.damageMultiplier, ranged)
+    if (monster) current = hitMonster(s, current, monster, attacker, boost.damageMultiplier, shot)
   }
   spendAmmo(s, plan)
   return current

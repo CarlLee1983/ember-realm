@@ -15,7 +15,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 ## 分層（ADR 0002）
 
 - `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, save? })`（`classes` 是職業資料表（含技能清單與起始配備），核心只查表；`weaponTypes`、`equipmentSlots` 是武器類型與裝備欄位表，`createSession` 以 `checkGearData` 檢查道具、欄位與職業清單的一致性；`Game.classes`、`Game.weaponTypes`、`Game.equipmentSlots` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
-- `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`learning.ts`（技能學習：判定、來源、快照）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）、`firing.ts`（出手檢查與結算）、`pursuit.ts`（玩家追擊目標）、`area.ts`／`sight.ts`（範圍選取、切比雪夫距離與視線，純函式）。
+- `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`learning.ts`（技能學習：判定、來源、快照）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）、`firing.ts`（出手檢查與結算）、`pursuit.ts`（玩家追擊目標）、`area.ts`／`sight.ts`（範圍選取、切比雪夫距離與視線，純函式）、`status.ts`／`hit.ts`（狀態與受擊結算的純規則）、`status-effects.ts`／`status-skills.ts`／`status-tick.ts`／`defense.ts`（對 `Session` 套用狀態、施放、逐步結算與玩家受擊，見「狀態效果與受擊結算」）。
 - `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`、`nextThreshold`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
 - `src/data/`：資料定義（地圖、之後的道具、怪物、掉寶表等），與規則程式分離。
@@ -80,11 +80,21 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 冷卻與生效中的增益只存在模擬裡、不存檔（重新載入視同結束）；快捷欄配置存在存檔的 `hotbar`。增益併入衍生數值（`src/core/skills.ts` 的 `buffedBonuses`），快照的 `derived` 與背包的穿戴比較都含增益。
 - 回城（`returned-to-town`＋`save-due`）與死亡重生共用 `moveToTown`：不在城鎮那張地圖時切換到城鎮（`enterMap`），已在城鎮時只是回到出生點。用藥不算戰鬥（不延後自然回復），技能出手才算。
 
+## 狀態效果與受擊結算
+
+- 狀態資料（種類、強度、結束時間）掛在玩家（`Session.playerStatus`）與怪物（`MonsterState.status`）上，規則在 `src/core/status.ts`，種類與規則數值（保護時間 3 秒、持續傷害每秒、成功率 5%–95%、減速上限 80%、魔法抗性階梯與減免上限 60%）在 `src/data/status.ts`。種類：暈眩、束縛、冰凍、睡眠（四者「無法行動」，同屬控制類）、減速、沉默、持續傷害，另有護盾（強度 = 剩餘吸收量）。同種重複施放只取較強的強度、結束時間刷新、不疊層；控制類結束（含睡眠被傷害叫醒）後 3 秒內掛不上任何控制類。持續時間、吸收量與成功率都不隨倍率縮放，狀態不存檔（載入視同結束，玩家死亡時清掉，怪物重生是乾淨的）。
+- 技能 `kind`：`status`（`target` 為 `enemy` 或 `self`；成功率 = `successPercent` − 目標魔法抗性的階梯減免 − 怪物資料 `statusResist` 對該狀態的修正，夾在 5%–95%；`statusImmune` 免疫的不取亂數）、`shield`（吸收量 = 固定值 + 最大 HP 百分比，無條件捨去；重施取剩餘量與新值較大者、時間刷新）。`spell: true` 的技能被沉默擋住（`silenced`），任何技能被控制時都被拒（`controlled`）。對敵人的狀態技能與重擊類共用 `checkFire` 與範圍規則，彈藥預設不扣（技能自己給 `ammoCost` 才扣）。彈藥的 `onHit`（狀態、機率、持續時間、強度）在命中且怪物沒死時依機率施加（不吃魔法抗性，免疫不取亂數）。
+- 怪物行動：無法行動的怪物不移動、不攻擊，出手計時每步順延（結束後補完剩餘間隔）；減速依強度拉長移動與出手間隔；沉默的怪物仍近戰；任何傷害（含持續傷害）解除睡眠，暈眩被打不解除；持續傷害打死的怪物照常給經驗與掉寶。玩家被控制時不走路、不追擊、不自動普攻；減速從含裝備與增益的 `attackSpeed`、`moveSpeed` 扣百分比（與攻速加成同一組衍生數值鍵）。
+- 受擊結算 `settleHit`（`src/core/hit.ts`，同伴階段可重用）：順序命中、迴避、反應（反擊）、固定防禦、百分比減傷、護盾吸收，扣 HP 由呼叫端做。亂數順序：命中、傷害浮動（物理攻擊一律取）、反應是否觸發（每個符合條件的反應各取一個，第一個觸發的生效）、反擊傷害（必中，只取傷害浮動）；沒有符合條件的反應、沒打到、不是近戰、魔法傷害時後兩個不取，魔法傷害完全不取亂數。魔法傷害（含持續傷害）不吃防禦、不判迴避，其餘照走；魔法傷害公式留給之後。百分比減傷是衍生數值 `damageReduction`，在 `deriveStats` 夾在 `defenseRules.damageReductionCap`（50）。受傷（減傷後傷害大於 0）就叫醒睡著的玩家，即使護盾吸收完；耗 HP 的損耗不走這條，所以不被護盾吸收也不叫醒。
+- 反應效果 `reaction`（增益的欄位；被動技能是之後的切片）：被近戰攻擊命中前依機率迴避並反擊，條件可帶 `hpBelow`（HP 比例低於）與 `weaponTypes`（徒手不符合）；反擊傷害是玩家近戰傷害乘 `counterMultiplier`，不耗 MP，打死怪物照常結算；一次受擊最多一次，持續傷害等非近戰攻擊不觸發。
+- 事件：`status-applied`、`status-ended`、`shield-absorbed`、`counter-struck`；快照有 `statuses`（玩家）、`shield` 與每隻怪物的 `statuses`。畫面（狀態圖示列、血條護盾、浮動文字）留給之後的 UI 切片，目前只有訊息欄文字。
+- 測試：`status-monsters.test.ts`（怪物側）、`status-player.test.ts`（玩家側，用 `target: 'self'` 的測試技能把狀態掛在玩家身上）、`defense.test.ts`（減傷、護盾、反擊、資料檢查），測試技能在 `test-support.ts` 的 `statusSkillIds`。
+
 ## 世界、怪物與場景
 
 - 世界資料在 `src/data/world.ts`：`{ maps, start, town }`，三張地圖（`town` 城鎮、`field` 野外、`dungeon` 地城，各自一個 `*-map.ts`）。`createGame` 建立時以 `checkWorld` 檢查：起點與城鎮存在、每個切換點的目標地圖存在、落腳點走得到且本身不是切換點（避免來回彈跳）、每張地圖的生成點引用的怪物種類都存在；不合就丟例外。`Game.world` 是整份地圖資料，目前所在的是 `world.maps[snapshot().mapId]`。
 - 場景切換點（`Portal`，地圖資料 `parseMap` 的 layout `portals`）：玩家走上那一格就換到目標地圖的落腳點、清掉路徑與所有鎖定目標，發出 `map-changed`（帶新地圖名稱）。怪物只存在於目前的地圖，進場時依生成點重新生成（排隊中的重生作廢）；地上的道具各留在掉落的那張地圖，照自己的計時消失，快照只列目前地圖的。
-- 怪物種類（`src/data/monsters.ts`）有 `behaviour`（`passive` 被動、`aggressive` 主動）、`sightRange`（主動怪看到玩家的距離，被動怪填 0）、`leashRange`（追擊時離生成點多遠就放棄）、`respawnMs`。行為邏輯在 `src/core/monster-ai.ts`：idle 的主動怪在玩家進入視野且不在安全區時開始追；追擊中離生成點超過 `leashRange` 或玩家進了安全區就放棄（`returning`）：走回生成點、路上不理會玩家、到了補滿 HP 回到 idle。`returning` 的怪被打不會重新鎖定。
+- 怪物種類（`src/data/monsters.ts`）有 `magicResist`（魔法抗性，與玩家同尺度）、可選的 `statusResist`／`statusImmune`（見「狀態效果與受擊結算」），以及 `behaviour`（`passive` 被動、`aggressive` 主動）、`sightRange`（主動怪看到玩家的距離，被動怪填 0）、`leashRange`（追擊時離生成點多遠就放棄）、`respawnMs`。行為邏輯在 `src/core/monster-ai.ts`：idle 的主動怪在玩家進入視野且不在安全區時開始追；追擊中離生成點超過 `leashRange` 或玩家進了安全區就放棄（`returning`）：走回生成點、路上不理會玩家、到了補滿 HP 回到 idle。`returning` 的怪被打不會重新鎖定。
 - 重生：被擊殺的怪物排進重生佇列，`respawnMs` 後在生成點（被占住就找 `monsterRules.respawnSearchRadius` 內最近的空格）以同一個 id 回來，發出 `monster-respawned`；附近都沒有空格就下一步再試。怪物 id = 生成點序號 + 1，每張地圖各自編號，畫面換地圖時要清掉怪物精靈。
 - 畫面：`WorldScene` 偵測到快照的 `mapId` 變了就用 `MapLayer` 重畫地面、建築與切換點（發光菱形加「→ 目的地」標籤），重建 NPC、清怪物精靈、重設鏡頭範圍；怪物的圖依種類（`monsterArt`），主動怪腳下多一圈紅圈、選中時名稱偏紅。
 

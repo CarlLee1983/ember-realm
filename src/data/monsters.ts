@@ -1,4 +1,5 @@
 import type { LootTable } from './loot'
+import type { HarmfulStatus } from './status'
 
 /** 被動怪只有被攻擊才反擊；主動怪看到玩家（見 sightRange）就追上去。見 GLOSSARY。 */
 export type MonsterBehaviour = 'passive' | 'aggressive'
@@ -11,6 +12,12 @@ export interface MonsterKind {
   readonly defense: number
   readonly hit: number
   readonly dodge: number
+  /** 魔法抗性，與玩家的魔法抗性同一個尺度（查 magicResistReductions）；魔法傷害與狀態成功率都吃它。 */
+  readonly magicResist: number
+  /** 各狀態的成功率修正（百分點，正數是更難被施加）。 */
+  readonly statusResist?: Readonly<Partial<Record<HarmfulStatus, number>>>
+  /** 完全免疫的狀態。 */
+  readonly statusImmune?: readonly HarmfulStatus[]
   readonly attackIntervalMs: number
   readonly exp: number
   /** 追擊時的移動速度，單位為格／秒。 */
@@ -43,6 +50,7 @@ export const monsterKinds: MonsterKinds = {
     defense: 2,
     hit: 15,
     dodge: 5,
+    magicResist: 0,
     attackIntervalMs: 2000,
     exp: 6,
     moveSpeed: 3,
@@ -67,6 +75,7 @@ export const monsterKinds: MonsterKinds = {
     defense: 1,
     hit: 20,
     dodge: 12,
+    magicResist: 0,
     attackIntervalMs: 1600,
     exp: 7,
     moveSpeed: 4,
@@ -91,6 +100,7 @@ export const monsterKinds: MonsterKinds = {
     defense: 4,
     hit: 25,
     dodge: 10,
+    magicResist: 1,
     attackIntervalMs: 1500,
     exp: 85,
     moveSpeed: 4.5,
@@ -118,6 +128,7 @@ export const monsterKinds: MonsterKinds = {
     defense: 8,
     hit: 22,
     dodge: 4,
+    magicResist: 2,
     attackIntervalMs: 2200,
     exp: 155,
     moveSpeed: 3.5,
@@ -146,6 +157,7 @@ export const monsterKinds: MonsterKinds = {
     defense: 10,
     hit: 40,
     dodge: 20,
+    magicResist: 4,
     attackIntervalMs: 1600,
     exp: 855,
     moveSpeed: 4,
@@ -175,6 +187,8 @@ export const monsterKinds: MonsterKinds = {
     defense: 20,
     hit: 35,
     dodge: 2,
+    magicResist: 6,
+    statusImmune: ['sleep'],
     attackIntervalMs: 3000,
     exp: 2850,
     moveSpeed: 2.5,

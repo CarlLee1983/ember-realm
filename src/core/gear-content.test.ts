@@ -96,7 +96,7 @@ describe('裝備資料', () => {
     expect([...zoneDrops('deep-field')].filter(id => items[id]?.kind === 'ammo')).toEqual(['hardened-arrow'])
     expect([...zoneDrops('dungeon')].filter(id => items[id]?.kind === 'ammo')).toEqual(['clinging-arrow'])
     expect(zoneDrops('near-field').has('hardened-arrow')).toBe(false)
-    expect(items['clinging-arrow']?.ammo?.onHit).toEqual({ status: 'slow', chance: 0.25 })
+    expect(items['clinging-arrow']?.ammo?.onHit).toEqual({ status: 'slow', chance: 0.25, durationMs: 3000, strength: 30 })
     for (const [id, item] of arrows) expect(item.ammo?.category, id).toBe('arrow')
     expect(arrows.map(([, item]) => item.ammo?.damage ?? 0)).toEqual([...arrows.map(([, item]) => item.ammo?.damage ?? 0)].sort((a, b) => a - b))
   })

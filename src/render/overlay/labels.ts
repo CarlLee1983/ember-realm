@@ -3,6 +3,7 @@ import type { RejectReason } from '../../core/game'
 import { rateRules } from '../../data/rates'
 import type { LearnStatus, SkillSource } from '../../core/learning'
 import type { SaveRejection } from '../../core/save'
+import type { StatusKind } from '../../core/status'
 
 export const attributeLabels: Readonly<Record<AttributeKey, string>> = {
   str: '力量',
@@ -72,6 +73,20 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'weapon-mismatch': '手上的武器不能使用這個技能',
   'no-ammo': '沒有彈藥：先把箭矢裝到彈藥欄（可回城補給）',
   'out-of-range': '走不到能出手的位置：目標太遠或被地形隔開',
+  controlled: '你被控制住了，現在什麼都做不了',
+  silenced: '你被沉默了，不能施放法術（技藝還能用）',
+}
+
+/** 狀態效果的名稱；訊息欄與之後的狀態圖示列共用。 */
+export const statusLabels: Readonly<Record<StatusKind, string>> = {
+  stun: '暈眩',
+  bind: '束縛',
+  freeze: '冰凍',
+  slow: '減速',
+  silence: '沉默',
+  sleep: '睡眠',
+  dot: '持續傷害',
+  shield: '護盾',
 }
 
 /** 技能視窗與背包裡技能書旁的學習狀態。 */

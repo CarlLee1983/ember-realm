@@ -5,6 +5,7 @@ import { experienceCurve } from './experience'
 import { items, rarities, type ItemDef } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
+import { harmfulStatuses, magicResistReductionCap, magicResistReductions } from '../data/status'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 
@@ -241,5 +242,23 @@ describe('技能與技能書', () => {
     expect(missing).toEqual([])
     expect(Object.keys(skills).filter(skillId => !listed.has(skillId))).toEqual([])
     expect(Object.values(classes).flatMap(classDef => classDef.skills.filter(entry => entry.starter).map(entry => entry.skillId)).filter(skillId => books.some(book => book.skillId === skillId))).toEqual([])
+  })
+})
+
+describe('狀態與魔法抗性', () => {
+  it('魔法抗性階梯：抗性值與減免都遞增，最高一階不超過減免上限（不會讓魔法完全無效）', () => {
+    magicResistReductions.slice(1).forEach(([from, reduction], index) => {
+      expect(from).toBeGreaterThan(magicResistReductions[index]?.[0] ?? 0)
+      expect(reduction).toBeGreaterThan(magicResistReductions[index]?.[1] ?? 0)
+    })
+    expect(magicResistReductions.at(-1)?.[1]).toBeLessThanOrEqual(magicResistReductionCap)
+    expect(magicResistReductionCap).toBeLessThan(100)
+  })
+
+  it('怪物都有魔法抗性（非負整數）；狀態抗性與免疫只引用存在的狀態', () => {
+    for (const [kind, data] of Object.entries(monsterKinds)) {
+      expect(Number.isInteger(data.magicResist) && data.magicResist >= 0, kind).toBe(true)
+      for (const status of [...Object.keys(data.statusResist ?? {}), ...(data.statusImmune ?? [])]) expect(harmfulStatuses as readonly string[], kind).toContain(status)
+    }
   })
 })

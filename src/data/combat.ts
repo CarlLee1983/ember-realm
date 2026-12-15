@@ -10,6 +10,11 @@ export const combatCoefficients = {
   minDamage: 1,
 } as const
 
+/** 受擊結算：各來源的百分比減傷相加後的上限（百分比）。 */
+export const defenseRules = {
+  damageReductionCap: 50,
+} as const
+
 /** 彈藥：剩餘數量扣到低於 lowThreshold 的那一次出手發出彈藥不足事件。 */
 export const ammoRules = {
   lowThreshold: 20,

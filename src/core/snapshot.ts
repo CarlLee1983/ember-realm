@@ -11,6 +11,7 @@ import type { Rates } from './rates'
 import { saveVersion, type SaveData } from './save'
 import { bonusesFor, classOf, statsWith, type Session } from './session'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
+import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
 import { storageSnapshot, type StorageEntrySnapshot } from './storage'
 import type { MapId } from './world'
 
@@ -42,6 +43,10 @@ export interface Snapshot {
   readonly classSkills: readonly ClassSkillSnapshot[]
   /** 生效中的增益與剩餘時間。 */
   readonly buffs: readonly BuffSnapshot[]
+  /** 玩家身上的狀態（含護盾）：種類、強度與剩餘時間；狀態不存檔。 */
+  readonly statuses: readonly StatusSnapshot[]
+  /** 護盾目前還能吸收多少傷害；沒有護盾為 0（畫面疊在血條上）。 */
+  readonly shield: number
   /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
   readonly hotbar: readonly HotbarSlotSnapshot[]
   readonly casualMode: boolean
@@ -61,7 +66,7 @@ export function buildSnapshot(s: Session): Snapshot {
     mapId: s.mapId,
     character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
-    monsters: Object.freeze(s.monsters.map(monsterSnapshot)),
+    monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
     inventory: inventorySnapshot(
       s.inventory,
@@ -74,6 +79,8 @@ export function buildSnapshot(s: Session): Snapshot {
     skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),
     classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources).map(entry => freezeDeep(entry)) : []),
     buffs: buffSnapshots(s.buffs, s.timeMs),
+    statuses: statusSnapshots(s.playerStatus, s.timeMs),
+    shield: strengthOf(s.playerStatus, 'shield'),
     hotbar: hotbarSnapshot(s.hotbar, s.skills, s.cooldowns, s.timeMs, s.inventory.pack, s.items),
     casualMode: s.casualMode,
     muted: s.muted,

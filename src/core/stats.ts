@@ -1,3 +1,4 @@
+import { defenseRules } from '../data/combat'
 import { attributeBreakpoints, attributeKeys, derivedStatKeys, type AttributeKey, type Attributes, type Breakpoints, type DerivedStatKey } from '../data/character'
 import type { ClassDef } from '../data/classes'
 
@@ -54,7 +55,7 @@ export function nextThreshold(attribute: AttributeKey, value: number, classDef: 
 }
 
 /**
- * 衍生數值 = 職業基礎值 + 等級項（命中類的每級加成、HP／MP 的每級成長）+ 各屬性的階梯加成 + 裝備與增益加成。
+ * 衍生數值 = 職業基礎值 + 等級項（命中類的每級加成、HP／MP 的每級成長）+ 各屬性的階梯加成 + 裝備與增益加成；百分比減傷各來源相加後夾在上限。
  * 建角預覽、配點預覽與核心共用同一份，畫面不重寫公式；HP／MP 成長依目前屬性查表，不抽亂數。
  */
 export function deriveStats(attributes: Attributes, level: number, classDef: ClassDef, bonuses: Partial<DerivedStats> = {}): DerivedStats {
@@ -66,5 +67,6 @@ export function deriveStats(attributes: Attributes, level: number, classDef: Cla
     mpMax: perLevel * stepValue(classDef.mpGrowth, attributes.spi),
   }
   const fromAttributes = (key: DerivedStatKey) => sumOf(attributeKeys.map(attribute => stepValue(attributeBreakpoints[attribute][key], attributes[attribute])))
-  return mapKeys(derivedStatKeys, key => classDef.base[key] + (levelTerms[key] ?? 0) + fromAttributes(key) + (bonuses[key] ?? 0))
+  const stats = mapKeys(derivedStatKeys, key => classDef.base[key] + (levelTerms[key] ?? 0) + fromAttributes(key) + (bonuses[key] ?? 0))
+  return { ...stats, damageReduction: Math.min(defenseRules.damageReductionCap, stats.damageReduction) }
 }

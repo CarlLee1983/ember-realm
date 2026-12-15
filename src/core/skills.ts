@@ -2,7 +2,7 @@ import type { ClassDef } from '../data/classes'
 import { deriveStats, type Attributes, type DerivedStats } from './character'
 import type { BuffEffect, SkillDef, Skills } from '../data/skills'
 
-export { type BuffEffect, type SkillDef, type Skills, type StrikeEffect, type TargetShape } from '../data/skills'
+export { type BuffEffect, type ReactionEffect, type ShieldEffect, type SkillDef, type Skills, type StatusEffect, type StrikeEffect, type TargetShape } from '../data/skills'
 
 /** 生效中的增益；冷卻與增益都不存檔，重新載入視同結束。 */
 export interface ActiveBuff {
@@ -34,7 +34,10 @@ export interface BuffSnapshot {
  */
 export type FireRejection = 'weapon-mismatch' | 'no-ammo' | 'no-target-in-range' | 'no-line-of-sight'
 
-export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | FireRejection
+/** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）。 */
+export type CastRejection = 'controlled' | 'silenced'
+
+export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | CastRejection | FireRejection
 
 /** 冷卻與 MP 的檢查；目標要不要檢查看技能種類，由呼叫端處理。readyAt 是冷卻結束的模擬時間。 */
 export function checkSkillUse(skill: SkillDef, mp: number, readyAt: number, now: number): 'on-cooldown' | 'not-enough-mp' | null {
@@ -65,5 +68,8 @@ export function buffedBonuses(equipment: Partial<DerivedStats>, buffs: readonly 
     ...equipment,
     meleeDamage: (equipment.meleeDamage ?? 0) + Math.floor((base.meleeDamage * sumOf(effect => effect.meleeDamagePercent ?? 0)) / 100),
     defense: (equipment.defense ?? 0) + sumOf(effect => effect.defenseBonus ?? 0),
+    attackSpeed: (equipment.attackSpeed ?? 0) + sumOf(effect => effect.attackSpeedBonus ?? 0),
+    moveSpeed: (equipment.moveSpeed ?? 0) + sumOf(effect => effect.moveSpeedBonus ?? 0),
+    damageReduction: (equipment.damageReduction ?? 0) + sumOf(effect => effect.damageReductionBonus ?? 0),
   }
 }

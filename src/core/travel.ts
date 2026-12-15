@@ -5,6 +5,7 @@ import { placeLoot } from './ground-items'
 import { itemLoot } from './loot'
 import { itemRef } from './items'
 import { calm, spawnMonsters } from './monsters'
+import { noStatus } from './status'
 import { portalAt, tileOf, type Tile } from './map'
 import { emit, findersOf, playerStats, type Session } from './session'
 import { mapOf, type MapId } from './world'
@@ -48,6 +49,7 @@ export function die(s: Session, state: CharacterState): CharacterState {
   const at = tileOf(s.player.position)
   const death = applyDeath(state, s.inventory, s.items, s.casualMode, s.random)
   s.inventory = death.inventory
+  s.playerStatus = noStatus
   const { dropped } = death
   if (dropped) placeLoot(s, itemLoot(dropped, 1), at, deathRules.gearLifetimeMs)
   emit(s, {

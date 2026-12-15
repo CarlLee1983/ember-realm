@@ -2,7 +2,7 @@ import { levelCap } from '../core/character'
 import type { Actor, GameEvent } from '../core/events'
 import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
-import { rejectMessages } from './overlay/labels'
+import { rejectMessages, statusLabels } from './overlay/labels'
 import { notableDrop, notableExpiry } from './notable'
 import { goldColor, rarityColors, textColors } from './theme'
 
@@ -81,6 +81,14 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`${event.name}生效，持續 ${event.durationMs / 1000} 秒`)
     case 'buff-ended':
       return plain(`${event.name}的效果結束了`)
+    case 'status-applied':
+      return plain(`${actorName(event.target, monsterName)}${event.target.kind === 'player' ? '受到' : '陷入'}${statusLabels[event.status]}，持續 ${event.durationMs / 1000} 秒`)
+    case 'status-ended':
+      return plain(`${actorName(event.target, monsterName)}的${statusLabels[event.status]}結束了`)
+    case 'shield-absorbed':
+      return plain(`護盾吸收了 ${event.amount} 點傷害，還剩 ${event.remaining} 點`)
+    case 'counter-struck':
+      return plain(`你迴避並反擊了${monsterName(event.monsterId)}，造成 ${event.damage} 點傷害`)
     case 'skill-learned':
       return plain(`你學會了${event.name}`)
     case 'item-used':

@@ -9,8 +9,8 @@ describe('怪物與快照', () => {
     const game = createTestGame(line(6, 8), { monsterKinds: { dummy: monsterKind() } })
 
     expect(game.snapshot().monsters).toEqual([
-      { id: 1, kind: 'dummy', name: '木樁', behaviour: 'passive', hp: 40, maxHp: 40, x: 6, y: 0, mode: 'idle' },
-      { id: 2, kind: 'dummy', name: '木樁', behaviour: 'passive', hp: 40, maxHp: 40, x: 8, y: 0, mode: 'idle' },
+      { id: 1, kind: 'dummy', name: '木樁', behaviour: 'passive', hp: 40, maxHp: 40, x: 6, y: 0, mode: 'idle', statuses: [] },
+      { id: 2, kind: 'dummy', name: '木樁', behaviour: 'passive', hp: 40, maxHp: 40, x: 8, y: 0, mode: 'idle', statuses: [] },
     ])
   })
 

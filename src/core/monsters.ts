@@ -1,6 +1,7 @@
 import { monsterRules, type MonsterKind, type MonsterKinds } from '../data/monsters'
 import { inSafeZone, isWalkable, type GameMap, type Point, type Tile } from './map'
 import type { Mover } from './movement'
+import { noStatus, slowPercent, statusSnapshots, type StatusSnapshot, type StatusState } from './status'
 
 /** 被動怪平時 idle，被攻擊後 aggro（鎖定玩家追擊並反擊）；放棄追擊後 returning（走回生成點，不理會玩家）。 */
 export type MonsterMode = 'idle' | 'aggro' | 'returning'
@@ -17,6 +18,8 @@ export interface MonsterState extends Mover {
   readonly hp: number
   readonly mode: MonsterMode
   readonly nextAttackAt: number
+  /** 身上的狀態；不存檔，重生就乾淨。 */
+  readonly status: StatusState
 }
 
 export interface MonsterSnapshot extends Point {
@@ -27,6 +30,7 @@ export interface MonsterSnapshot extends Point {
   readonly hp: number
   readonly maxHp: number
   readonly mode: MonsterMode
+  readonly statuses: readonly StatusSnapshot[]
 }
 
 /** 生成第 index 個生成點的怪物；重生時 at 是生成點附近的空格，預設就在生成點上。 */
@@ -46,6 +50,7 @@ export function spawnMonster(map: GameMap, kinds: MonsterKinds, index: number, a
     chaseGoal: null,
     mode: 'idle',
     nextAttackAt: 0,
+    status: noStatus,
   }
 }
 
@@ -87,12 +92,17 @@ export function damaged(monster: MonsterState, amount: number): MonsterState {
   return { ...monster, hp: monster.hp - amount }
 }
 
-/** 出手後排下一次出手的時間。 */
-export function attacked(monster: MonsterState, timeMs: number): MonsterState {
-  return { ...monster, nextAttackAt: timeMs + monster.kindData.attackIntervalMs }
+/** 移動與攻擊的速度比例（1 是原速）：減速拉長移動與攻擊間隔。 */
+export function speedFactor(monster: MonsterState): number {
+  return (100 - slowPercent(monster.status)) / 100
 }
 
-export function monsterSnapshot(monster: MonsterState): MonsterSnapshot {
+/** 出手後排下一次出手的時間；減速時間隔變長。 */
+export function attacked(monster: MonsterState, timeMs: number): MonsterState {
+  return { ...monster, nextAttackAt: timeMs + Math.round(monster.kindData.attackIntervalMs / speedFactor(monster)) }
+}
+
+export function monsterSnapshot(monster: MonsterState, now: number): MonsterSnapshot {
   return Object.freeze({
     id: monster.id,
     kind: monster.kind,
@@ -103,5 +113,6 @@ export function monsterSnapshot(monster: MonsterState): MonsterSnapshot {
     x: monster.position.x,
     y: monster.position.y,
     mode: monster.mode,
+    statuses: statusSnapshots(monster.status, now),
   })
 }

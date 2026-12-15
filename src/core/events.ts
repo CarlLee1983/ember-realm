@@ -2,6 +2,7 @@ import type { ItemRef } from './items'
 import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
 import type { NpcRole, Tile } from './map'
+import type { StatusKind } from './status'
 import type { FireRejection } from './skills'
 
 /** 事件裡指稱戰鬥雙方的方式。 */
@@ -76,6 +77,14 @@ export type GameEvent =
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
   /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
+  /** 目標身上掛上了狀態（已有同種狀態時是刷新）；被控制保護擋下或抵抗成功時不發。durationMs 是這次的持續時間。 */
+  | { readonly type: 'status-applied'; readonly target: Actor; readonly status: StatusKind; readonly durationMs: number }
+  /** 目標身上的狀態結束了：時間到、護盾吸收完，或睡眠被傷害叫醒。 */
+  | { readonly type: 'status-ended'; readonly target: Actor; readonly status: StatusKind }
+  /** 玩家的護盾吸收了一次攻擊的一部分或全部傷害；remaining 是護盾還剩多少。 */
+  | { readonly type: 'shield-absorbed'; readonly amount: number; readonly remaining: number }
+  /** 玩家迴避了近戰攻擊並對那隻怪物還擊；damage 是反擊造成的傷害（怪物被打死時另有 killed）。 */
+  | { readonly type: 'counter-struck'; readonly monsterId: number; readonly damage: number }
   /** 該存檔了（升級、交易、回城、死亡、使用餘燼精華、學會技能、重置屬性、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 

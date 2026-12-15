@@ -3,7 +3,7 @@ import { equipmentSlots } from '../data/equipment'
 import { weaponTypes } from '../data/weapons'
 import type { Attributes } from './character'
 import type { Items } from '../data/items'
-import type { Skills } from '../data/skills'
+import type { ReactionEffect, SkillDef, Skills } from '../data/skills'
 import type { StarterKit } from '../data/starter-kit'
 import type { MonsterKind, MonsterKinds } from '../data/monsters'
 import type { GameEvent } from './events'
@@ -138,7 +138,7 @@ export const testItems: Items = {
   ringA: { name: '銅戒', kind: 'armor', slot: 'ring', rarity: 'common', weight: 1, price: 40, bonuses: { dodge: 1 } },
   ringB: { name: '銀戒', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 1, price: 80, bonuses: { defense: 1 } },
   arrow: { name: '箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 1, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
-  fineArrow: { name: '精製箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 3, ammo: { category: 'arrow', damage: 2, stackLimit: 100, onHit: { status: 'slow', chance: 0.25 } } },
+  fineArrow: { name: '精製箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 3, ammo: { category: 'arrow', damage: 2, stackLimit: 100, onHit: { status: 'slow', chance: 0.25, durationMs: 3000, strength: 30 } } },
   tonic: { name: '傷藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', hp: 30 } },
   elixir: { name: '魔藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', mp: 20 } },
   scroll: { name: '卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 20, use: { kind: 'return-to-town' } },
@@ -156,7 +156,53 @@ export const testSkills: Skills = {
   pierce: { name: '貫穿', description: '沿直線打穿', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'line', length: 5, width: 1, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   blast: { name: '爆裂', description: '以目標為中心的圓', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'target-circle', radius: 2, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   quake: { name: '震地', description: '以自身為中心的圓', mpCost: 6, cooldownMs: 1000, shape: { kind: 'self-circle', radius: 2, maxTargets: 2 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
+  ...statusTestSkills(),
 }
+
+/** 對敵人施加狀態的測試技能：射程 6、基礎成功率 100%、MP 1、沒有冷卻，讓狀態測試不被消耗與冷卻干擾。 */
+function statusOn(name: string, status: 'stun' | 'bind' | 'freeze' | 'slow' | 'silence' | 'sleep' | 'dot', durationMs: number, strength = 0, target: 'enemy' | 'self' = 'enemy'): SkillDef {
+  return { name, description: name, mpCost: 1, cooldownMs: 0, range: 6, effect: { kind: 'status', status, target, durationMs, strength, successPercent: 100 } }
+}
+
+/** 一次反擊的反應：被近戰命中前以 chance 的機率迴避並反擊，傷害乘 counterMultiplier。 */
+function riposteBuff(name: string, reaction: Omit<ReactionEffect, 'trigger'>): SkillDef {
+  return { name, description: name, mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, reaction: { trigger: 'before-melee-hit', ...reaction } } }
+}
+
+/** 狀態、護盾、減傷、反擊與攻速的測試技能（技能 id 清單見 statusSkillIds）。 */
+function statusTestSkills(): Skills {
+  return {
+    stun: statusOn('暈擊', 'stun', 3000),
+    bind: statusOn('纏縛', 'bind', 3000),
+    freeze: statusOn('冰封', 'freeze', 3000),
+    sleep: statusOn('催眠', 'sleep', 3000),
+    hush: statusOn('噤聲', 'silence', 3000),
+    chill: statusOn('寒意', 'slow', 4000, 50),
+    frost: statusOn('霜凍', 'slow', 3000, 60),
+    venom: statusOn('劇毒', 'dot', 3000, 5),
+    jinx: statusOn('咒縛', 'stun', 2000, 0, 'self'),
+    drowse: statusOn('睏意', 'sleep', 5000, 0, 'self'),
+    gag: statusOn('封口', 'silence', 3000, 0, 'self'),
+    hobble: statusOn('絆腳', 'slow', 4000, 50, 'self'),
+    rot: statusOn('腐蝕', 'dot', 3000, 6, 'self'),
+    plague: statusOn('瘟疫', 'dot', 3000, 30, 'self'),
+    bolt: { name: '火矢', description: '法術', mpCost: 1, cooldownMs: 0, spell: true, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
+    ward: { name: '護壁', description: '護盾', mpCost: 1, cooldownMs: 0, effect: { kind: 'shield', durationMs: 5000, amount: 10, maxHpPercent: 10 } },
+    aegis: { name: '神盾', description: '大護盾', mpCost: 1, cooldownMs: 0, effect: { kind: 'shield', durationMs: 5000, amount: 30 } },
+    sliver: { name: '薄盾', description: '小護盾', mpCost: 1, cooldownMs: 0, effect: { kind: 'shield', durationMs: 2000, amount: 5 } },
+    ironhide: { name: '鐵膚', description: '減傷', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, damageReductionBonus: 22 } },
+    bulwark: { name: '壁壘', description: '大幅減傷', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, damageReductionBonus: 80 } },
+    haste: { name: '疾風', description: '加速', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, attackSpeedBonus: 25, moveSpeedBonus: 20 } },
+    riposte: riposteBuff('回擊', { chance: 1, counterMultiplier: 2 }),
+    riposte2: riposteBuff('回擊二式', { chance: 1, counterMultiplier: 3 }),
+    riposteMaybe: riposteBuff('回擊三成', { chance: 0.3, counterMultiplier: 2 }),
+    riposteLow: riposteBuff('背水回擊', { chance: 1, hpBelow: 0.5, counterMultiplier: 2 }),
+    riposteBlade: riposteBuff('刃上回擊', { chance: 1, weaponTypes: ['two-handed-blade'], counterMultiplier: 2 }),
+  }
+}
+
+/** statusTestSkills 的技能 id；測試用 learned 選項學會它們。 */
+export const statusSkillIds: readonly string[] = Object.keys(statusTestSkills())
 
 export interface TestGameOptions {
   readonly random?: Random
@@ -233,6 +279,7 @@ export function monsterKind(overrides: Partial<MonsterKind> = {}): MonsterKind {
     hit: 0,
     dodge: 0,
     attackIntervalMs: 2000,
+    magicResist: 0,
     exp: 10,
     moveSpeed: 3,
     sightRange: 5,

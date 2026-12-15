@@ -1,4 +1,5 @@
 import type { AmmoCategory, ArmorMaterial } from './equipment'
+import type { HarmfulStatus } from './status'
 
 export type ItemKind = 'weapon' | 'armor' | 'ammo' | 'consumable' | 'misc'
 
@@ -42,11 +43,14 @@ export type ItemUse =
   | { readonly kind: 'grant-points' }
   | { readonly kind: 'learn-skill'; readonly skillId: string }
 
-/** 彈藥的附帶狀態：命中時依機率施加；狀態本身的效果由狀態效果階段實作。 */
+/** 彈藥的附帶狀態：命中（且怪物沒死）時依機率施加；不吃魔法抗性，只看免疫。 */
 export interface AmmoOnHit {
-  readonly status: 'slow'
+  readonly status: HarmfulStatus
   /** 0 到 1。 */
   readonly chance: number
+  readonly durationMs: number
+  /** 同狀態技能的 strength：減速的百分比、持續傷害的傷害。 */
+  readonly strength?: number
 }
 
 export interface AmmoDef {
@@ -134,7 +138,7 @@ export const items: Items = {
   // 箭矢三層：普通箭商店賣、強化箭野外深處怪物掉、特殊箭地城怪物掉並附帶減速。
   'ash-arrow': { name: '灰燼箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 2, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
   'hardened-arrow': { name: '硬化箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 6, ammo: { category: 'arrow', damage: 2, stackLimit: 500 } },
-  'clinging-arrow': { name: '纏灰箭', kind: 'ammo', rarity: 'rare', weight: 0.1, price: 14, ammo: { category: 'arrow', damage: 4, stackLimit: 500, onHit: { status: 'slow', chance: 0.25 } } },
+  'clinging-arrow': { name: '纏灰箭', kind: 'ammo', rarity: 'rare', weight: 0.1, price: 14, ammo: { category: 'arrow', damage: 4, stackLimit: 500, onHit: { status: 'slow', chance: 0.25, durationMs: 3000, strength: 30 } } },
   'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },

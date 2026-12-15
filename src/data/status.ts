@@ -1,0 +1,30 @@
+import type { Breakpoints } from './character'
+
+/** 能施加在目標身上的狀態（見 GLOSSARY「狀態效果」）；順序即畫面顯示順序。 */
+export const harmfulStatuses = ['stun', 'bind', 'freeze', 'slow', 'silence', 'sleep', 'dot'] as const
+export type HarmfulStatus = (typeof harmfulStatuses)[number]
+
+/** 狀態種類：負面狀態加上護盾（吸收量放在強度上，吸收完就移除）。 */
+export type StatusKind = HarmfulStatus | 'shield'
+
+/** 無法行動的狀態：不移動、不攻擊、不施法；同時是「控制」類，結束後有重複被控保護。 */
+export const controlStatuses: readonly StatusKind[] = ['stun', 'bind', 'freeze', 'sleep']
+
+/** 狀態規則；公式形狀在 src/core/status.ts，時間與成功率都不隨倍率縮放。 */
+export const statusRules = {
+  /** 控制結束後，目標不吃同類控制的時間。 */
+  controlProtectionMs: 3000,
+  /** 持續傷害每隔多久結算一次。 */
+  dotIntervalMs: 1000,
+  /** 成功率（百分點）的下限與上限。 */
+  successMin: 5,
+  successMax: 95,
+  /** 減速強度（拉長移動與攻擊間隔的百分比）上限，讓速度不會降到 0。 */
+  slowMaxPercent: 80,
+} as const
+
+/** 魔法抗性值對應的減免百分比（階梯，累計）；同一條曲線用在魔法傷害減免與狀態成功率。 */
+export const magicResistReductions: Breakpoints = [[1, 3], [2, 6], [3, 9], [4, 12], [5, 15], [6, 18], [7, 21], [8, 24], [10, 30], [12, 36], [14, 42], [16, 48], [18, 54], [20, 60]]
+
+/** 魔法抗性減免的上限（百分比），不會讓魔法完全無效。 */
+export const magicResistReductionCap = 60

@@ -9,6 +9,7 @@ import { freezeDeep, type GameEvent } from './events'
 import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
 import { checkGearData, equipmentBonuses, type GearRules } from './equipment'
 import { checkFireData } from './firing'
+import { checkStatusData } from './status-data'
 import { emptyInventory, restoreInventory, totalWeight, type InventoryState } from './inventory'
 import type { Items } from './items'
 import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
@@ -22,6 +23,7 @@ import type { Random } from './random'
 import { defaultRates, type Rates } from './rates'
 import type { SaveData } from './save'
 import { buffedBonuses, type ActiveBuff, type Skills } from './skills'
+import { noStatus, slowPercent, type StatusState } from './status'
 import { restoreStorage, type Storage } from './storage'
 import { checkWorld, mapOf, openingPlace, type MapId, type World } from './world'
 
@@ -90,6 +92,8 @@ export interface Session {
   /** 技能冷卻結束的模擬時間；沒有記錄就是可以用。 */
   cooldowns: Readonly<Record<string, number>>
   buffs: readonly ActiveBuff[]
+  /** 玩家身上的狀態與護盾；不存檔，死亡時清掉。 */
+  playerStatus: StatusState
   casualMode: boolean
   muted: boolean
   rates: Rates
@@ -115,6 +119,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
   checkLearningData(classes, skills, items)
   checkFireData(skills, weaponTypes)
+  checkStatusData(skills, items, weaponTypes)
   const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }) }]))
   const opening = openingPlace(world, save?.player)
   const map = mapOf(world, opening.mapId)
@@ -148,6 +153,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     learned,
     cooldowns: {},
     buffs: [],
+    playerStatus: noStatus,
     casualMode: save?.casualMode ?? false,
     muted: save?.muted ?? false,
     rates: save?.rates ?? defaultRates,
@@ -185,9 +191,15 @@ export function classOf(s: Session, state: CharacterState): ClassDef {
   return classDef
 }
 
-/** 裝備與生效中增益提供的衍生數值加成。 */
+/** 裝備與生效中增益提供的衍生數值加成；減速狀態從含裝備與增益的攻擊速度與移動速度扣掉它的百分比（與攻速加成同一組鍵）。 */
 export function bonusesFor(s: Session, state: CharacterState, held: InventoryState): Partial<DerivedStats> {
-  return buffedBonuses(equipmentBonuses(held, s.gear), s.buffs, state.attributes, state.level, classOf(s, state))
+  const classDef = classOf(s, state)
+  const bonuses = buffedBonuses(equipmentBonuses(held, s.gear), s.buffs, state.attributes, state.level, classDef)
+  const slow = slowPercent(s.playerStatus)
+  if (slow === 0) return bonuses
+  const stats = deriveStats(state.attributes, state.level, classDef, bonuses)
+  const slowed = (key: 'attackSpeed' | 'moveSpeed') => (bonuses[key] ?? 0) - Math.floor((stats[key] * slow) / 100)
+  return { ...bonuses, attackSpeed: slowed('attackSpeed'), moveSpeed: slowed('moveSpeed') }
 }
 
 /** 這個角色穿著 held 的裝備時的衍生數值。 */
