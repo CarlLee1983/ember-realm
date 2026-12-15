@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { deathRules } from '../data/death'
 import { rateRules } from '../data/rates'
 import { reputationRules } from '../data/reputation'
+import { teleportRules } from '../data/teleport'
+import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
+import { settlementsOf } from './zones'
 import { runBalanceBot, type BotRun } from './balance-bot'
 import { expToNextLevel } from './experience'
 import { recoveryPrice } from './recovery'
@@ -79,6 +82,16 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
     for (const run of runs()) {
       expect(Object.values(run.deathsByZone).reduce((sum, count) => sum + count, 0)).toBe(run.deaths)
       expect(run.restoredCount).toBeLessThanOrEqual(run.deaths)
+    }
+  })
+
+  it('典型玩家在限時傳送道具到期以前就走到第二個據點（走路抵達，不靠傳送）', () => {
+    const second = settlementsOf(world)[1]
+    expect(second).toBeDefined()
+    for (const run of runs()) {
+      const arrived = run.settlementArrivalMs[second?.mapId ?? ''] ?? Number.POSITIVE_INFINITY
+      expect(arrived).toBeGreaterThan(0)
+      expect(arrived).toBeLessThan(teleportRules.charmDurationMs)
     }
   })
 

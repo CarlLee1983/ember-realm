@@ -395,14 +395,14 @@ export const ferryMonsterKinds: MonsterKinds = {
     name: '熄火監工',
     behaviour: 'passive',
     maxHp: 5600,
-    attack: 100,
+    attack: 82,
     defense: 10,
     hit: 60,
     dodge: 6,
     magicResist: 18,
     spells: [
       {
-        skill: { name: '斷脈震爆', description: '監工把鐵鎬砸進地面，周圍四格內礦脈炸開（前搖 2.2 秒，走出去就躲得掉；沉默可以打斷）', mpCost: 0, cooldownMs: 0, castMs: 2200, spell: true, shape: { kind: 'self-circle', radius: 4, maxTargets: 4 }, effect: { kind: 'magic-damage', power: 170 } },
+        skill: { name: '斷脈震爆', description: '監工把鐵鎬砸進地面，周圍四格內礦脈炸開（前搖 2.2 秒，走出去就躲得掉；沉默可以打斷）', mpCost: 0, cooldownMs: 0, castMs: 2200, spell: true, shape: { kind: 'self-circle', radius: 4, maxTargets: 4 }, effect: { kind: 'magic-damage', power: 120 } },
         chance: 0.5,
         cooldownMs: 15_000,
       },

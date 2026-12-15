@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test'
 import { clickNpc, loadSave, messagesOf, snapshotOf, walkThroughPortal, wardenSave } from './support'
 
 const charm = (remainingMs: number) => ({ itemId: 'ember-waymark', quantity: 1, remainingMs })
-/** 爐火鎮東邊大路盡頭通往餘燼渡的切換點；餘燼渡回爐火鎮的切換點在它的最西邊。 */
+/** 爐火鎮東邊大路盡頭通往灰渡的切換點；灰渡回爐火鎮的切換點在它的最西邊。 */
 const eastGate = { x: 23, y: 9 }
 const fordWestGate = { x: 0, y: 1 }
 
-test('正式世界只有一個據點：傳送師的視窗與限時傳送道具開的視窗都是空狀態，後者標題顯示剩餘分鐘', async ({ page }) => {
+test('正式世界只到訪過第一個據點：傳送師的視窗與限時傳送道具開的視窗都是空狀態，後者標題顯示剩餘分鐘', async ({ page }) => {
   await loadSave(page, wardenSave({ inventory: { ...wardenSave().inventory, pack: [charm(3_600_000)] } }))
 
   await clickNpc(page, 'teleporter')
@@ -36,7 +36,7 @@ test('限時傳送道具到期：自動消失，訊息欄提示', async ({ page 
 })
 
 test.describe('兩個據點（E2E 情境 towns）', () => {
-  test('第一次走進餘燼渡：訊息欄提示發現據點、到訪清單多一筆；再走一趟不重複提示', async ({ page }) => {
+  test('第一次走進灰渡：訊息欄提示發現據點、到訪清單多一筆；再走一趟不重複提示', async ({ page }) => {
     await loadSave(page, wardenSave({ player: { mapId: 'town', x: 21, y: 9 } }), 'towns')
 
     await walkThroughPortal(page, eastGate, 'ford')
@@ -44,12 +44,13 @@ test.describe('兩個據點（E2E 情境 towns）', () => {
     expect((await snapshotOf(page)).settlements.map(({ id, visited, here }) => ({ id, visited, here }))).toEqual([
       { id: 'ember-hearth', visited: true, here: false },
       { id: 'cinder-ford', visited: true, here: true },
+      { id: 'ember-ferry', visited: false, here: false },
     ])
-    await expect.poll(() => messagesOf(page)).toContain('發現據點：餘燼渡')
+    await expect.poll(() => messagesOf(page)).toContain('發現據點：灰渡')
 
     await walkThroughPortal(page, fordWestGate, 'town')
     await walkThroughPortal(page, eastGate, 'ford')
-    await expect.poll(async () => (await messagesOf(page)).filter(text => text === '發現據點：餘燼渡')).toHaveLength(1)
+    await expect.poll(async () => (await messagesOf(page)).filter(text => text === '發現據點：灰渡')).toHaveLength(1)
   })
 
   test('傳送師視窗：列出到訪的據點與價格，目前所在的灰顯；付費傳送到爐火鎮', async ({ page }) => {
@@ -62,9 +63,9 @@ test.describe('兩個據點（E2E 情境 towns）', () => {
     await expect(options.nth(0)).toContainText('爐火鎮')
     await expect(options.nth(0).getByTestId('teleport-price')).toHaveText('150 金幣')
     await expect(options.nth(0).getByRole('button', { name: '傳送到爐火鎮' })).toBeEnabled()
-    await expect(options.nth(1)).toContainText('餘燼渡')
+    await expect(options.nth(1)).toContainText('灰渡')
     await expect(options.nth(1).getByTestId('teleport-here')).toHaveText('目前所在')
-    await expect(options.nth(1).getByRole('button', { name: '傳送到餘燼渡' })).toBeDisabled()
+    await expect(options.nth(1).getByRole('button', { name: '傳送到灰渡' })).toBeDisabled()
 
     await options.nth(0).getByRole('button', { name: '傳送到爐火鎮' }).click()
 

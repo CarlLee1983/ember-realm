@@ -84,6 +84,8 @@ export interface BotRun {
   /** 練到各等級當下的聲望；索引是等級。 */
   readonly reputationAtLevel: readonly number[]
   readonly townTrips: number
+  /** 第一次走進各據點地圖的遊戲毫秒（地圖 id 為鍵；起點據點為 0）：限時傳送道具期限內要走到第二據點的回歸測試用。 */
+  readonly settlementArrivalMs: Readonly<Record<string, number>>
   readonly potionsUsed: number
   /** 強化嘗試成功與毀損的次數（機器人只在安全線以內用普通卷軸強化，毀損不會發生）。 */
   readonly enhanced: number
@@ -129,6 +131,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   let activeZone = firstZone.id
   const refusedRecords = new Set<number>()
   let townTrips = 0
+  const settlementArrivalMs: Record<string, number> = { [world.start]: 0 }
   let potionsUsed = 0
   let enhanced = 0
   let destroyed = 0
@@ -407,11 +410,12 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       } else if (event.type === 'map-changed' && inSettlement(event.mapId)) {
         shopped = false
         townTrips += 1
+        settlementArrivalMs[event.mapId] ??= now
       }
       if (event.type === 'map-changed') currentMap = event.mapId
     }
     if (geared) noteGear()
   }
   const zones = trainingZones.map(zone => ({ zone: zone.id, levelSegmentMs: zoneLevelMs[zone.id] ?? null, targetGearMs: zoneGearMs[zone.id] ?? null }))
-  return { reachedMs, zones, bosses: challengeBosses ? bossTimes : [], kills, deaths, deathsByZone, restoredCount, recoverySpent, zoneIncome, reputationAtLevel, townTrips, potionsUsed, enhanced, destroyed, killsByKind, skillsUsed }
+  return { reachedMs, zones, bosses: challengeBosses ? bossTimes : [], kills, deaths, deathsByZone, restoredCount, recoverySpent, zoneIncome, reputationAtLevel, townTrips, settlementArrivalMs, potionsUsed, enhanced, destroyed, killsByKind, skillsUsed }
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
 import { clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, openGame, snapshotOf, townGate, walkThroughPortal, noGear, starterSkills } from './support'
 
@@ -76,5 +76,40 @@ test.describe('地城入口', () => {
     expect(dungeon.monsters.filter(monster => monster.kind !== 'forge-colossus').every(monster => monster.behaviour === 'aggressive')).toBe(true)
     expect(dungeon.monsters.find(monster => monster.kind === 'forge-colossus')).toMatchObject({ x: 21, y: 31, behaviour: 'passive', boss: true })
     expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入地城', '進入地城（10 到 15 級）'])
+  })
+})
+
+test.describe('地城南端出口與第二據點餘燼渡', () => {
+  const startAt = async (page: Page, player: { mapId: string; x: number; y: number }) => {
+    await page.goto('/')
+    await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify({ ...nearDungeonSave, player })] as const)
+    await page.reload()
+    await openGame(page)
+    await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+  }
+
+  test('走進地城南端的切換點到達餘燼渡：每個必備 NPC 都在、沒有怪物、到訪清單多一筆', async ({ page }) => {
+    await startAt(page, { mapId: 'dungeon', x: 11, y: 38 })
+
+    await walkThroughPortal(page, { x: 11, y: 39 }, 'ferry')
+    const ferry = await snapshotOf(page)
+    expect(ferry.player).toMatchObject({ x: 11, y: 1 })
+    expect(new Set(ferry.npcs.map(npc => npc.role))).toEqual(new Set(['merchant', 'storekeeper', 'teleporter', 'priest', 'quest-giver', 'guard']))
+    expect(ferry.monsters).toEqual([])
+    expect(ferry.settlements.map(({ id, visited, here }) => ({ id, visited, here }))).toEqual([
+      { id: 'ember-hearth', visited: true, here: false },
+      { id: 'ember-ferry', visited: true, here: true },
+    ])
+    await expect.poll(() => page.evaluate(() => window.__ember!.messages())).toContain('發現據點：餘燼渡')
+  })
+
+  test('從餘燼渡南端的切換點走進鏽蝕荒原：怪物是第四區的、首領在最南端離大路一段的空地', async ({ page }) => {
+    await startAt(page, { mapId: 'ferry', x: 11, y: 22 })
+
+    await walkThroughPortal(page, { x: 11, y: 23 }, 'wastes')
+    const wastes = await snapshotOf(page)
+    expect(wastes.player).toMatchObject({ x: 11, y: 1 })
+    expect(new Set(wastes.monsters.map(monster => monster.kind))).toEqual(new Set(['rust-claw', 'soot-bat', 'rust-jerboa', 'ruin-golem', 'rust-crown-lord']))
+    expect(wastes.monsters.find(monster => monster.kind === 'rust-crown-lord')).toMatchObject({ x: 3, y: 50, behaviour: 'passive', boss: true })
   })
 })

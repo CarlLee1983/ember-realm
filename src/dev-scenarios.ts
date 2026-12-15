@@ -1,7 +1,7 @@
 import { parseMap } from './core/map'
 import type { World } from './core/world'
 import { items, type Items } from './data/items'
-import type { Quests } from './data/quests'
+import { quests as realQuests, type Quests } from './data/quests'
 import { world as realWorld } from './data/world'
 
 /** E2E 用的世界情境：世界資料、道具表與任務表（怪物、職業、技能沿用正式資料）。 */
@@ -12,8 +12,8 @@ export interface Scenario {
 }
 
 /**
- * 兩個據點加等級任務：正式世界目前只有一個據點、沒有正式任務，傳送、發現據點與任務的 E2E 要用它。
- * 在正式世界上加兩樣東西：爐火鎮東邊大路盡頭的城門通往第二個據點餘燼渡（有傳送師與倉庫管理員），爐火鎮多一位任務 NPC 長老（站在商人旁）；
+ * 傳送與發現據點的 E2E 要一個離爐火鎮只有一道城門的據點，正式世界的第二據點餘燼渡要穿過野外與地城才到，所以情境在正式世界上加兩樣東西：
+ * 爐火鎮東邊大路盡頭的城門通往小據點灰渡（有傳送師與倉庫管理員，排在據點順序第二、傳送費 600，餘燼渡退到第三），爐火鎮多一位任務 NPC 長老（站在商人旁）；
  * 守爐衛有兩個任務：1 級擊殺兩隻灰燼甲蟲、3 級收集兩個飛蛾鱗粉（情境把飛蛾鱗粉標成任務道具）。
  */
 function towns(): Scenario {
@@ -22,7 +22,7 @@ function towns(): Scenario {
   if (!town || !dust) throw new Error('正式世界沒有城鎮地圖或飛蛾鱗粉')
   const ford = parseMap(['..........', '..........', '..........', '..........'], { x: 2, y: 1 }, [], {
     name: '渡口',
-    settlement: { id: 'cinder-ford', name: '餘燼渡' },
+    settlement: { id: 'cinder-ford', name: '灰渡' },
     safeZone: [{ x: 0, y: 0, width: 10, height: 4 }],
     npcs: [
       { id: 'ford-teleporter', role: 'teleporter', name: '渡口傳送師', at: { x: 5, y: 1 } },
@@ -37,7 +37,6 @@ function towns(): Scenario {
     world: {
       ...realWorld,
       maps: {
-        ...realWorld.maps,
         town: {
           ...town,
           npcs: [...town.npcs, { id: 'elder', role: 'quest-giver', name: '長老', at: { x: 7, y: 8 } }],
@@ -48,10 +47,12 @@ function towns(): Scenario {
           ],
         },
         ford,
+        ...Object.fromEntries(Object.entries(realWorld.maps).filter(([id]) => id !== 'town')),
       },
     },
     items: { ...items, 'moth-dust': { ...dust, quest: true } },
     quests: [
+      ...realQuests,
       { id: 'beetle-sweep', classId: 'warden', level: 1, npc: 'elder', name: '清掃甲蟲', text: '野外的灰燼甲蟲太多了，去清掉兩隻。', objective: { kind: 'kill', monster: 'ash-beetle', quantity: 2 }, rewards: [{ itemId: 'hp-potion', quantity: 2 }] },
       { id: 'dust-gathering', classId: 'warden', level: 3, npc: 'elder', name: '收集鱗粉', text: '帶回兩個飛蛾鱗粉給我。', objective: { kind: 'collect', itemId: 'moth-dust', quantity: 2 }, rewards: [{ itemId: 'mp-potion', quantity: 3 }] },
     ],
