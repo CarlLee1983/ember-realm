@@ -94,6 +94,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'not-enough-mp': 'MP 不足',
   'not-enough-hp': '血量不夠：這個技能要耗 HP，剩下的 HP 要比消耗量多 1 點才放得出來',
   casting: '施法動作還沒結束，現在不能再出手',
+  overloaded: '你背得太重了，不能攻擊也不能施法：先丟棄或賣掉一些東西',
   'passive-skill': '被動技能學會就一直生效，不能放上快捷欄或主動使用',
   'invalid-rate': `倍率需介於 ${rateRules.min} 到 ${rateRules.max}`,
   'no-target-in-range': '射程內沒有目標：先點選要攻擊的怪物並靠近它',

@@ -8,7 +8,7 @@ import type { EnhancementData } from '../data/enhancement'
 import type { EquipmentSlots } from '../data/equipment'
 import type { WeaponTypes } from '../data/weapons'
 import { clampVitals, deriveStats, type Attributes, type CharacterState, type DerivedStats } from './character'
-import { loadBand, type LoadBand } from './encumbrance'
+import { blocksActing, loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
 import { checkEnhancementData } from './enhancement'
@@ -275,6 +275,11 @@ function currentLoad(s: Session): LoadBand {
 export function reportLoad(s: Session) {
   const now = currentLoad(s)
   if (now === s.load) return
+  const from = s.load
   s.load = now
-  emit(s, { type: 'encumbrance-changed', load: now })
+  if (blocksActing(now) && !blocksActing(from)) {
+    s.target = null
+    s.pendingSkill = null
+  }
+  emit(s, { type: 'encumbrance-changed', from, load: now })
 }

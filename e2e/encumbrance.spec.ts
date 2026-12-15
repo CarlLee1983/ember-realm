@@ -31,10 +31,10 @@ test('負重過半：背包與角色視窗顯示比例與狀態，自然回復�
   await page.keyboard.press('KeyI')
   const inventory = page.getByRole('dialog', { name: '背包' })
   await expect(page.getByTestId('inventory-weight')).toHaveText('50 / 90（55.6%）')
-  await expect(page.getByTestId('inventory-load')).toHaveText('過重（停止自然回復）')
+  await expect(page.getByTestId('inventory-load')).toHaveText('偏重（停止自然回復）')
 
   await page.keyboard.press('KeyC')
-  await expect(page.getByTestId('info-load')).toHaveText('50 / 90（55.6%） 過重（停止自然回復）')
+  await expect(page.getByTestId('info-load')).toHaveText('50 / 90（55.6%） 偏重（停止自然回復）')
   await expect(page.getByTestId('stat-carryCapacity')).toHaveText('90')
 
   const before = (await snapshotOf(page)).timeMs

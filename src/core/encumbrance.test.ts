@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { LootTable } from '../data/loot'
 import { parseMap } from './map'
-import { collect, collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, type TestGameOptions, wearing } from './test-support'
+import { createGame } from './game'
+import { collect, collectUntil, createGameWithInventory, gearData, monsterKind, noGear, scriptedRandom, singleMapWorld, testClasses, testItems, testSkills, type TestGameOptions, wearing } from './test-support'
 import type { GameEvent } from './events'
 
 const row = '..........'
@@ -14,14 +15,16 @@ function withPack(pack: ReturnType<typeof entry>[], options: TestGameOptions = {
   return createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack, ...wearing(worn) }, options)
 }
 
-/** 玩家站在原點、怪物在隔壁格，一擊斃命後必掉 table 的內容；回傳擊殺後的遊戲。 */
+/** 玩家站在原點、怪物在隔壁格，一擊斃命後必掉 table 的內容；擊殺時背包是空的（超重不能出手），之後經存檔把背包換成 pack，回傳讀檔後的遊戲。 */
 function killedMonsterDropping(pack: ReturnType<typeof entry>[], table: LootTable, rolls: readonly number[]) {
   const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
-  const game = createGameWithInventory(map, { gold: 0, pack, ...noGear }, { monsterKinds: { dummy: monsterKind({ maxHp: 1, loot: table }) }, random: scriptedRandom(0.5, 0.5, ...rolls) })
-  game.dispatch({ type: 'attack', monsterId: 1 })
-  collectUntil(game, killed)
-  game.drainEvents()
-  return game
+  const monsterKinds = { dummy: monsterKind({ maxHp: 1, loot: table }) }
+  const killer = createGameWithInventory(map, { gold: 0, pack: [], ...noGear }, { monsterKinds, random: scriptedRandom(0.5, 0.5, ...rolls) })
+  killer.dispatch({ type: 'attack', monsterId: 1 })
+  collectUntil(killer, killed)
+  const save = killer.save(new Date('2026-12-14T00:00:00.000Z'))
+  if (!save) throw new Error('應該能存檔')
+  return createGame({ world: singleMapWorld(map), random: scriptedRandom(0.5), monsterKinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: { ...save, inventory: { ...save.inventory, pack: pack.map(item => ({ ...item, enhancement: 0 })) } } })
 }
 
 /** 普通的基準機率 0.3，比例 4 封頂為必掉。 */
@@ -56,18 +59,20 @@ describe('負重上限', () => {
 
     game.dispatch({ type: 'allocate-points', points: { str: 2 } })
 
-    expect(game.drainEvents()).toEqual([{ type: 'encumbrance-changed', load: 'normal' }])
+    expect(game.drainEvents()).toEqual([{ type: 'encumbrance-changed', from: 'heavy', load: 'normal' }])
     expect(game.snapshot().inventory).toMatchObject({ weight: 46, capacity: 100, load: 'normal' })
   })
 })
 
 describe('負重狀態', () => {
-  it('50% 以內是 normal、超過 50% 是 heavy、達到 100% 是 full；穿在身上的裝備也計入', () => {
+  it('50% 以內是 normal、超過 50% 是 heavy、超過 82% 是 overloaded、達到 100% 是 full；穿在身上的裝備也計入', () => {
     const loadOf = (pack: ReturnType<typeof entry>[], worn: Record<string, string> = {}) => withPack(pack, {}, worn).snapshot().inventory.load
 
     expect(loadOf([entry('shell', 45)])).toBe('normal')
     expect(loadOf([entry('shell', 46)])).toBe('heavy')
-    expect(loadOf([entry('shell', 89)])).toBe('heavy')
+    expect(loadOf([entry('shell', 73)])).toBe('heavy')
+    expect(loadOf([entry('shell', 74)])).toBe('overloaded')
+    expect(loadOf([entry('shell', 89)])).toBe('overloaded')
     expect(loadOf([entry('shell', 90)])).toBe('full')
     expect(loadOf([entry('shell', 40)], { weapon: 'sword', body: 'vest' })).toBe('heavy')
   })
@@ -77,11 +82,11 @@ describe('負重狀態', () => {
     expect(game.drainEvents()).toEqual([])
 
     game.dispatch({ type: 'drop', itemId: 'shell' })
-    expect(loadEvents(game.drainEvents())).toEqual([{ type: 'encumbrance-changed', load: 'normal' }])
+    expect(loadEvents(game.drainEvents())).toEqual([{ type: 'encumbrance-changed', from: 'heavy', load: 'normal' }])
 
     game.dispatch({ type: 'pick-up', groundItemId: 1 })
     const events = collect(game, 100)
-    expect(loadEvents(events)).toEqual([{ type: 'encumbrance-changed', load: 'heavy' }])
+    expect(loadEvents(events)).toEqual([{ type: 'encumbrance-changed', from: 'normal', load: 'heavy' }])
     expect(game.snapshot().inventory.weight).toBe(46)
   })
 
@@ -165,5 +170,50 @@ describe('負重與撿取', () => {
 
     expect(events.map(event => event.type)).toEqual(['picked-up'])
     expect(game.snapshot().inventory).toMatchObject({ gold: 5, weight: 90, load: 'full' })
+  })
+})
+
+describe('超重：不能自己出手', () => {
+  const monsterMap = parseMap([row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
+  const overloaded = (extra: Parameters<typeof withPack>[1] = {}) => createGameWithInventory(monsterMap, { gold: 5, pack: [entry('shell', 76), entry('tonic', 2)], ...noGear }, { monsterKinds: { dummy: monsterKind({ maxHp: 1000 }) }, character: { hp: 50 }, ...extra })
+
+  it('攻擊與技能被拒為 overloaded，不消耗 MP 與冷卻', () => {
+    const game = overloaded()
+    expect(game.snapshot().inventory.load).toBe('overloaded')
+
+    expect(game.dispatch({ type: 'attack', monsterId: 1 })).toEqual({ ok: false, reason: 'overloaded' })
+        game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'rally' } })
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'overloaded' })
+    expect(game.snapshot().character?.mp).toBe(34)
+    expect(game.snapshot().skills.find(skill => skill.id === 'rally')?.cooldownRemainingMs).toBe(0)
+  })
+
+  it('移動、用藥、丟棄、回城以外的逃生動作照常：移動與丟棄成功，丟到 82% 以下後又能攻擊', () => {
+    const game = overloaded()
+
+    expect(game.dispatch({ type: 'move', to: { x: 5, y: 0 } })).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'use-item', itemId: 'tonic' })).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'drop', itemId: 'shell', quantity: 10 })).toEqual({ ok: true })
+
+    expect(game.snapshot().inventory.load).toBe('heavy')
+    expect(game.dispatch({ type: 'attack', monsterId: 1 })).toEqual({ ok: true })
+  })
+
+  it('增益到期使上限下降而跨進超重：進行中的攻擊鎖定中止並發一次 encumbrance-changed，道具不丟', () => {
+    const game = createGameWithInventory(monsterMap, { gold: 0, pack: [entry('shell', 80)], ...noGear }, { monsterKinds: { dummy: monsterKind({ maxHp: 1000 }) }, learned: ['might'] })
+    game.dispatch({ type: 'drop', itemId: 'shell', quantity: 10 })
+    game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'might' } })
+    game.dispatch({ type: 'use-hotbar', slot: 0 })
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    collect(game, 1000)
+    expect(game.snapshot().inventory).toMatchObject({ weight: 80, load: 'heavy' })
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    expect(game.snapshot().player.target).toBe(1)
+
+    const events = collect(game, 6000)
+
+    expect(loadEvents(events)).toEqual([{ type: 'encumbrance-changed', from: 'heavy', load: 'overloaded' }])
+    expect(game.snapshot().player.target).toBeNull()
+    expect(game.snapshot().inventory).toMatchObject({ weight: 80, capacity: 90 })
   })
 })

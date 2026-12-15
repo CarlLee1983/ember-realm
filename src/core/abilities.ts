@@ -6,6 +6,7 @@ import { checkFire, lacksRequiredWeapon, resolveFire, skillPlan, type FirePlan }
 import { itemRef } from './items'
 import { checkLearn } from './learning'
 import { classOf, emit, playerStats, type Session } from './session'
+import { blocksActing } from './encumbrance'
 import { castDash, checkDash } from './dash'
 import { canApproach, reachTile } from './movement'
 import { tileOf } from './map'
@@ -45,6 +46,7 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
 
 /** 被控制什麼技能都不能用；被沉默只擋法術（技藝照常）；施法動作還沒結束也不能再放。 */
 function checkCasting(s: Session, skill: SkillDef): CastRejection | null {
+  if (blocksActing(s.load)) return 'overloaded'
   if (isControlled(s.playerStatus)) return 'controlled'
   if (skill.spell && hasStatus(s.playerStatus, 'silence')) return 'silenced'
   return s.timeMs < s.castEndsAt ? 'casting' : null

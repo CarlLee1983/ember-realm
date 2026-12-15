@@ -24,7 +24,7 @@ export function dropLoot(s: Session, monster: MonsterState) {
 
 export function pickUp(s: Session, item: GroundItem, state: CharacterState) {
   s.pickupTarget = null
-  if (!canCarry(totalWeight(s.inventory, s.items), lootWeight(s.items, item.loot), playerStats(s, state).carryCapacity)) {
+  if (item.loot.kind === 'item' && !canCarry(totalWeight(s.inventory, s.items), lootWeight(s.items, item.loot), playerStats(s, state).carryCapacity)) {
     emit(s, { type: 'pickup-refused', groundItemId: item.id, loot: item.loot, reason: 'overweight' })
     return
   }

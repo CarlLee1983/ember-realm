@@ -85,7 +85,8 @@ export const attributeBreakpoints: Readonly<Record<AttributeKey, Readonly<Partia
   },
 }
 
-/** 負重比例超過 heavyAbove 時停止自然回復；達到 100% 時不能再撿取（見 GLOSSARY「負重」）。 */
+/** 負重比例超過 heavyAbove 停止自然回復、超過 overloadedAbove 不能攻擊與施法、達到 100% 不能撿取與買入（見 GLOSSARY「負重」）。 */
 export const encumbranceRules = {
   heavyAbove: 0.5,
+  overloadedAbove: 0.82,
 } as const

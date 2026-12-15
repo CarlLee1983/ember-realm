@@ -250,10 +250,10 @@ describe('倉庫', () => {
     expect(game.snapshot().inventory.load).toBe('heavy')
 
     game.dispatch({ type: 'deposit', itemId: 'shell', quantity: 10 })
-    expect(game.drainEvents().filter(event => event.type === 'encumbrance-changed')).toEqual([{ type: 'encumbrance-changed', load: 'normal' }])
+    expect(game.drainEvents().filter(event => event.type === 'encumbrance-changed')).toEqual([{ type: 'encumbrance-changed', from: 'heavy', load: 'normal' }])
 
     game.dispatch({ type: 'withdraw', itemId: 'shell', quantity: 10 })
-    expect(game.drainEvents().filter(event => event.type === 'encumbrance-changed')).toEqual([{ type: 'encumbrance-changed', load: 'heavy' }])
+    expect(game.drainEvents().filter(event => event.type === 'encumbrance-changed')).toEqual([{ type: 'encumbrance-changed', from: 'normal', load: 'heavy' }])
   })
 
   it('穿在身上的裝備不能存；背包裡另有一件同款就存那一件', () => {

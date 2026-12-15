@@ -105,6 +105,7 @@ export const goldColor = '#f5d76e'
 export const loadColors: Readonly<Record<LoadBand, string>> = {
   normal: textColors.body,
   heavy: textColors.levelUp,
+  overloaded: textColors.damageTaken,
   full: textColors.damageTaken,
 }
 
