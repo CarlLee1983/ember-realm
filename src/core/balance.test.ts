@@ -7,10 +7,10 @@ const HOUR = 60 * 60_000
 
 /** 練過等級段的窗口：規格要預設倍率下每區約 1 到 1.5 小時。 */
 const levelWindow = { min: 1 * HOUR, max: 1.5 * HOUR }
-/** 湊齊目標裝備的窗口：規格同樣要預設倍率下每區約 1 到 1.5 小時。 */
+/** 湊齊目標裝備的窗口：規格同樣要預設倍率下每區約 1 到 1.5 小時；起點是第一次進這一區、終點是必要欄位都穿上這一區的目標裝備。 */
 const gearWindow = { min: 1 * HOUR, max: 1.5 * HOUR }
 
-/** 固定種子；掉寶運氣差很多，取四個種子的平均。典型玩家超過 12 小時還沒量完每一區就當作卡住。 */
+/** 固定種子 1 到 4，取四個種子的平均（掉寶運氣差很多）。典型玩家超過 12 小時還沒量完每一區就當作卡住。 */
 const seeds = [1, 2, 3, 4]
 const lazy = <T>(make: () => T) => {
   let value: T | undefined
@@ -26,8 +26,8 @@ const meanOf = (zone: string, key: 'level' | 'gear') => runs().reduce((sum, run)
 
 /**
  * 平衡回歸測試：不靠分析推算，直接讓腳本化的典型玩家（src/core/balance-bot.ts）用真實的世界與資料經核心入口逐區練功，
- * 在預設倍率下量每個練功區（src/data/zones.ts）的兩項時間：練過等級段、湊齊目標裝備。
- * 改怪物數值、掉寶表、經驗曲線後，這裡會告訴你哪一區的哪一項跑掉了。
+ * 在預設倍率下量每個練功區（src/data/zones.ts）的兩項時間：練過等級段、湊齊目標裝備（必要欄位都穿上該區目標裝備，前進下一區的條件）。
+ * 改怪物數值、掉寶表、經驗曲線後，這裡會告訴你哪一區的哪一項跑掉了。首領史詩的指標二在 balance-boss.test.ts（兩個檔案平行跑）。
  */
 describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
   it('預設倍率就是資料裡的預設（經驗 10、金幣 10、掉寶 3）', () => {
@@ -40,7 +40,7 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
       expect(meanOf(zone.id, 'level')).toBeLessThan(levelWindow.max)
     })
 
-    it(zone.name + '：湊齊目標裝備（武器與身體欄位各一件）約 1 到 1.5 小時', () => {
+    it(zone.name + '：必要欄位都穿上這一區的目標裝備約 1 到 1.5 小時', () => {
       expect(meanOf(zone.id, 'gear')).toBeGreaterThan(gearWindow.min)
       expect(meanOf(zone.id, 'gear')).toBeLessThan(gearWindow.max)
     })
@@ -53,8 +53,15 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
     }
   })
 
+  it('機器人用商店卷軸強化過身上的裝備，只在安全線以內、沒有毀損', () => {
+    for (const run of runs()) {
+      expect(run.enhanced).toBeGreaterThan(0)
+      expect(run.destroyed).toBe(0)
+    }
+  })
+
   it('同一個種子重跑結果相同（模擬是可重現的回歸測試）', () => {
     const again = runBalanceBot({ classId: 'warden', rates: rateRules.defaults, seed: seeds[0] ?? 1, limitMs: 12 * HOUR })
     expect(again.zones).toEqual(runs()[0]?.zones)
   })
-}, 300_000)
+}, 600_000)

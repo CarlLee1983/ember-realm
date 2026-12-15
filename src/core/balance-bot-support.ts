@@ -4,6 +4,7 @@ import { monsterKinds } from '../data/monsters'
 import type { BotStrategy } from '../data/balance-strategies'
 import { world } from '../data/world'
 import type { DerivedStats } from './character'
+import type { Snapshot } from './game'
 import type { ItemInfo } from './items'
 
 /** 平衡模擬腳本的純函式輔助（與 balance-bot.ts 同屬非遊戲規則，不計覆蓋率）。 */
@@ -55,4 +56,26 @@ export function nextPortal(from: string, to: string): Tile {
 export const restoreOf = (itemId: string) => {
   const use = items[itemId]?.use
   return use?.kind === 'restore' ? use : null
+}
+
+export type PotionKind = 'hp' | 'mp'
+export const restores = (itemId: string, kind: PotionKind) => restoreOf(itemId)?.[kind] ?? 0
+
+/** 背包裡回復量最大的藥水（沒有就是 null）。 */
+export function bestPotion(snap: Snapshot, kind: PotionKind): string | null {
+  const potions = snap.inventory.pack.filter(entry => restores(entry.item.id, kind) > 0)
+  const best = [...potions].sort((a, b) => restores(b.item.id, kind) - restores(a.item.id, kind))[0]
+  return best?.item.id ?? null
+}
+
+export const potionCount = (snap: Snapshot, kind: PotionKind) => snap.inventory.pack.filter(entry => restores(entry.item.id, kind) > 0).reduce((sum, entry) => sum + entry.quantity, 0)
+
+/** 背包裡某道具的數量（不分強化階）。 */
+export const packCount = (snap: Snapshot, itemId: string) => snap.inventory.pack.filter(entry => entry.item.id === itemId).reduce((sum, entry) => sum + entry.quantity, 0)
+
+/** 彈藥欄加背包裡的箭矢支數。 */
+export function arrowCount(snap: Snapshot, strategy: BotStrategy): number {
+  const itemId = strategy.ammo?.itemId
+  const held = snap.inventory.ammo
+  return (held && held.item.id === itemId ? held.quantity : 0) + packCount(snap, itemId ?? '')
 }
