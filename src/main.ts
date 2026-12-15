@@ -5,15 +5,16 @@ import { mulberry32 } from './core/random'
 import { classes } from './data/classes'
 import { enhancementData } from './data/enhancement'
 import { equipmentSlots } from './data/equipment'
-import { items } from './data/items'
+import { items as realItems } from './data/items'
 import { monsterKinds } from './data/monsters'
-import { quests } from './data/quests'
+import { quests as realQuests } from './data/quests'
 import { skills } from './data/skills'
 import { recordAttackDistances } from './dev-hooks'
+import { devScenario } from './dev-scenarios'
 import type { AudioReport } from './render/audio/sound-player'
 import { tapEvents, tapRejections } from './render/event-tap'
 import { weaponTypes } from './data/weapons'
-import { world } from './data/world'
+import { world as realWorld } from './data/world'
 import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
 import { createSaveStore } from './persistence/save-store'
 import { mountOverlay } from './render/overlay/overlay'
@@ -51,6 +52,10 @@ declare global {
 /** 開發／測試模式下可被 `window.__ember.forceRandom` 固定的亂數；正式建置永遠走原本的亂數。 */
 let forcedRandom: number | null = null
 const injectableRandom = (base: () => number) => (import.meta.env.DEV ? () => forcedRandom ?? base() : base)
+
+/** 開發／測試模式下網址帶 ?scenario=<名稱> 時換成 E2E 情境的世界、道具與任務；正式建置永遠用正式資料。 */
+const scenario = import.meta.env.DEV ? devScenario(new URLSearchParams(location.search).get('scenario')) : null
+const { world, items, quests } = scenario ?? { world: realWorld, items: realItems, quests: realQuests }
 
 const store = createSaveStore(localStorage, classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
 const stored = store.load()

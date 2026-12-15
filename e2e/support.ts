@@ -138,6 +138,51 @@ export async function startNearLevelUp(page: Page) {
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
 
+/** 守爐衛的存檔 fixture：1 級、空背包、沒穿裝備、倍率全 1、站在城鎮出生點；overrides 逐欄覆蓋（`character`、`inventory` 等整個換掉）。 */
+export function wardenSave(overrides: Readonly<Record<string, unknown>> = {}) {
+  return {
+    version: saveVersion,
+    savedAt: '2026-12-01T08:00:00.000Z',
+    character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+    player: { mapId: 'town', x: 11, y: 9 },
+    inventory: { gold: 0, pack: [], ...noGear },
+    storage: [],
+    learnedSkills: starterSkills,
+    hotbar: emptyHotbar,
+    groundItems: [],
+    visitedSettlements: ['ember-hearth'],
+    bossRespawns: {},
+    quests: {},
+    casualMode: false,
+    muted: false,
+    rates: { exp: 1, gold: 1, drop: 1 },
+    ...overrides,
+  }
+}
+
+/**
+ * 把存檔寫進 localStorage 再重新載入成這個存檔的遊戲，等場景跑過幾幀（鏡頭就位，點擊座標換算才準）。
+ * scenario 是 `src/dev-scenarios.ts` 的 E2E 情境名稱（網址 ?scenario=<名稱>）；不給就用正式世界。
+ */
+export async function loadSave(page: Page, save: object, scenario?: string) {
+  const url = scenario === undefined ? '/' : `/?scenario=${scenario}`
+  await page.goto(url)
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), ['ember-realm:save', JSON.stringify(save)] as const)
+  await page.reload()
+  await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+}
+
+/** 點 NPC 所在的格子（NPC 站著不動，位置取自核心快照），角色會走過去互動。 */
+export async function clickNpc(page: Page, id: string) {
+  const npc = (await snapshotOf(page)).npcs.find(other => other.id === id)
+  if (!npc) throw new Error(`這張地圖沒有 NPC ${id}`)
+  await clickTile(page, npc)
+}
+
+/** 訊息欄目前所有訊息。 */
+export const messagesOf = (page: Page) => page.evaluate(() => window.__ember!.messages())
+
 /** 建角後從城鎮出生點走出南邊城門，進入野外。 */
 export async function enterField(page: Page) {
   await enterTown(page)

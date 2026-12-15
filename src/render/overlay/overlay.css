@@ -219,7 +219,8 @@
 }
 
 #overlay .options-window,
-#overlay .skill-window {
+#overlay .skill-window,
+#overlay .quest-log-window {
   position: absolute;
   top: 16px;
   left: 16px;
@@ -426,8 +427,35 @@
   color: var(--ember-muted);
 }
 
-#overlay .enhance-window li.disabled {
+#overlay .enhance-window li.disabled,
+#overlay .teleport-window li.disabled {
   opacity: 0.55;
+}
+
+#overlay .warn {
+  color: var(--ember-warning);
+}
+
+#overlay .note,
+#overlay .tag {
+  font-size: 0.85em;
+  color: var(--ember-muted);
+}
+
+#overlay .tag.quest {
+  color: var(--ember-label);
+}
+
+#overlay .quest-entry {
+  margin-bottom: 12px;
+}
+
+#overlay .quest-entry h3 {
+  margin: 0 0 4px;
+}
+
+#overlay .quest-entry p {
+  margin: 0 0 4px;
 }
 
 #overlay .enhance-window .rate.safe {

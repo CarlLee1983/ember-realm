@@ -27,6 +27,8 @@ export const palette = {
   /** 選目標的範圍預覽：地面格與受影響怪物腳下的圈。 */
   previewTile: 0xf5d76e,
   previewMonster: 0xffb454,
+  /** 怪物範圍施法前搖的預警格子。 */
+  castWarning: 0xd23b3b,
   /** 飛行動畫：箭與法術。 */
   arrow: 0xe8dcc0,
   spell: 0xff9a4a,
@@ -144,6 +146,8 @@ export const hudLayout = {
   /** 護盾疊在 HP 條上緣的高度（像素）。 */
   shieldHeight: 5,
   statusRow: { x: 8, y: panelLayout.top - 20, height: 16, gap: 4, padding: 5 },
+  /** 首領狀態一行字：貼在畫面上緣正中央（只讀目前地圖的首領）。 */
+  bossLine: { x: VIEW.width / 2, y: 10 },
   /** 箭數的小數字：右對齊在快捷欄區塊的標題列。 */
   ammo: { x: 640, y: panelLayout.top + 12 },
   messages: { x: 664, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 280 },

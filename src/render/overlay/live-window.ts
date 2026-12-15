@@ -10,6 +10,7 @@ export interface LiveWindowView {
 export interface LiveWindow {
   open(): void
   close(): void
+  isOpen(): boolean
 }
 
 /** 跟著核心快照即時更新的視窗：內容變了才重建（避免按鈕在點擊中途消失），條件不成立就自己關掉。 */
@@ -46,7 +47,7 @@ export function createLiveWindow(root: HTMLElement, view: LiveWindowView): LiveW
     frame = requestAnimationFrame(sync)
   }
 
-  return { open, close }
+  return { open, close, isOpen: () => panel !== null }
 }
 
 /** 視窗標題列：標題與關閉鈕。 */

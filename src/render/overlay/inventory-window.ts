@@ -8,7 +8,7 @@ import { button, el } from './dom'
 import { itemDetails } from './enhance-info'
 import { equipmentDoll } from './equipment-doll'
 import { hotbarAssign } from './hotbar-assign'
-import { itemName, packKey } from './item-parts'
+import { itemName, itemTags, packKey } from './item-parts'
 import { learnStatusLabels, rejectMessages, statLabels } from './labels'
 
 export interface InventoryWindow {
@@ -64,7 +64,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     return slot === null ? null : { type: 'equip', itemId: item.id, slot, index: Math.max(0, equipment[slot]?.indexOf(null) ?? 0), enhancement: item.enhancement }
   }
 
-  function packRow(character: CharacterSnapshot, equipment: InventorySnapshot['equipment'], { item, quantity, statsIfEquipped, learn }: PackEntrySnapshot): HTMLElement {
+  function packRow(character: CharacterSnapshot, equipment: InventorySnapshot['equipment'], { item, quantity, statsIfEquipped, learn, remainingMs }: PackEntrySnapshot): HTMLElement {
     const equip = equipCommand(item, equipment)
     const actions = [
       ...(item.kind === 'consumable'
@@ -82,6 +82,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
       el('span', { class: 'kind' }, kindLabels[item.kind]),
       el('span', { class: 'weight' }, `重 ${roundWeight(item.weight * quantity)}`),
       ...itemDetails(game, item),
+      ...itemTags(item, remainingMs),
       ...(requirement ? [el('span', { class: 'requirement', 'data-testid': 'level-requirement' }, requirement)] : []),
       ...(learn ? [el('span', { class: 'learn-status', 'data-testid': 'learn-status' }, `${learnStatusLabels[learn.status]}${learn.minLevel === null ? '' : `（${learn.name}，最低 ${learn.minLevel} 級）`}`)] : []),
       ...actions,

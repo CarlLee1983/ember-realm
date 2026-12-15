@@ -7,7 +7,9 @@ import { playerArt } from '../data/art'
 import { ActorSprite, type Pose } from './actor-sprite'
 import { ammoDisplay } from './ammo-display'
 import { artPaths, loadArt, missingArt } from './art'
+import { BossLine } from './boss-line'
 import { bindMuteKey } from './audio/mute-key'
+import { CastWarning } from './cast-warning'
 import { SoundPlayer, type AudioReport } from './audio/sound-player'
 import { floatText } from './floating-text'
 import { GroundItemViews } from './ground-item-views'
@@ -55,6 +57,10 @@ export interface HudReport {
   readonly preview: readonly number[]
   /** 到目前為止冒過的浮動文字（傷害、強化結果、掉寶名稱……），由舊到新。 */
   readonly floats: readonly string[]
+  /** 畫面上緣的首領狀態一行字；目前地圖沒有首領時為空字串。 */
+  readonly boss: string
+  /** 怪物範圍施法的地面預警：目前畫著的格子（結算後清空）與到目前為止開始過幾次前搖。 */
+  readonly warning: { readonly tiles: readonly Tile[]; readonly started: number }
 }
 
 /** 一幀最多推進的時間，避免分頁切回來時一次跳很遠。 */
@@ -78,6 +84,8 @@ export class WorldScene extends Phaser.Scene {
   private hotbar!: HotbarView
   private statusBar!: StatusBar
   private preview!: SkillPreview
+  private bossLine!: BossLine
+  private castWarning!: CastWarning
   private readonly flights: Record<Flight, number> = { arrow: 0, spell: 0 }
   private audio!: SoundPlayer
   /** 到目前為止冒過的浮動文字，由舊到新。 */
@@ -112,6 +120,8 @@ export class WorldScene extends Phaser.Scene {
     this.hotbar = new HotbarView(this)
     this.statusBar = new StatusBar(this)
     this.preview = new SkillPreview(this)
+    this.bossLine = new BossLine(this)
+    this.castWarning = new CastWarning(this)
     bindHotbarKeys(this.sim, reason => this.hud.addMessage({ text: rejectMessages[reason], color: textColors.damageTaken }))
     this.showMap(this.sim.snapshot().mapId)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -151,6 +161,8 @@ export class WorldScene extends Phaser.Scene {
     this.hud.update(snapshot.character, snapshot.inventory, snapshot.shield, snapshot.deathGrade)
     this.hotbar.update(snapshot.hotbar, ammoDisplay(snapshot.inventory, this.sim.weaponTypes))
     this.statusBar.update(snapshot.statuses)
+    this.bossLine.update(snapshot.bosses, snapshot.mapId)
+    this.castWarning.update(snapshot.monsters)
     this.preview.update(this.hoveredShape(snapshot), this.sim.world.maps[this.mapId] ?? null, player, snapshot.monsters, player.target)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
   }
@@ -176,7 +188,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 底部面板與動畫的狀況，給 E2E 觀察。 */
   hudReport(): HudReport {
-    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, load: this.hud.loadReport, satiety: this.hud.satietyReport, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
+    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, load: this.hud.loadReport, satiety: this.hud.satietyReport, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated], boss: this.bossLine.label, warning: { tiles: this.castWarning.tiles, started: this.castWarning.started } }
   }
 
   /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */
@@ -201,6 +213,7 @@ export class WorldScene extends Phaser.Scene {
   /** 把一個核心事件變成訊息欄文字、浮動文字與音效。 */
   private show(event: GameEvent, snapshot: Snapshot) {
     this.audio.play(event)
+    this.castWarning.onEvent(event)
     const message = describeEvent(event, id => this.monsters.nameOf(id))
     if (message) this.hud.addMessage(message)
     for (const line of describeDeathLoss(event)) this.hud.addMessage(line)
