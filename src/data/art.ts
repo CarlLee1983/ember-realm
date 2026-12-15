@@ -35,6 +35,7 @@ export const monsterArt: Readonly<Record<string, string>> = {
   'ash-beetle': 'monsters/ash-beetle',
   'ember-moth': 'monsters/ember-moth',
   'ash-wolf': 'monsters/ash-wolf',
+  'cinder-spitter': 'monsters/cinder-spitter',
   'cinder-boar': 'monsters/cinder-boar',
   'magma-imp': 'monsters/magma-imp',
   'slag-golem': 'monsters/slag-golem',

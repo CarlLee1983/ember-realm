@@ -1,7 +1,7 @@
 import { parseMap } from '../core/map'
 
 /**
- * 野外：北邊（y 0–7）靠近城鎮，只有被動怪；往南依序是更多被動怪、主動野狼（y ≈ 29–38）、主動野豬（y ≈ 43–50），
+ * 野外：北邊（y 0–7）靠近城鎮，只有被動怪；往南依序是更多被動怪、主動野狼與遠程的灼喉蜥（y ≈ 29–40）、主動野豬（y ≈ 43–50），
  * 最南端的大路盡頭是通往地城的場景切換點。玩家從城鎮進來落在 (11, 1) 與 (12, 1)。
  */
 export const fieldMap = parseMap(
@@ -83,6 +83,8 @@ export const fieldMap = parseMap(
     { kind: 'ash-wolf', at: { x: 9, y: 34 } },
     { kind: 'ash-wolf', at: { x: 20, y: 34 } },
     { kind: 'ash-wolf', at: { x: 12, y: 38 } },
+    { kind: 'cinder-spitter', at: { x: 15, y: 33 } },
+    { kind: 'cinder-spitter', at: { x: 5, y: 40 } },
     { kind: 'cinder-boar', at: { x: 5, y: 43 } },
     { kind: 'cinder-boar', at: { x: 14, y: 43 } },
     { kind: 'cinder-boar', at: { x: 20, y: 46 } },

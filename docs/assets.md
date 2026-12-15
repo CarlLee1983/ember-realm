@@ -52,6 +52,7 @@
 | `public/art/monsters/ash-beetle.png` | `monster/animals/giant_beetle.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ember-moth.png` | `monster/animals/moth_of_wrath_new.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ash-wolf.png` | `monster/animals/wolf.png` | 原封複製，只改檔名 |
+| `public/art/monsters/cinder-spitter.png` | `monster/animals/salamander.png` | 原封複製，只改檔名 |
 | `public/art/monsters/cinder-boar.png` | `monster/animals/hell_hog_new.png` | 原封複製，只改檔名 |
 | `public/art/monsters/magma-imp.png` | `monster/demons/imp.png` | 原封複製，只改檔名 |
 | `public/art/monsters/slag-golem.png` | `monster/nonliving/stone_golem.png` | 原封複製，只改檔名 |

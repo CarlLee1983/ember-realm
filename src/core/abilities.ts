@@ -1,10 +1,13 @@
 import { growthRules, useEssence, type CharacterState } from './character'
-import { checkSkillUse, type CastRejection } from './skills'
+import { checkSkillUse, hpCostOf, type CastRejection } from './skills'
 import { checkUse, consumeItem, restore } from './consumables'
 import { checkFire, resolveFire, skillPlan } from './firing'
 import { itemRef } from './items'
 import { checkLearn } from './learning'
 import { classOf, emit, playerStats, type Session } from './session'
+import { castDash, checkDash } from './dash'
+import { castHeal, castMagicDamage, castMpRestore, castStealth } from './skill-effects'
+import { breakStealth, startBuff } from './status-effects'
 import { castShield, castStatus } from './status-skills'
 import { isControlled, hasStatus } from './status'
 import type { SkillDef } from './skills'
@@ -36,41 +39,61 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
   return { ok: true }
 }
 
-/** 被控制什麼技能都不能用；被沉默只擋法術（技藝照常）。 */
+/** 被控制什麼技能都不能用；被沉默只擋法術（技藝照常）；施法動作還沒結束也不能再放。 */
 function checkCasting(s: Session, skill: SkillDef): CastRejection | null {
   if (isControlled(s.playerStatus)) return 'controlled'
-  return skill.spell && hasStatus(s.playerStatus, 'silence') ? 'silenced' : null
+  if (skill.spell && hasStatus(s.playerStatus, 'silence')) return 'silenced'
+  return s.timeMs < s.castEndsAt ? 'casting' : null
 }
 
 /**
- * 施放技能：先檢查控制與沉默、冷卻、MP、（重擊與對敵人的狀態技能）出手檢查（武器、彈藥、射程、視線），
- * 通過才扣 MP、開始冷卻並生效。
+ * 施放技能：先檢查被動、控制與沉默、施法動作、冷卻、MP 與 HP，再依技能種類做出手檢查（武器、彈藥、射程、視線；位移只看目標），
+ * 通過才扣 MP 與 HP（HP 直接扣，不走受擊結算）、開始冷卻與施法動作並生效。
+ * 對怪物的攻擊（重擊、攻擊法術、對敵人的狀態）出手後解除隱身；條件加成（突襲）在解除之前讀。
  */
 export function useSkill(s: Session, state: CharacterState, skillId: string): CommandResult {
   const skill = s.skills[skillId]
   if (!skill) return { ok: false, reason: 'unknown-skill' }
-  const blocked = checkCasting(s, skill) ?? checkSkillUse(skill, state.mp, s.cooldowns[skillId] ?? 0, s.timeMs)
-  if (blocked) return { ok: false, reason: blocked }
   const { effect } = skill
-  const aimed = effect.kind === 'strike' || (effect.kind === 'status' && effect.target === 'enemy')
-  const monster = aimed ? s.monsters.find(other => other.id === s.target) : undefined
+  if (effect.kind === 'passive') return { ok: false, reason: 'passive-skill' }
+  const hpCost = hpCostOf(skill, playerStats(s, state).hpMax)
+  const blocked = checkCasting(s, skill) ?? checkSkillUse(skill, { mp: state.mp, hp: state.hp, hpCost }, s.cooldowns[skillId] ?? 0, s.timeMs)
+  if (blocked) return { ok: false, reason: blocked }
+  const aimed = effect.kind === 'strike' || effect.kind === 'magic-damage' || (effect.kind === 'status' && effect.target === 'enemy')
+  const monster = s.monsters.find(other => other.id === s.target)
   const plan = aimed ? skillPlan(s, skill) : null
-  const unfit = plan && checkFire(s, plan, monster)
+  const unfit = plan ? checkFire(s, plan, monster) : effect.kind === 'dash' ? checkDash(s, skill, monster) : null
   if (unfit) return { ok: false, reason: unfit }
-  const paid = { ...state, mp: state.mp - skill.mpCost }
+  const paid = { ...state, mp: state.mp - skill.mpCost, hp: state.hp - hpCost }
   s.cooldowns = { ...s.cooldowns, [skillId]: s.timeMs + skill.cooldownMs }
+  if (skill.castMs !== undefined) {
+    s.castEndsAt = s.timeMs + skill.castMs
+    s.nextAttackAt = Math.max(s.nextAttackAt, s.castEndsAt)
+  }
   emit(s, { type: 'skill-used', skillId, name: skill.name })
+  const bonus = skill.statusBonus && hasStatus(s.playerStatus, skill.statusBonus.status) ? skill.statusBonus.multiplier : 1
+  const flatDamage = Math.round(hpCost * (skill.hpDamageRatio ?? 0))
+  s.character = paid
   if (effect.kind === 'strike' && plan) {
-    s.character = resolveFire(s, paid, plan, monster, effect)
+    s.character = resolveFire(s, paid, plan, monster, { hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage })
+  } else if (effect.kind === 'magic-damage' && plan) {
+    s.character = castMagicDamage(s, paid, plan, monster, effect.power, bonus, flatDamage)
   } else if (effect.kind === 'status') {
     s.character = castStatus(s, paid, effect, plan, monster)
   } else if (effect.kind === 'shield') {
     s.character = castShield(s, paid, effect)
   } else if (effect.kind === 'buff') {
-    s.buffs = [...s.buffs.filter(buff => buff.skillId !== skillId), { skillId, name: skill.name, effect, endsAt: s.timeMs + effect.durationMs }]
-    s.character = paid
-    emit(s, { type: 'buff-started', skillId, name: skill.name, durationMs: effect.durationMs })
+    startBuff(s, skillId, skill.name, effect)
+  } else if (effect.kind === 'heal') {
+    s.character = castHeal(s, paid, effect)
+  } else if (effect.kind === 'mp-restore') {
+    s.character = castMpRestore(s, paid, effect)
+  } else if (effect.kind === 'stealth') {
+    s.character = castStealth(s, paid, effect, skillId)
+  } else if (effect.kind === 'dash' && monster) {
+    castDash(s, effect, monster)
   }
+  if (aimed) breakStealth(s)
   return { ok: true }
 }
 

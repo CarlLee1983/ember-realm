@@ -16,9 +16,12 @@ export type PointsSource = 'essence'
 /** 自動追擊被中斷的原因：出手檢查的拒絕原因（見 FireRejection），或 out-of-range：遠程出手要走到的位置走不到（隔著走不過去的地形）。 */
 export type AttackStopReason = FireRejection | 'out-of-range'
 
-/** 自上次讀取後發生的事；miss 時 damage 為 0。ranged 只在遠程武器出手時帶（true），畫面據此畫飛行動畫。 */
+/**
+ * 自上次讀取後發生的事；miss 時 damage 為 0。ranged 只在遠程出手（遠程武器或怪物的遠程普攻）時帶（true）、
+ * magic 只在魔法傷害（玩家的攻擊法術、怪物的法術）時帶（true），畫面據此畫飛行動畫。
+ */
 export type GameEvent =
-  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number; readonly ranged?: true }
+  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number; readonly ranged?: true; readonly magic?: true }
   /** 玩家的自動追擊中斷了，目標已清掉；訊息欄據此提示原因。 */
   | { readonly type: 'attack-stopped'; readonly reason: AttackStopReason }
   /** 出手扣了彈藥（命中與否都扣）；remaining 是彈藥欄剩下的支數。 */
@@ -63,6 +66,12 @@ export type GameEvent =
   | (ItemRef & { readonly type: 'transaction'; readonly action: TransactionAction; readonly quantity: number; readonly gold: number })
   /** 使用了技能（扣了 MP、進入冷卻）；效果另有 attack 或 buff-started 事件。 */
   | { readonly type: 'skill-used'; readonly skillId: string; readonly name: string }
+  /** 治療與回魔技能實際回復的量（補到上限為止）。 */
+  | { readonly type: 'recovered'; readonly hp: number; readonly mp: number }
+  /** 位移技能衝刺到了另一格；原地不動（第一步就被擋住）時不發。 */
+  | { readonly type: 'dashed'; readonly from: Tile; readonly to: Tile }
+  /** 怪物施放了法術（效果另有 attack、status-applied 事件）；name 是法術名稱。 */
+  | { readonly type: 'monster-spell'; readonly monsterId: number; readonly name: string }
   | { readonly type: 'buff-started'; readonly skillId: string; readonly name: string; readonly durationMs: number }
   | { readonly type: 'buff-ended'; readonly skillId: string; readonly name: string }
   /** 用技能書學會了一個技能（技能書同時以 item-used 回報消耗）。 */

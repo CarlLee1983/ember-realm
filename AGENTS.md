@@ -85,10 +85,22 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 狀態資料（種類、強度、結束時間）掛在玩家（`Session.playerStatus`）與怪物（`MonsterState.status`）上，規則在 `src/core/status.ts`，種類與規則數值（保護時間 3 秒、持續傷害每秒、成功率 5%–95%、減速上限 80%、魔法抗性階梯與減免上限 60%）在 `src/data/status.ts`。種類：暈眩、束縛、冰凍、睡眠（四者「無法行動」，同屬控制類）、減速、沉默、持續傷害，另有護盾（強度 = 剩餘吸收量）。同種重複施放只取較強的強度、結束時間刷新、不疊層；控制類結束（含睡眠被傷害叫醒）後 3 秒內掛不上任何控制類。持續時間、吸收量與成功率都不隨倍率縮放，狀態不存檔（載入視同結束，玩家死亡時清掉，怪物重生是乾淨的）。
 - 技能 `kind`：`status`（`target` 為 `enemy` 或 `self`；成功率 = `successPercent` − 目標魔法抗性的階梯減免 − 怪物資料 `statusResist` 對該狀態的修正，夾在 5%–95%；`statusImmune` 免疫的不取亂數）、`shield`（吸收量 = 固定值 + 最大 HP 百分比，無條件捨去；重施取剩餘量與新值較大者、時間刷新）。`spell: true` 的技能被沉默擋住（`silenced`），任何技能被控制時都被拒（`controlled`）。對敵人的狀態技能與重擊類共用 `checkFire` 與範圍規則，彈藥預設不扣（技能自己給 `ammoCost` 才扣）。彈藥的 `onHit`（狀態、機率、持續時間、強度）在命中且怪物沒死時依機率施加（不吃魔法抗性，免疫不取亂數）。
 - 怪物行動：無法行動的怪物不移動、不攻擊，出手計時每步順延（結束後補完剩餘間隔）；減速依強度拉長移動與出手間隔；沉默的怪物仍近戰；任何傷害（含持續傷害）解除睡眠，暈眩被打不解除；持續傷害打死的怪物照常給經驗與掉寶。玩家被控制時不走路、不追擊、不自動普攻；減速從含裝備與增益的 `attackSpeed`、`moveSpeed` 扣百分比（與攻速加成同一組衍生數值鍵）。
-- 受擊結算 `settleHit`（`src/core/hit.ts`，同伴階段可重用）：順序命中、迴避、反應（反擊）、固定防禦、百分比減傷、護盾吸收，扣 HP 由呼叫端做。亂數順序：命中、傷害浮動（物理攻擊一律取）、反應是否觸發（每個符合條件的反應各取一個，第一個觸發的生效）、反擊傷害（必中，只取傷害浮動）；沒有符合條件的反應、沒打到、不是近戰、魔法傷害時後兩個不取，魔法傷害完全不取亂數。魔法傷害（含持續傷害）不吃防禦、不判迴避，其餘照走；魔法傷害公式留給之後。百分比減傷是衍生數值 `damageReduction`，在 `deriveStats` 夾在 `defenseRules.damageReductionCap`（50）。受傷（減傷後傷害大於 0）就叫醒睡著的玩家，即使護盾吸收完；耗 HP 的損耗不走這條，所以不被護盾吸收也不叫醒。
-- 反應效果 `reaction`（增益的欄位；被動技能是之後的切片）：被近戰攻擊命中前依機率迴避並反擊，條件可帶 `hpBelow`（HP 比例低於）與 `weaponTypes`（徒手不符合）；反擊傷害是玩家近戰傷害乘 `counterMultiplier`，不耗 MP，打死怪物照常結算；一次受擊最多一次，持續傷害等非近戰攻擊不觸發。
+- 受擊結算 `settleHit`（`src/core/hit.ts`，同伴階段可重用）：順序命中、迴避、反應（反擊）、固定防禦、百分比減傷、護盾吸收，扣 HP 由呼叫端做。亂數順序：命中、傷害浮動（物理攻擊一律取）、反應是否觸發（每個符合條件的反應各取一個，第一個觸發的生效）、反擊傷害（必中，只取傷害浮動）；沒有符合條件的反應、沒打到、不是近戰、魔法傷害時後兩個不取，魔法傷害完全不取亂數。魔法傷害（含持續傷害）不吃防禦、不判迴避，其餘照走；魔法傷害公式見「技能種類、隱身與怪物遠程施法」。百分比減傷是衍生數值 `damageReduction`，在 `deriveStats` 夾在 `defenseRules.damageReductionCap`（50）。受傷（減傷後傷害大於 0）就叫醒睡著的玩家，即使護盾吸收完；耗 HP 的損耗不走這條，所以不被護盾吸收也不叫醒。
+- 反應效果 `reaction`（增益的欄位，被動技能也能給，見「技能種類、隱身與怪物遠程施法」）：被近戰攻擊命中前依機率迴避並反擊，條件可帶 `hpBelow`（HP 比例低於）與 `weaponTypes`（徒手不符合）；反擊傷害是玩家近戰傷害乘 `counterMultiplier`，不耗 MP，打死怪物照常結算；一次受擊最多一次，持續傷害等非近戰攻擊不觸發。
 - 事件：`status-applied`、`status-ended`、`shield-absorbed`、`counter-struck`；快照有 `statuses`（玩家）、`shield` 與每隻怪物的 `statuses`。畫面（狀態圖示列、血條護盾、浮動文字）留給之後的 UI 切片，目前只有訊息欄文字。
 - 測試：`status-monsters.test.ts`（怪物側）、`status-player.test.ts`（玩家側，用 `target: 'self'` 的測試技能把狀態掛在玩家身上）、`defense.test.ts`（減傷、護盾、反擊、資料檢查），測試技能在 `test-support.ts` 的 `statusSkillIds`。
+
+## 技能種類、隱身與怪物遠程施法
+
+- 技能 `effect.kind` 新增：`magic-damage`（`power`）、`heal`、`mp-restore`、`stealth`（`durationMs`、可選 `onBreak` 增益）、`dash`（`distance`）、`passive`；共通欄位 `tier`（只供顯示與資料檢查，威力在 `effect`）、`hpCost`、`hpDamageRatio`、`castMs`、`statusBonus`。增益的固定欄位改成通用的 `bonuses`（任何衍生數值鍵）加 `attributes`（暫時屬性點：先加進基礎屬性再查門檻，不存檔、沒有上限、不產生未分配點數）。資料檢查在 `src/core/skill-data.ts`，開局不合就丟例外。
+- 魔法傷害 = round((`power` + 角色魔法傷害) × (1 ± `magicRules.variation`) × (100 − 魔法抗性減免) / 100)，最小 1，只取一個浮動亂數，必中、不吃防禦與迴避，範圍技能每個目標各取一次（順序同範圍規則）；結算走 `resolveIncoming`，所以百分比減傷與護盾都有效。回復量 = `amount` + 智力階梯的魔法傷害（不含裝備、不取亂數，不吃魔法抗性）。
+- 耗 HP：成功施放才扣，扣量 = 固定值 + 最大 HP 百分比；HP ≤ 耗量時拒絕（`not-enough-hp`），不致死、不被護盾吸收、不叫醒睡眠（睡眠中本來就不能施放）、不解除隱身。`hpDamageRatio` 把耗掉的 HP 乘係數當固定傷害加進物理出手。`castMs` 期間再出任何手都被拒（`casting`），同時把下一次普攻往後推；沉默只擋 `spell: true`。
+- 隱身（`stealth` 狀態，`stealthRules.detectRange` = 1）：閒置的怪物只在貼身（切比雪夫距離 ≤ 1）時發現玩家，追擊中的怪物在玩家隱身且距離 > 1 時放棄鎖定（`returning`），已鎖定而且相鄰的不放棄；怪物資料 `seesThroughStealth`（石像）不受影響。玩家出手攻擊（含對敵人的狀態技能）或受到傷害（減傷後 > 0）解除，解除時觸發該技能的 `onBreak` 增益（`statusBonus` 的條件加成先讀再解除，所以突襲吃得到倍率）；移動、用藥、耗 HP、時間到期不觸發 `onBreak`。
+- 位移 `dash`：需要已鎖定的目標，朝它走最多 `distance` 格，遇牆、水、被占的格子（怪物、NPC）或斜角穿牆就停在前一格；沒移動就不發 `dashed`，不解除隱身。
+- 被動技能（`src/core/passives.ts`）：學會就生效，不能放快捷欄（`passive-skill`），載入存檔時快捷欄裡的被動清成空格。效果：條件（`hpBelow`、`weaponTypes`）下的 `bonuses`、反應機率加成、物理傷害加成百分比（`damagePercent`）、命中附帶狀態（`onHit`，與彈藥同形、同一個資料檢查）、雙倍傷害機率。亂數順序：命中、傷害浮動、被動附帶狀態（免疫不取）、雙倍傷害、彈藥附帶狀態；沒有對應被動時一個都不多取。
+- 怪物遠程與法術（`src/core/monster-spells.ts`、`monster-ai.ts`）：`MonsterKind.range` > 1 是遠程，追擊時走到射程內且看得到就停下出手（事件帶 `ranged`，不算近戰所以不觸發反擊）；`spells` 內嵌 `SkillDef`（不放進 `skills` 表，因為那張表每個技能都要屬於職業且有美術），出手時間到時依序各抽一次 `chance`，第一個成功的施放（冷卻 `cooldownMs`、沉默擋 `spell`、射程與視線與玩家同規則）；怪物法術只支援魔法傷害與對敵人的狀態，狀態成功率用玩家的魔法抗性判。`magma-imp` 會吐熔火彈，`cinder-spitter`（灼喉蜥）是野外深處的遠程怪。
+- 事件：`recovered`、`dashed`、`monster-spell`，`attack` 多 `magic`、`ranged` 旗標；新的拒絕理由 `not-enough-hp`、`casting`、`passive-skill` 在 `labels.ts` 的 `rejectMessages` 有中文。
+- 測試：`magic.test.ts`、`stealth.test.ts`（含位移）、`hp-cost.test.ts`、`passives.test.ts`、`monster-ranged.test.ts`、`skill-data.test.ts`；測試技能在 `test-support.ts` 的 `spellSkillIds`（被動不在內，要個別學）。四個職業的正式技能資料、技能書來源與 UI 不在這個切片。
 
 ## 世界、怪物與場景
 

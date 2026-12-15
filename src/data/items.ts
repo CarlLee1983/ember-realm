@@ -1,5 +1,5 @@
 import type { AmmoCategory, ArmorMaterial } from './equipment'
-import type { HarmfulStatus } from './status'
+import type { OnHitStatus } from './status'
 
 export type ItemKind = 'weapon' | 'armor' | 'ammo' | 'consumable' | 'misc'
 
@@ -43,23 +43,14 @@ export type ItemUse =
   | { readonly kind: 'grant-points' }
   | { readonly kind: 'learn-skill'; readonly skillId: string }
 
-/** 彈藥的附帶狀態：命中（且怪物沒死）時依機率施加；不吃魔法抗性，只看免疫。 */
-export interface AmmoOnHit {
-  readonly status: HarmfulStatus
-  /** 0 到 1。 */
-  readonly chance: number
-  readonly durationMs: number
-  /** 同狀態技能的 strength：減速的百分比、持續傷害的傷害。 */
-  readonly strength?: number
-}
-
 export interface AmmoDef {
   readonly category: AmmoCategory
   /** 命中時追加的傷害。 */
   readonly damage: number
   /** 彈藥欄一疊最多放幾支。 */
   readonly stackLimit: number
-  readonly onHit?: AmmoOnHit
+  /** 命中（且怪物沒死）時依機率施加的狀態；不吃魔法抗性，只看免疫。 */
+  readonly onHit?: OnHitStatus
 }
 
 export interface ItemDef {

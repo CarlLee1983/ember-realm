@@ -134,6 +134,7 @@ export const testItems: Items = {
   gloves: { name: '手套', kind: 'armor', slot: 'hands', armorMaterial: 'light', rarity: 'common', weight: 1, price: 20, bonuses: { meleeHit: 1 } },
   boots: { name: '快靴', kind: 'armor', slot: 'feet', armorMaterial: 'light', rarity: 'common', weight: 2, price: 30, bonuses: { moveSpeed: 20 } },
   cloak: { name: '披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'common', weight: 2, price: 30, bonuses: { dodge: 2 } },
+  runecloak: { name: '符文披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 200, bonuses: { magicResist: 8 } },
   charm: { name: '護符', kind: 'armor', slot: 'necklace', rarity: 'common', weight: 1, price: 40, bonuses: { hpRegen: 2, damageReduction: 3 } },
   ringA: { name: '銅戒', kind: 'armor', slot: 'ring', rarity: 'common', weight: 1, price: 40, bonuses: { dodge: 1 } },
   ringB: { name: '銀戒', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 1, price: 80, bonuses: { defense: 1 } },
@@ -150,13 +151,14 @@ export const testItems: Items = {
 export const testSkills: Skills = {
   smash: { name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, effect: { kind: 'strike', damageMultiplier: 2, hitBonus: 20 } },
   rally: { name: '激勵', description: '近戰傷害提高', mpCost: 10, cooldownMs: 8000, effect: { kind: 'buff', durationMs: 3000, meleeDamagePercent: 50 } },
-  guard: { name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, effect: { kind: 'buff', durationMs: 3000, defenseBonus: 5 } },
+  guard: { name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, effect: { kind: 'buff', durationMs: 3000, bonuses: { defense: 5 } } },
   shoot: { name: '精射', description: '用弓射擊', mpCost: 5, cooldownMs: 1000, range: 6, requiresWeapon: ['bow'], ammoCost: 1, effect: { kind: 'strike', damageMultiplier: 1.5, hitBonus: 10 } },
   volley: { name: '連射', description: '一次射三支箭', mpCost: 5, cooldownMs: 1000, range: 6, requiresWeapon: ['bow'], ammoCost: 3, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   pierce: { name: '貫穿', description: '沿直線打穿', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'line', length: 5, width: 1, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   blast: { name: '爆裂', description: '以目標為中心的圓', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'target-circle', radius: 2, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   quake: { name: '震地', description: '以自身為中心的圓', mpCost: 6, cooldownMs: 1000, shape: { kind: 'self-circle', radius: 2, maxTargets: 2 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
   ...statusTestSkills(),
+  ...spellTestSkills(),
 }
 
 /** 對敵人施加狀態的測試技能：射程 6、基礎成功率 100%、MP 1、沒有冷卻，讓狀態測試不被消耗與冷卻干擾。 */
@@ -190,9 +192,9 @@ function statusTestSkills(): Skills {
     ward: { name: '護壁', description: '護盾', mpCost: 1, cooldownMs: 0, effect: { kind: 'shield', durationMs: 5000, amount: 10, maxHpPercent: 10 } },
     aegis: { name: '神盾', description: '大護盾', mpCost: 1, cooldownMs: 0, effect: { kind: 'shield', durationMs: 5000, amount: 30 } },
     sliver: { name: '薄盾', description: '小護盾', mpCost: 1, cooldownMs: 0, effect: { kind: 'shield', durationMs: 2000, amount: 5 } },
-    ironhide: { name: '鐵膚', description: '減傷', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, damageReductionBonus: 22 } },
-    bulwark: { name: '壁壘', description: '大幅減傷', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, damageReductionBonus: 80 } },
-    haste: { name: '疾風', description: '加速', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, attackSpeedBonus: 25, moveSpeedBonus: 20 } },
+    ironhide: { name: '鐵膚', description: '減傷', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, bonuses: { damageReduction: 22 } } },
+    bulwark: { name: '壁壘', description: '大幅減傷', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, bonuses: { damageReduction: 80 } } },
+    haste: { name: '疾風', description: '加速', mpCost: 1, cooldownMs: 0, effect: { kind: 'buff', durationMs: 10_000, bonuses: { attackSpeed: 25, moveSpeed: 20 } } },
     riposte: riposteBuff('回擊', { chance: 1, counterMultiplier: 2 }),
     riposte2: riposteBuff('回擊二式', { chance: 1, counterMultiplier: 3 }),
     riposteMaybe: riposteBuff('回擊三成', { chance: 0.3, counterMultiplier: 2 }),
@@ -200,6 +202,33 @@ function statusTestSkills(): Skills {
     riposteBlade: riposteBuff('刃上回擊', { chance: 1, weaponTypes: ['two-handed-blade'], counterMultiplier: 2 }),
   }
 }
+
+/** 魔法、治療、隱身、位移、耗 HP 與被動的測試技能（技能 id 清單見 spellSkillIds）；MP 與冷卻都壓低，讓測試不被消耗干擾。 */
+function spellTestSkills(): Skills {
+  const free = { mpCost: 0, cooldownMs: 0 }
+  return {
+    firebolt: { name: '火矢', description: '單體法術', mpCost: 5, cooldownMs: 0, range: 6, spell: true, effect: { kind: 'magic-damage', power: 20 } },
+    inferno: { name: '烈焰', description: '小圓法術', mpCost: 5, cooldownMs: 0, range: 6, spell: true, shape: { kind: 'target-circle', radius: 2, maxTargets: 2 }, effect: { kind: 'magic-damage', power: 10 } },
+    chant: { name: '詠唱', description: '要詠唱的法術', mpCost: 1, cooldownMs: 0, range: 6, spell: true, castMs: 2000, effect: { kind: 'magic-damage', power: 10 } },
+    mend: { name: '癒光', description: '治療自己', mpCost: 3, cooldownMs: 0, spell: true, effect: { kind: 'heal', amount: 20 } },
+    siphon: { name: '以血換魔', description: '耗 HP 回魔', mpCost: 0, cooldownMs: 0, hpCost: { amount: 10 }, effect: { kind: 'mp-restore', amount: 15 } },
+    vanish: { name: '消影', description: '隱身', mpCost: 2, cooldownMs: 0, effect: { kind: 'stealth', durationMs: 5000, onBreak: { kind: 'buff', durationMs: 3000, bonuses: { attackSpeed: 50 } } } },
+    ambush: { name: '突襲', description: '隱身中三倍傷害', mpCost: 1, cooldownMs: 0, statusBonus: { status: 'stealth', multiplier: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 100 } },
+    rush: { name: '衝刺', description: '朝目標位移三格', mpCost: 1, cooldownMs: 0, effect: { kind: 'dash', distance: 3 } },
+    bloodstrike: { name: '耗血重擊', description: '耗最大 HP 的 20%', mpCost: 0, cooldownMs: 0, hpCost: { maxHpPercent: 20 }, hpDamageRatio: 2, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 100 } },
+    might: { name: '蠻力', description: '力量 +10', ...free, effect: { kind: 'buff', durationMs: 5000, attributes: { str: 10 } } },
+    grit: { name: '硬撐', description: 'HP 低時減傷 20%', ...free, effect: { kind: 'passive', when: { hpBelow: 0.5 }, bonuses: { damageReduction: 20 } } },
+    desperate: { name: '亡命', description: 'HP 低時傷害 +50%', ...free, effect: { kind: 'passive', when: { hpBelow: 0.5 }, damagePercent: 50 } },
+    echo: { name: '餘燼', description: 'HP 低時反應機率 +50%', ...free, effect: { kind: 'passive', when: { hpBelow: 0.5 }, reactionChanceBonus: 0.5 } },
+    venomous: { name: '附毒', description: '命中時 50% 機率中毒', ...free, effect: { kind: 'passive', onHit: { status: 'dot', chance: 0.5, durationMs: 3000, strength: 5 } } },
+    sureVenom: { name: '必毒', description: '命中時必定中毒', ...free, effect: { kind: 'passive', onHit: { status: 'dot', chance: 1, durationMs: 3000, strength: 5 } } },
+    dualwield: { name: '雙持', description: '雙短刃命中時 50% 機率雙倍傷害', ...free, effect: { kind: 'passive', when: { weaponTypes: ['dual-daggers'] }, doubleDamageChance: 0.5 } },
+    sureDouble: { name: '必雙', description: '雙短刃命中時必定雙倍傷害', ...free, effect: { kind: 'passive', when: { weaponTypes: ['dual-daggers'] }, doubleDamageChance: 1 } },
+  }
+}
+
+/** spellTestSkills 的主動技能 id；測試用 learned 選項學會它們。被動技能不在內，要用到才個別學，免得影響別的測試的出手。 */
+export const spellSkillIds: readonly string[] = Object.entries(spellTestSkills()).flatMap(([id, skill]) => (skill.effect.kind === 'passive' ? [] : [id]))
 
 /** statusTestSkills 的技能 id；測試用 learned 選項學會它們。 */
 export const statusSkillIds: readonly string[] = Object.keys(statusTestSkills())

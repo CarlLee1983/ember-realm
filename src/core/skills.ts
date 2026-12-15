@@ -1,8 +1,9 @@
 import type { ClassDef } from '../data/classes'
-import { deriveStats, type Attributes, type DerivedStats } from './character'
+import { derivedStatKeys, deriveStats, mapAttributes, type Attributes, type DerivedStats, type DerivedStatKey } from './character'
 import type { BuffEffect, SkillDef, Skills } from '../data/skills'
+import { sumOf } from './stats'
 
-export { type BuffEffect, type ReactionEffect, type ShieldEffect, type SkillDef, type Skills, type StatusEffect, type StrikeEffect, type TargetShape } from '../data/skills'
+export { type BuffEffect, type PassiveEffect, type ReactionEffect, type ShieldEffect, type SkillDef, type Skills, type StatusEffect, type StrikeEffect, type TargetShape } from '../data/skills'
 
 /** 生效中的增益；冷卻與增益都不存檔，重新載入視同結束。 */
 export interface ActiveBuff {
@@ -34,15 +35,29 @@ export interface BuffSnapshot {
  */
 export type FireRejection = 'weapon-mismatch' | 'no-ammo' | 'no-target-in-range' | 'no-line-of-sight'
 
-/** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）。 */
-export type CastRejection = 'controlled' | 'silenced'
+/** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）；casting：施法動作還沒結束。 */
+export type CastRejection = 'controlled' | 'silenced' | 'casting'
 
-export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | CastRejection | FireRejection
+export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | 'not-enough-hp' | 'passive-skill' | CastRejection | FireRejection
 
-/** 冷卻與 MP 的檢查；目標要不要檢查看技能種類，由呼叫端處理。readyAt 是冷卻結束的模擬時間。 */
-export function checkSkillUse(skill: SkillDef, mp: number, readyAt: number, now: number): 'on-cooldown' | 'not-enough-mp' | null {
+/** 一次施放要付的資源檢查需要的數字：現有 MP、HP 與這個技能要耗的 HP。 */
+export interface SkillBudget {
+  readonly mp: number
+  readonly hp: number
+  readonly hpCost: number
+}
+
+/** 技能要耗的 HP：固定值加最大 HP 的百分比（無條件捨去）；沒有耗 HP 為 0。 */
+export function hpCostOf(skill: SkillDef, hpMax: number): number {
+  const { amount = 0, maxHpPercent = 0 } = skill.hpCost ?? {}
+  return amount + Math.floor((hpMax * maxHpPercent) / 100)
+}
+
+/** 冷卻、MP 與 HP 的檢查（HP 不夠「消耗 + 1」就拒絕，技能不會把自己殺死）；目標要不要檢查看技能種類，由呼叫端處理。readyAt 是冷卻結束的模擬時間。 */
+export function checkSkillUse(skill: SkillDef, { mp, hp, hpCost }: SkillBudget, readyAt: number, now: number): 'on-cooldown' | 'not-enough-mp' | 'not-enough-hp' | null {
   if (now < readyAt) return 'on-cooldown'
-  return mp < skill.mpCost ? 'not-enough-mp' : null
+  if (mp < skill.mpCost) return 'not-enough-mp'
+  return hpCost > 0 && hp <= hpCost ? 'not-enough-hp' : null
 }
 
 export function skillSnapshot(id: string, skill: SkillDef, readyAt: number, now: number): SkillSnapshot {
@@ -59,17 +74,26 @@ export function buffSnapshots(buffs: readonly ActiveBuff[], now: number): readon
   return Object.freeze(buffs.map(({ skillId, name, endsAt }) => Object.freeze({ skillId, name, remainingMs: endsAt - now })))
 }
 
-/** 裝備加成再加上增益；近戰傷害的百分比以含裝備的近戰傷害計算，無條件捨去。 */
+/** 增益直接加的屬性點（臨時屬性）：加在屬性上，之後才查斷點表；不受硬上限約束、不存檔。 */
+export function buffedAttributes(attributes: Attributes, buffs: readonly ActiveBuff[]): Attributes {
+  if (buffs.every(({ effect }) => effect.attributes === undefined)) return attributes
+  return mapAttributes(key => attributes[key] + sumOf(buffs.map(({ effect }) => effect.attributes?.[key] ?? 0)))
+}
+
+/**
+ * 裝備加成再加上增益；近戰傷害的百分比以含裝備的近戰傷害計算，無條件捨去。
+ * attributes 是已含臨時屬性的屬性（見 buffedAttributes）。
+ */
 export function buffedBonuses(equipment: Partial<DerivedStats>, buffs: readonly ActiveBuff[], attributes: Attributes, level: number, classDef: ClassDef): Partial<DerivedStats> {
   if (buffs.length === 0) return equipment
-  const sumOf = (valueOf: (effect: BuffEffect) => number) => buffs.reduce((total, { effect }) => total + valueOf(effect), 0)
   const base = deriveStats(attributes, level, classDef, equipment)
-  return {
-    ...equipment,
-    meleeDamage: (equipment.meleeDamage ?? 0) + Math.floor((base.meleeDamage * sumOf(effect => effect.meleeDamagePercent ?? 0)) / 100),
-    defense: (equipment.defense ?? 0) + sumOf(effect => effect.defenseBonus ?? 0),
-    attackSpeed: (equipment.attackSpeed ?? 0) + sumOf(effect => effect.attackSpeedBonus ?? 0),
-    moveSpeed: (equipment.moveSpeed ?? 0) + sumOf(effect => effect.moveSpeedBonus ?? 0),
-    damageReduction: (equipment.damageReduction ?? 0) + sumOf(effect => effect.damageReductionBonus ?? 0),
+  const totals: Partial<Record<DerivedStatKey, number>> = { ...equipment }
+  for (const { effect } of buffs) {
+    for (const key of derivedStatKeys) {
+      const value = effect.bonuses?.[key]
+      if (value !== undefined) totals[key] = (totals[key] ?? 0) + value
+    }
   }
+  const percent = sumOf(buffs.map(({ effect }) => effect.meleeDamagePercent ?? 0))
+  return { ...totals, meleeDamage: (totals.meleeDamage ?? 0) + Math.floor((base.meleeDamage * percent) / 100) }
 }

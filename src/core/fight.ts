@@ -1,25 +1,23 @@
-import { regenRules } from '../data/combat'
-import type { AmmoOnHit } from '../data/items'
+import type { OnHitStatus } from '../data/status'
 import { grantExperience, levelCap, pointsForReaching, type CharacterState, type DerivedStats } from './character'
 import { meleeStats, rollAttack, type CombatStats } from './combat'
 import type { DamageClass } from '../data/weapons'
 import { applyHit, resolveIncoming } from './defense'
 import { weaponProfile } from './equipment'
+import { activePassives, learnedPassives, type ActivePassives } from './passives'
 import { dropLoot } from './ground-items'
 import { attacked, damaged, freeTileNear, provoke, spawnMonster, speedFactor, type MonsterState } from './monsters'
 import { monsterTurn } from './monster-ai'
+import { monsterCast } from './monster-spells'
 import { tileOf } from './map'
 import { scaledExp } from './rates'
-import { classOf, emit, playerStats, replaceMonster, type Session } from './session'
+import { classOf, emit, enterCombat, playerStats, replaceMonster, type Session } from './session'
 import { inflictOnMonster, wakeMonster } from './status-effects'
-import { isControlled } from './status'
+import { hasStatus, isControlled } from './status'
 import { distancePerStep, STEP_MS } from './timing'
 import { die } from './travel'
 
-/** 出手（無論命中）都算戰鬥，自然回復從此刻起重新等待。 */
-export function enterCombat(s: Session) {
-  s.nextRegenAt = s.timeMs + regenRules.delayMs
-}
+const noPassives: ActivePassives = { reactionChanceBonus: 0, damagePercent: 0, onHit: [], doubleDamageChances: [] }
 
 function gainExperience(s: Session, state: CharacterState, amount: number): CharacterState {
   const gain = grantExperience(state, amount, classOf(s, state))
@@ -50,31 +48,52 @@ export function playerOffense(s: Session, state: CharacterState): CombatStats {
   return offenseStats(weaponProfile(s.inventory, s.gear).damageClass, playerStats(s, state))
 }
 
-/** 一次出手的附帶：遠程武器（事件據此帶 ranged 標記）、彈藥命中後依機率附帶的狀態。 */
+/** 一次出手的附帶：遠程武器（事件據此帶 ranged 標記）、彈藥命中後依機率附帶的狀態、耗血重擊加在傷害上的固定值。 */
 export interface Shot {
   readonly ranged?: boolean
-  readonly onHit?: AmmoOnHit
+  readonly onHit?: OnHitStatus
+  readonly flatDamage?: number
 }
 
 /** 彈藥附帶的狀態：不吃魔法抗性，免疫的怪物不取機率亂數。 */
-function applyAmmoStatus(s: Session, monster: MonsterState, onHit: AmmoOnHit): MonsterState {
+function applyAmmoStatus(s: Session, monster: MonsterState, onHit: OnHitStatus): MonsterState {
   if (monster.kindData.statusImmune?.includes(onHit.status) || s.random() >= onHit.chance) return monster
   return inflictOnMonster(s, monster, onHit.status, onHit.strength ?? 0, onHit.durationMs)
 }
 
+/** 怪物受到一次傷害：被激怒、睡眠被叫醒；打倒時結算經驗與掉寶。回傳結算後的玩家狀態，與還活著的怪物（打倒了為 null，呼叫端負責放回場上）。 */
+export function damageMonster(s: Session, state: CharacterState, monster: MonsterState, damage: number): { readonly state: CharacterState; readonly monster: MonsterState | null } {
+  const hurt = damage > 0 ? wakeMonster(s, damaged(provoke(monster, s.timeMs), damage)) : provoke(monster, s.timeMs)
+  return hurt.hp <= 0 ? { state: kill(s, hurt, state), monster: null } : { state, monster: hurt }
+}
+
+/** 目前條件成立的被動（亡命、附毒、雙持）；沒有學過被動就不查 HP 與武器。 */
+function offensePassives(s: Session, state: CharacterState): ActivePassives {
+  const passives = learnedPassives(s.skills, s.learned)
+  if (passives.length === 0) return noPassives
+  return activePassives(passives, { hp: state.hp, hpMax: playerStats(s, state).hpMax, weaponType: weaponProfile(s.inventory, s.gear).typeId })
+}
+
 /**
- * 玩家對怪物出一次手（普攻或技能）：算命中與傷害，傷害再乘 damageMultiplier；怪物被激怒，打倒時結算。
- * 受傷的怪物睡眠解除；打中而且沒死時，彈藥的附帶狀態依機率生效（亂數在命中與傷害浮動之後取）。
+ * 玩家對怪物出一次物理手（普攻或技能）：算命中與傷害，傷害乘 damageMultiplier、加耗血傷害；怪物被激怒，打倒時結算。
+ * 亂數順序：命中、傷害浮動，命中後才取被動的附毒機率（免疫的不取）與雙倍傷害機率（沒有被動就不取），
+ * 打中而且沒死時，彈藥的附帶狀態再依機率生效。亡命的傷害加成在雙倍之前算。
  */
 export function hitMonster(s: Session, state: CharacterState, monster: MonsterState, attacker: CombatStats, damageMultiplier = 1, shot: Shot = {}): CharacterState {
   enterCombat(s)
+  const passives = offensePassives(s, state)
   const roll = rollAttack(s.random, attacker, monster.kindData)
-  const damage = Math.round(roll.damage * damageMultiplier)
+  const poisons = roll.hit ? passives.onHit.filter(onHit => !monster.kindData.statusImmune?.includes(onHit.status) && s.random() < onHit.chance) : []
+  const doubled = roll.hit && passives.doubleDamageChances.map(chance => s.random() < chance).includes(true)
+  const struck = roll.hit ? Math.round(roll.damage * damageMultiplier) + (shot.flatDamage ?? 0) : 0
+  const boosted = Math.round((struck * (100 + passives.damagePercent)) / 100)
+  const damage = doubled ? boosted * 2 : boosted
   emit(s, { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage, ...(shot.ranged ? { ranged: true as const } : {}) })
-  const hurt = damage > 0 ? wakeMonster(s, damaged(provoke(monster, s.timeMs), damage)) : provoke(monster, s.timeMs)
-  if (hurt.hp <= 0) return kill(s, hurt, state)
-  replaceMonster(s, roll.hit && shot.onHit ? applyAmmoStatus(s, hurt, shot.onHit) : hurt)
-  return state
+  const result = damageMonster(s, state, monster, damage)
+  if (!result.monster) return result.state
+  const afflicted = poisons.reduce((current, onHit) => inflictOnMonster(s, current, onHit.status, onHit.strength ?? 0, onHit.durationMs), result.monster)
+  replaceMonster(s, roll.hit && shot.onHit ? applyAmmoStatus(s, afflicted, shot.onHit) : afflicted)
+  return result.state
 }
 
 /** 反擊：玩家迴避了近戰攻擊並還擊；打死怪物照常結算。 */
@@ -88,24 +107,32 @@ function counterStrike(s: Session, state: CharacterState, monsterId: number, dam
   return state
 }
 
+/** 怪物的普通攻擊：近戰貼身，遠程（kindData.range 大於 1）從射程邊緣出手；遠程不觸發反應效果（反擊只對近戰），事件帶 ranged。 */
 function monsterAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
   replaceMonster(s, attacked(monster, s.timeMs))
   enterCombat(s)
-  const result = resolveIncoming(s, state, { kind: 'physical', attacker: monster.kindData, melee: true })
-  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'player' }, hit: result.hit, damage: result.damage })
+  const ranged = (monster.kindData.range ?? 1) > 1
+  const result = resolveIncoming(s, state, { kind: 'physical', attacker: monster.kindData, melee: !ranged })
+  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'player' }, hit: result.hit, damage: result.damage, ...(ranged ? { ranged: true as const } : {}) })
   const hurt = applyHit(s, state, result)
   if (hurt.hp === 0) return die(s, hurt)
   return result.counter === null ? hurt : counterStrike(s, hurt, monster.id, result.counter)
 }
 
-/** 怪物的一步：無法行動就原地不動、出手計時跟著暫停；減速的怪物移動與出手間隔都變慢。 */
+/**
+ * 怪物的一步：無法行動就原地不動、出手計時跟著暫停；減速的怪物移動與出手間隔都變慢。
+ * 追擊中出手時間到了，會施法的怪先看法術（見 monsterCast），沒有施法才打普通攻擊或移動。
+ */
 export function monsterAct(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
   if (isControlled(monster.status)) {
     replaceMonster(s, { ...monster, nextAttackAt: monster.nextAttackAt + STEP_MS })
     return state
   }
   const speed = speedFactor(monster)
-  const turn = monsterTurn(monster, { map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed) })
+  const playerHidden = hasStatus(s.playerStatus, 'stealth') && !monster.kindData.seesThroughStealth
+  const turn = monsterTurn(monster, { map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
+  const cast = monster.kindData.spells ? monsterCast(s, state, turn.monster, turn.attack) : null
+  if (cast) return cast
   if (turn.attack) return monsterAttack(s, state, turn.monster)
   replaceMonster(s, turn.monster)
   return state

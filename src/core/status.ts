@@ -30,8 +30,8 @@ export const noStatus: StatusState = { entries: [], protectedUntil: 0 }
 
 const isControl = (kind: StatusKind) => controlStatuses.includes(kind)
 
-/** 魔法抗性值對應的減免百分比（0 到上限）。 */
-function magicResistReduction(magicResist: number): number {
+/** 魔法抗性值對應的減免百分比（0 到上限）；魔法傷害與狀態成功率共用。 */
+export function magicResistReduction(magicResist: number): number {
   return Math.min(magicResistReductionCap, stepValue(magicResistReductions, magicResist))
 }
 

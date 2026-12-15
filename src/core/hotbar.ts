@@ -6,8 +6,8 @@ import { skillSnapshot, type Skills, type SkillSnapshot } from './skills'
 
 export { hotbarSize, type Hotbar, type HotbarEntry }
 
-/** not-learned：技能在資料表裡，但這個角色還沒學會。 */
-export type HotbarRejection = 'invalid-slot' | 'empty-slot' | 'unknown-skill' | 'not-learned' | 'item-not-found' | 'not-usable'
+/** not-learned：技能在資料表裡，但這個角色還沒學會；passive-skill：被動技能學會就生效，不進快捷欄。 */
+export type HotbarRejection = 'invalid-slot' | 'empty-slot' | 'unknown-skill' | 'not-learned' | 'passive-skill' | 'item-not-found' | 'not-usable'
 
 export type HotbarSlotSnapshot =
   | { readonly kind: 'skill'; readonly skill: SkillSnapshot }
@@ -22,10 +22,12 @@ function isSlot(slot: number): boolean {
   return Number.isInteger(slot) && slot >= 0 && slot < hotbarSize
 }
 
-/** 放得進快捷欄的條件：技能存在且已學會，或道具存在且是有效果的消耗品。 */
-function checkEntry(entry: HotbarEntry, skills: Skills, items: Items, learned: readonly string[]): 'unknown-skill' | 'not-learned' | 'item-not-found' | 'not-usable' | null {
+/** 放得進快捷欄的條件：技能存在、已學會而且不是被動，或道具存在且是有效果的消耗品。 */
+function checkEntry(entry: HotbarEntry, skills: Skills, items: Items, learned: readonly string[]): 'unknown-skill' | 'not-learned' | 'passive-skill' | 'item-not-found' | 'not-usable' | null {
   if (entry.kind === 'skill') {
-    if (!skills[entry.skillId]) return 'unknown-skill'
+    const skill = skills[entry.skillId]
+    if (!skill) return 'unknown-skill'
+    if (skill.effect.kind === 'passive') return 'passive-skill'
     return learned.includes(entry.skillId) ? null : 'not-learned'
   }
   const def = items[entry.itemId]

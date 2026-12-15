@@ -9,7 +9,7 @@ import { monsterSnapshot, type MonsterSnapshot } from './monsters'
 import { npcSnapshot, type NpcSnapshot } from './npcs'
 import type { Rates } from './rates'
 import { saveVersion, type SaveData } from './save'
-import { bonusesFor, classOf, statsWith, type Session } from './session'
+import { attributesOf, bonusesFor, classOf, statsWith, type Session } from './session'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
 import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
 import { storageSnapshot, type StorageEntrySnapshot } from './storage'
@@ -64,7 +64,7 @@ export function buildSnapshot(s: Session): Snapshot {
   return Object.freeze({
     timeMs: s.timeMs,
     mapId: s.mapId,
-    character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory)),
+    character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),

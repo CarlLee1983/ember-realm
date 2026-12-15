@@ -4,8 +4,18 @@ import type { Breakpoints } from './character'
 export const harmfulStatuses = ['stun', 'bind', 'freeze', 'slow', 'silence', 'sleep', 'dot'] as const
 export type HarmfulStatus = (typeof harmfulStatuses)[number]
 
-/** 狀態種類：負面狀態加上護盾（吸收量放在強度上，吸收完就移除）。 */
-export type StatusKind = HarmfulStatus | 'shield'
+/** 狀態種類：負面狀態加上護盾（吸收量放在強度上，吸收完就移除）與隱身（只掛在玩家身上，見 stealthRules）。 */
+export type StatusKind = HarmfulStatus | 'shield' | 'stealth'
+
+/** 命中後依機率附帶的狀態（彈藥與被動技能共用）；不吃魔法抗性。 */
+export interface OnHitStatus {
+  readonly status: HarmfulStatus
+  /** 0 到 1。 */
+  readonly chance: number
+  readonly durationMs: number
+  /** 同狀態技能的 strength：減速的百分比、持續傷害的傷害。 */
+  readonly strength?: number
+}
 
 /** 無法行動的狀態：不移動、不攻擊、不施法；同時是「控制」類，結束後有重複被控保護。 */
 export const controlStatuses: readonly StatusKind[] = ['stun', 'bind', 'freeze', 'sleep']
@@ -21,6 +31,11 @@ export const statusRules = {
   successMax: 95,
   /** 減速強度（拉長移動與攻擊間隔的百分比）上限，讓速度不會降到 0。 */
   slowMaxPercent: 80,
+} as const
+
+/** 隱身規則：玩家隱身時，看不穿隱身的主動怪只有這個距離（格，切比雪夫）以內才看得到、才不放棄追擊。 */
+export const stealthRules = {
+  detectRange: 1,
 } as const
 
 /** 魔法抗性值對應的減免百分比（階梯，累計）；同一條曲線用在魔法傷害減免與狀態成功率。 */

@@ -15,7 +15,7 @@ export interface TrainingZone {
 
 export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
   { id: 'near-field', name: '近野外', levels: { from: 1, to: 12 }, kinds: ['ash-beetle', 'ember-moth'], targetGear: ['veil-fang', 'carapace-vest'] },
-  { id: 'deep-field', name: '野外深處', levels: { from: 12, to: 22 }, kinds: ['ash-wolf', 'cinder-boar'], targetGear: ['wolf-fang', 'charred-hide'] },
+  { id: 'deep-field', name: '野外深處', levels: { from: 12, to: 22 }, kinds: ['ash-wolf', 'cinder-spitter', 'cinder-boar'], targetGear: ['wolf-fang', 'charred-hide'] },
   { id: 'dungeon', name: '地城', levels: { from: 22, to: 28 }, kinds: ['magma-imp', 'slag-golem'], targetGear: ['slag-maul', 'ember-plate'] },
 ]
 

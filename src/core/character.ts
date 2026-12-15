@@ -212,12 +212,13 @@ export function regenerate(state: CharacterState, derived: DerivedStats, multipl
   return hp === state.hp && mp === state.mp ? state : { ...state, hp, mp }
 }
 
-export function characterSnapshot(state: CharacterState, classDef: ClassDef, bonuses: Partial<DerivedStats> = {}): CharacterSnapshot {
+/** derived 用 effectiveAttributes（含增益給的臨時屬性）算；attributes 欄位仍是角色自己的屬性。 */
+export function characterSnapshot(state: CharacterState, classDef: ClassDef, bonuses: Partial<DerivedStats> = {}, effectiveAttributes: Attributes = state.attributes): CharacterSnapshot {
   return Object.freeze({
     ...state,
     className: classDef.name,
     attributes: Object.freeze({ ...state.attributes }),
-    derived: Object.freeze(deriveStats(state.attributes, state.level, classDef, bonuses)),
+    derived: Object.freeze(deriveStats(effectiveAttributes, state.level, classDef, bonuses)),
     essenceLimit: growthRules.essenceLimit,
     reset: freezeDeep(resetPlan(state, classDef)),
   })

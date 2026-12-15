@@ -1,3 +1,4 @@
+import type { BuffEffect } from '../data/skills'
 import type { HarmfulStatus } from '../data/status'
 import type { Actor } from './events'
 import type { MonsterState } from './monsters'
@@ -35,4 +36,24 @@ export function wakePlayer(s: Session) {
   if (!hasStatus(s.playerStatus, 'sleep')) return
   s.playerStatus = dissolve(s.playerStatus, 'sleep', s.timeMs)
   emit(s, { type: 'status-ended', target: playerActor, status: 'sleep' })
+}
+
+/** 開始一個增益（同一個技能重施只留新的，時間刷新）並發出事件。 */
+export function startBuff(s: Session, skillId: string, name: string, effect: BuffEffect) {
+  s.buffs = [...s.buffs.filter(buff => buff.skillId !== skillId), { skillId, name, effect, endsAt: s.timeMs + effect.durationMs }]
+  emit(s, { type: 'buff-started', skillId, name, durationMs: effect.durationMs })
+}
+
+/**
+ * 隱身被解除（出手攻擊或受到傷害；時間到期不走這裡）：發出狀態結束事件，並觸發施放它的技能所帶的 onBreak 增益。
+ * 沒有隱身就什麼都不做。
+ */
+export function breakStealth(s: Session) {
+  if (!hasStatus(s.playerStatus, 'stealth')) return
+  s.playerStatus = dissolve(s.playerStatus, 'stealth', s.timeMs)
+  emit(s, { type: 'status-ended', target: playerActor, status: 'stealth' })
+  const sourceId = s.stealthSource
+  const source = sourceId === null ? undefined : s.skills[sourceId]
+  s.stealthSource = null
+  if (sourceId !== null && source?.effect.kind === 'stealth' && source.effect.onBreak) startBuff(s, sourceId, source.name, source.effect.onBreak)
 }

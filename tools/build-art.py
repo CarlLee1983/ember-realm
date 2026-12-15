@@ -30,6 +30,7 @@ COPIES = {
     "monsters/ash-beetle": "monster/animals/giant_beetle",
     "monsters/ember-moth": "monster/animals/moth_of_wrath_new",
     "monsters/ash-wolf": "monster/animals/wolf",
+    "monsters/cinder-spitter": "monster/animals/salamander",
     "monsters/cinder-boar": "monster/animals/hell_hog_new",
     "monsters/magma-imp": "monster/demons/imp",
     "monsters/slag-golem": "monster/nonliving/stone_golem",

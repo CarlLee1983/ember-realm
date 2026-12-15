@@ -1,13 +1,14 @@
 import { characterRules } from '../data/character'
+import { regenRules } from '../data/combat'
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
 import type { EquipmentSlots } from '../data/equipment'
 import type { WeaponTypes } from '../data/weapons'
-import { deriveStats, type CharacterState, type DerivedStats } from './character'
+import { deriveStats, type Attributes, type CharacterState, type DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
-import { checkGearData, equipmentBonuses, type GearRules } from './equipment'
+import { checkGearData, equipmentBonuses, weaponProfile, type GearRules } from './equipment'
 import { checkFireData } from './firing'
 import { checkStatusData } from './status-data'
 import { emptyInventory, restoreInventory, totalWeight, type InventoryState } from './inventory'
@@ -22,7 +23,9 @@ import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
 import { defaultRates, type Rates } from './rates'
 import type { SaveData } from './save'
-import { buffedBonuses, type ActiveBuff, type Skills } from './skills'
+import { buffedAttributes, buffedBonuses, type ActiveBuff, type Skills } from './skills'
+import { learnedPassives, passiveBonuses } from './passives'
+import { checkMonsterData, checkSkillData, monsterSpellSkills } from './skill-data'
 import { noStatus, slowPercent, type StatusState } from './status'
 import { restoreStorage, type Storage } from './storage'
 import { checkWorld, mapOf, openingPlace, type MapId, type World } from './world'
@@ -99,7 +102,12 @@ export interface Session {
   rates: Rates
   ground: readonly GroundItem[]
   nextGroundId: number
+  /** 普通攻擊與施法共用的下次出手時間（模擬毫秒）。 */
   nextAttackAt: number
+  /** 施法動作結束的時間；之前不能再施放技能（castMs），不存檔。 */
+  castEndsAt: number
+  /** 身上的隱身是哪個技能施放的（解除時觸發它的 onBreak）；沒有隱身時沒有意義，不存檔。 */
+  stealthSource: string | null
   nextRegenAt: number
   events: GameEvent[]
   monsters: readonly MonsterState[]
@@ -118,8 +126,11 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
   checkLearningData(classes, skills, items)
-  checkFireData(skills, weaponTypes)
-  checkStatusData(skills, items, weaponTypes)
+  const castable = { ...skills, ...monsterSpellSkills(monsterKinds) }
+  checkFireData(castable, weaponTypes)
+  checkStatusData(castable, items, weaponTypes)
+  checkSkillData(castable, weaponTypes)
+  checkMonsterData(monsterKinds)
   const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }) }]))
   const opening = openingPlace(world, save?.player)
   const map = mapOf(world, opening.mapId)
@@ -160,6 +171,8 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     ground,
     nextGroundId: ground.length + 1,
     nextAttackAt: 0,
+    castEndsAt: 0,
+    stealthSource: null,
     nextRegenAt: 0,
     events: [],
     monsters: spawnMonsters(map, monsterKinds),
@@ -180,6 +193,11 @@ export function emit(s: Session, event: GameEvent) {
   s.events.push(freezeDeep(event))
 }
 
+/** 出手（無論命中）都算戰鬥，自然回復從此刻起重新等待。 */
+export function enterCombat(s: Session) {
+  s.nextRegenAt = s.timeMs + regenRules.delayMs
+}
+
 export function replaceMonster(s: Session, updated: MonsterState) {
   s.monsters = s.monsters.map(monster => (monster.id === updated.id ? updated : monster))
 }
@@ -191,20 +209,32 @@ export function classOf(s: Session, state: CharacterState): ClassDef {
   return classDef
 }
 
-/** 裝備與生效中增益提供的衍生數值加成；減速狀態從含裝備與增益的攻擊速度與移動速度扣掉它的百分比（與攻速加成同一組鍵）。 */
+/** 角色目前的屬性：基礎屬性加上增益給的臨時屬性（只用來算衍生數值，不存檔、不影響配點）。 */
+export function attributesOf(s: Session, state: CharacterState): Attributes {
+  return buffedAttributes(state.attributes, s.buffs)
+}
+
+/**
+ * 裝備、生效中增益與條件成立的被動提供的衍生數值加成；減速狀態從含裝備與增益的攻擊速度與移動速度扣掉它的百分比（與攻速加成同一組鍵）。
+ * 被動的條件（HP 比例、武器類型）看 held 這組裝備與目前 HP。
+ */
 export function bonusesFor(s: Session, state: CharacterState, held: InventoryState): Partial<DerivedStats> {
   const classDef = classOf(s, state)
-  const bonuses = buffedBonuses(equipmentBonuses(held, s.gear), s.buffs, state.attributes, state.level, classDef)
+  const attributes = attributesOf(s, state)
+  const bonuses = buffedBonuses(equipmentBonuses(held, s.gear), s.buffs, attributes, state.level, classDef)
+  const passives = learnedPassives(s.skills, s.learned)
   const slow = slowPercent(s.playerStatus)
-  if (slow === 0) return bonuses
-  const stats = deriveStats(state.attributes, state.level, classDef, bonuses)
-  const slowed = (key: 'attackSpeed' | 'moveSpeed') => (bonuses[key] ?? 0) - Math.floor((stats[key] * slow) / 100)
-  return { ...bonuses, attackSpeed: slowed('attackSpeed'), moveSpeed: slowed('moveSpeed') }
+  if (slow === 0 && passives.length === 0) return bonuses
+  const stats = deriveStats(attributes, state.level, classDef, bonuses)
+  const passive = passiveBonuses(bonuses, passives, { hp: state.hp, hpMax: stats.hpMax, weaponType: weaponProfile(held, s.gear).typeId })
+  if (slow === 0) return passive
+  const slowed = (key: 'attackSpeed' | 'moveSpeed') => (passive[key] ?? 0) - Math.floor((stats[key] * slow) / 100)
+  return { ...passive, attackSpeed: slowed('attackSpeed'), moveSpeed: slowed('moveSpeed') }
 }
 
 /** 這個角色穿著 held 的裝備時的衍生數值。 */
 export function statsWith(s: Session, state: CharacterState, held: InventoryState): DerivedStats {
-  return deriveStats(state.attributes, state.level, classOf(s, state), bonusesFor(s, state, held))
+  return deriveStats(attributesOf(s, state), state.level, classOf(s, state), bonusesFor(s, state, held))
 }
 
 export function playerStats(s: Session, state: CharacterState): DerivedStats {

@@ -1,5 +1,5 @@
 import { ammoRules } from '../data/combat'
-import type { AmmoOnHit } from '../data/items'
+import type { OnHitStatus } from '../data/status'
 import type { WeaponTypes } from '../data/weapons'
 import type { SkillDef, Skills, TargetShape } from '../data/skills'
 import type { CharacterState } from './character'
@@ -8,6 +8,7 @@ import { weaponProfile, type WeaponProfile } from './equipment'
 import { hitMonster, playerOffense } from './fight'
 import { itemInfo, itemRef } from './items'
 import { inRange } from './movement'
+import { breakStealth } from './status-effects'
 import { emit, playerStats, type Session } from './session'
 import { lineOfSight } from './sight'
 import type { FireRejection } from './skills'
@@ -24,10 +25,11 @@ export interface FirePlan {
   readonly ammoCost: number
 }
 
-/** 重擊類技能的效果：命中加成與傷害倍數；普通攻擊兩者都是中性值。 */
+/** 重擊類技能的效果：命中加成、傷害倍數與耗血傷害（每個目標加上的固定傷害）；普通攻擊都是中性值。 */
 export interface StrikeBoost {
   readonly hitBonus: number
   readonly damageMultiplier: number
+  readonly flatDamage?: number
 }
 
 const single: TargetShape = { kind: 'single' }
@@ -105,7 +107,7 @@ export function targetsOf(s: Session, plan: FirePlan, target: MonsterState | und
 }
 
 /** 彈藥附帶的狀態；這次出手不吃彈藥就沒有。 */
-function ammoOnHit(s: Session, plan: FirePlan): AmmoOnHit | undefined {
+function ammoOnHit(s: Session, plan: FirePlan): OnHitStatus | undefined {
   const stack = s.inventory.ammo
   return plan.ammoCost > 0 && stack ? itemInfo(s.items, stack.itemId)?.ammo?.onHit : undefined
 }
@@ -117,7 +119,7 @@ function ammoOnHit(s: Session, plan: FirePlan): AmmoOnHit | undefined {
 export function resolveFire(s: Session, state: CharacterState, plan: FirePlan, target: MonsterState | undefined, boost: StrikeBoost): CharacterState {
   const offense = playerOffense(s, state)
   const attacker = { ...offense, attack: offense.attack + ammoDamage(s, plan), hit: offense.hit + boost.hitBonus }
-  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: ammoOnHit(s, plan) }
+  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: ammoOnHit(s, plan), flatDamage: boost.flatDamage }
   let current = state
   for (const { id } of targetsOf(s, plan, target)) {
     const monster = s.monsters.find(other => other.id === id)
@@ -137,5 +139,7 @@ export function playerAttack(s: Session, state: CharacterState, monster: Monster
     return state
   }
   s.nextAttackAt = s.timeMs + Math.round((plan.weapon.intervalMs * 100) / playerStats(s, state).attackSpeed)
-  return resolveFire(s, state, plan, monster, { hitBonus: 0, damageMultiplier: 1 })
+  const result = resolveFire(s, state, plan, monster, { hitBonus: 0, damageMultiplier: 1 })
+  breakStealth(s)
+  return result
 }

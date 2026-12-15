@@ -15,6 +15,11 @@ export const defenseRules = {
   damageReductionCap: 50,
 } as const
 
+/** 魔法傷害：（技能威力 + 魔法傷害數值）乘上 1 ± variation 的變異，再套魔法抗性減免；必中、不吃防禦。 */
+export const magicRules = {
+  variation: 0.1,
+} as const
+
 /** 彈藥：剩餘數量扣到低於 lowThreshold 的那一次出手發出彈藥不足事件。 */
 export const ammoRules = {
   lowThreshold: 20,

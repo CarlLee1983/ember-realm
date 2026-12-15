@@ -25,12 +25,14 @@ function lootText(loot: Loot): string {
 export function describeEvent(event: GameEvent, monsterName: (id: number) => string): Message | null {
   switch (event.type) {
     case 'attack': {
-      const { attacker, target, hit, damage } = event
+      const { attacker, target, hit, damage, magic } = event
       if (attacker.kind === 'player') {
         const name = actorName(target, monsterName)
+        if (magic) return plain(`你的法術擊中${name}，造成 ${damage} 點傷害`)
         return plain(hit ? `你攻擊${name}，造成 ${damage} 點傷害` : `你的攻擊沒有命中${name}`)
       }
       const name = actorName(attacker, monsterName)
+      if (magic) return plain(`${name}的法術擊中你，造成 ${damage} 點傷害`)
       return plain(hit ? `${name}攻擊你，造成 ${damage} 點傷害` : `${name}的攻擊沒有命中你`)
     }
     case 'attack-stopped':
@@ -77,6 +79,12 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return null
     case 'skill-used':
       return plain(`你使用了${event.name}`)
+    case 'recovered':
+      return plain(`你回復了 ${[...(event.hp > 0 ? [`${event.hp} 點 HP`] : []), ...(event.mp > 0 ? [`${event.mp} 點 MP`] : [])].join('、') || '0 點'}`)
+    case 'dashed':
+      return plain('你向目標衝刺')
+    case 'monster-spell':
+      return plain(`${monsterName(event.monsterId)}施放了${event.name}`)
     case 'buff-started':
       return plain(`${event.name}生效，持續 ${event.durationMs / 1000} 秒`)
     case 'buff-ended':

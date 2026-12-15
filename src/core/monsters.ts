@@ -18,6 +18,8 @@ export interface MonsterState extends Mover {
   readonly hp: number
   readonly mode: MonsterMode
   readonly nextAttackAt: number
+  /** 各法術（依 kindData.spells 的順序）冷卻結束的時間；沒給的就是可以放。 */
+  readonly spellReadyAt: readonly number[]
   /** 身上的狀態；不存檔，重生就乾淨。 */
   readonly status: StatusState
 }
@@ -50,6 +52,7 @@ export function spawnMonster(map: GameMap, kinds: MonsterKinds, index: number, a
     chaseGoal: null,
     mode: 'idle',
     nextAttackAt: 0,
+    spellReadyAt: [],
     status: noStatus,
   }
 }

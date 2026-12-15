@@ -1,9 +1,8 @@
 import type { ShieldEffect, StatusEffect } from '../data/skills'
 import type { CharacterState } from './character'
-import { enterCombat } from './fight'
 import { spendAmmo, targetsOf, type FirePlan } from './firing'
 import { provoke, type MonsterState } from './monsters'
-import { playerStats, replaceMonster, type Session } from './session'
+import { enterCombat, playerStats, replaceMonster, type Session } from './session'
 import { inflictOnMonster, inflictOnPlayer } from './status-effects'
 import { successChance } from './status'
 
