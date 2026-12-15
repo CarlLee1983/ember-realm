@@ -103,6 +103,25 @@ describe('內容資料', () => {
     expect(Object.keys(monsterKinds).flatMap(dropsOf)).not.toContain('attribute-reset')
   })
 
+  it('強化卷軸：四種各自標明類別與熾燃；普通卷軸商人賣（武器 150、防具 100），掉落只在練功區表第二區起的怪，熾燃只掉不賣', () => {
+    const scrollIds = ['weapon-enhance-scroll', 'armor-enhance-scroll', 'blaze-weapon-scroll', 'blaze-armor-scroll']
+    const [firstZone, ...laterZones] = trainingZones
+    const shopPrice = (itemId: string) => shopEntries.find(entry => entry.itemId === itemId)?.price
+
+    expect(scrollIds.map(id => items[id]?.use)).toEqual([
+      { kind: 'enhance', enhanceClass: 'weapon' },
+      { kind: 'enhance', enhanceClass: 'armor' },
+      { kind: 'enhance', enhanceClass: 'weapon', blaze: true },
+      { kind: 'enhance', enhanceClass: 'armor', blaze: true },
+    ])
+    expect(scrollIds.map(id => items[id]?.rarity)).toEqual(['uncommon', 'uncommon', 'rare', 'rare'])
+    expect(scrollIds.map(shopPrice)).toEqual([150, 100, undefined, undefined])
+    expect(firstZone.kinds.flatMap(dropsOf).filter(id => scrollIds.includes(id))).toEqual([])
+    for (const zone of laterZones) {
+      for (const kind of zone.kinds) expect(dropsOf(kind).filter(id => scrollIds.includes(id)), zone.name + ' 的 ' + kind).toEqual(scrollIds)
+    }
+  })
+
   it('每個練功區都有至少一件該區獨有、優良（含）以上的裝備掉落', () => {
     for (const [zone, kinds] of Object.entries(zones)) {
       const others = Object.entries(zones).filter(([name]) => name !== zone).flatMap(([, otherKinds]) => otherKinds.flatMap(dropsOf))

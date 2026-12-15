@@ -171,6 +171,10 @@ export const testItems: Items = {
   scroll: { name: '卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 20, use: { kind: 'return-to-town' } },
   guardBook: { name: '護身書', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 50, use: { kind: 'learn-skill', skillId: 'guard' } },
   rallyBook: { name: '激勵書', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 50, use: { kind: 'learn-skill', skillId: 'rally' } },
+  weaponScroll: { name: '武器強化卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 150, use: { kind: 'enhance', enhanceClass: 'weapon' } },
+  armorScroll: { name: '防具強化卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 100, use: { kind: 'enhance', enhanceClass: 'armor' } },
+  blazeWeaponScroll: { name: '熾燃武器卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 400, use: { kind: 'enhance', enhanceClass: 'weapon', blaze: true } },
+  blazeArmorScroll: { name: '熾燃防具卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 300, use: { kind: 'enhance', enhanceClass: 'armor', blaze: true } },
 }
 
 /** parseSave 驗證 HP／MP 上限時要算進身上裝備加成，所以要帶道具、欄位、武器類型與強化資料（測試用的小型道具資料）。 */

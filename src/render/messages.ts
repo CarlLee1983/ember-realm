@@ -108,6 +108,10 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain('你回到了城鎮')
     case 'transaction':
       return { text: transactionText(event), color: rarityColors[event.rarity] }
+    case 'enhanced':
+      return event.result === 'success'
+        ? { text: `強化成功！${enhancedName(event.item)} → +${event.after}`, color: textColors.enhanceSuccess }
+        : { text: `強化失敗，${enhancedName(event.item)}毀損了`, color: textColors.damageTaken }
   }
 }
 

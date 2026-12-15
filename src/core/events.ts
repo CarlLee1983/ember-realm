@@ -13,6 +13,9 @@ export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
 /** 屬性點的來源；升級給點另有 level-up 事件的 pointsGained。 */
 export type PointsSource = 'essence'
 
+/** 強化的對象在哪裡：背包裡的某個實例，或身上的某個欄位格（index 是戒指的第幾格，其他欄位為 0）。 */
+export type EnhancePlace = { readonly kind: 'pack' } | { readonly kind: 'slot'; readonly slot: string; readonly index: number }
+
 /** 自動追擊被中斷的原因：普攻的出手檢查，或走到射程後技能施放被拒（見 SkillRejection）；out-of-range 是要走到的出手位置走不到（隔著走不過去的地形）。 */
 export type AttackStopReason = SkillRejection
 
@@ -60,6 +63,11 @@ export type GameEvent =
   /** 穿上或卸下：slot 是欄位 id，index 是戒指的第幾格（其他欄位為 0），quantity 是彈藥欄移動的支數（其他為 1）。 */
   | (ItemRef & { readonly type: 'equipped'; readonly slot: string; readonly index: number; readonly quantity: number })
   | (ItemRef & { readonly type: 'unequipped'; readonly slot: string; readonly index: number; readonly quantity: number })
+  /**
+   * 強化一次的結果：item 是被強化的實例（enhancement 為強化前的階）、after 是強化後的階（毀損為 null）、scroll 是用掉的卷軸、
+   * blaze 是否熾燃卷軸、place 是實例原本在哪裡；之後一定接 save-due。
+   */
+  | { readonly type: 'enhanced'; readonly item: ItemRef; readonly after: number | null; readonly scroll: ItemRef; readonly blaze: boolean; readonly result: 'success' | 'destroyed'; readonly place: EnhancePlace }
   /** 走到 NPC 旁邊了；畫面依 role 打開商店、倉庫或對話框。 */
   | { readonly type: 'npc-interacted'; readonly npcId: string; readonly role: NpcRole }
   /** 買賣與倉庫存取成交；gold 是花掉或賺到的金幣（存取為 0）。 */
@@ -94,7 +102,7 @@ export type GameEvent =
   | { readonly type: 'shield-absorbed'; readonly amount: number; readonly remaining: number }
   /** 玩家迴避了近戰攻擊並對那隻怪物還擊；damage 是反擊造成的傷害（怪物被打死時另有 killed）。 */
   | { readonly type: 'counter-struck'; readonly monsterId: number; readonly damage: number }
-  /** 該存檔了（升級、交易、回城、死亡、使用餘燼精華、學會技能、重置屬性、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、死亡、使用餘燼精華、學會技能、重置屬性、強化、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

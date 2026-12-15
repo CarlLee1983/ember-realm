@@ -42,6 +42,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 機器人只有一套流程，職業差異放在 `src/data/balance-strategies.ts`（`balanceStrategies`，以職業 id 為鍵，純資料不放函式；新增職業只要補一筆，`classes-content.test.ts` 會擋缺的）：建角配點與升級點數輪替、只用的武器類型、估「打得動」用的輸出（近戰、遠程或主力法術）、出手優先序（`SkillRule`：技能 id 加目標最大 HP、自己 HP、增益或狀態已在的條件，每個決策步由上而下全部試一遍）、補給（HP／MP 藥水數量、獵燼者的箭矢目標與回城門檻）、喝藥門檻與休息門檻（焰語者以 MP 為主）。操作範圍：守爐衛只用基礎近戰加起手技能與入門增益；獵燼者用弓與起手技能、箭少於門檻就回城買箭；焰語者用火矢與 MP 休息；煙行者先隱身再突襲、低血喝藥；耗血重擊、反擊、護盾、召喚不在內。前一區的「先換裝再深入」只算該職業與策略用得了的目標裝備。`runBalanceBot` 要傳 `classId`；給 `untilLevel` 就練到那一級為止（職業「能跑」檢查），回報 `skillsUsed`（各技能出手次數）。
 - `src/core/balance.test.ts` 在預設倍率（讀 `rateRules.defaults`）下用固定種子 1–4 取平均，對每區斷言：練過等級段 1–1.5 小時、湊齊目標裝備 1–1.5 小時（目前三區約 1.26／1.05／1.24 小時，野外深處貼近下緣）。掉寶讓結果對任何亂數消耗順序的改動很敏感：改了資料或戰鬥規則後，先跑 `npx vitest run src/core/balance.test.ts`，窗口跑掉就調怪物經驗（等級段）與目標裝備掉率（裝備時間），不要先放寬窗口。
 - `src/core/balance-classes.test.ts`：四個職業各用種子 1、預設倍率從 1 級練到 15 級，斷言有練完、總時間低於 3 小時（寬鬆上限，目前守爐衛約 1.6、獵燼者約 1、焰語者與煙行者約 2.3 小時）、策略裡沒條件限制的技能都出過手、獵燼者有回城補箭；守爐衛的按區窗口只看 `balance.test.ts`，職業乘練功區的完整回歸留給同伴階段。
+- 機器人休息只在負重正常（`load === 'normal'`）時等：負重超過一半（heavy）會停止自然回復，在 heavy 時等休息會永遠等不到補血（獵燼者補滿 150 支箭後踩過）。
 - 改怪物數值、掉寶表、經驗曲線、商店價目後，先跑 `npx vitest run src/core/content.test.ts src/core/balance.test.ts`，再跑 `death.test.ts`、`progression.test.ts`、`town.test.ts`，e2e 的經驗數字（`combat.spec.ts`、`save.spec.ts` 用 `startNearLevelUp` 起在離升級只差一點的存檔）。
 - 預設倍率是 10／10／3（ADR 0004）；ADR 0004 的證偽條件目前仍成立：預設經驗倍率仍是 10，平衡目標仍是按練功區量測，`src/data/` 沒有逐項對應天堂的數值或名稱。
 
@@ -66,6 +67,12 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 規則在 `src/core/character.ts`：`checkReset` 的建角池沿用建角檢查（`checkCreationPoints`：要分完、各屬性不超過建角上限），其餘池 = `earnedLevelPoints(highestLevel)` + `essenceUsed × pointsPerEssence`，可以不分完（沒分完的留成 `unspentPoints`），所有屬性不超過硬上限。生效後屬性 = 職業基礎值 + `creation` + `extra`，`essenceUsed` 不變，HP／MP 夾到新上限；消耗一個重置道具並發 `save-due`，被拒（`item-not-found`、`points-sum-mismatch`、`attribute-over-cap`、`insufficient-points`、`over-attribute-cap`、`invalid-points`）不消耗。
 - 快照的 `character` 帶 `essenceUsed`、`essenceLimit` 與 `reset`（`ResetPlan`：職業基礎值、建角點數與各屬性建角上限、升級池、精華池、其餘池、硬上限），彈出層與預覽都讀它。
 - 重置道具的購買價隨最高等級：商人價目的 `StockEntry` 可帶 `levelSurcharge`，購買價 = `price` + `levelSurcharge` × `highestLevel`（`stockPrice`，`src/core/shop.ts`）；結算與快照的商店價目共用它，沒有角色時快照顯示基準價。
+
+## 強化
+
+- 資料在 `src/data/enhancement.ts`（上限、各類別安全線與每階加成、成功率表、熾燃權重），規則在 `src/core/enhancement.ts`（有效加成、純函式 `previewEnhance`、`safeLevelOf`、`blazeGain`）與 `src/core/enhance.ts`（指令 `enhance` 的結算）。強化卷軸是消耗品，`use: { kind: 'enhance', enhanceClass, blaze? }`；快照的卷軸道具資訊帶 `enhanceClass` 與 `blaze`，`use-item`／`use-hotbar` 回 `needs-target`（不消耗），由 `enhance` 指定目標。
+- 指令 `enhance`（`scrollId`、`target`：`{ kind: 'pack', itemId, enhancement? }` 或 `{ kind: 'slot', slot, index? }`）判定順序：`no-scroll`、`no-target`、`not-enhanceable`、`scroll-mismatch`、`max-enhancement`，被拒不消耗卷軸、不取亂數、不發事件。成立後消耗一張卷軸，目標階 = 目前 + 1；目標階不超過安全線（道具的 `safeLevel` 可覆寫類別的安全線）必成功，過線查成功率表。亂數順序固定：先一個「成功與否」（安全線內也取），熾燃成功後再一個「加幾階」（權重抽 1 到 3，夾在上限）；失敗＝毀損，實例從背包或身上移除，衍生數值重算、HP／MP 夾到新上限。
+- 每次嘗試後依序發 `enhanced`（`item` 是強化前的實例、`after` 是強化後的階或毀損時的 null、`scroll`、`blaze`、`result`、`place`）與 `save-due`。超重、戰鬥中、隱身中、休閒模式都照常可用，強化不算出手、不解除隱身。普通卷軸商人賣（武器 150、防具 100），普通與熾燃卷軸都從練功區表第二區起的怪物掉；掉率目前是手寫值，改為稀有度基準加比例留給下一個切片。
 
 ## 城鎮與 NPC
 

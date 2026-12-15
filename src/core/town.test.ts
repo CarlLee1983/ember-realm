@@ -101,6 +101,8 @@ describe('世界資料', () => {
       { name: 'MP 藥水', price: 30 },
       { name: '強效 MP 藥水', price: 90 },
       { name: '回城卷軸', price: 60 },
+      { name: '武器強化卷軸', price: 150 },
+      { name: '防具強化卷軸', price: 100 },
       { name: '屬性重置道具', price: 240 },
       { name: '生鏽短劍', price: 45 },
       { name: '鍛鐵長劍', price: 220 },

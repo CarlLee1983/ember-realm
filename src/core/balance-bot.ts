@@ -310,7 +310,8 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, world.town) })
       return
     }
-    if (resting) return
+    // 負重超過一半（heavy）時自然回復停止，休息永遠等不到補血，所以只在負重正常時休息。
+    if (resting && snap.inventory.load === 'normal') return
     const zone = huntZone(c.level)
     const targetMap = mapOfKind(zone.kinds[0] ?? '')
     if (snap.mapId !== targetMap) {

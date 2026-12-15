@@ -1,5 +1,7 @@
 import type { AllocationRejection, Attributes, CreationRejection, ResetRejection } from '../character'
 import type { ConsumeRejection, UseRejection } from '../consumables'
+import type { EnhanceTarget } from '../enhance'
+import type { EnhanceRejection } from '../enhancement'
 import type { HotbarEntry, HotbarRejection } from '../hotbar'
 import type { LearnRejection } from '../learning'
 import type { EquipRejection } from '../equipment'
@@ -24,6 +26,8 @@ export type Command =
   | { readonly type: 'unequip'; readonly slot: string; readonly index?: number }
   /** 把背包裡的道具丟在腳下；quantity 預設 1，enhancement 指定是哪一階的那件（預設 0）。 */
   | { readonly type: 'drop'; readonly itemId: string; readonly quantity?: number; readonly enhancement?: number }
+  /** 用背包裡的一張強化卷軸強化目標（背包裡的某個實例或身上某個欄位）；判定與亂數順序見 enhanceItem。 */
+  | { readonly type: 'enhance'; readonly scrollId: string; readonly target: EnhanceTarget }
   /** 走到 NPC 旁邊，到了就發出 npc-interacted。 */
   | { readonly type: 'interact'; readonly npcId: string }
   /** 買賣與倉庫存取（quantity 預設 1；賣出、存入、領取的 enhancement 指定是哪一階的那件，預設 0）：要站在對應 NPC 旁邊。 */
@@ -59,6 +63,7 @@ export type RejectReason =
   | AllocationRejection
   | ResetRejection
   | EquipRejection
+  | EnhanceRejection
   | RatesRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }

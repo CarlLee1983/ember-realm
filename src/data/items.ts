@@ -1,4 +1,4 @@
-import type { AmmoCategory, ArmorMaterial } from './equipment'
+import type { AmmoCategory, ArmorMaterial, EnhanceClass } from './equipment'
 import type { OnHitStatus } from './status'
 
 export type ItemKind = 'weapon' | 'armor' | 'ammo' | 'consumable' | 'misc'
@@ -35,7 +35,8 @@ export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
 
 /**
  * 消耗品的效果：回復 HP／MP（不超過上限）、立刻傳回城鎮、重置屬性（開配點畫面，確認後才消耗）、
- * 增加屬性點（餘燼精華：受每個角色的使用上限約束，見 growthRules.essenceLimit），
+ * 增加屬性點（餘燼精華：受每個角色的使用上限約束，見 growthRules.essenceLimit）、
+ * 強化裝備（強化卷軸：沒有直接的效果，要用 enhance 指令指定目標；blaze 是熾燃卷軸，成功時一次加 1 到 3 階），
  * 或學會一個技能（技能書：職業、最低學習等級與是否已學過的檢查見 src/core/learning.ts）。
  */
 export type ItemUse =
@@ -43,6 +44,7 @@ export type ItemUse =
   | { readonly kind: 'return-to-town' }
   | { readonly kind: 'reset-attributes' }
   | { readonly kind: 'grant-points' }
+  | { readonly kind: 'enhance'; readonly enhanceClass: EnhanceClass; readonly blaze?: true }
   | { readonly kind: 'learn-skill'; readonly skillId: string }
 
 export interface AmmoDef {
@@ -154,6 +156,11 @@ export const items: Items = {
   // 屬性重置道具只有商人賣（價格隨最高等級上升，見城鎮商人的價目）；餘燼精華只由地城怪物掉落。
   'attribute-reset': { name: '屬性重置道具', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 240, use: { kind: 'reset-attributes' } },
   'ember-essence': { name: '餘燼精華', kind: 'consumable', rarity: 'rare', weight: 1, price: 500, minLevel: 30, use: { kind: 'grant-points' } },
+  // 強化卷軸：普通卷軸商人賣、第二區起的怪物掉；熾燃卷軸只從第二區起的怪物掉。
+  'weapon-enhance-scroll': { name: '武器強化卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 150, use: { kind: 'enhance', enhanceClass: 'weapon' } },
+  'armor-enhance-scroll': { name: '防具強化卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 100, use: { kind: 'enhance', enhanceClass: 'armor' } },
+  'blaze-weapon-scroll': { name: '熾燃武器卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 400, use: { kind: 'enhance', enhanceClass: 'weapon', blaze: true } },
+  'blaze-armor-scroll': { name: '熾燃防具卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 300, use: { kind: 'enhance', enhanceClass: 'armor', blaze: true } },
   // 技能書與技能一對一，用掉就永久學會；各職業的最低學習等級寫在職業資料的技能清單。
   'book-battle-fervor': { name: '技能書：戰意燃燒', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'battle-fervor' } },
   'book-ember-sight': { name: '技能書：燼目', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'ember-sight' } },

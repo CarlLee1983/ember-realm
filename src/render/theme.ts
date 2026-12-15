@@ -62,6 +62,8 @@ export const textColors = {
   levelUp: '#f5d76e',
   /** 護盾吸收與護盾圖示。 */
   shield: '#7fd8e8',
+  /** 強化成功的訊息（毀損用 damageTaken 的紅）。 */
+  enhanceSuccess: '#8fd694',
   /** 反擊成功的浮動文字。 */
   counter: '#ffb454',
   /** 箭數降到門檻以下或沒箭時的警示色。 */

@@ -1,4 +1,4 @@
-import { ammoSlotId, type ArmorMaterial } from '../data/equipment'
+import { ammoSlotId, type ArmorMaterial, type EnhanceClass } from '../data/equipment'
 import { rarities, type AmmoDef, type ItemKind, type Items, type Rarity, type StatBonuses } from '../data/items'
 import { lootRules } from '../data/loot'
 
@@ -18,6 +18,9 @@ export interface ItemInfo {
   readonly enhancement: number
   /** 最低使用等級；沒有限制時不帶。 */
   readonly minLevel?: number
+  /** 只有強化卷軸才帶：能強化哪一類的裝備，以及是不是熾燃卷軸。 */
+  readonly enhanceClass?: EnhanceClass
+  readonly blaze?: boolean
   /** 以下只有對應的道具才帶：穿戴欄位、武器類型、防具材質、專屬職業、武器覆寫的射程與間隔、彈藥資料。 */
   readonly slot?: string
   readonly weaponType?: string
@@ -53,7 +56,7 @@ export function enhancedName({ name, enhancement }: Pick<ItemInfo, 'name' | 'enh
 export function itemInfo(items: Items, id: string): ItemInfo | null {
   const def = items[id]
   if (!def) return null
-  const { name, kind, rarity, weight, price, bonuses = {}, minLevel, slot, weaponType, armorMaterial, classRestriction, range, intervalMs, ammo } = def
+  const { name, kind, rarity, weight, price, bonuses = {}, minLevel, use, slot, weaponType, armorMaterial, classRestriction, range, intervalMs, ammo } = def
   return {
     id,
     name,
@@ -64,6 +67,7 @@ export function itemInfo(items: Items, id: string): ItemInfo | null {
     bonuses: { ...bonuses },
     enhancement: 0,
     ...(minLevel === undefined ? {} : { minLevel }),
+    ...(use?.kind === 'enhance' ? { enhanceClass: use.enhanceClass, blaze: use.blaze === true } : {}),
     ...(slot === undefined ? {} : { slot }),
     ...(weaponType === undefined ? {} : { weaponType }),
     ...(armorMaterial === undefined ? {} : { armorMaterial }),

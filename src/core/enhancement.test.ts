@@ -192,5 +192,7 @@ describe('強化資料的檢查', () => {
     expect(() => create({ ...enhancementData, successRates: { 5: 0.6, 6: 0.5, 7: 0.45, 8: 0.35, 9: 0.25 } })).toThrow('成功率')
     expect(() => create({ ...enhancementData, blazeWeights: [1, 0, 1] })).toThrow('熾燃權重')
     expect(() => create(enhancementData, { ...testItems, sword: { ...testItems.sword!, safeLevel: 11 } })).toThrow('道具的安全線')
+    expect(() => create(enhancementData, { ...testItems, sword: { ...testItems.sword!, safeLevel: 2 } })).toThrow('成功率')
+    expect(() => create(enhancementData, { ...testItems, bad: { name: '壞卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 1, use: { kind: 'enhance', enhanceClass: 'ring' as never } } })).toThrow('強化卷軸的類別')
   })
 })

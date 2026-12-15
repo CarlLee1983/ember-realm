@@ -19,6 +19,7 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'equip':
     case 'unequip':
     case 'drop':
+    case 'enhance':
     case 'buy':
     case 'sell':
     case 'deposit':

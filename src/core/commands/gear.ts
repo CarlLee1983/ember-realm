@@ -1,4 +1,5 @@
 import { clampVitals } from '../character'
+import { enhanceItem } from '../enhance'
 import { equipItem, unequipItem } from '../equipment'
 import { dropItem } from '../inventory'
 import { tileOf } from '../map'
@@ -7,9 +8,9 @@ import { placeLoot } from '../ground-items'
 import { runTownCommand, type TownCommand } from '../town-services'
 import type { CommandOf, CommandResult } from './types'
 
-type GearCommand = CommandOf<'equip' | 'unequip' | 'drop'> | TownCommand
+type GearCommand = CommandOf<'equip' | 'unequip' | 'drop' | 'enhance'> | TownCommand
 
-/** 裝備、丟棄與城鎮買賣存取：改的是背包、身上裝備、倉庫與地上的道具。 */
+/** 裝備、強化、丟棄與城鎮買賣存取：改的是背包、身上裝備、倉庫與地上的道具。 */
 export function runGearCommand(s: Session, command: GearCommand): CommandResult {
   if (!s.character) return { ok: false, reason: 'no-character' }
   switch (command.type) {
@@ -24,6 +25,8 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
       for (const event of change.events) emit(s, event)
       return { ok: true }
     }
+    case 'enhance':
+      return enhanceItem(s, command)
     case 'drop': {
       const dropped = dropItem(s.inventory, s.items, command.itemId, command.quantity ?? 1, command.enhancement)
       if (!dropped.ok) return dropped
