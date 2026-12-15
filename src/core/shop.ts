@@ -1,3 +1,4 @@
+import { priceAt } from '../data/prices'
 import { shopRules } from '../data/shop'
 import { canCarry } from './encumbrance'
 import { scaled } from './reputation'
@@ -20,9 +21,10 @@ export function sellPrice(item: Pick<ItemInfo, 'price'>, factor = 1): number {
   return Math.floor(scaled(item.price * shopRules.sellPriceRatio, factor))
 }
 
-/** 商人這一項商品現在的單價：基準價加上「每級加價 × 最高等級」，再乘聲望級的購買倍率，向上取整、至少 1；畫面顯示價格與核心結算共用。 */
-export function stockPrice({ price, levelSurcharge = 0 }: StockEntry, highestLevel: number, factor = 1): number {
-  return Math.max(1, Math.ceil(scaled(price + levelSurcharge * highestLevel, factor)))
+/** 商人這一項商品現在的單價：價目價（固定值，或依最高等級查表）乘聲望級的購買倍率，四捨五入、至少 1；畫面顯示價格與核心結算共用。 */
+export function stockPrice({ price }: StockEntry, highestLevel: number, factor = 1): number {
+  const listed = typeof price === 'number' ? price : priceAt(price, highestLevel)
+  return Math.max(1, Math.round(scaled(listed, factor)))
 }
 
 /** 在商人的價目裡買 quantity 個，依角色目前的最高等級計價；capacity 是負重上限，買下後超過就拒絕。 */

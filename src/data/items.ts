@@ -182,7 +182,7 @@ export const items: Items = {
   'greater-mp-potion': { name: '強效 MP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', mp: 80 } },
   'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'return-to-town' } },
   // 屬性重置道具只有商人賣（價格隨最高等級上升，見城鎮商人的價目）；餘燼精華只由地城怪物掉落。
-  'attribute-reset': { name: '屬性重置道具', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 240, use: { kind: 'reset-attributes' } },
+  'attribute-reset': { name: '屬性重置道具', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'reset-attributes' } },
   'ember-essence': { name: '餘燼精華', kind: 'consumable', rarity: 'rare', weight: 1, price: 500, minLevel: 30, use: { kind: 'grant-points' } },
   // 強化卷軸：普通卷軸商人賣、第二區起的怪物掉；熾燃卷軸只從第二區起的怪物掉。
   'weapon-enhance-scroll': { name: '武器強化卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 150, use: { kind: 'enhance', enhanceClass: 'weapon' } },

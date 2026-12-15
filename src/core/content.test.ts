@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { attributeBreakpoints, attributeKeys, derivedStatKeys, growthRules } from '../data/character'
+import { attributeBreakpoints, attributeKeys, derivedStatKeys, encumbranceRules, growthRules } from '../data/character'
 import { classes } from '../data/classes'
 import { experienceCurve } from './experience'
 import { items, rarities } from '../data/items'
 import { rarityRules } from '../data/loot'
 import { deathGrades, deathRules } from '../data/death'
+import { atonePrices, priceAt, resetPrices, type PriceTable } from '../data/prices'
 import { reputationRules } from '../data/reputation'
+import { satietyRules } from '../data/satiety'
+import { storageRules } from '../data/storage'
 import { monsterKinds } from '../data/monsters'
 import { rateRules } from '../data/rates'
 import { skills } from '../data/skills'
@@ -14,7 +17,9 @@ import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 import { entryChance } from './loot'
 import { inSafeZone } from './map'
+import { goldPerKill } from './economy'
 import { recoveryPrice } from './recovery'
+import { sellPrice, stockPrice } from './shop'
 import { targetGearOf } from './target-gear'
 
 /**
@@ -30,6 +35,8 @@ const placeholderWords = /placeholder|佔位|待補|待定|TODO|TBD|XXX/i
 const itemIds = Object.keys(items)
 const spawnedKinds = new Set(Object.values(world.maps).flatMap(map => map.monsterSpawns.map(spawn => spawn.kind)))
 const shopEntries = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock : [])))
+/** 價目價的每個可能值：固定價就是它自己，階梯表是每一段的價。 */
+const listedPrices = (price: number | PriceTable): readonly number[] => (typeof price === 'number' ? [price] : price.map(entry => entry.price))
 const dropsOf = (kind: string) => (monsterKinds[kind]?.loot?.entries ?? []).map(entry => entry.itemId)
 
 describe('內容資料', () => {
@@ -90,13 +97,45 @@ describe('內容資料', () => {
     expect(rarityRules.epic.band.max * rateRules.max).toBeLessThan(1)
   })
 
-  it('商店賣的每樣東西都存在，購買價不低於賣出價，也不低於道具基準價', () => {
+  it('商店賣的每樣東西都存在，價目價（含查表的每一段）不低於道具基準價', () => {
     expect(shopEntries.length).toBeGreaterThan(0)
     for (const { itemId, price } of shopEntries) {
       const item = items[itemId]
       expect(item, itemId + ' 在商店價目裡').toBeDefined()
-      expect(price, itemId).toBeGreaterThanOrEqual(item?.price ?? Number.POSITIVE_INFINITY)
+      for (const listed of listedPrices(price)) expect(listed, itemId).toBeGreaterThanOrEqual(item?.price ?? Number.POSITIVE_INFINITY)
     }
+  })
+
+  it('聲望倍率的上下極端組合下，每件商品的購買價都大於賣出價：來回買賣不獲利', () => {
+    const buyLow = Math.min(...Object.values(reputationRules.tiers).map(tier => tier.buyPrice))
+    const sellHigh = Math.max(...Object.values(reputationRules.tiers).map(tier => tier.sellPrice))
+    for (const { itemId, price } of shopEntries) {
+      const base = items[itemId]?.price ?? 0
+      for (const level of [1, ...trainingZones.map(zone => zone.levels.from)]) {
+        const entry = { itemId, price }
+        expect(stockPrice(entry, level, buyLow), itemId + ' ' + level).toBeGreaterThan(sellPrice({ price: base }, sellHigh))
+      }
+    }
+  })
+
+  it('每個道具都有正的重量；食物有恢復量，而且商人賣或怪物掉', () => {
+    for (const [id, item] of Object.entries(items)) expect(item.weight, id).toBeGreaterThan(0)
+    const foods = Object.entries(items).filter(([, item]) => item.use?.kind === 'eat')
+    expect(foods.map(([id]) => id).sort()).toEqual(['game-meat', 'hearth-cake', 'smoked-jerky'])
+    for (const [id, item] of foods) {
+      expect(item.use?.kind === 'eat' ? item.use.satiety : 0, id).toBeGreaterThan(0)
+      expect(shopEntries.some(entry => entry.itemId === id) || Object.keys(monsterKinds).some(kind => dropsOf(kind).includes(id)), id).toBe(true)
+    }
+    const hpPotion = shopEntries.find(entry => entry.itemId === 'hp-potion')?.price
+    for (const id of ['hearth-cake', 'smoked-jerky']) expect(shopEntries.find(entry => entry.itemId === id)?.price, id).toBeLessThanOrEqual(Number(hpPotion))
+  })
+
+  it('負重門檻遞增、倉庫與飽食度參數都來自資料', () => {
+    expect(encumbranceRules.heavyAbove).toBeLessThan(encumbranceRules.overloadedAbove)
+    expect(encumbranceRules.overloadedAbove).toBeLessThan(1)
+    expect(storageRules).toEqual({ slotLimit: 100, withdrawFee: 50 })
+    expect(satietyRules.lowBelow).toBeLessThan(satietyRules.respawnAt)
+    expect(satietyRules.respawnAt).toBeLessThan(satietyRules.max)
   })
 
   it('各職業的起始配備與快捷欄引用的道具、技能都存在，快捷欄的技能都是該職業的起手技能', () => {
@@ -139,11 +178,30 @@ describe('內容資料', () => {
     const listing = shopEntries.find(entry => entry.itemId === 'attribute-reset')
 
     expect(items['attribute-reset']?.use).toEqual({ kind: 'reset-attributes' })
-    expect(listing?.levelSurcharge).toBeGreaterThan(0)
+    expect(typeof listing?.price).toBe('object')
+    expect(items['attribute-reset']?.price).toBe(100)
     expect(Object.keys(monsterKinds).flatMap(dropsOf)).not.toContain('attribute-reset')
   })
 
-  it('強化卷軸：四種各自標明類別與熾燃；普通卷軸商人賣（武器 150、防具 100），掉落只在練功區表第二區起的怪，熾燃只掉不賣', () => {
+  it('屬性重置道具的價格表涵蓋練功區表的每一段，每段落在該區每擊殺金幣期望（預設金幣倍率）的 40 到 160 倍', () => {
+    expect(resetPrices.map(entry => entry.fromLevel)).toEqual(trainingZones.map(zone => zone.levels.from))
+    for (const zone of trainingZones) {
+      const ratio = priceAt(resetPrices, zone.levels.from) / goldPerKill(zone, monsterKinds, rateRules.defaults.gold)
+      expect(ratio, zone.id).toBeGreaterThanOrEqual(40)
+      expect(ratio, zone.id).toBeLessThanOrEqual(160)
+    }
+  })
+
+  it('贖罪價格表涵蓋練功區表的每一段，每步落在該區每擊殺金幣期望的 2 到 8 倍', () => {
+    expect(atonePrices.map(entry => entry.fromLevel)).toEqual(trainingZones.map(zone => zone.levels.from))
+    for (const zone of trainingZones) {
+      const ratio = priceAt(reputationRules.atone.prices, zone.levels.from) / goldPerKill(zone, monsterKinds, rateRules.defaults.gold)
+      expect(ratio, zone.id).toBeGreaterThanOrEqual(2)
+      expect(ratio, zone.id).toBeLessThanOrEqual(8)
+    }
+  })
+
+  it('強化卷軸：四種各自標明類別與熾燃；普通卷軸商人賣（武器 500、防具 350），掉落只在練功區表第二區起的怪，熾燃只掉不賣', () => {
     const scrollIds = ['weapon-enhance-scroll', 'armor-enhance-scroll', 'blaze-weapon-scroll', 'blaze-armor-scroll']
     const [firstZone, ...laterZones] = trainingZones
     const bosses = laterZones.map(zone => zone.boss)
@@ -156,7 +214,7 @@ describe('內容資料', () => {
       { kind: 'enhance', enhanceClass: 'armor', blaze: true },
     ])
     expect(scrollIds.map(id => items[id]?.rarity)).toEqual(['uncommon', 'uncommon', 'rare', 'rare'])
-    expect(scrollIds.map(shopPrice)).toEqual([150, 100, undefined, undefined])
+    expect(scrollIds.map(shopPrice)).toEqual([500, 350, undefined, undefined])
     expect([...firstZone.monsters, firstZone.boss].flatMap(dropsOf).filter(id => scrollIds.includes(id))).toEqual([])
     for (const zone of laterZones) {
       for (const kind of zone.monsters) expect(dropsOf(kind).filter(id => scrollIds.includes(id)), zone.name + ' 的 ' + kind).toEqual(scrollIds)
@@ -194,15 +252,15 @@ describe('內容資料', () => {
     for (const zone of trainingZones) expect(targetGearOf(zone, trainingZones, monsterKinds, items).length, zone.name).toBeGreaterThanOrEqual(1)
   })
 
-  it('商店價格合理：每件商品不貴過野外深處怪物 30 次擊殺的金幣期望，一瓶 HP 藥水不貴過近野外 10 次擊殺', () => {
-    const goldPerKill = (kinds: readonly string[]) => {
-      const drops = kinds.flatMap(kind => (monsterKinds[kind]?.loot?.gold ? [monsterKinds[kind]?.loot?.gold] : []))
-      return drops.reduce((sum, drop) => sum + (drop ? ((drop.min + drop.max) / 2) * drop.chance : 0), 0) / drops.length
+  it('商店價格合理（以預設金幣倍率重算）：每件商品不貴過野外深處 30 次擊殺的金幣期望，一瓶 HP 藥水不貴過近野外 10 次擊殺；屬性重置道具另有 40 到 160 倍的窗口', () => {
+    const [near, deep] = trainingZones
+    const deepGold = goldPerKill(deep ?? trainingZones[0], monsterKinds, rateRules.defaults.gold)
+    const nearGold = goldPerKill(near, monsterKinds, rateRules.defaults.gold)
+    for (const { itemId, price } of shopEntries) {
+      if (itemId === 'attribute-reset') continue
+      for (const listed of listedPrices(price)) expect(listed, itemId).toBeLessThanOrEqual(30 * deepGold)
     }
-    const deep = goldPerKill(zones['野外深處'] ?? [])
-    const near = goldPerKill(zones['近野外'] ?? [])
-    for (const { itemId, price } of shopEntries) expect(price, itemId).toBeLessThanOrEqual(30 * deep)
-    expect(shopEntries.find(entry => entry.itemId === 'hp-potion')?.price).toBeLessThanOrEqual(10 * near)
+    expect(shopEntries.find(entry => entry.itemId === 'hp-potion')?.price).toBeLessThanOrEqual(10 * nearGold)
   })
 
   it('經驗曲線嚴格遞增：40 級以前每級約前一級的 1.25 倍、之後約 1.05 倍；上限 99 級', () => {
@@ -324,12 +382,11 @@ describe('死亡分級資料', () => {
     expect(normal.gearDrop).toBeLessThanOrEqual(danger.gearDrop)
     expect(deathRules.exemptLevel).toBeLessThan(trainingZones[0].levels.to)
   })
-  it('復原單價表從 1 級起、段起點嚴格遞增；同樣比例（10%）的損失下，等級越高復原總價越高', () => {
+  it('復原單價表的段起點對齊練功區表的每一段，單價隨區遞減（區內固定，區間的總價窗口由 balance.test.ts 守）', () => {
     const table = deathRules.recovery.pricePerExp
-    expect(table[0]?.fromLevel).toBe(1)
-    table.slice(1).forEach((entry, index) => expect(entry.fromLevel).toBeGreaterThan(table[index]?.fromLevel ?? 0))
-    const priceAt = (level: number) => recoveryPrice(deathRules.recovery, level, Math.floor((experienceCurve[level - 1] ?? 0) / 10))
-    for (let level = deathRules.exemptLevel + 1; level < experienceCurve.length; level++) expect(priceAt(level + 1), `${level + 1} 級`).toBeGreaterThan(priceAt(level))
+    expect(table.map(entry => entry.fromLevel)).toEqual(trainingZones.map(zone => zone.levels.from))
+    table.slice(1).forEach((entry, index) => expect(entry.price).toBeLessThan(table[index]?.price ?? 0))
+    for (const level of [deathRules.exemptLevel + 1, 20, 28]) expect(recoveryPrice(deathRules.recovery, level, 1000), level + ' 級').toBeGreaterThan(0)
   })
 
   it('祭司站在城鎮的安全區內', () => {

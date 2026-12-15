@@ -179,36 +179,29 @@ describe('重置屬性：被拒絕時道具不消耗、角色不變', () => {
 })
 
 describe('屬性重置道具的購買價', () => {
-  const merchant: NpcDef = { id: 'shop', role: 'merchant', name: '商人', at: { x: 3, y: 0 }, stock: [{ itemId: 'reset', price: 100, levelSurcharge: 10 }, { itemId: 'potion', price: 5 }] }
+  const merchant: NpcDef = { id: 'shop', role: 'merchant', name: '商人', at: { x: 3, y: 0 }, stock: [{ itemId: 'reset', price: [{ fromLevel: 1, price: 110 }, { fromLevel: 6, price: 160 }] }, { itemId: 'potion', price: 5 }] }
   const shop = parseMap(['............'], { x: 2, y: 0 }, [], { npcs: [merchant] })
   const priceOf = (game: ReturnType<typeof createGameWithInventory>, itemId: string) => game.snapshot().npcs[0]?.stock.find(({ item }) => item.id === itemId)?.price
 
-  it('價格 = 基準價 + 每級加價 × 最高等級；快照顯示當下價格，其他商品不受影響', () => {
-    const game = createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items, character: { level: 35, highestLevel: 40 } })
+  it('價格依最高等級查階梯表（降級不降價）；快照顯示當下價格，其他商品不受影響', () => {
+    const game = createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items, character: { level: 2, highestLevel: 40 } })
 
-    expect(priceOf(game, 'reset')).toBe(500)
+    expect(priceOf(game, 'reset')).toBe(160)
     expect(priceOf(game, 'potion')).toBe(5)
   })
 
-  it('購買依當下最高等級計價：40 級最高的角色花 500 金幣，買下一個', () => {
-    const game = createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items, character: { level: 35, highestLevel: 40 } })
+  it('段邊界：最高等級 5 付 110、6 付 160；1 級角色付 110', () => {
+    const at = (highestLevel: number) => priceOf(createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items, character: { level: 1, highestLevel } }), 'reset')
 
-    expect(game.dispatch({ type: 'buy', itemId: 'reset' })).toEqual({ ok: true })
-
-    expect(game.snapshot().inventory).toMatchObject({ gold: 500, pack: [{ item: { id: 'reset' }, quantity: 1 }] })
-    expect(game.drainEvents()).toContainEqual({ type: 'transaction', action: 'buy', itemId: 'reset', name: '屬性重置道具', rarity: 'uncommon', enhancement: 0, quantity: 1, gold: 500 })
+    expect([at(1), at(5), at(6)]).toEqual([110, 110, 160])
   })
 
-  it('金幣不足以支付當下價格就被拒：499 金幣買不起 500', () => {
-    const game = createGameWithInventory(shop, { gold: 499, pack: [], ...bare }, { items, character: { level: 35, highestLevel: 40 } })
+  it('一次買多個每個同價：買 3 個花 480；金幣不足 160 被拒', () => {
+    const game = createGameWithInventory(shop, { gold: 500, pack: [], ...bare }, { items, character: { level: 35, highestLevel: 40 } })
 
+    expect(game.dispatch({ type: 'buy', itemId: 'reset', quantity: 3 })).toEqual({ ok: true })
+    expect(game.snapshot().inventory).toMatchObject({ gold: 20, pack: [{ item: { id: 'reset' }, quantity: 3 }] })
+    expect(game.drainEvents()).toContainEqual({ type: 'transaction', action: 'buy', itemId: 'reset', name: '屬性重置道具', rarity: 'uncommon', enhancement: 0, quantity: 3, gold: 480 })
     expect(game.dispatch({ type: 'buy', itemId: 'reset' })).toEqual({ ok: false, reason: 'insufficient-gold' })
-    expect(game.snapshot().inventory.gold).toBe(499)
-  })
-
-  it('1 級角色按基準價加 1 級的加價：110', () => {
-    const game = createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items })
-
-    expect(priceOf(game, 'reset')).toBe(110)
   })
 })

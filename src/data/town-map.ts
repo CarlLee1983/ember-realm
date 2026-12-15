@@ -1,4 +1,5 @@
 import { parseMap } from '../core/map'
+import { resetPrices } from './prices'
 
 /** 城鎮整張都是安全區，沒有怪物；南邊城門（兩格寬的大路盡頭）是通往野外的場景切換點。 */
 export const townMap = parseMap(
@@ -48,9 +49,9 @@ export const townMap = parseMap(
           { itemId: 'return-scroll', price: 60 },
           { itemId: 'hearth-cake', price: 8 },
           { itemId: 'smoked-jerky', price: 20 },
-          { itemId: 'weapon-enhance-scroll', price: 150 },
-          { itemId: 'armor-enhance-scroll', price: 100 },
-          { itemId: 'attribute-reset', price: 240, levelSurcharge: 12 },
+          { itemId: 'weapon-enhance-scroll', price: 500 },
+          { itemId: 'armor-enhance-scroll', price: 350 },
+          { itemId: 'attribute-reset', price: resetPrices },
           { itemId: 'rusty-sword', price: 45 },
           { itemId: 'iron-sword', price: 220 },
           { itemId: 'leather-vest', price: 50 },

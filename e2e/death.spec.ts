@@ -74,7 +74,7 @@ test('在地城（危險區）倒下：訊息帶區域分級與經驗損失，�
   await expect(priest.getByTestId('recovery-record')).toHaveCount(0)
   const after = await snapshotOf(page)
   expect(after.character).toMatchObject({ exp: 5000, recoveryRecords: [] })
-  expect(after.inventory.gold).toBe(50_000 - 14_140)
+  expect(after.inventory.gold).toBe(50_000 - 14_138)
   expect((await messagesOf(page)).some(line => line.startsWith('祭司為你復原了 2794 點經驗'))).toBe(true)
 })
 
@@ -83,13 +83,13 @@ test('惡名：祭司視窗顯示聲望與價格，贖罪每次補 100 並扣金
   await clickNpc(page, 'priest')
   const priest = page.getByRole('dialog', { name: '祭司' })
   await expect(priest.getByTestId('atone-reputation')).toHaveText('聲望 -150（惡名）')
-  await expect(priest.getByTestId('atone-offer')).toContainText('660 金幣')
+  await expect(priest.getByTestId('atone-offer')).toContainText('170 金幣')
 
-  await priest.getByRole('button', { name: '付 660 金幣贖罪' }).click()
+  await priest.getByRole('button', { name: '付 170 金幣贖罪' }).click()
   await expect(priest.getByTestId('atone-reputation')).toHaveText('聲望 -50（惡名）')
-  await priest.getByRole('button', { name: '付 660 金幣贖罪' }).click()
+  await priest.getByRole('button', { name: '付 170 金幣贖罪' }).click()
   await expect(priest.getByTestId('atone-reputation')).toHaveText('聲望 50（平凡）')
-  expect((await snapshotOf(page)).inventory.gold).toBe(5000 - 660 * 2)
+  expect((await snapshotOf(page)).inventory.gold).toBe(5000 - 170 * 2)
 
   for (let i = 0; i < 5; i++) await priest.getByRole('button', { name: /贖罪$/ }).click()
   await expect(priest.getByTestId('atone-reputation')).toHaveText('聲望 500（平凡）')

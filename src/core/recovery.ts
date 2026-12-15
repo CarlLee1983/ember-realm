@@ -1,4 +1,5 @@
 import type { RecoveryRules } from '../data/death'
+import { priceAt } from '../data/prices'
 
 /** 一筆復原紀錄：損失的經驗、死亡時的等級、死亡當下算好的價格與剩餘時間（遊戲時間）。 */
 export interface RecoveryRecord {
@@ -17,7 +18,7 @@ export interface RecoveryLedger {
 
 /** 復原價格：向上取整（損失經驗 × 死亡時等級查出的單價）。 */
 export function recoveryPrice(rules: RecoveryRules, level: number, expLost: number): number {
-  const unit = [...rules.pricePerExp].reverse().find(entry => entry.fromLevel <= level)?.price ?? rules.pricePerExp[0]?.price ?? 0
+  const unit = priceAt(rules.pricePerExp, level)
   return Math.ceil(expLost * unit)
 }
 

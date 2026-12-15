@@ -81,7 +81,7 @@ describe('世界資料', () => {
     expect(waters.every(seen => seen)).toBe(true)
   })
 
-  it('城鎮整張都是安全區、沒有怪物；四位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（基準價 240）與入門裝備', () => {
+  it('城鎮整張都是安全區、沒有怪物；四位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
     const game = newGame()
     const town = world.maps.town
 
@@ -105,9 +105,9 @@ describe('世界資料', () => {
       { name: '回城卷軸', price: 60 },
       { name: '爐邊麵餅', price: 8 },
       { name: '煙燻肉乾', price: 20 },
-      { name: '武器強化卷軸', price: 150 },
-      { name: '防具強化卷軸', price: 100 },
-      { name: '屬性重置道具', price: 240 },
+      { name: '武器強化卷軸', price: 500 },
+      { name: '防具強化卷軸', price: 350 },
+      { name: '屬性重置道具', price: 3400 },
       { name: '生鏽短劍', price: 45 },
       { name: '鍛鐵長劍', price: 220 },
       { name: '皮背心', price: 50 },

@@ -231,22 +231,22 @@ describe('祭司贖罪', () => {
   const start = (reputation: number, gold: number, character: TestGameOptions['character'] = {}) => createGameWithInventory(temple, { gold, pack: [], ...noGear }, { character: { level: 11, reputation, ...character } })
   const offer = (game: Game) => game.snapshot().npcs[0]?.atone
 
-  it('每步補 100 聲望，價格是最高等級 × 60；發聲望事件與 save-due；不限次數', () => {
+  it('每步補 100 聲望，價格依最高等級查階梯表（11 級是 170）；發聲望事件與 save-due；不限次數', () => {
     const game = start(-250, 2000)
-    expect(offer(game)).toEqual({ price: 660, step: 100, available: true })
+    expect(offer(game)).toEqual({ price: 170, step: 100, available: true })
 
     expect(game.dispatch({ type: 'atone' })).toEqual({ ok: true })
 
-    expect(game.drainEvents()).toEqual([{ type: 'reputation-changed', delta: 100, value: -150, tier: 'infamous', tierChanged: false }, { type: 'atoned', gold: 660, delta: 100, value: -150, tier: 'infamous' }, { type: 'save-due' }])
-    expect(game.snapshot().inventory.gold).toBe(1340)
+    expect(game.drainEvents()).toEqual([{ type: 'reputation-changed', delta: 100, value: -150, tier: 'infamous', tierChanged: false }, { type: 'atoned', gold: 170, delta: 100, value: -150, tier: 'infamous' }, { type: 'save-due' }])
+    expect(game.snapshot().inventory.gold).toBe(1830)
     game.dispatch({ type: 'atone' })
     game.dispatch({ type: 'atone' })
     expect(repOf(game)).toBe(50)
   })
 
   it('價格隨最高等級上升，不受聲望調整', () => {
-    expect(offer(start(-250, 0, { level: 20, highestLevel: 20 }))?.price).toBe(1200)
-    expect(offer(start(300, 0, { level: 20, highestLevel: 20 }))?.price).toBe(1200)
+    expect(offer(start(-250, 0, { level: 20, highestLevel: 20 }))?.price).toBe(430)
+    expect(offer(start(300, 0, { level: 20, highestLevel: 20 }))?.price).toBe(430)
   })
 
   it('最多補到平凡上緣：加完會超過只補到 500；已在上緣被拒且不扣金幣', () => {
@@ -258,13 +258,13 @@ describe('祭司贖罪', () => {
 
     expect(offer(game)?.available).toBe(false)
     expect(game.dispatch({ type: 'atone' })).toEqual({ ok: false, reason: 'reputation-maxed' })
-    expect(game.snapshot().inventory.gold).toBe(5000 - 660)
+    expect(game.snapshot().inventory.gold).toBe(5000 - 170)
     expect(game.drainEvents()).toEqual([])
     expect(start(700, 5000).dispatch({ type: 'atone' })).toEqual({ ok: false, reason: 'reputation-maxed' })
   })
 
   it('金幣不足被拒、聲望不變；不在祭司旁邊被拒', () => {
-    const poor = start(-250, 659)
+    const poor = start(-250, 169)
     expect(poor.dispatch({ type: 'atone' })).toEqual({ ok: false, reason: 'insufficient-gold' })
     expect(repOf(poor)).toBe(-250)
 

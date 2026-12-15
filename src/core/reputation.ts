@@ -1,3 +1,4 @@
+import { priceAt } from '../data/prices'
 import type { ReputationRules, ReputationTier, TierRule } from '../data/reputation'
 
 export interface ReputationHolder {
@@ -30,7 +31,7 @@ export function adjustReputation<T extends ReputationHolder>(state: T, rules: Re
 
 /** 贖罪的現價（最高等級 × 每級價格）、步長與是否能贖；聲望已在平凡上緣或以上時不能。 */
 export function atoneOffer(rules: ReputationRules, { highestLevel, reputation }: { readonly highestLevel: number; readonly reputation: number }): { readonly price: number; readonly step: number; readonly available: boolean } {
-  return { price: highestLevel * rules.atone.pricePerLevel, step: rules.atone.step, available: reputation < rules.respectedAbove }
+  return { price: priceAt(rules.atone.prices, highestLevel), step: rules.atone.step, available: reputation < rules.respectedAbove }
 }
 
 /** 商人買賣價的倍率（購買、賣出）；聲望級決定，倉庫管理員與祭司不用。 */

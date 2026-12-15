@@ -1,4 +1,5 @@
 import type { DeathGrade } from '../data/death'
+import type { PriceTable } from '../data/prices'
 
 /** 整數格座標。 */
 export type Tile = { readonly x: number; readonly y: number }
@@ -46,9 +47,8 @@ export interface Rect {
 /** 商店的一項商品：道具 id 與購買價（賣出價另依道具基準價折算，見 shopRules）。 */
 export interface StockEntry {
   readonly itemId: string
-  readonly price: number
-  /** 每一級最高等級加收的金幣；實際購買價 = price + levelSurcharge × 最高等級（見 stockPrice）。 */
-  readonly levelSurcharge?: number
+  /** 固定購買價，或依最高等級查的階梯價表（見 stockPrice）。 */
+  readonly price: number | PriceTable
 }
 
 interface NpcBase {

@@ -1,3 +1,5 @@
+import { atonePrices, type PriceTable } from './prices'
+
 /** 聲望級（見 GLOSSARY「聲望」）：受敬重、平凡、惡名。由數值推導，不存檔。 */
 export type ReputationTier = 'respected' | 'neutral' | 'infamous'
 
@@ -17,8 +19,8 @@ export interface ReputationRules {
   /** 高於這個值是受敬重；0 到這個值（含）是平凡；負數是惡名。 */
   readonly respectedAbove: number
   readonly tiers: Readonly<Record<ReputationTier, TierRule>>
-  /** 祭司的贖罪：每次付費補 step 點聲望，價格 = 最高等級 × pricePerLevel 金幣；最多補到平凡上緣（respectedAbove）。 */
-  readonly atone: { readonly step: number; readonly pricePerLevel: number }
+  /** 祭司的贖罪：每次付費補 step 點聲望，價格依最高等級查階梯表（prices.ts）；最多補到平凡上緣（respectedAbove）。 */
+  readonly atone: { readonly step: number; readonly prices: PriceTable }
 }
 
 export const reputationRules: ReputationRules = {
@@ -29,5 +31,5 @@ export const reputationRules: ReputationRules = {
     neutral: { gearDrop: 1, buyPrice: 1, sellPrice: 1 },
     infamous: { gearDrop: 2, buyPrice: 1.2, sellPrice: 0.8 },
   },
-  atone: { step: 100, pricePerLevel: 60 },
+  atone: { step: 100, prices: atonePrices },
 }
