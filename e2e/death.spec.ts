@@ -55,7 +55,7 @@ async function clickNpc(page: Page, id: string) {
 const townPriest = { mapId: 'town', x: 13, y: 7 }
 
 test('在地城（危險區）倒下：訊息帶區域分級與經驗損失，回城重生；找祭司花金幣復原經驗', async ({ page }) => {
-  await load(page, saveOf({ mapId: 'dungeon', x: 8, y: 10 }, characterOf()))
+  await load(page, saveOf({ mapId: 'dungeon', x: 8, y: 10 }, characterOf(), 50_000))
   await expect.poll(async () => (await snapshotOf(page)).mapId, { timeout: 30_000 }).toBe('town')
   const died = await snapshotOf(page)
   expect(died.character).toMatchObject({ level: 11, exp: 5000 - 2794, recoveryRecords: [{ expLost: 2794, level: 11 }] })
@@ -73,7 +73,7 @@ test('在地城（危險區）倒下：訊息帶區域分級與經驗損失，�
   await expect(priest.getByTestId('recovery-record')).toHaveCount(0)
   const after = await snapshotOf(page)
   expect(after.character).toMatchObject({ exp: 5000, recoveryRecords: [] })
-  expect(after.inventory.gold).toBeLessThan(5000)
+  expect(after.inventory.gold).toBe(50_000 - 14_140)
   expect((await messagesOf(page)).some(line => line.startsWith('祭司為你復原了 2794 點經驗'))).toBe(true)
 })
 

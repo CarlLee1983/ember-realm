@@ -42,9 +42,9 @@ const characterSchemaFor = (classes: Classes) =>
       hp: z.int().min(1),
       mp: z.int().min(0),
       attributes: z.object({ str: attributeValue, dex: attributeValue, con: attributeValue, int: attributeValue, spi: attributeValue }),
-      /** 經驗復原紀錄（最舊的在前）；剩餘時間超過目前期限時載入夾回期限。 */
       /** 聲望（PvE）：正負整數，夾在規則表的上下限之內。 */
       reputation: z.int().min(-reputationRules.limit).max(reputationRules.limit),
+      /** 經驗復原紀錄（最舊的在前）；剩餘時間超過目前期限時載入夾回期限。 */
       recoveryRecords: z.array(recordSchema).max(deathRules.recovery.maxRecords),
       nextRecordId: z.int().min(1),
     })

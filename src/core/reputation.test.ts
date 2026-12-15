@@ -70,12 +70,12 @@ describe('聲望：擊殺加減', () => {
     expect(repOf(game)).toBe(3)
   })
 
-  it('休閒模式不改聲望', () => {
+  it('休閒模式照常加減聲望（休閒只管死亡懲罰）', () => {
     const game = arena()
     game.dispatch({ type: 'set-casual-mode', enabled: true })
 
-    expect(reputationEvents(kill(game, 1))).toEqual([])
-    expect(repOf(game)).toBe(0)
+    expect(reputationEvents(kill(game, 1))).toHaveLength(1)
+    expect(repOf(game)).toBe(3)
   })
 
   it('持續傷害造成的擊殺同樣加減聲望', () => {
@@ -237,7 +237,7 @@ describe('祭司贖罪', () => {
 
     expect(game.dispatch({ type: 'atone' })).toEqual({ ok: true })
 
-    expect(game.drainEvents()).toEqual([{ type: 'reputation-changed', delta: 100, value: -150, tier: 'infamous', tierChanged: false }, { type: 'save-due' }])
+    expect(game.drainEvents()).toEqual([{ type: 'reputation-changed', delta: 100, value: -150, tier: 'infamous', tierChanged: false }, { type: 'atoned', gold: 660, delta: 100, value: -150, tier: 'infamous' }, { type: 'save-due' }])
     expect(game.snapshot().inventory.gold).toBe(1340)
     game.dispatch({ type: 'atone' })
     game.dispatch({ type: 'atone' })

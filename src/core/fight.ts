@@ -44,7 +44,7 @@ export function kill(s: Session, monster: MonsterState, state: CharacterState): 
   emit(s, { type: 'killed', monsterId: monster.id })
   const gained = gainExperience(s, state, scaledExp(monster.kindData.exp, s.rates))
   dropLoot(s, monster)
-  return s.casualMode ? gained : gainReputation(s, gained, monster.kindData.reputation)
+  return gainReputation(s, gained, monster.kindData.reputation)
 }
 
 /** 玩家出手（普攻與重擊類技能）的戰鬥數值：手上武器的傷害類別決定用近戰或遠程那一組，徒手是近戰。 */

@@ -54,6 +54,7 @@ export function die(s: Session, state: CharacterState): CharacterState {
   const death = { ...settled, state: recorded?.state ?? settled.state }
   s.inventory = death.inventory
   s.playerStatus = noStatus
+  s.buffs = []
   const { dropped } = death
   if (dropped) placeLoot(s, itemLoot(dropped, 1), at, s.deathRules.gearLifetimeMs)
   emit(s, {

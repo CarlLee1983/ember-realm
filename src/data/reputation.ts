@@ -1,8 +1,6 @@
 /** 聲望級（見 GLOSSARY「聲望」）：受敬重、平凡、惡名。由數值推導，不存檔。 */
 export type ReputationTier = 'respected' | 'neutral' | 'infamous'
 
-export const reputationTiers: readonly ReputationTier[] = ['respected', 'neutral', 'infamous']
-
 /** 各級對死亡與商人的影響：全是乘在既有基準上的倍率。 */
 export interface TierRule {
   /** 乘在死亡掉裝機率上（不影響經驗損失）。 */

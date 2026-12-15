@@ -1,5 +1,5 @@
 import { gainExperience } from './fight'
-import { adjustReputation, atoneOffer } from './reputation'
+import { adjustReputation, atoneOffer, reputationTier } from './reputation'
 import { emit, type Session } from './session'
 import { npcInReach } from './npcs'
 import type { CommandResult } from './commands/types'
@@ -43,6 +43,7 @@ export function atone(s: Session): CommandResult {
   const { state: next, change } = adjustReputation(state, rules, Math.min(offer.step, rules.respectedAbove - state.reputation))
   s.character = next
   if (change) emit(s, { type: 'reputation-changed', ...change })
+  emit(s, { type: 'atoned', gold: offer.price, delta: change?.delta ?? 0, value: next.reputation, tier: reputationTier(s.reputationRules, next.reputation) })
   emit(s, { type: 'save-due' })
   return { ok: true }
 }

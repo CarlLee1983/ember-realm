@@ -1,6 +1,6 @@
 # 死亡系統：區域分級、復原紀錄與 PvE 聲望
 
-Status: ready-for-agent
+Status: done
 
 來源：wayfinder 地圖 `.scratch/classic-systems/map.md` 的死亡階段（ticket 20、21，並讀 14、29、31、32 的相關部分），ADR 0002、0003、0004；建立在成長階段 spec `.scratch/classic-growth/spec.md`（存檔版本 2）、職業階段 spec `.scratch/classic-classes/spec.md`（版本 3）與裝備階段 spec `.scratch/classic-equipment/spec.md`（版本 4：道具實例與強化階、練功區表三筆、最小版首領）之上。本階段存檔版本為 5。
 

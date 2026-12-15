@@ -60,6 +60,8 @@ export type GameEvent =
   /** 一筆復原紀錄過期消失了。 */
   | { readonly type: 'recovery-expired'; readonly recordId: number }
   /** 聲望變了（數值確實改變才發）：delta 是實際變化量，value 是新數值，tier 是新級，tierChanged 表示跨級。 */
+  /** 贖罪成交：gold 是花費、delta 是實際補上的聲望（可能少於步長）、value／tier 是補完後的聲望與級。 */
+  | { readonly type: 'atoned'; readonly gold: number; readonly delta: number; readonly value: number; readonly tier: ReputationTier }
   | { readonly type: 'reputation-changed'; readonly delta: number; readonly value: number; readonly tier: ReputationTier; readonly tierChanged: boolean }
   /** 怪物死亡後掉在地上的東西；x、y 是掉落的格子。 */
   | { readonly type: 'loot-dropped'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }

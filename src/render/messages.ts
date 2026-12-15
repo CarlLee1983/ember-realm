@@ -54,6 +54,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`你倒下了（${deathGradeLabels[event.grade]}），在城鎮重生`)
     case 'experience-restored':
       return plain(`祭司為你復原了 ${event.exp} 點經驗，花費 ${event.gold} 金幣，你現在是 ${event.levelAfter} 級`)
+    case 'atoned':
+      return plain(`祭司為你贖罪，花費 ${event.gold} 金幣，聲望補了 ${event.delta} 點，現在是 ${event.value}（${reputationLabels[event.tier]}）`)
     case 'reputation-changed':
       return event.tierChanged ? plain(`你的聲望變成了${reputationLabels[event.tier]}（${event.value}）`) : null
     case 'recovery-expired':

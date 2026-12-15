@@ -371,3 +371,17 @@ describe('低等級豁免', () => {
     expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 0 })
   })
 })
+
+describe('重生清狀態', () => {
+  it('死亡重生時身上的增益清掉（死在增益還沒到期之前）', () => {
+    const game = fight({ character: { level: 11, exp: 5000, mp: 40 }, learned: ['rally'] })
+    game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'rally' } })
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+    expect(game.snapshot().buffs).toHaveLength(1)
+
+    dieOnce(game)
+
+    expect(game.snapshot().timeMs).toBeLessThan(3000)
+    expect(game.snapshot().buffs).toEqual([])
+  })
+})
