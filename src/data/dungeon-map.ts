@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 地城（唯一一層）：石板地與牆隔出的幾個廳，上半是熔岩小鬼、下半是熔渣石像；北端的出口回到野外。 */
+/** 地城（唯一一層）：石板地與牆隔出的幾個廳，上半是熔岩小鬼、下半是熔渣石像、最南端是首領熔鐵巨像；北端的出口回到野外。 */
 export const dungeonMap = parseMap(
   [
     ',,,,,,,,,,,,,,,,,,,,,,,,',
@@ -46,6 +46,8 @@ export const dungeonMap = parseMap(
     { kind: 'slag-golem', at: { x: 18, y: 24 } },
     { kind: 'slag-golem', at: { x: 12, y: 29 } },
     { kind: 'slag-golem', at: { x: 3, y: 30 } },
+    // 地城首領守在最南端（見 src/data/zones.ts）。
+    { kind: 'forge-colossus', at: { x: 18, y: 31 } },
   ],
   {
     name: '地城',

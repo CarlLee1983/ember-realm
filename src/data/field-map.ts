@@ -2,7 +2,7 @@ import { parseMap } from '../core/map'
 
 /**
  * 野外：北邊（y 0–7）靠近城鎮，只有被動怪；往南依序是更多被動怪、主動野狼與遠程的灼喉蜥（y ≈ 29–40）、主動野豬（y ≈ 43–50），
- * 最南端的大路盡頭是通往地城的場景切換點。玩家從城鎮進來落在 (11, 1) 與 (12, 1)。
+ * 最南端的大路盡頭是通往地城的場景切換點；近野外與野外深處各有一隻被動的首領守在區域最深處。玩家從城鎮進來落在 (11, 1) 與 (12, 1)。
  */
 export const fieldMap = parseMap(
   [
@@ -90,6 +90,9 @@ export const fieldMap = parseMap(
     { kind: 'cinder-boar', at: { x: 20, y: 46 } },
     { kind: 'cinder-boar', at: { x: 10, y: 48 } },
     { kind: 'cinder-boar', at: { x: 4, y: 50 } },
+    // 首領各守所屬練功區的最深處（近野外在南緣空地、野外深處在大路盡頭東側），被動、單隻（見 src/data/zones.ts）。
+    { kind: 'ash-broodmother', at: { x: 17, y: 25 } },
+    { kind: 'ash-packlord', at: { x: 19, y: 50 } },
   ],
   {
     name: '野外',

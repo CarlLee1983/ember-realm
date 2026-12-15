@@ -13,6 +13,7 @@ import { createGame, type Game, type Snapshot } from './game'
 import type { ItemInfo } from './items'
 import { mulberry32 } from './random'
 import type { Rates } from './rates'
+import { targetGearOf } from './target-gear'
 
 /**
  * 平衡模擬用的「典型玩家」：只透過核心入口（dispatch、advance、snapshot、drainEvents）玩，
@@ -20,6 +21,8 @@ import type { Rates } from './rates'
  * 時間成本（走路、休息、往返城鎮）都由核心照實算，不另外估。
  * 流程只有一套，職業的差異（配點、出手優先序、補給、休息門檻）在 src/data/balance-strategies.ts 以職業 id 為鍵。
  * 每個練功區量兩項時間（見 src/data/zones.ts）：練過等級段、刷到目標裝備，起點都是第一次選這一區的怪來打。
+ * 「刷到目標裝備」＝典型玩家管的每個欄位（武器、身體）都撿到一件它的職業與策略用得了的目標裝備（目標裝備由掉寶表推導，見 target-gear.ts）；
+ * 完整的必要欄位與強化、首領指標由後續切片接手。
  */
 
 /** 每隔多久做一次決策（遊戲毫秒）；戰鬥與走路由核心自己推進。 */
@@ -63,7 +66,8 @@ export interface BotOptions {
   readonly untilLevel?: number
 }
 
-const targetGear = new Set(trainingZones.flatMap(zone => zone.targetGear))
+/** 各練功區的目標裝備（由掉寶表推導）；典型玩家只看武器與身體欄位用得了的那幾件。 */
+const zoneTargets: Readonly<Record<string, readonly string[]>> = Object.fromEntries(trainingZones.map(zone => [zone.id, targetGearOf(zone, trainingZones, monsterKinds, items)]))
 
 export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: BotOptions): BotRun {
   const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData })
@@ -104,18 +108,28 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
 
   const send = (command: Parameters<Game['dispatch']>[0]) => game.dispatch(command).ok
 
-  /** 目標裝備這個職業與策略用得了；用不了的不納入「先換裝再深入」的條件。 */
-  const usableTarget = (itemId: string) => {
-    const def = items[itemId]
-    return def !== undefined && usable(def)
+  /** 這一區在這個欄位上、這個職業與策略用得了的目標裝備。 */
+  const usableTargets = (zone: TrainingZone, slot: string) => (zoneTargets[zone.id] ?? []).filter(id => items[id]?.slot === slot && usable(items[id] ?? {}))
+  /** 這一區的這個欄位已經撿到一件用得了的目標裝備；沒有用得了的目標（內容測試保證不會發生）視為完成。 */
+  const slotCovered = (zone: TrainingZone, slot: string) => {
+    const candidates = usableTargets(zone, slot)
+    return candidates.length === 0 || candidates.some(id => gearFound.has(id))
+  }
+  const gearDone = (zone: TrainingZone) => gearSlots.every(slot => slotCovered(zone, slot))
+  const zoneOfTarget = new Map(trainingZones.flatMap(zone => (zoneTargets[zone.id] ?? []).map(id => [id, zone] as const)))
+  /** 這件目標裝備所屬區的欄位還沒補上，值得撿；補上了就不再撿（避免背包塞滿重裝）。 */
+  const targetNeeded = (itemId: string) => {
+    const zone = zoneOfTarget.get(itemId)
+    const slot = items[itemId]?.slot
+    return zone !== undefined && slot !== undefined && !slotCovered(zone, slot)
   }
 
   /**
-   * 現在要練的區：等級到了下緣，而且前一區職業用得了的目標裝備已到手（沒到手的玩家留在前一區刷到手為止，典型玩家「先換裝再深入」的習慣）。
+   * 現在要練的區：等級到了下緣，而且前一區的目標裝備（典型玩家管的欄位、職業與策略用得了的）已到手（沒到手的玩家留在前一區刷到手為止，典型玩家「先換裝再深入」的習慣）。
    * 順便記下這一區是什麼時候開始打的。
    */
   function huntZone(playerLevel: number): TrainingZone {
-    const gearReady = (zone: TrainingZone | undefined) => zone === undefined || zone.targetGear.every(id => gearFound.has(id) || !usableTarget(id))
+    const gearReady = (zone: TrainingZone | undefined) => zone === undefined || gearDone(zone)
     const open = trainingZones.filter((zone, index) => zone.levels.from <= playerLevel && gearReady(trainingZones[index - 1]))
     const zone = open.at(-1) ?? firstZone
     zoneEnteredMs[zone.id] ??= now
@@ -280,7 +294,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
         return
       }
       if (!rested(hpRatio, mpRatio) && snap.inventory.load === 'normal') return
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, mapOfKind(huntZone(c.level).kinds[0] ?? '')) })
+      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, mapOfKind(huntZone(c.level).monsters[0] ?? '')) })
       return
     }
     equipBetter(snap)
@@ -291,7 +305,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
       if (ground.loot.kind === 'gold') return true
       const item = items[ground.loot.itemId]
       if (item?.kind === 'consumable') return (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
-      if (item?.kind === 'weapon' || item?.kind === 'armor') return usable(item) && (item.minLevel ?? 0) <= c.level && (gearScore(item) > gearScore(wornIn(snap, item.slot ?? '')) || targetGear.has(ground.loot.itemId))
+      if (item?.kind === 'weapon' || item?.kind === 'armor') return usable(item) && (item.minLevel ?? 0) <= c.level && (gearScore(item) > gearScore(wornIn(snap, item.slot ?? '')) || targetNeeded(ground.loot.itemId))
       return false
     }
     const loot = nearest(snap.groundItems.filter(item => !refused.has(item.id) && wanted(item) && distance(item, here) <= PICKUP_RADIUS))
@@ -313,24 +327,24 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
     // 負重超過一半（heavy）時自然回復停止，休息永遠等不到補血，所以只在負重正常時休息。
     if (resting && snap.inventory.load === 'normal') return
     const zone = huntZone(c.level)
-    const targetMap = mapOfKind(zone.kinds[0] ?? '')
+    const targetMap = mapOfKind(zone.monsters[0] ?? '')
     if (snap.mapId !== targetMap) {
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, targetMap) })
       return
     }
-    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && zone.kinds.includes(monster.kind) && canKill(monster, strategy, c.derived)))
+    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && zone.monsters.includes(monster.kind) && canKill(monster, strategy, c.derived)))
     if (prey) send({ type: 'attack', monsterId: prey.id })
   }
 
   const measured = () => trainingZones.every(zone => zoneLevelMs[zone.id] !== undefined && zoneGearMs[zone.id] !== undefined)
   const finished = () => (untilLevel === undefined ? measured() : level >= untilLevel)
 
-  /** 記下撿到的目標裝備；這一區的目標裝備湊齊了就記下時間。 */
+  /** 記下撿到的目標裝備；這一區典型玩家管的欄位都湊齊了就記下時間。 */
   function noteTargetGear(itemId: string) {
     for (const zone of trainingZones) {
-      if (!zone.targetGear.includes(itemId) || zoneEnteredMs[zone.id] === undefined) continue
+      if (!(zoneTargets[zone.id] ?? []).includes(itemId) || zoneEnteredMs[zone.id] === undefined) continue
       gearFound.add(itemId)
-      if (zone.targetGear.every(id => gearFound.has(id))) zoneGearMs[zone.id] ??= now - (zoneEnteredMs[zone.id] ?? now)
+      if (gearDone(zone)) zoneGearMs[zone.id] ??= now - (zoneEnteredMs[zone.id] ?? now)
     }
   }
 

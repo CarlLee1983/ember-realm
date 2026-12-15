@@ -16,7 +16,7 @@ const shopIds = new Set(Object.values(world.maps).flatMap(map => map.npcs.flatMa
 const dropIds = (kinds: readonly string[]) => new Set(kinds.flatMap(kind => (monsterKinds[kind]?.loot?.entries ?? []).map(entry => entry.itemId)))
 const allDrops = dropIds(Object.keys(monsterKinds))
 const obtainable = (itemId: string) => shopIds.has(itemId) || allDrops.has(itemId)
-const zoneDrops = (zoneId: string) => dropIds(trainingZones.find(zone => zone.id === zoneId)?.kinds ?? [])
+const zoneDrops = (zoneId: string) => dropIds(trainingZones.find(zone => zone.id === zoneId)?.monsters ?? [])
 const itemList = Object.entries(items)
 
 describe('裝備資料', () => {

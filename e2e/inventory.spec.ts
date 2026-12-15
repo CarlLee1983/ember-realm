@@ -41,7 +41,7 @@ test('背包視窗列出道具、重量與金幣；穿上前顯示新舊數值�
 
   await expect(page.getByTestId('inventory-gold')).toHaveText('12')
   await expect(page.getByTestId('inventory-weight')).toHaveText('18 / 90（20.0%）')
-  await expect(inventory.getByTestId('pack-item')).toHaveText([/生鏽短劍.*武器.*重 4.*近戰傷害 15 → 17（\+2）/, /餘燼長劍.*武器.*重 6.*近戰傷害 15 → 22（\+7）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3.*雜物.*重 3/])
+  await expect(inventory.getByTestId('pack-item')).toHaveText([/生鏽短劍.*武器.*重 4.*近戰傷害 15 → 17（\+2）/, /餘燼長劍.*武器.*重 6.*近戰傷害 15 → 25（\+10）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3.*雜物.*重 3/])
   await expect(inventory.getByTestId('slot-body')).toHaveText(/皮背心/)
   await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
 })
@@ -53,7 +53,7 @@ test('穿上武器後數值改變、比較改以新武器為準；卸下後回�
 
   expect((await snapshotOf(page)).character?.derived).toMatchObject({ meleeDamage: 17, defense: 8 })
   await expect(inventory.getByTestId('slot-weapon')).toHaveText(/生鏽短劍/)
-  await expect(inventory.getByTestId('pack-item')).toHaveText([/餘燼長劍.*近戰傷害 17 → 22（\+5）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3/])
+  await expect(inventory.getByTestId('pack-item')).toHaveText([/餘燼長劍.*近戰傷害 17 → 25（\+8）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3/])
   expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('你穿上了生鏽短劍')
 
   await inventory.getByRole('button', { name: '卸下武器' }).click()

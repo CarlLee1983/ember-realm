@@ -64,13 +64,14 @@ test.describe('地城入口', () => {
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   })
 
-  test('走進野外最南端的切換點到達地城：怪物都是主動怪，腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
+  test('走進野外最南端的切換點到達地城：一般怪物都是主動怪、最南端有被動的首領，腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)
     expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-golem']))
-    expect(dungeon.monsters.every(monster => monster.behaviour === 'aggressive')).toBe(true)
+    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-golem', 'forge-colossus']))
+    expect(dungeon.monsters.filter(monster => monster.kind !== 'forge-colossus').every(monster => monster.behaviour === 'aggressive')).toBe(true)
+    expect(dungeon.monsters.find(monster => monster.kind === 'forge-colossus')).toMatchObject({ x: 18, y: 31, behaviour: 'passive' })
     expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入地城')
   })
 })

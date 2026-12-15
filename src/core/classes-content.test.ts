@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { balanceStrategies } from '../data/balance-strategies'
 import { attributeKeys } from '../data/character'
 import { classes } from '../data/classes'
-import { items, rarities } from '../data/items'
+import { items } from '../data/items'
 import { rarityRules } from '../data/loot'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
@@ -12,7 +12,7 @@ import { trainingZones } from '../data/zones'
 import { entryChance } from './loot'
 
 /**
- * 四個職業的內容資料（ADR 0004 的原創命名規則、點數、技能表與來源、每區可用裝備）：直接檢查正式資料。
+ * 四個職業的內容資料（ADR 0004 的原創命名規則、點數、技能表與來源、起始配備）：直接檢查正式資料。每區每職業的可用裝備由 zones-content.test.ts 的目標裝備覆蓋規則檢查。
  * 技能書、掉寶表與商店之間的一致性（每個非起手技能有書、書拿得到、沒有孤兒書）在 content.test.ts。
  */
 
@@ -27,10 +27,8 @@ const chanceOf = (kind: string, itemId: string) => {
   const entry = lootOf(kind).find(candidate => candidate.itemId === itemId)
   return entry ? entryChance(items, entry) : 1
 }
-const dropIds = (kinds: readonly string[]) => new Set(kinds.flatMap(kind => lootOf(kind).map(entry => entry.itemId)))
 const deepestZone = trainingZones.at(-1)
 const bookOf = (skillId: string) => Object.entries(items).find(([, item]) => item.use?.kind === 'learn-skill' && item.use.skillId === skillId)?.[0]
-const rarityRank = (itemId: string) => rarities.indexOf(items[itemId]?.rarity ?? 'common')
 
 describe('職業資料', () => {
   it('四個職業：守爐衛、獵燼者、焰語者、煙行者', () => {
@@ -155,7 +153,7 @@ describe('職業的技能表', () => {
       expect(items[id]?.rarity, id).toBe('rare')
       expect(shopIds.has(id), id).toBe(false)
       expect(droppedBy(id).length, id).toBeGreaterThan(0)
-      expect(droppedBy(id).filter(kind => !deepestZone?.kinds.includes(kind)), id).toEqual([])
+      expect(droppedBy(id).filter(kind => !deepestZone?.monsters.includes(kind)), id).toEqual([])
       for (const kind of droppedBy(id)) expect(chanceOf(kind, id), id).toBeLessThanOrEqual(rarityRules.rare.baseChance)
     }
   })
@@ -169,7 +167,7 @@ describe('職業的技能表', () => {
         if (shopIds.has(bookId)) {
           expect(droppers, id + ' ' + skillId).toEqual([])
         } else if (minLevel >= 20) {
-          expect(droppers.filter(kind => !deepestZone?.kinds.includes(kind)), id + ' ' + skillId).toEqual([])
+          expect(droppers.filter(kind => !deepestZone?.monsters.includes(kind)), id + ' ' + skillId).toEqual([])
         }
         for (const kind of droppers) expect(chanceOf(kind, bookId), id + ' ' + skillId).toBeLessThanOrEqual(rarityRules.rare.baseChance)
       }
@@ -183,21 +181,7 @@ describe('職業的技能表', () => {
   })
 })
 
-describe('每區每職業的可用裝備', () => {
-  it('每個練功區的怪物都掉得到：該職業主要武器類型、優良（含）以上的武器，與材質可穿、優良以上的防具', () => {
-    for (const zone of trainingZones) {
-      const drops = dropIds(zone.kinds)
-      for (const [id, classDef] of classList) {
-        const primary = classDef.weaponTypes[0]
-        const weapons = [...drops].filter(itemId => items[itemId]?.kind === 'weapon' && items[itemId]?.weaponType === primary && rarityRank(itemId) >= rarities.indexOf('uncommon'))
-        const armors = [...drops].filter(itemId => items[itemId]?.kind === 'armor' && classDef.armorMaterials.some(material => material === items[itemId]?.armorMaterial) && rarityRank(itemId) >= rarities.indexOf('uncommon'))
-
-        expect(weapons.length, zone.name + ' ' + id + ' 武器').toBeGreaterThanOrEqual(1)
-        expect(armors.length, zone.name + ' ' + id + ' 防具').toBeGreaterThanOrEqual(1)
-      }
-    }
-  })
-
+describe('職業的起始配備', () => {
   it('起始配備的裝備都是該職業穿得上的（類型與材質在清單內），起始彈藥只給吃彈藥的武器', () => {
     for (const [id, classDef] of classList) {
       const { equipped = [], ammo } = classDef.starterKit

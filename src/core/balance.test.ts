@@ -40,7 +40,7 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
       expect(meanOf(zone.id, 'level')).toBeLessThan(levelWindow.max)
     })
 
-    it(zone.name + '：湊齊目標裝備（' + zone.targetGear.join('、') + '）約 1 到 1.5 小時', () => {
+    it(zone.name + '：湊齊目標裝備（武器與身體欄位各一件）約 1 到 1.5 小時', () => {
       expect(meanOf(zone.id, 'gear')).toBeGreaterThan(gearWindow.min)
       expect(meanOf(zone.id, 'gear')).toBeLessThan(gearWindow.max)
     })
