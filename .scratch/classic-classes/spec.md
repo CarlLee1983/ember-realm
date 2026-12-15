@@ -1,6 +1,6 @@
 # 職業系統：四個職業、技能書、戰鬥共用系統、武器類型與十格裝備
 
-Status: ready-for-agent
+Status: done
 
 來源：wayfinder 地圖 `.scratch/classic-systems/map.md` 的職業階段（ticket 07、08、09、10、11、12、13、14、19），ADR 0002、0003、0004；建立在成長階段 spec `.scratch/classic-growth/spec.md` 之上（五項屬性、斷點表、職業資料表只有守爐衛一筆、存檔版本 2）。
 

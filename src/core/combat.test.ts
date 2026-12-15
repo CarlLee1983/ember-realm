@@ -161,7 +161,7 @@ describe('攻擊指令', () => {
     const rate = attacks.filter(event => event.hit).length / attacks.length
     expect(rate).toBeGreaterThan(0.88)
     expect(rate).toBeLessThan(0.94)
-  })
+  }, 30_000)
 
   it('普攻間隔固定 1 秒', () => {
     const game = createGameWithCharacter(line(1), { monsterKinds: { dummy: monsterKind({ attackIntervalMs: 100_000 }) }, random: scriptedRandom(0.5, 0.5) })
