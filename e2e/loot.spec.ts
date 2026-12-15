@@ -45,7 +45,7 @@ const bossSave = {
   rates: { exp: 1, gold: 1, drop: 50 },
 }
 
-// 亂數不能注入：首領的兩件史詩各以 0.9 掉出（最大掉寶倍率），兩件都沒掉的機率約 1%。
+// 亂數固定為 0.01：低於任何掉寶條目的機率，所以首領的史詩確定掉出。
 test('擊倒首領掉出史詩：訊息欄用史詩層級的醒目訊息、角色旁浮出標示、播史詩音效', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(([key, text]) => localStorage.setItem(key, text), ['ember-realm:save', JSON.stringify(bossSave)] as const)
@@ -53,6 +53,7 @@ test('擊倒首領掉出史詩：訊息欄用史詩層級的醒目訊息、角�
   await openGame(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   await expect.poll(() => page.evaluate(() => window.__ember!.audio().loaded)).toBe(true)
+  await page.evaluate(() => window.__ember!.forceRandom(0.01))
   const boss = (await snapshotOf(page)).monsters.find(monster => monster.name === '灰燼巢母')
   if (!boss) throw new Error('野外沒有灰燼巢母')
 

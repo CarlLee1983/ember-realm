@@ -57,6 +57,8 @@ test.describe('狀態圖示列與護盾', () => {
     await page.keyboard.press('Digit1')
 
     await expect.poll(async () => (await snapshotOf(page)).shield).toBeGreaterThan(40)
+    // 圖示列每幀才依快照更新，快照剛出現護盾時畫面還沒跟上，所以先等畫面也出現護盾
+    await expect.poll(async () => (await hudOf(page)).statuses).toHaveLength(1)
     const { shield, statuses } = await snapshotOf(page)
     const hud = await hudOf(page)
     expect(hud.statuses).toHaveLength(1)

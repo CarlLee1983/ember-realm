@@ -37,8 +37,11 @@ export function bonusText(item: ItemInfo): string | null {
 /** 強化卷軸的說明：可強化的類別、安全線，熾燃卷軸另寫成功時加幾階；不是強化卷軸回傳 null。 */
 export function scrollText(game: Game, item: ItemInfo): string | null {
   if (item.enhanceClass === undefined) return null
-  const { enhancement } = game.enhancementRules
-  const base = `可強化${enhanceClassLabels[item.enhanceClass]}：安全線 +${enhancement.classes[item.enhanceClass].safeLevel}，過線失敗會毀損`
+  const rules = game.enhancementRules
+  const { enhancement } = rules
+  const overrides = Object.entries(rules.items).flatMap(([id, def]) => (def.safeLevel !== undefined && enhanceClassOf(rules, id) === item.enhanceClass ? [`${def.name} +${def.safeLevel}`] : []))
+  const overrideText = overrides.length > 0 ? `（個別裝備另有安全線：${overrides.join('、')}）` : ''
+  const base = `可強化${enhanceClassLabels[item.enhanceClass]}：安全線 +${enhancement.classes[item.enhanceClass].safeLevel}${overrideText}，過線失敗會毀損`
   return item.blaze === true ? `${base}；熾燃：成功時一次加 1 到 ${enhancement.blazeWeights.length} 階` : base
 }
 

@@ -75,6 +75,9 @@ test('按數字鍵 4 喝 HP 藥水：HP 增加、數量歸零後格子仍在，�
   await expect.poll(async () => (await snapshotOf(page)).character?.hp).toBeGreaterThanOrEqual(110)
   expect((await snapshotOf(page)).hotbar[3]).toMatchObject({ kind: 'item', item: { id: 'hp-potion' }, quantity: 0 })
 
+  // 核心事件要等場景下一幀才變成訊息；先等用藥的訊息出現再按第二次，否則被拒的訊息會排在它前面
+  await expect.poll(() => page.evaluate(() => window.__ember!.messages().at(-1))).toContain('你使用了HP 藥水')
+
   await page.keyboard.press('Digit4')
   await expect.poll(() => page.evaluate(() => window.__ember!.messages().at(-1))).toBe('背包裡沒有這件道具')
 })

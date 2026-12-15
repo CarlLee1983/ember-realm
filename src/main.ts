@@ -29,6 +29,8 @@ declare global {
       clientPointOfGroundItem(id: number): { x: number; y: number } | null
       /** 畫面目前畫的地圖 id；場景切換後應與快照的 mapId 一致。 */
       drawnMapId(): string
+      /** 把核心的亂數固定成某個值（0 到 1 之間），傳 null 還原；E2E 用它讓掉寶等抽選有確定的結果。 */
+      forceRandom(value: number | null): void
       /** 訊息欄目前顯示的訊息，由舊到新。 */
       messages(): readonly string[]
       /** 每個 attack 事件發生時，玩家與該怪物的距離（格）。 */
@@ -45,12 +47,16 @@ declare global {
   }
 }
 
+/** 開發／測試模式下可被 `window.__ember.forceRandom` 固定的亂數；正式建置永遠走原本的亂數。 */
+let forcedRandom: number | null = null
+const injectableRandom = (base: () => number) => (import.meta.env.DEV ? () => forcedRandom ?? base() : base)
+
 const store = createSaveStore(localStorage, classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
 const stored = store.load()
 const unreadable = stored.status === 'rejected' ? { reason: stored.reason, detail: stored.detail, backup: store.backUpRaw(stored.reason) } : undefined
 const core = createGame({
   world,
-  random: mulberry32(Date.now()),
+  random: injectableRandom(mulberry32(Date.now())),
   monsterKinds,
   items,
   skills,
@@ -70,6 +76,9 @@ const scene = launch(tapRejections(tapEvents(game, overlay.onEvent), overlay.onR
   if (!import.meta.env.DEV) return
   window.__ember = {
     snapshot: () => game.snapshot(),
+    forceRandom: value => {
+      forcedRandom = value
+    },
     clientPointOf: tile => scene.clientPointOf(tile),
     clientPointOfGroundItem: id => scene.clientPointOfGroundItem(id),
     drawnMapId: () => scene.drawnMapId(),
