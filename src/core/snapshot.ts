@@ -14,7 +14,8 @@ import { saveVersion, type SaveData } from './save'
 import { attributesOf, bonusesFor, classOf, statsWith, type Session } from './session'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
 import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
-import { storageSnapshot, type StorageEntrySnapshot } from './storage'
+import { storageRules } from '../data/storage'
+import { slotsUsed, storageSnapshot, type StorageEntrySnapshot } from './storage'
 import type { MapId } from './world'
 
 export interface Snapshot {
@@ -41,6 +42,8 @@ export interface Snapshot {
   readonly npcs: readonly NpcSnapshot[]
   /** 倉庫內容；不計入負重。 */
   readonly storage: readonly StorageEntrySnapshot[]
+  /** 倉庫已用格數、格數上限與每次領取的手續費。 */
+  readonly storageInfo: { readonly used: number; readonly limit: number; readonly withdrawFee: number }
   /** 已學會的技能（依學會的順序）與各自的冷卻；建角前為空。 */
   readonly skills: readonly SkillSnapshot[]
   /** 角色職業的全部技能：最低學習等級、已學／可學／等級不足的狀態與書的來源（技能視窗分已學與未學兩區用）；建角前為空。 */
@@ -81,6 +84,7 @@ export function buildSnapshot(s: Session): Snapshot {
     ),
     npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, { highestLevel: character?.highestLevel ?? 0, reputation: character?.reputation ?? 0 }, s.reputationRules))),
     storage: storageSnapshot(s.storage, s.gear),
+    storageInfo: Object.freeze({ used: slotsUsed(s.storage), limit: storageRules.slotLimit, withdrawFee: storageRules.withdrawFee }),
     skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),
     classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources).map(entry => freezeDeep(entry)) : []),
     buffs: buffSnapshots(s.buffs, s.timeMs),

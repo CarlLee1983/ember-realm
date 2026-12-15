@@ -1,6 +1,7 @@
 import type { DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep } from './events'
+import { shopRules } from '../data/shop'
 import { ammoSlotId, weaponSlotId, type EquipmentSlots } from '../data/equipment'
 import type { GearRules } from './equipment'
 import { instanceInfo, legalEnhancement } from './enhancement'
@@ -97,8 +98,13 @@ export function lootWeight(items: Items, loot: Loot): number {
   return loot.kind === 'gold' ? 0 : (itemInfo(items, loot.itemId)?.weight ?? 0) * loot.quantity
 }
 
+/** 加金幣，加到上限為止，多的丟棄。 */
+export function addGold(gold: number, amount: number): number {
+  return Math.min(shopRules.goldCap, gold + amount)
+}
+
 export function addLoot(inventory: InventoryState, items: Items, loot: Loot): InventoryState {
-  return loot.kind === 'gold' ? { ...inventory, gold: inventory.gold + loot.amount } : addItem(inventory, items, loot.itemId, loot.quantity, loot.enhancement)
+  return loot.kind === 'gold' ? { ...inventory, gold: addGold(inventory.gold, loot.amount) } : addItem(inventory, items, loot.itemId, loot.quantity, loot.enhancement)
 }
 
 export type RemovalRejection = 'item-not-found' | 'item-equipped' | 'invalid-quantity'

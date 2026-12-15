@@ -398,3 +398,29 @@ describe('快捷欄存檔', () => {
     expect(reject([...hotbar.slice(1), { kind: 'item', itemId: 5 }])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar.7.itemId' })
   })
 })
+
+describe('金幣上限與倉庫格數的存檔驗證', () => {
+  const gameOptionsFor = () => ({ world: singleMapWorld(parseMap([row], { x: 0, y: 0 })), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData })
+  const reject = (save: unknown) => parseSave(save, testClasses, saveGear)
+
+  it('金幣剛好 20 億往返不變；超過上限整筆拒絕', () => {
+    const game = createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 2_000_000_000, pack: [], ...noGear })
+    const save = game.save(savedAt)
+    expect(save && reject(save).ok).toBe(true)
+    expect(createGame({ ...gameOptionsFor(), save: save as SaveData }).snapshot().inventory.gold).toBe(2_000_000_000)
+
+    const over = validSave()
+    expect(reject({ ...over, inventory: { ...over.inventory, gold: 2_000_000_001 } })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.gold' })
+  })
+
+  it('倉庫剛好 100 格往返不變、101 格整筆拒絕（先算格再丟資料表沒有的道具）', () => {
+    const full = { ...validSave(), storage: [{ itemId: 'sword', enhancement: 0, quantity: 100 }] }
+    expect(reject(full).ok).toBe(true)
+    const game = createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack: [], ...noGear }, { storage: [{ itemId: 'sword', quantity: 100 }] })
+    expect(game.snapshot().storageInfo.used).toBe(100)
+    expect(createGame({ ...gameOptionsFor(), save: game.save(savedAt) as SaveData }).snapshot().storageInfo.used).toBe(100)
+
+    const over = { ...validSave(), storage: [{ itemId: 'sword', enhancement: 0, quantity: 100 }, { itemId: 'gone', enhancement: 0, quantity: 1 }] }
+    expect(reject(over)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage' })
+  })
+})

@@ -72,6 +72,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'not-for-sale': '商人不賣這件東西',
   'insufficient-gold': '金幣不足',
   overweight: '負重已滿，裝不下',
+  'storage-full': '倉庫已滿：先清出空間',
   'item-equipped': '穿在身上的裝備要先卸下',
   'reputation-maxed': '你的聲望已經在平凡的上緣，不需要贖罪',
   'record-not-found': '找不到這筆復原紀錄：可能已經過期了',

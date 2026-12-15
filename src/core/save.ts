@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { growthRules } from '../data/character'
 import { deathRules } from '../data/death'
+import { shopRules } from '../data/shop'
+import { storageRules } from '../data/storage'
 import { reputationRules } from '../data/reputation'
 import type { Classes } from '../data/classes'
 import { hotbarSize } from '../data/hotbar'
@@ -8,6 +10,7 @@ import { isValidName } from './character'
 import { expToNextLevel, levelCap } from './experience'
 import { equipmentBonuses, type GearRules } from './equipment'
 import { isStackable } from './items'
+import { savedSlotsUsed } from './storage'
 import { isValidRate } from './rates'
 import { deriveStats } from './stats'
 
@@ -67,7 +70,7 @@ const packSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1
 const equipmentSchema = z.record(z.string(), z.array(z.object(instanceFields).nullable()))
 
 const inventorySchema = z.object({
-  gold: z.int().min(0),
+  gold: z.int().min(0).max(shopRules.goldCap),
   pack: packSchema,
   equipment: equipmentSchema,
   /** 彈藥欄：道具 id 加數量；沒放為 null。 */
@@ -123,6 +126,7 @@ const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
     inventory.pack.forEach((entry, index) => checkStackable(entry, ['inventory', 'pack', index]))
     storage.forEach((entry, index) => checkStackable(entry, ['storage', index]))
     groundItems.forEach(({ loot }, index) => loot.kind === 'item' && checkStackable(loot, ['groundItems', index, 'loot']))
+    if (savedSlotsUsed(storage, gear.items) > storageRules.slotLimit) ctx.issues.push({ code: 'custom', message: '倉庫格數超過上限', input: storage.length, path: ['storage'] })
     const classDef = Object.hasOwn(classes, character.classId) ? classes[character.classId] : undefined
     if (!classDef) return
     const { hpMax, mpMax } = deriveStats(character.attributes, character.level, classDef, equipmentBonuses(inventory, gear))

@@ -4,6 +4,7 @@ import { itemInfo, itemRef, type ItemInfo, type Items } from './items'
 import type { GameMap, Point } from './map'
 import { npcInReach } from './npcs'
 import { buyItem, sellItem, type PurchaseRejection } from './shop'
+import { storageRules } from '../data/storage'
 import { deposit, withdraw, type Storage, type StorageRejection } from './storage'
 
 export type TownCommand =
@@ -64,7 +65,7 @@ export function runTownCommand(command: TownCommand, { inventory, storage }: Tow
       const enhancement = command.enhancement ?? 0
       const moved = command.type === 'deposit' ? deposit(inventory, storage, items, command.itemId, quantity, enhancement) : withdraw(inventory, storage, items, command.itemId, quantity, capacity, enhancement)
       if (!moved.ok) return moved
-      return { ok: true, state: { inventory: moved.inventory, storage: moved.storage }, events: transaction(command.type, requireInfo(info), enhancement, quantity, 0) }
+      return { ok: true, state: { inventory: moved.inventory, storage: moved.storage }, events: transaction(command.type, requireInfo(info), enhancement, quantity, command.type === 'withdraw' ? storageRules.withdrawFee : 0) }
     }
   }
 }

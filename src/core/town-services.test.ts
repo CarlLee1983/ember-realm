@@ -227,9 +227,10 @@ describe('倉庫', () => {
   })
 
   it('取出：回到背包、負重增加；再存同一種會疊在一起', () => {
-    const game = atVault({ pack: [entry('potion', 2)] }, { storage: [entry('potion', 3), entry('sword')] })
+    const game = atVault({ gold: 100, pack: [entry('potion', 2)] }, { storage: [entry('potion', 3), entry('sword')] })
 
     expect(game.dispatch({ type: 'withdraw', itemId: 'potion', quantity: 3 })).toEqual({ ok: true })
+    expect(game.snapshot().inventory.gold).toBe(50)
     expect(game.snapshot().inventory).toMatchObject({ weight: 10, pack: [{ item: { id: 'potion' }, quantity: 5 }] })
     expect(game.snapshot().storage).toMatchObject([{ item: { id: 'sword' }, quantity: 1 }])
 
@@ -246,7 +247,7 @@ describe('倉庫', () => {
   })
 
   it('存進倉庫讓負重降檔、取出讓負重升檔，都發出 encumbrance-changed', () => {
-    const game = atVault({ pack: [entry('shell', 46)] })
+    const game = atVault({ gold: 50, pack: [entry('shell', 46)] })
     expect(game.snapshot().inventory.load).toBe('heavy')
 
     game.dispatch({ type: 'deposit', itemId: 'shell', quantity: 10 })
@@ -282,9 +283,10 @@ describe('倉庫', () => {
   })
 
   it('取出後會超過負重上限就被拒', () => {
-    const game = atVault({ pack: [entry('shell', 89)] }, { storage: [entry('potion')] })
+    const game = atVault({ gold: 100, pack: [entry('shell', 89)] }, { storage: [entry('potion')] })
 
     expect(game.dispatch({ type: 'withdraw', itemId: 'potion' })).toEqual({ ok: false, reason: 'overweight' })
+    expect(game.snapshot().inventory.gold).toBe(100)
     expect(game.snapshot().storage).toMatchObject([{ item: { id: 'potion' } }])
   })
 
@@ -322,5 +324,63 @@ describe('城鎮服務的快照', () => {
     const near = townGame({ gold: 20 })
     near.dispatch({ type: 'buy', itemId: 'potion' })
     expect(near.snapshot().inventory.gold).toBe(15)
+  })
+})
+
+describe('倉庫格數與領取手續費', () => {
+  it('領取每次收 50 金幣，不論領幾個；交易事件帶手續費；存入免費', () => {
+    const game = atVault({ gold: 120, pack: [] }, { storage: [entry('shell', 10)] })
+
+    expect(game.dispatch({ type: 'withdraw', itemId: 'shell', quantity: 10 })).toEqual({ ok: true })
+    expect(game.snapshot().inventory.gold).toBe(70)
+    expect(game.drainEvents()[0]).toMatchObject({ type: 'transaction', action: 'withdraw', quantity: 10, gold: 50 })
+
+    expect(game.dispatch({ type: 'deposit', itemId: 'shell', quantity: 10 })).toEqual({ ok: true })
+    expect(game.snapshot().inventory.gold).toBe(70)
+  })
+
+  it('金幣不足 50 就拒絕領取，不扣費、道具不動；手續費不隨金幣倍率變', () => {
+    const poor = atVault({ gold: 49 }, { storage: [entry('shell', 2)] })
+    expect(poor.dispatch({ type: 'withdraw', itemId: 'shell' })).toEqual({ ok: false, reason: 'insufficient-gold' })
+    expect(poor.snapshot()).toMatchObject({ inventory: { gold: 49, pack: [] }, storage: [{ quantity: 2 }] })
+
+    const rich = atVault({ gold: 100 }, { storage: [entry('shell', 2)], rates: { gold: 50 } })
+    rich.dispatch({ type: 'withdraw', itemId: 'shell' })
+    expect(rich.snapshot().inventory.gold).toBe(50)
+  })
+
+  it('格數：堆疊每種一格、裝備每個實例一格；快照列出已用格數、上限與手續費', () => {
+    const game = atVault({}, { storage: [entry('shell', 99), entry('potion', 5), entry('sword', 3), { itemId: 'sword', quantity: 1, enhancement: 2 }] })
+
+    expect(game.snapshot().storageInfo).toEqual({ used: 6, limit: 100, withdrawFee: 50 })
+  })
+
+  it('滿格（100）時存入新的一格被拒為 storage-full、道具不動；存入已有堆疊不占新格', () => {
+    const game = atVault({ pack: [entry('shell', 5), entry('potion', 2)] }, { storage: [entry('sword', 98), entry('shell', 1)] })
+    expect(game.snapshot().storageInfo.used).toBe(99)
+
+    expect(game.dispatch({ type: 'deposit', itemId: 'shell', quantity: 5 })).toEqual({ ok: true })
+    expect(game.snapshot().storageInfo.used).toBe(99)
+    expect(game.dispatch({ type: 'deposit', itemId: 'potion' })).toEqual({ ok: true })
+    expect(game.snapshot().storageInfo.used).toBe(100)
+    expect(game.dispatch({ type: 'deposit', itemId: 'potion' })).toEqual({ ok: true })
+    expect(game.snapshot().storageInfo.used).toBe(100)
+  })
+
+  it('滿格時存裝備被拒，背包不動', () => {
+    const game = atVault({ pack: [entry('sword')] }, { storage: [entry('sword', 100)] })
+
+    expect(game.dispatch({ type: 'deposit', itemId: 'sword' })).toEqual({ ok: false, reason: 'storage-full' })
+    expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'sword' }, quantity: 1 }])
+    expect(game.snapshot().storageInfo.used).toBe(100)
+  })
+})
+
+describe('金幣上限', () => {
+  it('賣出加到 20 億為止、多的丟棄', () => {
+    const game = townGame({ gold: 1_999_999_999, pack: [entry('sword', 3)] })
+
+    expect(game.dispatch({ type: 'sell', itemId: 'sword', quantity: 3 })).toEqual({ ok: true })
+    expect(game.snapshot().inventory.gold).toBe(2_000_000_000)
   })
 })

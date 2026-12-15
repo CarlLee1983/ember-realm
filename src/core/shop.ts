@@ -1,7 +1,7 @@
 import { shopRules } from '../data/shop'
 import { canCarry } from './encumbrance'
 import { scaled } from './reputation'
-import { addItem, isValidQuantity, removeFromPack, totalWeight, type InventoryState, type RemovalRejection } from './inventory'
+import { addGold, addItem, isValidQuantity, removeFromPack, totalWeight, type InventoryState, type RemovalRejection } from './inventory'
 import { itemInfo, type ItemInfo, type Items } from './items'
 import type { StockEntry } from './map'
 
@@ -43,5 +43,5 @@ export function sellItem(inventory: InventoryState, items: Items, itemId: string
   const info = itemInfo(items, itemId)
   if (!removed.ok || !info) return removed.ok ? { ok: false, reason: 'item-not-found' } : removed
   const gold = sellPrice(info, factor) * quantity
-  return { ok: true, inventory: { ...removed.inventory, gold: removed.inventory.gold + gold }, gold }
+  return { ok: true, inventory: { ...removed.inventory, gold: addGold(removed.inventory.gold, gold) }, gold }
 }
