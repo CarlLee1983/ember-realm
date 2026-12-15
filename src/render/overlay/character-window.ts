@@ -4,7 +4,8 @@ import type { InventorySnapshot } from '../../core/inventory'
 import { createAllocator } from './allocator'
 import { button, el } from './dom'
 import { loadLabels, loadSummary } from '../item-labels'
-import { rejectMessages } from './labels'
+import { rejectMessages, reputationLabels } from './labels'
+import { reputationColors } from '../theme'
 
 export interface CharacterWindow {
   toggle(): void
@@ -83,20 +84,25 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       else message.textContent = rejectMessages[result.reason]
     })
 
-    const rows = [
+    type Row = { label: string; id: string; valueOf: (state: CharacterSnapshot, held: InventorySnapshot) => string; colorOf?: (state: CharacterSnapshot) => string }
+    const definitions: Row[] = [
       { label: '名稱', id: 'info-name', valueOf: (state: CharacterSnapshot) => state.name },
       { label: '職業', id: 'info-class', valueOf: (state: CharacterSnapshot) => state.className },
       { label: '等級', id: 'info-level', valueOf: (state: CharacterSnapshot) => String(state.level) },
       { label: '經驗', id: 'info-exp', valueOf: (state: CharacterSnapshot) => String(state.exp) },
       { label: 'HP', id: 'info-hp', valueOf: (state: CharacterSnapshot) => `${state.hp} / ${state.derived.hpMax}` },
       { label: 'MP', id: 'info-mp', valueOf: (state: CharacterSnapshot) => `${state.mp} / ${state.derived.mpMax}` },
+      { label: '聲望', id: 'info-reputation', valueOf: (state: CharacterSnapshot) => `${state.reputation}（${reputationLabels[state.reputationTier]}）`, colorOf: (state: CharacterSnapshot) => reputationColors[state.reputationTier] },
       { label: '餘燼精華 已用／上限', id: 'info-essence', valueOf: (state: CharacterSnapshot) => `${state.essenceUsed} / ${state.essenceLimit}` },
       { label: '負重', id: 'info-load', valueOf: (_: CharacterSnapshot, held: InventorySnapshot) => `${loadSummary(held.weight, held.capacity)} ${loadLabels[held.load]}` },
-    ].map(row => ({ ...row, cell: el('dd', { 'data-testid': row.id }) }))
+    ]
+    const rows = definitions.map(row => ({ ...row, cell: el('dd', { 'data-testid': row.id }) }))
     const refresh = (state: CharacterSnapshot, held: InventorySnapshot) => {
-      for (const { valueOf, cell } of rows) {
+      for (const { valueOf, colorOf, cell } of rows) {
         const value = valueOf(state, held)
         if (cell.textContent !== value) cell.textContent = value
+        const color = colorOf?.(state) ?? ''
+        if (cell.style.color !== color) cell.style.color = color
       }
     }
     refresh(character, inventory)

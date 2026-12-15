@@ -8,7 +8,7 @@ const storageKey = 'ember-realm:save'
 const save = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: {
     gold: 12,
@@ -102,7 +102,7 @@ test('戒指有兩格、彈藥放專屬的彈藥欄：穿上、卸下都以整�
 /** 站在城鎮、拿灰燼短弓（雙手武器）、彈藥欄 40 支箭的獵燼者。 */
 const hunterSave = {
   ...save,
-  character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 } },
+  character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   inventory: { gold: 0, pack: [{ itemId: 'wooden-buckler', quantity: 1 }], equipment: { ...noGear.equipment, weapon: [{ itemId: 'ash-bow', enhancement: 0 }], body: [{ itemId: 'leather-vest', enhancement: 0 }] }, ammo: { itemId: 'ash-arrow', quantity: 40 } },
   learnedSkills: ['precise-shot', 'cinder-arrow'],
 }

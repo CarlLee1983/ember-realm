@@ -3,7 +3,7 @@ import type { Actor, GameEvent } from '../core/events'
 import { enhancedName } from '../core/items'
 import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
-import { rejectMessages, reputationLabels, statusLabels } from './overlay/labels'
+import { deathGradeLabels, rejectMessages, reputationLabels, statusLabels } from './overlay/labels'
 import { epicDrop, notableDrop, notableExpiry } from './notable'
 import { goldColor, rarityColors, textColors } from './theme'
 
@@ -51,7 +51,7 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'level-cap-reached':
       return plain(`已達等級上限 ${levelCap} 級，不再累積經驗`)
     case 'player-died':
-      return plain('你倒下了，在城鎮重生')
+      return plain(`你倒下了（${deathGradeLabels[event.grade]}），在城鎮重生`)
     case 'experience-restored':
       return plain(`祭司為你復原了 ${event.exp} 點經驗，花費 ${event.gold} 金幣，你現在是 ${event.levelAfter} 級`)
     case 'reputation-changed':

@@ -8,7 +8,7 @@ const storageKey = 'ember-realm:save'
 const nearDungeonSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 54 },
   inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
@@ -24,7 +24,7 @@ test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面�
   await enterTown(page)
   const town = await snapshotOf(page)
   expect(town).toMatchObject({ mapId: 'town', monsters: [] })
-  expect(town.npcs).toHaveLength(3)
+  expect(town.npcs).toHaveLength(4)
 
   await walkThroughPortal(page, townGate, 'field')
 
@@ -38,7 +38,7 @@ test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面�
 
   const back = await snapshotOf(page)
   expect(back).toMatchObject({ monsters: [], player: { x: 11, y: 18 } })
-  expect(back.npcs).toHaveLength(3)
+  expect(back.npcs).toHaveLength(4)
   expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入城鎮')
 })
 

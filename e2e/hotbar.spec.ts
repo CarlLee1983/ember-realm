@@ -9,7 +9,7 @@ const townSpawn = { x: 11, y: 9 }
 const outsideSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 2 },
   inventory: {
     gold: 0,
@@ -43,7 +43,7 @@ const startOutside = (page: Parameters<typeof openGame>[0]) => startWith(page, o
 const bookSave = (level: number) => ({
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+  character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', ...townSpawn },
   inventory: { gold: 0, pack: [{ itemId: 'book-battle-fervor', quantity: 1 }], ...noGear },
   storage: [],

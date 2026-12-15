@@ -106,7 +106,7 @@ export async function startNearLevelUp(page: Page) {
   const save = {
     version: saveVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
-    character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 1450, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+    character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 1450, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
     player: { mapId: 'field', x: 11, y: 1 },
     inventory: { gold: 0, pack: [], ...noGear },
     storage: [],

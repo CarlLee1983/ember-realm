@@ -1,6 +1,8 @@
 import type { RecoveryRecord } from '../../core/recovery'
 import type { Game } from '../../core/game'
+import { reputationColors } from '../theme'
 import { button, el } from './dom'
+import { reputationLabels } from './labels'
 import { windowHeader } from './live-window'
 import { createServiceWindow, type ServiceWindow } from './service-window'
 
@@ -18,18 +20,31 @@ function recordRow(record: RecoveryRecord, gold: number, restore: (id: number) =
   )
 }
 
-/** 祭司視窗：經驗復原區（最多 3 筆紀錄，單擊生效、金幣不足的列停用）。 */
+/** 祭司視窗：贖罪區（聲望、現價、按鈕）與經驗復原區（最多 3 筆紀錄，單擊生效、金幣不足的列停用）。 */
 export function createPriestWindow(root: HTMLElement, game: Game): ServiceWindow {
   return createServiceWindow(root, game, {
-    key: ({ character, inventory }, _npc, message) => JSON.stringify([character?.recoveryRecords.map(record => [record.id, record.price, minutesLeft(record)]), inventory.gold, message]),
+    key: ({ character, inventory }, npc, message) => JSON.stringify([character?.reputation, npc.atone, character?.recoveryRecords.map(record => [record.id, record.price, minutesLeft(record)]), inventory.gold, message]),
     build: ({ character, inventory }, npc, message, run, close) => {
       const records = character?.recoveryRecords ?? []
+      const { atone } = npc
+      const atoneButton = button('贖罪', atone ? `付 ${atone.price} 金幣贖罪` : '贖罪', () => run({ type: 'atone' }))
+      atoneButton.disabled = !atone || !atone.available || atone.price > inventory.gold
+      const atoneNote = !atone ? '' : !atone.available ? '你的聲望已在平凡的上緣，贖罪補不到受敬重，受敬重要靠狩獵掙得。' : atone.price > inventory.gold ? '金幣不足。' : ''
       return el(
         'section',
         { class: 'window service-window priest-window', role: 'dialog', 'aria-label': '祭司' },
         windowHeader(npc.name, close),
         el('dl', { class: 'info' }, el('dt', {}, '金幣'), el('dd', { 'data-testid': 'priest-gold' }, String(inventory.gold))),
         el('p', { class: 'message', role: 'status' }, message),
+        el('h3', {}, '贖罪'),
+        el(
+          'div',
+          { class: 'atone', 'data-testid': 'atone' },
+          el('span', { 'data-testid': 'atone-reputation', style: `color: ${character ? reputationColors[character.reputationTier] : ''}` }, character ? `聲望 ${character.reputation}（${reputationLabels[character.reputationTier]}）` : ''),
+          el('span', { 'data-testid': 'atone-offer' }, atone ? `　每次補 ${atone.step} 點聲望，${atone.price} 金幣` : ''),
+          atoneButton,
+          el('span', { class: 'empty', 'data-testid': 'atone-note' }, atoneNote),
+        ),
         el('h3', {}, '經驗復原'),
         el(
           'ul',

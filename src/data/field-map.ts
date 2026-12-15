@@ -91,8 +91,8 @@ export const fieldMap = parseMap(
     { kind: 'cinder-boar', at: { x: 10, y: 48 } },
     { kind: 'cinder-boar', at: { x: 4, y: 50 } },
     // 溫馴生物：近野外與野外深處各一種、各兩個生成點，地城沒有。
-    { kind: 'ash-fawn', at: { x: 8, y: 6 } },
-    { kind: 'ash-fawn', at: { x: 18, y: 14 } },
+    { kind: 'ash-fawn', at: { x: 21, y: 19 } },
+    { kind: 'ash-fawn', at: { x: 2, y: 26 } },
     { kind: 'scorch-gazelle', at: { x: 9, y: 31 } },
     { kind: 'scorch-gazelle', at: { x: 4, y: 44 } },
     // 首領各守所屬練功區的最深處（近野外在南緣空地、野外深處在大路盡頭東側），被動、單隻（見 src/data/zones.ts）。

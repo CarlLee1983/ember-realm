@@ -24,7 +24,7 @@ import { rejectMessages } from './overlay/labels'
 import { flyProjectile, type Flight } from './projectile'
 import { SkillPreview } from './skill-preview'
 import { StatusBar } from './status-bar'
-import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
+import { goldColor, palette, panelDepth, panelLayout, rarityColors, reputationColors, textColors } from './theme'
 
 /** 給 E2E 觀察：美術是否都載入，以及玩家與怪物此刻的姿勢。 */
 export interface ArtReport {
@@ -40,6 +40,8 @@ export interface HudReport {
   readonly statuses: readonly string[]
   /** HP 條上的文字（含護盾）。 */
   readonly hp: string
+  /** 玩家頭上名字標籤的文字與顏色。 */
+  readonly nameTag: { readonly text: string; readonly color: string }
   /** 目前所在位置的死亡分級標示（安全區、一般區、危險區）。 */
   readonly grade: string
   /** 快捷欄旁的箭數小字；手上武器不吃彈藥時為 null。 */
@@ -58,11 +60,14 @@ const maxFrameMs = 100
 const floatHeight = 18
 /** HudReport 最多留幾則浮動文字（只給 E2E 看，不讓它無限增長）。 */
 const maxFloatLog = 50
+/** 玩家名字標籤離腳下的高度（像素）。 */
+const playerNameGap = 40
 /** 飛行動畫的起點與終點離腳下的高度（像素）：大約在身體中段。 */
 const flightHeight = 14
 
 export class WorldScene extends Phaser.Scene {
   private player!: ActorSprite
+  private nameTag!: Phaser.GameObjects.Text
   private monsters!: MonsterViews
   private npcs!: NpcViews
   private groundItems!: GroundItemViews
@@ -96,6 +101,7 @@ export class WorldScene extends Phaser.Scene {
     this.audio = new SoundPlayer(this)
     bindMuteKey(this.sim)
     this.player = new ActorSprite(this, playerArt)
+    this.nameTag = this.add.text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0.5, 1)
     this.monsters = new MonsterViews(this)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
@@ -136,6 +142,7 @@ export class WorldScene extends Phaser.Scene {
     const { player } = snapshot
     const at = project(player)
     this.player.update(time, at, depthOf(player))
+    this.updateNameTag(snapshot, at)
     this.monsters.sync(snapshot.monsters, player.target, time)
     this.groundItems.sync(snapshot.groundItems)
     this.hud.update(snapshot.character, snapshot.inventory, snapshot.shield, snapshot.deathGrade)
@@ -143,6 +150,15 @@ export class WorldScene extends Phaser.Scene {
     this.statusBar.update(snapshot.statuses)
     this.preview.update(this.hoveredShape(snapshot), this.sim.world.maps[this.mapId] ?? null, player, snapshot.monsters, player.target)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
+  }
+
+  /** 玩家頭上的名字標籤：顏色依聲望級（配色在主題檔）。 */
+  private updateNameTag({ character, player }: Snapshot, at: Point) {
+    this.nameTag
+      .setText(character?.name ?? '')
+      .setColor(character ? reputationColors[character.reputationTier] : textColors.body)
+      .setPosition(at.x, at.y - playerNameGap)
+      .setDepth(depthOf(player) + 1)
   }
 
   /** 畫面目前畫的是哪張地圖，給 E2E 觀察場景切換後畫面確實重畫。 */
@@ -157,7 +173,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 底部面板與動畫的狀況，給 E2E 觀察。 */
   hudReport(): HudReport {
-    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, grade: this.hud.gradeLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
+    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
   }
 
   /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */

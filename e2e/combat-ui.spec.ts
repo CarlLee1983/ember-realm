@@ -12,7 +12,7 @@ const hudOf = (page: Page) => page.evaluate(() => window.__ember!.hud())
 const wardenSave = (level: number, learned: readonly string[], hotbar0: string, player: { x: number; y: number }) => ({
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 100, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+  character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 100, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', ...player },
   inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
@@ -28,7 +28,7 @@ const wardenSave = (level: number, learned: readonly string[], hotbar0: string, 
 const hunterSave = (weapon: string | null, ammo: number) => ({
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 } },
+  character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: { gold: 0, pack: [], equipment: { ...noGear.equipment, weapon: [weapon === null ? null : { itemId: weapon, enhancement: 0 }] }, ammo: ammo > 0 ? { itemId: 'ash-arrow', quantity: ammo } : null },
   storage: [],

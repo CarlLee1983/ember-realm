@@ -185,6 +185,10 @@ test.describe('建角畫面', () => {
       hp: 110,
       mp: 34,
       attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
+      reputation: 0,
+      reputationTier: 'neutral',
+      recoveryRecords: [],
+      nextRecordId: 1,
       derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 90 },
       essenceLimit: 5,
       reset: {

@@ -8,7 +8,7 @@ const storageKey = 'ember-realm:save'
 const veteran = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 31, highestLevel: 33, exp: 0, unspentPoints: 0, essenceUsed: 1, hp: 110, mp: 34, attributes: { str: 20, dex: 10, con: 12, int: 8, spi: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 31, highestLevel: 33, exp: 0, unspentPoints: 0, essenceUsed: 1, hp: 110, mp: 34, attributes: { str: 20, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 1 },
   inventory: { gold: 0, pack: [{ itemId: 'attribute-reset', quantity: 1 }], ...noGear },
   storage: [],
@@ -100,5 +100,5 @@ test('按右上角的關閉也不送指令：屬性與重置道具都不變', as
   await resetDialog(page).getByRole('button', { name: '關閉' }).click()
 
   await expect(resetDialog(page)).toBeHidden()
-  expect(await snapshotOf(page)).toMatchObject({ character: { attributes: { str: 20 } }, inventory: { pack: [{ item: { id: 'attribute-reset' }, quantity: 1 }] } })
+  expect(await snapshotOf(page)).toMatchObject({ character: { attributes: { str: 20 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 }, inventory: { pack: [{ item: { id: 'attribute-reset' }, quantity: 1 }] } })
 })

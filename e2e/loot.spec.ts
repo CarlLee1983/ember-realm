@@ -33,7 +33,7 @@ test('擊殺甲蟲後撿起掉落的灰燼甲殼與金幣：訊息欄、背包�
 const bossSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 30, highestLevel: 30, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+  character: { name: '阿水', classId: 'warden', level: 30, highestLevel: 30, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 17, y: 24 },
   inventory: { gold: 0, pack: [], ...noGear, equipment: { ...noGear.equipment, weapon: [{ itemId: 'cinder-blade', enhancement: 0 }], body: [{ itemId: 'leather-vest', enhancement: 0 }] } },
   storage: [],

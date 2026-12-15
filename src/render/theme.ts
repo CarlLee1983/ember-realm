@@ -1,5 +1,6 @@
 import type { LoadBand } from '../core/encumbrance'
 import type { DeathGrade } from '../data/death'
+import type { ReputationTier } from '../data/reputation'
 import type { Rarity } from '../core/items'
 import type { StatusKind } from '../core/status'
 import { PANEL_HEIGHT, VIEW } from './iso'
@@ -78,6 +79,13 @@ export const deathGradeColors: Readonly<Record<DeathGrade, string>> = {
   safe: '#7fd47a',
   normal: textColors.body,
   danger: textColors.damageTaken,
+}
+
+/** 聲望級的標示色：名字標籤與角色視窗的級名共用（受敬重藍、平凡本文色、惡名紅）。 */
+export const reputationColors: Readonly<Record<ReputationTier, string>> = {
+  respected: '#5aa7ff',
+  neutral: textColors.body,
+  infamous: textColors.damageTaken,
 }
 
 /** 主動怪的醒目標記（腳下的紅圈）與頭頂名稱的顏色，一眼分得出會追人的怪。 */
