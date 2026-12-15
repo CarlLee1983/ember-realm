@@ -106,8 +106,8 @@ describe('等級任務的內容規則：正式資料', () => {
     expect(questRules.nodeLevels).toEqual([15, 27, 41])
   })
 
-  it('批次一只有 15 級節點生效（第四區的等級段從 15 起）：27 與 41 級節點等第三據點與後面的練功區落地才要求任務', () => {
-    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from)).map(zone => zone.id)).toEqual(['rust-waste'])
+  it('節點只在有練功區從該等級起時生效：15 級（第四區）與 27 級（第六區）已生效，41 級節點等第八區落地才要求任務', () => {
+    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from)).map(zone => zone.id)).toEqual(['rust-waste', 'grey-marsh'])
   })
 })
 

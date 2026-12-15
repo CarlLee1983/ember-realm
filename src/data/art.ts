@@ -24,6 +24,7 @@ export const terrainArt = {
   rubble: ['terrain/rubble-0', 'terrain/rubble-1', 'terrain/rubble-2'],
   ruin: ['terrain/ruin-0', 'terrain/ruin-1'],
   pit: ['terrain/pit-0', 'terrain/pit-1'],
+  mud: ['terrain/mud-0', 'terrain/mud-1', 'terrain/mud-2'],
 } as const satisfies Readonly<Record<Terrain, readonly string[]>>
 
 /** 畫成方塊（畫在地面之上）的地形，對到方塊底下鋪的地面地形。 */
@@ -47,6 +48,7 @@ export const monsterScale: Readonly<Record<string, number>> = {
   'forge-colossus': 2,
   'rust-crown-lord': 2,
   'snuffed-overseer': 2,
+  'bog-elder-toad': 2,
 }
 
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
@@ -76,6 +78,11 @@ export const monsterArt: Readonly<Record<string, string>> = {
   'vein-colossus': 'monsters/vein-colossus',
   'ember-miner': 'monsters/ember-miner',
   'snuffed-overseer': 'monsters/snuffed-overseer',
+  'marsh-frog': 'monsters/marsh-frog',
+  'rot-vine': 'monsters/rot-vine',
+  'bog-bone-beast': 'monsters/bog-bone-beast',
+  'marsh-egret': 'monsters/marsh-egret',
+  'bog-elder-toad': 'monsters/bog-elder-toad',
 }
 
 /** 道具 id（src/data/items.ts）對到的圖示：地上的掉落物、快捷欄與各視窗共用。 */
@@ -243,6 +250,37 @@ export const itemArt: Readonly<Record<string, string>> = {
   'ashhunter-longbow': 'items/ashhunter-longbow',
   'flamespeaker-rod': 'items/flamespeaker-rod',
   'smokewalker-knives': 'items/smokewalker-knives',
+  'bastion-saber': 'items/bastion-saber',
+  'bastion-greatsword': 'items/bastion-greatsword',
+  'bastion-mace': 'items/bastion-mace',
+  'bastion-crossbow': 'items/bastion-crossbow',
+  'bastion-staff': 'items/bastion-staff',
+  'bastion-daggers': 'items/bastion-daggers',
+  'bastion-helm': 'items/bastion-helm',
+  'bastion-vest': 'items/bastion-vest',
+  'bastion-hauberk': 'items/bastion-hauberk',
+  'bastion-plate': 'items/bastion-plate',
+  'bogiron-falchion': 'items/bogiron-falchion',
+  'mire-greatsword': 'items/mire-greatsword',
+  'bog-morningstar': 'items/bog-morningstar',
+  'reed-shortbow': 'items/reed-shortbow',
+  'rotwood-staff': 'items/rotwood-staff',
+  'marsh-rapiers': 'items/marsh-rapiers',
+  'elder-toad-maul': 'items/elder-toad-maul',
+  'mire-hood': 'items/mire-hood',
+  'mire-gloves': 'items/mire-gloves',
+  'mire-boots': 'items/mire-boots',
+  'bogsilk-robe': 'items/bogsilk-robe',
+  'bogscale-hauberk': 'items/bogscale-hauberk',
+  'bogbone-plate': 'items/bogbone-plate',
+  'elder-toad-plate': 'items/elder-toad-plate',
+  'marsh-hide': 'items/marsh-hide',
+  'rot-fiber': 'items/rot-fiber',
+  'bog-marrow': 'items/bog-marrow',
+  'warden-bastion-plate': 'items/warden-bastion-plate',
+  'ashhunter-gale-hauberk': 'items/ashhunter-gale-hauberk',
+  'flamespeaker-embersilk': 'items/flamespeaker-embersilk',
+  'smokewalker-duskvest': 'items/smokewalker-duskvest',
 }
 
 /** 金幣不是道具表裡的道具，圖另外列。 */

@@ -1,7 +1,7 @@
 /**
  * 等級任務（見 GLOSSARY「等級任務」）：每個職業在每個節點等級各一個、只能領一次的任務，領取與回報是同一位任務 NPC，
  * 獎勵是該職業的專屬裝備與招牌技能書（經驗與金幣不另給）。核心經 createGame 的 quests 選項讀它，不依任務、職業或據點 id 分支。
- * 正式內容隨各批練功區落地：15 級任務跟第二據點與第四區一起（目標是第四區淺處的鏽爪碎片，專屬武器）、27 與 41 級任務跟第三據點與第六到第八區一起加入。
+ * 正式內容隨各批練功區落地：15 級任務跟第二據點與第四區一起（目標是第四區淺處的鏽爪碎片，專屬武器）、27 級任務跟第三據點與第六區一起（擊殺第六區深處的沼骨獸，專屬身體防具）、41 級任務跟第八區一起加入。
  */
 
 /** 任務獎勵的一項：道具 id 與數量（預設 1）；裝備給強化階 0 的實例。 */
@@ -83,5 +83,45 @@ export const quests: Quests = [
     text: '煙行者要的雙刃得用鏽爪碎片淬火。帶八片來，我讓鍛工替你開刃。',
     objective: { kind: 'collect', itemId: 'rust-claw-shard', quantity: 8 },
     rewards: [{ itemId: 'smokewalker-knives' }],
+  },
+  {
+    id: 'warden-marsh-vigil',
+    classId: 'warden',
+    level: 27,
+    npc: 'keep-marshal',
+    name: '沼岸的長夜',
+    text: '灰沼的沼骨獸夜裡會爬上堡牆。替堡裡清掉三十隻，我讓軍械庫為守爐衛配一副壁壘甲。',
+    objective: { kind: 'kill', monster: 'bog-bone-beast', quantity: 30 },
+    rewards: [{ itemId: 'warden-bastion-plate' }],
+  },
+  {
+    id: 'ashhunter-marsh-hunt',
+    classId: 'ashhunter',
+    level: 27,
+    npc: 'keep-marshal',
+    name: '沼上獵影',
+    text: '沼骨獸踩斷了不少巡哨的腿。獵燼者替我清掉三十隻，鎖甲和箭雨的書都歸你。',
+    objective: { kind: 'kill', monster: 'bog-bone-beast', quantity: 30 },
+    rewards: [{ itemId: 'ashhunter-gale-hauberk' }, { itemId: 'book-arrow-rain' }],
+  },
+  {
+    id: 'flamespeaker-marsh-purge',
+    classId: 'flamespeaker',
+    level: 27,
+    npc: 'keep-marshal',
+    name: '焚沼的火種',
+    text: '沼氣遇火就燒，只有你們能讓火聽話。清掉三十隻沼骨獸，堡裡的織工替焰語者縫一件燼絲長袍。',
+    objective: { kind: 'kill', monster: 'bog-bone-beast', quantity: 30 },
+    rewards: [{ itemId: 'flamespeaker-embersilk' }],
+  },
+  {
+    id: 'smokewalker-marsh-shadow',
+    classId: 'smokewalker',
+    level: 27,
+    npc: 'keep-marshal',
+    name: '沼霧裡的暗刃',
+    text: '沼骨獸怕不怕霧我不知道，但煙行者肯定比它們安靜。清掉三十隻，暮影皮甲和耗血重擊的書都給你。',
+    objective: { kind: 'kill', monster: 'bog-bone-beast', quantity: 30 },
+    rewards: [{ itemId: 'smokewalker-duskvest' }, { itemId: 'book-blood-strike' }],
   },
 ]

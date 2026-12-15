@@ -286,3 +286,42 @@
 | `public/art/items/ashhunter-longbow.png` | `item/weapon/ranged/shortbow_3.png` | 原封複製，只改檔名 |
 | `public/art/items/flamespeaker-rod.png` | `item/staff/staff_6.png` | 原封複製，只改檔名 |
 | `public/art/items/smokewalker-knives.png` | `item/weapon/knife.png` | 原封複製，只改檔名 |
+| `public/art/terrain/mud-0.png` | `floor/mud_0.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/mud-1.png` | `floor/mud_1.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/mud-2.png` | `floor/mud_2.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/monsters/marsh-frog.png` | `monster/animals/giant_frog.png` | 原封複製，只改檔名 |
+| `public/art/monsters/rot-vine.png` | `monster/fungi_plants/vine_stalker.png` | 原封複製，只改檔名 |
+| `public/art/monsters/bog-bone-beast.png` | `monster/undead/bog_body.png` | 原封複製，只改檔名 |
+| `public/art/monsters/marsh-egret.png` | `monster/animals/caustic_shrike.png` | 原封複製，只改檔名 |
+| `public/art/monsters/bog-elder-toad.png` | `monster/animals/giant_toad.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-saber.png` | `item/weapon/long_sword_2.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-greatsword.png` | `item/weapon/broad_axe_1.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-mace.png` | `item/weapon/mace_3_new.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-crossbow.png` | `item/weapon/ranged/crossbow_2.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-staff.png` | `item/weapon/quarterstaff_2.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-daggers.png` | `item/weapon/short_sword_3.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-helm.png` | `item/armor/headgear/helmet_1_visored.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-vest.png` | `item/armor/torso/leather_armor_3.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-hauberk.png` | `item/armor/torso/ring_mail_2_old.png` | 原封複製，只改檔名 |
+| `public/art/items/bastion-plate.png` | `item/armor/torso/scale_mail_1_old.png` | 原封複製，只改檔名 |
+| `public/art/items/bogiron-falchion.png` | `item/weapon/falchion_2_new.png` | 原封複製，只改檔名 |
+| `public/art/items/mire-greatsword.png` | `item/weapon/greatsword_3_new.png` | 原封複製，只改檔名 |
+| `public/art/items/bog-morningstar.png` | `item/weapon/morningstar_2_new.png` | 原封複製，只改檔名 |
+| `public/art/items/reed-shortbow.png` | `item/weapon/ranged/shortbow_2.png` | 原封複製，只改檔名 |
+| `public/art/items/rotwood-staff.png` | `item/staff/staff_0.png` | 原封複製，只改檔名 |
+| `public/art/items/marsh-rapiers.png` | `item/weapon/rapier_1.png` | 原封複製，只改檔名 |
+| `public/art/items/elder-toad-maul.png` | `item/weapon/mace_large_2_new.png` | 原封複製，只改檔名 |
+| `public/art/items/mire-hood.png` | `item/armor/headgear/helmet_3_new.png` | 原封複製，只改檔名 |
+| `public/art/items/mire-gloves.png` | `item/armor/hands/glove_1_old.png` | 原封複製，只改檔名 |
+| `public/art/items/mire-boots.png` | `item/armor/feet/boots_iron_2.png` | 原封複製，只改檔名 |
+| `public/art/items/bogsilk-robe.png` | `item/armor/torso/robe_1_old.png` | 原封複製，只改檔名 |
+| `public/art/items/bogscale-hauberk.png` | `item/armor/torso/scale_mail_3.png` | 原封複製，只改檔名 |
+| `public/art/items/bogbone-plate.png` | `item/armor/torso/ring_mail_1_old.png` | 原封複製，只改檔名 |
+| `public/art/items/elder-toad-plate.png` | `item/armor/torso/mottled_dragon_armor_new.png` | 原封複製，只改檔名 |
+| `public/art/items/marsh-hide.png` | `item/misc/misc_bottle.png` | 原封複製，只改檔名 |
+| `public/art/items/rot-fiber.png` | `item/misc/magic_lamp.png` | 原封複製，只改檔名 |
+| `public/art/items/bog-marrow.png` | `item/misc/misc_box.png` | 原封複製，只改檔名 |
+| `public/art/items/warden-bastion-plate.png` | `item/armor/torso/ice_dragon_armor_new.png` | 原封複製，只改檔名 |
+| `public/art/items/ashhunter-gale-hauberk.png` | `item/armor/torso/elven_leather_armor.png` | 原封複製，只改檔名 |
+| `public/art/items/flamespeaker-embersilk.png` | `item/armor/torso/robe_ego_2.png` | 原封複製，只改檔名 |
+| `public/art/items/smokewalker-duskvest.png` | `item/armor/torso/troll_leather_armor.png` | 原封複製，只改檔名 |

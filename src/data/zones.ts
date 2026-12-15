@@ -95,6 +95,18 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     boss: 'snuffed-overseer',
     deathGrade: 'danger',
   },
+  {
+    id: 'grey-marsh',
+    name: '灰沼',
+    levels: { from: 27, to: 34 },
+    settlement: 'ashen-keep',
+    maps: [{ mapId: 'marsh' }],
+    shallow: ['marsh-frog', 'rot-vine'],
+    deep: ['bog-bone-beast'],
+    tame: ['marsh-egret'],
+    boss: 'bog-elder-toad',
+    deathGrade: 'normal',
+  },
 ]
 
 export const [firstZone] = trainingZones

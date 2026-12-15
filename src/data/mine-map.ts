@@ -2,7 +2,7 @@ import { parseMap } from '../core/map'
 
 /**
  * 第五區熄火礦坑（危險）：石板地的礦道被兩道廢牆隔成幾個坑室，大路依缺口折來折去；北半是礦道蠕蟲與灼眼蝙蝠（淺處），
- * 南半是礦脈巨像與餘火礦工（深處），首領熄火監工守在最南邊東側的空地（見 src/data/zones.ts）。這一區沒有溫馴生物；南端是死路，留給之後的區。
+ * 南半是礦脈巨像與餘火礦工（深處），首領熄火監工守在最南邊東側的空地（見 src/data/zones.ts）。這一區沒有溫馴生物；南端的出口接第三據點灰冠堡。
  */
 export const mineMap = parseMap(
   [
@@ -82,6 +82,8 @@ export const mineMap = parseMap(
     portals: [
       { at: { x: 11, y: 0 }, to: 'wastes', arrival: { x: 11, y: 50 } },
       { at: { x: 12, y: 0 }, to: 'wastes', arrival: { x: 12, y: 50 } },
+      { at: { x: 11, y: 51 }, to: 'keep', arrival: { x: 13, y: 1 } },
+      { at: { x: 12, y: 51 }, to: 'keep', arrival: { x: 14, y: 1 } },
     ],
   },
 )

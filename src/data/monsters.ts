@@ -1,6 +1,7 @@
 import type { LootTable } from './loot'
 import type { SkillDef } from './skills'
 import { ferryMonsterKinds } from './monsters-ferry'
+import { keepMonsterKinds } from './monsters-keep'
 import { bossImmunities, type HarmfulStatus } from './status'
 
 /** 被動怪只有被攻擊才反擊；主動怪看到玩家（見 sightRange）就追上去。見 GLOSSARY。 */
@@ -663,4 +664,5 @@ export const monsterKinds: MonsterKinds = {
     },
   },
   ...ferryMonsterKinds,
+  ...keepMonsterKinds,
 }
