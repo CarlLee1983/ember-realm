@@ -45,7 +45,7 @@ export const growthRules = {
 } as const
 
 /**
- * 經驗曲線的參數；曲線由 src/core/character.ts 產生。第 n 級升 n + 1 級的需求，轉折等級以前是前一級乘 early，
+ * 經驗曲線的參數；曲線由 src/core/experience.ts 產生。第 n 級升 n + 1 級的需求，轉折等級以前是前一級乘 early，
  * 之後乘較小的 late；等級上限 nominalCap（需求表有 nominalCap − 1 段）。數字與怪物經驗一起由平衡模擬驗證。
  */
 export const experienceCurveRules = {

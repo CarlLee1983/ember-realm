@@ -1,6 +1,6 @@
 # 成長系統：五項屬性、階梯加成、99 級曲線與配點
 
-Status: ready-for-agent
+Status: done
 
 來源：wayfinder 地圖 `.scratch/classic-systems/map.md` 的成長階段（ticket 01、02、03、04、05、06、27、28），ADR 0003、0004。
 
