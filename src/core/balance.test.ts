@@ -7,8 +7,8 @@ const HOUR = 60 * 60_000
 
 /** 練過等級段的窗口：規格要預設倍率下每區約 1 到 1.5 小時。 */
 const levelWindow = { min: 1 * HOUR, max: 1.5 * HOUR }
-/** 湊齊目標裝備的窗口：同樣約 1 到 1.5 小時，但掉寶是機率事件，下緣放寬到 0.75 小時（野外深處實測約 0.92 小時）。 */
-const gearWindow = { min: 0.75 * HOUR, max: 1.5 * HOUR }
+/** 湊齊目標裝備的窗口：規格同樣要預設倍率下每區約 1 到 1.5 小時。 */
+const gearWindow = { min: 1 * HOUR, max: 1.5 * HOUR }
 
 /** 固定種子；掉寶運氣差很多，取四個種子的平均。典型玩家超過 12 小時還沒量完每一區就當作卡住。 */
 const seeds = [1, 2, 3, 4]
@@ -40,7 +40,7 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
       expect(meanOf(zone.id, 'level')).toBeLessThan(levelWindow.max)
     })
 
-    it(zone.name + '：湊齊目標裝備（' + zone.targetGear.join('、') + '）約 0.75 到 1.5 小時', () => {
+    it(zone.name + '：湊齊目標裝備（' + zone.targetGear.join('、') + '）約 1 到 1.5 小時', () => {
       expect(meanOf(zone.id, 'gear')).toBeGreaterThan(gearWindow.min)
       expect(meanOf(zone.id, 'gear')).toBeLessThan(gearWindow.max)
     })
