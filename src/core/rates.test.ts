@@ -118,16 +118,17 @@ describe('金幣倍率', () => {
 
 describe('掉寶倍率', () => {
   const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0, quantity: 1 }
-  const swordAt = (chance: number): LootTable => ({ entries: [{ itemId: 'sword', chance }] })
+  /** 普通的基準機率 0.3（rarityRules）乘 ratio 就是條目機率。 */
+  const swordAt = (ratio: number): LootTable => ({ entries: [{ itemId: 'sword', ratio }] })
 
-  it('機率乘倍率：0.1 的條目在 3 倍時等同 0.3', () => {
-    expect(lootOf(kill({ drop: 3 }, swordAt(0.1), [0.29]))).toEqual([sword])
-    expect(lootOf(kill({ drop: 3 }, swordAt(0.1), [0.31]))).toEqual([])
-    expect(lootOf(kill({ drop: 1 }, swordAt(0.1), [0.29]))).toEqual([])
+  it('機率乘倍率：比例 1/3 的普通條目（機率 0.1）在 3 倍時等同 0.3', () => {
+    expect(lootOf(kill({ drop: 3 }, swordAt(1 / 3), [0.29]))).toEqual([sword])
+    expect(lootOf(kill({ drop: 3 }, swordAt(1 / 3), [0.31]))).toEqual([])
+    expect(lootOf(kill({ drop: 1 }, swordAt(1 / 3), [0.29]))).toEqual([])
   })
 
-  it('封頂於必定掉落：0.4 的條目在 3 倍時，亂數再大也掉', () => {
-    expect(lootOf(kill({ drop: 3 }, swordAt(0.4), [0.9999]))).toEqual([sword])
+  it('封頂於必定掉落：機率 0.42 的條目在 3 倍時，亂數再大也掉', () => {
+    expect(lootOf(kill({ drop: 3 }, swordAt(1.4), [0.9999]))).toEqual([sword])
   })
 
   it('金幣的掉落機率也乘掉寶倍率', () => {

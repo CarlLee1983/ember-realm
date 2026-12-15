@@ -1,5 +1,5 @@
-import type { LootTable } from '../data/loot'
-import { lootRules } from '../data/loot'
+import type { LootEntry, LootTable } from '../data/loot'
+import { lootRules, rarityRules } from '../data/loot'
 import { legalEnhancement, type EnhancementRules } from './enhancement'
 import { itemInfo, itemRef, type ItemInfo, type ItemRef, type Items } from './items'
 import { isWalkable, type Tile } from './map'
@@ -32,9 +32,18 @@ export type LootRates = Pick<Rates, 'drop' | 'gold'>
 
 const baseRates: LootRates = { drop: 1, gold: 1 }
 
+/** 掉寶條目在 1 倍掉寶倍率下的機率：道具稀有度的基準機率乘條目比例，封頂於 1；道具不在資料表為 0。 */
+export function entryChance(items: Items, { itemId, ratio = 1 }: LootEntry): number {
+  const item = items[itemId]
+  return item ? Math.min(1, rarityRules[item.rarity].baseChance * ratio) : 0
+}
+
 export function checkLootTable(table: LootTable, items: Items, kind: string) {
-  for (const { itemId } of table.entries) {
-    if (!items[itemId]) throw new Error(`掉寶表引用了未知的道具：${kind} → ${itemId}`)
+  for (const { itemId, ratio = 1 } of table.entries) {
+    const item = items[itemId]
+    if (!item) throw new Error(`掉寶表引用了未知的道具：${kind} → ${itemId}`)
+    if (!(ratio > 0) || !Number.isFinite(ratio)) throw new Error(`掉寶表的比例必須是正數：${kind} → ${itemId}`)
+    if (item.rarity === 'epic' && table.boss !== true) throw new Error(`史詩道具只能放在首領的掉寶表：${kind} → ${itemId}`)
   }
 }
 
@@ -45,9 +54,9 @@ export function checkLootTable(table: LootTable, items: Items, kind: string) {
 export function rollLoot(table: LootTable, items: Items, random: Random, rates: LootRates = baseRates): readonly Loot[] {
   const chanceOf = (base: number) => Math.min(1, base * rates.drop)
   const drops: Loot[] = []
-  for (const { itemId, chance, quantity = 1 } of table.entries) {
-    const info = itemInfo(items, itemId)
-    if (random() < chanceOf(chance) && info) drops.push(itemLoot(info, quantity))
+  for (const entry of table.entries) {
+    const info = itemInfo(items, entry.itemId)
+    if (random() < chanceOf(entryChance(items, entry)) && info) drops.push(itemLoot(info, entry.quantity ?? 1))
   }
   const { gold } = table
   if (gold) {

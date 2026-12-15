@@ -51,7 +51,7 @@ describe('起手技能', () => {
 
 describe('技能書的來源', () => {
   const merchant: NpcDef = { id: 'shop', role: 'merchant', name: '商人', at: { x: 3, y: 0 }, stock: [{ itemId: 'guardBook', price: 60 }] }
-  const loot = { entries: [{ itemId: 'guardBook', chance: 0.1 }, { itemId: 'rallyBook', chance: 0.1 }] }
+  const loot = { entries: [{ itemId: 'guardBook' }, { itemId: 'rallyBook' }] }
 
   it('商人賣、怪物掉各自標出來；起手技能與沒有書的技能來源為空', () => {
     const shopOnly = parseMap(['..........'], { x: 0, y: 0 }, [], { npcs: [merchant] })

@@ -149,7 +149,7 @@ describe('背包、裝備與金幣的存檔', () => {
 
   it('撿到的金幣與道具進存檔；地上的掉落物另存在 groundItems', () => {
     const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
-    const table = { entries: [{ itemId: 'sword', chance: 1 }, { itemId: 'blade', chance: 1 }], gold: { min: 6, max: 6, chance: 1 } }
+    const table = { entries: [{ itemId: 'sword', ratio: 4 }, { itemId: 'blade', ratio: 100 }], gold: { min: 6, max: 6, chance: 1 } }
     const game = createGameWithCharacter(map, { monsterKinds: { dummy: monsterKind({ maxHp: 1, loot: table }) }, random: scriptedRandom(0.5, 0.5, 0, 0, 0, 0) })
     game.dispatch({ type: 'attack', monsterId: 1 })
     collectUntil(game, killed)

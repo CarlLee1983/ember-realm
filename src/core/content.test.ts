@@ -3,11 +3,14 @@ import { attributeBreakpoints, attributeKeys, derivedStatKeys, growthRules } fro
 import { classes } from '../data/classes'
 import { experienceCurve } from './experience'
 import { items, rarities, type ItemDef } from '../data/items'
+import { rarityRules } from '../data/loot'
 import { monsterKinds } from '../data/monsters'
+import { rateRules } from '../data/rates'
 import { skills } from '../data/skills'
 import { harmfulStatuses, magicResistReductionCap, magicResistReductions } from '../data/status'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
+import { entryChance } from './loot'
 
 /**
  * 內容資料的一致性：直接檢查正式資料（不是測試用的小資料），平衡調整後最常出的錯是名字重複、引用不存在的道具、
@@ -40,15 +43,47 @@ describe('內容資料', () => {
     expect(names.filter(name => name.trim() === '')).toEqual([])
   })
 
-  it('每個掉寶表條目都指向存在的道具，機率在 0 到 1 之間（不含 0）', () => {
+  it('每個掉寶表條目都指向存在的道具，算出的機率（稀有度基準 × 比例）落在該稀有度的機率帶內；每種怪物都有金幣', () => {
     for (const [kind, { loot }] of Object.entries(monsterKinds)) {
-      for (const { itemId, chance } of loot?.entries ?? []) {
-        expect(items[itemId], kind + ' 掉 ' + itemId).toBeDefined()
-        expect(chance, kind + ' 掉 ' + itemId).toBeGreaterThan(0)
-        expect(chance, kind + ' 掉 ' + itemId).toBeLessThanOrEqual(1)
+      for (const entry of loot?.entries ?? []) {
+        const item = items[entry.itemId]
+        expect(item, kind + ' 掉 ' + entry.itemId).toBeDefined()
+        const { band } = rarityRules[item?.rarity ?? 'common']
+        const chance = entryChance(items, entry)
+        expect(chance, kind + ' 掉 ' + entry.itemId).toBeGreaterThanOrEqual(band.min)
+        if (band.maxInclusive) expect(chance, kind + ' 掉 ' + entry.itemId).toBeLessThanOrEqual(band.max)
+        else expect(chance, kind + ' 掉 ' + entry.itemId).toBeLessThan(band.max)
       }
       expect(loot?.gold, kind + ' 沒有金幣掉落').toBeDefined()
     }
+  })
+
+  it('稀有度機率規則：基準機率落在自己的帶內，普通到稀有的帶由高到低互不重疊；必掉的雜物（比例封頂）都是普通', () => {
+    const [common, uncommon, rare] = [rarityRules.common, rarityRules.uncommon, rarityRules.rare]
+    for (const rarity of rarities) {
+      const { baseChance, band } = rarityRules[rarity]
+      expect(baseChance, rarity).toBeGreaterThanOrEqual(band.min)
+      expect(baseChance, rarity).toBeLessThanOrEqual(band.max)
+    }
+    expect(common.band.min).toBe(uncommon.band.max)
+    expect(uncommon.band.min).toBe(rare.band.max)
+    expect(common.band.max).toBe(1)
+    for (const [kind, { loot }] of Object.entries(monsterKinds)) {
+      for (const entry of loot?.entries ?? []) {
+        if (entryChance(items, entry) === 1) expect(items[entry.itemId]?.rarity, kind + ' 必掉 ' + entry.itemId).toBe('common')
+      }
+    }
+  })
+
+  it('史詩道具只出現在首領的掉寶表，最大掉寶倍率（50）下史詩條目的機率仍低於 1；首領史詩帶的上緣乘最大倍率也低於 1', () => {
+    for (const [kind, { loot }] of Object.entries(monsterKinds)) {
+      for (const entry of loot?.entries ?? []) {
+        if (items[entry.itemId]?.rarity !== 'epic') continue
+        expect(loot?.boss, kind + ' 掉史詩 ' + entry.itemId).toBe(true)
+        expect(entryChance(items, entry) * rateRules.max, kind + ' 掉 ' + entry.itemId).toBeLessThan(1)
+      }
+    }
+    expect(rarityRules.epic.band.max * rateRules.max).toBeLessThan(1)
   })
 
   it('商店賣的每樣東西都存在，購買價不低於賣出價，也不低於道具基準價', () => {
@@ -162,7 +197,7 @@ describe('內容資料', () => {
     }
   })
 
-  it('練功區表：等級段從 1 級起首尾相接，目標裝備是該區獨有、稀有度最高的武器與防具各一件，且該區怪物真的會掉', () => {
+  it('練功區表：等級段從 1 級起首尾相接，目標裝備是該區獨有、稀有度最高的武器與防具各一件、最低等級落在該區的等級段內，且該區怪物真的會掉', () => {
     expect(trainingZones[0].levels.from).toBe(1)
     trainingZones.slice(1).forEach((zone, index) => expect(zone.levels.from, zone.name).toBe(trainingZones[index]?.levels.to))
     for (const zone of trainingZones) {
@@ -177,6 +212,10 @@ describe('內容資料', () => {
         expect(rarities.indexOf(items[targets[0] ?? '']?.rarity ?? 'common'), zone.name + ' ' + slot).toBe(best)
       }
       expect(zone.targetGear.length, zone.name).toBe(2)
+      for (const id of zone.targetGear) {
+        expect(items[id]?.minLevel, zone.name + ' ' + id).toBeGreaterThanOrEqual(zone.levels.from)
+        expect(items[id]?.minLevel, zone.name + ' ' + id).toBeLessThanOrEqual(zone.levels.to)
+      }
     }
   })
 

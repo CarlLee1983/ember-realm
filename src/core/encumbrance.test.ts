@@ -24,8 +24,9 @@ function killedMonsterDropping(pack: ReturnType<typeof entry>[], table: LootTabl
   return game
 }
 
-const swordTable: LootTable = { entries: [{ itemId: 'sword', chance: 1 }] }
-const potionTable: LootTable = { entries: [{ itemId: 'potion', chance: 1 }] }
+/** 普通的基準機率 0.3，比例 4 封頂為必掉。 */
+const swordTable: LootTable = { entries: [{ itemId: 'sword', ratio: 4 }] }
+const potionTable: LootTable = { entries: [{ itemId: 'potion', ratio: 4 }] }
 const goldTable: LootTable = { entries: [], gold: { min: 5, max: 5, chance: 1 } }
 
 describe('負重上限', () => {

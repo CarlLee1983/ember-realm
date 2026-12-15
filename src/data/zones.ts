@@ -9,7 +9,7 @@ export interface TrainingZone {
   readonly levels: { readonly from: number; readonly to: number }
   /** 區內怪物種類（鍵見 src/data/monsters.ts）。 */
   readonly kinds: readonly string[]
-  /** 目標裝備：該區獨有、稀有度最高的武器與防具各一件；全部撿到才算刷到。 */
+  /** 目標裝備：該區獨有、稀有度最高的武器與防具各一件（最低等級在該區等級段內，到了那一級之後兩件都撿到才算刷到）。 */
   readonly targetGear: readonly string[]
 }
 

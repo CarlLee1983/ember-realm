@@ -3,7 +3,7 @@ import { lootRules } from '../data/loot'
 import type { LootTable } from '../data/loot'
 import { STEP_MS } from './game'
 import { parseMap } from './map'
-import { collect, collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom } from './test-support'
+import { collect, collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, type TestGameOptions } from './test-support'
 import type { GameEvent } from './events'
 
 const line = (...xs: number[]) => parseMap(['..........'], { x: 0, y: 0 }, xs.map(x => ({ kind: 'dummy', at: { x, y: 0 } })))
@@ -16,29 +16,31 @@ const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common',
  * 站在怪物旁一擊斃命（HP 1），之後的亂數依序是 rolls：先掉寶表的條目、再金幣的機率與數量。
  * 攻擊用掉前兩個亂數（命中 0.5、傷害浮動 0.5）。
  */
-function killWithLoot(table: LootTable | undefined, rolls: readonly number[], monsterXs: readonly number[] = [1]) {
+function killWithLoot(table: LootTable | undefined, rolls: readonly number[], monsterXs: readonly number[] = [1], rates: TestGameOptions['rates'] = {}) {
   const game = createGameWithCharacter(line(...monsterXs), {
     monsterKinds: { dummy: monsterKind({ maxHp: 1, loot: table }) },
     random: scriptedRandom(0.5, 0.5, ...rolls),
+    rates,
   })
   game.dispatch({ type: 'attack', monsterId: 1 })
   const events = collectUntil(game, killed)
   return { game, events }
 }
 
-const swordOnly: LootTable = { entries: [{ itemId: 'sword', chance: 1 }] }
+/** 普通的基準機率是 0.3（rarityRules），比例 4 封頂為必掉。 */
+const swordOnly: LootTable = { entries: [{ itemId: 'sword', ratio: 4 }] }
 
 describe('掉寶', () => {
   it('依掉寶表的條目順序抽選，再抽金幣：抽中的在擊殺格掉在地上，依序發出 loot-dropped', () => {
     const table: LootTable = {
       entries: [
-        { itemId: 'sword', chance: 0.5 },
-        { itemId: 'shell', chance: 0.9 },
+        { itemId: 'sword' },
+        { itemId: 'shell', ratio: 3 },
       ],
       gold: { min: 3, max: 5, chance: 0.5 },
     }
 
-    const { game, events } = killWithLoot(table, [0.4, 0.95, 0.2, 0.99])
+    const { game, events } = killWithLoot(table, [0.25, 0.95, 0.2, 0.99])
 
     expect(events.filter(event => event.type !== 'attack').map(event => event.type)).toEqual(['killed', 'exp-gained', 'loot-dropped', 'loot-dropped'])
     expect(lootEvents(events)).toEqual([
@@ -52,7 +54,7 @@ describe('掉寶', () => {
   })
 
   it('機率沒抽中就什麼都不掉；金幣機率沒中時也不掉', () => {
-    const table: LootTable = { entries: [{ itemId: 'sword', chance: 0.5 }], gold: { min: 3, max: 5, chance: 0.5 } }
+    const table: LootTable = { entries: [{ itemId: 'sword' }], gold: { min: 3, max: 5, chance: 0.5 } }
 
     const { game, events } = killWithLoot(table, [0.5, 0.5, 0])
 
@@ -72,9 +74,10 @@ describe('掉寶', () => {
   it('掉落事件帶道具名稱與稀有度，稀有以上的也一樣能辨認', () => {
     const table: LootTable = {
       entries: [
-        { itemId: 'blade', chance: 1 },
-        { itemId: 'crown', chance: 1 },
+        { itemId: 'blade', ratio: 100 },
+        { itemId: 'crown', ratio: 100 },
       ],
+      boss: true,
     }
 
     const { events } = killWithLoot(table, [0, 0])
@@ -93,9 +96,58 @@ describe('掉寶', () => {
   })
 
   it('掉寶表引用資料表裡沒有的道具：建立遊戲時就丟錯', () => {
-    const table: LootTable = { entries: [{ itemId: 'nope', chance: 1 }] }
+    const table: LootTable = { entries: [{ itemId: 'nope' }] }
 
     expect(() => createTestGame(line(1), { monsterKinds: { dummy: monsterKind({ loot: table }) } })).toThrow('掉寶表引用了未知的道具：dummy → nope')
+  })
+
+  it('條目的比例必須是正數，否則建立遊戲時就丟錯', () => {
+    for (const ratio of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const table: LootTable = { entries: [{ itemId: 'sword', ratio }] }
+
+      expect(() => createTestGame(line(1), { monsterKinds: { dummy: monsterKind({ loot: table }) } }), String(ratio)).toThrow('掉寶表的比例必須是正數：dummy → sword')
+    }
+  })
+
+  it('史詩道具只能放在首領的掉寶表：一般怪的掉寶表放了就在建立遊戲時丟錯，首領的掉寶表可以', () => {
+    const entries = [{ itemId: 'crown' }]
+
+    expect(() => createTestGame(line(1), { monsterKinds: { dummy: monsterKind({ loot: { entries } }) } })).toThrow('史詩道具只能放在首領的掉寶表：dummy → crown')
+    expect(() => createTestGame(line(1), { monsterKinds: { dummy: monsterKind({ loot: { entries, boss: true } }) } })).not.toThrow()
+  })
+})
+
+describe('稀有度機率', () => {
+  const dropsAt = (itemId: string, ratio: number | undefined, roll: number, rates: Parameters<typeof killWithLoot>[3] = {}) => {
+    const entry = ratio === undefined ? { itemId } : { itemId, ratio }
+    const { game } = killWithLoot({ entries: [entry], boss: true }, [roll], [1], rates)
+    return game.snapshot().groundItems.map(item => item.loot.kind === 'item' && item.loot.itemId)
+  }
+
+  it('條目機率 = min(1, 該道具稀有度的基準機率 × 比例)，比例預設 1：普通 0.3、稀有 0.01、首領史詩 0.012', () => {
+    expect([dropsAt('sword', undefined, 0.29), dropsAt('sword', undefined, 0.31)]).toEqual([['sword'], []])
+    expect([dropsAt('guardBook', undefined, 0.049), dropsAt('guardBook', undefined, 0.051)]).toEqual([['guardBook'], []])
+    expect([dropsAt('blade', undefined, 0.0099), dropsAt('blade', undefined, 0.0101)]).toEqual([['blade'], []])
+    expect([dropsAt('crown', undefined, 0.0119), dropsAt('crown', undefined, 0.0121)]).toEqual([['crown'], []])
+  })
+
+  it('比例把機率乘上去：稀有的比例 1.5 是 0.015，普通的比例 0.5 是 0.15', () => {
+    expect([dropsAt('blade', 1.5, 0.0149), dropsAt('blade', 1.5, 0.0151)]).toEqual([['blade'], []])
+    expect([dropsAt('sword', 0.5, 0.149), dropsAt('sword', 0.5, 0.151)]).toEqual([['sword'], []])
+  })
+
+  it('比例夠大就封頂為必掉：普通比例 4 時亂數再大也掉', () => {
+    expect(dropsAt('sword', 4, 0.9999)).toEqual(['sword'])
+  })
+
+  it('掉寶倍率乘在算出的機率上：普通 0.3 在 3 倍是 0.9，必掉條目乘倍率後仍是 1', () => {
+    expect([dropsAt('sword', undefined, 0.89, { drop: 3 }), dropsAt('sword', undefined, 0.91, { drop: 3 })]).toEqual([['sword'], []])
+    expect(dropsAt('sword', 4, 0.9999, { drop: 50 })).toEqual(['sword'])
+  })
+
+  it('最大掉寶倍率 50 下首領史詩仍未必掉：0.012 × 50 = 0.6，亂數 0.61 不掉', () => {
+    expect([dropsAt('crown', undefined, 0.59, { drop: 50 }), dropsAt('crown', undefined, 0.61, { drop: 50 })]).toEqual([['crown'], []])
+    expect(dropsAt('crown', undefined, 0.9999, { drop: 50 })).toEqual([])
   })
 })
 
@@ -174,7 +226,7 @@ describe('撿取指令', () => {
   })
 
   it('同種的消耗品與雜物疊在同一格', () => {
-    const table: LootTable = { entries: [{ itemId: 'shell', chance: 1 }] }
+    const table: LootTable = { entries: [{ itemId: 'shell', ratio: 4 }] }
     const { game } = killWithLoot(table, [0, 0, 0], [1, 1])
     game.dispatch({ type: 'pick-up', groundItemId: 1 })
     collectUntil(game, found => found.some(event => event.type === 'picked-up'))

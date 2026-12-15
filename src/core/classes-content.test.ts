@@ -3,11 +3,13 @@ import { balanceStrategies } from '../data/balance-strategies'
 import { attributeKeys } from '../data/character'
 import { classes } from '../data/classes'
 import { items, rarities } from '../data/items'
+import { rarityRules } from '../data/loot'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
+import { entryChance } from './loot'
 
 /**
  * 四個職業的內容資料（ADR 0004 的原創命名規則、點數、技能表與來源、每區可用裝備）：直接檢查正式資料。
@@ -20,6 +22,11 @@ const classList = Object.entries(classes)
 
 const shopIds = new Set(Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : []))))
 const lootOf = (kind: string) => monsterKinds[kind]?.loot?.entries ?? []
+/** 這種怪物掉某道具的機率（1 倍掉寶倍率）；不掉算 1，讓「機率低」的斷言失敗。 */
+const chanceOf = (kind: string, itemId: string) => {
+  const entry = lootOf(kind).find(candidate => candidate.itemId === itemId)
+  return entry ? entryChance(items, entry) : 1
+}
 const dropIds = (kinds: readonly string[]) => new Set(kinds.flatMap(kind => lootOf(kind).map(entry => entry.itemId)))
 const deepestZone = trainingZones.at(-1)
 const bookOf = (skillId: string) => Object.entries(items).find(([, item]) => item.use?.kind === 'learn-skill' && item.use.skillId === skillId)?.[0]
@@ -149,7 +156,7 @@ describe('職業的技能表', () => {
       expect(shopIds.has(id), id).toBe(false)
       expect(droppedBy(id).length, id).toBeGreaterThan(0)
       expect(droppedBy(id).filter(kind => !deepestZone?.kinds.includes(kind)), id).toEqual([])
-      for (const kind of droppedBy(id)) expect(lootOf(kind).find(entry => entry.itemId === id)?.chance ?? 1, id).toBeLessThanOrEqual(0.002)
+      for (const kind of droppedBy(id)) expect(chanceOf(kind, id), id).toBeLessThanOrEqual(rarityRules.rare.baseChance)
     }
   })
 
@@ -164,7 +171,7 @@ describe('職業的技能表', () => {
         } else if (minLevel >= 20) {
           expect(droppers.filter(kind => !deepestZone?.kinds.includes(kind)), id + ' ' + skillId).toEqual([])
         }
-        for (const kind of droppers) expect(lootOf(kind).find(entry => entry.itemId === bookId)?.chance ?? 1, id + ' ' + skillId).toBeLessThanOrEqual(0.005)
+        for (const kind of droppers) expect(chanceOf(kind, bookId), id + ' ' + skillId).toBeLessThanOrEqual(rarityRules.rare.baseChance)
       }
     }
   })

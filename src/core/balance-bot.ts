@@ -291,7 +291,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
       if (ground.loot.kind === 'gold') return true
       const item = items[ground.loot.itemId]
       if (item?.kind === 'consumable') return (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
-      if (item?.kind === 'weapon' || item?.kind === 'armor') return usable(item) && (gearScore(item) > gearScore(wornIn(snap, item.slot ?? '')) || targetGear.has(ground.loot.itemId))
+      if (item?.kind === 'weapon' || item?.kind === 'armor') return usable(item) && (item.minLevel ?? 0) <= c.level && (gearScore(item) > gearScore(wornIn(snap, item.slot ?? '')) || targetGear.has(ground.loot.itemId))
       return false
     }
     const loot = nearest(snap.groundItems.filter(item => !refused.has(item.id) && wanted(item) && distance(item, here) <= PICKUP_RADIUS))
