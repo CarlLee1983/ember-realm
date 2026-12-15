@@ -9,7 +9,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 | `npm run dev` | 開發伺服器（綁 127.0.0.1） |
 | `npm run build` | `tsc --noEmit` 型別檢查後 `vite build` |
 | `npm test` | Vitest，只跑 `src/**/*.test.ts` |
-| `npm run test:coverage` | Vitest 加 v8 覆蓋率，只量 `src/core/`（排除測試、`test-support.ts` 與 `balance-bot.ts`：後兩者不是遊戲規則）；目前行覆蓋率約 99.9% |
+| `npm run test:coverage` | Vitest 加 v8 覆蓋率，只量 `src/core/`（排除測試、`test-support.ts` 與 `balance-bot*.ts`：後兩者不是遊戲規則）；目前行覆蓋率約 99.9% |
 | `npm run test:e2e` | Playwright，測試在 `e2e/`，自動啟動 dev server（port 46201） |
 
 ## 分層（ADR 0002）
@@ -38,8 +38,10 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 內容資料（道具、怪物、掉寶表、商店價目、經驗曲線）已填成正式內容。練功區表在 `src/data/zones.ts`（單一來源，`content.test.ts`、`balance-bot.ts` 都讀它）：每區有 id、名稱、等級段（`levels.from`／`to`，首尾相接）、區內怪物種類與目標裝備。現有三區：近野外 1–12 級（甲蟲、飛蛾）、野外深處 12–22 級（野狼、野豬）、地城 22–28 級（小鬼、石像）；等級段是依實測決定的資料值，不是先訂好再湊，改曲線或怪物經驗後要重量。
 - 目標裝備＝該區獨有（別區怪物不掉）、稀有度最高的武器與防具各一件（近野外 `veil-fang`／`carapace-vest`、野外深處 `wolf-fang`／`charred-hide`、地城 `slag-maul`／`ember-plate`；近野外與野外深處的最高稀有度只到優良與稀有，與 GLOSSARY「目標裝備」的「稀有與史詩」尚有落差，留給世界與裝備階段）。兩件都撿到才算刷到。地城的兩件也掛在小鬼的掉寶表上，因為石像（血厚防高）沒有好武器時打不動，典型玩家不會去打。
 - 經驗曲線（`src/core/experience.ts`，起點 1,500、轉折 40 級，99 級）。怪物經驗隨區域遞增（甲蟲 6、飛蛾 7、野狼 85、野豬 155、小鬼 900、石像 3000），掉寶機率只在目標裝備上為了時間窗口調過。曲線字面值寫在 `progression.test.ts` 與 `death.test.ts`，改曲線要同步改。
-- `src/core/balance-bot.ts` 是腳本化的「典型玩家」，只經核心入口（dispatch、advance、snapshot、drainEvents）玩：依等級與前一區目標裝備是否到手選練功區（沒到手就留在前一區刷）、點最近打得動的怪（近戰傷害扣防禦後 40 秒內打得倒）、只撿金幣、HP 藥水與比身上好或屬於目標裝備的武器防具、血低喝藥、脫戰休息、垃圾重了或沒藥就走回城鎮賣貨補給、換上更好的裝備、有升級點數就分配（不用餘燼精華與屬性重置道具）。走路、休息、往返城鎮的時間都由核心照實算。它回報每區的兩項時間：練過等級段（第一次選這一區的怪到升到該區上界等級）與刷到目標裝備（同一起點到兩件都撿到）。
+- `src/core/balance-bot.ts`（純函式輔助在 `balance-bot-support.ts`）是腳本化的「典型玩家」，只經核心入口（dispatch、advance、snapshot、drainEvents）玩：依等級與前一區目標裝備是否到手選練功區（沒到手就留在前一區刷）、點最近打得動的怪（近戰傷害扣防禦後 40 秒內打得倒）、只撿金幣、HP 藥水與比身上好或屬於目標裝備的武器防具、血低喝藥、脫戰休息、垃圾重了或沒藥就走回城鎮賣貨補給、換上更好的裝備、有升級點數就分配（不用餘燼精華與屬性重置道具）。走路、休息、往返城鎮的時間都由核心照實算。它回報每區的兩項時間：練過等級段（第一次選這一區的怪到升到該區上界等級）與刷到目標裝備（同一起點到兩件都撿到）。
+- 機器人只有一套流程，職業差異放在 `src/data/balance-strategies.ts`（`balanceStrategies`，以職業 id 為鍵，純資料不放函式；新增職業只要補一筆，`classes-content.test.ts` 會擋缺的）：建角配點與升級點數輪替、只用的武器類型、估「打得動」用的輸出（近戰、遠程或主力法術）、出手優先序（`SkillRule`：技能 id 加目標最大 HP、自己 HP、增益或狀態已在的條件，每個決策步由上而下全部試一遍）、補給（HP／MP 藥水數量、獵燼者的箭矢目標與回城門檻）、喝藥門檻與休息門檻（焰語者以 MP 為主）。操作範圍：守爐衛只用基礎近戰加起手技能與入門增益；獵燼者用弓與起手技能、箭少於門檻就回城買箭；焰語者用火矢與 MP 休息；煙行者先隱身再突襲、低血喝藥；耗血重擊、反擊、護盾、召喚不在內。前一區的「先換裝再深入」只算該職業與策略用得了的目標裝備。`runBalanceBot` 要傳 `classId`；給 `untilLevel` 就練到那一級為止（職業「能跑」檢查），回報 `skillsUsed`（各技能出手次數）。
 - `src/core/balance.test.ts` 在預設倍率（讀 `rateRules.defaults`）下用固定種子 1–4 取平均，對每區斷言：練過等級段 1–1.5 小時、湊齊目標裝備 1–1.5 小時（目前三區約 1.26／1.38／1.23 小時，野外深處貼近上緣）。掉寶讓結果對任何亂數消耗順序的改動很敏感：改了資料或戰鬥規則後，先跑 `npx vitest run src/core/balance.test.ts`，窗口跑掉就調怪物經驗（等級段）與目標裝備掉率（裝備時間），不要先放寬窗口。
+- `src/core/balance-classes.test.ts`：四個職業各用種子 1、預設倍率從 1 級練到 15 級，斷言有練完、總時間低於 3 小時（寬鬆上限，目前守爐衛約 1.6、獵燼者約 1、焰語者與煙行者約 2.3 小時）、策略裡沒條件限制的技能都出過手、獵燼者有回城補箭；守爐衛的按區窗口只看 `balance.test.ts`，職業乘練功區的完整回歸留給同伴階段。
 - 改怪物數值、掉寶表、經驗曲線、商店價目後，先跑 `npx vitest run src/core/content.test.ts src/core/balance.test.ts`，再跑 `death.test.ts`、`progression.test.ts`、`town.test.ts`，e2e 的經驗數字（`combat.spec.ts`、`save.spec.ts` 用 `startNearLevelUp` 起在離升級只差一點的存檔）。
 - 預設倍率是 10／10／3（ADR 0004）；ADR 0004 的證偽條件目前仍成立：預設經驗倍率仍是 10，平衡目標仍是按練功區量測，`src/data/` 沒有逐項對應天堂的數值或名稱。
 

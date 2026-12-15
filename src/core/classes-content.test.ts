@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { balanceStrategies } from '../data/balance-strategies'
 import { attributeKeys } from '../data/character'
 import { classes } from '../data/classes'
 import { items, rarities } from '../data/items'
@@ -202,5 +203,54 @@ describe('每區每職業的可用裝備', () => {
       const usesAmmo = equipped.some(itemId => weaponTypes[items[itemId]?.weaponType ?? '']?.ammo !== undefined)
       expect(ammo !== undefined, id).toBe(usesAmmo)
     }
+  })
+})
+
+describe('每個職業的 balance-bot 策略', () => {
+  it('策略表的鍵與職業資料一一對應', () => {
+    expect(Object.keys(balanceStrategies).sort()).toEqual(Object.keys(classes).sort())
+  })
+
+  it('建角配點湊滿該職業的建角點數，加上基礎屬性後不超過各屬性的建角上限', () => {
+    for (const [id, classDef] of classList) {
+      const strategy = balanceStrategies[id]
+      expect(strategy, id).toBeDefined()
+      const spent = attributeKeys.reduce((sum, key) => sum + (strategy?.creation[key] ?? 0), 0)
+      expect(spent, id).toBe(classDef.creation.points)
+      for (const key of attributeKeys) {
+        const cap = classDef.creation.capOverrides[key] ?? classDef.creation.cap
+        expect(classDef.attributes[key] + (strategy?.creation[key] ?? 0), id + ' ' + key).toBeLessThanOrEqual(cap)
+      }
+    }
+  })
+
+  it('出手優先序只引用該職業的技能，而且至少有一個起手技能；武器類型是該職業能用的', () => {
+    for (const [id, classDef] of classList) {
+      const strategy = balanceStrategies[id]
+      const classSkillIds = classDef.skills.map(entry => entry.skillId)
+      const starters = classDef.skills.filter(entry => entry.starter).map(entry => entry.skillId)
+      const ruleIds = strategy?.skillRules.map(rule => rule.skillId) ?? []
+      for (const skillId of ruleIds) expect(classSkillIds, id + ' ' + skillId).toContain(skillId)
+      expect(ruleIds.some(skillId => starters.includes(skillId)), id).toBe(true)
+      expect(strategy?.weaponTypes.length, id).toBeGreaterThan(0)
+      for (const weaponType of strategy?.weaponTypes ?? []) expect(classDef.weaponTypes, id + ' ' + weaponType).toContain(weaponType)
+    }
+  })
+
+  it('補給清單：箭矢是商人賣的彈藥；吃彈藥的武器職業才有箭矢補給，焰語者以 MP 為主休息並備 MP 藥水', () => {
+    for (const [id] of classList) {
+      const strategy = balanceStrategies[id]
+      const ammo = strategy?.ammo
+      const usesAmmo = (strategy?.weaponTypes ?? []).some(type => weaponTypes[type]?.ammo !== undefined)
+      expect(ammo !== undefined, id).toBe(usesAmmo)
+      if (ammo) {
+        expect(items[ammo.itemId]?.kind, id).toBe('ammo')
+        expect(shopIds.has(ammo.itemId), id).toBe(true)
+        expect(ammo.lowAt, id).toBeLessThan(ammo.target)
+      }
+    }
+    expect(balanceStrategies.flamespeaker?.rest.mpBelow).toEqual(expect.any(Number))
+    expect(balanceStrategies.flamespeaker?.potions.mp).toBeGreaterThan(0)
+    expect(balanceStrategies.warden?.rest.mpBelow).toBeUndefined()
   })
 })

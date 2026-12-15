@@ -16,7 +16,7 @@ const lazy = <T>(make: () => T) => {
   let value: T | undefined
   return () => (value ??= make())
 }
-const runs = lazy(() => seeds.map(seed => runBalanceBot({ rates: rateRules.defaults, seed, limitMs: 12 * HOUR })))
+const runs = lazy(() => seeds.map(seed => runBalanceBot({ classId: 'warden', rates: rateRules.defaults, seed, limitMs: 12 * HOUR })))
 
 const measured = (run: BotRun, zone: string) => {
   const times = run.zones.find(entry => entry.zone === zone)
@@ -54,7 +54,7 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
   })
 
   it('同一個種子重跑結果相同（模擬是可重現的回歸測試）', () => {
-    const again = runBalanceBot({ rates: rateRules.defaults, seed: seeds[0] ?? 1, limitMs: 12 * HOUR })
+    const again = runBalanceBot({ classId: 'warden', rates: rateRules.defaults, seed: seeds[0] ?? 1, limitMs: 12 * HOUR })
     expect(again.zones).toEqual(runs()[0]?.zones)
   })
 }, 300_000)
