@@ -115,6 +115,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`你回復了 ${[...(event.hp > 0 ? [`${event.hp} 點 HP`] : []), ...(event.mp > 0 ? [`${event.mp} 點 MP`] : [])].join('、') || '0 點'}`)
     case 'dashed':
       return plain('你向目標衝刺')
+    case 'monster-spell-started':
+      return plain(`${monsterName(event.monsterId)}開始施放${event.name}，快離開範圍`)
     case 'monster-spell':
       return plain(`${monsterName(event.monsterId)}施放了${event.name}`)
     case 'buff-started':

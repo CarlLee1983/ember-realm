@@ -47,15 +47,15 @@ export function checkSkillData(skills: Skills, weaponTypes: WeaponTypes): void {
   }
 }
 
-/** 開局檢查怪物資料的遠程與法術欄位；不合就丟例外。法術的技能欄位另由 monsterSpellSkills 併進技能檢查。 */
+/** 開局檢查怪物資料的遠程與法術欄位；不合就丟例外。法術的技能欄位（含形狀）另由 monsterSpellSkills 併進技能檢查。 */
 export function checkMonsterData(monsterKinds: MonsterKinds): void {
   for (const [kind, { range, spells }] of Object.entries(monsterKinds)) {
     if (range !== undefined && !positiveInteger(range)) throw new Error(`怪物的射程要是正整數：${kind}`)
     for (const { skill, chance, cooldownMs } of spells ?? []) {
       const { effect } = skill
-      const castable = effect.kind === 'magic-damage' || (effect.kind === 'status' && effect.target === 'enemy')
-      if (!castable) throw new Error(`怪物的法術只能是魔法傷害或對敵人的狀態：${kind} → ${skill.name}`)
-      if (skill.range === undefined || !positiveInteger(skill.range)) throw new Error(`怪物的法術要給射程：${kind} → ${skill.name}`)
+      const castable = effect.kind === 'magic-damage' || (effect.kind === 'strike' && !effect.onHit && effect.shots === undefined) || (effect.kind === 'status' && effect.target === 'enemy')
+      if (!castable) throw new Error(`怪物的法術只能是物理重擊（不帶附帶狀態與連射）、魔法傷害或對敵人的狀態：${kind} → ${skill.name}`)
+      if (skill.range === undefined && skill.shape?.kind !== 'self-circle') throw new Error(`怪物的法術要給射程（自身圓可省略，用半徑）：${kind} → ${skill.name}`)
       if (!probability(chance)) throw new Error(`怪物法術的機率要在 0 到 1 之間（不含 0）：${kind} → ${skill.name}`)
       if (!Number.isInteger(cooldownMs) || cooldownMs < 0) throw new Error(`怪物法術的冷卻要是非負整數（毫秒）：${kind} → ${skill.name}`)
     }

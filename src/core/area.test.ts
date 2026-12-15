@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { affectedMonsters } from './area'
+import { affectedMonsters, areaTiles, membersOf } from './area'
 import type { GameEvent } from './events'
 import { parseMap } from './map'
 import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, type TestGameOptions } from './test-support'
@@ -173,5 +173,37 @@ describe('受影響怪物的純函式（畫面預覽範圍用）', () => {
 
   it('以目標為中心的圓沒有目標時回傳空清單', () => {
     expect(affectedMonsters(map, monsters, { x: 6, y: 2 }, { kind: 'target-circle', radius: 2, maxTargets: 9 }, null)).toEqual([])
+  })
+})
+
+describe('依位置選出對象的純函式（怪物前搖結算、之後的同伴共用）', () => {
+  const map = parseMap(Array.from({ length: 6 }, () => '........'), { x: 7, y: 5 }, [], { safeZone: [{ x: 0, y: 0, width: 3, height: 6 }] })
+  const crowd = [
+    { id: 0, x: 3, y: 3 },
+    { id: 7, x: 4, y: 2 },
+    { id: 3, x: 3, y: 1 },
+    { id: 9, x: 7, y: 2 },
+    { id: 5, x: 1, y: 2 },
+  ]
+
+  it('超過單次上限時留下離中心近的，等距再依 id 由小到大；安全區內的不算', () => {
+    expect(membersOf(map, crowd, { x: 3, y: 2 }, { x: 3, y: 2 }, { kind: 'self-circle', radius: 3, maxTargets: 2 })).toEqual([0, 3])
+    expect(membersOf(map, crowd, { x: 3, y: 2 }, { x: 3, y: 2 }, { kind: 'self-circle', radius: 3, maxTargets: 9 })).toEqual([0, 3, 7])
+  })
+
+  it('以目標為中心的圓用 aim 當中心，不是施放者；單體只有 aim 那一格', () => {
+    expect(membersOf(map, crowd, { x: 7, y: 5 }, { x: 4, y: 2 }, { kind: 'target-circle', radius: 1, maxTargets: 9 })).toEqual([7, 0, 3])
+    expect(membersOf(map, crowd, { x: 7, y: 5 }, { x: 4, y: 2 }, { kind: 'single' })).toEqual([7])
+  })
+
+  it('直線從施放者朝 aim 延伸', () => {
+    expect(membersOf(map, crowd, { x: 7, y: 2 }, { x: 5, y: 2 }, { kind: 'line', length: 4, width: 1, maxTargets: 9 })).toEqual([7])
+  })
+
+  it('預警格子只列地圖內、不含安全區的格子，由上到下、由左到右', () => {
+    expect(areaTiles(map, { kind: 'self-circle', radius: 1, maxTargets: 3 }, { x: 3, y: 0 }, { x: 3, y: 0 })).toEqual([
+      { x: 3, y: 0 }, { x: 4, y: 0 },
+      { x: 3, y: 1 }, { x: 4, y: 1 },
+    ])
   })
 })

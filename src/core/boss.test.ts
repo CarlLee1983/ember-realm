@@ -27,7 +27,7 @@ function fightBoss(rolls: readonly number[], extra: TestGameOptions = {}) {
 describe('首領', () => {
   it('首領生成點的首領進場就在場：帶首領旗標、編號接在一般生成點之後，快照的首領清單列為可出現', () => {
     const game = createGameWithCharacter(lairWorld(), { monsterKinds: { boss: lair() } })
-    expect(game.snapshot().monsters).toEqual([{ id: 1, kind: 'boss', name: '巢母', behaviour: 'passive', boss: true, tame: false, hp: 1, maxHp: 1, x: 6, y: 0, mode: 'idle', statuses: [] }])
+    expect(game.snapshot().monsters).toEqual([{ id: 1, kind: 'boss', name: '巢母', behaviour: 'passive', boss: true, tame: false, hp: 1, maxHp: 1, x: 6, y: 0, mode: 'idle', statuses: [], casting: null }])
     expect(game.snapshot().bosses).toEqual([{ id: 'lair-1', kind: 'boss', name: '巢母', mapId: 'lair', state: 'available', remainingMs: 0 }])
   })
 

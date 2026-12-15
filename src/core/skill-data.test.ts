@@ -51,10 +51,22 @@ describe('開局的怪物資料檢查：遠程與法術', () => {
 
   it('射程、法術的種類、射程、機率、冷卻都要合理', () => {
     expect(withMonster({ range: 0 })).toThrow('怪物的射程')
-    expect(withMonster({ spells: [spell({ effect: { kind: 'heal', amount: 5 } })] })).toThrow('只能是魔法傷害或對敵人的狀態')
+    expect(withMonster({ spells: [spell({ effect: { kind: 'heal', amount: 5 } })] })).toThrow('只能是物理重擊（不帶附帶狀態與連射）、魔法傷害或對敵人的狀態')
     expect(withMonster({ spells: [spell({ range: undefined })] })).toThrow('要給射程')
     expect(withMonster({ spells: [spell({}, 0)] })).toThrow('機率')
     expect(withMonster({ spells: [spell({}, 1, -1)] })).toThrow('冷卻')
+  })
+
+  it('範圍技能：物理重擊可以當怪物法術（不能帶附帶狀態與連射）；自身圓可以省略射程，其他形狀要給', () => {
+    const strike = { kind: 'strike' as const, damageMultiplier: 1.5, hitBonus: 0 }
+    const stomp = { effect: strike, shape: { kind: 'self-circle' as const, radius: 2, maxTargets: 3 }, range: undefined }
+
+    expect(withMonster({ spells: [spell(stomp)] })).not.toThrow()
+    expect(withMonster({ spells: [spell({ ...stomp, castMs: 1500 })] })).not.toThrow()
+    expect(withMonster({ spells: [spell({ ...stomp, effect: { ...strike, onHit: { status: 'stun', chance: 1, durationMs: 1000 } } })] })).toThrow('只能是物理重擊')
+    expect(withMonster({ spells: [spell({ ...stomp, effect: { ...strike, shots: 3 } })] })).toThrow('只能是物理重擊')
+    expect(withMonster({ spells: [spell({ ...stomp, shape: { kind: 'target-circle', radius: 2, maxTargets: 3 } })] })).toThrow('要給射程')
+    expect(withMonster({ spells: [spell({ ...stomp, shape: { kind: 'self-circle', radius: 0, maxTargets: 3 } })] })).toThrow('半徑')
   })
 
   it('怪物法術的狀態欄位也走同一套檢查：成功率超過 100 被擋', () => {

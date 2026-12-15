@@ -3,6 +3,7 @@ import { classes } from '../data/classes'
 import { equipmentSlots, weaponSlotId, type SlotDef } from '../data/equipment'
 import { items, type ItemDef } from '../data/items'
 import { monsterKinds } from '../data/monsters'
+import type { TargetShape } from '../data/skills'
 import { controlStatuses } from '../data/status'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
@@ -189,6 +190,29 @@ describe('首領', () => {
       expect(boss?.exp, zone.name).toBeGreaterThanOrEqual(5 * strongest(kind => kind.exp))
       expect(boss?.attack, zone.name).toBeGreaterThan(strongest(kind => kind.attack))
     }
+  })
+
+  it('首領的範圍技能：第一、二區只近戰；第三區以後各有一個自身圓的大範圍魔法技能（前搖 1.5 到 2.5 秒），第三、五、八區另有一個較小的物理範圍技能', () => {
+    trainingZones.forEach((zone, index) => {
+      const number = index + 1
+      const spells = monsterKinds[zone.boss]?.spells ?? []
+      const big = spells.filter(({ skill }) => skill.shape?.kind === 'self-circle' && skill.castMs !== undefined)
+      const physical = spells.filter(({ skill }) => skill.effect.kind === 'strike')
+      expect(spells.length, zone.name).toBe(number < 3 ? 0 : 1 + ([3, 5, 8].includes(number) ? 1 : 0))
+      if (number < 3) return
+      expect(big, zone.name).toHaveLength(1)
+      const [bigSkill] = big.map(({ skill }) => skill)
+      expect(bigSkill?.castMs ?? 0, zone.name).toBeGreaterThanOrEqual(1500)
+      expect(bigSkill?.castMs ?? 0, zone.name).toBeLessThanOrEqual(2500)
+      expect(bigSkill?.spell, zone.name + ' 大範圍是法術（沉默打得斷）').toBe(true)
+      expect(bigSkill?.effect.kind, zone.name).toBe('magic-damage')
+      if (![3, 5, 8].includes(number)) return
+      expect(physical, zone.name).toHaveLength(1)
+      const small = physical[0]?.skill
+      expect(small?.spell, zone.name + ' 物理技能不受沉默影響').toBeUndefined()
+      const radiusOf = (shape: TargetShape | undefined) => (shape && shape.kind !== 'single' && shape.kind !== 'line' ? shape.radius : 0)
+      expect(radiusOf(small?.shape), zone.name + ' 比大範圍小').toBeLessThan(radiusOf(bigSkill?.shape))
+    })
   })
 
   it('首領掉寶表標 boss：金幣保證（機率 1、下限遠高於一般怪的上限），含這一區的每一件史詩目標裝備', () => {

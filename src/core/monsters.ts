@@ -7,6 +7,19 @@ import { noStatus, slowPercent, statusSnapshots, type StatusSnapshot, type Statu
 /** 被動怪平時 idle，被攻擊後 aggro（鎖定玩家追擊並反擊）；放棄追擊後 returning（走回生成點，不理會玩家）。 */
 export type MonsterMode = 'idle' | 'aggro' | 'returning'
 
+/**
+ * 前搖中的法術（見 GLOSSARY「前搖」）：只存在模擬裡、不存檔。aim 是開始施放時鎖定的目標所在格（目標圓的中心、直線的方向），
+ * tiles 是開始時算好的預警格子；結算時依當時的位置、用同一個形狀重選目標。
+ */
+export interface Casting {
+  /** 施放的法術在 kindData.spells 裡的序號。 */
+  readonly spellIndex: number
+  /** 結算的模擬時間（毫秒）。 */
+  readonly endsAt: number
+  readonly aim: Tile
+  readonly tiles: readonly Tile[]
+}
+
 /** 核心內部的怪物狀態；每次變化都產生新物件，外部拿到的是 MonsterSnapshot。 */
 export interface MonsterState extends Mover {
   /** 生成點的序號 + 1（首領接在一般生成點之後依首領生成點的順序編號）；同一個生成點重生時沿用同一個 id。 */
@@ -23,8 +36,18 @@ export interface MonsterState extends Mover {
   readonly nextAttackAt: number
   /** 各法術（依 kindData.spells 的順序）冷卻結束的時間；沒給的就是可以放。 */
   readonly spellReadyAt: readonly number[]
+  /** 正在前搖的法術；沒有為 null。前搖期間怪物原地不動，被控制、被沉默（法術）或放棄追擊就取消。 */
+  readonly casting: Casting | null
   /** 身上的狀態；不存檔，重生就乾淨。 */
   readonly status: StatusState
+}
+
+/** 前搖中的法術：畫面據此在 tiles 上標預警；remainingMs 是還要多久結算。 */
+export interface CastingSnapshot {
+  readonly name: string
+  readonly castMs: number
+  readonly remainingMs: number
+  readonly tiles: readonly Tile[]
 }
 
 export interface MonsterSnapshot extends Point {
@@ -40,6 +63,8 @@ export interface MonsterSnapshot extends Point {
   readonly maxHp: number
   readonly mode: MonsterMode
   readonly statuses: readonly StatusSnapshot[]
+  /** 正在前搖的法術；沒有為 null。 */
+  readonly casting: CastingSnapshot | null
 }
 
 /** 追擊範圍（格）：首領看 boss 欄位，一般怪看自己的欄位。 */
@@ -88,6 +113,7 @@ function buildMonster(kinds: MonsterKinds, id: number, kind: string, home: Tile,
     mode: 'idle',
     nextAttackAt: 0,
     spellReadyAt: [],
+    casting: null,
     status: noStatus,
   }
 }
@@ -141,6 +167,18 @@ export function attacked(monster: MonsterState, timeMs: number): MonsterState {
   return { ...monster, nextAttackAt: timeMs + Math.round(monster.kindData.attackIntervalMs / speedFactor(monster)) }
 }
 
+function castingSnapshot(monster: MonsterState, now: number): CastingSnapshot | null {
+  const { casting } = monster
+  const skill = casting && monster.kindData.spells?.[casting.spellIndex]?.skill
+  if (!casting || !skill) return null
+  return Object.freeze({
+    name: skill.name,
+    castMs: skill.castMs ?? 0,
+    remainingMs: casting.endsAt - now,
+    tiles: Object.freeze(casting.tiles.map(tile => Object.freeze({ x: tile.x, y: tile.y }))),
+  })
+}
+
 export function monsterSnapshot(monster: MonsterState, now: number): MonsterSnapshot {
   return Object.freeze({
     id: monster.id,
@@ -155,5 +193,6 @@ export function monsterSnapshot(monster: MonsterState, now: number): MonsterSnap
     y: monster.position.y,
     mode: monster.mode,
     statuses: statusSnapshots(monster.status, now),
+    casting: castingSnapshot(monster, now),
   })
 }

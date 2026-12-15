@@ -6,8 +6,11 @@ import type { HarmfulStatus } from './status'
 export type MonsterBehaviour = 'passive' | 'aggressive'
 
 /**
- * 怪物的法術：用玩家技能同一個資料形狀（SkillDef），只支援對玩家的魔法傷害與狀態；怪物沒有 MP，mpCost 與 cooldownMs 填 0，
- * 實際的冷卻看這裡的 cooldownMs。射程與視線規則與玩家一致（skill.range 必填）；沉默的怪物不施放 spell 技能。
+ * 怪物的法術與技能：用玩家技能同一個資料形狀（SkillDef），支援物理重擊（strike：走命中、迴避與防禦）、魔法傷害（magic-damage：走魔法抗性、
+ * 必中、不吃防禦）與對敵人的狀態；怪物沒有 MP，mpCost 與 cooldownMs 填 0，實際的冷卻看這裡的 cooldownMs。
+ * skill.shape 是目標形狀（單體、直線、以目標為中心的圓、自身圓），敵方目標範圍內各自獨立結算，不傷其他怪物、不計入安全區；
+ * 射程與視線規則與玩家一致（skill.range 必填，自身圓可省略、用半徑）；沉默的怪物不施放 skill.spell 標為法術的技能（物理技能不受影響）。
+ * skill.castMs 是前搖（預設沒有，立刻生效）：開始時發事件標出範圍，時間到才依當時的位置重新選目標，前搖中被控制、被沉默（法術）就取消。
  * 出手時間到了且有法術符合條件（冷卻好了、在射程內而且看得到）時，依序各抽一次 chance，第一個成功的施放；
  * 都沒成功就照一般的出手（近戰貼身、遠程在射程內）或等下一輪。
  */
@@ -647,6 +650,18 @@ export const monsterKinds: MonsterKinds = {
     moveSpeed: 2.5,
     sightRange: 0,
     boss: { respawnMs: 600_000, leashRange: 24, seesThroughStealth: true, statusImmune: bossImmunities },
+    spells: [
+      {
+        skill: { name: '熔鐵崩震', description: '巨像震裂腳下的地面，周圍三格內熔鐵炸開（前搖 2 秒，走出去就躲得掉；沉默可以打斷）', mpCost: 0, cooldownMs: 0, castMs: 2000, spell: true, shape: { kind: 'self-circle', radius: 3, maxTargets: 4 }, effect: { kind: 'magic-damage', power: 60 } },
+        chance: 0.5,
+        cooldownMs: 15_000,
+      },
+      {
+        skill: { name: '鐵足踐踏', description: '巨像抬腳踩下，貼身一格內的人都被踩中，沒有前搖', mpCost: 0, cooldownMs: 0, shape: { kind: 'self-circle', radius: 1, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1.3, hitBonus: 10 } },
+        chance: 0.4,
+        cooldownMs: 8000,
+      },
+    ],
     loot: {
       boss: true,
       entries: [

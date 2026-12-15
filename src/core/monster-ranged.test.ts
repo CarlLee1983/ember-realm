@@ -72,7 +72,7 @@ describe('怪物施法', () => {
 
     const events = collectUntil(game, found => found.some(isMonsterAttack))
 
-    expect(events.filter(event => event.type !== 'save-due')).toEqual([{ type: 'monster-spell', monsterId: 1, name: '熔火球' }, spellHit(30)])
+    expect(events.filter(event => event.type !== 'save-due')).toEqual([{ type: 'monster-spell', monsterId: 1, name: '熔火球', center: { x: 0, y: 0 }, targets: [{ target: { kind: 'player' }, damage: 30 }] }, spellHit(30)])
     expect(game.snapshot().character?.hp).toBe(80)
   })
 
@@ -103,7 +103,7 @@ describe('怪物施法', () => {
     const struck = hero(lane(5), caster(sure(stun)), { random: scriptedRandom(0.5) }, { cloak: 'runecloak' })
     const resisted = hero(lane(5), caster(sure(stun)), { random: scriptedRandom(0.9) }, { cloak: 'runecloak' })
 
-    expect(collectUntil(struck, found => found.some(event => event.type === 'monster-spell'))).toContainEqual({ type: 'monster-spell', monsterId: 1, name: '震懾' })
+    expect(collectUntil(struck, found => found.some(event => event.type === 'monster-spell'))).toContainEqual({ type: 'monster-spell', monsterId: 1, name: '震懾', center: { x: 0, y: 0 }, targets: [{ target: { kind: 'player' }, damage: 0 }] })
     expect(struck.snapshot().statuses).toEqual([{ kind: 'stun', strength: 0, remainingMs: 2000 }])
     collectUntil(resisted, found => found.some(event => event.type === 'monster-spell'))
     expect(resisted.snapshot().statuses).toEqual([])

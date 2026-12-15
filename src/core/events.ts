@@ -1,4 +1,5 @@
 import type { DeathGrade } from '../data/death'
+import type { TargetShape } from '../data/skills'
 import type { ReputationTier } from '../data/reputation'
 import type { ItemRef } from './items'
 import type { LoadBand } from './encumbrance'
@@ -97,8 +98,16 @@ export type GameEvent =
   | { readonly type: 'recovered'; readonly hp: number; readonly mp: number }
   /** 位移技能衝刺到了另一格；原地不動（第一步就被擋住）時不發。 */
   | { readonly type: 'dashed'; readonly from: Tile; readonly to: Tile }
-  /** 怪物施放了法術（效果另有 attack、status-applied 事件）；name 是法術名稱。 */
-  | { readonly type: 'monster-spell'; readonly monsterId: number; readonly name: string }
+  /**
+   * 怪物開始前搖（只有帶 castMs 的技能才有）：shape 是技能的目標形狀、center 是範圍的中心格（以目標為中心的圓與單體是開始時鎖定的目標所在格，自身圓與直線是怪物所在格）、
+   * tiles 是會被波及的格子（不含安全區），畫面據此標預警；castMs 之後結算（見 monster-spell），走出格子就躲得掉。
+   */
+  | { readonly type: 'monster-spell-started'; readonly monsterId: number; readonly name: string; readonly castMs: number; readonly shape: TargetShape; readonly center: Tile; readonly tiles: readonly Tile[] }
+  /**
+   * 怪物的法術或技能結算了（單一事件，範圍技能的多個目標都在 targets；傷害另有 attack、狀態另有 status-applied 事件）：name 是技能名稱、
+   * center 是範圍的中心格、targets 是實際受影響的目標（物理沒打中、狀態沒中的不列）與各自的傷害（狀態技能為 0）；沒有人被波及時 targets 為空。
+   */
+  | { readonly type: 'monster-spell'; readonly monsterId: number; readonly name: string; readonly center: Tile; readonly targets: readonly { readonly target: Actor; readonly damage: number }[] }
   | { readonly type: 'buff-started'; readonly skillId: string; readonly name: string; readonly durationMs: number }
   | { readonly type: 'buff-ended'; readonly skillId: string; readonly name: string }
   /** 用技能書學會了一個技能（技能書同時以 item-used 回報消耗）。 */

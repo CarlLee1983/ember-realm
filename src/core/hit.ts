@@ -5,7 +5,7 @@ import type { Random } from './random'
 
 /** 一次受到的攻擊：物理攻擊要判命中與迴避、吃防禦；魔法傷害必中、不吃防禦也不判迴避（傷害已由呼叫端算好）。 */
 export type IncomingHit =
-  | { readonly kind: 'physical'; readonly attacker: CombatStats; /** 相鄰的近戰攻擊才可能觸發反應。 */ readonly melee: boolean }
+  | { readonly kind: 'physical'; readonly attacker: CombatStats; /** 相鄰的近戰攻擊才可能觸發反應。 */ readonly melee: boolean; /** 防禦扣完之後的傷害倍數（怪物的物理技能）；沒給是 1。 */ readonly damageMultiplier?: number }
   | { readonly kind: 'magic'; readonly damage: number }
 
 /** 受擊的一方；玩家與（之後的）同伴都組出這個形狀交給 settleHit。 */
@@ -66,7 +66,7 @@ export function settleHit(random: Random, incoming: IncomingHit, defender: HitDe
     if (!roll.hit) return unhurt(null)
     const counter = incoming.melee ? reactTo(random, incoming.attacker, defender) : null
     if (counter !== null) return unhurt(counter)
-    damage = roll.damage
+    damage = Math.round(roll.damage * (incoming.damageMultiplier ?? 1))
   }
   const final = reduced(damage, defender.damageReduction)
   const absorbed = Math.min(defender.shield, final)

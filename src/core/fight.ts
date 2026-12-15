@@ -9,7 +9,7 @@ import { dropLoot } from './ground-items'
 import { attacked, damaged, freeTileNear, provoke, seesThroughStealthOf, spawnMonster, speedFactor, type MonsterState } from './monsters'
 import { startBossTimer } from './bosses'
 import { monsterTurn } from './monster-ai'
-import { monsterCast } from './monster-spells'
+import { continueCast, monsterCast } from './monster-spells'
 import { tileOf } from './map'
 import { adjustReputation } from './reputation'
 import { scaledExp } from './rates'
@@ -129,16 +129,17 @@ function monsterAttack(s: Session, state: CharacterState, monster: MonsterState)
 
 /**
  * 怪物的一步：無法行動就原地不動、出手計時跟著暫停；減速的怪物移動與出手間隔都變慢。
- * 追擊中出手時間到了，會施法的怪先看法術（見 monsterCast），沒有施法才打普通攻擊或移動。
+ * 前搖中的怪物只等結算或取消（見 continueCast）；追擊中出手時間到了，會施法的怪先看法術（見 monsterCast），沒有施法才打普通攻擊或移動。無法行動也取消前搖。
  */
 export function monsterAct(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
   if (isControlled(monster.status)) {
-    replaceMonster(s, { ...monster, nextAttackAt: monster.nextAttackAt + STEP_MS })
+    replaceMonster(s, { ...monster, casting: null, nextAttackAt: monster.nextAttackAt + STEP_MS })
     return state
   }
   const speed = speedFactor(monster)
   const playerHidden = hasStatus(s.playerStatus, 'stealth') && !seesThroughStealthOf(monster.kindData)
   const turn = monsterTurn(monster, { map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
+  if (monster.casting) return continueCast(s, state, monster, monster.casting, turn.monster)
   const cast = monster.kindData.spells ? monsterCast(s, state, turn.monster, turn.attack) : null
   if (cast) return cast
   if (turn.attack) return monsterAttack(s, state, turn.monster)
