@@ -153,3 +153,39 @@ test('雙手武器在手上時副手格顯示被占用，沒有卸下按鈕；�
   await inventory.getByRole('button', { name: '穿上木製圓盾' }).click()
   await expect(inventory.getByTestId('slot-offhand')).toHaveText(/木製圓盾/)
 })
+
+/** 3 級劍士：身上武器是 +3 蛾翼短刃（最低 12 級）、身體是皮背心；背包有 +6 生鏽短劍、餘燼長劍（最低 28 級）、普通與熾燃武器卷軸。 */
+const enhancedSave = {
+  ...save,
+  inventory: {
+    gold: 12,
+    pack: [
+      { itemId: 'rusty-sword', enhancement: 6, quantity: 1 },
+      { itemId: 'cinder-blade', quantity: 1 },
+      { itemId: 'weapon-enhance-scroll', quantity: 2 },
+      { itemId: 'blaze-weapon-scroll', quantity: 1 },
+    ],
+    equipment: { ...noGear.equipment, weapon: [{ itemId: 'veil-fang', enhancement: 3 }], body: [{ itemId: 'leather-vest', enhancement: 0 }] },
+    ammo: null,
+  },
+}
+
+test('強化過的裝備：欄位與清單顯示「+N 名稱」、含強化的加成與下一階成功率；等級不足寫明最低等級；卷軸寫明類別、安全線與熾燃加幾階', async ({ page }) => {
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(enhancedSave)] as const)
+  await page.reload()
+  await openGame(page)
+  await page.keyboard.press('KeyI')
+  const inventory = page.getByRole('dialog', { name: '背包' })
+  const row = (name: string) => inventory.getByTestId('pack-item').filter({ hasText: name })
+
+  await expect(inventory.getByTestId('slot-weapon')).toContainText('+3 蛾翼短刃')
+  await expect(inventory.getByTestId('slot-weapon').getByTestId('item-bonuses')).toHaveText('加成：武器攻擊 +9、武器命中 +4')
+  await expect(inventory.getByTestId('slot-weapon').getByTestId('item-next-step')).toHaveText('下一階 +4：安全（必成功）')
+  await expect(inventory.getByTestId('slot-body').getByTestId('item-next-step')).toHaveText('下一階 +1：安全（必成功）')
+  await expect(row('+6 生鏽短劍').getByTestId('item-bonuses')).toHaveText('加成：武器攻擊 +8')
+  await expect(row('+6 生鏽短劍').getByTestId('item-next-step')).toHaveText('下一階 +7：成功率 45%')
+  await expect(row('+6 生鏽短劍').getByTestId('level-requirement')).toHaveCount(0)
+  await expect(row('餘燼長劍').getByTestId('level-requirement')).toHaveText('等級不足：最低 28 級')
+  await expect(row('武器強化卷軸').getByTestId('scroll-info')).toHaveText('可強化武器：安全線 +6，過線失敗會毀損')
+  await expect(row('熾燃武器卷軸').getByTestId('scroll-info')).toHaveText('可強化武器：安全線 +6，過線失敗會毀損；熾燃：成功時一次加 1 到 3 階')
+})

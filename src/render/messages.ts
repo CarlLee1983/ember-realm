@@ -4,7 +4,7 @@ import { enhancedName } from '../core/items'
 import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
 import { rejectMessages, statusLabels } from './overlay/labels'
-import { notableDrop, notableExpiry } from './notable'
+import { epicDrop, notableDrop, notableExpiry } from './notable'
 import { goldColor, rarityColors, textColors } from './theme'
 
 /** 訊息欄的一行：道具相關的行用稀有度（或金幣）的顏色。 */
@@ -53,6 +53,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'player-died':
       return plain('你倒下了，在城鎮重生')
     case 'loot-dropped': {
+      const epic = epicDrop(event)
+      if (epic) return { text: `★★【${rarityLabels[epic.rarity]}掉寶】${enhancedName(epic)}掉在地上了！★★`, color: colorOf(epic) }
       const drop = notableDrop(event)
       return drop && { text: `【${rarityLabels[drop.rarity]}掉寶】${enhancedName(drop)}掉在地上了！`, color: colorOf(drop) }
     }
@@ -131,8 +133,9 @@ function itemUsedText({ name, hp, mp }: Extract<GameEvent, { type: 'item-used' }
   return restored.length > 0 ? `你使用了${name}，回復 ${restored.join('、')}` : `你使用了${name}`
 }
 
-function transactionText({ action, name, quantity, gold }: Extract<GameEvent, { type: 'transaction' }>): string {
-  const item = quantity > 1 ? `${name} ×${quantity}` : name
+function transactionText({ action, name, enhancement, quantity, gold }: Extract<GameEvent, { type: 'transaction' }>): string {
+  const shown = enhancedName({ name, enhancement })
+  const item = quantity > 1 ? `${shown} ×${quantity}` : shown
   switch (action) {
     case 'buy':
       return `你花了 ${gold} 金幣買下 ${item}`

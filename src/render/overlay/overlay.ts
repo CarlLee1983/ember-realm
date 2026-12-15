@@ -1,10 +1,11 @@
 import type { GameEvent } from '../../core/events'
-import type { Game, RejectReason } from '../../core/game'
+import type { Command, Game, RejectReason } from '../../core/game'
 import type { NpcRole } from '../../core/map'
 import type { SaveStore } from '../../persistence/save-store'
 import { domTheme } from '../theme'
 import { createCharacterWindow } from './character-window'
 import { createDialogueWindow } from './dialogue-window'
+import { createEnhanceWindow } from './enhance-window'
 import { createInventoryWindow } from './inventory-window'
 import { mountCreateScreen, type UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
@@ -25,8 +26,16 @@ const skillWindowCode = 'KeyK'
 export interface Overlay {
   /** 場景每讀到一個核心事件就轉給這裡；走到 NPC 旁邊（npc-interacted）會打開對應的視窗。 */
   onEvent(event: GameEvent): void
-  /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層。 */
-  onRejected(reason: RejectReason): void
+  /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層，按到強化卷軸（needs-target）就打開強化視窗。 */
+  onRejected(reason: RejectReason, command: Command): void
+}
+
+/** 被拒的使用指令用的是哪種道具：背包的「使用」直接帶道具 id，快捷欄按鍵帶格子、道具在快照的快捷欄裡。 */
+function scrollOf(game: Game, command: Command): string | null {
+  if (command.type === 'use-item') return command.itemId
+  if (command.type !== 'use-hotbar') return null
+  const entry = game.snapshot().hotbar[command.slot]
+  return entry?.kind === 'item' ? entry.item.id : null
 }
 
 /**
@@ -39,10 +48,11 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   document.body.append(root)
 
   const reset = createResetWindow(root, game)
+  const enhance = createEnhanceWindow(root, game)
   const toggles: Readonly<Record<string, () => void>> = {
     [characterWindowCode]: createCharacterWindow(root, game).toggle,
     [optionsWindowCode]: createOptionsWindow(root, game, store).toggle,
-    [inventoryWindowCode]: createInventoryWindow(root, game, reset.open).toggle,
+    [inventoryWindowCode]: createInventoryWindow(root, game, reset.open, enhance.open).toggle,
     [skillWindowCode]: createSkillWindow(root, game).toggle,
   }
   onShortcut(code => toggles[code]?.())
@@ -56,14 +66,19 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   }
   return {
     onEvent(event) {
+      enhance.onEvent(event)
       if (event.type !== 'npc-interacted') return
       for (const [role, service] of Object.entries(services)) {
         if (role === event.role) service.open(event.npcId)
         else service.close()
       }
     },
-    onRejected(reason) {
+    onRejected(reason, command) {
       if (reason === 'needs-allocation') reset.open()
+      if (reason === 'needs-target') {
+        const scrollId = scrollOf(game, command)
+        if (scrollId !== null) enhance.open(scrollId)
+      }
     },
   }
 }

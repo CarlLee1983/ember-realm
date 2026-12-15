@@ -344,6 +344,7 @@
 }
 
 #overlay .slot,
+#overlay .where,
 #overlay .kind,
 #overlay .weight,
 #overlay .empty {
@@ -396,4 +397,64 @@
   margin-right: 6px;
   vertical-align: middle;
   image-rendering: pixelated;
+}
+
+#overlay .confirm-window {
+  width: 380px;
+}
+
+#overlay .confirm-text {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+
+#overlay .confirm-window .actions {
+  gap: 8px;
+}
+
+#overlay .enhance-window {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 440px;
+  max-height: calc(100vh - 32px);
+}
+
+#overlay .enhance-window .scroll-info,
+#overlay .enhance-window .scroll-count {
+  margin: 0 0 6px;
+  color: var(--ember-muted);
+}
+
+#overlay .enhance-window li.disabled {
+  opacity: 0.55;
+}
+
+#overlay .enhance-window .rate.safe {
+  color: var(--ember-gain);
+}
+
+#overlay .enhance-window .rate.risky,
+#overlay .enhance-window .reason {
+  color: var(--ember-warning);
+}
+
+#overlay .enhance-window li[data-selected='true'] {
+  background: var(--ember-block-bg);
+  outline: 1px solid var(--ember-label);
+}
+
+#overlay .detail,
+#overlay .requirement {
+  font-size: 0.85em;
+  color: var(--ember-muted);
+}
+
+#overlay ul.items .detail,
+#overlay ul.items .requirement {
+  flex-basis: 100%;
+}
+
+#overlay .requirement {
+  color: var(--ember-warning);
 }

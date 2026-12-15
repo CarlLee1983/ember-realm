@@ -3,6 +3,7 @@ import type { PackEntrySnapshot } from '../../core/inventory'
 import { enhancedName } from '../../core/items'
 import { sellPrice } from '../../core/shop'
 import { kindLabels, loadSummary } from '../item-labels'
+import { confirmDialog } from './confirm-dialog'
 import { button, el } from './dom'
 import { itemName } from './item-parts'
 import { windowHeader } from './live-window'
@@ -12,12 +13,18 @@ import { createServiceWindow, type ServiceWindow } from './service-window'
 export function createShopWindow(root: HTMLElement, game: Game): ServiceWindow {
   const sellRow = (entry: PackEntrySnapshot, run: (command: { type: 'sell'; itemId: string; quantity?: number; enhancement?: number }) => void) => {
     const { item, quantity } = entry
+    type Sell = Parameters<typeof run>[0]
+    /** 強化過的裝備賣掉不會多拿錢（賣價只看基準價），先彈確認。 */
+    const sell = (command: Sell) =>
+      item.enhancement === 0
+        ? run(command)
+        : confirmDialog(root, { label: '確認賣出', text: `${enhancedName(item)} 已經強化過，商人只看基準價，賣價 ${sellPrice(item)} 金幣，強化不會折算。確定要賣出嗎？`, onConfirm: () => run(command) })
     return el(
       'li',
       { 'data-testid': 'sell-item' },
       itemName(item, quantity),
       el('span', { class: 'weight' }, `賣價 ${sellPrice(item)}`),
-      button('賣出', `賣出${enhancedName(item)}`, () => run({ type: 'sell', itemId: item.id, enhancement: item.enhancement })),
+      button('賣出', `賣出${enhancedName(item)}`, () => sell({ type: 'sell', itemId: item.id, enhancement: item.enhancement })),
       ...(quantity > 1 ? [button('全部賣出', `全部賣出${enhancedName(item)}`, () => run({ type: 'sell', itemId: item.id, quantity, enhancement: item.enhancement }))] : []),
     )
   }

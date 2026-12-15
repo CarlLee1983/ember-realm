@@ -2,6 +2,7 @@ import type { Game } from '../../core/game'
 import type { InventorySnapshot } from '../../core/inventory'
 import { ammoSlotId, offhandSlotId, weaponSlotId, type SlotDef } from '../../data/equipment'
 import { button, el } from './dom'
+import { itemDetails } from './enhance-info'
 import { itemName } from './item-parts'
 
 /** 人形排列的網格位置（欄、列，從 1 起算）：中間一排頭、身、腳，左邊武器與手、右邊副手與飾品，彈藥放左下。多格欄位（戒指）加格號。 */
@@ -50,6 +51,7 @@ export function equipmentDoll(game: Game, inventory: InventorySnapshot, unequip:
       { class: occupied ? 'doll-slot occupied' : 'doll-slot', 'data-testid': `slot-${key}`, ...(place ? { style: `grid-column: ${place.column}; grid-row: ${place.row}` } : {}) },
       el('span', { class: 'slot' }, label),
       content,
+      ...(item && !isAmmo ? itemDetails(game, item) : []),
       ...action,
     )
   }

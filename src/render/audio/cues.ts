@@ -1,6 +1,6 @@
 import type { GameEvent } from '../../core/events'
 import type { SoundCue } from '../../data/audio'
-import { goldPickup, notableDrop } from '../notable'
+import { epicDrop, goldPickup, notableDrop } from '../notable'
 
 /** 這個核心事件要播哪個音效；沒有對應的事件（含未命中）回傳 null。 */
 export function cueFor(event: GameEvent): SoundCue | null {
@@ -13,6 +13,7 @@ export function cueFor(event: GameEvent): SoundCue | null {
     case 'picked-up':
       return goldPickup(event) ? 'coin' : null
     case 'loot-dropped':
+      if (epicDrop(event)) return 'epic-drop'
       return notableDrop(event) ? 'rare-drop' : null
     case 'player-died':
       return 'death'

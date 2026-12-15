@@ -14,9 +14,9 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 分層（ADR 0002）
 
-- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, save? })`（`classes` 是職業資料表（含技能清單與起始配備），核心只查表；`weaponTypes`、`equipmentSlots` 是武器類型與裝備欄位表（欄位帶 `enhanceClass` 強化類別與 `required` 必要旗標），`enhancement` 是強化資料（`src/data/enhancement.ts`：階數上限、各類別安全線與每階加成、成功率表、熾燃權重），`createSession` 以 `checkGearData`、`checkEnhancementData` 檢查道具、欄位、職業清單與強化資料的一致性；`Game.classes`、`Game.weaponTypes`、`Game.equipmentSlots` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
+- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, save? })`（`classes` 是職業資料表（含技能清單與起始配備），核心只查表；`weaponTypes`、`equipmentSlots` 是武器類型與裝備欄位表（欄位帶 `enhanceClass` 強化類別與 `required` 必要旗標），`enhancement` 是強化資料（`src/data/enhancement.ts`：階數上限、各類別安全線與每階加成、成功率表、熾燃權重），`createSession` 以 `checkGearData`、`checkEnhancementData` 檢查道具、欄位、職業清單與強化資料的一致性；`Game.classes`、`Game.weaponTypes`、`Game.equipmentSlots`、`Game.enhancementRules`（道具、欄位與強化資料，畫面餵給 `previewEnhance`）讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
 - `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`learning.ts`（技能學習：判定、來源、快照）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）、`firing.ts`（出手檢查與結算）、`pursuit.ts`（玩家追擊目標）、`area.ts`／`sight.ts`（範圍選取、切比雪夫距離與視線，純函式）、`status.ts`／`hit.ts`（狀態與受擊結算的純規則）、`status-effects.ts`／`status-skills.ts`／`status-tick.ts`／`defense.ts`（對 `Session` 套用狀態、施放、逐步結算與玩家受擊，見「狀態效果與受擊結算」）。
-- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`、`nextThreshold`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
+- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定（稀有以上；史詩另用更醒目的訊息 `★★【史詩掉寶】…★★` 與 `epic-drop` 音效）。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`、`nextThreshold`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
 - `src/data/`：資料定義（地圖、之後的道具、怪物、掉寶表等），與規則程式分離。
 - 尋路使用 `easystarjs`（同步模式），不自己寫尋路。
@@ -131,6 +131,9 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 建角指令是 `create-character { name, classId, points }`（檢查順序名稱、職業 `unknown-class`、配點；沒有換職業的路徑，職業資料表是 `findClass` 查的，只認自己的鍵）。建角畫面分三步（名稱、職業、配點，每步可退回上一步，退回再前進時同職業的配點保留）：職業步左邊清單是名稱加定位，右邊詳情有基礎屬性、HP／MP 成長評級（和所有職業的最高級成長比）、可用武器、可穿防具、起手技能、簡介與標籤（`class-picker.ts`）；配點步讀該職業的建角點數與各屬性建角上限；角色資訊視窗列名稱、職業、等級、經驗、HP／MP、「餘燼精華 已用／上限」、負重、五項屬性、十三項衍生數值與「未分配點數」，有點數時可預覽並確認；被拒原因（`rejectMessages`，`src/render/overlay/labels.ts`）顯示在視窗訊息欄或場景訊息欄。
 - 重置彈出層（`reset-window.ts`）比照建角畫面：屬性預覽、十三項衍生數值與門檻提示都有，剩餘量分成「建角點數」「升級點數」「餘燼精華點數」三個顯示（升級池與精華池在核心裡合成「其餘點數」，畫面分配時先扣升級池）；測試識別都帶 `reset-` 前綴，才不會和同時開著的角色視窗撞名。
 - 倍率下拉的段數讀 `rateRules.steps`；舊版存檔的說明、保留確認與匯入被拒的版本不符訊息見「存檔」。
+- 強化視窗（`enhance-window.ts`）：背包的「使用」或快捷欄按強化卷軸，核心回 `needs-target`（不消耗）時開啟（背包視窗直接呼叫 `openEnhance`，快捷欄數字鍵經 `tapRejections` 轉成 `overlay.onRejected(reason, command)`，由 `scrollOf` 從指令找出卷軸）。列出該卷軸能強化的裝備（身上與背包，背包同階同名合成一列），每列「+N 名稱 → +N+1」、成功率與「（安全）」，已到上限的灰顯並寫原因；成功率、安全與否與拒絕原因全取核心匯出的 `previewEnhance`，規則資料經 `Game.enhancementRules` 給畫面。安全線內單擊「強化」直接送 `enhance`；過線先彈 `confirm-dialog.ts` 的確認（沿用建角畫面的 `.scrim` 遮罩，寫明成功率與「失敗會毀損」，取消不送指令）。結果由 `overlay.onEvent` 收到的 `enhanced` 事件用 `describeEvent` 顯示在視窗訊息行（成功綠、毀損紅），同時進訊息欄；卷軸用完視窗自己關閉，目標與卷軸數依快照即時更新。
+- 背包視窗：裝備欄與清單顯示「+N 名稱」、含強化的有效加成、下一階成功率（`enhance-info.ts` 的 `itemDetails`，兩處共用）、等級不足寫明最低等級（`level-requirement`）、強化卷軸寫明可強化類別、安全線與熾燃加幾階（`scroll-info`）；丟棄與賣出強化階大於 0 的裝備前彈 `confirm-dialog.ts` 的確認。測試識別：`enhance-target`（`data-selected`）、`enhance-scrolls`、`enhance-message`、`item-bonuses`、`item-next-step`。
+- 強化成功與毀損在角色身上冒浮動文字（`強化成功 +N`、`毀損！`）。`window.__ember.hud().floats` 回報最近 50 則浮動文字（Phaser 畫的，DOM 看不到，E2E 靠它）。
 
 - 背包視窗的裝備欄是人形排列（`equipment-doll.ts`）：十格（戒指兩格）加彈藥欄，各格位置在檔內的 `placements` 表（欄位 id 對網格欄列，戒指加格號），欄位本身仍來自 `Game.equipmentSlots`；手上是雙手武器時（查 `Game.weaponTypes` 的握法）副手格顯示「雙手武器占用」且沒有卸下鈕。測試識別 `slot-<欄位 id>`（戒指 `slot-ring-0`、`slot-ring-1`）。穿卸一律走 `equip`／`unequip` 指令。
 
@@ -144,7 +147,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 音效與靜音
 
-- 播放只在畫面層（`src/render/audio/`）：`cues.ts` 把核心事件對到音效（玩家打中 `hit`、被打中 `hurt`、升級 `level-up`、撿金幣 `coin`、稀有度達 `lootRules.notableRarity` 的道具掉落 `rare-drop`、死亡 `death`；未命中不出聲），`sound-player.ts` 用 Phaser 的 sound manager 播放並管理背景音樂，核心不碰音訊。檔名與音量在 `src/data/audio.ts`，檔案放 `public/audio/`。
+- 播放只在畫面層（`src/render/audio/`）：`cues.ts` 把核心事件對到音效（玩家打中 `hit`、被打中 `hurt`、升級 `level-up`、撿金幣 `coin`、稀有度達 `lootRules.notableRarity` 的道具掉落 `rare-drop`、史詩道具掉落 `epic-drop`（比稀有更厚重的鐘聲，判定在 `notable.ts` 的 `epicDrop`）、死亡 `death`；未命中不出聲），`sound-player.ts` 用 Phaser 的 sound manager 播放並管理背景音樂，核心不碰音訊。檔名與音量在 `src/data/audio.ts`，檔案放 `public/audio/`。
 - 所有音訊是 CC0，來源、作者、授權與取得日期記在 `docs/assets.md`；新增或替換素材要在那裡補一列，授權確認不了就不放進 repo。
 - 靜音是存檔層級的 `muted`（指令 `set-muted`，快照 `muted`，變更時發出 `save-due`；建角前也能下，因為建角畫面就有音樂）。選項視窗有勾選框，`M` 鍵切換；場景每幀把快照的 `muted` 套到 sound manager，靜音時音效不播、輸出歸零。
 - 瀏覽器自動播放限制：背景音樂在第一次點擊或按鍵之後才開始，環境還沒解鎖就等 Phaser 的 `unlocked` 事件。E2E 經 `window.__ember.audio()` 看各音效播過幾次與音樂是否在播，不斷言實際聲音。

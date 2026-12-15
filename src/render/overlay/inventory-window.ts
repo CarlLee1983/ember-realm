@@ -3,7 +3,9 @@ import type { Game } from '../../core/game'
 import { roundWeight, type InventorySnapshot, type PackEntrySnapshot } from '../../core/inventory'
 import { enhancedName, slotIdOf, type ItemInfo } from '../../core/items'
 import { kindLabels, loadLabels, loadSummary } from '../item-labels'
+import { confirmDialog } from './confirm-dialog'
 import { button, el } from './dom'
+import { itemDetails } from './enhance-info'
 import { equipmentDoll } from './equipment-doll'
 import { hotbarAssign } from './hotbar-assign'
 import { itemName } from './item-parts'
@@ -27,7 +29,7 @@ function comparison(character: CharacterSnapshot, after: PackEntrySnapshot['stat
 }
 
 /** 背包視窗：金幣、負重、身上裝備（人形排列、可卸下）與背包清單（可穿上、丟棄、使用消耗品、設到快捷欄），穿上前顯示新舊數值比較。 */
-export function createInventoryWindow(root: HTMLElement, game: Game, openReset: () => void): InventoryWindow {
+export function createInventoryWindow(root: HTMLElement, game: Game, openReset: () => void, openEnhance: (scrollId: string) => void): InventoryWindow {
   let panel: HTMLElement | null = null
   let shown = ''
   let message = ''
@@ -41,11 +43,19 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     message = ''
   }
 
-  /** 重置道具的「使用」不直接生效：核心回 needs-allocation，改開重置配點的彈出層。 */
+  /** 重置道具與強化卷軸的「使用」不直接生效：核心回 needs-allocation 改開重置配點的彈出層、回 needs-target 改開強化視窗。 */
   function run(command: Parameters<Game['dispatch']>[0]) {
     const result = game.dispatch(command)
     if (!result.ok && result.reason === 'needs-allocation') openReset()
-    message = result.ok ? '' : rejectMessages[result.reason]
+    if (!result.ok && result.reason === 'needs-target' && command.type === 'use-item') openEnhance(command.itemId)
+    message = result.ok || result.reason === 'needs-target' ? '' : rejectMessages[result.reason]
+  }
+
+  /** 丟棄：強化過的裝備先彈確認（丟下的東西會在地上消失）。 */
+  function drop(item: ItemInfo) {
+    const command = { type: 'drop', itemId: item.id, enhancement: item.enhancement } as const
+    if (item.enhancement === 0) return run(command)
+    confirmDialog(root, { label: '確認丟棄', text: `${enhancedName(item)} 已經強化過，丟下後會掉在地上，一段時間後消失。確定要丟棄嗎？`, onConfirm: () => run(command) })
   }
 
   /** 穿上走的欄位與格：戒指有空格就放空格，沒有就換第一格。 */
@@ -61,15 +71,18 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
         ? [button('使用', `使用${item.name}`, () => run({ type: 'use-item', itemId: item.id })), ...hotbarAssign(game, { kind: 'item', itemId: item.id }, item.name, text => (message = text))]
         : []),
       ...(equip ? [button('穿上', `穿上${enhancedName(item)}`, () => run(equip))] : []),
-      button('丟棄', `丟棄${enhancedName(item)}`, () => run({ type: 'drop', itemId: item.id, enhancement: item.enhancement })),
+      button('丟棄', `丟棄${enhancedName(item)}`, () => drop(item)),
     ]
     const compare = comparison(character, statsIfEquipped)
+    const requirement = item.minLevel !== undefined && item.minLevel > character.level ? `等級不足：最低 ${item.minLevel} 級` : null
     return el(
       'li',
       { 'data-testid': 'pack-item' },
       itemName(item, quantity),
       el('span', { class: 'kind' }, kindLabels[item.kind]),
       el('span', { class: 'weight' }, `重 ${roundWeight(item.weight * quantity)}`),
+      ...itemDetails(game, item),
+      ...(requirement ? [el('span', { class: 'requirement', 'data-testid': 'level-requirement' }, requirement)] : []),
       ...(learn ? [el('span', { class: 'learn-status', 'data-testid': 'learn-status' }, `${learnStatusLabels[learn.status]}${learn.minLevel === null ? '' : `（${learn.name}，最低 ${learn.minLevel} 級）`}`)] : []),
       ...actions,
       ...(compare.length > 0 ? [el('div', { class: 'compare-lines' }, ...compare)] : []),
@@ -104,7 +117,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
   /** 快照內容變了才重建，避免每幀重畫讓按鈕在點擊中途消失。 */
   function sync() {
     const { character, inventory } = game.snapshot()
-    const key = JSON.stringify([inventory, character?.derived, message])
+    const key = JSON.stringify([inventory, character?.level, character?.derived, message])
     if (panel && key !== shown) {
       const next = build()
       if (next) {
@@ -122,7 +135,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     panel = next
     root.append(panel)
     const { character, inventory } = game.snapshot()
-    shown = JSON.stringify([inventory, character?.derived, message])
+    shown = JSON.stringify([inventory, character?.level, character?.derived, message])
     frame = requestAnimationFrame(sync)
   }
 

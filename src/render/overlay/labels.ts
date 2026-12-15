@@ -1,6 +1,7 @@
 import { characterRules, growthRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
-import type { ArmorMaterial } from '../../data/equipment'
+import type { ArmorMaterial, EnhanceClass } from '../../data/equipment'
+import type { BonusKey } from '../../data/items'
 import { rateRules } from '../../data/rates'
 import type { LearnStatus, SkillSource } from '../../core/learning'
 import type { SaveRejection } from '../../core/save'
@@ -32,6 +33,12 @@ export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
   damageReduction: '傷害減免',
   carryCapacity: '負重上限',
 }
+
+/** 裝備加成鍵的名稱：衍生數值同名，另有只給武器用的武器攻擊與武器命中。 */
+export const bonusLabels: Readonly<Record<BonusKey, string>> = { ...statLabels, weaponAttack: '武器攻擊', weaponHit: '武器命中' }
+
+/** 強化類別的名稱；背包的卷軸資訊與強化視窗共用。 */
+export const enhanceClassLabels: Readonly<Record<EnhanceClass, string>> = { weapon: '武器', armor: '防具' }
 
 export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'no-character': '還沒有建立角色',

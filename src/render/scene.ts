@@ -18,7 +18,7 @@ import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, 
 import { MapLayer } from './map-layer'
 import { describeDeathLoss, describeEvent } from './messages'
 import { MonsterViews } from './monster-views'
-import { notableDrop, goldPickup } from './notable'
+import { epicDrop, notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { flyProjectile, type Flight } from './projectile'
@@ -46,12 +46,16 @@ export interface HudReport {
   readonly flights: Readonly<Record<Flight, number>>
   /** 範圍預覽目前會打到的怪物 id。 */
   readonly preview: readonly number[]
+  /** 到目前為止冒過的浮動文字（傷害、強化結果、掉寶名稱……），由舊到新。 */
+  readonly floats: readonly string[]
 }
 
 /** 一幀最多推進的時間，避免分頁切回來時一次跳很遠。 */
 const maxFrameMs = 100
 /** 浮動文字出現的位置離腳下的高度（像素）。 */
 const floatHeight = 18
+/** HudReport 最多留幾則浮動文字（只給 E2E 看，不讓它無限增長）。 */
+const maxFloatLog = 50
 /** 飛行動畫的起點與終點離腳下的高度（像素）：大約在身體中段。 */
 const flightHeight = 14
 
@@ -66,6 +70,8 @@ export class WorldScene extends Phaser.Scene {
   private preview!: SkillPreview
   private readonly flights: Record<Flight, number> = { arrow: 0, spell: 0 }
   private audio!: SoundPlayer
+  /** 到目前為止冒過的浮動文字，由舊到新。 */
+  private readonly floated: string[] = []
   /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
   private layer!: MapLayer
   private mapId = ''
@@ -149,7 +155,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** 底部面板與動畫的狀況，給 E2E 觀察。 */
   hudReport(): HudReport {
-    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected }
+    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated] }
   }
 
   /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */
@@ -177,20 +183,22 @@ export class WorldScene extends Phaser.Scene {
     const message = describeEvent(event, id => this.monsters.nameOf(id))
     if (message) this.hud.addMessage(message)
     for (const line of describeDeathLoss(event)) this.hud.addMessage(line)
-    const depth = panelDepth - 1
     const drop = notableDrop(event)
     const gold = goldPickup(event)
     if (event.type === 'level-up') {
-      floatText(this, this.above(snapshot.player), '升級！', textColors.levelUp, depth)
+      this.float(this.above(snapshot.player), '升級！', textColors.levelUp)
     } else if (event.type === 'loot-dropped' && drop) {
-      floatText(this, this.above(event), enhancedName(drop), rarityColors[drop.rarity], depth)
+      this.float(this.above(event), epicDrop(event) ? `★ ${enhancedName(drop)} ★` : enhancedName(drop), rarityColors[drop.rarity])
+    } else if (event.type === 'enhanced') {
+      const success = event.result === 'success'
+      this.float(this.above(snapshot.player), success ? `強化成功 +${event.after}` : '毀損！', success ? textColors.enhanceSuccess : textColors.damageTaken)
     } else if (gold) {
-      floatText(this, this.above(snapshot.player), `+${gold.amount}`, goldColor, depth)
+      this.float(this.above(snapshot.player), `+${gold.amount}`, goldColor)
     } else if (event.type === 'counter-struck') {
       const at = this.monsters.positionOf(event.monsterId)
-      if (at) floatText(this, this.above(at), `反擊！ ${event.damage}`, textColors.counter, depth)
+      if (at) this.float(this.above(at), `反擊！ ${event.damage}`, textColors.counter)
     } else if (event.type === 'shield-absorbed') {
-      floatText(this, this.above(snapshot.player), `護盾 -${event.amount}`, textColors.shield, depth)
+      this.float(this.above(snapshot.player), `護盾 -${event.amount}`, textColors.shield)
     } else if (event.type === 'attack') {
       const toPlayer = event.target.kind === 'player'
       const at = this.positionOf(event.target, snapshot)
@@ -199,8 +207,15 @@ export class WorldScene extends Phaser.Scene {
       this.launch(event, at, snapshot)
       const text = event.hit ? String(event.damage) : '未命中'
       const color = !event.hit ? textColors.miss : toPlayer ? textColors.damageTaken : textColors.damageDealt
-      floatText(this, this.above(at), text, color, depth)
+      this.float(this.above(at), text, color)
     }
+  }
+
+  /** 浮動文字；文字另記一份給 E2E 的 HudReport 看（Phaser 畫的，DOM 看不到）。 */
+  private float(at: Point, text: string, color: string) {
+    this.floated.push(text)
+    if (this.floated.length > maxFloatLog) this.floated.shift()
+    floatText(this, at, text, color, panelDepth - 1)
   }
 
   private positionOf(actor: Actor, snapshot: Snapshot): Point | null {
