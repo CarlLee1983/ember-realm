@@ -29,6 +29,7 @@ export const npcArt = {
   storekeeper: 'actors/storekeeper',
   priest: 'actors/priest',
   teleporter: 'actors/teleporter',
+  'quest-giver': 'actors/quest-giver',
   guard: 'actors/guard',
 } as const satisfies Readonly<Record<NpcRole, string>>
 

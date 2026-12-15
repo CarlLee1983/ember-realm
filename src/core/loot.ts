@@ -32,6 +32,8 @@ export type LootRates = Pick<Rates, 'drop' | 'gold'>
 
 const baseRates: LootRates = { drop: 1, gold: 1 }
 
+const noQuestItems: ReadonlySet<string> = new Set()
+
 /** 掉寶條目在 1 倍掉寶倍率下的機率：道具稀有度的基準機率乘條目比例，封頂於 1；道具不在資料表為 0。 */
 export function entryChance(items: Items, { itemId, ratio = 1 }: LootEntry): number {
   const item = items[itemId]
@@ -49,12 +51,14 @@ export function checkLootTable(table: LootTable, items: Items, kind: string) {
 
 /**
  * 依掉寶表抽一次：先依條目順序各取一個亂數，再取金幣的機率與數量兩個亂數（金幣沒掉也照取數量），
- * 讓亂數序列只取決於掉寶表，與抽中與否無關。
+ * 讓亂數序列只取決於掉寶表，與抽中與否無關。任務道具的條目有「任務條件」：道具 id 不在 openQuestItems（進行中、還沒收集夠的任務目標）裡就整條略過、不取亂數，
+ * 在條件內時機率和其他條目一樣是 min(1, 基礎 × 掉寶倍率)。
  */
-export function rollLoot(table: LootTable, items: Items, random: Random, rates: LootRates = baseRates): readonly Loot[] {
+export function rollLoot(table: LootTable, items: Items, random: Random, rates: LootRates = baseRates, openQuestItems: ReadonlySet<string> = noQuestItems): readonly Loot[] {
   const chanceOf = (base: number) => Math.min(1, base * rates.drop)
   const drops: Loot[] = []
   for (const entry of table.entries) {
+    if (items[entry.itemId]?.quest && !openQuestItems.has(entry.itemId)) continue
     const info = itemInfo(items, entry.itemId)
     if (random() < chanceOf(entryChance(items, entry)) && info) drops.push(itemLoot(info, entry.quantity ?? 1))
   }

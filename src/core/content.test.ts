@@ -10,6 +10,7 @@ import { reputationRules } from '../data/reputation'
 import { satietyRules } from '../data/satiety'
 import { storageRules } from '../data/storage'
 import { monsterKinds } from '../data/monsters'
+import { quests } from '../data/quests'
 import { rateRules } from '../data/rates'
 import { skills } from '../data/skills'
 import { harmfulStatuses, magicResistReductionCap, magicResistReductions } from '../data/status'
@@ -38,28 +39,32 @@ const spawnedKinds = new Set(Object.values(world.maps).flatMap(map => [...map.mo
 const shopEntries = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock : [])))
 /** 價目價的每個可能值：固定價就是它自己，階梯表是每一段的價。 */
 const listedPrices = (price: number | PriceTable): readonly number[] => (typeof price === 'number' ? [price] : price.map(entry => entry.price))
+/** 等級任務的獎勵（專屬裝備與招牌技能書）：只有任務給，也算拿得到。 */
+const questRewardIds = quests.flatMap(quest => quest.rewards.map(reward => reward.itemId))
 const dropsOf = (kind: string) => (monsterKinds[kind]?.loot?.entries ?? []).map(entry => entry.itemId)
 
 describe('內容資料', () => {
-  it('沒有佔位名稱：道具、怪物、技能、NPC、地圖的名稱與說明不含佔位字樣，名稱各自不重複', () => {
+  it('沒有佔位名稱：道具、怪物、技能、NPC、地圖、任務的名稱與說明不含佔位字樣，名稱各自不重複', () => {
     const names = [
       ...Object.values(items).map(item => item.name),
       ...Object.values(monsterKinds).map(kind => kind.name),
       ...Object.values(skills).map(skill => skill.name),
       ...Object.values(world.maps).flatMap(map => [map.name, ...map.npcs.map(npc => npc.name)]),
+      ...quests.map(quest => quest.name),
     ]
-    const texts = [...names, ...Object.values(skills).map(skill => skill.description)]
+    const texts = [...names, ...Object.values(skills).map(skill => skill.description), ...quests.map(quest => quest.text)]
 
     expect(texts.filter(text => placeholderWords.test(text))).toEqual([])
     expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([])
     expect(names.filter(name => name.trim() === '')).toEqual([])
   })
 
-  it('每個掉寶表條目都指向存在的道具，算出的機率（稀有度基準 × 比例）落在該稀有度的機率帶內；每種怪物都有金幣', () => {
+  it('每個掉寶表條目都指向存在的道具，算出的機率（稀有度基準 × 比例）落在該稀有度的機率帶內（任務道具不受機率帶約束，份量由 quests-content.test.ts 的期望擊殺數管）；每種怪物都有金幣', () => {
     for (const [kind, { loot }] of Object.entries(monsterKinds)) {
       for (const entry of loot?.entries ?? []) {
         const item = items[entry.itemId]
         expect(item, kind + ' 掉 ' + entry.itemId).toBeDefined()
+        if (item?.quest) continue
         const { band } = rarityRules[item?.rarity ?? 'common']
         const chance = entryChance(items, entry)
         expect(chance, kind + ' 掉 ' + entry.itemId).toBeGreaterThanOrEqual(band.min)
@@ -155,8 +160,9 @@ describe('內容資料', () => {
     expect([...Object.values(zones).flat(), ...trainingZones.map(zone => zone.boss), ...trainingZones.flatMap(zone => zone.tame)].sort()).toEqual([...spawnedKinds].sort())
   })
 
-  it('沒有孤兒道具：每個道具要嘛有怪物掉、要嘛商店賣、要嘛是起始配備', () => {
+  it('沒有孤兒道具：每個道具要嘛有怪物掉、要嘛商店賣、要嘛是起始配備、要嘛是等級任務的獎勵', () => {
     const obtainable = new Set([
+      ...questRewardIds,
       ...Object.keys(monsterKinds).flatMap(dropsOf),
       ...shopEntries.map(entry => entry.itemId),
       ...Object.values(classes).flatMap(classDef => classDef.starterKit.items.map(entry => entry.itemId)),
@@ -301,7 +307,7 @@ describe('內容資料', () => {
 
 describe('技能與技能書', () => {
   const books = Object.entries(items).flatMap(([id, item]) => (item.use?.kind === 'learn-skill' ? [{ id, skillId: item.use.skillId }] : []))
-  const obtainable = new Set([...Object.keys(monsterKinds).flatMap(dropsOf), ...shopEntries.map(entry => entry.itemId)])
+  const obtainable = new Set([...Object.keys(monsterKinds).flatMap(dropsOf), ...shopEntries.map(entry => entry.itemId), ...questRewardIds])
 
   it('每個職業的技能清單引用存在的技能，恰好兩個起手技能（1 級），最低學習等級隨階數不遞減', () => {
     for (const [id, { skills: list }] of Object.entries(classes)) {
@@ -325,7 +331,7 @@ describe('技能與技能書', () => {
     expect(books.map(book => book.skillId).filter((skillId, index, all) => all.indexOf(skillId) !== index)).toEqual([])
   })
 
-  it('每個非起手技能都有書、書拿得到（商店賣或怪物掉）；每個技能至少屬於一個職業', () => {
+  it('每個非起手技能都有書、書拿得到（商店賣、怪物掉或等級任務給）；每個技能至少屬於一個職業', () => {
     const booked = new Set(books.filter(book => obtainable.has(book.id)).map(book => book.skillId))
     const listed = new Set(Object.values(classes).flatMap(classDef => classDef.skills.map(entry => entry.skillId)))
     const missing = Object.values(classes).flatMap(classDef => classDef.skills.filter(entry => !entry.starter && !booked.has(entry.skillId)).map(entry => entry.skillId))

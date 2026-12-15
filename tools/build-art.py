@@ -193,6 +193,7 @@ DOLLS = {
     "actors/storekeeper": ["base/gnome_male", "legs/pants_darkgreen", "boots/short_brown", "body/jacket_2", "hair/brown_1", "cloak/green"],
     "actors/priest": ["base/human_female", "boots/short_brown", "body/robe_blue_white", "head/hood_gray"],
     "actors/teleporter": ["base/elf_male", "boots/short_brown", "body/robe_purple", "head/hood_black_2"],
+    "actors/quest-giver": ["base/human_male", "boots/short_brown", "body/robe_brown", "hair/short_white", "beard/long_white", "hand_right/quarterstaff_1"],
     "actors/guard": ["base/human_male", "legs/metal_gray", "boots/middle_gray", "body/half_plate", "head/helm_plume", "hand_right/spear", "hand_left/shield_kite_1"],
 }
 

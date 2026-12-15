@@ -1,7 +1,13 @@
-import type { Items } from '../data/items'
+import type { ItemDef, Items } from '../data/items'
 import type { MonsterKinds } from '../data/monsters'
 import type { TrainingZone } from '../data/zones'
 import { zoneMonsters } from './zones'
+
+/** 比較「同一類」裝備的分組：武器看武器類型，防具看欄位加材質（見 spec「結構規則」）。 */
+export const gearGroupOf = (item: ItemDef) => (item.kind === 'weapon' ? 'weapon:' + item.weaponType : 'armor:' + item.slot + ':' + item.armorMaterial)
+
+/** 主要數值：武器看攻擊加成、法杖看魔法傷害加成，防具看防禦加成。 */
+export const mainStatOf = (item: ItemDef) => (item.kind === 'weapon' ? (item.weaponType === 'staff' ? item.bonuses?.magicDamage : item.bonuses?.weaponAttack) : item.bonuses?.defense) ?? 0
 
 /** 這個練功區的怪物（含首領）掉寶表裡的所有道具 id。 */
 function dropsOf(zone: TrainingZone, kinds: MonsterKinds): readonly string[] {

@@ -121,6 +121,14 @@ export type GameEvent =
   | { readonly type: 'zone-entered'; readonly zoneId: string; readonly name: string; readonly from: number; readonly to: number }
   /** 玩家走上場景切換點或被傳回城鎮，換到另一張地圖；name 是新地圖的名稱。 */
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
+  /** 接取了等級任務（之後一定接 save-due）。 */
+  | { readonly type: 'quest-accepted'; readonly questId: string; readonly name: string }
+  /** 等級任務的進度改變（之後一定接 save-due）：current 是目前數量（最多到 required）、done 表示目標達成可以回報。 */
+  | { readonly type: 'quest-progress'; readonly questId: string; readonly name: string; readonly current: number; readonly required: number; readonly done: boolean }
+  /** 回報完成了等級任務（之後一定接 save-due）：rewards 是領到的獎勵道具（裝備是強化階 0 的實例）與數量。 */
+  | { readonly type: 'quest-completed'; readonly questId: string; readonly name: string; readonly rewards: readonly (ItemRef & { readonly quantity: number })[] }
+  /** 放棄了進行中的等級任務，進度與任務道具已清掉（之後一定接 save-due）。 */
+  | { readonly type: 'quest-abandoned'; readonly questId: string; readonly name: string }
   /** 首領被擊殺（接在 killed 之後，再接 save-due：重生計時要撐過重新載入）；kind 是種類 id，spawnId 是首領生成點 id，respawnMs 是多久後再現（不隨倍率縮放）。 */
   | { readonly type: 'boss-killed'; readonly monsterId: number; readonly kind: string; readonly spawnId: string; readonly respawnMs: number }
   /** 被擊殺的怪物重生了（首領計時到期在場時也是）；monsterId 與它被擊殺前相同。 */
@@ -133,7 +141,7 @@ export type GameEvent =
   | { readonly type: 'shield-absorbed'; readonly amount: number; readonly remaining: number }
   /** 玩家迴避了近戰攻擊並對那隻怪物還擊；damage 是反擊造成的傷害（怪物被打死時另有 killed）。 */
   | { readonly type: 'counter-struck'; readonly monsterId: number; readonly damage: number }
-  /** 該存檔了（升級、交易、回城、傳送、道具到期、死亡、使用餘燼精華、學會技能、重置屬性、強化、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、傳送、道具到期、任務變化、死亡、使用餘燼精華、學會技能、重置屬性、強化、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

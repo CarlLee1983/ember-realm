@@ -94,6 +94,14 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return { text: `${event.name}到期消失了`, color: rarityColors[event.rarity] }
     case 'zone-entered':
       return plain(`進入${event.name}（${event.from} 到 ${event.to} 級）`)
+    case 'quest-accepted':
+      return plain(`接取了任務：${event.name}`)
+    case 'quest-progress':
+      return plain(event.done ? `任務「${event.name}」目標達成（${event.current}／${event.required}），回去回報吧` : `任務「${event.name}」進度 ${event.current}／${event.required}`)
+    case 'quest-completed':
+      return plain(`完成了任務：${event.name}，獲得 ${event.rewards.map(reward => (reward.quantity > 1 ? `${enhancedName(reward)} ×${reward.quantity}` : enhancedName(reward))).join('、')}`)
+    case 'quest-abandoned':
+      return plain(`放棄了任務：${event.name}`)
     case 'boss-killed':
       return plain(`${monsterName(event.monsterId)}被擊倒了，${event.respawnMs / 60_000} 分鐘後再現`)
     case 'npc-interacted':

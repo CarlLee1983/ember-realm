@@ -109,7 +109,14 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'settlement-not-found': '沒有這個據點',
   'settlement-unvisited': '還沒到過那個據點：先走到那裡，傳送師才送得過去',
   'already-here': '你已經在那個據點了',
-  'item-bound': '綁定的道具不能賣、不能存、不能丟',
+  'item-bound': '綁定的道具與任務道具不能賣、不能存、不能丟',
+  'quest-not-found': '沒有這個任務',
+  'class-mismatch': '這不是你的職業的任務',
+  'quest-done': '這個任務已經完成過了',
+  'quest-active': '已經有進行中的等級任務：先完成或放棄它',
+  'quest-not-active': '這個任務不在進行中',
+  'objective-unmet': '任務目標還沒達成',
+  'load-full': '負重已滿，領不了獎勵：先丟棄或賣掉一些東西，任務會保留',
 }
 
 /** 狀態效果的名稱；訊息欄與狀態圖示列共用。 */
@@ -142,6 +149,7 @@ export const armorMaterialLabels: Readonly<Record<ArmorMaterial, string>> = {
 export const skillSourceLabels: Readonly<Record<SkillSource, string>> = {
   shop: '商人販售',
   drop: '怪物掉落',
+  quest: '任務獎勵',
 }
 
 const saveRejectMessages: Readonly<Record<SaveRejection, string>> = {

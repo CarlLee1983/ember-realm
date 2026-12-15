@@ -9,6 +9,7 @@ import type { DeathGrade } from '../data/death'
 import { tileOf, type Point, type Tile } from './map'
 import { monsterSnapshot, type MonsterSnapshot } from './monsters'
 import { npcSnapshot, type NpcSnapshot } from './npcs'
+import { questSnapshots, savedQuests, type QuestSnapshot } from './quest-state'
 import type { Rates } from './rates'
 import { reputationTier } from './reputation'
 import { saveVersion, type SaveData } from './save'
@@ -47,6 +48,8 @@ export interface Snapshot {
   readonly monsters: readonly MonsterSnapshot[]
   /** 世界裡每個首領生成點的狀態（可出現或計時中，計時中帶剩餘毫秒）；畫面只顯示目前地圖的。 */
   readonly bosses: readonly BossSnapshot[]
+  /** 玩家職業的每個等級任務（依任務表的順序）：狀態、目標與進度、任務 NPC 與獎勵；NPC 對話與任務紀錄視窗依它出現按鈕，畫面不自己判定規則。建角前為空。 */
+  readonly quests: readonly QuestSnapshot[]
   readonly groundItems: readonly GroundItemSnapshot[]
   readonly inventory: InventorySnapshot
   readonly npcs: readonly NpcSnapshot[]
@@ -112,6 +115,7 @@ export function buildSnapshot(s: Session): Snapshot {
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),
     bosses: bossSnapshots(s),
+    quests: questSnapshots(s),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
     inventory: inventorySnapshot(
       s.inventory,
@@ -163,5 +167,6 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     groundItems: savedGroundItems(s.ground, s.timeMs),
     visitedSettlements: [...s.visited],
     bossRespawns: { ...savedBossTimers(s) },
+    quests: savedQuests(s.questLog),
   }
 }

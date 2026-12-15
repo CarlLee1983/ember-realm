@@ -7,6 +7,7 @@ import type { LearnRejection } from '../learning'
 import type { EquipRejection } from '../equipment'
 import type { Tile } from '../map'
 import type { PriestRejection } from '../priest'
+import type { QuestCommand, QuestRejection } from '../quests'
 import type { RatesRejection, Rates } from '../rates'
 import type { SkillRejection } from '../skills'
 import type { TeleportCommand, TeleportRejection } from '../teleport'
@@ -40,6 +41,8 @@ export type Command =
   | { readonly type: 'atone' }
   /** 傳送到到訪過的據點：來源是傳送師（要站在旁邊、付傳送費）或限時傳送道具（背包裡要有、免費、不必靠近傳送師）；規則與拒絕原因見 teleport。 */
   | TeleportCommand
+  /** 等級任務：站在任務 NPC 旁接取或回報（回報領獎勵），放棄不必靠近；規則與拒絕原因見 runQuestCommand。 */
+  | QuestCommand
   /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
   /** 使用快捷欄第 slot 格的技能或消耗品。 */
@@ -64,6 +67,7 @@ export type RejectReason =
   | TownRejection
   | PriestRejection
   | TeleportRejection
+  | QuestRejection
   | HotbarRejection
   | SkillRejection
   | ConsumeRejection

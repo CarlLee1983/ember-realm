@@ -8,7 +8,7 @@ import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { trainingZones, type TrainingZone } from '../data/zones'
 import { inSafeZone, type Tile } from './map'
-import { targetGearOf } from './target-gear'
+import { gearGroupOf, mainStatOf, targetGearOf } from './target-gear'
 import { distancesFrom, entranceTiles, key } from './world-paths'
 import { zoneAt, zoneMonsters } from './zones'
 
@@ -28,13 +28,9 @@ const requiredSlots = equipmentSlots.filter(slot => slot.required)
 const shopIds = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : [])))
 const bodySlot = 'body'
 
-/** 比較「同一類」裝備的分組：武器看武器類型，防具看欄位加材質（見 spec「結構規則」）。 */
-const groupOf = (item: ItemDef) => (item.kind === 'weapon' ? 'weapon:' + item.weaponType : 'armor:' + item.slot + ':' + item.armorMaterial)
-/** 主要數值：武器看攻擊加成、法杖看魔法傷害加成，防具看防禦加成。 */
-const mainStat = (item: ItemDef) => (item.kind === 'weapon' ? (item.weaponType === 'staff' ? item.bonuses?.magicDamage : item.bonuses?.weaponAttack) : item.bonuses?.defense) ?? 0
 const bestByGroup = (list: readonly { readonly item: ItemDef }[]) => {
   const best = new Map<string, number>()
-  for (const { item } of list) best.set(groupOf(item), Math.max(best.get(groupOf(item)) ?? 0, mainStat(item)))
+  for (const { item } of list) best.set(gearGroupOf(item), Math.max(best.get(gearGroupOf(item)) ?? 0, mainStatOf(item)))
   return best
 }
 const canWear = (classId: string, slot: SlotDef, item: ItemDef) => {
@@ -127,7 +123,7 @@ describe('目標裝備（由掉寶表推導）', () => {
   it('第一區的稀有目標裝備強過商店賣的同類裝備', () => {
     const shop = shopIds.flatMap(id => (items[id] && (items[id].kind === 'weapon' || items[id].kind === 'armor') ? [{ item: items[id] }] : []))
     const shopBest = new Map<string, number>()
-    for (const { item } of shop) shopBest.set(item.kind === 'weapon' ? groupOf(item) : 'armor:' + item.slot, Math.max(shopBest.get(item.kind === 'weapon' ? groupOf(item) : 'armor:' + item.slot) ?? 0, mainStat(item)))
+    for (const { item } of shop) shopBest.set(item.kind === 'weapon' ? gearGroupOf(item) : 'armor:' + item.slot, Math.max(shopBest.get(item.kind === 'weapon' ? gearGroupOf(item) : 'armor:' + item.slot) ?? 0, mainStatOf(item)))
     let compared = 0
     for (const [group, best] of bestByGroup(rareTargetsOf(trainingZones[0]))) {
       const shopped = shopBest.get(group.startsWith('weapon:') ? group : group.split(':').slice(0, 2).join(':'))

@@ -115,6 +115,7 @@ export async function startNearLevelUp(page: Page) {
     groundItems: [],
     visitedSettlements: ['ember-hearth'],
     bossRespawns: {},
+    quests: {},
     casualMode: false,
     muted: false,
     rates: { exp: 20, gold: 1, drop: 1 },

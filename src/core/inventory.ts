@@ -5,7 +5,7 @@ import { shopRules } from '../data/shop'
 import { ammoSlotId, weaponSlotId, type EquipmentSlots } from '../data/equipment'
 import type { GearRules } from './equipment'
 import { instanceInfo, legalEnhancement } from './enhancement'
-import { isStackable, itemInfo, slotIdOf, type ItemInfo, type ItemInstance, type Items } from './items'
+import { isBound, isStackable, itemInfo, slotIdOf, type ItemInfo, type ItemInstance, type Items } from './items'
 import type { LearnInfo } from './learning'
 import { itemLoot, type Loot } from './loot'
 import type { SaveData } from './save'
@@ -135,7 +135,8 @@ export function wornInstances(inventory: InventoryState): ItemInstance[] {
 /** 從背包拿走 quantity 個這種實例（賣出、存倉庫）；只穿在身上、背包裡沒有的裝備要先卸下，綁定的道具不能賣也不能存。 */
 export function removeFromPack(inventory: InventoryState, items: Items, itemId: string, quantity: number, enhancement = 0): Removal {
   if (!itemInfo(items, itemId)) return { ok: false, reason: 'item-not-found' }
-  if (items[itemId]?.bound) return { ok: false, reason: 'item-bound' }
+  const def = items[itemId]
+  if (def && isBound(def)) return { ok: false, reason: 'item-bound' }
   if (countInPack(inventory.pack, itemId, enhancement) === 0) {
     const worn = wornInstances(inventory).some(cell => cell.itemId === itemId && cell.enhancement === enhancement)
     return { ok: false, reason: worn || (enhancement === 0 && inventory.ammo?.itemId === itemId) ? 'item-equipped' : 'item-not-found' }

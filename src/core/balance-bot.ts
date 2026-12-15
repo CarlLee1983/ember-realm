@@ -4,6 +4,7 @@ import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
+import { quests } from '../data/quests'
 import { skills } from '../data/skills'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
@@ -106,7 +107,7 @@ export interface BotOptions {
 }
 
 export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosses: challengeBosses }: BotOptions): BotRun {
-  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData })
+  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData, quests })
   const classDef = game.classes[classId]
   const strategy = balanceStrategies[classId]
   if (!classDef || !strategy) throw new Error('職業資料或策略表沒有典型玩家的職業：' + classId)

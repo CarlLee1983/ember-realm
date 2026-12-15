@@ -4,6 +4,7 @@ import { reputationRules as defaultReputationRules, type ReputationRules } from 
 import { regenRules } from '../data/combat'
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
+import type { Quests } from '../data/quests'
 import type { EnhancementData } from '../data/enhancement'
 import type { EquipmentSlots } from '../data/equipment'
 import type { WeaponTypes } from '../data/weapons'
@@ -24,6 +25,9 @@ import type { MonsterState } from './monsters'
 import type { Mover } from './movement'
 import { checkLearningData, restoreLearned, skillSources, type SkillSource } from './learning'
 import { checkNpcStock } from './npcs'
+import { checkQuests } from './quest-check'
+import { restoreQuests } from './quest-state'
+import type { QuestLog } from './quests'
 import { restoreRecords } from './recovery'
 import { giveStarterKit } from './starter-kit'
 import { Pathfinder } from './pathfinding'
@@ -61,6 +65,8 @@ export interface GameOptions {
   readonly deathRules?: DeathRules
   /** 聲望規則表（上下限、門檻、各級倍率、贖罪）；預設正式資料。 */
   readonly reputationRules?: ReputationRules
+  /** 等級任務表（見 src/data/quests.ts）；任務引用的職業、NPC、怪物與道具都以其他資料表為準，開局檢查。預設沒有任務。 */
+  readonly quests?: Quests
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -90,6 +96,8 @@ export interface Session {
   readonly gear: GearRules
   readonly deathRules: DeathRules
   readonly reputationRules: ReputationRules
+  /** 等級任務表。 */
+  readonly quests: Quests
   /** 每個技能的書從哪裡拿得到（開局依世界與怪物資料算好）。 */
   readonly skillSources: Readonly<Record<string, readonly SkillSource[]>>
   /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
@@ -100,6 +108,8 @@ export interface Session {
   zoneId: string | null
   /** 到訪過的據點 id，依到訪的順序；新遊戲第一個據點就算到訪，存檔存它。 */
   visited: readonly string[]
+  /** 等級任務的狀態（進行中帶擊殺計數、已完成）；沒有紀錄的任務是還沒接過或已放棄，存檔存它。 */
+  questLog: QuestLog
   pathfinder: Pathfinder
   monsterPathfinder: Pathfinder
   timeMs: number
@@ -144,7 +154,7 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, save }: GameOptions): Session {
+export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, quests = [], save }: GameOptions): Session {
   checkWorld(world, monsterKinds, deathRules)
   const gear = { items, slots: equipmentSlots, weaponTypes, enhancement }
   checkGearData(gear, classes)
@@ -152,6 +162,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   if (save && !classes[save.character.classId]) throw new Error(`職業資料沒有存檔的職業：${save.character.classId}`)
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
+  checkQuests(quests, { world, monsterKinds, items, classes })
   checkLearningData(classes, skills, items)
   for (const [classId, classDef] of Object.entries(classes)) giveStarterKit(emptyInventory(equipmentSlots), gear, { classId, classDef, level: characterRules.startingLevel })
   const castable = { ...skills, ...monsterSpellSkills(monsterKinds) }
@@ -176,12 +187,14 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     gear,
     deathRules,
     reputationRules,
-    skillSources: skillSources(items, world, monsterKinds),
+    quests,
+    skillSources: skillSources(items, world, monsterKinds, quests),
     finders,
     mapId: opening.mapId,
     map,
     zoneId: map.settlement ? null : (zoneAt(world, opening.mapId, opening.at)?.id ?? null),
     visited: restoreVisited(world, opening.mapId, save?.visitedSettlements),
+    questLog: save ? restoreQuests(save.quests, quests) : {},
     pathfinder: found.player,
     monsterPathfinder: found.monster,
     timeMs: 0,

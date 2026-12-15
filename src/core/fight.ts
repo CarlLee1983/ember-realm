@@ -13,6 +13,7 @@ import { monsterCast } from './monster-spells'
 import { tileOf } from './map'
 import { adjustReputation } from './reputation'
 import { scaledExp } from './rates'
+import { recordKill } from './quests'
 import { classOf, emit, enterCombat, playerStats, replaceMonster, type Session } from './session'
 import { applyOnHit, inflictOnMonster, statusLands, wakeMonster } from './status-effects'
 import { hasStatus, isControlled } from './status'
@@ -43,6 +44,7 @@ export function kill(s: Session, monster: MonsterState, state: CharacterState): 
   const { kindData } = monster
   if (s.target === monster.id) s.target = null
   emit(s, { type: 'killed', monsterId: monster.id })
+  recordKill(s, monster.kind)
   if (kindData.boss) startBossTimer(s, monster, kindData.boss)
   else s.respawns = [...s.respawns, { id: monster.id, at: s.timeMs + kindData.respawnMs }]
   const gained = gainExperience(s, state, scaledExp(monster.kindData.exp, s.rates))

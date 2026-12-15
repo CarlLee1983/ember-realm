@@ -111,6 +111,8 @@ const saveObjectFor = (classes: Classes) =>
     visitedSettlements: z.array(z.string()),
     /** 首領重生計時（見 GLOSSARY「首領生成點」）：首領生成點 id 對剩餘毫秒，只存計時中的；活著的首領血量不存，載入是滿血新首領。資料表沒有的生成點載入時丟掉，剩餘毫秒超過該種類的間隔夾回間隔。 */
     bossRespawns: z.record(z.string(), z.int().min(0)),
+    /** 等級任務的狀態（見 GLOSSARY「等級任務」）：任務 id 對進行中（帶擊殺計數，非負整數；收集型恆為 0，進度看背包）或已完成。資料表沒有的任務載入時丟掉，擊殺計數超過需要的量夾回需要的量；進行中的任務多於一個整筆拒絕。 */
+    quests: z.record(z.string(), z.discriminatedUnion('state', [z.object({ state: z.literal('active'), kills: z.int().min(0) }), z.object({ state: z.literal('done') })])),
     /** 倉庫內容（不計負重）。 */
     storage: packSchema,
     /** 快捷欄配置（固定格數，空格為 null）。冷卻與增益不存：重新載入視同結束。 */
@@ -125,10 +127,11 @@ const saveObjectFor = (classes: Classes) =>
     rates: z.object({ exp: rateValue, gold: rateValue, drop: rateValue }),
   })
 
-/** 整份存檔的檢查：堆疊型道具不得帶強化階；HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
+/** 整份存檔的檢查：進行中的等級任務最多一個；堆疊型道具不得帶強化階；HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
 const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
   saveObjectFor(classes).check(ctx => {
-    const { character, inventory, storage, groundItems } = ctx.value
+    const { character, inventory, storage, groundItems, quests } = ctx.value
+    if (Object.values(quests).filter(state => state.state === 'active').length > 1) ctx.issues.push({ code: 'custom', message: '進行中的等級任務多於一個', input: quests, path: ['quests'] })
     const checkStackable = (entry: { itemId: string; enhancement: number }, path: (string | number)[]) => {
       const def = Object.hasOwn(gear.items, entry.itemId) ? gear.items[entry.itemId] : undefined
       if (def && isStackable(def.kind) && entry.enhancement > 0) ctx.issues.push({ code: 'custom', message: '堆疊型道具不能有強化階', input: entry.enhancement, path: [...path, 'enhancement'] })

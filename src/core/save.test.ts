@@ -45,6 +45,7 @@ describe('存出', () => {
       groundItems: [],
       visitedSettlements: ['home'],
       bossRespawns: {},
+      quests: {},
       storage: [],
       hotbar: [null, null, null, null, null, null, null, null],
       learnedSkills: ['smash', 'rally'],

@@ -78,6 +78,11 @@ export interface ItemDef {
   readonly interimDrop?: true
   /** 綁定：不能賣給商人、存倉庫或丟棄，所以只會留在背包裡。 */
   readonly bound?: true
+  /**
+   * 任務道具（見 GLOSSARY）：只為等級任務存在，視同綁定（不能賣、存、丟），也沒有使用效果；有重量。
+   * 它在掉寶表裡的條目只在進行中的收集任務還沒收集夠時才抽，機率不受稀有度的機率帶約束。
+   */
+  readonly quest?: true
   /** 限時道具：每個實例各帶剩餘的遊戲毫秒，只由遊戲時間扣減，歸零就消失（見 src/core/timed-items.ts）；不疊放。 */
   readonly timed?: { readonly durationMs: number }
   /** 穿在哪個欄位（EquipmentSlots 的 id）；武器與防具必填，彈藥一律放彈藥欄。 */

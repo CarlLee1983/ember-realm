@@ -7,6 +7,7 @@ import { enhancementData } from './data/enhancement'
 import { equipmentSlots } from './data/equipment'
 import { items } from './data/items'
 import { monsterKinds } from './data/monsters'
+import { quests } from './data/quests'
 import { skills } from './data/skills'
 import { recordAttackDistances } from './dev-hooks'
 import type { AudioReport } from './render/audio/sound-player'
@@ -64,6 +65,7 @@ const core = createGame({
   weaponTypes,
   equipmentSlots,
   enhancement: enhancementData,
+  quests,
   save: stored.status === 'found' ? stored.save : undefined,
 })
 const autosave = createAutosave(core, store)

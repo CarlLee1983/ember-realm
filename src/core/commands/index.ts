@@ -3,6 +3,7 @@ import { runCharacterCommand } from './character'
 import { runGearCommand } from './gear'
 import { runHotbarCommand } from './hotbar'
 import { runPriestCommand } from './priest'
+import { runQuestCommand } from '../quests'
 import { teleport } from '../teleport'
 import { runSettingsCommand } from './settings'
 import { runTargetingCommand } from './targeting'
@@ -37,6 +38,10 @@ export function executeCommand(s: Session, command: Command): CommandResult {
       return runPriestCommand(s, command)
     case 'teleport':
       return teleport(s, command)
+    case 'accept-quest':
+    case 'report-quest':
+    case 'abandon-quest':
+      return runQuestCommand(s, command)
     case 'set-casual-mode':
     case 'set-muted':
     case 'set-rates':

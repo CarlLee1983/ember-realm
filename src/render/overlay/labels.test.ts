@@ -16,6 +16,6 @@ describe('中文訊息對照表', () => {
 
   it('技能學習的狀態與來源都有文字', () => {
     expect(learnStatusLabels).toEqual({ learnable: '可學', 'level-too-low': '等級不足', 'already-learned': '已學過', 'class-not-allowed': '職業不可用' })
-    expect(skillSourceLabels).toEqual({ shop: '商人販售', drop: '怪物掉落' })
+    expect(skillSourceLabels).toEqual({ shop: '商人販售', drop: '怪物掉落', quest: '任務獎勵' })
   })
 })

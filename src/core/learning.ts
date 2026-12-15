@@ -1,5 +1,6 @@
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
+import type { Quests } from '../data/quests'
 import type { Items } from './items'
 import { checkStarterKit } from './starter-kit'
 import type { Skills } from './skills'
@@ -10,8 +11,8 @@ export type LearnRejection = 'class-not-allowed' | 'level-too-low' | 'already-le
 
 export type LearnStatus = 'learnable' | LearnRejection
 
-/** 技能書的取得來源：城鎮商人販售，或怪物掉落。 */
-export type SkillSource = 'shop' | 'drop'
+/** 技能書的取得來源：城鎮商人販售、怪物掉落，或等級任務的獎勵。 */
+export type SkillSource = 'shop' | 'drop' | 'quest'
 
 /** 技能書用在這個角色身上會怎樣；通過才會消耗書。 */
 export function checkLearn(classDef: ClassDef, level: number, learned: readonly string[], skillId: string): LearnRejection | null {
@@ -40,13 +41,14 @@ export function checkLearningData(classes: Classes, skills: Skills, items: Items
   for (const [itemId, { use }] of Object.entries(items)) if (use?.kind === 'learn-skill' && !skills[use.skillId]) throw new Error(`技能書 ${itemId} 指向不存在的技能：${use.skillId}`)
 }
 
-/** 每個技能的書從哪裡拿得到：商人的價目與怪物掉寶表都看（書與技能一對一）；起手技能沒有書，也就沒有來源。 */
-export function skillSources(items: Items, world: World, monsterKinds: MonsterKinds): Readonly<Record<string, readonly SkillSource[]>> {
+/** 每個技能的書從哪裡拿得到：商人的價目、怪物掉寶表與任務獎勵都看（書與技能一對一）；起手技能沒有書，也就沒有來源。 */
+export function skillSources(items: Items, world: World, monsterKinds: MonsterKinds, quests: Quests): Readonly<Record<string, readonly SkillSource[]>> {
   const sold = new Set(Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : []))))
   const dropped = new Set(Object.values(monsterKinds).flatMap(kind => (kind.loot?.entries ?? []).map(entry => entry.itemId)))
+  const rewarded = new Set(quests.flatMap(quest => quest.rewards.map(reward => reward.itemId)))
   return Object.fromEntries(
     Object.entries(items).flatMap(([itemId, { use }]) =>
-      use?.kind === 'learn-skill' ? [[use.skillId, [...(sold.has(itemId) ? ['shop' as const] : []), ...(dropped.has(itemId) ? ['drop' as const] : [])]]] : [],
+      use?.kind === 'learn-skill' ? [[use.skillId, [...(sold.has(itemId) ? ['shop' as const] : []), ...(dropped.has(itemId) ? ['drop' as const] : []), ...(rewarded.has(itemId) ? ['quest' as const] : [])]]] : [],
     ),
   )
 }

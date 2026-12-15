@@ -1,5 +1,5 @@
 import { ammoSlotId, type ArmorMaterial, type EnhanceClass } from '../data/equipment'
-import { rarities, type AmmoDef, type ItemKind, type Items, type Rarity, type StatBonuses } from '../data/items'
+import { rarities, type AmmoDef, type ItemDef, type ItemKind, type Items, type Rarity, type StatBonuses } from '../data/items'
 import { lootRules } from '../data/loot'
 
 export { rarities, type AmmoDef, type ItemKind, type Items, type Rarity, type StatBonuses } from '../data/items'
@@ -26,8 +26,10 @@ export interface ItemInfo {
   readonly weaponType?: string
   readonly armorMaterial?: ArmorMaterial
   readonly classRestriction?: readonly string[]
-  /** 綁定（不能賣、存、丟）的道具才帶。 */
+  /** 綁定（不能賣、存、丟）的道具才帶；任務道具視同綁定。 */
   readonly bound?: true
+  /** 任務道具才帶：只為等級任務存在，沒有使用效果。 */
+  readonly quest?: true
   readonly range?: number
   readonly intervalMs?: number
   readonly ammo?: AmmoDef
@@ -58,7 +60,7 @@ export function enhancedName({ name, enhancement }: Pick<ItemInfo, 'name' | 'enh
 export function itemInfo(items: Items, id: string): ItemInfo | null {
   const def = items[id]
   if (!def) return null
-  const { name, kind, rarity, weight, price, bonuses = {}, minLevel, use, bound, slot, weaponType, armorMaterial, classRestriction, range, intervalMs, ammo } = def
+  const { name, kind, rarity, weight, price, bonuses = {}, minLevel, use, quest, slot, weaponType, armorMaterial, classRestriction, range, intervalMs, ammo } = def
   return {
     id,
     name,
@@ -74,11 +76,17 @@ export function itemInfo(items: Items, id: string): ItemInfo | null {
     ...(weaponType === undefined ? {} : { weaponType }),
     ...(armorMaterial === undefined ? {} : { armorMaterial }),
     ...(classRestriction === undefined ? {} : { classRestriction: [...classRestriction] }),
-    ...(bound === undefined ? {} : { bound }),
+    ...(isBound(def) ? { bound: true as const } : {}),
+    ...(quest === undefined ? {} : { quest }),
     ...(range === undefined ? {} : { range }),
     ...(intervalMs === undefined ? {} : { intervalMs }),
     ...(ammo === undefined ? {} : { ammo: { ...ammo, ...(ammo.onHit === undefined ? {} : { onHit: { ...ammo.onHit } }) } }),
   }
+}
+
+/** 綁定的道具不能賣、存、丟；任務道具視同綁定。 */
+export function isBound({ bound, quest }: Pick<ItemDef, 'bound' | 'quest'>): boolean {
+  return bound === true || quest === true
 }
 
 /** 這件道具該穿在哪個欄位：武器與防具看資料的 slot，彈藥一律放彈藥欄；不能穿戴的回傳 null。 */
