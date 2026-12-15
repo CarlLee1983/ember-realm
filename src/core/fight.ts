@@ -1,7 +1,8 @@
-import { characterRules } from '../data/character'
 import { regenRules } from '../data/combat'
 import { grantExperience, levelCap, pointsForReaching, type CharacterState, type DerivedStats } from './character'
 import { rollAttack, type CombatStats } from './combat'
+import type { DamageClass } from '../data/weapons'
+import { weaponProfile } from './equipment'
 import { dropLoot } from './ground-items'
 import { attacked, damaged, freeTileNear, provoke, spawnMonster, type MonsterState } from './monsters'
 import { monsterTurn } from './monster-ai'
@@ -35,9 +36,19 @@ function kill(s: Session, monster: MonsterState, state: CharacterState): Charact
   return gained
 }
 
-/** 玩家的近戰出手與受擊用的戰鬥數值；遠程與魔法由職業階段接上。 */
+/** 玩家的近戰出手與受擊用的戰鬥數值。 */
 export function meleeStats(stats: DerivedStats): CombatStats {
   return { attack: stats.meleeDamage, defense: stats.defense, hit: stats.meleeHit, dodge: stats.dodge }
+}
+
+/** 玩家出手（普攻與重擊類技能）的戰鬥數值：手上武器的傷害類別決定用近戰或遠程那一組，徒手是近戰。 */
+export function offenseStats(damageClass: DamageClass, stats: DerivedStats): CombatStats {
+  return damageClass === 'ranged' ? { attack: stats.rangedDamage, defense: stats.defense, hit: stats.rangedHit, dodge: stats.dodge } : meleeStats(stats)
+}
+
+/** 現在手上武器的傷害類別對應的出手數值。 */
+export function playerOffense(s: Session, state: CharacterState): CombatStats {
+  return offenseStats(weaponProfile(s.inventory, s.gear).damageClass, playerStats(s, state))
 }
 
 /** 玩家對怪物出一次手（普攻或技能）：算命中與傷害，傷害再乘 damageMultiplier；怪物被激怒，打倒時結算。 */
@@ -53,8 +64,10 @@ export function hitMonster(s: Session, state: CharacterState, monster: MonsterSt
 }
 
 export function playerAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
-  s.nextAttackAt = s.timeMs + characterRules.attackIntervalMs
-  return hitMonster(s, state, monster, meleeStats(playerStats(s, state)))
+  const stats = playerStats(s, state)
+  const profile = weaponProfile(s.inventory, s.gear)
+  s.nextAttackAt = s.timeMs + Math.round((profile.intervalMs * 100) / stats.attackSpeed)
+  return hitMonster(s, state, monster, offenseStats(profile.damageClass, stats))
 }
 
 function monsterAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {

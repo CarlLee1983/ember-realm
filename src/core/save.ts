@@ -8,7 +8,7 @@ import { isValidRate } from './rates'
 import { deriveStats } from './stats'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒（不遷移）。 */
-export const saveVersion = 2
+export const saveVersion = 3
 
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
@@ -43,10 +43,15 @@ const characterSchemaFor = (classes: Classes) =>
 /** 背包與倉庫共用的清單；裝備每件一筆。資料表裡沒有的道具 id 載入時丟掉，所以這裡只驗形狀。 */
 const packSchema = z.array(z.object({ itemId: z.string(), quantity: z.int().min(1) }))
 
+/** 身上裝備：欄位 id 對各格的道具 id（戒指兩格）；欄位不存在或放了不屬於它的道具，載入時當作不存在。 */
+const equipmentSchema = z.record(z.string(), z.array(z.string().nullable()))
+
 const inventorySchema = z.object({
   gold: z.int().min(0),
   pack: packSchema,
-  equipment: z.object({ weapon: z.string().nullable(), armor: z.string().nullable() }),
+  equipment: equipmentSchema,
+  /** 彈藥欄：道具 id 加數量；沒放為 null。 */
+  ammo: z.object({ itemId: z.string(), quantity: z.int().min(1) }).nullable(),
 })
 
 /** 地上道具的內容：道具只存 id 與數量，名稱與稀有度載入時依資料表重建。 */

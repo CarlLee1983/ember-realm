@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
-import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions } from './test-support'
+import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions, noGear } from './test-support'
 
 const map = parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 8, y: 0 } }])
-const bare = { weapon: null, armor: null }
-const pack = (...entries: [string, number][]) => ({ gold: 0, pack: entries.map(([itemId, quantity]) => ({ itemId, quantity })), equipment: bare })
+const bare = noGear
+const pack = (...entries: [string, number][]) => ({ gold: 0, pack: entries.map(([itemId, quantity]) => ({ itemId, quantity })), ...bare })
 
 function withPotions(entries: [string, number][], options: TestGameOptions = {}) {
   return createGameWithInventory(map, pack(...entries), { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), ...options })

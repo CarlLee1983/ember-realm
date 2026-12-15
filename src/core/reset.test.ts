@@ -5,7 +5,7 @@ import { createGame } from './game'
 import { parseMap, type NpcDef } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave, type SaveData } from './save'
-import { createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills } from './test-support'
+import { createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
 
 const items: Items = {
   ...testItems,
@@ -13,7 +13,7 @@ const items: Items = {
 }
 
 const map = parseMap(['..........'], { x: 0, y: 0 })
-const bare = { weapon: null, armor: null }
+const bare = noGear
 const savedAt = new Date('2026-12-15T00:00:00.000Z')
 const scroll = { itemId: 'reset', quantity: 1 }
 const base = { str: 8, dex: 8, con: 8, int: 8, spi: 8 }
@@ -30,7 +30,7 @@ const veteran = {
 }
 
 function resetGame(character: Partial<SaveData['character']> = veteran, pack = [scroll]) {
-  return createGameWithInventory(map, { gold: 0, pack, equipment: bare }, { items, character })
+  return createGameWithInventory(map, { gold: 0, pack, ...bare }, { items, character })
 }
 
 /** 建角池 12 點：力 12、敏 10、體 12、智 8、精 10（精神建角上限 10，剛好頂到）。 */
@@ -67,7 +67,7 @@ describe('重置屬性：三池', () => {
 
 describe('重置屬性：使用道具', () => {
   it('use-item 與 use-hotbar 都不直接生效，回報 needs-allocation，道具不消耗、屬性不變', () => {
-    const game = createGameWithInventory(map, { gold: 0, pack: [scroll], equipment: bare }, { items, character: veteran, hotbar: [{ kind: 'item', itemId: 'reset' }, null, null, null, null, null, null, null] })
+    const game = createGameWithInventory(map, { gold: 0, pack: [scroll], ...bare }, { items, character: veteran, hotbar: [{ kind: 'item', itemId: 'reset' }, null, null, null, null, null, null, null] })
 
     expect(game.dispatch({ type: 'use-item', itemId: 'reset' })).toEqual({ ok: false, reason: 'needs-allocation' })
     expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'needs-allocation' })
@@ -126,7 +126,7 @@ describe('重置屬性：確認', () => {
     const saved = game.save(savedAt) as SaveData
     const parsed = parseSaveText(serializeSave(saved), testClasses)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
-    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items, skills: testSkills, classes: testClasses, save: parsed.save })
+    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(saved.character).toMatchObject({ attributes: { str: 18, dex: 10, con: 12, int: 12, spi: 10 }, unspentPoints: 3, essenceUsed: 2 })
     expect(loaded.snapshot().character).toEqual(game.snapshot().character)
@@ -184,14 +184,14 @@ describe('屬性重置道具的購買價', () => {
   const priceOf = (game: ReturnType<typeof createGameWithInventory>, itemId: string) => game.snapshot().npcs[0]?.stock.find(({ item }) => item.id === itemId)?.price
 
   it('價格 = 基準價 + 每級加價 × 最高等級；快照顯示當下價格，其他商品不受影響', () => {
-    const game = createGameWithInventory(shop, { gold: 1000, pack: [], equipment: bare }, { items, character: { level: 35, highestLevel: 40 } })
+    const game = createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items, character: { level: 35, highestLevel: 40 } })
 
     expect(priceOf(game, 'reset')).toBe(500)
     expect(priceOf(game, 'potion')).toBe(5)
   })
 
   it('購買依當下最高等級計價：40 級最高的角色花 500 金幣，買下一個', () => {
-    const game = createGameWithInventory(shop, { gold: 1000, pack: [], equipment: bare }, { items, character: { level: 35, highestLevel: 40 } })
+    const game = createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items, character: { level: 35, highestLevel: 40 } })
 
     expect(game.dispatch({ type: 'buy', itemId: 'reset' })).toEqual({ ok: true })
 
@@ -200,14 +200,14 @@ describe('屬性重置道具的購買價', () => {
   })
 
   it('金幣不足以支付當下價格就被拒：499 金幣買不起 500', () => {
-    const game = createGameWithInventory(shop, { gold: 499, pack: [], equipment: bare }, { items, character: { level: 35, highestLevel: 40 } })
+    const game = createGameWithInventory(shop, { gold: 499, pack: [], ...bare }, { items, character: { level: 35, highestLevel: 40 } })
 
     expect(game.dispatch({ type: 'buy', itemId: 'reset' })).toEqual({ ok: false, reason: 'insufficient-gold' })
     expect(game.snapshot().inventory.gold).toBe(499)
   })
 
   it('1 級角色按基準價加 1 級的加價：110', () => {
-    const game = createGameWithInventory(shop, { gold: 1000, pack: [], equipment: bare }, { items })
+    const game = createGameWithInventory(shop, { gold: 1000, pack: [], ...bare }, { items })
 
     expect(priceOf(game, 'reset')).toBe(110)
   })

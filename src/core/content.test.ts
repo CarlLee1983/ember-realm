@@ -116,10 +116,10 @@ describe('內容資料', () => {
   })
 
   it('裝備隨區域成長：每往深一區，該區能掉的最強武器近戰傷害與最強防具防禦都更高', () => {
-    const best = (kinds: readonly string[], kind: 'weapon' | 'armor', key: 'meleeDamage' | 'defense') =>
+    const best = (kinds: readonly string[], kind: 'weapon' | 'armor', key: 'weaponAttack' | 'defense') =>
       Math.max(0, ...kinds.flatMap(dropsOf).flatMap(id => (items[id]?.kind === kind ? [items[id]?.bonuses?.[key] ?? 0] : [])))
     const ladder = Object.values(zones)
-    for (const [kind, key] of [['weapon', 'meleeDamage'], ['armor', 'defense']] as const) {
+    for (const [kind, key] of [['weapon', 'weaponAttack'], ['armor', 'defense']] as const) {
       const bests = ladder.map(kinds => best(kinds, kind, key))
       expect(bests, kind).toEqual([...bests].sort((a, b) => a - b))
       expect(new Set(bests).size, kind).toBe(bests.length)

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
-import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions } from './test-support'
+import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions, noGear } from './test-support'
 
 const map = parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }, { kind: 'dummy', at: { x: 6, y: 0 } }])
-const bare = { weapon: null, armor: null }
+const bare = noGear
 
 /** 技能放在第 1、2、3 格（smash、rally、guard）；0 號怪在隔壁，1 號怪在 6 格外。 */
 function fighter(options: TestGameOptions = {}) {
-  const game = createGameWithInventory(map, { gold: 0, pack: [], equipment: bare }, { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), ...options })
+  const game = createGameWithInventory(map, { gold: 0, pack: [], ...bare }, { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), ...options })
   game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'smash' } })
   game.dispatch({ type: 'set-hotbar', slot: 1, entry: { kind: 'skill', skillId: 'rally' } })
   game.dispatch({ type: 'set-hotbar', slot: 2, entry: { kind: 'skill', skillId: 'guard' } })
@@ -172,7 +172,7 @@ describe('增益', () => {
   })
 
   it('增益時背包的穿戴比較也算進增益', () => {
-    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'sword', quantity: 1 }], equipment: bare }, { monsterKinds: { dummy: monsterKind() } })
+    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'sword', quantity: 1 }], ...bare }, { monsterKinds: { dummy: monsterKind() } })
     game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'rally' } })
     game.dispatch({ type: 'use-hotbar', slot: 0 })
 

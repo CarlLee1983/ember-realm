@@ -17,6 +17,9 @@ export const derivedStatKeys = [
   'mpMax',
   'mpRegen',
   'magicResist',
+  'attackSpeed',
+  'moveSpeed',
+  'damageReduction',
   'carryCapacity',
 ] as const
 export type DerivedStatKey = (typeof derivedStatKeys)[number]
@@ -26,7 +29,7 @@ export const characterRules = {
   /** 建角一律用這個職業（職業選擇步驟屬於職業階段）。 */
   startingClassId: 'warden',
   nameMaxLength: 12,
-  /** 角色普攻的固定間隔。 */
+  /** 徒手時的普攻間隔；持武器時改用武器的間隔。 */
   attackIntervalMs: 1000,
 } as const
 

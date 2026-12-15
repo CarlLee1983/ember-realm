@@ -1,25 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import type { LootTable } from '../data/loot'
 import { parseMap } from './map'
-import { collect, collectUntil, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions } from './test-support'
+import { collect, collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, type TestGameOptions, wearing } from './test-support'
 import type { GameEvent } from './events'
 
 const row = '..........'
-type Worn = { weapon: string | null; armor: string | null }
-const bare: Worn = { weapon: null, armor: null }
 const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
 const killed = (events: readonly GameEvent[]) => events.some(event => event.type === 'killed')
 const loadEvents = (events: readonly GameEvent[]) => events.filter(event => event.type === 'encumbrance-changed')
 
 /** 力 14 的劍士負重上限 90（20 + 力量 × 5）；測試用的甲殼每個重 1，方便湊出 50% 與 100%。 */
-function withPack(pack: ReturnType<typeof entry>[], options: TestGameOptions = {}, equipment = bare) {
-  return createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack, equipment }, options)
+function withPack(pack: ReturnType<typeof entry>[], options: TestGameOptions = {}, worn: Record<string, string> = {}) {
+  return createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack, ...wearing(worn) }, options)
 }
 
 /** 玩家站在原點、怪物在隔壁格，一擊斃命後必掉 table 的內容；回傳擊殺後的遊戲。 */
 function killedMonsterDropping(pack: ReturnType<typeof entry>[], table: LootTable, rolls: readonly number[]) {
   const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
-  const game = createGameWithInventory(map, { gold: 0, pack, equipment: bare }, { monsterKinds: { dummy: monsterKind({ maxHp: 1, loot: table }) }, random: scriptedRandom(0.5, 0.5, ...rolls) })
+  const game = createGameWithInventory(map, { gold: 0, pack, ...noGear }, { monsterKinds: { dummy: monsterKind({ maxHp: 1, loot: table }) }, random: scriptedRandom(0.5, 0.5, ...rolls) })
   game.dispatch({ type: 'attack', monsterId: 1 })
   collectUntil(game, killed)
   game.drainEvents()
@@ -64,13 +62,13 @@ describe('負重上限', () => {
 
 describe('負重狀態', () => {
   it('50% 以內是 normal、超過 50% 是 heavy、達到 100% 是 full；穿在身上的裝備也計入', () => {
-    const loadOf = (pack: ReturnType<typeof entry>[], equipment = bare) => withPack(pack, {}, equipment).snapshot().inventory.load
+    const loadOf = (pack: ReturnType<typeof entry>[], worn: Record<string, string> = {}) => withPack(pack, {}, worn).snapshot().inventory.load
 
     expect(loadOf([entry('shell', 45)])).toBe('normal')
     expect(loadOf([entry('shell', 46)])).toBe('heavy')
     expect(loadOf([entry('shell', 89)])).toBe('heavy')
     expect(loadOf([entry('shell', 90)])).toBe('full')
-    expect(loadOf([entry('shell', 40)], { weapon: 'sword', armor: 'vest' })).toBe('heavy')
+    expect(loadOf([entry('shell', 40)], { weapon: 'sword', body: 'vest' })).toBe('heavy')
   })
 
   it('丟棄使比例跨過 50%：發出 encumbrance-changed，撿回來再跨回去又發一次；讀檔當下不發', () => {

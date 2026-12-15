@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { emptyHotbar, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { emptyHotbar, openGame, snapshotOf, noGear } from './support'
 
 const storageKey = 'ember-realm:save'
 
 /** 力 14 的劍士負重上限 90；背包放 50 個灰燼甲殼（重 50）= 55.6%，超過一半。 */
 const save = {
-  version: 2,
+  version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 50, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'town', x: 11, y: 9 },
-  inventory: { gold: 0, pack: [{ itemId: 'ash-shell', quantity: 50 }], equipment: { weapon: null, armor: null } },
+  inventory: { gold: 0, pack: [{ itemId: 'ash-shell', quantity: 50 }], ...noGear },
   storage: [],
   hotbar: emptyHotbar,
   groundItems: [],

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addPoints, createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal } from './support'
+import { saveVersion } from '../src/core/save'
+import { addPoints, createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
 const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
@@ -12,7 +13,7 @@ const legacyText = JSON.stringify({
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '舊檔', level: 5, highestLevel: 5, exp: 3, unspentPoints: 4, hp: 150, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
   player: { mapId: 'town', x: 11, y: 9 },
-  inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
+  inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
   hotbar: emptyHotbar,
   groundItems: [],
@@ -22,11 +23,11 @@ const legacyText = JSON.stringify({
 })
 
 const importedSave = {
-  version: 2,
+  version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: fieldEntrance,
-  inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
+  inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], ...noGear },
   storage: [],
   hotbar: emptyHotbar,
   groundItems: [],
@@ -83,7 +84,7 @@ test.describe('自動存檔與重新載入', () => {
     const fieldMonsterCount = (await snapshotOf(page)).monsters.length
     await defeatNearestMonster(page)
 
-    await expect.poll(() => storedSave(page)).toMatchObject({ version: 2, character: { name: '艾倫', classId: 'warden', level: 2, highestLevel: 2, exp: 70, unspentPoints: 0, essenceUsed: 0 } })
+    await expect.poll(() => storedSave(page)).toMatchObject({ version: saveVersion, character: { name: '艾倫', classId: 'warden', level: 2, highestLevel: 2, exp: 70, unspentPoints: 0, essenceUsed: 0 } })
     const saved = await storedSave(page)
     await page.reload()
     await openGame(page)
@@ -261,7 +262,7 @@ test.describe('選項視窗', () => {
     await reopened.getByRole('button', { name: '匯出存檔' }).click()
     expect((await downloading).suggestedFilename()).toMatch(/^ember-realm-\d{4}-\d{2}-\d{2}\.json$/)
     const [exported] = await exportedTexts()
-    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: 2, character: importedSave.character, player: fieldEntrance })
+    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: saveVersion, character: importedSave.character, player: fieldEntrance })
   })
 
   test('匯入損壞或不相容的檔案：顯示明確錯誤，遊戲與 localStorage 的存檔都不變', async ({ page }) => {

@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { experienceCurve } from './experience'
 import { parseMap } from './map'
 import type { SaveData } from './save'
-import { collectUntil, createGameWithCharacter, createGameWithInventory, monsterKind, scriptedRandom } from './test-support'
+import { collectUntil, createGameWithCharacter, createGameWithInventory, monsterKind, scriptedRandom, noGear } from './test-support'
 import type { Game } from './game'
 import type { GameEvent } from './events'
 
 const [toLevel2, toLevel3] = experienceCurve
-const emptyInventory = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
+const emptyInventory = { gold: 0, pack: [], ...noGear }
 /** 從等級 from 升到等級 to 所需的經驗總和。 */
 const expBetween = (from: number, to: number) => experienceCurve.slice(from - 1, to - 1).reduce((total, needed) => total + needed, 0)
 const line = (...xs: number[]) => parseMap(['..........'], { x: 0, y: 0 }, xs.map(x => ({ kind: 'dummy', at: { x, y: 0 } })))

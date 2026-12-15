@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { emptyHotbar, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { emptyHotbar, openGame, snapshotOf, noGear } from './support'
 
 const storageKey = 'ember-realm:save'
 
 /** 站在野外入口、有 3 點未分配屬性點的 1 級守爐衛（升級給點要 30 級起，這裡直接用存檔造起始狀態）。 */
 const savedWithPoints = (str: number, unspentPoints: number) => ({
-  version: 2,
+  version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints, essenceUsed: 0, hp: 110, mp: 34, attributes: { str, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'field', x: 11, y: 1 },
-  inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
+  inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
   hotbar: emptyHotbar,
   groundItems: [],

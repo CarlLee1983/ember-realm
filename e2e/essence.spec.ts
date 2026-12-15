@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { emptyHotbar, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { emptyHotbar, openGame, snapshotOf, noGear } from './support'
 
 const storageKey = 'ember-realm:save'
 
 /** 站在野外入口、背包有餘燼精華且放在快捷欄第 1 格的守爐衛；等級與已用精華數由測試給。 */
 const withEssence = (level: number, essenceUsed: number) => ({
-  version: 2,
+  version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'field', x: 11, y: 1 },
-  inventory: { gold: 0, pack: [{ itemId: 'ember-essence', quantity: 2 }], equipment: { weapon: null, armor: null } },
+  inventory: { gold: 0, pack: [{ itemId: 'ember-essence', quantity: 2 }], ...noGear },
   storage: [],
   hotbar: [{ kind: 'item', itemId: 'ember-essence' }, ...emptyHotbar.slice(1)],
   groundItems: [],

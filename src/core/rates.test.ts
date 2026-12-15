@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave } from './save'
-import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills, testClasses } from './test-support'
+import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills, testClasses, gearData } from './test-support'
 import type { LootTable } from '../data/loot'
 import { rateRules } from '../data/rates'
 import type { GameEvent } from './events'
@@ -146,7 +146,7 @@ describe('倍率存檔', () => {
     const saved = game.save(savedAt)
     const parsed = parseSaveText(serializeSave(saved ?? ({} as never)), testClasses)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
-    const loaded = createGame({ world: singleMapWorld(line), random: mulberry32(1), monsterKinds, items: testItems, skills: testSkills, classes: testClasses, save: parsed.save })
+    const loaded = createGame({ world: singleMapWorld(line), random: mulberry32(1), monsterKinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(saved?.rates).toEqual({ exp: 12, gold: 2, drop: 9.5 })
     expect(loaded.snapshot().rates).toEqual({ exp: 12, gold: 2, drop: 9.5 })

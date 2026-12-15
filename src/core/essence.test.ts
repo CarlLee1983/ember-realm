@@ -5,7 +5,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave, parseSaveText, serializeSave, type SaveData } from './save'
-import { createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills } from './test-support'
+import { createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
 
 const items: Items = {
   ...testItems,
@@ -13,12 +13,12 @@ const items: Items = {
 }
 
 const map = parseMap(['..........'], { x: 0, y: 0 })
-const bare = { weapon: null, armor: null }
+const bare = noGear
 const savedAt = new Date('2026-12-15T00:00:00.000Z')
 
 function essenceGame(character: Partial<SaveData['character']> = {}, quantity = 2) {
   const hotbar = [{ kind: 'item' as const, itemId: 'essence' }, null, null, null, null, null, null, null]
-  return createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'essence', quantity }], equipment: bare }, { items, hotbar, character: { level: 30, highestLevel: 30, ...character } })
+  return createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'essence', quantity }], ...bare }, { items, hotbar, character: { level: 30, highestLevel: 30, ...character } })
 }
 
 const packOf = (game: ReturnType<typeof essenceGame>) => game.snapshot().inventory.pack.map(({ item, quantity }) => [item.id, quantity])
@@ -81,7 +81,7 @@ describe('餘燼精華', () => {
     const saved = game.save(savedAt) as SaveData
     const parsed = parseSaveText(serializeSave(saved), testClasses)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
-    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items, skills: testSkills, classes: testClasses, save: parsed.save })
+    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(saved.character).toMatchObject({ essenceUsed: 4, unspentPoints: 1 })
     expect(loaded.snapshot().character).toEqual(game.snapshot().character)

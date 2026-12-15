@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createGame } from '../core/game'
 import { parseMap } from '../core/map'
 import { mulberry32 } from '../core/random'
-import { serializeSave, type SaveData } from '../core/save'
-import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills, testClasses } from '../core/test-support'
+import { saveVersion, serializeSave, type SaveData } from '../core/save'
+import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills, testClasses, gearData } from '../core/test-support'
 import { experienceCurve } from '../core/experience'
 import { createAutosave } from './autosave'
 import { corruptBackupKey, createSaveStore, legacyBackupKey, saveStorageKey, type StorageLike } from './save-store'
@@ -55,14 +55,15 @@ describe('存檔儲存', () => {
   })
 
   it('備份損壞的存檔：原文複製到備份欄位，主存檔不動；沒有存檔時不寫任何東西', () => {
-    const corrupted = memoryStorage({ [saveStorageKey]: '{"version": 2, "亂寫": true}' })
+    const corruptText = JSON.stringify({ version: saveVersion, 亂寫: true })
+    const corrupted = memoryStorage({ [saveStorageKey]: corruptText })
     const store = createSaveStore(corrupted.storage, testClasses)
     expect(store.load()).toEqual({ status: 'rejected', reason: 'invalid-structure', detail: 'savedAt' })
 
     expect(store.backUpRaw('invalid-structure')).toBe('copied')
 
-    expect(corrupted.items.get(corruptBackupKey)).toBe('{"version": 2, "亂寫": true}')
-    expect(corrupted.items.get(saveStorageKey)).toBe('{"version": 2, "亂寫": true}')
+    expect(corrupted.items.get(corruptBackupKey)).toBe(corruptText)
+    expect(corrupted.items.get(saveStorageKey)).toBe(corruptText)
     expect(corrupted.items.has(legacyBackupKey)).toBe(false)
 
     const empty = memoryStorage()
@@ -140,6 +141,18 @@ describe('舊版存檔的保留', () => {
     store.replaceLegacy()
 
     expect(items.get(legacyBackupKey)).toBe(legacyV1)
+  })
+
+  it('版本 2 的字面樣本（裝備只有武器與防具兩欄）同樣被拒、原文保留，主存檔不動', () => {
+    const legacyV2 = '{"version": 2, "inventory": {"gold": 0, "pack": [], "equipment": {"weapon": null, "armor": null}}}'
+    const { storage, items } = memoryStorage({ [saveStorageKey]: legacyV2 })
+    const store = createSaveStore(storage, testClasses)
+    expect(store.load()).toEqual({ status: 'rejected', reason: 'unsupported-version' })
+
+    expect(store.backUpRaw('unsupported-version')).toBe('copied')
+
+    expect(items.get(legacyBackupKey)).toBe(legacyV2)
+    expect(items.get(saveStorageKey)).toBe(legacyV2)
   })
 
   it('沒有舊版存檔時 legacyText 是 null', () => {
@@ -223,7 +236,7 @@ describe('自動存檔', () => {
 
     const stored = createSaveStore(storage, testClasses).load()
     if (stored.status !== 'found') throw new Error('應該已有存檔')
-    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: { dummy: monsterKind() }, items: testItems, skills: testSkills, classes: testClasses, save: stored.save })
+    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: { dummy: monsterKind() }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: stored.save })
 
     expect(loaded.snapshot().character).toMatchObject({ level: 2, exp: 5 })
   })

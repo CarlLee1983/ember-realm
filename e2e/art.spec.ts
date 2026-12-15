@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickTile, enterField, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { clickTile, enterField, openGame, snapshotOf, noGear } from './support'
 
 const storageKey = 'ember-realm:save'
 
@@ -13,7 +14,7 @@ const scenes = [
 function saveAt(mapId: string, at: { x: number; y: number }) {
   const ground = (dx: number, dy: number, loot: object) => ({ mapId, x: at.x + dx, y: at.y + dy, remainingMs: 120_000, loot })
   return {
-    version: 2,
+    version: saveVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
     character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
     player: { mapId, ...at },
@@ -23,7 +24,7 @@ function saveAt(mapId: string, at: { x: number; y: number }) {
         { itemId: 'hp-potion', quantity: 3 },
         { itemId: 'ash-shell', quantity: 2 },
       ],
-      equipment: { weapon: null, armor: null },
+      ...noGear,
     },
     storage: [],
     hotbar: [{ kind: 'skill', skillId: 'flame-strike' }, { kind: 'skill', skillId: 'ash-ward' }, { kind: 'item', itemId: 'hp-potion' }, null, null, null, null, null],

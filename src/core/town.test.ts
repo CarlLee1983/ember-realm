@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
+import { equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { starterKit } from '../data/starter-kit'
+import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { createGame, type Game } from './game'
 import { inSafeZone, isWalkable, type GameMap, type Tile } from './map'
@@ -11,7 +13,7 @@ import { mulberry32 } from './random'
 import { collectUntil } from './test-support'
 
 const points = { str: 6, dex: 2, con: 4, int: 0, spi: 0 }
-const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes })
+const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots })
 
 /** 地形上走得到：從 from 以四向相鄰一格格擴張，看能不能到 to（不依賴尋路內部）。 */
 function reachable(map: GameMap, from: Tile, to: Tile): boolean {
@@ -78,6 +80,24 @@ describe('世界資料', () => {
       { name: '生鏽短劍', price: 45 },
       { name: '鍛鐵長劍', price: 220 },
       { name: '皮背心', price: 50 },
+      { name: '灰燼短弓', price: 150 },
+      { name: '餘燼法杖', price: 170 },
+      { name: '煙燼雙刃', price: 190 },
+      { name: '木製圓盾', price: 50 },
+      { name: '鐵鑄鳶盾', price: 200 },
+      { name: '皮帽', price: 40 },
+      { name: '鐵頂盔', price: 140 },
+      { name: '布手套', price: 35 },
+      { name: '鎖環護手', price: 130 },
+      { name: '皮靴', price: 75 },
+      { name: '鐵脛甲', price: 170 },
+      { name: '灰燼披風', price: 75 },
+      { name: '餘燼斗篷', price: 180 },
+      { name: '骨雕護符', price: 100 },
+      { name: '餘燼墜飾', price: 220 },
+      { name: '銅戒指', price: 60 },
+      { name: '灰燼印戒', price: 250 },
+      { name: '灰燼箭', price: 2 },
     ])
     expect(game.snapshot().npcs[2]?.line).toContain('地城')
   })
@@ -157,7 +177,7 @@ describe('世界資料', () => {
   })
 
   it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，快捷欄 1 到 6 格依序是三個技能與三種消耗品', () => {
-    const game = createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, starterKit })
+    const game = createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit })
 
     game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 

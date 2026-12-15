@@ -1,8 +1,9 @@
 import { derivedStatKeys, type CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
-import type { PackEntrySnapshot } from '../../core/inventory'
-import { equipmentSlots, type EquipmentSlot, type ItemInfo } from '../../core/items'
-import { kindLabels, loadLabels, loadSummary, slotLabels } from '../item-labels'
+import { roundWeight, type InventorySnapshot, type PackEntrySnapshot } from '../../core/inventory'
+import { ammoSlotId, type SlotDef } from '../../data/equipment'
+import { slotIdOf, type ItemInfo } from '../../core/items'
+import { kindLabels, loadLabels, loadSummary } from '../item-labels'
 import { button, el } from './dom'
 import { hotbarAssign } from './hotbar-assign'
 import { itemName } from './item-parts'
@@ -47,17 +48,32 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     message = result.ok ? '' : rejectMessages[result.reason]
   }
 
-  function equippedRow(slot: EquipmentSlot, item: ItemInfo | null): HTMLElement {
-    const action = item ? [button('卸下', `卸下${slotLabels[slot]}`, () => run({ type: 'unequip', slot }))] : []
-    return el('li', { 'data-testid': `slot-${slot}` }, el('span', { class: 'slot' }, slotLabels[slot]), item ? itemName(item) : el('span', { class: 'empty' }, '（空）'), ...action)
+  /** 同欄位有幾格就分幾列（戒指 1、2）；測試識別是欄位 id，多格的後面加格號。 */
+  function equippedRow(slot: SlotDef, index: number, item: ItemInfo | null): HTMLElement {
+    const label = slot.capacity > 1 ? `${slot.name}${index + 1}` : slot.name
+    const action = item ? [button('卸下', `卸下${label}`, () => run({ type: 'unequip', slot: slot.id, index }))] : []
+    const testId = slot.capacity > 1 ? `slot-${slot.id}-${index}` : `slot-${slot.id}`
+    return el('li', { 'data-testid': testId }, el('span', { class: 'slot' }, label), item ? itemName(item) : el('span', { class: 'empty' }, '（空）'), ...action)
   }
 
-  function packRow(character: CharacterSnapshot, { item, quantity, statsIfEquipped }: PackEntrySnapshot): HTMLElement {
+  function ammoRow(slot: SlotDef, ammo: InventorySnapshot['ammo']): HTMLElement {
+    const action = ammo ? [button('卸下', `卸下${slot.name}`, () => run({ type: 'unequip', slot: slot.id }))] : []
+    return el('li', { 'data-testid': `slot-${slot.id}` }, el('span', { class: 'slot' }, slot.name), ammo ? itemName(ammo.item, ammo.quantity) : el('span', { class: 'empty' }, '（空）'), ...action)
+  }
+
+  /** 穿上走的欄位與格：戒指有空格就放空格，沒有就換第一格。 */
+  function equipCommand(item: ItemInfo, equipment: InventorySnapshot['equipment']): Parameters<Game['dispatch']>[0] | null {
+    const slot = slotIdOf(item)
+    return slot === null ? null : { type: 'equip', itemId: item.id, slot, index: Math.max(0, equipment[slot]?.indexOf(null) ?? 0) }
+  }
+
+  function packRow(character: CharacterSnapshot, equipment: InventorySnapshot['equipment'], { item, quantity, statsIfEquipped }: PackEntrySnapshot): HTMLElement {
+    const equip = equipCommand(item, equipment)
     const actions = [
       ...(item.kind === 'consumable'
         ? [button('使用', `使用${item.name}`, () => run({ type: 'use-item', itemId: item.id })), ...hotbarAssign(game, { kind: 'item', itemId: item.id }, item.name, text => (message = text))]
         : []),
-      ...(statsIfEquipped ? [button('穿上', `穿上${item.name}`, () => run({ type: 'equip', itemId: item.id }))] : []),
+      ...(equip ? [button('穿上', `穿上${item.name}`, () => run(equip))] : []),
       button('丟棄', `丟棄${item.name}`, () => run({ type: 'drop', itemId: item.id })),
     ]
     const compare = comparison(character, statsIfEquipped)
@@ -66,7 +82,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
       { 'data-testid': 'pack-item' },
       itemName(item, quantity),
       el('span', { class: 'kind' }, kindLabels[item.kind]),
-      el('span', { class: 'weight' }, `重 ${item.weight * quantity}`),
+      el('span', { class: 'weight' }, `重 ${roundWeight(item.weight * quantity)}`),
       ...actions,
       ...(compare.length > 0 ? [el('div', { class: 'compare-lines' }, ...compare)] : []),
     )
@@ -91,9 +107,9 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
       ),
       el('p', { class: 'message', role: 'status' }, message),
       el('h3', {}, '裝備'),
-      el('ul', { class: 'items' }, ...equipmentSlots.map(slot => equippedRow(slot, inventory.equipment[slot]))),
+      el('ul', { class: 'items' }, ...game.equipmentSlots.flatMap(slot => (slot.id === ammoSlotId ? [ammoRow(slot, inventory.ammo)] : (inventory.equipment[slot.id] ?? []).map((item, index) => equippedRow(slot, index, item))))),
       el('h3', {}, '背包'),
-      el('ul', { class: 'items' }, ...(inventory.pack.length > 0 ? inventory.pack.map(entry => packRow(character, entry)) : [el('li', { class: 'empty' }, '（空）')])),
+      el('ul', { class: 'items' }, ...(inventory.pack.length > 0 ? inventory.pack.map(entry => packRow(character, inventory.equipment, entry)) : [el('li', { class: 'empty' }, '（空）')])),
     )
   }
 

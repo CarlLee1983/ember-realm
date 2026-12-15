@@ -3,6 +3,7 @@ import { createGame, type Snapshot } from './core/game'
 import type { Tile } from './core/map'
 import { mulberry32 } from './core/random'
 import { classes } from './data/classes'
+import { equipmentSlots } from './data/equipment'
 import { items } from './data/items'
 import { monsterKinds } from './data/monsters'
 import { skills } from './data/skills'
@@ -10,6 +11,7 @@ import { starterKit } from './data/starter-kit'
 import { recordAttackDistances } from './dev-hooks'
 import type { AudioReport } from './render/audio/sound-player'
 import { tapEvents, tapRejections } from './render/event-tap'
+import { weaponTypes } from './data/weapons'
 import { world } from './data/world'
 import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
 import { createSaveStore } from './persistence/save-store'
@@ -49,6 +51,8 @@ const core = createGame({
   items,
   skills,
   classes,
+  weaponTypes,
+  equipmentSlots,
   starterKit,
   save: stored.status === 'found' ? stored.save : undefined,
 })

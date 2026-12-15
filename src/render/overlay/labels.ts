@@ -24,6 +24,9 @@ export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
   mpMax: 'MP 上限',
   mpRegen: 'MP 回復',
   magicResist: '魔法抗性',
+  attackSpeed: '攻擊速度',
+  moveSpeed: '移動速度',
+  damageReduction: '傷害減免',
   carryCapacity: '負重上限',
 }
 
@@ -41,6 +44,9 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'item-not-found': '背包裡沒有這件道具',
   'not-equippable': '這件道具不能穿戴',
   'nothing-equipped': '這個欄位沒有裝備',
+  'slot-mismatch': '這件裝備不能放在這個欄位',
+  'class-not-allowed': '你的職業不能使用這件裝備',
+  'offhand-occupied': '握法衝突：雙手武器要副手空著，副手有東西時不能拿雙手武器（先自己卸下）',
   'invalid-quantity': '數量不正確',
   'npc-not-found': '找不到這位 NPC',
   'out-of-reach': '離得太遠了，先走到對方旁邊',

@@ -2,7 +2,7 @@ import { deathRules } from '../data/death'
 import type { CharacterState } from './character'
 import { experienceCurve, expToNextLevel } from './experience'
 import type { InventoryState } from './inventory'
-import { equipmentSlots, itemInfo, type ItemInfo, type Items } from './items'
+import { itemInfo, type ItemInfo, type Items } from './items'
 import type { Random } from './random'
 
 export interface DeathOutcome {
@@ -41,15 +41,17 @@ function dropGear(inventory: InventoryState, items: Items, random: Random): Pick
   // 兩個亂數固定都取，序列不隨有沒有穿裝備而變。
   const chance = random()
   const pick = random()
-  const worn = equipmentSlots.flatMap(slot => {
-    const id = inventory.equipment[slot]
-    const info = id ? itemInfo(items, id) : null
-    return info ? [{ slot, info }] : []
-  })
+  // 抽選涵蓋所有欄位的每一格（戒指兩格各算一件）；彈藥欄不參與，免得一次死亡就掉整疊箭。
+  const worn = Object.entries(inventory.equipment).flatMap(([slot, cells]) =>
+    cells.flatMap((id, index) => {
+      const info = id ? itemInfo(items, id) : null
+      return info ? [{ slot, index, info }] : []
+    }),
+  )
   const chosen = chance < deathRules.gearDropChance ? worn[Math.floor(pick * worn.length)] : undefined
   if (!chosen) return { inventory, dropped: null }
-  const bare = { ...inventory, equipment: { ...inventory.equipment, [chosen.slot]: null } }
-  return { inventory: bare, dropped: chosen.info }
+  const cells = (inventory.equipment[chosen.slot] ?? []).map((id, index) => (index === chosen.index ? null : id))
+  return { inventory: { ...inventory, equipment: { ...inventory.equipment, [chosen.slot]: cells } }, dropped: chosen.info }
 }
 
 /**

@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { emptyHotbar, enterTown, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { emptyHotbar, enterTown, openGame, snapshotOf, noGear } from './support'
 
 const storageKey = 'ember-realm:save'
 const townSpawn = { x: 11, y: 9 }
 
 /** 站在野外的 1 級劍士，背包有 2 張回城卷軸、1 瓶 HP 藥水；第 6 格放回城卷軸、第 4 格放 HP 藥水。 */
 const outsideSave = {
-  version: 2,
+  version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'field', x: 11, y: 2 },
@@ -16,7 +17,7 @@ const outsideSave = {
       { itemId: 'hp-potion', quantity: 1 },
       { itemId: 'return-scroll', quantity: 2 },
     ],
-    equipment: { weapon: null, armor: null },
+    ...noGear,
   },
   storage: [],
   hotbar: emptyHotbar.map((_, slot) => (slot === 3 ? { kind: 'item', itemId: 'hp-potion' } : slot === 5 ? { kind: 'item', itemId: 'return-scroll' } : null)),

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GameEvent } from './events'
 import { parseMap, type NpcDef } from './map'
 import type { SaveData } from './save'
-import { collectUntil, createGameWithInventory, createTestGame, type TestGameOptions } from './test-support'
+import { collectUntil, createGameWithInventory, createTestGame, type TestGameOptions, noGear, wearing } from './test-support'
 
 const merchant: NpcDef = {
   id: 'shop',
@@ -18,14 +18,14 @@ const keeper: NpcDef = { id: 'vault', role: 'storekeeper', name: '倉庫管理�
 const guard: NpcDef = { id: 'watch', role: 'guard', name: '守衛', at: { x: 6, y: 2 }, line: '地城在東南方' }
 
 const rows = ['............', '............', '............']
-const bare = { weapon: null, armor: null }
+const bare = noGear
 const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
 const interacted = (events: readonly GameEvent[]) => events.some(event => event.type === 'npc-interacted')
 
 /** 預設站在 (2, 0)：商人在 (3, 0) 旁邊，倉庫管理員（9, 0）與守衛（6, 2）都離得遠。 */
 function townGame(inventory: Partial<SaveData['inventory']> = {}, options: TestGameOptions = {}, spawn = { x: 2, y: 0 }) {
   const map = parseMap(rows, spawn, [], { npcs: [merchant, keeper, guard] })
-  return createGameWithInventory(map, { gold: 0, pack: [], equipment: bare, ...inventory }, options)
+  return createGameWithInventory(map, { gold: 0, pack: [], ...bare, ...inventory }, options)
 }
 
 /** 站在 (8, 0)：倉庫管理員在隔壁。 */
@@ -197,13 +197,13 @@ describe('商店：賣出', () => {
   })
 
   it('沒有的道具、數量超過持有、穿在身上的裝備都賣不掉', () => {
-    const game = townGame({ pack: [entry('shell', 2)], equipment: { weapon: 'blade', armor: null } })
+    const game = townGame({ pack: [entry('shell', 2)], ...wearing({ weapon: 'blade' }) })
 
     expect(game.dispatch({ type: 'sell', itemId: 'vest' })).toEqual({ ok: false, reason: 'item-not-found' })
     expect(game.dispatch({ type: 'sell', itemId: 'shell', quantity: 3 })).toEqual({ ok: false, reason: 'invalid-quantity' })
     expect(game.dispatch({ type: 'sell', itemId: 'blade' })).toEqual({ ok: false, reason: 'item-equipped' })
 
-    expect(game.snapshot().inventory).toMatchObject({ gold: 0, pack: [{ item: { id: 'shell' }, quantity: 2 }], equipment: { weapon: { id: 'blade' } } })
+    expect(game.snapshot().inventory).toMatchObject({ gold: 0, pack: [{ item: { id: 'shell' }, quantity: 2 }], equipment: { weapon: [{ id: 'blade' }] } })
     expect(game.drainEvents()).toEqual([])
   })
 
@@ -258,13 +258,13 @@ describe('倉庫', () => {
   })
 
   it('穿在身上的裝備不能存；背包裡另有一件同款就存那一件', () => {
-    const worn = atVault({ equipment: { weapon: 'sword', armor: null } })
+    const worn = atVault({ ...wearing({ weapon: 'sword' }) })
     expect(worn.dispatch({ type: 'deposit', itemId: 'sword' })).toEqual({ ok: false, reason: 'item-equipped' })
     expect(worn.snapshot().storage).toEqual([])
 
-    const spare = atVault({ pack: [entry('sword')], equipment: { weapon: 'sword', armor: null } })
+    const spare = atVault({ pack: [entry('sword')], ...wearing({ weapon: 'sword' }) })
     expect(spare.dispatch({ type: 'deposit', itemId: 'sword' })).toEqual({ ok: true })
-    expect(spare.snapshot().inventory).toMatchObject({ pack: [], equipment: { weapon: { id: 'sword' } } })
+    expect(spare.snapshot().inventory).toMatchObject({ pack: [], equipment: { weapon: [{ id: 'sword' }] } })
     expect(spare.snapshot().storage).toMatchObject([{ item: { id: 'sword' }, quantity: 1 }])
   })
 

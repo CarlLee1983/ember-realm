@@ -1,8 +1,11 @@
-import { classes } from '../data/classes'
+import { characterRules } from '../data/character'
+import { classes, type ClassDef } from '../data/classes'
+import { equipmentSlots, weaponSlotId } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { starterKit } from '../data/starter-kit'
+import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
 import type { AttributeKey } from './character'
@@ -63,7 +66,14 @@ type Tile = { readonly x: number; readonly y: number }
 const distance = (a: Tile, b: Tile) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** 裝備好壞的粗略分數：典型玩家看攻擊與防禦，命中與迴避算一點。 */
-const gearScore = (item: { readonly bonuses?: ItemInfo['bonuses'] } | null) => (item ? (item.bonuses?.meleeDamage ?? 0) + (item.bonuses?.defense ?? 0) + ((item.bonuses?.meleeHit ?? 0) + (item.bonuses?.dodge ?? 0)) / 4 : 0)
+const gearScore = (item: { readonly bonuses?: ItemInfo['bonuses'] } | null) => (item ? (item.bonuses?.weaponAttack ?? 0) + (item.bonuses?.defense ?? 0) + ((item.bonuses?.weaponHit ?? 0) + (item.bonuses?.dodge ?? 0)) / 4 : 0)
+
+/** 典型玩家只管武器與身體防具兩個欄位；其餘欄位的裝備它不撿、不買，也不穿。 */
+const gearSlots = [weaponSlotId, 'body']
+
+/** 職業能用這件裝備（武器類型與防具材質都在職業的清單裡）；典型玩家不買穿不了的東西。 */
+const usableBy = (classDef: ClassDef, item: ItemInfo) =>
+  (item.weaponType === undefined || classDef.weaponTypes.includes(item.weaponType)) && (item.armorMaterial === undefined || classDef.armorMaterials.includes(item.armorMaterial))
 
 const targetGear = new Set(trainingZones.flatMap(zone => zone.targetGear))
 
@@ -102,7 +112,13 @@ const restoreOf = (itemId: string) => {
 }
 
 export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
-  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, starterKit })
+  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit })
+  const classDef = game.classes[characterRules.startingClassId]
+  if (!classDef) throw new Error('職業資料沒有建角用的職業')
+  /** 這個欄位目前穿的裝備；沒穿為 null。 */
+  const wornIn = (snap: Snapshot, slot: string) => snap.inventory.equipment[slot]?.[0] ?? null
+  /** 值得考慮的裝備：在典型玩家管的欄位、職業穿得了；回傳該穿的欄位 id，否則 null。 */
+  const gearSlotOf = (item: ItemInfo) => (item.slot !== undefined && gearSlots.includes(item.slot) && usableBy(classDef, item) ? item.slot : null)
   game.dispatch({ type: 'create-character', name: '艾倫', points: creationPoints })
   game.dispatch({ type: 'set-rates', ...rates })
   game.drainEvents()
@@ -151,7 +167,8 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
 
   function equipBetter(snap: Snapshot) {
     for (const { item } of snap.inventory.pack) {
-      if ((item.kind === 'weapon' || item.kind === 'armor') && gearScore(item) > gearScore(snap.inventory.equipment[item.kind])) send({ type: 'equip', itemId: item.id })
+      const slot = gearSlotOf(item)
+      if (slot !== null && gearScore(item) > gearScore(wornIn(snap, slot))) send({ type: 'equip', itemId: item.id, slot })
     }
   }
 
@@ -194,12 +211,12 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
       }
     }
     topUpPotions(HP_POTION_TARGET / 2)
-    for (const slot of ['weapon', 'armor'] as const) {
-      const worn = gearScore(game.snapshot().inventory.equipment[slot])
+    for (const slot of gearSlots) {
+      const worn = gearScore(wornIn(game.snapshot(), slot))
       const upgrade = stock
-        .filter(entry => entry.item.kind === slot && gearScore(entry.item) > worn && entry.price <= goldNow())
+        .filter(entry => gearSlotOf(entry.item) === slot && gearScore(entry.item) > worn && entry.price <= goldNow())
         .sort((a, b) => gearScore(b.item) - gearScore(a.item))[0]
-      if (upgrade && send({ type: 'buy', itemId: upgrade.item.id })) send({ type: 'equip', itemId: upgrade.item.id })
+      if (upgrade && send({ type: 'buy', itemId: upgrade.item.id })) send({ type: 'equip', itemId: upgrade.item.id, slot })
     }
     topUpPotions(HP_POTION_TARGET)
     const leftover = game.snapshot()
@@ -251,7 +268,7 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
       if (ground.loot.kind === 'gold') return true
       const item = items[ground.loot.itemId]
       if (item?.kind === 'consumable') return !stocked && (restoreOf(ground.loot.itemId)?.hp ?? 0) > 0
-      if (item?.kind === 'weapon' || item?.kind === 'armor') return gearScore(item) > gearScore(snap.inventory.equipment[item.kind]) || targetGear.has(ground.loot.itemId)
+      if (item?.kind === 'weapon' || item?.kind === 'armor') return gearScore(item) > gearScore(wornIn(snap, item.slot ?? '')) || targetGear.has(ground.loot.itemId)
       return false
     }
     const loot = nearest(snap.groundItems.filter(item => !refused.has(item.id) && wanted(item) && distance(item, here) <= PICKUP_RADIUS))

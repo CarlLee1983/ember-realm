@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave } from './save'
-import { createGameWithCharacter, createTestGame, testItems, testSkills, testClasses } from './test-support'
+import { createGameWithCharacter, createTestGame, testItems, testSkills, testClasses, gearData } from './test-support'
 
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
 const line = parseMap(['..........'], { x: 0, y: 0 })
@@ -51,7 +51,7 @@ describe('靜音設定', () => {
 
       const parsed = parseSaveText(serializeSave(save), testClasses)
       if (!parsed.ok) throw new Error('存檔應該通過驗證')
-      const loaded = createGame({ world: { maps: { main: line }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, save: parsed.save })
+      const loaded = createGame({ world: { maps: { main: line }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
       expect(loaded.snapshot().muted).toBe(muted)
     }

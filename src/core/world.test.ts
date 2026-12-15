@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createGame } from './game'
 import { parseMap, type Portal } from './map'
 import { mulberry32 } from './random'
-import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills, testClasses } from './test-support'
+import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills, testClasses, gearData, noGear } from './test-support'
 import type { World } from './world'
 
-const bare = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
+const bare = { gold: 0, pack: [], ...noGear }
 const row = (length: number) => '.'.repeat(length)
 
 /** 甲：x 0–7，(7, 0) 通往乙的 (1, 0)，木樁在 (2, 0)；乙：x 0–7，(0, 0) 通往甲的 (6, 0)，木樁在 (5, 0)。城鎮是甲。 */
@@ -96,7 +96,7 @@ describe('怪物只存在於目前的地圖', () => {
 })
 
 describe('地上的道具', () => {
-  const pack = { gold: 0, pack: [{ itemId: 'shell', quantity: 2 }], equipment: { weapon: null, armor: null } }
+  const pack = { gold: 0, pack: [{ itemId: 'shell', quantity: 2 }], ...noGear }
 
   it('留在掉落的那張地圖：換場景後快照看不到，回來還在，仍會依自己的計時消失', () => {
     const game = createGameWithInventory(twoMaps(), pack, { monsterKinds: kinds })
@@ -168,7 +168,7 @@ describe('存檔裡的地圖', () => {
     if (!save) throw new Error('已建角的遊戲應該能存檔')
     expect(save.player).toEqual({ mapId: 'b', x: 4, y: 0 })
 
-    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, save })
+    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save })
 
     expect(loaded.snapshot()).toMatchObject({ mapId: 'b', player: { x: 4, y: 0 } })
     expect(loaded.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }])
@@ -179,7 +179,7 @@ describe('存檔裡的地圖', () => {
     const world = twoMaps()
     const save = createGameWithCharacter(world, { monsterKinds: kinds }).save(new Date('2026-12-14T00:00:00.000Z'))
     if (!save) throw new Error('已建角的遊戲應該能存檔')
-    const load = (player: { mapId: string; x: number; y: number }) => createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, save: { ...save, player } })
+    const load = (player: { mapId: string; x: number; y: number }) => createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: { ...save, player } })
 
     expect(load({ mapId: 'gone', x: 3, y: 0 }).snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })
     expect(load({ mapId: 'b', x: 30, y: 0 }).snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })

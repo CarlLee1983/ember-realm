@@ -6,6 +6,8 @@ import type { SaveData } from './save'
 import { step } from './tick'
 import { STEP_MS } from './timing'
 import type { Classes } from '../data/classes'
+import type { EquipmentSlots } from '../data/equipment'
+import type { WeaponTypes } from '../data/weapons'
 import type { World } from './world'
 
 export { STEP_MS, WALK_SPEED } from './timing'
@@ -18,6 +20,9 @@ export interface Game {
   readonly world: World
   /** 職業資料；畫面用它做建角與配點預覽。 */
   readonly classes: Classes
+  /** 武器類型與裝備欄位資料；畫面用它排裝備欄與判斷握法。 */
+  readonly weaponTypes: WeaponTypes
+  readonly equipmentSlots: EquipmentSlots
   dispatch(command: Command): CommandResult
   advance(ms: number): void
   snapshot(): Snapshot
@@ -33,6 +38,8 @@ export function createGame(options: GameOptions): Game {
   return {
     world: options.world,
     classes: options.classes,
+    weaponTypes: options.weaponTypes,
+    equipmentSlots: options.equipmentSlots,
     dispatch(command) {
       const result = executeCommand(session, command)
       reportLoad(session)

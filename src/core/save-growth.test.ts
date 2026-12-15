@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave, parseSaveText, serializeSave, type SaveData } from './save'
-import { createGameWithCharacter, createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills } from './test-support'
+import { createGameWithCharacter, createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
 
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
 const row = '..........'
@@ -17,12 +17,12 @@ function validSave(): SaveData {
 describe('成長狀態的往返', () => {
   it('五項屬性、職業 id、已用精華數與未分配點數存出再經 JSON 文字讀入後不變', () => {
     const map = parseMap([row], { x: 0, y: 0 })
-    const game = createGameWithInventory(map, { gold: 0, pack: [], equipment: { weapon: null, armor: null } }, { character: { level: 31, highestLevel: 31, unspentPoints: 4, essenceUsed: 3, attributes: { str: 20, dex: 9, con: 14, int: 8, spi: 18 } } })
+    const game = createGameWithInventory(map, { gold: 0, pack: [], ...noGear }, { character: { level: 31, highestLevel: 31, unspentPoints: 4, essenceUsed: 3, attributes: { str: 20, dex: 9, con: 14, int: 8, spi: 18 } } })
 
     const saved = game.save(savedAt)
     const parsed = parseSaveText(serializeSave(saved as SaveData), testClasses)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
-    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, save: parsed.save })
+    const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(saved?.character).toMatchObject({ classId: 'warden', essenceUsed: 3, unspentPoints: 4, attributes: { str: 20, dex: 9, con: 14, int: 8, spi: 18 } })
     expect(loaded.snapshot().character).toEqual(game.snapshot().character)
@@ -40,7 +40,7 @@ describe('成長狀態的讀入驗證', () => {
       savedAt: '2026-12-01T08:00:00.000Z',
       character: { name: '阿水', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
       player: { mapId: 'field', x: 11, y: 1 },
-      inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
+      inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], ...noGear },
       storage: [],
       hotbar: [null, null, null, null, null, null, null, null],
       groundItems: [],

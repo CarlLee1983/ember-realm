@@ -1,6 +1,7 @@
-import { dropItem, equipItem, unequipItem } from '../inventory'
+import { equipItem, unequipItem } from '../equipment'
+import { dropItem } from '../inventory'
 import { tileOf } from '../map'
-import { emit, playerStats, type Session } from '../session'
+import { classOf, emit, playerStats, type Session } from '../session'
 import { placeLoot } from '../ground-items'
 import { runTownCommand, type TownCommand } from '../town-services'
 import type { CommandOf, CommandResult } from './types'
@@ -13,7 +14,9 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
   switch (command.type) {
     case 'equip':
     case 'unequip': {
-      const change = command.type === 'equip' ? equipItem(s.inventory, s.items, command.itemId) : unequipItem(s.inventory, s.items, command.slot)
+      const wearer = { classId: s.character.classId, classDef: classOf(s, s.character), level: s.character.level }
+      const index = command.index ?? 0
+      const change = command.type === 'equip' ? equipItem(s.inventory, s.gear, wearer, command.itemId, command.slot, index) : unequipItem(s.inventory, s.items, command.slot, index)
       if (!change.ok) return change
       s.inventory = change.inventory
       for (const event of change.events) emit(s, event)

@@ -1,15 +1,32 @@
-/** 裝備欄位；武器與防具各一格。 */
-export const equipmentSlots = ['weapon', 'armor'] as const
-export type EquipmentSlot = (typeof equipmentSlots)[number]
+import type { AmmoCategory, ArmorMaterial } from './equipment'
 
-export type ItemKind = EquipmentSlot | 'consumable' | 'misc'
+export type ItemKind = 'weapon' | 'armor' | 'ammo' | 'consumable' | 'misc'
 
 /** 稀有度由低到高；順序即珍稀程度（見 GLOSSARY「稀有度」）。 */
 export const rarities = ['common', 'uncommon', 'rare', 'epic'] as const
 export type Rarity = (typeof rarities)[number]
 
-/** 裝備可以加成的衍生數值；不含 HP／MP 上限，卸下裝備時就不必處理目前 HP／MP 超過上限。 */
-export const bonusKeys = ['meleeDamage', 'defense', 'meleeHit', 'dodge'] as const
+/**
+ * 裝備可以加成的數值。武器攻擊與武器命中只給武器用，併入哪一組由武器類型的傷害類別決定（見 GLOSSARY「武器類型」）；
+ * 其餘是明確的衍生數值鍵。不含 HP／MP 上限，卸下裝備時就不必處理目前 HP／MP 超過上限，存檔驗證的上限也不必含裝備。
+ */
+export const bonusKeys = [
+  'weaponAttack',
+  'weaponHit',
+  'meleeDamage',
+  'meleeHit',
+  'rangedDamage',
+  'rangedHit',
+  'dodge',
+  'defense',
+  'hpRegen',
+  'magicDamage',
+  'mpRegen',
+  'magicResist',
+  'attackSpeed',
+  'moveSpeed',
+  'damageReduction',
+] as const
 export type BonusKey = (typeof bonusKeys)[number]
 export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
 
@@ -23,6 +40,22 @@ export type ItemUse =
   | { readonly kind: 'reset-attributes' }
   | { readonly kind: 'grant-points' }
 
+/** 彈藥的附帶狀態：命中時依機率施加；狀態本身的效果由狀態效果階段實作。 */
+export interface AmmoOnHit {
+  readonly status: 'slow'
+  /** 0 到 1。 */
+  readonly chance: number
+}
+
+export interface AmmoDef {
+  readonly category: AmmoCategory
+  /** 命中時追加的傷害。 */
+  readonly damage: number
+  /** 彈藥欄一疊最多放幾支。 */
+  readonly stackLimit: number
+  readonly onHit?: AmmoOnHit
+}
+
 export interface ItemDef {
   readonly name: string
   readonly kind: ItemKind
@@ -35,6 +68,19 @@ export interface ItemDef {
   readonly minLevel?: number
   /** 只有消耗品有；沒有效果的消耗品不能使用。 */
   readonly use?: ItemUse
+  /** 穿在哪個欄位（EquipmentSlots 的 id）；武器與防具必填，彈藥一律放彈藥欄。 */
+  readonly slot?: string
+  /** 武器類型 id（WeaponTypes 的鍵）；只有武器有。 */
+  readonly weaponType?: string
+  /** 防具材質；穿在要求材質的欄位的防具必填。 */
+  readonly armorMaterial?: ArmorMaterial
+  /** 專屬職業；有填就只有清單內的職業能穿。 */
+  readonly classRestriction?: readonly string[]
+  /** 覆寫武器類型的預設射程與攻擊間隔。 */
+  readonly range?: number
+  readonly intervalMs?: number
+  /** 只有彈藥有。 */
+  readonly ammo?: AmmoDef
 }
 
 export type Items = Readonly<Record<string, ItemDef>>
@@ -51,19 +97,42 @@ export const items: Items = {
   'boar-tusk': { name: '野豬獠牙', kind: 'misc', rarity: 'uncommon', weight: 2, price: 22 },
   'imp-horn': { name: '小鬼之角', kind: 'misc', rarity: 'uncommon', weight: 1, price: 50 },
   'golem-core': { name: '熔渣核心', kind: 'misc', rarity: 'rare', weight: 3, price: 110 },
-  'rusty-sword': { name: '生鏽短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 12, bonuses: { meleeDamage: 2 } },
-  'veil-fang': { name: '蛾翼短刃', kind: 'weapon', rarity: 'uncommon', weight: 3, price: 60, bonuses: { meleeDamage: 4, meleeHit: 4 } },
-  'iron-sword': { name: '鍛鐵長劍', kind: 'weapon', rarity: 'uncommon', weight: 5, price: 90, bonuses: { meleeDamage: 5, meleeHit: 1 } },
-  'wolf-fang': { name: '灰狼牙刃', kind: 'weapon', rarity: 'uncommon', weight: 4, price: 110, bonuses: { meleeDamage: 6, meleeHit: 5 } },
-  'cinder-blade': { name: '餘燼長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 220, bonuses: { meleeDamage: 7, meleeHit: 3 } },
-  'magma-axe': { name: '熔岩戰斧', kind: 'weapon', rarity: 'rare', weight: 9, price: 420, bonuses: { meleeDamage: 12, meleeHit: 2 } },
-  'slag-maul': { name: '熔渣巨錘', kind: 'weapon', rarity: 'epic', weight: 14, price: 900, bonuses: { meleeDamage: 17 } },
-  'leather-vest': { name: '皮背心', kind: 'armor', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
-  'carapace-vest': { name: '甲殼護胸', kind: 'armor', rarity: 'uncommon', weight: 6, price: 60, bonuses: { defense: 4 } },
-  'scale-armor': { name: '鱗片護甲', kind: 'armor', rarity: 'uncommon', weight: 8, price: 100, bonuses: { defense: 6 } },
-  'charred-hide': { name: '焦炭獸皮甲', kind: 'armor', rarity: 'rare', weight: 9, price: 200, bonuses: { defense: 9, dodge: 1 } },
-  'slag-mail': { name: '熔渣鎖甲', kind: 'armor', rarity: 'rare', weight: 14, price: 360, bonuses: { defense: 12, dodge: 1 } },
-  'ember-plate': { name: '煉火板甲', kind: 'armor', rarity: 'epic', weight: 16, price: 700, bonuses: { defense: 16, dodge: 2 } },
+  'rusty-sword': { name: '生鏽短劍', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'common', weight: 4, price: 12, bonuses: { weaponAttack: 2 } },
+  'veil-fang': { name: '蛾翼短刃', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'uncommon', weight: 3, price: 60, bonuses: { weaponAttack: 4, weaponHit: 4 } },
+  'iron-sword': { name: '鍛鐵長劍', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'uncommon', weight: 5, price: 90, bonuses: { weaponAttack: 5, weaponHit: 1 } },
+  'wolf-fang': { name: '灰狼牙刃', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'uncommon', weight: 4, price: 110, bonuses: { weaponAttack: 6, weaponHit: 5 } },
+  'cinder-blade': { name: '餘燼長劍', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'rare', weight: 6, price: 220, bonuses: { weaponAttack: 7, weaponHit: 3 } },
+  'magma-axe': { name: '熔岩戰斧', kind: 'weapon', slot: 'weapon', weaponType: 'two-handed-blade', rarity: 'rare', weight: 9, price: 420, bonuses: { weaponAttack: 12, weaponHit: 2 } },
+  'slag-maul': { name: '熔渣巨錘', kind: 'weapon', slot: 'weapon', weaponType: 'blunt', rarity: 'epic', weight: 14, price: 900, bonuses: { weaponAttack: 17 } },
+  // 弓、法杖與雙短刃只有商店賣：這一輪還沒有用它們的職業，先讓類型有可取得的武器。
+  'ash-bow': { name: '灰燼短弓', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'common', weight: 3, price: 120, bonuses: { weaponAttack: 4, weaponHit: 3 } },
+  'ember-staff': { name: '餘燼法杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'uncommon', weight: 4, price: 140, bonuses: { weaponAttack: 1, magicDamage: 3, mpRegen: 1 } },
+  'twin-daggers': { name: '煙燼雙刃', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'uncommon', weight: 3, price: 150, bonuses: { weaponAttack: 3, weaponHit: 4, attackSpeed: 10 } },
+  'leather-vest': { name: '皮背心', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'common', weight: 5, price: 12, bonuses: { defense: 2 } },
+  'carapace-vest': { name: '甲殼護胸', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'uncommon', weight: 6, price: 60, bonuses: { defense: 4 } },
+  'scale-armor': { name: '鱗片護甲', kind: 'armor', slot: 'body', armorMaterial: 'medium', rarity: 'uncommon', weight: 8, price: 100, bonuses: { defense: 6 } },
+  'charred-hide': { name: '焦炭獸皮甲', kind: 'armor', slot: 'body', armorMaterial: 'medium', rarity: 'rare', weight: 9, price: 200, bonuses: { defense: 9, dodge: 1 } },
+  'slag-mail': { name: '熔渣鎖甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'rare', weight: 14, price: 360, bonuses: { defense: 12, dodge: 1 } },
+  'ember-plate': { name: '煉火板甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'epic', weight: 16, price: 700, bonuses: { defense: 16, dodge: 2 } },
+  // 其餘欄位的防具：商店賣入門款與中段款，不進掉寶表（目標裝備的正式定義留給裝備階段）。
+  'wooden-buckler': { name: '木製圓盾', kind: 'armor', slot: 'offhand', armorMaterial: 'light', rarity: 'common', weight: 3, price: 40, bonuses: { defense: 1, dodge: 1 } },
+  'iron-kite-shield': { name: '鐵鑄鳶盾', kind: 'armor', slot: 'offhand', armorMaterial: 'heavy', rarity: 'uncommon', weight: 8, price: 160, bonuses: { defense: 3 } },
+  'leather-cap': { name: '皮帽', kind: 'armor', slot: 'head', armorMaterial: 'light', rarity: 'common', weight: 1, price: 30, bonuses: { defense: 1 } },
+  'iron-helm': { name: '鐵頂盔', kind: 'armor', slot: 'head', armorMaterial: 'medium', rarity: 'uncommon', weight: 4, price: 110, bonuses: { defense: 2 } },
+  'cloth-gloves': { name: '布手套', kind: 'armor', slot: 'hands', armorMaterial: 'light', rarity: 'common', weight: 1, price: 25, bonuses: { defense: 1 } },
+  'chain-gauntlets': { name: '鎖環護手', kind: 'armor', slot: 'hands', armorMaterial: 'medium', rarity: 'uncommon', weight: 3, price: 100, bonuses: { defense: 2, meleeHit: 1 } },
+  'leather-boots': { name: '皮靴', kind: 'armor', slot: 'feet', armorMaterial: 'light', rarity: 'common', weight: 2, price: 60, bonuses: { defense: 1, moveSpeed: 10 } },
+  'iron-greaves': { name: '鐵脛甲', kind: 'armor', slot: 'feet', armorMaterial: 'heavy', rarity: 'uncommon', weight: 6, price: 130, bonuses: { defense: 3 } },
+  'ash-cloak': { name: '灰燼披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'common', weight: 2, price: 60, bonuses: { defense: 1, dodge: 1 } },
+  'ember-mantle': { name: '餘燼斗篷', kind: 'armor', slot: 'cloak', armorMaterial: 'medium', rarity: 'uncommon', weight: 3, price: 140, bonuses: { defense: 1, magicResist: 2 } },
+  'bone-charm': { name: '骨雕護符', kind: 'armor', slot: 'necklace', rarity: 'common', weight: 1, price: 80, bonuses: { hpRegen: 1 } },
+  'ember-pendant': { name: '餘燼墜飾', kind: 'armor', slot: 'necklace', rarity: 'uncommon', weight: 1, price: 170, bonuses: { magicResist: 2, mpRegen: 1 } },
+  'copper-ring': { name: '銅戒指', kind: 'armor', slot: 'ring', rarity: 'common', weight: 1, price: 50, bonuses: { dodge: 1, meleeHit: 1 } },
+  'ash-signet': { name: '灰燼印戒', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 1, price: 200, bonuses: { defense: 1, damageReduction: 1 } },
+  // 箭矢三層：普通箭商店賣、強化箭野外深處怪物掉、特殊箭地城怪物掉並附帶減速。
+  'ash-arrow': { name: '灰燼箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 2, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
+  'hardened-arrow': { name: '硬化箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 6, ammo: { category: 'arrow', damage: 2, stackLimit: 500 } },
+  'clinging-arrow': { name: '纏灰箭', kind: 'ammo', rarity: 'rare', weight: 0.1, price: 14, ammo: { category: 'arrow', damage: 4, stackLimit: 500, onHit: { status: 'slow', chance: 0.25 } } },
   'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },

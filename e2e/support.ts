@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { saveVersion } from '../src/core/save'
 
 /** 存檔裡全空的快捷欄（8 格）。 */
 export const emptyHotbar = Array.from({ length: 8 }, () => null)
@@ -54,6 +55,12 @@ export async function walkThroughPortal(page: Page, portal: { x: number; y: numb
 }
 
 /** 在選項視窗按「全部設為 1」再關上視窗：新遊戲的倍率預設是 10／10／3，要斷言基礎數值的測試先呼叫它。 */
+/** 沒穿任何裝備、彈藥欄是空的；存檔 fixture 的 inventory 用 `{ gold, pack, ...noGear }`。 */
+export const noGear = {
+  equipment: { weapon: [null], offhand: [null], head: [null], body: [null], hands: [null], feet: [null], cloak: [null], necklace: [null], ring: [null, null] },
+  ammo: null,
+}
+
 export async function useBaseRates(page: Page) {
   await page.keyboard.press('KeyO')
   const options = page.getByRole('dialog', { name: '選項' })
@@ -68,11 +75,11 @@ export async function useBaseRates(page: Page) {
  */
 export async function startNearLevelUp(page: Page) {
   const save = {
-    version: 2,
+    version: saveVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
     character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 1450, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
     player: { mapId: 'field', x: 11, y: 1 },
-    inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
+    inventory: { gold: 0, pack: [], ...noGear },
     storage: [],
     hotbar: emptyHotbar,
     groundItems: [],

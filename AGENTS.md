@@ -14,7 +14,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 分層（ADR 0002）
 
-- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, starterKit?, save? })`（`classes` 是職業資料表，核心只查表；`Game.classes` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
+- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit?, save? })`（`classes` 是職業資料表，核心只查表；`weaponTypes`、`equipmentSlots` 是武器類型與裝備欄位表，`createSession` 以 `checkGearData` 檢查道具、欄位與職業清單的一致性；`Game.classes`、`Game.weaponTypes`、`Game.equipmentSlots` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
 - `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）。
 - `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`、`nextThreshold`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
@@ -28,7 +28,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 存檔
 
-- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`（目前 2：五項屬性、`classId`、`essenceUsed`；`parseSave`／`parseSaveText` 要傳入職業資料表，`classId` 必須在表內，屬性不得超過硬上限 35，HP/MP 不得超過該職業算出的上限，`highestLevel` 不得低於 `level`；版本 1 一律拒為 `unsupported-version`，不遷移）；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id 載入時丟掉。
+- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`（目前 3：五項屬性、`classId`、`essenceUsed`、裝備改為欄位 id 對道具 id 陣列（戒指兩格）加獨立的 `ammo`（道具 id 與數量，彈藥欄整疊存）；`parseSave`／`parseSaveText` 要傳入職業資料表，`classId` 必須在表內，屬性不得超過硬上限 35，HP/MP 不得超過該職業算出的上限，`highestLevel` 不得低於 `level`；版本 1、2 一律拒為 `unsupported-version`，不遷移）；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id、欄位與存放欄位不符的裝備載入時丟掉（不退回背包）。
 - **之後的 ticket 新增任何需要保留的狀態（背包、金幣、倍率、快捷欄、死亡與回城相關設定等）時，必須擴充存檔結構（必要時遞增版本）並補「存出再讀入」的往返測試**；不存的狀態要在 ticket 裡寫明理由。
 - 啟動時讀到版本 1 的舊版存檔：原文複製到 `ember-realm:save.legacy`（`store.backUpRaw` 回報 `copied`；保留位置已有不同的另一份時回報 `needs-confirmation`，建角畫面要玩家勾選後才取代），建角畫面說明，選項視窗有「匯出舊版存檔」。其他讀不出來的存檔，原文先複製到 `ember-realm:save.corrupt` 再開新遊戲，建角畫面顯示說明；建角畫面也有「匯入存檔」（與選項視窗共用 `import-field.ts`），給換電腦的玩家。
 - 背包視窗按 `I`、角色資訊按 `C`、技能視窗按 `K`、靜音按 `M`。選項視窗按 `O` 開關：顯示最後存檔時間，匯出／匯入 JSON；匯入成功後重新載入頁面。

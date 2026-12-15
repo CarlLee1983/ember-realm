@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
-import { createGameWithInventory, createTestGame, testClasses, wardenPoints } from './test-support'
+import { createGameWithInventory, createTestGame, testClasses, wardenPoints, noGear } from './test-support'
 
 const map = parseMap(['.....'], { x: 0, y: 0 })
 
@@ -27,7 +27,7 @@ describe('建角與屬性', () => {
       hp: 110,
       mp: 34,
       attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
-      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 90 },
+      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 90 },
       essenceLimit: 5,
       reset: {
         base: { str: 8, dex: 8, con: 8, int: 8, spi: 8 },
@@ -45,22 +45,22 @@ describe('建角與屬性', () => {
     [
       '偏力量：力量 18 跨過三個近戰門檻',
       { str: 10, dex: 0, con: 2, int: 0, spi: 0 },
-      { meleeDamage: 17, meleeHit: 23, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 110 },
+      { meleeDamage: 17, meleeHit: 23, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 110 },
     ],
     [
       '偏敏捷：敏捷 16 的遠程傷害、遠程命中與迴避',
       { str: 0, dex: 8, con: 4, int: 0, spi: 0 },
-      { meleeDamage: 14, meleeHit: 20, rangedDamage: 12, rangedHit: 13, dodge: 13, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 60 },
+      { meleeDamage: 14, meleeHit: 20, rangedDamage: 12, rangedHit: 13, dodge: 13, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 60 },
     ],
     [
       '偏體質：體質 16 的防禦與回 HP',
       { str: 0, dex: 4, con: 8, int: 0, spi: 0 },
-      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 11, defense: 7, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 60 },
+      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 11, defense: 7, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 60 },
     ],
     [
       '偏智力：智力 16 的魔法傷害',
       { str: 0, dex: 0, con: 2, int: 8, spi: 2 },
-      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 3, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 60 },
+      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 3, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 60 },
     ],
   ])('%s：衍生數值', (_label, points, derived) => {
     const game = createTestGame(map)
@@ -72,7 +72,7 @@ describe('建角與屬性', () => {
 
   it('門檻以下沒有加成、跨過門檻才 +1：力量 13 與 14 的近戰傷害差 1，14 與 15 相同', () => {
     const meleeDamageAt = (str: number) => {
-      const game = createGameWithInventory(map, { gold: 0, pack: [], equipment: { weapon: null, armor: null } }, { character: { attributes: { str, dex: 8, con: 8, int: 8, spi: 8 } } })
+      const game = createGameWithInventory(map, { gold: 0, pack: [], ...noGear }, { character: { attributes: { str, dex: 8, con: 8, int: 8, spi: 8 } } })
       return game.snapshot().character?.derived.meleeDamage
     }
 
@@ -81,7 +81,7 @@ describe('建角與屬性', () => {
 
   it('HP/MP 上限隨等級成長，每級成長量看體質與精神目前的階段；同樣的等級與屬性永遠同樣的上限', () => {
     const at = (level: number, con: number, spi: number) => {
-      const game = createGameWithInventory(map, { gold: 0, pack: [], equipment: { weapon: null, armor: null } }, { character: { level, highestLevel: level, attributes: { str: 8, dex: 8, con, int: 8, spi } } })
+      const game = createGameWithInventory(map, { gold: 0, pack: [], ...noGear }, { character: { level, highestLevel: level, attributes: { str: 8, dex: 8, con, int: 8, spi } } })
       const { derived } = game.snapshot().character ?? { derived: undefined }
       return [derived?.hpMax, derived?.mpMax]
     }
@@ -93,7 +93,7 @@ describe('建角與屬性', () => {
   })
 
   it('精神的階梯加成：精神 18 時回 MP +2、魔法抗性 +3', () => {
-    const game = createGameWithInventory(map, { gold: 0, pack: [], equipment: { weapon: null, armor: null } }, { character: { attributes: { str: 8, dex: 8, con: 8, int: 8, spi: 18 } } })
+    const game = createGameWithInventory(map, { gold: 0, pack: [], ...noGear }, { character: { attributes: { str: 8, dex: 8, con: 8, int: 8, spi: 18 } } })
 
     expect(game.snapshot().character?.derived).toMatchObject({ mpRegen: 6, magicResist: 3 })
   })

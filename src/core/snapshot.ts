@@ -72,8 +72,13 @@ export function buildSnapshot(s: Session): Snapshot {
 }
 
 function savedInventory({ inventory }: Session): SaveData['inventory'] {
-  const { gold, pack, equipment } = inventory
-  return { gold, pack: pack.map(({ itemId, quantity }) => ({ itemId, quantity })), equipment: { ...equipment } }
+  const { gold, pack, equipment, ammo } = inventory
+  return {
+    gold,
+    pack: pack.map(({ itemId, quantity }) => ({ itemId, quantity })),
+    equipment: Object.fromEntries(Object.entries(equipment).map(([slotId, cells]) => [slotId, [...cells]])),
+    ammo: ammo && { ...ammo },
+  }
 }
 
 /** 目前可存的狀態；建角前沒有東西可存，回傳 null。 */

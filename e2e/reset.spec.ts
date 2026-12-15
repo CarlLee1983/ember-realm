@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { emptyHotbar, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { emptyHotbar, openGame, snapshotOf, noGear } from './support'
 
 const storageKey = 'ember-realm:save'
 
 /** 31 級、到過 33 級（升級池 4 點）、用過 1 顆餘燼精華（精華池 1 點）、背包有一個屬性重置道具的守爐衛；快捷欄第 1 格放著重置道具。 */
 const veteran = {
-  version: 2,
+  version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 31, highestLevel: 33, exp: 0, unspentPoints: 0, essenceUsed: 1, hp: 110, mp: 34, attributes: { str: 20, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'field', x: 11, y: 1 },
-  inventory: { gold: 0, pack: [{ itemId: 'attribute-reset', quantity: 1 }], equipment: { weapon: null, armor: null } },
+  inventory: { gold: 0, pack: [{ itemId: 'attribute-reset', quantity: 1 }], ...noGear },
   storage: [],
   hotbar: [{ kind: 'item', itemId: 'attribute-reset' }, ...emptyHotbar.slice(1)],
   groundItems: [],
@@ -70,10 +71,10 @@ test('按快捷欄數字鍵使用重置道具也開彈出層；分配完按確�
   })
 })
 
-test('重置彈出層比照建角畫面：十三項衍生數值隨分配預覽，每項屬性標出距下一個門檻還差幾點', async ({ page }) => {
+test('重置彈出層比照建角畫面：十六項衍生數值隨分配預覽，每項屬性標出距下一個門檻還差幾點', async ({ page }) => {
   await startVeteran(page)
   await page.keyboard.press('Digit1')
-  await expect(resetDialog(page).locator('[data-testid^="reset-stat-"]')).toHaveCount(13)
+  await expect(resetDialog(page).locator('[data-testid^="reset-stat-"]')).toHaveCount(16)
   await expect(page.getByTestId('reset-stat-meleeDamage')).toHaveText('14')
   await expect(page.getByTestId('reset-stat-hpMax')).toHaveText('410')
   await expect(page.getByTestId('reset-threshold-str')).toHaveText('再 2 點：負重上限')

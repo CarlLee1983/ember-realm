@@ -1,7 +1,6 @@
 import type { ClassDef } from '../data/classes'
-import { deriveStats, type Attributes } from './character'
+import { deriveStats, type Attributes, type DerivedStats } from './character'
 import type { BuffEffect, SkillDef, Skills } from '../data/skills'
-import type { StatBonuses } from './items'
 
 export { type BuffEffect, type SkillDef, type Skills, type StrikeEffect } from '../data/skills'
 
@@ -51,7 +50,7 @@ export function buffSnapshots(buffs: readonly ActiveBuff[], now: number): readon
 }
 
 /** 裝備加成再加上增益；近戰傷害的百分比以含裝備的近戰傷害計算，無條件捨去。 */
-export function buffedBonuses(equipment: StatBonuses, buffs: readonly ActiveBuff[], attributes: Attributes, level: number, classDef: ClassDef): StatBonuses {
+export function buffedBonuses(equipment: Partial<DerivedStats>, buffs: readonly ActiveBuff[], attributes: Attributes, level: number, classDef: ClassDef): Partial<DerivedStats> {
   if (buffs.length === 0) return equipment
   const sumOf = (valueOf: (effect: BuffEffect) => number) => buffs.reduce((total, { effect }) => total + valueOf(effect), 0)
   const base = deriveStats(attributes, level, classDef, equipment)

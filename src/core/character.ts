@@ -205,9 +205,8 @@ export function grantExperience(state: CharacterState, amount: number, classDef:
   return { state: { ...state, level, highestLevel, exp, unspentPoints, hp: derived.hpMax, mp: derived.mpMax }, levelsReached, credited, pointsGained }
 }
 
-/** 自然回復一次：回 HP、MP 的量是衍生數值 hpRegen、mpRegen，不超過上限；multiplier 放大每次回復的量（安全區）。 */
-export function regenerate(state: CharacterState, classDef: ClassDef, multiplier = 1): CharacterState {
-  const derived = deriveStats(state.attributes, state.level, classDef)
+/** 自然回復一次：回 HP、MP 的量是衍生數值（含裝備與增益）的 hpRegen、mpRegen，不超過上限；multiplier 放大每次回復的量（安全區）。 */
+export function regenerate(state: CharacterState, derived: DerivedStats, multiplier = 1): CharacterState {
   const hp = Math.min(derived.hpMax, state.hp + Math.floor(derived.hpRegen * multiplier))
   const mp = Math.min(derived.mpMax, state.mp + Math.floor(derived.mpRegen * multiplier))
   return hp === state.hp && mp === state.mp ? state : { ...state, hp, mp }

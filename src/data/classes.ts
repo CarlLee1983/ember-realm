@@ -1,6 +1,7 @@
 import type { AttributeKey, Attributes, Breakpoints, DerivedStatKey } from './character'
+import type { ArmorMaterial } from './equipment'
 
-/** 職業（見 GLOSSARY「職業」）：成長需要的部分；武器、技能與起始配備屬於職業階段。 */
+/** 職業（見 GLOSSARY「職業」）：成長與裝備限制需要的部分；技能與起始配備屬於職業階段。 */
 export interface ClassDef {
   readonly name: string
   /** 各衍生數值的基礎值（尚未加屬性階梯、等級與裝備）。 */
@@ -20,6 +21,10 @@ export interface ClassDef {
   readonly hpGrowth: Breakpoints
   /** 每級 MP 成長：[精神, 每級成長]。 */
   readonly mpGrowth: Breakpoints
+  /** 能用的武器類型（WeaponTypes 的鍵）。 */
+  readonly weaponTypes: readonly string[]
+  /** 能穿的防具材質。 */
+  readonly armorMaterials: readonly ArmorMaterial[]
 }
 
 export type Classes = Readonly<Record<string, ClassDef>>
@@ -41,6 +46,9 @@ export const classes: Classes = {
       mpMax: 34,
       mpRegen: 4,
       magicResist: 0,
+      attackSpeed: 100,
+      moveSpeed: 100,
+      damageReduction: 0,
       carryCapacity: 60,
     },
     hitPerLevel: 1,
@@ -48,5 +56,7 @@ export const classes: Classes = {
     creation: { points: 12, cap: 16, capOverrides: { str: 18, con: 18 } },
     hpGrowth: [[0, 10], [14, 12], [22, 14], [30, 16]],
     mpGrowth: [[0, 3], [14, 4], [22, 5], [30, 6]],
+    weaponTypes: ['one-handed-blade', 'two-handed-blade', 'blunt'],
+    armorMaterials: ['light', 'medium', 'heavy'],
   },
 }

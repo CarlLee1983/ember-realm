@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
 import { createGame } from './game'
 import { mulberry32 } from './random'
-import { createGameWithCharacter, createGameWithInventory, createTestGame, singleMapWorld, testItems, testSkills, testClasses } from './test-support'
+import { createGameWithCharacter, createGameWithInventory, createTestGame, singleMapWorld, testItems, testSkills, testClasses, gearData, noGear } from './test-support'
 import type { StarterKit } from '../data/starter-kit'
 
 const map = parseMap(['..........'], { x: 0, y: 0 })
-const bare = { weapon: null, armor: null }
+const bare = noGear
 const empty = Array.from({ length: 8 }, () => null)
 
 describe('快捷欄指令', () => {
@@ -24,7 +24,7 @@ describe('快捷欄指令', () => {
   })
 
   it('技能與消耗品都能放進任一格；道具格顯示背包裡的數量，沒有就是 0', () => {
-    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'tonic', quantity: 3 }], equipment: bare })
+    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'tonic', quantity: 3 }], ...bare })
 
     expect(game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'smash' } })).toEqual({ ok: true })
     expect(game.dispatch({ type: 'set-hotbar', slot: 7, entry: { kind: 'item', itemId: 'tonic' } })).toEqual({ ok: true })
@@ -96,7 +96,7 @@ describe('起始配備', () => {
   })
 
   it('起始配備引用資料表沒有的技能或道具，建立遊戲就丟錯', () => {
-    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, starterKit: kit })
+    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, starterKit: kit })
 
     expect(build({ ...starterKit, items: [{ itemId: 'nope', quantity: 1 }] })).toThrow('nope')
     expect(build({ ...starterKit, hotbar: [{ kind: 'skill', skillId: 'nope' }, null, null, null, null, null, null, null] })).toThrow('nope')
@@ -105,7 +105,7 @@ describe('起始配備', () => {
 
 describe('快照', () => {
   it('快捷欄、技能、增益每一層都凍結，改快照不影響核心', () => {
-    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'tonic', quantity: 1 }], equipment: bare })
+    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'tonic', quantity: 1 }], ...bare })
     game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'rally' } })
     game.dispatch({ type: 'set-hotbar', slot: 1, entry: { kind: 'item', itemId: 'tonic' } })
     game.dispatch({ type: 'use-hotbar', slot: 0 })

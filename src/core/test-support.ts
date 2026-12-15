@@ -1,4 +1,6 @@
 import type { Classes } from '../data/classes'
+import { equipmentSlots } from '../data/equipment'
+import { weaponTypes } from '../data/weapons'
 import type { Attributes } from './character'
 import type { Items } from '../data/items'
 import type { Skills } from '../data/skills'
@@ -6,6 +8,7 @@ import type { StarterKit } from '../data/starter-kit'
 import type { MonsterKind, MonsterKinds } from '../data/monsters'
 import type { GameEvent } from './events'
 import { createGame, STEP_MS, type Game } from './game'
+import { emptyEquipment } from './inventory'
 import type { GameMap } from './map'
 import { mulberry32, type Random } from './random'
 import type { Rates } from './rates'
@@ -19,6 +22,9 @@ export function singleMapWorld(map: GameMap): World {
 
 /** 測試的地圖參數：給一張地圖就包成單圖世界，給 World 就原樣使用。 */
 const worldOf = (place: GameMap | World): World => ('maps' in place ? place : singleMapWorld(place))
+
+/** createGame 要的武器類型與裝備欄位資料（用正式資料）；直接呼叫 createGame 的測試用 `...gearData` 帶入。 */
+export const gearData = { weaponTypes, equipmentSlots }
 
 /** 守爐衛的初始配點：力 14、敏 10、體 12、智 8、精 8。 */
 export const wardenPoints = { str: 6, dex: 2, con: 4, int: 0, spi: 0 } as const
@@ -43,6 +49,9 @@ export const testClasses: Classes = {
       mpMax: 34,
       mpRegen: 4,
       magicResist: 0,
+      attackSpeed: 100,
+      moveSpeed: 100,
+      damageReduction: 0,
       carryCapacity: 60,
     },
     hitPerLevel: 1,
@@ -50,17 +59,75 @@ export const testClasses: Classes = {
     creation: { points: 12, cap: 16, capOverrides: { str: 18, spi: 10 } },
     hpGrowth: [[0, 10], [14, 12]],
     mpGrowth: [[0, 3], [14, 4]],
+    weaponTypes: ['one-handed-blade', 'two-handed-blade', 'blunt', 'bow', 'staff'],
+    armorMaterials: ['light', 'medium', 'heavy'],
   },
+  /** 只能用雙短刃與單手刃、只能穿輕材質的職業；載入存檔時把 classId 改成它，就能測職業限制。 */
+  rogue: {
+    name: '遊俠',
+    base: {
+      meleeDamage: 14,
+      meleeHit: 19,
+      rangedDamage: 10,
+      rangedHit: 10,
+      dodge: 10,
+      defense: 5,
+      hpMax: 110,
+      hpRegen: 5,
+      magicDamage: 0,
+      mpMax: 34,
+      mpRegen: 4,
+      magicResist: 0,
+      attackSpeed: 100,
+      moveSpeed: 100,
+      damageReduction: 0,
+      carryCapacity: 60,
+    },
+    hitPerLevel: 1,
+    attributes: { str: 8, dex: 8, con: 8, int: 8, spi: 8 },
+    creation: { points: 12, cap: 16, capOverrides: {} },
+    hpGrowth: [[0, 10]],
+    mpGrowth: [[0, 3]],
+    weaponTypes: ['dual-daggers', 'one-handed-blade'],
+    armorMaterials: ['light'],
+  },
+}
+
+/** 沒穿任何裝備、彈藥欄是空的；背包存檔 fixture 用 `{ gold, pack, ...noGear }`。 */
+export const noGear = { equipment: emptyEquipment(equipmentSlots), ammo: null } as const
+
+/** 穿著指定裝備的存檔片段：欄位 id 對道具 id（戒指給兩格的陣列），其餘欄位是空的；ammo 是彈藥欄那一疊。 */
+export function wearing(worn: Readonly<Record<string, string | readonly (string | null)[]>>, ammo: SaveData['inventory']['ammo'] = null): Pick<SaveData['inventory'], 'equipment' | 'ammo'> {
+  const cells = Object.fromEntries(Object.entries(worn).map(([slot, value]) => [slot, typeof value === 'string' ? [value] : [...value]]))
+  return { equipment: { ...emptyEquipment(equipmentSlots), ...cells }, ammo }
 }
 
 /** 測試用的小型道具資料；數值直接寫在測試的期望值裡。 */
 export const testItems: Items = {
   shell: { name: '甲殼', kind: 'misc', rarity: 'common', weight: 1, price: 2 },
   potion: { name: '藥水', kind: 'consumable', rarity: 'common', weight: 2, price: 5 },
-  sword: { name: '短劍', kind: 'weapon', rarity: 'common', weight: 4, price: 10, bonuses: { meleeDamage: 4 } },
-  blade: { name: '長劍', kind: 'weapon', rarity: 'rare', weight: 6, price: 90, bonuses: { meleeDamage: 9, meleeHit: 2 } },
-  vest: { name: '背心', kind: 'armor', rarity: 'uncommon', weight: 5, price: 12, bonuses: { defense: 3 } },
-  crown: { name: '王冠', kind: 'armor', rarity: 'epic', weight: 3, price: 400, bonuses: { defense: 10, dodge: 5 } },
+  sword: { name: '短劍', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'common', weight: 4, price: 10, bonuses: { weaponAttack: 4 } },
+  blade: { name: '長劍', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'rare', weight: 6, price: 90, bonuses: { weaponAttack: 9, weaponHit: 2 } },
+  greatsword: { name: '巨劍', kind: 'weapon', slot: 'weapon', weaponType: 'two-handed-blade', rarity: 'uncommon', weight: 9, price: 120, bonuses: { weaponAttack: 10 } },
+  bow: { name: '短弓', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'common', weight: 3, price: 80, bonuses: { weaponAttack: 5, weaponHit: 2 } },
+  staff: { name: '法杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'common', weight: 3, price: 80, bonuses: { weaponAttack: 1, magicDamage: 3, mpRegen: 2 } },
+  twins: { name: '雙刃', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'common', weight: 3, price: 80, bonuses: { weaponAttack: 3, attackSpeed: 25 } },
+  slowblade: { name: '緩刃', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', intervalMs: 2000, rarity: 'common', weight: 4, price: 10, bonuses: { weaponAttack: 4 } },
+  heirloom: { name: '家傳劍', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', classRestriction: ['rogue'], rarity: 'epic', weight: 4, price: 500, bonuses: { weaponAttack: 20 } },
+  vest: { name: '背心', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'uncommon', weight: 5, price: 12, bonuses: { defense: 3 } },
+  crown: { name: '王冠', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'epic', weight: 3, price: 400, bonuses: { defense: 10, dodge: 5 } },
+  plate: { name: '板甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'rare', weight: 12, price: 300, bonuses: { defense: 8 } },
+  buckler: { name: '圓盾', kind: 'armor', slot: 'offhand', armorMaterial: 'light', rarity: 'common', weight: 3, price: 30, bonuses: { defense: 2 } },
+  cap: { name: '皮帽', kind: 'armor', slot: 'head', armorMaterial: 'light', rarity: 'common', weight: 1, price: 20, bonuses: { defense: 1, magicResist: 1 } },
+  helm: { name: '老兵盔', kind: 'armor', slot: 'head', armorMaterial: 'medium', rarity: 'uncommon', weight: 4, price: 60, minLevel: 5, bonuses: { defense: 3 } },
+  gloves: { name: '手套', kind: 'armor', slot: 'hands', armorMaterial: 'light', rarity: 'common', weight: 1, price: 20, bonuses: { meleeHit: 1 } },
+  boots: { name: '快靴', kind: 'armor', slot: 'feet', armorMaterial: 'light', rarity: 'common', weight: 2, price: 30, bonuses: { moveSpeed: 20 } },
+  cloak: { name: '披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'common', weight: 2, price: 30, bonuses: { dodge: 2 } },
+  charm: { name: '護符', kind: 'armor', slot: 'necklace', rarity: 'common', weight: 1, price: 40, bonuses: { hpRegen: 2, damageReduction: 3 } },
+  ringA: { name: '銅戒', kind: 'armor', slot: 'ring', rarity: 'common', weight: 1, price: 40, bonuses: { dodge: 1 } },
+  ringB: { name: '銀戒', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 1, price: 80, bonuses: { defense: 1 } },
+  arrow: { name: '箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 1, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
+  fineArrow: { name: '精製箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 3, ammo: { category: 'arrow', damage: 2, stackLimit: 100, onHit: { status: 'slow', chance: 0.25 } } },
   tonic: { name: '傷藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', hp: 30 } },
   elixir: { name: '魔藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', mp: 20 } },
   scroll: { name: '卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 20, use: { kind: 'return-to-town' } },
@@ -94,7 +161,7 @@ export interface TestGameOptions {
 
 /** 測試用的遊戲：預設固定種子、沒有怪物種類資料。 */
 export function createTestGame(place: GameMap | World, { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, starterKit }: TestGameOptions = {}): Game {
-  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, classes, starterKit })
+  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, classes, ...gearData, starterKit })
 }
 
 /** 倍率全 1：基礎數值原樣。 */
@@ -115,7 +182,7 @@ export function createGameWithInventory(place: GameMap | World, inventory: SaveD
   if (!save) throw new Error('已建角的遊戲應該能存檔')
   const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, character, storage = [], hotbar = save.hotbar } = options
   const restored = { ...save.character, ...character }
-  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, classes, save: { ...save, character: { ...restored, highestLevel: Math.max(restored.highestLevel, restored.level) }, inventory, storage, hotbar } })
+  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, classes, ...gearData, save: { ...save, character: { ...restored, highestLevel: Math.max(restored.highestLevel, restored.level) }, inventory, storage, hotbar } })
 }
 
 /** 依序回傳給定的值並循環；用來把命中與傷害的亂數釘死（核心每次出手先取命中、再取傷害浮動）。 */

@@ -1,8 +1,7 @@
 import type { AllocationRejection, Attributes, CreationRejection, ResetRejection } from '../character'
 import type { ConsumeRejection, UseRejection } from '../consumables'
 import type { HotbarEntry, HotbarRejection } from '../hotbar'
-import type { InventoryRejection } from '../inventory'
-import type { EquipmentSlot } from '../items'
+import type { EquipRejection } from '../equipment'
 import type { Tile } from '../map'
 import type { RatesRejection, Rates } from '../rates'
 import type { SkillRejection } from '../skills'
@@ -17,8 +16,10 @@ export type Command =
   | { readonly type: 'reset-attributes'; readonly creation: Attributes; readonly extra: Attributes }
   /** 走到地上的道具旁撿起來（與它同格或相鄰）。 */
   | { readonly type: 'pick-up'; readonly groundItemId: number }
-  | { readonly type: 'equip'; readonly itemId: string }
-  | { readonly type: 'unequip'; readonly slot: EquipmentSlot }
+  /** 穿上背包裡的裝備：slot 是欄位 id（要和道具的欄位相符），index 是同欄位的第幾格（戒指 0 或 1，預設 0）；彈藥欄整疊穿上。 */
+  | { readonly type: 'equip'; readonly itemId: string; readonly slot: string; readonly index?: number }
+  /** 卸下一格裝備；彈藥欄整疊卸下。 */
+  | { readonly type: 'unequip'; readonly slot: string; readonly index?: number }
   /** 把背包裡的道具丟在腳下；quantity 預設 1。 */
   | { readonly type: 'drop'; readonly itemId: string; readonly quantity?: number }
   /** 走到 NPC 旁邊，到了就發出 npc-interacted。 */
@@ -54,7 +55,7 @@ export type RejectReason =
   | CreationRejection
   | AllocationRejection
   | ResetRejection
-  | InventoryRejection
+  | EquipRejection
   | RatesRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }

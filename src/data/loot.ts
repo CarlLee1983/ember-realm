@@ -1,9 +1,10 @@
 import type { Rarity } from './items'
 
-/** 掉寶表的一個道具條目：chance 是 0 到 1 的機率。 */
+/** 掉寶表的一個道具條目：chance 是 0 到 1 的機率；quantity 是抽中時一次掉幾個（預設 1，不取亂數）。 */
 export interface LootEntry {
   readonly itemId: string
   readonly chance: number
+  readonly quantity?: number
 }
 
 export interface GoldDrop {

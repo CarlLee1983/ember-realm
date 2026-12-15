@@ -1,12 +1,15 @@
 import { characterRules } from '../data/character'
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
+import type { EquipmentSlots } from '../data/equipment'
 import type { StarterKit } from '../data/starter-kit'
+import type { WeaponTypes } from '../data/weapons'
 import { deriveStats, type CharacterState, type DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
-import { emptyInventory, equipmentBonuses, restoreInventory, totalWeight, type InventoryState } from './inventory'
+import { checkGearData, equipmentBonuses, type GearRules } from './equipment'
+import { emptyInventory, restoreInventory, totalWeight, type InventoryState } from './inventory'
 import type { Items } from './items'
 import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
 import type { GameMap } from './map'
@@ -34,6 +37,10 @@ export interface GameOptions {
   readonly skills: Skills
   /** 職業資料；角色狀態與存檔引用的職業 id 都以它為準，必須含建角用的職業。 */
   readonly classes: Classes
+  /** 武器類型資料；道具與職業引用的武器類型都以它為準。 */
+  readonly weaponTypes: WeaponTypes
+  /** 裝備欄位資料（十格加彈藥欄）；道具的欄位與存檔的裝備都以它為準。 */
+  readonly equipmentSlots: EquipmentSlots
   /** 新角色的起始配備與快捷欄；沒給就是空手、快捷欄全空。 */
   readonly starterKit?: StarterKit
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
@@ -62,6 +69,7 @@ export interface Session {
   readonly items: Items
   readonly skills: Skills
   readonly classes: Classes
+  readonly gear: GearRules
   readonly starterKit: StarterKit | undefined
   /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
   readonly finders: ReadonlyMap<MapId, MapFinders>
@@ -96,8 +104,10 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, starterKit, save }: GameOptions): Session {
+export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit, save }: GameOptions): Session {
   checkWorld(world, monsterKinds)
+  const gear = { items, slots: equipmentSlots, weaponTypes }
+  checkGearData(gear, classes)
   if (!classes[characterRules.startingClassId]) throw new Error(`職業資料缺少建角用的職業：${characterRules.startingClassId}`)
   if (save && !classes[save.character.classId]) throw new Error(`職業資料沒有存檔的職業：${save.character.classId}`)
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
@@ -116,6 +126,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     items,
     skills,
     classes,
+    gear,
     starterKit,
     finders,
     mapId: opening.mapId,
@@ -128,7 +139,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     target: null,
     pickupTarget: null,
     interactTarget: null,
-    inventory: save ? restoreInventory(save.inventory, items) : emptyInventory,
+    inventory: save ? restoreInventory(save.inventory, items, equipmentSlots) : emptyInventory(equipmentSlots),
     storage: save ? restoreStorage(save.storage, items) : [],
     hotbar: save ? restoreHotbar(save.hotbar, skills, items) : emptyHotbar,
     cooldowns: {},
@@ -172,7 +183,7 @@ export function classOf(s: Session, state: CharacterState): ClassDef {
 
 /** 裝備與生效中增益提供的衍生數值加成。 */
 export function bonusesFor(s: Session, state: CharacterState, held: InventoryState): Partial<DerivedStats> {
-  return buffedBonuses(equipmentBonuses(held, s.items), s.buffs, state.attributes, state.level, classOf(s, state))
+  return buffedBonuses(equipmentBonuses(held, s.gear), s.buffs, state.attributes, state.level, classOf(s, state))
 }
 
 /** 這個角色穿著 held 的裝備時的衍生數值。 */

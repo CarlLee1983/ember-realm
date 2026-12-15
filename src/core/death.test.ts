@@ -5,7 +5,7 @@ import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave, type SaveData } from './save'
 import { experienceCurve } from './experience'
-import { collectUntil, createGameWithInventory, monsterKind, scriptedRandom, testItems, testSkills, type TestGameOptions, testClasses } from './test-support'
+import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, testItems, testSkills, type TestGameOptions, testClasses, gearData, wearing } from './test-support'
 import type { World } from './world'
 
 const row = '..........'
@@ -17,8 +17,8 @@ const wolf = monsterKind({ behaviour: 'aggressive', sightRange: 5, attack: 1000,
 /** 玩家站在出生點 (0, 0)，狼在 (5, 0)。 */
 const arena = parseMap([row], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }])
 
-const bare = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
-const geared = { gold: 0, pack: [], equipment: { weapon: 'blade', armor: 'vest' } }
+const bare = { gold: 0, pack: [], ...noGear }
+const geared = { gold: 0, pack: [], ...wearing({ weapon: 'blade', body: 'vest' }) }
 
 /** chance：死亡時「掉不掉裝備」的亂數；pick：掉哪一件。 */
 function fight(options: TestGameOptions, inventory: SaveData['inventory'] = bare, { chance = 0.5, pick = 0.5 } = {}): Game {
@@ -101,8 +101,8 @@ describe('死亡懲罰：掉裝備', () => {
 
     expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'vest', name: '背心', rarity: 'uncommon' }, mapId: 'main', tile: { x: 0, y: 0 } })
     const { inventory, character, groundItems, timeMs } = game.snapshot()
-    expect(inventory.equipment.armor).toBeNull()
-    expect(inventory.equipment.weapon).toMatchObject({ id: 'blade' })
+    expect(inventory.equipment.body).toEqual([null])
+    expect(inventory.equipment.weapon).toMatchObject([{ id: 'blade' }])
     expect(character?.derived.defense).toBe(6)
     expect(groundItems).toEqual([{ id: 1, x: 0, y: 0, expiresAt: timeMs + 300_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', quantity: 1 } }])
   })
@@ -113,7 +113,7 @@ describe('死亡懲罰：掉裝備', () => {
     const events = dieOnce(game)
 
     expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'blade', name: '長劍', rarity: 'rare' } })
-    expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: null, armor: { id: 'vest' } })
+    expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: [null], body: [{ id: 'vest' }] })
     expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', quantity: 1 }])
   })
 
@@ -123,7 +123,7 @@ describe('死亡懲罰：掉裝備', () => {
     const events = dieOnce(game)
 
     expect(deathOf(events)).toMatchObject({ dropped: null })
-    expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: { id: 'blade' }, armor: { id: 'vest' } })
+    expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: [{ id: 'blade' }], body: [{ id: 'vest' }] })
     expect(game.snapshot().groundItems).toEqual([])
   })
 
@@ -138,6 +138,27 @@ describe('死亡懲罰：掉裝備', () => {
   })
 })
 
+describe('死亡懲罰：掉裝備的抽選範圍', () => {
+  it('戒指兩格各算一件、彈藥欄不參與：只穿兩枚戒指與一疊箭時，抽中的一定是戒指，箭留在彈藥欄', () => {
+    const worn = { gold: 0, pack: [], ...wearing({ ring: ['ringA', 'ringB'] }, { itemId: 'arrow', quantity: 40 }) }
+    const second = fight({ character: { level: 3, exp: 1000 } }, worn, { chance: 0.01, pick: 0.99 })
+
+    const events = dieOnce(second)
+
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'ringB' } })
+    expect(second.snapshot().inventory).toMatchObject({ equipment: { ring: [{ id: 'ringA' }, null] }, ammo: { item: { id: 'arrow' }, quantity: 40 } })
+  })
+
+  it('十格都穿滿也一樣：抽選的範圍是所有欄位的每一格', () => {
+    const full = { gold: 0, pack: [], ...wearing({ weapon: 'blade', offhand: 'buckler', head: 'cap', body: 'vest', hands: 'gloves', feet: 'boots', cloak: 'cloak', necklace: 'charm', ring: ['ringA', 'ringB'] }) }
+    const picked = (pick: number) => {
+      const death = deathOf(dieOnce(fight({ character: { level: 3, exp: 1000 } }, full, { chance: 0.01, pick })))
+      return death?.type === 'player-died' ? death.dropped?.itemId : undefined
+    }
+    expect([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.99].map(picked)).toEqual(['blade', 'buckler', 'cap', 'vest', 'gloves', 'boots', 'cloak', 'charm', 'ringA', 'ringB'])
+  })
+})
+
 describe('休閒模式', () => {
   it('死亡不降級也不掉裝備：經驗只扣到該級起點', () => {
     const game = fight({ character: { level: 3, exp: 5 } }, geared, { chance: 0.01, pick: 0 })
@@ -147,7 +168,7 @@ describe('休閒模式', () => {
 
     expect(deathOf(events)).toMatchObject({ expLost: 5, levelBefore: 3, levelAfter: 3, dropped: null })
     expect(game.snapshot().character).toMatchObject({ level: 3, exp: 0, hp: 130 })
-    expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: { id: 'blade' }, armor: { id: 'vest' } })
+    expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: [{ id: 'blade' }], body: [{ id: 'vest' }] })
     expect(game.snapshot().groundItems).toEqual([])
   })
 
@@ -160,7 +181,7 @@ describe('休閒模式', () => {
   })
 
   it('set-casual-mode：建角前被拒；切換時發出 save-due，沒變就不發；快照與存檔帶著旗標', () => {
-    const empty = createGame({ world: { maps: { main: arena }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses })
+    const empty = createGame({ world: { maps: { main: arena }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData })
     expect(empty.dispatch({ type: 'set-casual-mode', enabled: true })).toEqual({ ok: false, reason: 'no-character' })
 
     const game = fight({})
@@ -229,7 +250,7 @@ describe('掉在野外的裝備', () => {
     expect(game.snapshot().groundItems).toMatchObject([{ x: 1, y: 0, loot: { itemId: 'vest' } }])
     game.dispatch({ type: 'pick-up', groundItemId: 1 })
     collectUntil(game, found => found.some(event => event.type === 'picked-up'))
-    expect(game.dispatch({ type: 'equip', itemId: 'vest' })).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'equip', itemId: 'vest', slot: 'body' })).toEqual({ ok: true })
 
     expect(game.snapshot()).toMatchObject({ groundItems: [], character: { derived: { defense: 9 } } })
   })
@@ -253,7 +274,7 @@ describe('掉在野外的裝備', () => {
     const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', quantity: 1 } }])
-    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, save: parsed.save })
+    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 3, highestLevel: 3, exp: 766 } })
     loaded.dispatch({ type: 'move', to: { x: 7, y: 0 } })

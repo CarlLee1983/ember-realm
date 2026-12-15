@@ -44,9 +44,9 @@ export function checkLootTable(table: LootTable, items: Items, kind: string) {
 export function rollLoot(table: LootTable, items: Items, random: Random, rates: LootRates = baseRates): readonly Loot[] {
   const chanceOf = (base: number) => Math.min(1, base * rates.drop)
   const drops: Loot[] = []
-  for (const { itemId, chance } of table.entries) {
+  for (const { itemId, chance, quantity = 1 } of table.entries) {
     const info = itemInfo(items, itemId)
-    if (random() < chanceOf(chance) && info) drops.push(itemLoot(info, 1))
+    if (random() < chanceOf(chance) && info) drops.push(itemLoot(info, quantity))
   }
   const { gold } = table
   if (gold) {

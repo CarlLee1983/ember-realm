@@ -1,4 +1,4 @@
-import type { EquipmentSlot, ItemRef } from './items'
+import type { ItemRef } from './items'
 import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
 import type { NpcRole, Tile } from './map'
@@ -43,8 +43,9 @@ export type GameEvent =
   | { readonly type: 'item-expired'; readonly groundItemId: number; readonly loot: Loot }
   /** 玩家自己丟到腳下的東西，groundItemId 是它在地上的編號。 */
   | { readonly type: 'dropped'; readonly groundItemId: number; readonly loot: Loot }
-  | (ItemRef & { readonly type: 'equipped'; readonly slot: EquipmentSlot })
-  | (ItemRef & { readonly type: 'unequipped'; readonly slot: EquipmentSlot })
+  /** 穿上或卸下：slot 是欄位 id，index 是戒指的第幾格（其他欄位為 0），quantity 是彈藥欄移動的支數（其他為 1）。 */
+  | (ItemRef & { readonly type: 'equipped'; readonly slot: string; readonly index: number; readonly quantity: number })
+  | (ItemRef & { readonly type: 'unequipped'; readonly slot: string; readonly index: number; readonly quantity: number })
   /** 走到 NPC 旁邊了；畫面依 role 打開商店、倉庫或對話框。 */
   | { readonly type: 'npc-interacted'; readonly npcId: string; readonly role: NpcRole }
   /** 買賣與倉庫存取成交；gold 是花掉或賺到的金幣（存取為 0）。 */

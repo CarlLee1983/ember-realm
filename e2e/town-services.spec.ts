@@ -1,15 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { clickTile, emptyHotbar, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { clickTile, emptyHotbar, openGame, snapshotOf, noGear } from './support'
 
 const storageKey = 'ember-realm:save'
 
 /** 站在城鎮出生點的 1 級劍士，帶 50 金幣與 3 個灰燼甲殼；商人、倉庫管理員、守衛都在步行距離內。 */
 const save = {
-  version: 2,
+  version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: { mapId: 'town', x: 11, y: 9 },
-  inventory: { gold: 50, pack: [{ itemId: 'ash-shell', quantity: 3 }], equipment: { weapon: null, armor: null } },
+  inventory: { gold: 50, pack: [{ itemId: 'ash-shell', quantity: 3 }], ...noGear },
   storage: [],
   hotbar: emptyHotbar,
   groundItems: [],
@@ -38,7 +39,11 @@ test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包�
   await clickNpc(page, 'merchant')
   const shop = page.getByRole('dialog', { name: '商店' })
   await expect(shop).toBeVisible()
-  await expect(shop.getByTestId('stock-item')).toHaveText([/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /回城卷軸.*60 金幣/, /屬性重置道具.*252 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/])
+  const stock = shop.getByTestId('stock-item')
+  await expect(stock).toHaveCount(26)
+  const head = [/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /回城卷軸.*60 金幣/, /屬性重置道具.*252 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/]
+  for (const [index, text] of head.entries()) await expect(stock.nth(index)).toHaveText(text)
+  await expect(stock.last()).toHaveText(/灰燼箭.*彈藥.*2 金幣/)
 
   await shop.getByRole('button', { name: '購買HP 藥水' }).click()
 
