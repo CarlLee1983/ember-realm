@@ -4,6 +4,9 @@ import { saveVersion } from '../src/core/save'
 /** 存檔裡全空的快捷欄（8 格）。 */
 export const emptyHotbar = Array.from({ length: 8 }, () => null)
 
+/** 守爐衛建角時就學會的技能；存檔 fixture 的 learnedSkills 用它。 */
+export const starterSkills = ['flame-strike', 'ash-ward']
+
 export async function openGame(page: Page) {
   await page.goto('/')
   await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
@@ -81,6 +84,7 @@ export async function startNearLevelUp(page: Page) {
     player: { mapId: 'field', x: 11, y: 1 },
     inventory: { gold: 0, pack: [], ...noGear },
     storage: [],
+    learnedSkills: starterSkills,
     hotbar: emptyHotbar,
     groundItems: [],
     casualMode: false,

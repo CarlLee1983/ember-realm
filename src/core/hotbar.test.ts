@@ -81,9 +81,11 @@ describe('起始配備', () => {
     items: [{ itemId: 'tonic', quantity: 2 }, { itemId: 'scroll', quantity: 1 }],
     hotbar: [{ kind: 'skill', skillId: 'smash' }, { kind: 'item', itemId: 'tonic' }, null, null, null, null, null, null],
   }
+  /** 職業的起始配備在職業資料裡；這裡讓測試守爐衛帶指定的配備。 */
+  const classesWith = (kit: StarterKit) => ({ ...testClasses, warden: { ...testClasses.warden, starterKit: kit } })
 
   it('建角時才發：金幣、道具進背包，快捷欄用預設配置', () => {
-    const game = createTestGame(map, { starterKit })
+    const game = createTestGame(map, { classes: classesWith(starterKit) })
     expect(game.snapshot().inventory).toMatchObject({ gold: 0, pack: [] })
 
     game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
@@ -96,10 +98,16 @@ describe('起始配備', () => {
   })
 
   it('起始配備引用資料表沒有的技能或道具，建立遊戲就丟錯', () => {
-    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, starterKit: kit })
+    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: classesWith(kit), ...gearData })
 
     expect(build({ ...starterKit, items: [{ itemId: 'nope', quantity: 1 }] })).toThrow('nope')
     expect(build({ ...starterKit, hotbar: [{ kind: 'skill', skillId: 'nope' }, null, null, null, null, null, null, null] })).toThrow('nope')
+  })
+
+  it('起始快捷欄放了起手技能以外的技能（建角時還沒學會），建立遊戲就丟錯', () => {
+    const build = (kit: StarterKit) => () => createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: classesWith(kit), ...gearData })
+
+    expect(build({ ...starterKit, hotbar: [{ kind: 'skill', skillId: 'guard' }, null, null, null, null, null, null, null] })).toThrow('guard')
   })
 })
 

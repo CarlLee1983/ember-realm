@@ -2,7 +2,6 @@ import { characterRules } from '../data/character'
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
 import type { EquipmentSlots } from '../data/equipment'
-import type { StarterKit } from '../data/starter-kit'
 import type { WeaponTypes } from '../data/weapons'
 import { deriveStats, type CharacterState, type DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
@@ -15,13 +14,13 @@ import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
 import type { GameMap } from './map'
 import { spawnMonsters, type MonsterState } from './monsters'
 import type { Mover } from './movement'
+import { checkLearningData, restoreLearned, skillSources, type SkillSource } from './learning'
 import { checkNpcStock } from './npcs'
 import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
 import { defaultRates, type Rates } from './rates'
 import type { SaveData } from './save'
 import { buffedBonuses, type ActiveBuff, type Skills } from './skills'
-import { checkStarterKit } from './starter-kit'
 import { restoreStorage, type Storage } from './storage'
 import { checkWorld, mapOf, openingPlace, type MapId, type World } from './world'
 
@@ -41,8 +40,6 @@ export interface GameOptions {
   readonly weaponTypes: WeaponTypes
   /** 裝備欄位資料（十格加彈藥欄）；道具的欄位與存檔的裝備都以它為準。 */
   readonly equipmentSlots: EquipmentSlots
-  /** 新角色的起始配備與快捷欄；沒給就是空手、快捷欄全空。 */
-  readonly starterKit?: StarterKit
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -70,7 +67,8 @@ export interface Session {
   readonly skills: Skills
   readonly classes: Classes
   readonly gear: GearRules
-  readonly starterKit: StarterKit | undefined
+  /** 每個技能的書從哪裡拿得到（開局依世界與怪物資料算好）。 */
+  readonly skillSources: Readonly<Record<string, readonly SkillSource[]>>
   /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
   readonly finders: ReadonlyMap<MapId, MapFinders>
   mapId: MapId
@@ -86,6 +84,8 @@ export interface Session {
   inventory: InventoryState
   storage: Storage
   hotbar: Hotbar
+  /** 已學會的技能 id，依學會的順序；降級與重置屬性都不影響。 */
+  learned: readonly string[]
   /** 技能冷卻結束的模擬時間；沒有記錄就是可以用。 */
   cooldowns: Readonly<Record<string, number>>
   buffs: readonly ActiveBuff[]
@@ -104,7 +104,7 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit, save }: GameOptions): Session {
+export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, save }: GameOptions): Session {
   checkWorld(world, monsterKinds)
   const gear = { items, slots: equipmentSlots, weaponTypes }
   checkGearData(gear, classes)
@@ -112,13 +112,14 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   if (save && !classes[save.character.classId]) throw new Error(`職業資料沒有存檔的職業：${save.character.classId}`)
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
-  if (starterKit) checkStarterKit(starterKit, items, skills)
+  checkLearningData(classes, skills, items)
   const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }) }]))
   const opening = openingPlace(world, save?.player)
   const map = mapOf(world, opening.mapId)
   const found = finders.get(opening.mapId)
   if (!found) throw new Error(`世界沒有這張地圖：${opening.mapId}`)
   const ground = save ? restoreGroundItems(save.groundItems, items, world, 0) : []
+  const learned = save ? restoreLearned(save.learnedSkills, skills) : []
   const session: Session = {
     world,
     random,
@@ -127,7 +128,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     skills,
     classes,
     gear,
-    starterKit,
+    skillSources: skillSources(items, world, monsterKinds),
     finders,
     mapId: opening.mapId,
     map,
@@ -141,7 +142,8 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     interactTarget: null,
     inventory: save ? restoreInventory(save.inventory, items, equipmentSlots) : emptyInventory(equipmentSlots),
     storage: save ? restoreStorage(save.storage, items) : [],
-    hotbar: save ? restoreHotbar(save.hotbar, skills, items) : emptyHotbar,
+    hotbar: save ? restoreHotbar(save.hotbar, skills, items, learned) : emptyHotbar,
+    learned,
     cooldowns: {},
     buffs: [],
     casualMode: save?.casualMode ?? false,

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, enterTown, openGame, snapshotOf, noGear } from './support'
+import { emptyHotbar, enterTown, openGame, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:save'
 const townSpawn = { x: 11, y: 9 }
@@ -20,6 +20,7 @@ const outsideSave = {
     ...noGear,
   },
   storage: [],
+  learnedSkills: starterSkills,
   hotbar: emptyHotbar.map((_, slot) => (slot === 3 ? { kind: 'item', itemId: 'hp-potion' } : slot === 5 ? { kind: 'item', itemId: 'return-scroll' } : null)),
   groundItems: [],
   casualMode: false,
@@ -27,13 +28,32 @@ const outsideSave = {
   rates: { exp: 1, gold: 1, drop: 1 },
 }
 
-async function startOutside(page: Parameters<typeof openGame>[0]) {
+/** 載入存檔直接開局，等鏡頭到位。 */
+async function startWith(page: Parameters<typeof openGame>[0], save: object) {
   await page.goto('/')
-  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(outsideSave)] as const)
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(save)] as const)
   await page.reload()
   await openGame(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
+
+const startOutside = (page: Parameters<typeof openGame>[0]) => startWith(page, outsideSave)
+
+/** 站在城鎮出生點、背包只有一本戰意燃燒技能書的守爐衛（技能書的最低學習等級是 5 級）。 */
+const bookSave = (level: number) => ({
+  version: saveVersion,
+  savedAt: '2026-12-01T08:00:00.000Z',
+  character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+  player: { mapId: 'town', ...townSpawn },
+  inventory: { gold: 0, pack: [{ itemId: 'book-battle-fervor', quantity: 1 }], ...noGear },
+  storage: [],
+  learnedSkills: starterSkills,
+  hotbar: emptyHotbar,
+  groundItems: [],
+  casualMode: false,
+  muted: false,
+  rates: { exp: 1, gold: 1, drop: 1 },
+})
 
 test('按數字鍵 6 使用回城卷軸：角色回到城鎮出生點，卷軸少一張，訊息欄提示', async ({ page }) => {
   await startOutside(page)
@@ -68,14 +88,14 @@ test('沒有目標時按技能鍵：訊息欄顯示被拒原因，MP 不扣', as
   expect((await snapshotOf(page)).character?.mp).toBe(34)
 })
 
-test('新角色有預設快捷欄與起始配備：技能在 1 到 3 格，HP 藥水、MP 藥水、回城卷軸在 4 到 6 格', async ({ page }) => {
+test('新角色有預設快捷欄與起始配備：兩個起手技能在 1、2 格，HP 藥水、MP 藥水、回城卷軸在 4 到 6 格', async ({ page }) => {
   await enterTown(page)
 
   const { hotbar, inventory } = await snapshotOf(page)
   expect(hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.name : slot?.kind === 'item' ? `${slot.item.name}×${slot.quantity}` : null))).toEqual([
     '烈焰重擊',
-    '戰意燃燒',
     '灰燼護體',
+    null,
     'HP 藥水×2',
     'MP 藥水×1',
     '回城卷軸×1',
@@ -97,22 +117,74 @@ test('從背包視窗把藥水設到快捷欄第 7 格，再從技能視窗把�
 
   await page.keyboard.press('KeyK')
   const skills = page.getByRole('dialog', { name: '技能' })
-  await expect(skills.getByTestId('skill-item')).toHaveText([/烈焰重擊/, /戰意燃燒/, /灰燼護體/])
+  await expect(skills.getByTestId('skill-item')).toHaveText([/烈焰重擊/, /灰燼護體/])
   await skills.getByLabel('灰燼護體要設到的快捷欄格').selectOption({ value: '7' })
   await skills.getByRole('button', { name: '把灰燼護體設到快捷欄' }).click()
   await expect(skills.getByRole('status')).toHaveText('已把灰燼護體設到快捷欄第 8 格')
   expect((await snapshotOf(page)).hotbar[7]).toMatchObject({ kind: 'skill', skill: { id: 'ash-ward' } })
 })
 
-test('按數字鍵 2 使用戰意燃燒：攻擊提高並出現增益；背包視窗的「使用」鈕喝 MP 藥水', async ({ page }) => {
+test('技能視窗分已學與未學：未學的灰顯，列出最低學習等級、目前能不能學與技能書的來源', async ({ page }) => {
   await enterTown(page)
+
+  await page.keyboard.press('KeyK')
+  const skills = page.getByRole('dialog', { name: '技能' })
+
+  await expect(skills.getByTestId('skill-item')).toHaveText([/烈焰重擊/, /灰燼護體/])
+  const locked = skills.getByTestId('locked-skill-item')
+  await expect(locked).toHaveCount(1)
+  await expect(locked).toContainText('戰意燃燒')
+  await expect(locked).toContainText('最低 5 級')
+  await expect(locked).toContainText('等級不足')
+  await expect(locked).toContainText('技能書：商人販售')
+  await expect(locked.getByRole('button')).toHaveCount(0)
+})
+
+test('技能書等級不足：背包顯示「等級不足」，按使用被拒、書還在', async ({ page }) => {
+  await startWith(page, bookSave(4))
+
+  await page.keyboard.press('KeyI')
+  const bag = page.getByRole('dialog', { name: '背包' })
+  await expect(bag.getByTestId('learn-status')).toHaveText('等級不足（戰意燃燒，最低 5 級）')
+  await bag.getByRole('button', { name: '使用技能書：戰意燃燒' }).click()
+
+  await expect(bag.getByRole('status')).toHaveText('等級不足，還不能使用這件道具')
+  expect((await snapshotOf(page)).inventory.pack.map(({ item }) => item.id)).toEqual(['book-battle-fervor'])
+  expect((await snapshotOf(page)).skills.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
+})
+
+test('等級夠了用技能書學會戰意燃燒：訊息欄提示、書消耗、技能移到已學區，設到第 3 格後按數字鍵 3 使用', async ({ page }) => {
+  await startWith(page, bookSave(5))
   const before = (await snapshotOf(page)).character
   if (!before) throw new Error('應該已建角')
 
-  await page.keyboard.press('Digit2')
+  await page.keyboard.press('KeyI')
+  const bag = page.getByRole('dialog', { name: '背包' })
+  await expect(bag.getByTestId('learn-status')).toHaveText('可學（戰意燃燒，最低 5 級）')
+  await bag.getByRole('button', { name: '使用技能書：戰意燃燒' }).click()
+
+  await expect.poll(() => page.evaluate(() => window.__ember!.messages().slice(-2))).toEqual(['你使用了技能書：戰意燃燒', '你學會了戰意燃燒'])
+  const learned = await snapshotOf(page)
+  expect(learned.skills.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward', 'battle-fervor'])
+  expect(learned.inventory.pack).toEqual([])
+  await page.keyboard.press('KeyI')
+
+  await page.keyboard.press('KeyK')
+  const skills = page.getByRole('dialog', { name: '技能' })
+  await expect(skills.getByTestId('skill-item')).toHaveText([/烈焰重擊/, /灰燼護體/, /戰意燃燒/])
+  await expect(skills.getByTestId('locked-skill-item')).toHaveCount(0)
+  await skills.getByLabel('戰意燃燒要設到的快捷欄格').selectOption({ value: '2' })
+  await skills.getByRole('button', { name: '把戰意燃燒設到快捷欄' }).click()
+  await expect(skills.getByRole('status')).toHaveText('已把戰意燃燒設到快捷欄第 3 格')
+  await page.keyboard.press('KeyK')
+
+  await page.keyboard.press('Digit3')
   await expect.poll(async () => (await snapshotOf(page)).buffs.map(buff => buff.skillId)).toEqual(['battle-fervor'])
-  const buffed = (await snapshotOf(page)).character
-  expect(buffed?.derived.meleeDamage).toBeGreaterThan(before.derived.meleeDamage)
+  expect((await snapshotOf(page)).character?.derived.meleeDamage).toBeGreaterThan(before.derived.meleeDamage)
+})
+
+test('背包視窗的「使用」鈕喝 MP 藥水', async ({ page }) => {
+  await enterTown(page)
 
   await page.keyboard.press('KeyI')
   await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: '使用MP 藥水' }).click()

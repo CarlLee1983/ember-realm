@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, openGame, snapshotOf, townGate, walkThroughPortal, noGear } from './support'
+import { clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, openGame, snapshotOf, townGate, walkThroughPortal, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:save'
 
@@ -12,6 +12,7 @@ const nearDungeonSave = {
   player: { mapId: 'field', x: 11, y: 54 },
   inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
+  learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,

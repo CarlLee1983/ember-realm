@@ -32,13 +32,15 @@ export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
 
 /**
  * 消耗品的效果：回復 HP／MP（不超過上限）、立刻傳回城鎮、重置屬性（開配點畫面，確認後才消耗）、
- * 或增加屬性點（餘燼精華：受每個角色的使用上限約束，見 growthRules.essenceLimit）。
+ * 增加屬性點（餘燼精華：受每個角色的使用上限約束，見 growthRules.essenceLimit），
+ * 或學會一個技能（技能書：職業、最低學習等級與是否已學過的檢查見 src/core/learning.ts）。
  */
 export type ItemUse =
   | { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number }
   | { readonly kind: 'return-to-town' }
   | { readonly kind: 'reset-attributes' }
   | { readonly kind: 'grant-points' }
+  | { readonly kind: 'learn-skill'; readonly skillId: string }
 
 /** 彈藥的附帶狀態：命中時依機率施加；狀態本身的效果由狀態效果階段實作。 */
 export interface AmmoOnHit {
@@ -140,4 +142,6 @@ export const items: Items = {
   // 屬性重置道具只有商人賣（價格隨最高等級上升，見城鎮商人的價目）；餘燼精華只由地城怪物掉落。
   'attribute-reset': { name: '屬性重置道具', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 240, use: { kind: 'reset-attributes' } },
   'ember-essence': { name: '餘燼精華', kind: 'consumable', rarity: 'rare', weight: 1, price: 500, minLevel: 30, use: { kind: 'grant-points' } },
+  // 技能書與技能一對一，用掉就永久學會；各職業的最低學習等級寫在職業資料的技能清單。
+  'book-battle-fervor': { name: '技能書：戰意燃燒', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'battle-fervor' } },
 }

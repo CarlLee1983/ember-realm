@@ -11,7 +11,7 @@ export function runHotbarCommand(s: Session, command: HotbarCommand): CommandRes
   if (!character) return { ok: false, reason: 'no-character' }
   switch (command.type) {
     case 'set-hotbar': {
-      const change = setHotbarSlot(s.hotbar, command.slot, command.entry, s.skills, s.items)
+      const change = setHotbarSlot(s.hotbar, command.slot, command.entry, s.skills, s.items, s.learned)
       if (!change.ok) return change
       s.hotbar = change.hotbar
       return { ok: true }

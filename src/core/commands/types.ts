@@ -1,6 +1,7 @@
 import type { AllocationRejection, Attributes, CreationRejection, ResetRejection } from '../character'
 import type { ConsumeRejection, UseRejection } from '../consumables'
 import type { HotbarEntry, HotbarRejection } from '../hotbar'
+import type { LearnRejection } from '../learning'
 import type { EquipRejection } from '../equipment'
 import type { Tile } from '../map'
 import type { RatesRejection, Rates } from '../rates'
@@ -52,6 +53,7 @@ export type RejectReason =
   | SkillRejection
   | ConsumeRejection
   | UseRejection
+  | LearnRejection
   | CreationRejection
   | AllocationRejection
   | ResetRejection

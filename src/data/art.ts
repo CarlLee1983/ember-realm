@@ -87,6 +87,7 @@ export const itemArt: Readonly<Record<string, string>> = {
   'return-scroll': 'items/return-scroll',
   'attribute-reset': 'items/attribute-reset',
   'ember-essence': 'items/ember-essence',
+  'book-battle-fervor': 'items/book-battle-fervor',
 }
 
 /** 金幣不是道具表裡的道具，圖另外列。 */

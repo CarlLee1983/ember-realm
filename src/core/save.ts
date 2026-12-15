@@ -82,6 +82,8 @@ const saveSchemaFor = (classes: Classes) =>
     storage: packSchema,
     /** 快捷欄配置（固定格數，空格為 null）。冷卻與增益不存：重新載入視同結束。 */
     hotbar: z.array(hotbarEntrySchema.nullable()).length(hotbarSize),
+    /** 已學會的技能 id；只驗形狀，資料表沒有的技能載入時丟掉，快捷欄引用沒學會的技能也一併清成空格。 */
+    learnedSkills: z.array(z.string()),
     /** 休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。 */
     casualMode: z.boolean(),
     /** 靜音（音效與背景音樂）；只有畫面層用它，核心規則不讀。 */

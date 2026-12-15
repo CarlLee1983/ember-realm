@@ -94,6 +94,7 @@
 | `public/art/items/ash-arrow.png` | `item/weapon/ranged/orcish_arrow.png` | 原封複製，只改檔名 |
 | `public/art/items/hardened-arrow.png` | `item/weapon/ranged/elven_arrow.png` | 原封複製，只改檔名 |
 | `public/art/items/clinging-arrow.png` | `item/weapon/ranged/silver_arrow.png` | 原封複製，只改檔名 |
+| `public/art/items/book-battle-fervor.png` | `item/book/dark_blue_new.png` | 原封複製，只改檔名 |
 | `public/art/items/hp-potion.png` | `item/potion/ruby_new.png` | 原封複製，只改檔名 |
 | `public/art/items/greater-hp-potion.png` | `item/potion/magenta_new.png` | 原封複製，只改檔名 |
 | `public/art/items/mp-potion.png` | `item/potion/brilliant_blue_new.png` | 原封複製，只改檔名 |

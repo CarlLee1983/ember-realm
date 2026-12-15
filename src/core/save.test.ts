@@ -5,7 +5,6 @@ import { parseMap } from './map'
 import { parseSave, parseSaveText, saveVersion, serializeSave, type SaveData } from './save'
 import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, noGear, singleMapWorld, testItems, testSkills, testClasses, gearData, wearing } from './test-support'
 import { mulberry32 } from './random'
-
 const [toLevel2] = experienceCurve
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
 const row = '..........'
@@ -46,6 +45,7 @@ describe('存出', () => {
       groundItems: [],
       storage: [],
       hotbar: [null, null, null, null, null, null, null, null],
+      learnedSkills: ['smash', 'rally'],
       casualMode: false,
       muted: false,
       rates: { exp: 1, gold: 1, drop: 1 },
@@ -348,7 +348,7 @@ describe('快捷欄存檔', () => {
   }
 
   function configured() {
-    const game = createGameWithInventory(bareMap, { gold: 0, pack: [{ itemId: 'tonic', quantity: 2 }], ...noGear })
+    const game = createGameWithInventory(bareMap, { gold: 0, pack: [{ itemId: 'tonic', quantity: 2 }], ...noGear }, { learned: ['guard'] })
     layout.forEach((entry, slot) => game.dispatch({ type: 'set-hotbar', slot, entry }))
     return game
   }

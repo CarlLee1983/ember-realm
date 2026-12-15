@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, openGame, snapshotOf, noGear } from './support'
+import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:save'
 
@@ -12,6 +12,7 @@ const save = {
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: { gold: 0, pack: [{ itemId: 'ash-shell', quantity: 50 }], ...noGear },
   storage: [],
+  learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,

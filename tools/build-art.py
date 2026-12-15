@@ -72,6 +72,7 @@ COPIES = {
     "items/ash-arrow": "item/weapon/ranged/orcish_arrow",
     "items/hardened-arrow": "item/weapon/ranged/elven_arrow",
     "items/clinging-arrow": "item/weapon/ranged/silver_arrow",
+    "items/book-battle-fervor": "item/book/dark_blue_new",
     "items/hp-potion": "item/potion/ruby_new",
     "items/greater-hp-potion": "item/potion/magenta_new",
     "items/mp-potion": "item/potion/brilliant_blue_new",

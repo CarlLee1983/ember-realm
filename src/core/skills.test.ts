@@ -7,7 +7,7 @@ const bare = noGear
 
 /** 技能放在第 1、2、3 格（smash、rally、guard）；0 號怪在隔壁，1 號怪在 6 格外。 */
 function fighter(options: TestGameOptions = {}) {
-  const game = createGameWithInventory(map, { gold: 0, pack: [], ...bare }, { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), ...options })
+  const game = createGameWithInventory(map, { gold: 0, pack: [], ...bare }, { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), learned: ['guard'], ...options })
   game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'smash' } })
   game.dispatch({ type: 'set-hotbar', slot: 1, entry: { kind: 'skill', skillId: 'rally' } })
   game.dispatch({ type: 'set-hotbar', slot: 2, entry: { kind: 'skill', skillId: 'guard' } })

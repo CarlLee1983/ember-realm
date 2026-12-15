@@ -41,8 +41,9 @@ export function skillSnapshot(id: string, skill: SkillDef, readyAt: number, now:
   return Object.freeze({ id, name, description, mpCost, cooldownMs, cooldownRemainingMs: Math.max(0, readyAt - now) })
 }
 
-export function skillSnapshots(skills: Skills, cooldowns: Readonly<Record<string, number>>, now: number): readonly SkillSnapshot[] {
-  return Object.freeze(Object.entries(skills).map(([id, skill]) => skillSnapshot(id, skill, cooldowns[id] ?? 0, now)))
+/** 已學會的技能與各自的冷卻，依學會的順序。 */
+export function skillSnapshots(skills: Skills, learned: readonly string[], cooldowns: Readonly<Record<string, number>>, now: number): readonly SkillSnapshot[] {
+  return Object.freeze(learned.flatMap(id => (skills[id] ? [skillSnapshot(id, skills[id], cooldowns[id] ?? 0, now)] : [])))
 }
 
 export function buffSnapshots(buffs: readonly ActiveBuff[], now: number): readonly BuffSnapshot[] {

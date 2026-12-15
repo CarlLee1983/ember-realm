@@ -5,7 +5,6 @@ import { experienceCurve } from './experience'
 import { items, rarities, type ItemDef } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
-import { starterKit } from '../data/starter-kit'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 
@@ -60,11 +59,13 @@ describe('內容資料', () => {
     }
   })
 
-  it('起始配備與快捷欄引用的道具、技能都存在', () => {
-    for (const { itemId } of starterKit.items) expect(items[itemId], itemId).toBeDefined()
-    for (const slot of starterKit.hotbar) {
-      if (slot?.kind === 'item') expect(items[slot.itemId], slot.itemId).toBeDefined()
-      if (slot?.kind === 'skill') expect(skills[slot.skillId], slot.skillId).toBeDefined()
+  it('各職業的起始配備與快捷欄引用的道具、技能都存在，快捷欄的技能都是該職業的起手技能', () => {
+    for (const [id, { starterKit, skills: classSkills }] of Object.entries(classes)) {
+      for (const { itemId } of starterKit.items) expect(items[itemId], id + ' ' + itemId).toBeDefined()
+      for (const slot of starterKit.hotbar) {
+        if (slot?.kind === 'item') expect(items[slot.itemId], id + ' ' + slot.itemId).toBeDefined()
+        if (slot?.kind === 'skill') expect(classSkills.find(entry => entry.skillId === slot.skillId)?.starter, id + ' ' + slot.skillId).toBe(true)
+      }
     }
   })
 
@@ -78,7 +79,7 @@ describe('內容資料', () => {
     const obtainable = new Set([
       ...Object.keys(monsterKinds).flatMap(dropsOf),
       ...shopEntries.map(entry => entry.itemId),
-      ...starterKit.items.map(entry => entry.itemId),
+      ...Object.values(classes).flatMap(classDef => classDef.starterKit.items.map(entry => entry.itemId)),
     ])
     expect(itemIds.filter(id => !obtainable.has(id))).toEqual([])
   })
@@ -203,5 +204,42 @@ describe('內容資料', () => {
       }
       for (const table of [classDef.hpGrowth, classDef.mpGrowth]) expect(table.at(-1)?.[0], id).toBeLessThanOrEqual(growthRules.attributeHardCap)
     }
+  })
+})
+
+describe('技能與技能書', () => {
+  const books = Object.entries(items).flatMap(([id, item]) => (item.use?.kind === 'learn-skill' ? [{ id, skillId: item.use.skillId }] : []))
+  const obtainable = new Set([...Object.keys(monsterKinds).flatMap(dropsOf), ...shopEntries.map(entry => entry.itemId)])
+
+  it('每個職業的技能清單引用存在的技能，恰好兩個起手技能（1 級），最低學習等級隨階數不遞減', () => {
+    for (const [id, { skills: list }] of Object.entries(classes)) {
+      for (const { skillId } of list) expect(skills[skillId], id + ' ' + skillId).toBeDefined()
+      const starters = list.filter(entry => entry.starter)
+      expect(starters.length, id).toBe(2)
+      expect(starters.map(entry => entry.minLevel), id).toEqual([1, 1])
+      expect(list.slice(0, 2).every(entry => entry.starter), id + ' 起手技能排在清單最前面').toBe(true)
+      const levels = list.map(entry => entry.minLevel)
+      expect(levels, id).toEqual([...levels].sort((a, b) => a - b))
+      expect(new Set(list.map(entry => entry.skillId)).size, id + ' 技能不重複').toBe(list.length)
+    }
+  })
+
+  it('每個技能書指向存在的技能，書與技能一對一，書的技能屬於某個職業且不是起手技能（沒有孤兒書）', () => {
+    const learnable = Object.values(classes).flatMap(classDef => classDef.skills.filter(entry => !entry.starter).map(entry => entry.skillId))
+    for (const { id, skillId } of books) {
+      expect(skills[skillId], id).toBeDefined()
+      expect(learnable, id + ' 的技能沒有職業要學').toContain(skillId)
+    }
+    expect(books.map(book => book.skillId).filter((skillId, index, all) => all.indexOf(skillId) !== index)).toEqual([])
+  })
+
+  it('每個非起手技能都有書、書拿得到（商店賣或怪物掉）；每個技能至少屬於一個職業', () => {
+    const booked = new Set(books.filter(book => obtainable.has(book.id)).map(book => book.skillId))
+    const listed = new Set(Object.values(classes).flatMap(classDef => classDef.skills.map(entry => entry.skillId)))
+    const missing = Object.values(classes).flatMap(classDef => classDef.skills.filter(entry => !entry.starter && !booked.has(entry.skillId)).map(entry => entry.skillId))
+
+    expect(missing).toEqual([])
+    expect(Object.keys(skills).filter(skillId => !listed.has(skillId))).toEqual([])
+    expect(Object.values(classes).flatMap(classDef => classDef.skills.filter(entry => entry.starter).map(entry => entry.skillId)).filter(skillId => books.some(book => book.skillId === skillId))).toEqual([])
   })
 })

@@ -1,0 +1,93 @@
+import type { ClassDef, Classes } from '../data/classes'
+import type { MonsterKinds } from '../data/monsters'
+import type { Items } from './items'
+import { checkStarterKit } from './starter-kit'
+import type { Skills } from './skills'
+import type { World } from './world'
+
+/** class-not-allowed：職業的技能清單沒有這個技能；level-too-low：低於該職業的最低學習等級；already-learned：已經學過。檢查順序即這個排列。 */
+export type LearnRejection = 'class-not-allowed' | 'level-too-low' | 'already-learned'
+
+export type LearnStatus = 'learnable' | LearnRejection
+
+/** 技能書的取得來源：城鎮商人販售，或怪物掉落。 */
+export type SkillSource = 'shop' | 'drop'
+
+/** 技能書用在這個角色身上會怎樣；通過才會消耗書。 */
+export function checkLearn(classDef: ClassDef, level: number, learned: readonly string[], skillId: string): LearnRejection | null {
+  const entry = classDef.skills.find(candidate => candidate.skillId === skillId)
+  if (!entry) return 'class-not-allowed'
+  if (level < entry.minLevel) return 'level-too-low'
+  return learned.includes(skillId) ? 'already-learned' : null
+}
+
+/** 建角時直接學會的技能。 */
+export function starterSkillIds(classDef: ClassDef): readonly string[] {
+  return classDef.skills.filter(entry => entry.starter).map(entry => entry.skillId)
+}
+
+/** 從存檔還原已學技能：資料表沒有的技能（存檔來自別的版本）丟掉，重複的只留一個。 */
+export function restoreLearned(saved: readonly string[], skills: Skills): readonly string[] {
+  return [...new Set(saved)].filter(skillId => Object.hasOwn(skills, skillId))
+}
+
+/** 職業的技能清單、技能書與起始配備引用的技能、道具都要在資料表裡；不在就是資料錯誤。 */
+export function checkLearningData(classes: Classes, skills: Skills, items: Items): void {
+  for (const [classId, classDef] of Object.entries(classes)) {
+    for (const { skillId } of classDef.skills) if (!skills[skillId]) throw new Error(`職業 ${classId} 的技能清單引用了不存在的技能：${skillId}`)
+    checkStarterKit(classDef.starterKit, items, skills, starterSkillIds(classDef))
+  }
+  for (const [itemId, { use }] of Object.entries(items)) if (use?.kind === 'learn-skill' && !skills[use.skillId]) throw new Error(`技能書 ${itemId} 指向不存在的技能：${use.skillId}`)
+}
+
+/** 每個技能的書從哪裡拿得到：商人的價目與怪物掉寶表都看（書與技能一對一）；起手技能沒有書，也就沒有來源。 */
+export function skillSources(items: Items, world: World, monsterKinds: MonsterKinds): Readonly<Record<string, readonly SkillSource[]>> {
+  const sold = new Set(Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : []))))
+  const dropped = new Set(Object.values(monsterKinds).flatMap(kind => (kind.loot?.entries ?? []).map(entry => entry.itemId)))
+  return Object.fromEntries(
+    Object.entries(items).flatMap(([itemId, { use }]) =>
+      use?.kind === 'learn-skill' ? [[use.skillId, [...(sold.has(itemId) ? ['shop' as const] : []), ...(dropped.has(itemId) ? ['drop' as const] : [])]]] : [],
+    ),
+  )
+}
+
+/** 背包裡一本技能書的學習狀態；minLevel 是這個職業的最低學習等級，職業沒有這個技能為 null。 */
+export interface LearnInfo {
+  readonly skillId: string
+  readonly name: string
+  readonly status: LearnStatus
+  readonly minLevel: number | null
+}
+
+export function learnInfo(items: Items, skills: Skills, classDef: ClassDef, level: number, learned: readonly string[], itemId: string): LearnInfo | null {
+  const use = items[itemId]?.use
+  if (use?.kind !== 'learn-skill') return null
+  return {
+    skillId: use.skillId,
+    name: skills[use.skillId]?.name ?? use.skillId,
+    status: checkLearn(classDef, level, learned, use.skillId) ?? 'learnable',
+    minLevel: classDef.skills.find(entry => entry.skillId === use.skillId)?.minLevel ?? null,
+  }
+}
+
+/** 技能視窗的一列：這個職業的一個技能、學習等級、目前能不能學與書的來源。 */
+export interface ClassSkillSnapshot {
+  readonly id: string
+  readonly name: string
+  readonly description: string
+  readonly mpCost: number
+  readonly cooldownMs: number
+  readonly minLevel: number
+  readonly starter: boolean
+  readonly status: LearnStatus
+  readonly sources: readonly SkillSource[]
+}
+
+export function classSkillSnapshots(classDef: ClassDef, skills: Skills, level: number, learned: readonly string[], sources: Readonly<Record<string, readonly SkillSource[]>>): readonly ClassSkillSnapshot[] {
+  return classDef.skills.flatMap(({ skillId, minLevel, starter }) => {
+    const skill = skills[skillId]
+    if (!skill) return []
+    const { name, description, mpCost, cooldownMs } = skill
+    return [{ id: skillId, name, description, mpCost, cooldownMs, minLevel, starter: starter === true, status: checkLearn(classDef, level, learned, skillId) ?? ('learnable' as const), sources: sources[skillId] ?? [] }]
+  })
+}

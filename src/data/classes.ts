@@ -1,7 +1,17 @@
 import type { AttributeKey, Attributes, Breakpoints, DerivedStatKey } from './character'
 import type { ArmorMaterial } from './equipment'
+import type { StarterKit } from './starter-kit'
 
-/** 職業（見 GLOSSARY「職業」）：成長與裝備限制需要的部分；技能與起始配備屬於職業階段。 */
+/** 職業技能清單的一項：這個職業學這個技能要到幾級；同一個技能在不同職業可以有不同的最低學習等級。 */
+export interface ClassSkill {
+  readonly skillId: string
+  /** 最低學習等級；技能書達到這一級才學得會。 */
+  readonly minLevel: number
+  /** 起手技能：建角時直接學會，不需要技能書。 */
+  readonly starter?: true
+}
+
+/** 職業（見 GLOSSARY「職業」）：成長、裝備限制、可學技能與起始配備。 */
 export interface ClassDef {
   readonly name: string
   /** 各衍生數值的基礎值（尚未加屬性階梯、等級與裝備）。 */
@@ -25,6 +35,10 @@ export interface ClassDef {
   readonly weaponTypes: readonly string[]
   /** 能穿的防具材質。 */
   readonly armorMaterials: readonly ArmorMaterial[]
+  /** 能學的技能，依階數由低到高排列（起手技能在前，最低學習等級不遞減）。 */
+  readonly skills: readonly ClassSkill[]
+  /** 建角時才發的起始配備與預設快捷欄；快捷欄的技能格只能放起手技能。 */
+  readonly starterKit: StarterKit
 }
 
 export type Classes = Readonly<Record<string, ClassDef>>
@@ -58,5 +72,28 @@ export const classes: Classes = {
     mpGrowth: [[0, 3], [14, 4], [22, 5], [30, 6]],
     weaponTypes: ['one-handed-blade', 'two-handed-blade', 'blunt'],
     armorMaterials: ['light', 'medium', 'heavy'],
+    skills: [
+      { skillId: 'flame-strike', minLevel: 1, starter: true },
+      { skillId: 'ash-ward', minLevel: 1, starter: true },
+      { skillId: 'battle-fervor', minLevel: 5 },
+    ],
+    starterKit: {
+      gold: 0,
+      items: [
+        { itemId: 'hp-potion', quantity: 2 },
+        { itemId: 'mp-potion', quantity: 1 },
+        { itemId: 'return-scroll', quantity: 1 },
+      ],
+      hotbar: [
+        { kind: 'skill', skillId: 'flame-strike' },
+        { kind: 'skill', skillId: 'ash-ward' },
+        null,
+        { kind: 'item', itemId: 'hp-potion' },
+        { kind: 'item', itemId: 'mp-potion' },
+        { kind: 'item', itemId: 'return-scroll' },
+        null,
+        null,
+      ],
+    },
   },
 }

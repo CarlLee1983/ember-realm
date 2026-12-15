@@ -6,7 +6,8 @@ import { skillSnapshot, type Skills, type SkillSnapshot } from './skills'
 
 export { hotbarSize, type Hotbar, type HotbarEntry }
 
-export type HotbarRejection = 'invalid-slot' | 'empty-slot' | 'unknown-skill' | 'item-not-found' | 'not-usable'
+/** not-learned：技能在資料表裡，但這個角色還沒學會。 */
+export type HotbarRejection = 'invalid-slot' | 'empty-slot' | 'unknown-skill' | 'not-learned' | 'item-not-found' | 'not-usable'
 
 export type HotbarSlotSnapshot =
   | { readonly kind: 'skill'; readonly skill: SkillSnapshot }
@@ -21,9 +22,12 @@ function isSlot(slot: number): boolean {
   return Number.isInteger(slot) && slot >= 0 && slot < hotbarSize
 }
 
-/** 放得進快捷欄的條件：技能存在，或道具存在且是有效果的消耗品。 */
-function checkEntry(entry: HotbarEntry, skills: Skills, items: Items): 'unknown-skill' | 'item-not-found' | 'not-usable' | null {
-  if (entry.kind === 'skill') return skills[entry.skillId] ? null : 'unknown-skill'
+/** 放得進快捷欄的條件：技能存在且已學會，或道具存在且是有效果的消耗品。 */
+function checkEntry(entry: HotbarEntry, skills: Skills, items: Items, learned: readonly string[]): 'unknown-skill' | 'not-learned' | 'item-not-found' | 'not-usable' | null {
+  if (entry.kind === 'skill') {
+    if (!skills[entry.skillId]) return 'unknown-skill'
+    return learned.includes(entry.skillId) ? null : 'not-learned'
+  }
   const def = items[entry.itemId]
   if (!def) return 'item-not-found'
   return def.use ? null : 'not-usable'
@@ -32,9 +36,9 @@ function checkEntry(entry: HotbarEntry, skills: Skills, items: Items): 'unknown-
 export type HotbarChange = { readonly ok: true; readonly hotbar: Hotbar } | { readonly ok: false; readonly reason: HotbarRejection }
 
 /** 設定第 slot 格（0 起算）；entry 為 null 就清空。 */
-export function setHotbarSlot(hotbar: Hotbar, slot: number, entry: HotbarEntry | null, skills: Skills, items: Items): HotbarChange {
+export function setHotbarSlot(hotbar: Hotbar, slot: number, entry: HotbarEntry | null, skills: Skills, items: Items, learned: readonly string[]): HotbarChange {
   if (!isSlot(slot)) return { ok: false, reason: 'invalid-slot' }
-  const reason = entry && checkEntry(entry, skills, items)
+  const reason = entry && checkEntry(entry, skills, items, learned)
   if (reason) return { ok: false, reason }
   return { ok: true, hotbar: hotbar.map((current, index) => (index === slot ? entry && { ...entry } : current)) }
 }
@@ -46,19 +50,19 @@ export function hotbarEntryAt(hotbar: Hotbar, slot: number): { readonly ok: true
   return entry ? { ok: true, entry } : { ok: false, reason: 'empty-slot' }
 }
 
-/** 從存檔還原：資料表沒有的技能或道具（存檔來自別的版本）清成空格，格數補齊或截到固定大小。 */
-export function restoreHotbar(saved: Hotbar, skills: Skills, items: Items): Hotbar {
+/** 從存檔還原：資料表沒有或還沒學會的技能、資料表沒有的道具（存檔來自別的版本）清成空格，格數補齊或截到固定大小。 */
+export function restoreHotbar(saved: Hotbar, skills: Skills, items: Items, learned: readonly string[]): Hotbar {
   return emptyHotbar.map((_, index) => {
     const entry = saved[index]
-    return entry && checkEntry(entry, skills, items) === null ? { ...entry } : null
+    return entry && checkEntry(entry, skills, items, learned) === null ? { ...entry } : null
   })
 }
 
-/** 起始配置引用的技能與道具都要在資料表裡；不在就是資料錯誤。 */
-export function checkHotbarData(hotbar: Hotbar, skills: Skills, items: Items): void {
+/** 起始配置引用的技能（要是已學的）與道具都要在資料表裡；不合就是資料錯誤。 */
+export function checkHotbarData(hotbar: Hotbar, skills: Skills, items: Items, learned: readonly string[]): void {
   for (const entry of hotbar) {
     if (!entry) continue
-    if (checkEntry(entry, skills, items)) throw new Error(`快捷欄引用的${entry.kind === 'skill' ? '技能' : '道具'}不存在或不能使用：${entry.kind === 'skill' ? entry.skillId : entry.itemId}`)
+    if (checkEntry(entry, skills, items, learned)) throw new Error(`快捷欄引用的${entry.kind === 'skill' ? '技能' : '道具'}不存在、還沒學會或不能使用：${entry.kind === 'skill' ? entry.skillId : entry.itemId}`)
   }
 }
 

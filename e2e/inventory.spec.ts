@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, openGame, snapshotOf, noGear } from './support'
+import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:save'
 
@@ -20,6 +20,7 @@ const save = {
     equipment: { ...noGear.equipment, body: ['leather-vest'] }, ammo: null,
   },
   storage: [],
+  learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,

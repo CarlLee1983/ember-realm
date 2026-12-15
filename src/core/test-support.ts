@@ -7,7 +7,7 @@ import type { Skills } from '../data/skills'
 import type { StarterKit } from '../data/starter-kit'
 import type { MonsterKind, MonsterKinds } from '../data/monsters'
 import type { GameEvent } from './events'
-import { createGame, STEP_MS, type Game } from './game'
+import { createGame, STEP_MS, type Game, type GameOptions } from './game'
 import { emptyEquipment } from './inventory'
 import type { GameMap } from './map'
 import { mulberry32, type Random } from './random'
@@ -28,6 +28,9 @@ export const gearData = { weaponTypes, equipmentSlots }
 
 /** 守爐衛的初始配點：力 14、敏 10、體 12、智 8、精 8。 */
 export const wardenPoints = { str: 6, dex: 2, con: 4, int: 0, spi: 0 } as const
+
+/** 測試職業的起始配備：什麼都不給、快捷欄全空；要測起始配備的測試自己換一份職業資料。 */
+export const noStarterKit: StarterKit = { gold: 0, items: [], hotbar: Array.from({ length: 8 }, () => null) }
 
 /**
  * 測試用的小型職業表：守爐衛 1 級、屬性 14／10／12／8／8 時近戰傷害 15、近戰命中 21、迴避 10、防禦 6、HP 110、HP 回復 6、
@@ -61,6 +64,12 @@ export const testClasses: Classes = {
     mpGrowth: [[0, 3], [14, 4]],
     weaponTypes: ['one-handed-blade', 'two-handed-blade', 'blunt', 'bow', 'staff'],
     armorMaterials: ['light', 'medium', 'heavy'],
+    skills: [
+      { skillId: 'smash', minLevel: 1, starter: true },
+      { skillId: 'rally', minLevel: 1, starter: true },
+      { skillId: 'guard', minLevel: 3 },
+    ],
+    starterKit: noStarterKit,
   },
   /** 只能用雙短刃與單手刃、只能穿輕材質的職業；載入存檔時把 classId 改成它，就能測職業限制。 */
   rogue: {
@@ -90,6 +99,8 @@ export const testClasses: Classes = {
     mpGrowth: [[0, 3]],
     weaponTypes: ['dual-daggers', 'one-handed-blade'],
     armorMaterials: ['light'],
+    skills: [{ skillId: 'guard', minLevel: 8 }],
+    starterKit: noStarterKit,
   },
 }
 
@@ -131,6 +142,8 @@ export const testItems: Items = {
   tonic: { name: '傷藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', hp: 30 } },
   elixir: { name: '魔藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', mp: 20 } },
   scroll: { name: '卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 20, use: { kind: 'return-to-town' } },
+  guardBook: { name: '護身書', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 50, use: { kind: 'learn-skill', skillId: 'guard' } },
+  rallyBook: { name: '激勵書', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 50, use: { kind: 'learn-skill', skillId: 'rally' } },
 }
 
 /** 測試用的小型技能資料；守爐衛 1 級（力 14）近戰傷害 15、MP 34。 */
@@ -146,8 +159,6 @@ export interface TestGameOptions {
   readonly items?: Items
   readonly skills?: Skills
   readonly classes?: Classes
-  /** 新角色的起始配備與快捷欄；預設沒有。 */
-  readonly starterKit?: StarterKit
   readonly points?: Attributes
   /** 覆寫存檔裡的角色欄位（createGameWithInventory 用），例如造出受傷或有未分配點數的角色。 */
   readonly character?: Partial<SaveData['character']>
@@ -157,11 +168,18 @@ export interface TestGameOptions {
   readonly hotbar?: SaveData['hotbar']
   /** 倍率（createGameWithCharacter 起用）；預設全 1，讓測試用基礎數值斷言。 */
   readonly rates?: Partial<Rates>
+  /** 建角後額外已學會的技能（createGameWithCharacter 起用）；起手技能本來就會。 */
+  readonly learned?: readonly string[]
 }
 
-/** 測試用的遊戲：預設固定種子、沒有怪物種類資料。 */
-export function createTestGame(place: GameMap | World, { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, starterKit }: TestGameOptions = {}): Game {
-  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, classes, ...gearData, starterKit })
+/** 測試用的遊戲資料：沒給的用小型測試資料；預設固定種子、沒有怪物種類資料。 */
+function gameOptionsOf(place: GameMap | World, { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses }: TestGameOptions): GameOptions {
+  return { world: worldOf(place), random, monsterKinds, items, skills, classes, ...gearData }
+}
+
+/** 測試用的遊戲：預設固定種子、沒有怪物種類資料、新角色沒有起始配備。 */
+export function createTestGame(place: GameMap | World, options: TestGameOptions = {}): Game {
+  return createGame(gameOptionsOf(place, options))
 }
 
 /** 倍率全 1：基礎數值原樣。 */
@@ -173,16 +191,19 @@ export function createGameWithCharacter(place: GameMap | World, options: TestGam
   game.dispatch({ type: 'create-character', name: '艾倫', points: options.points ?? wardenPoints })
   game.dispatch({ type: 'set-rates', ...baseRates, ...options.rates })
   game.drainEvents()
-  return game
+  if (!options.learned) return game
+  const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
+  if (!save) throw new Error('已建角的遊戲應該能存檔')
+  return createGame({ ...gameOptionsOf(place, options), save: { ...save, learnedSkills: [...save.learnedSkills, ...options.learned] } })
 }
 
 /** 已建好角色、背包與身上裝備已是給定內容的遊戲（經由存檔讀入，與玩家重新開啟遊戲的路徑相同）。 */
 export function createGameWithInventory(place: GameMap | World, inventory: SaveData['inventory'], options: TestGameOptions = {}): Game {
   const save = createGameWithCharacter(place, options).save(new Date('2026-12-14T00:00:00.000Z'))
   if (!save) throw new Error('已建角的遊戲應該能存檔')
-  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, character, storage = [], hotbar = save.hotbar } = options
+  const { character, storage = [], hotbar = save.hotbar } = options
   const restored = { ...save.character, ...character }
-  return createGame({ world: worldOf(place), random, monsterKinds, items, skills, classes, ...gearData, save: { ...save, character: { ...restored, highestLevel: Math.max(restored.highestLevel, restored.level) }, inventory, storage, hotbar } })
+  return createGame({ ...gameOptionsOf(place, options), save: { ...save, character: { ...restored, highestLevel: Math.max(restored.highestLevel, restored.level) }, inventory, storage, hotbar } })
 }
 
 /** 依序回傳給定的值並循環；用來把命中與傷害的亂數釘死（核心每次出手先取命中、再取傷害浮動）。 */

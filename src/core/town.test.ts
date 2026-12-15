@@ -4,7 +4,6 @@ import { equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
-import { starterKit } from '../data/starter-kit'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { createGame, type Game } from './game'
@@ -98,6 +97,7 @@ describe('世界資料', () => {
       { name: '銅戒指', price: 60 },
       { name: '灰燼印戒', price: 250 },
       { name: '灰燼箭', price: 2 },
+      { name: '技能書：戰意燃燒', price: 150 },
     ])
     expect(game.snapshot().npcs[2]?.line).toContain('地城')
   })
@@ -176,17 +176,18 @@ describe('世界資料', () => {
     expect(game.snapshot().character).toMatchObject({ classId: 'warden', className: '守爐衛' })
   })
 
-  it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，快捷欄 1 到 6 格依序是三個技能與三種消耗品', () => {
-    const game = createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit })
+  it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，學會烈焰重擊與灰燼護體，快捷欄 1 到 5 格依序是兩個技能與三種消耗品', () => {
+    const game = newGame()
 
     game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
-    const { inventory, hotbar } = game.snapshot()
+    const { inventory, hotbar, skills: learned } = game.snapshot()
+    expect(learned.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
     expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['mp-potion', 1], ['return-scroll', 1]])
     expect(hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : slot?.kind === 'item' ? slot.item.id : null))).toEqual([
       'flame-strike',
-      'battle-fervor',
       'ash-ward',
+      null,
       'hp-potion',
       'mp-potion',
       'return-scroll',

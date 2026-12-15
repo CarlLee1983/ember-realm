@@ -4,7 +4,6 @@ import { equipmentSlots, weaponSlotId } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
-import { starterKit } from '../data/starter-kit'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
@@ -112,7 +111,7 @@ const restoreOf = (itemId: string) => {
 }
 
 export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
-  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit })
+  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots })
   const classDef = game.classes[characterRules.startingClassId]
   if (!classDef) throw new Error('職業資料沒有建角用的職業')
   /** 這個欄位目前穿的裝備；沒穿為 null。 */
@@ -183,9 +182,28 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
       else if (hpRatio < 0.25 && hasScroll(snap)) send({ type: 'return-to-town' })
     }
     if (!monster) return
-    if (monster.maxHp >= 60) send({ type: 'use-hotbar', slot: 0 })
-    if (monster.maxHp >= 100 && !snap.buffs.some(buff => buff.skillId === 'battle-fervor')) send({ type: 'use-hotbar', slot: 1 })
-    if (monster.maxHp >= 100 && hpRatio < 0.7 && !snap.buffs.some(buff => buff.skillId === 'ash-ward')) send({ type: 'use-hotbar', slot: 2 })
+    const cast = (skillId: string) => {
+      const slot = snap.hotbar.findIndex(entry => entry?.kind === 'skill' && entry.skill.id === skillId)
+      if (slot >= 0) send({ type: 'use-hotbar', slot })
+    }
+    if (monster.maxHp >= 60) cast('flame-strike')
+    if (monster.maxHp >= 100 && !snap.buffs.some(buff => buff.skillId === 'battle-fervor')) cast('battle-fervor')
+    if (monster.maxHp >= 100 && hpRatio < 0.7 && !snap.buffs.some(buff => buff.skillId === 'ash-ward')) cast('ash-ward')
+  }
+
+  /** 典型玩家把用不完的錢花在技能書上：等級夠、商人有賣的技能書買下來學會，放到快捷欄第一個空格。 */
+  function learnAffordableBooks(stock: readonly { readonly item: ItemInfo; readonly price: number }[], goldNow: () => number) {
+    for (const skill of game.snapshot().classSkills) {
+      if (skill.status !== 'learnable') continue
+      const entry = stock.find(candidate => {
+        const use = items[candidate.item.id]?.use
+        return use?.kind === 'learn-skill' && use.skillId === skill.id
+      })
+      if (!entry || goldNow() < entry.price) continue
+      if (!send({ type: 'buy', itemId: entry.item.id }) || !send({ type: 'use-item', itemId: entry.item.id })) continue
+      const empty = game.snapshot().hotbar.findIndex(slot => slot === null)
+      if (empty >= 0) send({ type: 'set-hotbar', slot: empty, entry: { kind: 'skill', skillId: skill.id } })
+    }
   }
 
   function shop(snap: Snapshot) {
@@ -219,6 +237,7 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
       if (upgrade && send({ type: 'buy', itemId: upgrade.item.id })) send({ type: 'equip', itemId: upgrade.item.id, slot })
     }
     topUpPotions(HP_POTION_TARGET)
+    learnAffordableBooks(stock, goldNow)
     const leftover = game.snapshot()
     for (const { item, quantity } of leftover.inventory.pack) if (item.kind === 'weapon' || item.kind === 'armor') send({ type: 'sell', itemId: item.id, quantity })
     bagFull = false

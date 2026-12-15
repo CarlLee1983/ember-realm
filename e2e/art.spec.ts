@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { clickTile, enterField, openGame, snapshotOf, noGear } from './support'
+import { clickTile, enterField, openGame, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:save'
 
@@ -27,6 +27,7 @@ function saveAt(mapId: string, at: { x: number; y: number }) {
       ...noGear,
     },
     storage: [],
+    learnedSkills: starterSkills,
     hotbar: [{ kind: 'skill', skillId: 'flame-strike' }, { kind: 'skill', skillId: 'ash-ward' }, { kind: 'item', itemId: 'hp-potion' }, null, null, null, null, null],
     groundItems: [
       ground(2, 0, { kind: 'gold', amount: 7 }),

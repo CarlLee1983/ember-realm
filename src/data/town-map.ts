@@ -66,6 +66,7 @@ export const townMap = parseMap(
           { itemId: 'copper-ring', price: 60 },
           { itemId: 'ash-signet', price: 250 },
           { itemId: 'ash-arrow', price: 2 },
+          { itemId: 'book-battle-fervor', price: 150 },
         ],
       },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員', at: { x: 14, y: 8 } },

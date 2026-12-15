@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, openGame, snapshotOf, noGear } from './support'
+import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:save'
 
@@ -12,6 +12,7 @@ const withEssence = (level: number, essenceUsed: number) => ({
   player: { mapId: 'field', x: 11, y: 1 },
   inventory: { gold: 0, pack: [{ itemId: 'ember-essence', quantity: 2 }], ...noGear },
   storage: [],
+  learnedSkills: starterSkills,
   hotbar: [{ kind: 'item', itemId: 'ember-essence' }, ...emptyHotbar.slice(1)],
   groundItems: [],
   casualMode: false,

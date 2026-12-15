@@ -3,12 +3,13 @@ import { allocatePoints, checkAllocation, checkCreation, checkReset, newCharacte
 import { consumeItem } from '../consumables'
 import { restoreHotbar } from '../hotbar'
 import { classOf, emit, type Session } from '../session'
+import { starterSkillIds } from '../learning'
 import { giveStarterKit } from '../starter-kit'
 import type { CommandOf, CommandResult } from './types'
 
 type CharacterCommand = CommandOf<'create-character' | 'allocate-points' | 'reset-attributes'>
 
-/** 建角（含起始配備與快捷欄）、分配屬性點與重置屬性。 */
+/** 建角（含起始配備、起手技能與快捷欄）、分配屬性點與重置屬性。 */
 export function runCharacterCommand(s: Session, command: CharacterCommand): CommandResult {
   switch (command.type) {
     case 'create-character': {
@@ -19,10 +20,9 @@ export function runCharacterCommand(s: Session, command: CharacterCommand): Comm
       const reason = checkCreation(command.name, command.points, classDef)
       if (reason) return { ok: false, reason }
       s.character = newCharacter(command.name, command.points, startingClassId, classDef)
-      if (s.starterKit) {
-        s.inventory = giveStarterKit(s.inventory, s.items, s.starterKit)
-        s.hotbar = restoreHotbar(s.starterKit.hotbar, s.skills, s.items)
-      }
+      s.inventory = giveStarterKit(s.inventory, s.items, classDef.starterKit)
+      s.learned = starterSkillIds(classDef)
+      s.hotbar = restoreHotbar(classDef.starterKit.hotbar, s.skills, s.items, s.learned)
       return { ok: true }
     }
     case 'allocate-points': {

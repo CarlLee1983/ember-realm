@@ -14,8 +14,8 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 分層（ADR 0002）
 
-- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, starterKit?, save? })`（`classes` 是職業資料表，核心只查表；`weaponTypes`、`equipmentSlots` 是武器類型與裝備欄位表，`createSession` 以 `checkGearData` 檢查道具、欄位與職業清單的一致性；`Game.classes`、`Game.weaponTypes`、`Game.equipmentSlots` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
-- `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）。
+- `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, save? })`（`classes` 是職業資料表（含技能清單與起始配備），核心只查表；`weaponTypes`、`equipmentSlots` 是武器類型與裝備欄位表，`createSession` 以 `checkGearData` 檢查道具、欄位與職業清單的一致性；`Game.classes`、`Game.weaponTypes`、`Game.equipmentSlots` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
+- `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`learning.ts`（技能學習：判定、來源、快照）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）。
 - `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`、`nextThreshold`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
 - `src/data/`：資料定義（地圖、之後的道具、怪物、掉寶表等），與規則程式分離。
@@ -28,7 +28,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 存檔
 
-- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`（目前 3：五項屬性、`classId`、`essenceUsed`、裝備改為欄位 id 對道具 id 陣列（戒指兩格）加獨立的 `ammo`（道具 id 與數量，彈藥欄整疊存）；`parseSave`／`parseSaveText` 要傳入職業資料表，`classId` 必須在表內，屬性不得超過硬上限 35，HP/MP 不得超過該職業算出的上限，`highestLevel` 不得低於 `level`；版本 1、2 一律拒為 `unsupported-version`，不遷移）；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id、欄位與存放欄位不符的裝備載入時丟掉（不退回背包）。
+- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`（目前 3：五項屬性、`classId`、`essenceUsed`、裝備改為欄位 id 對道具 id 陣列（戒指兩格）加獨立的 `ammo`（道具 id 與數量，彈藥欄整疊存）、`learnedSkills`（已學技能 id：載入時資料表沒有的丟掉、重複的只留一個，快捷欄引用沒學會或不存在的技能那格清成空格）；`parseSave`／`parseSaveText` 要傳入職業資料表，`classId` 必須在表內，屬性不得超過硬上限 35，HP/MP 不得超過該職業算出的上限，`highestLevel` 不得低於 `level`；版本 1、2 一律拒為 `unsupported-version`，不遷移）；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到城鎮出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id、欄位與存放欄位不符的裝備載入時丟掉（不退回背包）。
 - **之後的 ticket 新增任何需要保留的狀態（背包、金幣、倍率、快捷欄、死亡與回城相關設定等）時，必須擴充存檔結構（必要時遞增版本）並補「存出再讀入」的往返測試**；不存的狀態要在 ticket 裡寫明理由。
 - 啟動時讀到版本 1 的舊版存檔：原文複製到 `ember-realm:save.legacy`（`store.backUpRaw` 回報 `copied`；保留位置已有不同的另一份時回報 `needs-confirmation`，建角畫面要玩家勾選後才取代），建角畫面說明，選項視窗有「匯出舊版存檔」。其他讀不出來的存檔，原文先複製到 `ember-realm:save.corrupt` 再開新遊戲，建角畫面顯示說明；建角畫面也有「匯入存檔」（與選項視窗共用 `import-field.ts`），給換電腦的玩家。
 - 背包視窗按 `I`、角色資訊按 `C`、技能視窗按 `K`、靜音按 `M`。選項視窗按 `O` 開關：顯示最後存檔時間，匯出／匯入 JSON；匯入成功後重新載入頁面。
@@ -73,7 +73,8 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 快捷欄、技能與消耗品
 
-- 技能（`src/data/skills.ts`：重擊類 `strike`、增益類 `buff`）從 1 級就能用，沒有學習系統；消耗品的效果寫在道具資料的 `use`（`restore` 回復 HP／MP、`return-to-town` 回城、`reset-attributes` 與 `grant-points` 見「屬性重置與餘燼精華」）。新角色的起始配備與快捷欄配置在 `src/data/starter-kit.ts`，由 `createGame` 的 `starterKit` 選項注入，建角時才發。
+- 技能（`src/data/skills.ts`：重擊類 `strike`、增益類 `buff`）要先學會才能放上快捷欄與使用；消耗品的效果寫在道具資料的 `use`（`restore` 回復 HP／MP、`return-to-town` 回城、`reset-attributes` 與 `grant-points` 見「屬性重置與餘燼精華」、`learn-skill` 見下）。新角色的起始配備與預設快捷欄是職業資料的 `starterKit`（型別在 `src/data/starter-kit.ts`），建角時才發。
+- 技能學習（`src/core/learning.ts`）：職業資料的 `skills` 清單列出該職業的技能（技能 id、`minLevel` 最低學習等級、`starter` 起手技能旗標；依階數排列，起手技能在前、等級不遞減），同一個技能在不同職業可以有不同的最低學習等級。起手技能（每職業兩個）建角時直接學會，其餘靠技能書（道具 `use: { kind: 'learn-skill', skillId }`，書與技能一對一，商人賣或怪物掉）。使用技能書（`use-item`／`use-hotbar`，與其他消耗品同一條路）的判定順序：職業沒有這個技能（`class-not-allowed`）、等級低於該職業的最低學習等級（`level-too-low`）、已學過（`already-learned`）；通過才消耗書、加入已學技能、依序發 `item-used`、`skill-learned`、`save-due`，被拒不消耗。`set-hotbar` 放沒學會的技能回 `not-learned`；降級與重置屬性都不影響已學技能。快照：`skills` 是已學技能與冷卻，`classSkills` 是職業全部技能的最低學習等級、狀態（`learnable`／`level-too-low`／`already-learned`）與書的來源（`shop`／`drop`，開局依商人價目與掉寶表算出），背包的書條目帶 `learn`；技能視窗（K）分已學與未學兩區，被動技能區先空。`createSession` 的 `checkLearningData` 檢查技能清單、技能書與起始配備（快捷欄只能放起手技能）引用的技能都存在。
 - 快捷欄 8 格（`hotbarSize`），指令的 `slot` 從 0 起算、畫面與數字鍵 1–8 從 1 起算。指令 `set-hotbar`（`entry` 為 `null` 清空）、`use-hotbar`、`use-item`（背包視窗的「使用」）、`return-to-town`（從背包找一張回城卷軸，與 `use-item` 同一條路）。被拒的原因（`on-cooldown`、`not-enough-mp`、`no-target-in-range`、`item-not-found`……）由數字鍵處理器顯示在訊息欄。
 - 冷卻與生效中的增益只存在模擬裡、不存檔（重新載入視同結束）；快捷欄配置存在存檔的 `hotbar`。增益併入衍生數值（`src/core/skills.ts` 的 `buffedBonuses`），快照的 `derived` 與背包的穿戴比較都含增益。
 - 回城（`returned-to-town`＋`save-due`）與死亡重生共用 `moveToTown`：不在城鎮那張地圖時切換到城鎮（`enterMap`），已在城鎮時只是回到出生點。用藥不算戰鬥（不延後自然回復），技能出手才算。

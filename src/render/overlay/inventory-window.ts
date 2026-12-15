@@ -7,7 +7,7 @@ import { kindLabels, loadLabels, loadSummary } from '../item-labels'
 import { button, el } from './dom'
 import { hotbarAssign } from './hotbar-assign'
 import { itemName } from './item-parts'
-import { rejectMessages, statLabels } from './labels'
+import { learnStatusLabels, rejectMessages, statLabels } from './labels'
 
 export interface InventoryWindow {
   toggle(): void
@@ -67,7 +67,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     return slot === null ? null : { type: 'equip', itemId: item.id, slot, index: Math.max(0, equipment[slot]?.indexOf(null) ?? 0) }
   }
 
-  function packRow(character: CharacterSnapshot, equipment: InventorySnapshot['equipment'], { item, quantity, statsIfEquipped }: PackEntrySnapshot): HTMLElement {
+  function packRow(character: CharacterSnapshot, equipment: InventorySnapshot['equipment'], { item, quantity, statsIfEquipped, learn }: PackEntrySnapshot): HTMLElement {
     const equip = equipCommand(item, equipment)
     const actions = [
       ...(item.kind === 'consumable'
@@ -83,6 +83,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
       itemName(item, quantity),
       el('span', { class: 'kind' }, kindLabels[item.kind]),
       el('span', { class: 'weight' }, `重 ${roundWeight(item.weight * quantity)}`),
+      ...(learn ? [el('span', { class: 'learn-status', 'data-testid': 'learn-status' }, `${learnStatusLabels[learn.status]}${learn.minLevel === null ? '' : `（${learn.name}，最低 ${learn.minLevel} 級）`}`)] : []),
       ...actions,
       ...(compare.length > 0 ? [el('div', { class: 'compare-lines' }, ...compare)] : []),
     )

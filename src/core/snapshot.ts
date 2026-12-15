@@ -1,6 +1,8 @@
 import { characterSnapshot, type CharacterSnapshot } from './character'
+import { freezeDeep } from './events'
 import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
 import { inventorySnapshot, type InventorySnapshot } from './inventory'
+import { classSkillSnapshots, learnInfo, type ClassSkillSnapshot } from './learning'
 import { groundItemSnapshot, savedGroundItems, type GroundItemSnapshot } from './loot'
 import { tileOf, type Point, type Tile } from './map'
 import { monsterSnapshot, type MonsterSnapshot } from './monsters'
@@ -34,8 +36,10 @@ export interface Snapshot {
   readonly npcs: readonly NpcSnapshot[]
   /** 倉庫內容；不計入負重。 */
   readonly storage: readonly StorageEntrySnapshot[]
-  /** 全部主動技能與各自的冷卻。 */
+  /** 已學會的技能（依學會的順序）與各自的冷卻；建角前為空。 */
   readonly skills: readonly SkillSnapshot[]
+  /** 角色職業的全部技能：最低學習等級、已學／可學／等級不足的狀態與書的來源（技能視窗分已學與未學兩區用）；建角前為空。 */
+  readonly classSkills: readonly ClassSkillSnapshot[]
   /** 生效中的增益與剩餘時間。 */
   readonly buffs: readonly BuffSnapshot[]
   /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
@@ -59,10 +63,16 @@ export function buildSnapshot(s: Session): Snapshot {
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monsterSnapshot)),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
-    inventory: inventorySnapshot(s.inventory, s.items, character && (held => statsWith(s, character, held))),
+    inventory: inventorySnapshot(
+      s.inventory,
+      s.items,
+      character && (held => statsWith(s, character, held)),
+      character && (itemId => learnInfo(s.items, s.skills, classOf(s, character), character.level, s.learned, itemId)),
+    ),
     npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, character?.highestLevel ?? 0))),
     storage: storageSnapshot(s.storage, s.items),
-    skills: skillSnapshots(s.skills, s.cooldowns, s.timeMs),
+    skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),
+    classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources).map(entry => freezeDeep(entry)) : []),
     buffs: buffSnapshots(s.buffs, s.timeMs),
     hotbar: hotbarSnapshot(s.hotbar, s.skills, s.cooldowns, s.timeMs, s.inventory.pack, s.items),
     casualMode: s.casualMode,
@@ -93,6 +103,7 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     inventory: savedInventory(s),
     storage: s.storage.map(({ itemId, quantity }) => ({ itemId, quantity })),
     hotbar: s.hotbar.map(entry => entry && { ...entry }),
+    learnedSkills: [...s.learned],
     casualMode: s.casualMode,
     muted: s.muted,
     rates: { ...s.rates },

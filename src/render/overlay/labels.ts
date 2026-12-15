@@ -1,6 +1,7 @@
 import { characterRules, growthRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
 import { rateRules } from '../../data/rates'
+import type { LearnStatus, SkillSource } from '../../core/learning'
 import type { SaveRejection } from '../../core/save'
 
 export const attributeLabels: Readonly<Record<AttributeKey, string>> = {
@@ -45,7 +46,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'not-equippable': '這件道具不能穿戴',
   'nothing-equipped': '這個欄位沒有裝備',
   'slot-mismatch': '這件裝備不能放在這個欄位',
-  'class-not-allowed': '你的職業不能使用這件裝備',
+  'class-not-allowed': '你的職業不能使用這件裝備或學這個技能',
   'offhand-occupied': '握法衝突：雙手武器要副手空著，副手有東西時不能拿雙手武器（先自己卸下）',
   'invalid-quantity': '數量不正確',
   'npc-not-found': '找不到這位 NPC',
@@ -57,6 +58,8 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'invalid-slot': '沒有這個快捷欄格子',
   'empty-slot': '這一格是空的',
   'unknown-skill': '沒有這個技能',
+  'not-learned': '還沒學會這個技能：先用技能書學會它',
+  'already-learned': '這個技能已經學過了',
   'not-usable': '這件道具不能使用',
   'level-too-low': '等級不足，還不能使用這件道具',
   'essence-cap-reached': `餘燼精華已經用到上限（${growthRules.essenceLimit} 顆）`,
@@ -65,6 +68,19 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'not-enough-mp': 'MP 不足',
   'invalid-rate': `倍率需介於 ${rateRules.min} 到 ${rateRules.max}`,
   'no-target-in-range': '射程內沒有目標：先點選要攻擊的怪物並靠近它',
+}
+
+/** 技能視窗與背包裡技能書旁的學習狀態。 */
+export const learnStatusLabels: Readonly<Record<LearnStatus, string>> = {
+  learnable: '可學',
+  'level-too-low': '等級不足',
+  'already-learned': '已學過',
+  'class-not-allowed': '職業不可用',
+}
+
+export const skillSourceLabels: Readonly<Record<SkillSource, string>> = {
+  shop: '商人販售',
+  drop: '怪物掉落',
 }
 
 const saveRejectMessages: Readonly<Record<SaveRejection, string>> = {

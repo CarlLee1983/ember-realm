@@ -3,6 +3,7 @@ import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep } from './events'
 import { ammoSlotId, weaponSlotId, type EquipmentSlots } from '../data/equipment'
 import { isStackable, itemInfo, slotIdOf, type ItemInfo, type Items } from './items'
+import type { LearnInfo } from './learning'
 import { itemLoot, type Loot } from './loot'
 import type { SaveData } from './save'
 
@@ -167,6 +168,8 @@ export function totalWeight(inventory: InventoryState, items: Items): number {
 export interface PackEntrySnapshot {
   readonly item: ItemInfo
   readonly quantity: number
+  /** 技能書才有：學會的技能與目前能不能學；其他道具為 null。 */
+  readonly learn: LearnInfo | null
   /** 穿上這件裝備後的衍生數值（取代它的欄位原有的裝備）；不是欄位裝備（含彈藥）的道具為 null。 */
   readonly statsIfEquipped: DerivedStats | null
 }
@@ -215,11 +218,11 @@ export function wornIn(inventory: InventoryState, slotId: string, index = 0): st
   return inventory.equipment[slotId]?.[index] ?? null
 }
 
-/** statsFor 為 null 表示還沒有角色：沒有穿上後的數值，負重上限為 0。 */
-export function inventorySnapshot(inventory: InventoryState, items: Items, statsFor: StatsFor | null): InventorySnapshot {
+/** statsFor、learnOf 為 null 表示還沒有角色：沒有穿上後的數值與學習狀態，負重上限為 0。 */
+export function inventorySnapshot(inventory: InventoryState, items: Items, statsFor: StatsFor | null, learnOf: ((itemId: string) => LearnInfo | null) | null): InventorySnapshot {
   const entries = inventory.pack.flatMap(({ itemId, quantity }) => {
     const item = itemInfo(items, itemId)
-    return item ? [Object.freeze({ item: freezeDeep(item), quantity, statsIfEquipped: statsIfEquipped(inventory, statsFor, item) })] : []
+    return item ? [Object.freeze({ item: freezeDeep(item), quantity, learn: learnOf && freezeDeep(learnOf(itemId)), statsIfEquipped: statsIfEquipped(inventory, statsFor, item) })] : []
   })
   const worn = (id: string | null) => {
     const info = id ? itemInfo(items, id) : null

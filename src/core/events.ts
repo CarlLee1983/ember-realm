@@ -54,6 +54,8 @@ export type GameEvent =
   | { readonly type: 'skill-used'; readonly skillId: string; readonly name: string }
   | { readonly type: 'buff-started'; readonly skillId: string; readonly name: string; readonly durationMs: number }
   | { readonly type: 'buff-ended'; readonly skillId: string; readonly name: string }
+  /** 用技能書學會了一個技能（技能書同時以 item-used 回報消耗）。 */
+  | { readonly type: 'skill-learned'; readonly skillId: string; readonly name: string }
   /** 用掉一個消耗品；hp、mp 是實際回復的量（補到上限為止），沒有回復效果的為 0。 */
   | (ItemRef & { readonly type: 'item-used'; readonly hp: number; readonly mp: number })
   /** 用道具得到未分配的屬性點（餘燼精華）；points 是這次得到的點數。 */
@@ -64,7 +66,7 @@ export type GameEvent =
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
   /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
-  /** 該存檔了（升級、交易、回城、死亡、使用餘燼精華、重置屬性、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、死亡、使用餘燼精華、學會技能、重置屬性、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

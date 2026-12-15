@@ -74,6 +74,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`${event.name}生效，持續 ${event.durationMs / 1000} 秒`)
     case 'buff-ended':
       return plain(`${event.name}的效果結束了`)
+    case 'skill-learned':
+      return plain(`你學會了${event.name}`)
     case 'item-used':
       return { text: itemUsedText(event), color: rarityColors[event.rarity] }
     case 'points-gained':

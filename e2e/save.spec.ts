@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { addPoints, createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear } from './support'
+import { addPoints, createCharacter, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
 const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
@@ -15,6 +15,7 @@ const legacyText = JSON.stringify({
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
+  learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,
@@ -29,6 +30,7 @@ const importedSave = {
   player: fieldEntrance,
   inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], ...noGear },
   storage: [],
+  learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
   casualMode: false,

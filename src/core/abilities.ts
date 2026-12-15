@@ -3,8 +3,9 @@ import { checkSkillUse } from './skills'
 import { checkUse, consumeItem, restore } from './consumables'
 import { hitMonster, playerOffense } from './fight'
 import { itemRef } from './items'
+import { checkLearn } from './learning'
 import { withinReach } from './movement'
-import { emit, playerStats, type Session } from './session'
+import { classOf, emit, playerStats, type Session } from './session'
 import { returnToTown } from './travel'
 import type { CommandResult } from './commands/types'
 
@@ -13,7 +14,7 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
   const used = consumeItem(s.inventory, s.items, itemId)
   if (!used.ok) return used
   const { item, use } = used
-  const refused = checkUse(item, use, state)
+  const refused = checkUse(item, use, state) ?? (use.kind === 'learn-skill' ? checkLearn(classOf(s, state), state.level, s.learned, use.skillId) : null)
   if (refused) return { ok: false, reason: refused }
   s.inventory = used.inventory
   const restored = use.kind === 'restore' ? restore(state, use, playerStats(s, state)) : { state, hp: 0, mp: 0 }
@@ -23,6 +24,11 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
   if (use.kind === 'grant-points') {
     s.character = useEssence(restored.state)
     emit(s, { type: 'points-gained', source: 'essence', points: growthRules.pointsPerEssence })
+    emit(s, { type: 'save-due' })
+  }
+  if (use.kind === 'learn-skill') {
+    s.learned = [...s.learned, use.skillId]
+    emit(s, { type: 'skill-learned', skillId: use.skillId, name: s.skills[use.skillId]?.name ?? use.skillId })
     emit(s, { type: 'save-due' })
   }
   return { ok: true }

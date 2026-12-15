@@ -179,6 +179,10 @@
   white-space: nowrap;
 }
 
+#overlay .skill-window .locked {
+  opacity: 0.55;
+}
+
 #overlay select {
   padding: 2px 4px;
   font: inherit;
