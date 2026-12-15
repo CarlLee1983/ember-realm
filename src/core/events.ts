@@ -8,6 +8,9 @@ export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; re
 
 export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
 
+/** 屬性點的來源；升級給點另有 level-up 事件的 pointsGained。 */
+export type PointsSource = 'essence'
+
 /** 自上次讀取後發生的事；miss 時 damage 為 0。 */
 export type GameEvent =
   | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number }
@@ -52,13 +55,15 @@ export type GameEvent =
   | { readonly type: 'buff-ended'; readonly skillId: string; readonly name: string }
   /** 用掉一個消耗品；hp、mp 是實際回復的量（補到上限為止），沒有回復效果的為 0。 */
   | (ItemRef & { readonly type: 'item-used'; readonly hp: number; readonly mp: number })
+  /** 用道具得到未分配的屬性點（餘燼精華）；points 是這次得到的點數。 */
+  | { readonly type: 'points-gained'; readonly source: PointsSource; readonly points: number }
   /** 玩家被傳回城鎮（回城卷軸）。 */
   | { readonly type: 'returned-to-town' }
   /** 玩家走上場景切換點或被傳回城鎮，換到另一張地圖；name 是新地圖的名稱。 */
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
   /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
-  /** 該存檔了（升級、交易、回城、死亡、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、死亡、使用餘燼精華、重置屬性、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

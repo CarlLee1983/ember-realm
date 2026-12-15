@@ -26,7 +26,7 @@ function comparison(character: CharacterSnapshot, after: PackEntrySnapshot['stat
 }
 
 /** 背包視窗：金幣、負重、身上裝備（可卸下）與背包清單（可穿上、丟棄、使用消耗品、設到快捷欄），穿上前顯示新舊數值比較。 */
-export function createInventoryWindow(root: HTMLElement, game: Game): InventoryWindow {
+export function createInventoryWindow(root: HTMLElement, game: Game, openReset: () => void): InventoryWindow {
   let panel: HTMLElement | null = null
   let shown = ''
   let message = ''
@@ -40,8 +40,10 @@ export function createInventoryWindow(root: HTMLElement, game: Game): InventoryW
     message = ''
   }
 
+  /** 重置道具的「使用」不直接生效：核心回 needs-allocation，改開重置配點的彈出層。 */
   function run(command: Parameters<Game['dispatch']>[0]) {
     const result = game.dispatch(command)
+    if (!result.ok && result.reason === 'needs-allocation') openReset()
     message = result.ok ? '' : rejectMessages[result.reason]
   }
 

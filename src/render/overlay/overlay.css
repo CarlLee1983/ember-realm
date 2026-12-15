@@ -29,6 +29,10 @@
   pointer-events: auto;
 }
 
+#overlay .reset-window {
+  width: 460px;
+}
+
 #overlay .character-window {
   position: absolute;
   top: 16px;

@@ -35,6 +35,7 @@ export function executeCommand(s: Session, command: Command): CommandResult {
       return runSettingsCommand(s, command)
     case 'create-character':
     case 'allocate-points':
+    case 'reset-attributes':
       return runCharacterCommand(s, command)
   }
 }

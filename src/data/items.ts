@@ -13,8 +13,15 @@ export const bonusKeys = ['meleeDamage', 'defense', 'meleeHit', 'dodge'] as cons
 export type BonusKey = (typeof bonusKeys)[number]
 export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
 
-/** 消耗品的效果：回復 HP／MP（不超過上限），或立刻傳回城鎮。 */
-export type ItemUse = { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number } | { readonly kind: 'return-to-town' }
+/**
+ * 消耗品的效果：回復 HP／MP（不超過上限）、立刻傳回城鎮、重置屬性（開配點畫面，確認後才消耗）、
+ * 或增加屬性點（餘燼精華：受每個角色的使用上限約束，見 growthRules.essenceLimit）。
+ */
+export type ItemUse =
+  | { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number }
+  | { readonly kind: 'return-to-town' }
+  | { readonly kind: 'reset-attributes' }
+  | { readonly kind: 'grant-points' }
 
 export interface ItemDef {
   readonly name: string
@@ -24,6 +31,8 @@ export interface ItemDef {
   /** 基準價：賣給商人時依 shopRules.sellPriceRatio 折算；商人的購買價另寫在他的價目裡。 */
   readonly price: number
   readonly bonuses?: StatBonuses
+  /** 角色等級低於這個值就不能使用。 */
+  readonly minLevel?: number
   /** 只有消耗品有；沒有效果的消耗品不能使用。 */
   readonly use?: ItemUse
 }
@@ -59,4 +68,7 @@ export const items: Items = {
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },
   'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'return-to-town' } },
+  // 屬性重置道具只有商人賣（價格隨最高等級上升，見城鎮商人的價目）；餘燼精華只由地城怪物掉落。
+  'attribute-reset': { name: '屬性重置道具', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 240, use: { kind: 'reset-attributes' } },
+  'ember-essence': { name: '餘燼精華', kind: 'consumable', rarity: 'rare', weight: 1, price: 500, minLevel: 30, use: { kind: 'grant-points' } },
 }

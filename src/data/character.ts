@@ -40,6 +40,8 @@ export const growthRules = {
   attributeHardCap: 35,
   /** 每個角色最多使用的餘燼精華顆數。 */
   essenceLimit: 5,
+  /** 每顆餘燼精華給的屬性點。 */
+  pointsPerEssence: 1,
 } as const
 
 /**

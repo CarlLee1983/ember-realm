@@ -60,7 +60,7 @@ export function buildSnapshot(s: Session): Snapshot {
     monsters: Object.freeze(s.monsters.map(monsterSnapshot)),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
     inventory: inventorySnapshot(s.inventory, s.items, character && (held => statsWith(s, character, held))),
-    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position))),
+    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, character?.highestLevel ?? 0))),
     storage: storageSnapshot(s.storage, s.items),
     skills: skillSnapshots(s.skills, s.cooldowns, s.timeMs),
     buffs: buffSnapshots(s.buffs, s.timeMs),

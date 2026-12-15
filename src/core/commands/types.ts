@@ -1,5 +1,5 @@
-import type { AllocationRejection, Attributes, CreationRejection } from '../character'
-import type { ConsumeRejection } from '../consumables'
+import type { AllocationRejection, Attributes, CreationRejection, ResetRejection } from '../character'
+import type { ConsumeRejection, UseRejection } from '../consumables'
 import type { HotbarEntry, HotbarRejection } from '../hotbar'
 import type { InventoryRejection } from '../inventory'
 import type { EquipmentSlot } from '../items'
@@ -13,6 +13,8 @@ export type Command =
   | { readonly type: 'attack'; readonly monsterId: number }
   | { readonly type: 'create-character'; readonly name: string; readonly points: Attributes }
   | { readonly type: 'allocate-points'; readonly points: Partial<Attributes> }
+  /** 用掉背包裡的一個重置道具並一次生效：creation 是建角池的分配（要分完、受建角上限），extra 是升級池加精華池的分配（可不分完）；屬性 = 職業基礎值 + 兩者。 */
+  | { readonly type: 'reset-attributes'; readonly creation: Attributes; readonly extra: Attributes }
   /** 走到地上的道具旁撿起來（與它同格或相鄰）。 */
   | { readonly type: 'pick-up'; readonly groundItemId: number }
   | { readonly type: 'equip'; readonly itemId: string }
@@ -48,8 +50,10 @@ export type RejectReason =
   | HotbarRejection
   | SkillRejection
   | ConsumeRejection
+  | UseRejection
   | CreationRejection
   | AllocationRejection
+  | ResetRejection
   | InventoryRejection
   | RatesRejection
 

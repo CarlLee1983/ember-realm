@@ -86,6 +86,24 @@ describe('內容資料', () => {
     expect(itemIds.filter(id => !obtainable.has(id))).toEqual([])
   })
 
+  it('餘燼精華：稀有、最低使用等級 30、只在地城怪物的掉寶表、商店不賣', () => {
+    const shopIds = shopEntries.map(entry => entry.itemId)
+    const droppedBy = Object.keys(monsterKinds).filter(kind => dropsOf(kind).includes('ember-essence'))
+
+    expect(items['ember-essence']).toMatchObject({ rarity: 'rare', minLevel: 30, use: { kind: 'grant-points' } })
+    expect(droppedBy.length).toBeGreaterThan(0)
+    expect(droppedBy.filter(kind => !zones['地城']?.includes(kind))).toEqual([])
+    expect(shopIds).not.toContain('ember-essence')
+  })
+
+  it('屬性重置道具：商人賣、價格隨最高等級加價、沒有怪物掉', () => {
+    const listing = shopEntries.find(entry => entry.itemId === 'attribute-reset')
+
+    expect(items['attribute-reset']?.use).toEqual({ kind: 'reset-attributes' })
+    expect(listing?.levelSurcharge).toBeGreaterThan(0)
+    expect(Object.keys(monsterKinds).flatMap(dropsOf)).not.toContain('attribute-reset')
+  })
+
   it('每個練功區都有至少一件該區獨有、優良（含）以上的裝備掉落', () => {
     for (const [zone, kinds] of Object.entries(zones)) {
       const others = Object.entries(zones).filter(([name]) => name !== zone).flatMap(([, otherKinds]) => otherKinds.flatMap(dropsOf))

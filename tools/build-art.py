@@ -56,6 +56,8 @@ COPIES = {
     "items/greater-hp-potion": "item/potion/magenta_new",
     "items/mp-potion": "item/potion/brilliant_blue_new",
     "items/return-scroll": "item/scroll/scroll_new",
+    "items/attribute-reset": "item/scroll/scroll-purple",
+    "items/ember-essence": "item/misc/misc_phial",
     "items/gold": "item/gold/gold_pile_10",
     "skills/flame-strike": "gui/spells/fire/flame_tongue_new",
     "skills/battle-fervor": "gui/spells/enchantment/berserker_rage_new",

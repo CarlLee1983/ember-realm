@@ -2,6 +2,7 @@ import { freezeDeep } from './events'
 import { itemInfo, type ItemInfo, type Items } from './items'
 import { withinReach } from './movement'
 import type { GameMap, NpcDef, NpcRole, Point } from './map'
+import { stockPrice } from './shop'
 
 export interface NpcSnapshot {
   readonly id: string
@@ -13,7 +14,7 @@ export interface NpcSnapshot {
   readonly inReach: boolean
   /** 守衛的指引；其他 NPC 為 null。 */
   readonly line: string | null
-  /** 商人的價目；其他 NPC 為空。 */
+  /** 商人的價目（依角色目前的最高等級計價）；其他 NPC 為空。 */
   readonly stock: readonly { readonly item: ItemInfo; readonly price: number }[]
 }
 
@@ -30,10 +31,10 @@ export function checkNpcStock(map: GameMap, items: Items): void {
   }
 }
 
-export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point): NpcSnapshot {
-  const stock = npc.role === 'merchant' ? npc.stock.flatMap(({ itemId, price }) => {
-    const item = itemInfo(items, itemId)
-    return item ? [{ item, price }] : []
+export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point, highestLevel: number): NpcSnapshot {
+  const stock = npc.role === 'merchant' ? npc.stock.flatMap(entry => {
+    const item = itemInfo(items, entry.itemId)
+    return item ? [{ item, price: stockPrice(entry, highestLevel) }] : []
   }) : []
   return freezeDeep({
     id: npc.id,

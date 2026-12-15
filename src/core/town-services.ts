@@ -25,6 +25,8 @@ export interface TownContext {
   readonly position: Point
   /** 玩家目前的負重上限。 */
   readonly capacity: number
+  /** 玩家到過的最高等級；商人的部分商品依它計價。 */
+  readonly highestLevel: number
 }
 
 export type TownChange =
@@ -36,14 +38,14 @@ function transaction(action: TransactionAction, item: ItemInfo, quantity: number
 }
 
 /** 買、賣、存、取：要站在對應 NPC（商人／倉庫管理員）旁邊。成功時一併回報交易事件與存檔時機。 */
-export function runTownCommand(command: TownCommand, { inventory, storage }: TownState, { map, items, position, capacity }: TownContext): TownChange {
+export function runTownCommand(command: TownCommand, { inventory, storage }: TownState, { map, items, position, capacity, highestLevel }: TownContext): TownChange {
   const quantity = command.quantity ?? 1
   const info = itemInfo(items, command.itemId)
   switch (command.type) {
     case 'buy': {
       const merchant = npcInReach(map, position, 'merchant')
       if (!merchant) return { ok: false, reason: 'out-of-reach' }
-      const bought = buyItem(inventory, items, merchant.stock, command.itemId, quantity, capacity)
+      const bought = buyItem(inventory, items, merchant.stock, command.itemId, quantity, capacity, highestLevel)
       if (!bought.ok) return bought
       return { ok: true, state: { inventory: bought.inventory, storage }, events: transaction('buy', requireInfo(info), quantity, bought.gold) }
     }

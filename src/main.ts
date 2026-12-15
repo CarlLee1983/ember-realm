@@ -9,7 +9,7 @@ import { skills } from './data/skills'
 import { starterKit } from './data/starter-kit'
 import { recordAttackDistances } from './dev-hooks'
 import type { AudioReport } from './render/audio/sound-player'
-import { tapEvents } from './render/event-tap'
+import { tapEvents, tapRejections } from './render/event-tap'
 import { world } from './data/world'
 import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
 import { createSaveStore } from './persistence/save-store'
@@ -58,7 +58,7 @@ const attackDistances: number[] = []
 const game = import.meta.env.DEV ? recordAttackDistances(autosave.game, attackDistances) : autosave.game
 const overlay = mountOverlay(game, store, unreadable)
 /** 觀察入口等美術載完、場景建好才出現，E2E 開場等它就不會碰到還沒建好的畫面。 */
-const scene = launch(tapEvents(game, overlay.onEvent), () => {
+const scene = launch(tapRejections(tapEvents(game, overlay.onEvent), overlay.onRejected), () => {
   if (!import.meta.env.DEV) return
   window.__ember = {
     snapshot: () => game.snapshot(),

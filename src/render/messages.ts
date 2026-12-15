@@ -76,6 +76,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`${event.name}的效果結束了`)
     case 'item-used':
       return { text: itemUsedText(event), color: rarityColors[event.rarity] }
+    case 'points-gained':
+      return plain(`獲得 ${event.points} 點屬性點`)
     case 'returned-to-town':
       return plain('你回到了城鎮')
     case 'transaction':

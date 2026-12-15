@@ -78,6 +78,8 @@
 | `public/art/items/greater-hp-potion.png` | `item/potion/magenta_new.png` | 原封複製，只改檔名 |
 | `public/art/items/mp-potion.png` | `item/potion/brilliant_blue_new.png` | 原封複製，只改檔名 |
 | `public/art/items/return-scroll.png` | `item/scroll/scroll_new.png` | 原封複製，只改檔名 |
+| `public/art/items/attribute-reset.png` | `item/scroll/scroll-purple.png` | 原封複製，只改檔名 |
+| `public/art/items/ember-essence.png` | `item/misc/misc_phial.png` | 原封複製，只改檔名 |
 | `public/art/items/gold.png` | `item/gold/gold_pile_10.png` | 原封複製，只改檔名 |
 | `public/art/skills/flame-strike.png` | `gui/spells/fire/flame_tongue_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/battle-fervor.png` | `gui/spells/enchantment/berserker_rage_new.png` | 原封複製，只改檔名 |

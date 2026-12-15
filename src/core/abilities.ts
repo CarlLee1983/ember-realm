@@ -1,6 +1,6 @@
-import type { CharacterState } from './character'
+import { growthRules, useEssence, type CharacterState } from './character'
 import { checkSkillUse } from './skills'
-import { consumeItem, restore } from './consumables'
+import { checkUse, consumeItem, restore } from './consumables'
 import { hitMonster, meleeStats } from './fight'
 import { itemRef } from './items'
 import { withinReach } from './movement'
@@ -12,12 +12,19 @@ import type { CommandResult } from './commands/types'
 export function useItem(s: Session, state: CharacterState, itemId: string): CommandResult {
   const used = consumeItem(s.inventory, s.items, itemId)
   if (!used.ok) return used
-  s.inventory = used.inventory
   const { item, use } = used
+  const refused = checkUse(item, use, state)
+  if (refused) return { ok: false, reason: refused }
+  s.inventory = used.inventory
   const restored = use.kind === 'restore' ? restore(state, use, playerStats(s, state)) : { state, hp: 0, mp: 0 }
   s.character = restored.state
   emit(s, { type: 'item-used', ...itemRef(item), hp: restored.hp, mp: restored.mp })
   if (use.kind === 'return-to-town') returnToTown(s)
+  if (use.kind === 'grant-points') {
+    s.character = useEssence(restored.state)
+    emit(s, { type: 'points-gained', source: 'essence', points: growthRules.pointsPerEssence })
+    emit(s, { type: 'save-due' })
+  }
   return { ok: true }
 }
 

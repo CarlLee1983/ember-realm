@@ -28,6 +28,16 @@ describe('建角與屬性', () => {
       mp: 34,
       attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
       derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, carryCapacity: 90 },
+      essenceLimit: 5,
+      reset: {
+        base: { str: 8, dex: 8, con: 8, int: 8, spi: 8 },
+        creationPoints: 12,
+        creationCaps: { str: 18, dex: 16, con: 16, int: 16, spi: 10 },
+        levelPoints: 0,
+        essencePoints: 0,
+        extraPoints: 0,
+        attributeCap: 35,
+      },
     })
   })
 

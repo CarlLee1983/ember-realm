@@ -12,6 +12,8 @@ export interface ItemInfo {
   readonly weight: number
   readonly price: number
   readonly bonuses: StatBonuses
+  /** 最低使用等級；沒有限制時不帶。 */
+  readonly minLevel?: number
 }
 
 /** 事件與掉落指稱一件道具的方式：id、名稱、稀有度（畫面據此上色，不必再查資料表）。 */
@@ -29,8 +31,8 @@ export function itemRef({ id, name, rarity }: ItemInfo): ItemRef {
 export function itemInfo(items: Items, id: string): ItemInfo | null {
   const def = items[id]
   if (!def) return null
-  const { name, kind, rarity, weight, price, bonuses = {} } = def
-  return { id, name, kind, rarity, weight, price, bonuses: { ...bonuses } }
+  const { name, kind, rarity, weight, price, bonuses = {}, minLevel } = def
+  return { id, name, kind, rarity, weight, price, bonuses: { ...bonuses }, ...(minLevel === undefined ? {} : { minLevel }) }
 }
 
 /** 武器與防具能穿在身上；其他種類回傳 null。 */

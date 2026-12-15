@@ -1,12 +1,14 @@
 import { characterRules, growthRules } from '../data/character'
 import type { ClassDef } from '../data/classes'
+import { freezeDeep } from './events'
 import { expToNextLevel, levelCap } from './experience'
 import { attributeKeys, deriveStats, mapAttributes, sumOf, type AttributeKey, type Attributes, type DerivedStats } from './stats'
 
 export { attributeKeys, characterRules, deriveStats, expToNextLevel, growthRules, levelCap, mapAttributes, type AttributeKey, type Attributes, type DerivedStats }
 export { derivedStatKeys, type DerivedStatKey } from './stats'
 
-export type CreationRejection = 'invalid-name' | 'invalid-points' | 'points-sum-mismatch' | 'attribute-over-cap'
+export type CreationPointsRejection = 'invalid-points' | 'points-sum-mismatch' | 'attribute-over-cap'
+export type CreationRejection = 'invalid-name' | CreationPointsRejection
 
 /** 控制字元與格式字元（零寬空白、RTL 反轉等）都看不見，名稱不得含有。 */
 const invisibleCharacter = /[\p{Cc}\p{Cf}]/u
@@ -26,14 +28,18 @@ export function creationCap(classDef: ClassDef, key: AttributeKey): number {
   return classDef.creation.capOverrides[key] ?? classDef.creation.cap
 }
 
-/** 建角指令的檢查，核心與建角畫面共用；通過回傳 null。 */
-export function checkCreation(name: string, points: Attributes, classDef: ClassDef): CreationRejection | null {
-  if (!isValidName(name)) return 'invalid-name'
+/** 建角池的分配檢查（建角與重置共用）：整數、非負、總和剛好等於建角點數、各屬性不超過建角上限；通過回傳 null。 */
+export function checkCreationPoints(points: Attributes, classDef: ClassDef): CreationPointsRejection | null {
   const spent = attributeKeys.map(key => points[key])
   if (spent.some(value => !Number.isInteger(value) || value < 0)) return 'invalid-points'
   if (sumOf(spent) !== classDef.creation.points) return 'points-sum-mismatch'
   if (attributeKeys.some(key => classDef.attributes[key] + points[key] > creationCap(classDef, key))) return 'attribute-over-cap'
   return null
+}
+
+/** 建角指令的檢查，核心與建角畫面共用；通過回傳 null。 */
+export function checkCreation(name: string, points: Attributes, classDef: ClassDef): CreationRejection | null {
+  return isValidName(name) ? checkCreationPoints(points, classDef) : 'invalid-name'
 }
 
 export type AllocationRejection = 'invalid-points' | 'insufficient-points' | 'over-attribute-cap'
@@ -64,6 +70,10 @@ export interface CharacterState {
 export interface CharacterSnapshot extends CharacterState {
   readonly className: string
   readonly derived: DerivedStats
+  /** 每個角色的餘燼精華使用上限。 */
+  readonly essenceLimit: number
+  /** 重置屬性畫面需要的點數池。 */
+  readonly reset: ResetPlan
 }
 
 export function newCharacter(name: string, points: Attributes, classId: string, classDef: ClassDef): CharacterState {
@@ -83,7 +93,7 @@ export function newCharacter(name: string, points: Attributes, classId: string, 
   }
 }
 
-/** 確認即生效；本核心沒有重置屬性點的路徑。 */
+/** 確認即生效；重置屬性走 resetAttributes。 */
 export function allocatePoints(state: CharacterState, points: Partial<Attributes>): CharacterState {
   const spent = mapAttributes(key => points[key] ?? 0)
   return {
@@ -96,6 +106,65 @@ export function allocatePoints(state: CharacterState, points: Partial<Attributes
 /** 到過的最高等級累計賺到的升級點數：從給點門檻等級起，每個等級給 pointsPerGrant。 */
 export function earnedLevelPoints(highestLevel: number): number {
   return growthRules.pointsPerGrant * Math.max(0, highestLevel - growthRules.pointsFromLevel + 1)
+}
+
+/** 重置屬性畫面需要的點數池：建角池（受建角上限）、升級池（依最高等級）、精華池（依已用餘燼精華）。 */
+export interface ResetPlan {
+  /** 重置後所有屬性回到的職業基礎值。 */
+  readonly base: Attributes
+  readonly creationPoints: number
+  readonly creationCaps: Attributes
+  readonly levelPoints: number
+  readonly essencePoints: number
+  /** 升級池加精華池：建角池以外的點數，可以不分完。 */
+  readonly extraPoints: number
+  /** 任何屬性的硬上限。 */
+  readonly attributeCap: number
+}
+
+export function resetPlan(state: CharacterState, classDef: ClassDef): ResetPlan {
+  const levelPoints = earnedLevelPoints(state.highestLevel)
+  const essencePoints = growthRules.pointsPerEssence * state.essenceUsed
+  return {
+    base: classDef.attributes,
+    creationPoints: classDef.creation.points,
+    creationCaps: mapAttributes(key => creationCap(classDef, key)),
+    levelPoints,
+    essencePoints,
+    extraPoints: levelPoints + essencePoints,
+    attributeCap: growthRules.attributeHardCap,
+  }
+}
+
+export type ResetRejection = CreationPointsRejection | 'insufficient-points' | 'over-attribute-cap'
+
+/** 重置屬性指令的檢查，核心與重置畫面共用：建角池走建角檢查，其餘點數是非負整數、總和不超過其餘池、最終屬性不超過硬上限；通過回傳 null。 */
+export function checkReset(creation: Attributes, extra: Attributes, state: CharacterState, classDef: ClassDef): ResetRejection | null {
+  const rejected = checkCreationPoints(creation, classDef)
+  if (rejected) return rejected
+  const spent = attributeKeys.map(key => extra[key])
+  if (spent.some(value => !Number.isInteger(value) || value < 0)) return 'invalid-points'
+  const plan = resetPlan(state, classDef)
+  if (sumOf(spent) > plan.extraPoints) return 'insufficient-points'
+  return attributeKeys.some(key => classDef.attributes[key] + creation[key] + extra[key] > plan.attributeCap) ? 'over-attribute-cap' : null
+}
+
+/** 重置生效：屬性 = 職業基礎值 + 建角分配 + 其餘分配，沒分完的其餘點數留成未分配點數；已用精華顆數不動，HP／MP 夾到新上限。呼叫前須通過 checkReset。 */
+export function resetAttributes(state: CharacterState, classDef: ClassDef, creation: Attributes, extra: Attributes): CharacterState {
+  const attributes = mapAttributes(key => classDef.attributes[key] + creation[key] + extra[key])
+  const derived = deriveStats(attributes, state.level, classDef)
+  return {
+    ...state,
+    attributes,
+    unspentPoints: resetPlan(state, classDef).extraPoints - sumOf(attributeKeys.map(key => extra[key])),
+    hp: Math.min(state.hp, derived.hpMax),
+    mp: Math.min(state.mp, derived.mpMax),
+  }
+}
+
+/** 餘燼精華生效：未分配點數與已用顆數各加上一顆的份。上限與等級由呼叫端先檢查。 */
+export function useEssence(state: CharacterState): CharacterState {
+  return { ...state, unspentPoints: state.unspentPoints + growthRules.pointsPerEssence, essenceUsed: state.essenceUsed + 1 }
 }
 
 export interface ExperienceGain {
@@ -150,5 +219,7 @@ export function characterSnapshot(state: CharacterState, classDef: ClassDef, bon
     className: classDef.name,
     attributes: Object.freeze({ ...state.attributes }),
     derived: Object.freeze(deriveStats(state.attributes, state.level, classDef, bonuses)),
+    essenceLimit: growthRules.essenceLimit,
+    reset: freezeDeep(resetPlan(state, classDef)),
   })
 }

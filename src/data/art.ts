@@ -65,6 +65,8 @@ export const itemArt: Readonly<Record<string, string>> = {
   'greater-hp-potion': 'items/greater-hp-potion',
   'mp-potion': 'items/mp-potion',
   'return-scroll': 'items/return-scroll',
+  'attribute-reset': 'items/attribute-reset',
+  'ember-essence': 'items/ember-essence',
 }
 
 /** 金幣不是道具表裡的道具，圖另外列。 */

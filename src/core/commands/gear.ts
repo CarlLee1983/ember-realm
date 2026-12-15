@@ -31,7 +31,7 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
     case 'sell':
     case 'deposit':
     case 'withdraw': {
-      const change = runTownCommand(command, { inventory: s.inventory, storage: s.storage }, { map: s.map, items: s.items, position: s.player.position, capacity: playerStats(s, s.character).carryCapacity })
+      const change = runTownCommand(command, { inventory: s.inventory, storage: s.storage }, { map: s.map, items: s.items, position: s.player.position, capacity: playerStats(s, s.character).carryCapacity, highestLevel: s.character.highestLevel })
       if (!change.ok) return change
       s.inventory = change.state.inventory
       s.storage = change.state.storage

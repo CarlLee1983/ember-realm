@@ -53,6 +53,15 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 擊殺經驗 = `round(基礎經驗 × exp)`；金幣掉落數量 = `round(抽到的數量 × gold)`；掉寶機率（條目與金幣）= `min(1, 基礎機率 × drop)`，亂數取用順序不變。
 - 新遊戲預設是 10／10／3，所以測試要斷言基礎數值時：`createGameWithCharacter` 預設把倍率設成全 1（可用 `rates` 選項覆寫）；直接 `createGame` 的資料測試（`town.test.ts`）自己送 `set-rates`；Playwright 先呼叫 `e2e/support.ts` 的 `useBaseRates`（經選項視窗的「全部設為 1」）。選項視窗的倍率下拉在 `src/render/overlay/rates-field.ts`。
 
+## 屬性重置與餘燼精華
+
+- 兩者都是消耗品（`ItemUse` 的 `reset-attributes`、`grant-points`），資料在 `src/data/items.ts`：`attribute-reset`（屬性重置道具，商人賣）與 `ember-essence`（餘燼精華，稀有、`minLevel` 30、只掉在地城怪物、商店不賣）。每顆餘燼精華的點數與每個角色的使用上限在 `growthRules`（`pointsPerEssence`、`essenceLimit`）。
+- 使用餘燼精華（`use-item` 與 `use-hotbar` 同一條路，`src/core/abilities.ts`）：先等級（`level-too-low`）、再使用上限（`essence-cap-reached`）；通過才消耗一顆、`unspentPoints` 與 `essenceUsed` 各加一，依序發 `item-used`、`points-gained`（帶 `source`、`points`）、`save-due`。被拒不消耗、不發事件。檢查在 `checkUse`（`src/core/consumables.ts`），`ItemDef.minLevel` 對任何道具都生效。
+- 使用屬性重置道具不直接生效：`use-item`／`use-hotbar` 回 `needs-allocation`（不消耗），畫面據此開 `src/render/overlay/reset-window.ts` 的配點彈出層（背包視窗直接呼叫，快捷欄數字鍵經 `tapRejections` 轉給 `overlay.onRejected`）。玩家在彈出層按確認才送指令 `reset-attributes`（`creation`：建角池分配、`extra`：其餘點數分配），關掉或取消不送、不消耗。
+- 規則在 `src/core/character.ts`：`checkReset` 的建角池沿用建角檢查（`checkCreationPoints`：要分完、各屬性不超過建角上限），其餘池 = `earnedLevelPoints(highestLevel)` + `essenceUsed × pointsPerEssence`，可以不分完（沒分完的留成 `unspentPoints`），所有屬性不超過硬上限。生效後屬性 = 職業基礎值 + `creation` + `extra`，`essenceUsed` 不變，HP／MP 夾到新上限；消耗一個重置道具並發 `save-due`，被拒（`item-not-found`、`points-sum-mismatch`、`attribute-over-cap`、`insufficient-points`、`over-attribute-cap`、`invalid-points`）不消耗。
+- 快照的 `character` 帶 `essenceUsed`、`essenceLimit` 與 `reset`（`ResetPlan`：職業基礎值、建角點數與各屬性建角上限、升級池、精華池、其餘池、硬上限），彈出層與預覽都讀它。
+- 重置道具的購買價隨最高等級：商人價目的 `StockEntry` 可帶 `levelSurcharge`，購買價 = `price` + `levelSurcharge` × `highestLevel`（`stockPrice`，`src/core/shop.ts`）；結算與快照的商店價目共用它，沒有角色時快照顯示基準價。
+
 ## 城鎮與 NPC
 
 - 安全區（`safeZone`，矩形清單）與 NPC（商人、倉庫管理員、守衛）都定義在地圖資料（`src/data/town-map.ts`，`parseMap` 的第四個參數）；商人的價目（購買價）寫在他的 NPC 資料裡，賣出價依道具基準價 × `shopRules.sellPriceRatio`。怪物不會進入安全區，玩家在安全區時追擊中的怪物放棄並走回生成點（見「世界、怪物與場景」），安全區內自然回復為 `regenRules.safeZoneMultiplier` 倍。NPC 佔著自己的格子。
@@ -61,7 +70,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 快捷欄、技能與消耗品
 
-- 技能（`src/data/skills.ts`：重擊類 `strike`、增益類 `buff`）從 1 級就能用，沒有學習系統；消耗品的效果寫在道具資料的 `use`（`restore` 回復 HP／MP、`return-to-town` 回城）。新角色的起始配備與快捷欄配置在 `src/data/starter-kit.ts`，由 `createGame` 的 `starterKit` 選項注入，建角時才發。
+- 技能（`src/data/skills.ts`：重擊類 `strike`、增益類 `buff`）從 1 級就能用，沒有學習系統；消耗品的效果寫在道具資料的 `use`（`restore` 回復 HP／MP、`return-to-town` 回城、`reset-attributes` 與 `grant-points` 見「屬性重置與餘燼精華」）。新角色的起始配備與快捷欄配置在 `src/data/starter-kit.ts`，由 `createGame` 的 `starterKit` 選項注入，建角時才發。
 - 快捷欄 8 格（`hotbarSize`），指令的 `slot` 從 0 起算、畫面與數字鍵 1–8 從 1 起算。指令 `set-hotbar`（`entry` 為 `null` 清空）、`use-hotbar`、`use-item`（背包視窗的「使用」）、`return-to-town`（從背包找一張回城卷軸，與 `use-item` 同一條路）。被拒的原因（`on-cooldown`、`not-enough-mp`、`no-target-in-range`、`item-not-found`……）由數字鍵處理器顯示在訊息欄。
 - 冷卻與生效中的增益只存在模擬裡、不存檔（重新載入視同結束）；快捷欄配置存在存檔的 `hotbar`。增益併入衍生數值（`src/core/skills.ts` 的 `buffedBonuses`），快照的 `derived` 與背包的穿戴比較都含增益。
 - 回城（`returned-to-town`＋`save-due`）與死亡重生共用 `moveToTown`：不在城鎮那張地圖時切換到城鎮（`enterMap`），已在城鎮時只是回到出生點。用藥不算戰鬥（不延後自然回復），技能出手才算。

@@ -19,13 +19,18 @@ export function sellPrice(item: Pick<ItemInfo, 'price'>): number {
   return Math.floor(item.price * shopRules.sellPriceRatio)
 }
 
-/** 在商人的價目裡買 quantity 個；capacity 是負重上限，買下後超過就拒絕。 */
-export function buyItem(inventory: InventoryState, items: Items, stock: readonly StockEntry[], itemId: string, quantity: number, capacity: number): Purchase {
+/** 商人這一項商品現在的單價：基準價加上「每級加價 × 最高等級」；畫面顯示價格與核心結算共用。 */
+export function stockPrice({ price, levelSurcharge = 0 }: StockEntry, highestLevel: number): number {
+  return price + levelSurcharge * highestLevel
+}
+
+/** 在商人的價目裡買 quantity 個，依角色目前的最高等級計價；capacity 是負重上限，買下後超過就拒絕。 */
+export function buyItem(inventory: InventoryState, items: Items, stock: readonly StockEntry[], itemId: string, quantity: number, capacity: number, highestLevel: number): Purchase {
   const listing = stock.find(entry => entry.itemId === itemId)
   const info = itemInfo(items, itemId)
   if (!listing || !info) return { ok: false, reason: 'not-for-sale' }
   if (!isValidQuantity(quantity)) return { ok: false, reason: 'invalid-quantity' }
-  const cost = listing.price * quantity
+  const cost = stockPrice(listing, highestLevel) * quantity
   if (cost > inventory.gold) return { ok: false, reason: 'insufficient-gold' }
   if (!canCarry(totalWeight(inventory, items), info.weight * quantity, capacity)) return { ok: false, reason: 'overweight' }
   return { ok: true, inventory: { ...addItem(inventory, items, itemId, quantity), gold: inventory.gold - cost }, gold: cost }

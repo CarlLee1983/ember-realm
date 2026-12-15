@@ -1,5 +1,5 @@
 import type { GameEvent } from '../../core/events'
-import type { Game } from '../../core/game'
+import type { Game, RejectReason } from '../../core/game'
 import type { NpcRole } from '../../core/map'
 import type { SaveStore } from '../../persistence/save-store'
 import { domTheme } from '../theme'
@@ -8,6 +8,7 @@ import { createDialogueWindow } from './dialogue-window'
 import { createInventoryWindow } from './inventory-window'
 import { mountCreateScreen, type UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
+import { createResetWindow } from './reset-window'
 import { createSkillWindow } from './skill-window'
 import type { ServiceWindow } from './service-window'
 import { createShopWindow } from './shop-window'
@@ -24,6 +25,8 @@ const skillWindowCode = 'KeyK'
 export interface Overlay {
   /** 場景每讀到一個核心事件就轉給這裡；走到 NPC 旁邊（npc-interacted）會打開對應的視窗。 */
   onEvent(event: GameEvent): void
+  /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層。 */
+  onRejected(reason: RejectReason): void
 }
 
 /**
@@ -35,10 +38,11 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   for (const [name, value] of Object.entries(domTheme)) root.style.setProperty(name, value)
   document.body.append(root)
 
+  const reset = createResetWindow(root, game)
   const toggles: Readonly<Record<string, () => void>> = {
     [characterWindowCode]: createCharacterWindow(root, game).toggle,
     [optionsWindowCode]: createOptionsWindow(root, game, store).toggle,
-    [inventoryWindowCode]: createInventoryWindow(root, game).toggle,
+    [inventoryWindowCode]: createInventoryWindow(root, game, reset.open).toggle,
     [skillWindowCode]: createSkillWindow(root, game).toggle,
   }
   onShortcut(code => toggles[code]?.())
@@ -57,6 +61,9 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
         if (role === event.role) service.open(event.npcId)
         else service.close()
       }
+    },
+    onRejected(reason) {
+      if (reason === 'needs-allocation') reset.open()
     },
   }
 }
