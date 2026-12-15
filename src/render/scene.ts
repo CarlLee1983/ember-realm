@@ -4,6 +4,7 @@ import type { Game, Snapshot } from '../core/game'
 import type { GameMap, Point, Tile } from '../core/map'
 import { playerArt } from '../data/art'
 import { ActorSprite, type Pose } from './actor-sprite'
+import { ammoDisplay } from './ammo-display'
 import { artPaths, loadArt, missingArt } from './art'
 import { bindMuteKey } from './audio/mute-key'
 import { SoundPlayer, type AudioReport } from './audio/sound-player'
@@ -19,6 +20,9 @@ import { MonsterViews } from './monster-views'
 import { notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
+import { flyProjectile, type Flight } from './projectile'
+import { SkillPreview } from './skill-preview'
+import { StatusBar } from './status-bar'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, textColors } from './theme'
 
 /** 給 E2E 觀察：美術是否都載入，以及玩家與怪物此刻的姿勢。 */
@@ -29,10 +33,26 @@ export interface ArtReport {
   readonly monsterPoses: Readonly<Record<number, Pose>>
 }
 
+/** 給 E2E 觀察：底部面板的動態內容（Phaser 畫的，DOM 看不到）與畫面自己畫的動畫、預覽。 */
+export interface HudReport {
+  /** 狀態圖示列每一枚的文字。 */
+  readonly statuses: readonly string[]
+  /** HP 條上的文字（含護盾）。 */
+  readonly hp: string
+  /** 快捷欄旁的箭數小字；手上武器不吃彈藥時為 null。 */
+  readonly ammo: { readonly text: string; readonly warn: boolean } | null
+  /** 到目前為止畫過幾次飛行動畫。 */
+  readonly flights: Readonly<Record<Flight, number>>
+  /** 範圍預覽目前會打到的怪物 id。 */
+  readonly preview: readonly number[]
+}
+
 /** 一幀最多推進的時間，避免分頁切回來時一次跳很遠。 */
 const maxFrameMs = 100
 /** 浮動文字出現的位置離腳下的高度（像素）。 */
 const floatHeight = 18
+/** 飛行動畫的起點與終點離腳下的高度（像素）：大約在身體中段。 */
+const flightHeight = 14
 
 export class WorldScene extends Phaser.Scene {
   private player!: ActorSprite
@@ -41,6 +61,9 @@ export class WorldScene extends Phaser.Scene {
   private groundItems!: GroundItemViews
   private hud!: Hud
   private hotbar!: HotbarView
+  private statusBar!: StatusBar
+  private preview!: SkillPreview
+  private readonly flights: Record<Flight, number> = { arrow: 0, spell: 0 }
   private audio!: SoundPlayer
   /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
   private layer!: MapLayer
@@ -69,6 +92,8 @@ export class WorldScene extends Phaser.Scene {
     this.drawPanel()
     this.hud = new Hud(this)
     this.hotbar = new HotbarView(this)
+    this.statusBar = new StatusBar(this)
+    this.preview = new SkillPreview(this)
     bindHotbarKeys(this.sim, reason => this.hud.addMessage({ text: rejectMessages[reason], color: textColors.damageTaken }))
     this.showMap(this.sim.snapshot().mapId)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -104,8 +129,10 @@ export class WorldScene extends Phaser.Scene {
     this.player.update(time, at, depthOf(player))
     this.monsters.sync(snapshot.monsters, player.target, time)
     this.groundItems.sync(snapshot.groundItems)
-    this.hud.update(snapshot.character, snapshot.inventory)
-    this.hotbar.update(snapshot.hotbar)
+    this.hud.update(snapshot.character, snapshot.inventory, snapshot.shield)
+    this.hotbar.update(snapshot.hotbar, ammoDisplay(snapshot.inventory, this.sim.weaponTypes))
+    this.statusBar.update(snapshot.statuses)
+    this.preview.update(this.hoveredShape(snapshot), this.sim.world.maps[this.mapId] ?? null, player, snapshot.monsters, player.target)
     this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
   }
 
@@ -117,6 +144,19 @@ export class WorldScene extends Phaser.Scene {
   /** 訊息欄目前的訊息，給 E2E 觀察。 */
   messages(): readonly string[] {
     return this.hud.messages
+  }
+
+  /** 底部面板與動畫的狀況，給 E2E 觀察。 */
+  hudReport(): HudReport {
+    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected }
+  }
+
+  /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */
+  clientPointOfHotbarSlot(index: number): Point {
+    const rect = this.game.canvas.getBoundingClientRect()
+    const scale = rect.width / VIEW.width
+    const { x, y } = this.hotbar.slotCenter(index)
+    return { x: rect.left + x * scale, y: rect.top + y * scale }
   }
 
   /** 音效與背景音樂的播放狀況，給 E2E 觀察。 */
@@ -145,15 +185,41 @@ export class WorldScene extends Phaser.Scene {
       floatText(this, this.above(event), drop.name, rarityColors[drop.rarity], depth)
     } else if (gold) {
       floatText(this, this.above(snapshot.player), `+${gold.amount}`, goldColor, depth)
+    } else if (event.type === 'counter-struck') {
+      const at = this.monsters.positionOf(event.monsterId)
+      if (at) floatText(this, this.above(at), `反擊！ ${event.damage}`, textColors.counter, depth)
+    } else if (event.type === 'shield-absorbed') {
+      floatText(this, this.above(snapshot.player), `護盾 -${event.amount}`, textColors.shield, depth)
     } else if (event.type === 'attack') {
       const toPlayer = event.target.kind === 'player'
-      const at = toPlayer ? snapshot.player : this.monsters.positionOf(event.target.id)
+      const at = this.positionOf(event.target, snapshot)
       if (!at) return
       this.swing(event.attacker, at)
+      this.launch(event, at, snapshot)
       const text = event.hit ? String(event.damage) : '未命中'
       const color = !event.hit ? textColors.miss : toPlayer ? textColors.damageTaken : textColors.damageDealt
       floatText(this, this.above(at), text, color, depth)
     }
+  }
+
+  private positionOf(actor: Actor, snapshot: Snapshot): Point | null {
+    return actor.kind === 'player' ? snapshot.player : this.monsters.positionOf(actor.id)
+  }
+
+  /** 遠程武器與法術的出手：從出手的一方飛到被打的格子 to；近戰沒有飛行物。 */
+  private launch(event: Extract<GameEvent, { type: 'attack' }>, to: Point, snapshot: Snapshot) {
+    const kind: Flight | null = event.magic ? 'spell' : event.ranged ? 'arrow' : null
+    const from = this.positionOf(event.attacker, snapshot)
+    if (!kind || !from) return
+    this.flights[kind] += 1
+    flyProjectile(this, this.chest(from), this.chest(to), kind, panelDepth - 1)
+  }
+
+  /** 滑鼠停在快捷欄的範圍技能上時，這個技能的目標形狀；其餘為 null（單體技能不需要預覽）。 */
+  private hoveredShape(snapshot: Snapshot) {
+    const slot = this.hotbar.hoveredSlot
+    const entry = slot === null ? null : snapshot.hotbar[slot]
+    return entry?.kind === 'skill' ? (this.sim.skills[entry.skill.id]?.shape ?? null) : null
   }
 
   /** 出手的一方朝被打的格子 target 做攻擊姿勢。 */
@@ -166,6 +232,11 @@ export class WorldScene extends Phaser.Scene {
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */
   private isBuildingInFront(world: Point, depth: number): boolean {
     return this.layer.buildings.some(building => depthOf(building) > depth && buildingCovers(building, world))
+  }
+
+  private chest(tile: Point): Point {
+    const at = project(tile)
+    return { x: at.x, y: at.y - flightHeight }
   }
 
   private above(tile: Point): Point {

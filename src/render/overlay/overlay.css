@@ -283,6 +283,46 @@
   max-height: calc(100vh - 32px);
 }
 
+#overlay .equipment-doll {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+#overlay .doll-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 4px 6px;
+  font-size: 0.9em;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
+}
+
+#overlay .doll-slot.occupied {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+#overlay .doll-slot .item-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  word-break: break-all;
+}
+
+#overlay .doll-slot button {
+  align-self: flex-start;
+}
+
+#overlay .occupied {
+  color: var(--ember-muted);
+}
+
 #overlay h3 {
   margin: 0 0 6px;
   font-size: 1em;

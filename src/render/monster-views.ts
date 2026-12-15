@@ -4,7 +4,7 @@ import type { MonsterSnapshot } from '../core/monsters'
 import { monsterArt } from '../data/art'
 import { ActorSprite, type Pose } from './actor-sprite'
 import { depthOf, project } from './iso'
-import { aggressiveMark, palette, panelDepth, panelLayout, textColors } from './theme'
+import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
 
 /** 精靈的點擊範圍（相對於格心的像素）；涵蓋格心，點格子中央也算點到怪。 */
 const hitBox = { left: -14, top: -30, width: 28, height: 34 }
@@ -86,6 +86,7 @@ export class MonsterViews {
       view.position = { x: monster.x, y: monster.y }
       const at = project(view.position)
       view.sprite.update(now, at, depthOf(view.position))
+      view.sprite.tint(monster.statuses.map(({ kind }) => monsterStatusTints[kind]).find(color => color !== undefined) ?? null)
     }
     this.drawTarget(monsters.find(monster => monster.id === targetId) ?? null)
   }

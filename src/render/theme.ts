@@ -1,5 +1,6 @@
 import type { LoadBand } from '../core/encumbrance'
 import type { Rarity } from '../core/items'
+import type { StatusKind } from '../core/status'
 import { PANEL_HEIGHT, VIEW } from './iso'
 
 export const palette = {
@@ -19,7 +20,39 @@ export const palette = {
   hotbarSlot: 0x1b1713,
   hotbarSlotBorder: 0x6d5a3a,
   cooldownShade: 0x000000,
+  /** 護盾疊在血條上的顏色。 */
+  shieldFill: 0x7fd8e8,
+  /** 選目標的範圍預覽：地面格與受影響怪物腳下的圈。 */
+  previewTile: 0xf5d76e,
+  previewMonster: 0xffb454,
+  /** 飛行動畫：箭與法術。 */
+  arrow: 0xe8dcc0,
+  spell: 0xff9a4a,
 } as const
+
+/** 怪物身上有狀態時整隻染的顏色：控制類偏冷、持續傷害偏綠、減速偏紫、沉默偏黃；隱身只掛在玩家身上，不染。 */
+export const monsterStatusTints: Readonly<Partial<Record<StatusKind, number>>> = {
+  stun: 0x9ab8ff,
+  bind: 0x9ab8ff,
+  freeze: 0x9ae8ff,
+  sleep: 0xb0b0ff,
+  slow: 0xc8a0ff,
+  silence: 0xffd29a,
+  dot: 0x9aff9a,
+}
+
+/** 狀態圖示列各狀態的底色：控制類偏橘、其他負面偏紅、護盾與隱身各一色。 */
+export const statusColors: Readonly<Record<StatusKind, number>> = {
+  stun: 0x8a5a1c,
+  bind: 0x8a5a1c,
+  freeze: 0x8a5a1c,
+  sleep: 0x8a5a1c,
+  slow: 0x7a3030,
+  silence: 0x7a3030,
+  dot: 0x7a3030,
+  shield: 0x2a6a78,
+  stealth: 0x4a4a5a,
+}
 
 /** 浮動文字與頭上名稱的顏色。 */
 export const textColors = {
@@ -27,6 +60,12 @@ export const textColors = {
   damageTaken: '#ff7a6b',
   miss: '#b8b09a',
   levelUp: '#f5d76e',
+  /** 護盾吸收與護盾圖示。 */
+  shield: '#7fd8e8',
+  /** 反擊成功的浮動文字。 */
+  counter: '#ffb454',
+  /** 箭數降到門檻以下或沒箭時的警示色。 */
+  ammoWarn: '#ff7a6b',
   body: '#e8dcc0',
   outline: '#0b0a08',
 } as const
@@ -79,6 +118,12 @@ export const hudLayout = {
   gold: { x: 16, y: panelLayout.top + 70 },
   load: { x: 224, y: panelLayout.top + 70 },
   expText: { x: 224, y: panelLayout.top + 54 },
+  /** 狀態圖示列：貼在底部面板上緣、靠左，一枚一枚往右排。 */
+  /** 護盾疊在 HP 條上緣的高度（像素）。 */
+  shieldHeight: 5,
+  statusRow: { x: 8, y: panelLayout.top - 20, height: 16, gap: 4, padding: 5 },
+  /** 箭數的小數字：右對齊在快捷欄區塊的標題列。 */
+  ammo: { x: 640, y: panelLayout.top + 12 },
   messages: { x: 664, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 280 },
   /** 快捷欄的格子：從 x 起往右排，每格 width × height；圖示 32×32 靠左上留 1 px 邊、數字鍵標在左上、數量在右下。 */
   hotbar: { x: 372, y: panelLayout.top + 28, slotWidth: 34, slotHeight: 50, iconOffset: { x: 1, y: 16 }, keyFontSize: '9px', countFontSize: '10px', dimColor: '#6f6652' },

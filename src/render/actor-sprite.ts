@@ -46,6 +46,12 @@ export class ActorSprite {
     this.applyPose(now)
   }
 
+  /** 身上有狀態時整張圖染上那個顏色（怪物的簡單視覺提示）；null 還原。 */
+  tint(color: number | null) {
+    if (color === null) this.image.clearTint()
+    else this.image.setTint(color)
+  }
+
   /** 朝世界像素座標 toward 出手；出手期間面向目標。 */
   attackToward(now: number, toward: Point) {
     const from = this.last

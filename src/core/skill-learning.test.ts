@@ -23,9 +23,22 @@ describe('起手技能', () => {
 
     expect(learnedIds(game)).toEqual(['smash', 'rally'])
     expect(game.snapshot().classSkills).toEqual([
-      { id: 'smash', name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, minLevel: 1, starter: true, status: 'already-learned', sources: [] },
-      { id: 'rally', name: '激勵', description: '近戰傷害提高', mpCost: 10, cooldownMs: 8000, minLevel: 1, starter: true, status: 'already-learned', sources: [] },
-      { id: 'guard', name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, minLevel: 3, starter: false, status: 'level-too-low', sources: [] },
+      { id: 'smash', name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, minLevel: 1, starter: true, passive: false, status: 'already-learned', sources: [] },
+      { id: 'rally', name: '激勵', description: '近戰傷害提高', mpCost: 10, cooldownMs: 8000, minLevel: 1, starter: true, passive: false, status: 'already-learned', sources: [] },
+      { id: 'guard', name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, minLevel: 3, starter: false, passive: false, status: 'level-too-low', sources: [] },
+    ])
+  })
+
+  it('被動技能在職業技能清單裡帶 passive 旗標，主動技能不帶：技能視窗據此分區', () => {
+    const warden = testClasses.warden
+    const classes = { warden: { ...warden, skills: [...(warden?.skills ?? []), { skillId: 'grit', minLevel: 5 }] } }
+    const game = createGameWithCharacter(map, { classes })
+
+    expect(game.snapshot().classSkills.map(skill => [skill.id, skill.passive, skill.status])).toEqual([
+      ['smash', false, 'already-learned'],
+      ['rally', false, 'already-learned'],
+      ['guard', false, 'level-too-low'],
+      ['grit', true, 'level-too-low'],
     ])
   })
 

@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { hotbarSize, type HotbarSlotSnapshot } from '../core/hotbar'
+import type { AmmoDisplay } from './ammo-display'
 import { itemIcon, skillIcon } from './art'
 import { colorValue, hudLayout, palette, panelDepth, rarityColors, textColors } from './theme'
 
@@ -15,6 +16,8 @@ export class HotbarView {
   private readonly frames: Phaser.GameObjects.Graphics
   private readonly shades: Phaser.GameObjects.Graphics
   private readonly slots: readonly SlotParts[]
+  private readonly ammo: Phaser.GameObjects.Text
+  private hovered: number | null = null
 
   constructor(scene: Phaser.Scene) {
     const { font, hotbar } = hudLayout
@@ -22,8 +25,19 @@ export class HotbarView {
     this.shades = scene.add.graphics().setScrollFactor(0).setDepth(panelDepth + 3)
     const text = (x: number, y: number, size: string = font.fontSize, color: string = textColors.body) =>
       scene.add.text(x, y, '', { ...font, fontSize: size, color }).setScrollFactor(0).setDepth(panelDepth + 4)
+    this.ammo = text(hudLayout.ammo.x, hudLayout.ammo.y).setOrigin(1, 0)
     this.slots = Array.from({ length: hotbarSize }, (_, index) => {
       const x = hotbar.x + index * hotbar.slotWidth
+      scene.add
+        .zone(x, hotbar.y, hotbar.slotWidth, hotbar.slotHeight)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(panelDepth + 5)
+        .setInteractive()
+        .on('pointerover', () => (this.hovered = index))
+        .on('pointerout', () => {
+          if (this.hovered === index) this.hovered = null
+        })
       const icon = scene.add.image(x + hotbar.iconOffset.x, hotbar.y + hotbar.iconOffset.y, '__DEFAULT').setOrigin(0, 0)
       return {
         key: text(x + 3, hotbar.y + 2, hotbar.keyFontSize, palette.panelLabel).setText(String(index + 1)),
@@ -34,8 +48,25 @@ export class HotbarView {
     })
   }
 
-  update(slots: readonly HotbarSlotSnapshot[]) {
+  /** 滑鼠停在哪一格（從 0 起算）；沒有停在快捷欄上為 null。範圍預覽用。 */
+  get hoveredSlot(): number | null {
+    return this.hovered
+  }
+
+  /** 第 index 格中心在畫面（內部解析度）上的座標，給 E2E 把滑鼠移上去。 */
+  slotCenter(index: number): { x: number; y: number } {
     const { hotbar } = hudLayout
+    return { x: hotbar.x + index * hotbar.slotWidth + hotbar.slotWidth / 2, y: hotbar.y + hotbar.slotHeight / 2 }
+  }
+
+  /** 箭數小字目前的內容與顏色，給 E2E 觀察；沒顯示為 null。 */
+  get ammoReport(): { text: string; warn: boolean } | null {
+    return this.ammo.visible ? { text: this.ammo.text, warn: this.ammo.style.color === textColors.ammoWarn } : null
+  }
+
+  update(slots: readonly HotbarSlotSnapshot[], ammo: AmmoDisplay | null) {
+    const { hotbar } = hudLayout
+    this.ammo.setVisible(ammo !== null).setText(ammo?.text ?? '').setColor(ammo?.warn ? textColors.ammoWarn : textColors.body)
     this.frames.clear()
     this.shades.clear()
     slots.forEach((slot, index) => {

@@ -1,10 +1,10 @@
 import { derivedStatKeys, type CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
 import { roundWeight, type InventorySnapshot, type PackEntrySnapshot } from '../../core/inventory'
-import { ammoSlotId, type SlotDef } from '../../data/equipment'
 import { slotIdOf, type ItemInfo } from '../../core/items'
 import { kindLabels, loadLabels, loadSummary } from '../item-labels'
 import { button, el } from './dom'
+import { equipmentDoll } from './equipment-doll'
 import { hotbarAssign } from './hotbar-assign'
 import { itemName } from './item-parts'
 import { learnStatusLabels, rejectMessages, statLabels } from './labels'
@@ -26,7 +26,7 @@ function comparison(character: CharacterSnapshot, after: PackEntrySnapshot['stat
     })
 }
 
-/** 背包視窗：金幣、負重、身上裝備（可卸下）與背包清單（可穿上、丟棄、使用消耗品、設到快捷欄），穿上前顯示新舊數值比較。 */
+/** 背包視窗：金幣、負重、身上裝備（人形排列、可卸下）與背包清單（可穿上、丟棄、使用消耗品、設到快捷欄），穿上前顯示新舊數值比較。 */
 export function createInventoryWindow(root: HTMLElement, game: Game, openReset: () => void): InventoryWindow {
   let panel: HTMLElement | null = null
   let shown = ''
@@ -46,19 +46,6 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     const result = game.dispatch(command)
     if (!result.ok && result.reason === 'needs-allocation') openReset()
     message = result.ok ? '' : rejectMessages[result.reason]
-  }
-
-  /** 同欄位有幾格就分幾列（戒指 1、2）；測試識別是欄位 id，多格的後面加格號。 */
-  function equippedRow(slot: SlotDef, index: number, item: ItemInfo | null): HTMLElement {
-    const label = slot.capacity > 1 ? `${slot.name}${index + 1}` : slot.name
-    const action = item ? [button('卸下', `卸下${label}`, () => run({ type: 'unequip', slot: slot.id, index }))] : []
-    const testId = slot.capacity > 1 ? `slot-${slot.id}-${index}` : `slot-${slot.id}`
-    return el('li', { 'data-testid': testId }, el('span', { class: 'slot' }, label), item ? itemName(item) : el('span', { class: 'empty' }, '（空）'), ...action)
-  }
-
-  function ammoRow(slot: SlotDef, ammo: InventorySnapshot['ammo']): HTMLElement {
-    const action = ammo ? [button('卸下', `卸下${slot.name}`, () => run({ type: 'unequip', slot: slot.id }))] : []
-    return el('li', { 'data-testid': `slot-${slot.id}` }, el('span', { class: 'slot' }, slot.name), ammo ? itemName(ammo.item, ammo.quantity) : el('span', { class: 'empty' }, '（空）'), ...action)
   }
 
   /** 穿上走的欄位與格：戒指有空格就放空格，沒有就換第一格。 */
@@ -108,7 +95,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
       ),
       el('p', { class: 'message', role: 'status' }, message),
       el('h3', {}, '裝備'),
-      el('ul', { class: 'items' }, ...game.equipmentSlots.flatMap(slot => (slot.id === ammoSlotId ? [ammoRow(slot, inventory.ammo)] : (inventory.equipment[slot.id] ?? []).map((item, index) => equippedRow(slot, index, item))))),
+      equipmentDoll(game, inventory, (slot, index) => run({ type: 'unequip', slot, ...(index === undefined ? {} : { index }) })),
       el('h3', {}, '背包'),
       el('ul', { class: 'items' }, ...(inventory.pack.length > 0 ? inventory.pack.map(entry => packRow(character, inventory.equipment, entry)) : [el('li', { class: 'empty' }, '（空）')])),
     )

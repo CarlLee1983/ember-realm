@@ -42,6 +42,11 @@ export class Hud {
     return this.visible().map(message => message.text)
   }
 
+  /** HP 條上的文字，給 E2E 觀察。 */
+  get hpLabel(): string {
+    return this.hpText.text
+  }
+
   addMessage(message: Message) {
     this.log.push(message)
     const { messages } = hudLayout
@@ -53,15 +58,17 @@ export class Hud {
     })
   }
 
-  update(character: CharacterSnapshot | null, inventory: InventorySnapshot) {
+  /** shield 是護盾還能吸收的量：以最大 HP 為尺度疊在血條上，數字接在 HP 後面。 */
+  update(character: CharacterSnapshot | null, inventory: InventorySnapshot, shield: number) {
     this.bars.clear()
     if (!character) return
     const { hp, mp, exp, level, derived } = character
     this.drawBar(hudLayout.hp, hp / derived.hpMax, palette.hpFill)
+    if (shield > 0) this.drawShield(shield / derived.hpMax)
     this.drawBar(hudLayout.mp, mp / derived.mpMax, palette.mpFill)
     const needed = expToNextLevel(level)
     this.drawBar(hudLayout.exp, needed === null ? 1 : exp / needed, palette.expFill)
-    this.hpText.setText(`HP ${hp} / ${derived.hpMax}`)
+    this.hpText.setText(`HP ${hp} / ${derived.hpMax}${shield > 0 ? `（護盾 ${shield}）` : ''}`)
     this.mpText.setText(`MP ${mp} / ${derived.mpMax}`)
     this.expText.setText(needed === null ? '已達上限' : `${exp} / ${needed}（${((exp / needed) * 100).toFixed(1)}%）`)
     this.levelText.setText(`Lv ${level}`)
@@ -71,6 +78,11 @@ export class Hud {
 
   private visible(): readonly Message[] {
     return this.log.slice(-hudLayout.messages.lines)
+  }
+
+  private drawShield(ratio: number) {
+    const { hp, shieldHeight } = hudLayout
+    this.bars.fillStyle(palette.shieldFill).fillRect(hp.x, hp.y, hp.width * Math.min(1, Math.max(0, ratio)), shieldHeight)
   }
 
   private drawBar(bar: { x: number; y: number; width: number }, ratio: number, fill: number) {

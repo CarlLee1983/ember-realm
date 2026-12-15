@@ -26,6 +26,7 @@
 - 取得的封包：`Dungeon Crawl Stone Soup Full.zip`（https://opengameart.org/sites/default/files/Dungeon%20Crawl%20Stone%20Soup%20Full.zip），內附 `LICENSE.txt`（Creative Commons Zero 1.0 全文）與 `README.txt`（說明 Dungeon Crawl Stone Soup 的美術團隊已簽署放棄著作權、歸 CC0，並列出 2010 年同意釋出的美術名單）。
 - 作者：Dungeon Crawl Stone Soup 美術團隊（名單見封包 `README.txt`），封包維護者 Chris Hamons，OpenGameArt 上傳者 MedicineStorm。CC0 不要求標示，這裡是依 README 的請求致謝。
 - 不臨摹商業遊戲：素材是 Dungeon Crawl Stone Soup 開源社群自己的圖，不是任何商業遊戲的素材。
+- 狀態圖示列（文字加色塊）、遠程攻擊的箭、法術球與範圍預覽都是 Phaser Graphics 程式畫的，沒有外部素材，所以不在 `public/art/`、`src/data/art.ts` 與 `art.test.ts` 的三方對照裡。
 - 檔案由 `tools/build-art.py` 從解壓縮後的封包產生，指令見該檔開頭：「原封複製」的檔案只改了檔名；地塊把 32×32 的地面材質以最近鄰取樣貼成 64×32 菱形（一個材質點對一個像素，沒有縮放），建築方塊由兩張牆面與一張屋頂材質組成；角色是 `player/` 底下的圖層疊成一張。這些衍生檔的內容仍是同一份 CC0 素材。
 - 美術的資料表在 `src/data/art.ts`（路徑、尺寸、哪個怪物／道具／技能配哪張圖），由 `src/render/art.ts` 在場景 `preload` 載入；`src/core/art.test.ts` 確認資料表與正式內容、檔案三方一致。
 - 動作：素材是單張靜態圖，待機、移動、攻擊三種姿勢由 `src/render/actor-sprite.ts` 用位移做出來（待機輕微起伏、移動上下彈跳、攻擊朝目標前撲），不縮放，像素不會糊。

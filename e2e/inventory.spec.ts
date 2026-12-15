@@ -98,3 +98,58 @@ test('戒指有兩格、彈藥放專屬的彈藥欄：穿上、卸下都以整�
   await expect(inventory.getByTestId('slot-ammo')).toHaveText(/（空）/)
   await expect(inventory.getByTestId('pack-item')).toHaveText([/灰燼箭 ×40.*彈藥/])
 })
+
+/** 站在城鎮、拿灰燼短弓（雙手武器）、彈藥欄 40 支箭的獵燼者。 */
+const hunterSave = {
+  ...save,
+  character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 } },
+  inventory: { gold: 0, pack: [{ itemId: 'wooden-buckler', quantity: 1 }], equipment: { ...noGear.equipment, weapon: ['ash-bow'], body: ['leather-vest'] }, ammo: { itemId: 'ash-arrow', quantity: 40 } },
+  learnedSkills: ['precise-shot', 'cinder-arrow'],
+}
+
+test('裝備欄是人形排列：十格裝備（戒指兩格）加彈藥欄，頭在身體上、身體在腳上，武器與副手分在身體兩側', async ({ page }) => {
+  const inventory = page.getByRole('dialog', { name: '背包' })
+  const cells = inventory.getByTestId('equipment-doll').locator('[data-testid^="slot-"]')
+  const box = async (id: string) => {
+    const found = await inventory.getByTestId(id).boundingBox()
+    if (!found) throw new Error(`畫面上沒有欄位 ${id}`)
+    return found
+  }
+
+  await expect(cells).toHaveCount(11)
+  const [head, body, feet, weapon, offhand, necklace, ring0, ring1, ammo] = await Promise.all(['slot-head', 'slot-body', 'slot-feet', 'slot-weapon', 'slot-offhand', 'slot-necklace', 'slot-ring-0', 'slot-ring-1', 'slot-ammo'].map(box))
+  if (!head || !body || !feet || !weapon || !offhand || !necklace || !ring0 || !ring1 || !ammo) throw new Error('欄位缺漏')
+  expect(head.y + head.height).toBeLessThanOrEqual(body.y + 1)
+  expect(body.y + body.height).toBeLessThanOrEqual(feet.y + 1)
+  expect(Math.abs(head.x - body.x)).toBeLessThan(2)
+  expect(Math.abs(body.x - feet.x)).toBeLessThan(2)
+  expect(weapon.x + weapon.width).toBeLessThanOrEqual(body.x + 1)
+  expect(body.x + body.width).toBeLessThanOrEqual(offhand.x + 1)
+  expect(Math.abs(weapon.y - body.y)).toBeLessThan(2)
+  expect(Math.abs(offhand.y - body.y)).toBeLessThan(2)
+  expect(necklace.x).toBeGreaterThan(body.x)
+  expect(ring1.y).toBeGreaterThan(ring0.y)
+  expect(ammo.x).toBeLessThan(body.x)
+})
+
+test('雙手武器在手上時副手格顯示被占用，沒有卸下按鈕；換成單手武器後副手格恢復可用', async ({ page }) => {
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(hunterSave)] as const)
+  await page.reload()
+  await openGame(page)
+  await page.keyboard.press('KeyI')
+  const inventory = page.getByRole('dialog', { name: '背包' })
+
+  await expect(inventory.getByTestId('slot-weapon')).toHaveText(/灰燼短弓/)
+  await expect(inventory.getByTestId('slot-offhand')).toHaveText(/雙手武器占用/)
+  await expect(inventory.getByTestId('slot-offhand')).toHaveClass(/occupied/)
+  await expect(inventory.getByTestId('slot-offhand').getByRole('button')).toHaveCount(0)
+  await expect(inventory.getByTestId('slot-ammo')).toHaveText(/灰燼箭 ×40/)
+
+  await inventory.getByRole('button', { name: '卸下武器' }).click()
+
+  await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
+  await expect(inventory.getByTestId('slot-offhand')).toHaveText(/（空）/)
+  await expect(inventory.getByTestId('slot-offhand')).not.toHaveClass(/occupied/)
+  await inventory.getByRole('button', { name: '穿上木製圓盾' }).click()
+  await expect(inventory.getByTestId('slot-offhand')).toHaveText(/木製圓盾/)
+})

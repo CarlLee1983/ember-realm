@@ -11,7 +11,8 @@ export interface SkillWindow {
 
 /**
  * 技能視窗：主動技能分已學與未學兩區。已學的列出消耗、冷卻、說明，每個可以設到快捷欄任一格；
- * 未學的灰顯，列出最低學習等級、目前能不能學與技能書的來源。被動技能的區塊先空著，等有被動技能再填。
+ * 未學的灰顯，列出最低學習等級、目前能不能學與技能書的來源。被動技能另列一區：學會就常駐生效、不佔快捷欄，
+ * 沒學會的同樣灰顯並列出最低等級與來源。
  */
 export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
   let panel: HTMLElement | null = null
@@ -41,23 +42,29 @@ export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
     )
   }
 
-  function lockedRow({ id, name, description, mpCost, cooldownMs, minLevel, status, sources }: ClassSkillSnapshot): HTMLElement {
+  function lockedRow({ id, name, description, mpCost, cooldownMs, minLevel, status, sources, passive }: ClassSkillSnapshot): HTMLElement {
     const where = sources.length > 0 ? sources.map(source => skillSourceLabels[source]).join('、') : '尚無取得管道'
     return el(
       'li',
-      { 'data-testid': 'locked-skill-item', class: 'locked' },
+      { 'data-testid': passive ? 'locked-passive-item' : 'locked-skill-item', class: 'locked' },
       skillName(id, name),
-      el('span', { class: 'kind' }, `MP ${mpCost}`),
-      el('span', { class: 'weight' }, `冷卻 ${cooldownMs / 1000} 秒`),
+      ...(passive ? [el('span', { class: 'kind' }, '被動')] : [el('span', { class: 'kind' }, `MP ${mpCost}`), el('span', { class: 'weight' }, `冷卻 ${cooldownMs / 1000} 秒`)]),
       el('div', { class: 'compare-lines' }, el('span', {}, `最低 ${minLevel} 級`), el('span', {}, learnStatusLabels[status]), el('span', {}, `技能書：${where}`)),
       el('div', { class: 'compare-lines' }, description),
     )
   }
 
+  /** 學會的被動技能：沒有消耗與冷卻、不能放快捷欄，只列說明。 */
+  function passiveRow({ id, name, description }: ClassSkillSnapshot): HTMLElement {
+    return el('li', { 'data-testid': 'passive-item' }, skillName(id, name), el('span', { class: 'kind' }, '被動，學會即生效'), el('div', { class: 'compare-lines' }, description))
+  }
+
   function build(): HTMLElement {
     const { classSkills } = game.snapshot()
-    const learned = classSkills.filter(skill => skill.status === 'already-learned')
-    const locked = classSkills.filter(skill => skill.status !== 'already-learned')
+    const active = classSkills.filter(skill => !skill.passive)
+    const learned = active.filter(skill => skill.status === 'already-learned')
+    const locked = active.filter(skill => skill.status !== 'already-learned')
+    const passives = classSkills.filter(skill => skill.passive)
     return el(
       'section',
       { class: 'window skill-window', role: 'dialog', 'aria-label': '技能' },
@@ -68,7 +75,7 @@ export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
       el('h3', {}, '未學技能'),
       el('ul', { class: 'items' }, ...(locked.length > 0 ? locked.map(lockedRow) : [el('li', { class: 'empty' }, '（空）')])),
       el('h3', {}, '被動技能'),
-      el('ul', { class: 'items' }, el('li', { class: 'empty' }, '（尚無）')),
+      el('ul', { class: 'items' }, ...(passives.length > 0 ? passives.map(skill => (skill.status === 'already-learned' ? passiveRow(skill) : lockedRow(skill))) : [el('li', { class: 'empty' }, '（空）')])),
     )
   }
 

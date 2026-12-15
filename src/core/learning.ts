@@ -79,6 +79,8 @@ export interface ClassSkillSnapshot {
   readonly cooldownMs: number
   readonly minLevel: number
   readonly starter: boolean
+  /** 被動技能：學會就生效、不進快捷欄；技能視窗另列一區。 */
+  readonly passive: boolean
   readonly status: LearnStatus
   readonly sources: readonly SkillSource[]
 }
@@ -88,6 +90,6 @@ export function classSkillSnapshots(classDef: ClassDef, skills: Skills, level: n
     const skill = skills[skillId]
     if (!skill) return []
     const { name, description, mpCost, cooldownMs } = skill
-    return [{ id: skillId, name, description, mpCost, cooldownMs, minLevel, starter: starter === true, status: checkLearn(classDef, level, learned, skillId) ?? ('learnable' as const), sources: sources[skillId] ?? [] }]
+    return [{ id: skillId, name, description, mpCost, cooldownMs, minLevel, starter: starter === true, passive: skill.effect.kind === 'passive', status: checkLearn(classDef, level, learned, skillId) ?? ('learnable' as const), sources: sources[skillId] ?? [] }]
   })
 }

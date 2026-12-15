@@ -76,7 +76,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 ## 快捷欄、技能與消耗品
 
 - 技能（`src/data/skills.ts`：重擊類 `strike`（`onHit` 可附命中狀態，如爐震的暈眩）、增益類 `buff`；四個職業共 33 個技能，招牌技能書暫放在怪物掉寶，道具的 `interimDrop` 標記它們，等級任務階段移除）要先學會才能放上快捷欄與使用；消耗品的效果寫在道具資料的 `use`（`restore` 回復 HP／MP、`return-to-town` 回城、`reset-attributes` 與 `grant-points` 見「屬性重置與餘燼精華」、`learn-skill` 見下）。新角色的起始配備與預設快捷欄是職業資料的 `starterKit`（型別在 `src/data/starter-kit.ts`），建角時才發：`gold`、`items`（進背包）、`equipped`（建角時直接穿上的道具 id）、`ammo`（起始彈藥，直接放進彈藥欄）、`hotbar`；`createSession` 會對每個職業預演一次起始配備，穿不上就在啟動時丟錯。
-- 技能學習（`src/core/learning.ts`）：職業資料的 `skills` 清單列出該職業的技能（技能 id、`minLevel` 最低學習等級、`starter` 起手技能旗標；依階數排列，起手技能在前、等級不遞減），同一個技能在不同職業可以有不同的最低學習等級。起手技能（每職業兩個）建角時直接學會，其餘靠技能書（道具 `use: { kind: 'learn-skill', skillId }`，書與技能一對一，商人賣或怪物掉）。使用技能書（`use-item`／`use-hotbar`，與其他消耗品同一條路）的判定順序：職業沒有這個技能（`class-not-allowed`）、等級低於該職業的最低學習等級（`level-too-low`）、已學過（`already-learned`）；通過才消耗書、加入已學技能、依序發 `item-used`、`skill-learned`、`save-due`，被拒不消耗。`set-hotbar` 放沒學會的技能回 `not-learned`；降級與重置屬性都不影響已學技能。快照：`skills` 是已學技能與冷卻，`classSkills` 是職業全部技能的最低學習等級、狀態（`learnable`／`level-too-low`／`already-learned`）與書的來源（`shop`／`drop`，開局依商人價目與掉寶表算出），背包的書條目帶 `learn`；技能視窗（K）分已學與未學兩區，被動技能區先空。`createSession` 的 `checkLearningData` 檢查技能清單、技能書與起始配備（快捷欄只能放起手技能）引用的技能都存在。
+- 技能學習（`src/core/learning.ts`）：職業資料的 `skills` 清單列出該職業的技能（技能 id、`minLevel` 最低學習等級、`starter` 起手技能旗標；依階數排列，起手技能在前、等級不遞減），同一個技能在不同職業可以有不同的最低學習等級。起手技能（每職業兩個）建角時直接學會，其餘靠技能書（道具 `use: { kind: 'learn-skill', skillId }`，書與技能一對一，商人賣或怪物掉）。使用技能書（`use-item`／`use-hotbar`，與其他消耗品同一條路）的判定順序：職業沒有這個技能（`class-not-allowed`）、等級低於該職業的最低學習等級（`level-too-low`）、已學過（`already-learned`）；通過才消耗書、加入已學技能、依序發 `item-used`、`skill-learned`、`save-due`，被拒不消耗。`set-hotbar` 放沒學會的技能回 `not-learned`；降級與重置屬性都不影響已學技能。快照：`skills` 是已學技能與冷卻，`classSkills` 是職業全部技能的最低學習等級、狀態（`learnable`／`level-too-low`／`already-learned`）與書的來源（`shop`／`drop`，開局依商人價目與掉寶表算出），背包的書條目帶 `learn`；技能視窗（K）分已學與未學兩區（主動技能），被動技能另列一區（`ClassSkillSnapshot.passive`）：學會的列說明、沒學的灰顯並列最低等級與來源，都沒有設到快捷欄的按鈕。`createSession` 的 `checkLearningData` 檢查技能清單、技能書與起始配備（快捷欄只能放起手技能）引用的技能都存在。
 - 快捷欄 8 格（`hotbarSize`），指令的 `slot` 從 0 起算、畫面與數字鍵 1–8 從 1 起算。指令 `set-hotbar`（`entry` 為 `null` 清空）、`use-hotbar`、`use-item`（背包視窗的「使用」）、`return-to-town`（從背包找一張回城卷軸，與 `use-item` 同一條路）。被拒的原因（`on-cooldown`、`not-enough-mp`、`no-target-in-range`、`item-not-found`……）由數字鍵處理器顯示在訊息欄。
 - 射程、視線與範圍（`src/core/firing.ts`、`area.ts`、`sight.ts`、`pursuit.ts`）：距離一律用切比雪夫距離；視線用 Bresenham 取兩格之間的格線，遇到「擋視線」格（地形表 `blocksSight`：建築擋、水面不擋，與可通行分開）就看不到。出手檢查是 `checkFire` 一個共用函式（普通攻擊與重擊類技能都走它），依序檢查武器類型（`requiresWeapon`，`weapon-mismatch`）、彈藥（`no-ammo`）、目標與射程（`no-target-in-range`）、視線（`no-line-of-sight`）；冷卻與 MP 由 `useSkill` 先檢查。射程：技能的 `range` 沒給就用手上武器的射程（武器類型預設，個別武器可覆寫；徒手與近戰為 1，射程 1 要相鄰）。玩家選中遠處目標時，近戰走到相鄰，遠程沿尋路走到路徑上第一個「射程內且有視線」的格子再出手，路徑上沒有這樣的格子就中斷追擊（`attack-stopped`、`out-of-range`）。普通攻擊與重擊類技能依手上武器的傷害類別選近戰或遠程那一組；遠程武器出手的 `attack` 事件帶 `ranged: true`，傷害即時結算，飛行動畫由畫面自己畫。技能的目標形狀（`shape`：`single`、`line`、`target-circle`、`self-circle`，含單次最大目標數）由純函式 `affectedMonsters` 算出受影響的怪物（敵對、活著、不在安全區；超過上限依到中心的距離再依怪物 id 截斷，各目標依此順序各自判命中與傷害；畫面預覽範圍也呼叫它）；中心要通過視線，爆炸本身不被牆擋；被動怪被打到轉為追擊。彈藥只在出手成功後扣（命中與否都扣，`ammoCost` 支，吃彈藥的武器預設 1，沒彈藥時不會退成空手射擊），發出 `ammo-spent`（剩餘）；剩餘數量剛降到 `ammoRules.lowThreshold`（20）以下那一次另發 `ammo-low`；出手不另發 `save-due`（靠 30 秒自動存檔）。沒彈藥時 `attack` 指令被拒，追擊中箭用完則清掉目標並發 `attack-stopped`（`no-ammo`）。箭的追加傷害（`ammo.damage`）併入遠程傷害。
 - 冷卻與生效中的增益只存在模擬裡、不存檔（重新載入視同結束）；快捷欄配置存在存檔的 `hotbar`。增益併入衍生數值（`src/core/skills.ts` 的 `buffedBonuses`），快照的 `derived` 與背包的穿戴比較都含增益。
@@ -89,7 +89,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 怪物行動：無法行動的怪物不移動、不攻擊，出手計時每步順延（結束後補完剩餘間隔）；減速依強度拉長移動與出手間隔；沉默的怪物仍近戰；任何傷害（含持續傷害）解除睡眠，暈眩被打不解除；持續傷害打死的怪物照常給經驗與掉寶。玩家被控制時不走路、不追擊、不自動普攻；減速從含裝備與增益的 `attackSpeed`、`moveSpeed` 扣百分比（與攻速加成同一組衍生數值鍵）。
 - 受擊結算 `settleHit`（`src/core/hit.ts`，同伴階段可重用）：順序命中、迴避、反應（反擊）、固定防禦、百分比減傷、護盾吸收，扣 HP 由呼叫端做。亂數順序：命中、傷害浮動（物理攻擊一律取）、反應是否觸發（每個符合條件的反應各取一個，第一個觸發的生效）、反擊傷害（必中，只取傷害浮動）；沒有符合條件的反應、沒打到、不是近戰、魔法傷害時後兩個不取，魔法傷害完全不取亂數。魔法傷害（含持續傷害）不吃防禦、不判迴避，其餘照走；魔法傷害公式見「技能種類、隱身與怪物遠程施法」。百分比減傷是衍生數值 `damageReduction`，在 `deriveStats` 夾在 `defenseRules.damageReductionCap`（50）。受傷（減傷後傷害大於 0）就叫醒睡著的玩家，即使護盾吸收完；耗 HP 的損耗不走這條，所以不被護盾吸收也不叫醒。
 - 反應效果 `reaction`（增益的欄位，被動技能也能給，見「技能種類、隱身與怪物遠程施法」）：被近戰攻擊命中前依機率迴避並反擊，條件可帶 `hpBelow`（HP 比例低於）與 `weaponTypes`（徒手不符合）；反擊傷害是玩家近戰傷害乘 `counterMultiplier`，不耗 MP，打死怪物照常結算；一次受擊最多一次，持續傷害等非近戰攻擊不觸發。
-- 事件：`status-applied`、`status-ended`、`shield-absorbed`、`counter-struck`；快照有 `statuses`（玩家）、`shield` 與每隻怪物的 `statuses`。畫面（狀態圖示列、血條護盾、浮動文字）留給之後的 UI 切片，目前只有訊息欄文字。
+- 事件：`status-applied`、`status-ended`、`shield-absorbed`、`counter-struck`；快照有 `statuses`（玩家）、`shield` 與每隻怪物的 `statuses`。畫面怎麼呈現見「畫面」一節的「戰鬥畫面」。
 - 測試：`status-monsters.test.ts`（怪物側）、`status-player.test.ts`（玩家側，用 `target: 'self'` 的測試技能把狀態掛在玩家身上）、`defense.test.ts`（減傷、護盾、反擊、資料檢查），測試技能在 `test-support.ts` 的 `statusSkillIds`。
 
 ## 技能種類、隱身與怪物遠程施法
@@ -120,6 +120,16 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 建角指令是 `create-character { name, classId, points }`（檢查順序名稱、職業 `unknown-class`、配點；沒有換職業的路徑，職業資料表是 `findClass` 查的，只認自己的鍵）。建角畫面分三步（名稱、職業、配點，每步可退回上一步，退回再前進時同職業的配點保留）：職業步左邊清單是名稱加定位，右邊詳情有基礎屬性、HP／MP 成長評級（和所有職業的最高級成長比）、可用武器、可穿防具、起手技能、簡介與標籤（`class-picker.ts`）；配點步讀該職業的建角點數與各屬性建角上限；角色資訊視窗列名稱、職業、等級、經驗、HP／MP、「餘燼精華 已用／上限」、負重、五項屬性、十三項衍生數值與「未分配點數」，有點數時可預覽並確認；被拒原因（`rejectMessages`，`src/render/overlay/labels.ts`）顯示在視窗訊息欄或場景訊息欄。
 - 重置彈出層（`reset-window.ts`）比照建角畫面：屬性預覽、十三項衍生數值與門檻提示都有，剩餘量分成「建角點數」「升級點數」「餘燼精華點數」三個顯示（升級池與精華池在核心裡合成「其餘點數」，畫面分配時先扣升級池）；測試識別都帶 `reset-` 前綴，才不會和同時開著的角色視窗撞名。
 - 倍率下拉的段數讀 `rateRules.steps`；舊版存檔的說明、保留確認與匯入被拒的版本不符訊息見「存檔」。
+
+- 背包視窗的裝備欄是人形排列（`equipment-doll.ts`）：十格（戒指兩格）加彈藥欄，各格位置在檔內的 `placements` 表（欄位 id 對網格欄列，戒指加格號），欄位本身仍來自 `Game.equipmentSlots`；手上是雙手武器時（查 `Game.weaponTypes` 的握法）副手格顯示「雙手武器占用」且沒有卸下鈕。測試識別 `slot-<欄位 id>`（戒指 `slot-ring-0`、`slot-ring-1`）。穿卸一律走 `equip`／`unequip` 指令。
+
+## 戰鬥畫面
+
+- 狀態圖示列（`status-bar.ts`）貼在底部面板上緣左側：玩家身上每種狀態一枚「名稱 剩餘秒數」（護盾另帶剩餘吸收量），底色依類別（`statusColors`）；用文字不用圖，不引進第二個美術來源。護盾也疊在 HP 條上緣，HP 文字後接「（護盾 N）」；怪物身上有狀態時整隻染色（`monsterStatusTints`）。
+- 箭數（`ammo-display.ts`）在快捷欄標題列右側：只有手上武器的類型吃彈藥（查 `Game.weaponTypes`）時出現，少於 `ammoRules.lowThreshold` 或沒箭用警示色；換成不吃彈藥的武器就不顯示，箭仍留在彈藥欄。
+- 浮動文字：反擊成功（`counter-struck`）、護盾吸收（`shield-absorbed`）。飛行動畫（`projectile.ts`）由畫面自己畫：`attack` 事件帶 `magic` 畫法術球、帶 `ranged` 畫箭，從出手的一方飛到被打的格子。
+- 範圍預覽（`skill-preview.ts`）：滑鼠停在快捷欄的範圍技能（技能資料有 `shape`）上時，畫出圓形的格子或直線，受影響的怪物腳下加圈；誰會被打到由核心的 `affectedMonsters` 算，畫面不重寫範圍規則。
+- E2E 觀察入口：`window.__ember.hud()`（`HudReport`：圖示列文字、HP 文字、箭數、畫過的飛行動畫數、預覽的怪物 id）與 `clientPointOfHotbarSlot(index)`（把滑鼠移到快捷欄某格）；這些內容是 Phaser 畫的、DOM 看不到，所以走場景的報告。
 
 ## 音效與靜音
 

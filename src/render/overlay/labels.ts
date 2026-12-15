@@ -82,7 +82,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   silenced: '你被沉默了，不能施放法術（技藝還能用）',
 }
 
-/** 狀態效果的名稱；訊息欄與之後的狀態圖示列共用。 */
+/** 狀態效果的名稱；訊息欄與狀態圖示列共用。 */
 export const statusLabels: Readonly<Record<StatusKind, string>> = {
   stun: '暈眩',
   bind: '束縛',

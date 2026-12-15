@@ -16,7 +16,7 @@ import { autosaveIntervalMs, createAutosave } from './persistence/autosave'
 import { createSaveStore } from './persistence/save-store'
 import { mountOverlay } from './render/overlay/overlay'
 import { launch } from './render/phaser'
-import type { ArtReport } from './render/scene'
+import type { ArtReport, HudReport } from './render/scene'
 
 declare global {
   interface Window {
@@ -36,6 +36,10 @@ declare global {
       audio(): AudioReport
       /** 美術有沒有都載入，以及玩家與怪物此刻的姿勢。 */
       art(): ArtReport
+      /** 底部面板的狀態圖示列、箭數、護盾與畫過的飛行動畫、範圍預覽。 */
+      hud(): HudReport
+      /** 快捷欄第 n 格（從 0 起算）的瀏覽器座標。 */
+      clientPointOfHotbarSlot(index: number): { x: number; y: number }
     }
   }
 }
@@ -71,5 +75,7 @@ const scene = launch(tapRejections(tapEvents(game, overlay.onEvent), overlay.onR
     attackDistances: () => attackDistances,
     audio: () => scene.audioReport(),
     art: () => scene.artReport(),
+    hud: () => scene.hudReport(),
+    clientPointOfHotbarSlot: index => scene.clientPointOfHotbarSlot(index),
   }
 })
