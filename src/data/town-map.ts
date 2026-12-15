@@ -79,6 +79,7 @@ export const townMap = parseMap(
           { itemId: 'book-shadow-step', price: 220 },
         ],
       },
+      { id: 'priest', role: 'priest', name: '祭司', at: { x: 14, y: 6 } },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員', at: { x: 14, y: 8 } },
       { id: 'guard', role: 'guard', name: '守衛', at: { x: 13, y: 18 }, line: '地城在野外的最南端。出了南邊的城門（發光的格子）沿著大路一直往南走，小心，越深入的地方怪物越凶。' },
     ],

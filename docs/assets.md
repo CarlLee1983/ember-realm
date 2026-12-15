@@ -50,6 +50,7 @@
 | `public/art/actors/player.png` | `player/` 圖層：base/human_male.png、legs/pants_brown.png、boots/middle_brown.png、body/chainmail.png、hair/brown_1.png、hand_right/broadsword.png、hand_left/shield_round_2.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/merchant.png` | `player/` 圖層：base/dwarf_male.png、legs/pants_brown.png、boots/short_brown.png、body/coat_red.png、beard/long_white.png、head/hat_black.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/storekeeper.png` | `player/` 圖層：base/gnome_male.png、legs/pants_darkgreen.png、boots/short_brown.png、body/jacket_2.png、hair/brown_1.png、cloak/green.png | 角色：圖層疊成一張（衍生）|
+| `public/art/actors/priest.png` | `player/` 圖層：base/human_female.png、boots/short_brown.png、body/robe_blue_white.png、head/hood_gray.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/guard.png` | `player/` 圖層：base/human_male.png、legs/metal_gray.png、boots/middle_gray.png、body/half_plate.png、head/helm_plume.png、hand_right/spear.png、hand_left/shield_kite_1.png | 角色：圖層疊成一張（衍生）|
 | `public/art/monsters/ash-beetle.png` | `monster/animals/giant_beetle.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ember-moth.png` | `monster/animals/moth_of_wrath_new.png` | 原封複製，只改檔名 |

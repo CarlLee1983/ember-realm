@@ -109,7 +109,7 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
   return {
     version: saveVersion,
     savedAt: savedAt.toISOString(),
-    character: { ...s.character, attributes: { ...s.character.attributes } },
+    character: { ...s.character, attributes: { ...s.character.attributes }, recoveryRecords: s.character.recoveryRecords.map(record => ({ ...record })) },
     player: { mapId: s.mapId, x, y },
     inventory: savedInventory(s),
     storage: s.storage.map(({ itemId, enhancement, quantity }) => ({ itemId, enhancement, quantity })),

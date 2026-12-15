@@ -49,9 +49,15 @@ export type GameEvent =
       readonly dropped: ItemRef | null
       /** 死亡地點的分級（安全區矩形內一律安全）。 */
       readonly grade: DeathGrade
+      /** 這次死亡留下的復原紀錄編號；沒有損失經驗（安全區、豁免等）時為 null。 */
+      readonly recordId: number | null
       readonly mapId: string
       readonly tile: Tile
     }
+  /** 祭司把一筆紀錄的經驗加回來：exp 是復原的量、gold 是花費；levelBefore／levelAfter 是復原前後的等級（升級另有 level-up）。 */
+  | { readonly type: 'experience-restored'; readonly recordId: number; readonly exp: number; readonly gold: number; readonly levelBefore: number; readonly levelAfter: number }
+  /** 一筆復原紀錄過期消失了。 */
+  | { readonly type: 'recovery-expired'; readonly recordId: number }
   /** 怪物死亡後掉在地上的東西；x、y 是掉落的格子。 */
   | { readonly type: 'loot-dropped'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }
   | { readonly type: 'picked-up'; readonly groundItemId: number; readonly loot: Loot }

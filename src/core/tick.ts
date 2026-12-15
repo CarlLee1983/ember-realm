@@ -5,12 +5,20 @@ import { monsterAct, respawnDue } from './fight'
 import { expireGround, pickUp } from './ground-items'
 import { inSafeZone } from './map'
 import { canStrike, chase, walk } from './movement'
+import { tickRecords } from './recovery'
 import { pursue } from './pursuit'
 import { emit, playerStats, reportLoad, type Session } from './session'
 import { isControlled } from './status'
 import { tickStatuses } from './status-tick'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
 import { takePortal } from './travel'
+
+/** 復原紀錄的剩餘時間隨遊戲時間遞減；到期的移除並通知。 */
+function expireRecords(s: Session, state: CharacterState): CharacterState {
+  const aged = tickRecords(state, STEP_MS)
+  for (const recordId of aged.expired) emit(s, { type: 'recovery-expired', recordId })
+  return aged.state
+}
 
 /** 玩家這一步要做的事：撿取、互動、追擊出手，或沿路徑走；被暈眩、束縛、冰凍或睡眠時什麼都不做。 */
 function playerAct(s: Session, state: CharacterState): CharacterState {
@@ -52,7 +60,7 @@ export function step(s: Session) {
   expireBuffs(s)
   expireGround(s)
   if (!s.character) return
-  let state = playerAct(s, tickStatuses(s, s.character))
+  let state = playerAct(s, tickStatuses(s, expireRecords(s, s.character)))
   respawnDue(s)
   const here = s.mapId
   for (const { id } of s.monsters) {

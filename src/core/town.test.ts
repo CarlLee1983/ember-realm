@@ -81,7 +81,7 @@ describe('世界資料', () => {
     expect(waters.every(seen => seen)).toBe(true)
   })
 
-  it('城鎮整張都是安全區、沒有怪物；三位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（基準價 240）與入門裝備', () => {
+  it('城鎮整張都是安全區、沒有怪物；四位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（基準價 240）與入門裝備', () => {
     const game = newGame()
     const town = world.maps.town
 
@@ -93,6 +93,7 @@ describe('世界資料', () => {
     expect((world.maps.dungeon).safeZone).toEqual([])
     expect(game.snapshot().npcs.map(({ id, role, name }) => ({ id, role, name }))).toEqual([
       { id: 'merchant', role: 'merchant', name: '商人' },
+      { id: 'priest', role: 'priest', name: '祭司' },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員' },
       { id: 'guard', role: 'guard', name: '守衛' },
     ])
@@ -134,7 +135,7 @@ describe('世界資料', () => {
       { name: '技能書：附毒', price: 150 },
       { name: '技能書：迅影', price: 220 },
     ])
-    expect(game.snapshot().npcs[2]?.line).toContain('地城')
+    expect(game.snapshot().npcs.find(npc => npc.id === 'guard')?.line).toContain('地城')
   })
 
   it('新角色從城鎮出生點走得到野外；野外走得到地城', () => {

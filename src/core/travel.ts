@@ -3,6 +3,7 @@ import { applyDeath } from './death'
 import { placeLoot } from './ground-items'
 import { itemLoot } from './loot'
 import { itemRef } from './items'
+import { addRecord } from './recovery'
 import { calm, spawnMonsters } from './monsters'
 import { noStatus } from './status'
 import { deathGradeAt, portalAt, tileOf, type Tile } from './map'
@@ -42,12 +43,14 @@ function moveToTown(s: Session) {
 
 /**
  * 死亡：先結算懲罰（扣經驗、可能降級、可能掉一件裝備在死亡地點），再回城鎮重生點，HP/MP 依新等級與剩下的裝備補滿；
- * 損失與掉落要撐過重新載入，所以最後發 save-due。
+ * 損失經驗留一筆復原紀錄；損失與掉落要撐過重新載入，所以最後發 save-due。
  */
 export function die(s: Session, state: CharacterState): CharacterState {
   const at = tileOf(s.player.position)
   const grade = deathGradeAt(s.map, s.player.position)
-  const death = applyDeath(state, s.inventory, s.gear, { grade, rules: s.deathRules, casual: s.casualMode, random: s.random })
+  const settled = applyDeath(state, s.inventory, s.gear, { grade, rules: s.deathRules, casual: s.casualMode, random: s.random })
+  const recorded = settled.expLost > 0 ? addRecord(settled.state, s.deathRules.recovery, state.level, settled.expLost) : null
+  const death = { ...settled, state: recorded?.state ?? settled.state }
   s.inventory = death.inventory
   s.playerStatus = noStatus
   const { dropped } = death
@@ -59,6 +62,7 @@ export function die(s: Session, state: CharacterState): CharacterState {
     levelAfter: death.state.level,
     dropped: dropped && itemRef(dropped),
     grade,
+    recordId: recorded?.id ?? null,
     mapId: s.mapId,
     tile: at,
   })

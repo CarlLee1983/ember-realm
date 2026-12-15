@@ -12,6 +12,8 @@ import { harmfulStatuses, magicResistReductionCap, magicResistReductions } from 
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 import { entryChance } from './loot'
+import { inSafeZone } from './map'
+import { recoveryPrice } from './recovery'
 import { targetGearOf } from './target-gear'
 
 /**
@@ -319,5 +321,19 @@ describe('死亡分級資料', () => {
     expect(safe.gearDrop).toBeLessThanOrEqual(normal.gearDrop)
     expect(normal.gearDrop).toBeLessThanOrEqual(danger.gearDrop)
     expect(deathRules.exemptLevel).toBeLessThan(trainingZones[0].levels.to)
+  })
+  it('復原單價表從 1 級起、段起點嚴格遞增；同樣比例（10%）的損失下，等級越高復原總價越高', () => {
+    const table = deathRules.recovery.pricePerExp
+    expect(table[0]?.fromLevel).toBe(1)
+    table.slice(1).forEach((entry, index) => expect(entry.fromLevel).toBeGreaterThan(table[index]?.fromLevel ?? 0))
+    const priceAt = (level: number) => recoveryPrice(deathRules.recovery, level, Math.floor((experienceCurve[level - 1] ?? 0) / 10))
+    for (let level = deathRules.exemptLevel + 1; level < experienceCurve.length; level++) expect(priceAt(level + 1), `${level + 1} 級`).toBeGreaterThan(priceAt(level))
+  })
+
+  it('祭司站在城鎮的安全區內', () => {
+    const town = world.maps[world.town]
+    const priest = town?.npcs.find(npc => npc.role === 'priest')
+    expect(priest).toBeDefined()
+    expect(town && priest && inSafeZone(town, priest.at)).toBe(true)
   })
 })

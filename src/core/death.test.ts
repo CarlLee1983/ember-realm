@@ -42,6 +42,7 @@ describe('死亡懲罰：經驗與降級', () => {
       levelAfter: 11,
       dropped: null,
       grade: 'normal',
+      recordId: 1,
       mapId: 'main',
       tile: { x: 0, y: 0 },
     })

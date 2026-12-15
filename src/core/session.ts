@@ -22,6 +22,7 @@ import { spawnMonsters, type MonsterState } from './monsters'
 import type { Mover } from './movement'
 import { checkLearningData, restoreLearned, skillSources, type SkillSource } from './learning'
 import { checkNpcStock } from './npcs'
+import { restoreRecords } from './recovery'
 import { giveStarterKit } from './starter-kit'
 import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
@@ -167,7 +168,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     monsterPathfinder: found.monster,
     timeMs: 0,
     player: { position: opening.at, route: [], chaseGoal: null },
-    character: save ? { ...save.character, attributes: { ...save.character.attributes } } : null,
+    character: save ? { ...save.character, attributes: { ...save.character.attributes }, recoveryRecords: restoreRecords(save.character.recoveryRecords, deathRules.recovery) } : null,
     target: null,
     pendingSkill: null,
     pickupTarget: null,

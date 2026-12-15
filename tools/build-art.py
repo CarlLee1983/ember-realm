@@ -185,6 +185,7 @@ DOLLS = {
     "actors/player": ["base/human_male", "legs/pants_brown", "boots/middle_brown", "body/chainmail", "hair/brown_1", "hand_right/broadsword", "hand_left/shield_round_2"],
     "actors/merchant": ["base/dwarf_male", "legs/pants_brown", "boots/short_brown", "body/coat_red", "beard/long_white", "head/hat_black"],
     "actors/storekeeper": ["base/gnome_male", "legs/pants_darkgreen", "boots/short_brown", "body/jacket_2", "hair/brown_1", "cloak/green"],
+    "actors/priest": ["base/human_female", "boots/short_brown", "body/robe_blue_white", "head/hood_gray"],
     "actors/guard": ["base/human_male", "legs/metal_gray", "boots/middle_gray", "body/half_plate", "head/helm_plume", "hand_right/spear", "hand_left/shield_kite_1"],
 }
 

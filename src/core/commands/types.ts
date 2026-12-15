@@ -6,6 +6,7 @@ import type { HotbarEntry, HotbarRejection } from '../hotbar'
 import type { LearnRejection } from '../learning'
 import type { EquipRejection } from '../equipment'
 import type { Tile } from '../map'
+import type { PriestRejection } from '../priest'
 import type { RatesRejection, Rates } from '../rates'
 import type { SkillRejection } from '../skills'
 import type { TownCommand, TownRejection } from '../town-services'
@@ -32,6 +33,8 @@ export type Command =
   | { readonly type: 'interact'; readonly npcId: string }
   /** 買賣與倉庫存取（quantity 預設 1；賣出、存入、領取的 enhancement 指定是哪一階的那件，預設 0）：要站在對應 NPC 旁邊。 */
   | TownCommand
+  /** 站在祭司旁邊，付金幣把一筆復原紀錄的損失經驗加回來；紀錄編號取自快照，任意一筆都可以（不必按順序）。 */
+  | { readonly type: 'restore-experience'; readonly recordId: number }
   /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
   /** 使用快捷欄第 slot 格的技能或消耗品。 */
@@ -54,6 +57,7 @@ export type RejectReason =
   | 'ground-item-not-found'
   | 'npc-not-found'
   | TownRejection
+  | PriestRejection
   | HotbarRejection
   | SkillRejection
   | ConsumeRejection

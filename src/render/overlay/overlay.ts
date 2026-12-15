@@ -9,6 +9,7 @@ import { createEnhanceWindow } from './enhance-window'
 import { createInventoryWindow } from './inventory-window'
 import { mountCreateScreen, type UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
+import { createPriestWindow } from './priest-window'
 import { createResetWindow } from './reset-window'
 import { createSkillWindow } from './skill-window'
 import type { ServiceWindow } from './service-window'
@@ -62,6 +63,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   const services: Readonly<Record<NpcRole, ServiceWindow>> = {
     merchant: createShopWindow(root, game),
     storekeeper: createStorageWindow(root, game),
+    priest: createPriestWindow(root, game),
     guard: createDialogueWindow(root, game),
   }
   return {

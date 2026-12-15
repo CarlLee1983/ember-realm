@@ -27,6 +27,7 @@ export const playerArt = 'actors/player'
 export const npcArt = {
   merchant: 'actors/merchant',
   storekeeper: 'actors/storekeeper',
+  priest: 'actors/priest',
   guard: 'actors/guard',
 } as const satisfies Readonly<Record<NpcRole, string>>
 

@@ -52,6 +52,10 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`已達等級上限 ${levelCap} 級，不再累積經驗`)
     case 'player-died':
       return plain('你倒下了，在城鎮重生')
+    case 'experience-restored':
+      return plain(`祭司為你復原了 ${event.exp} 點經驗，花費 ${event.gold} 金幣，你現在是 ${event.levelAfter} 級`)
+    case 'recovery-expired':
+      return plain('一筆經驗復原紀錄過期了，損失的經驗拿不回來了')
     case 'loot-dropped': {
       const epic = epicDrop(event)
       if (epic) return { text: `★★【${rarityLabels[epic.rarity]}掉寶】${enhancedName(epic)}掉在地上了！★★`, color: colorOf(epic) }
@@ -120,11 +124,12 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
 /** 死亡的損失明細（主訊息之外的幾行）：扣了多少經驗、降了幾級、掉了哪件裝備（依稀有度上色）。 */
 export function describeDeathLoss(event: GameEvent): readonly Message[] {
   if (event.type !== 'player-died') return []
-  const { expLost, levelBefore, levelAfter, dropped } = event
+  const { expLost, levelBefore, levelAfter, dropped, recordId } = event
   return [
     ...(expLost === 0 && !dropped ? [plain('這次死亡沒有任何損失')] : []),
     ...(expLost > 0 ? [plain(`損失了 ${expLost} 點經驗`)] : []),
     ...(levelAfter < levelBefore ? [plain(`等級從 ${levelBefore} 級降到 ${levelAfter} 級`)] : []),
+    ...(recordId !== null ? [plain('到城鎮的祭司處付金幣，可以復原損失的經驗')] : []),
     ...(dropped ? [{ text: `${enhancedName(dropped)}從你身上掉落在死亡的地點，記得去撿回來`, color: rarityColors[dropped.rarity] }] : []),
   ]
 }

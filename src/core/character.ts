@@ -1,6 +1,7 @@
 import { characterRules, growthRules } from '../data/character'
 import type { ClassDef, Classes } from '../data/classes'
 import { freezeDeep } from './events'
+import type { RecoveryLedger } from './recovery'
 import { expToNextLevel, levelCap } from './experience'
 import { attributeKeys, deriveStats, mapAttributes, sumOf, type AttributeKey, type Attributes, type DerivedStats } from './stats'
 
@@ -59,7 +60,7 @@ export function checkAllocation(points: Partial<Attributes>, unspentPoints: numb
   return attributeKeys.some(key => attributes[key] + (points[key] ?? 0) > growthRules.attributeHardCap) ? 'over-attribute-cap' : null
 }
 
-export interface CharacterState {
+export interface CharacterState extends RecoveryLedger {
   readonly name: string
   readonly classId: string
   readonly level: number
@@ -97,6 +98,8 @@ export function newCharacter(name: string, points: Attributes, classId: string, 
     hp: derived.hpMax,
     mp: derived.mpMax,
     attributes,
+    recoveryRecords: [],
+    nextRecordId: 1,
   }
 }
 
@@ -224,6 +227,7 @@ export function characterSnapshot(state: CharacterState, classDef: ClassDef, bon
     ...state,
     className: classDef.name,
     attributes: Object.freeze({ ...state.attributes }),
+    recoveryRecords: freezeDeep(state.recoveryRecords.map(record => ({ ...record }))),
     derived: Object.freeze(deriveStats(effectiveAttributes, state.level, classDef, bonuses)),
     essenceLimit: growthRules.essenceLimit,
     reset: freezeDeep(resetPlan(state, classDef)),

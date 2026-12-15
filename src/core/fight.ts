@@ -19,9 +19,10 @@ import { die } from './travel'
 
 const noPassives: ActivePassives = { reactionChanceBonus: 0, damagePercent: 0, onHit: [], doubleDamageChances: [] }
 
-function gainExperience(s: Session, state: CharacterState, amount: number): CharacterState {
+/** 經驗入帳：升級發 level-up（含給點）與 save-due；announce 為 false 時不發 exp-gained（祭司復原有自己的事件）。 */
+export function gainExperience(s: Session, state: CharacterState, amount: number, announce = true): CharacterState {
   const gain = grantExperience(state, amount, classOf(s, state))
-  if (gain.credited > 0) emit(s, { type: 'exp-gained', amount: gain.credited })
+  if (announce && gain.credited > 0) emit(s, { type: 'exp-gained', amount: gain.credited })
   for (const newLevel of gain.levelsReached) emit(s, { type: 'level-up', newLevel, pointsGained: pointsForReaching(newLevel, state.highestLevel) })
   if (gain.levelsReached.includes(levelCap)) emit(s, { type: 'level-cap-reached' })
   if (gain.levelsReached.length > 0) emit(s, { type: 'save-due' })

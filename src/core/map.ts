@@ -57,10 +57,11 @@ interface NpcBase {
   readonly at: Tile
 }
 
-/** 城鎮 NPC：商人賣東西、倉庫管理員存取道具、守衛只給一句指引。 */
+/** 城鎮 NPC：商人賣東西、倉庫管理員存取道具、祭司辦理經驗復原與贖罪、守衛只給一句指引。 */
 export type NpcDef =
   | (NpcBase & { readonly role: 'merchant'; readonly stock: readonly StockEntry[] })
   | (NpcBase & { readonly role: 'storekeeper' })
+  | (NpcBase & { readonly role: 'priest' })
   | (NpcBase & { readonly role: 'guard'; readonly line: string })
 
 export type NpcRole = NpcDef['role']

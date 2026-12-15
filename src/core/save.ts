@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { growthRules } from '../data/character'
+import { deathRules } from '../data/death'
 import type { Classes } from '../data/classes'
 import { hotbarSize } from '../data/hotbar'
 import { isValidName } from './character'
@@ -10,13 +11,21 @@ import { isValidRate } from './rates'
 import { deriveStats } from './stats'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒（不遷移）。 */
-export const saveVersion = 4
+export const saveVersion = 5
 
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
 
 /** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料。 */
 export type SaveGear = GearRules
+
+const recordSchema = z.object({
+  id: z.int().min(1),
+  expLost: z.int().min(1),
+  level: z.int().min(1).max(levelCap),
+  price: z.int().min(0),
+  remainingMs: z.int().min(1),
+})
 
 /** 職業 id 要在職業資料表裡才能算上限，所以角色區塊的檢查依傳入的職業資料建出；HP／MP 上限含裝備，要連同背包一起看，在整份存檔的檢查裡做。 */
 const characterSchemaFor = (classes: Classes) =>
@@ -32,9 +41,14 @@ const characterSchemaFor = (classes: Classes) =>
       hp: z.int().min(1),
       mp: z.int().min(0),
       attributes: z.object({ str: attributeValue, dex: attributeValue, con: attributeValue, int: attributeValue, spi: attributeValue }),
+      /** 經驗復原紀錄（最舊的在前）；剩餘時間超過目前期限時載入夾回期限。 */
+      recoveryRecords: z.array(recordSchema).max(deathRules.recovery.maxRecords),
+      nextRecordId: z.int().min(1),
     })
     .check(ctx => {
-      const { level, highestLevel, exp } = ctx.value
+      const { level, highestLevel, exp, recoveryRecords, nextRecordId } = ctx.value
+      const ids = recoveryRecords.map(record => record.id)
+      if (new Set(ids).size !== ids.length || ids.some(id => id >= nextRecordId)) ctx.issues.push({ code: 'custom', message: '復原紀錄的編號重複或不小於下一個編號', input: ids, path: ['recoveryRecords'] })
       if (highestLevel < level) ctx.issues.push({ code: 'custom', message: 'highestLevel 低於目前等級', input: highestLevel, path: ['highestLevel'] })
       // 已在等級上限時經驗恆為 0。
       if (exp >= (expToNextLevel(level) ?? 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['exp'] })

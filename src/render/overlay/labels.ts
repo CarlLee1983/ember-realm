@@ -69,6 +69,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'insufficient-gold': '金幣不足',
   overweight: '負重已滿，裝不下',
   'item-equipped': '穿在身上的裝備要先卸下',
+  'record-not-found': '找不到這筆復原紀錄：可能已經過期了',
   'invalid-slot': '沒有這個快捷欄格子',
   'empty-slot': '這一格是空的',
   'unknown-skill': '沒有這個技能',
