@@ -2,7 +2,9 @@ import { freezeDeep } from './events'
 import { itemInfo, type ItemInfo, type Items } from './items'
 import { withinReach } from './movement'
 import type { GameMap, NpcDef, NpcRole, Point } from './map'
+import { atoneOffer, priceFactors, reputationTier } from './reputation'
 import { stockPrice } from './shop'
+import type { ReputationRules } from '../data/reputation'
 
 export interface NpcSnapshot {
   readonly id: string
@@ -14,8 +16,24 @@ export interface NpcSnapshot {
   readonly inReach: boolean
   /** 守衛的指引；其他 NPC 為 null。 */
   readonly line: string | null
-  /** 商人的價目（依角色目前的最高等級計價）；其他 NPC 為空。 */
+  /** 商人的價目（依角色目前的最高等級與聲望級計價）；其他 NPC 為空。 */
   readonly stock: readonly { readonly item: ItemInfo; readonly price: number }[]
+  /** 商人的賣出價倍率（畫面把它交給 `sellPrice` 算背包道具的賣價）；其他 NPC 為 1。 */
+  readonly sellFactor: number
+  /** 祭司的贖罪：現價、步長與是否能贖（聲望已在平凡上緣或以上不能）；其他 NPC 為 null。 */
+  readonly atone: AtoneOffer | null
+}
+
+export interface AtoneOffer {
+  readonly price: number
+  readonly step: number
+  readonly available: boolean
+}
+
+/** 玩家的聲望與最高等級：決定商人價格與贖罪現價。 */
+export interface Standing {
+  readonly highestLevel: number
+  readonly reputation: number
 }
 
 /** 玩家位置旁邊、指定身分的 NPC；沒有就是 null。 */
@@ -31,10 +49,11 @@ export function checkNpcStock(map: GameMap, items: Items): void {
   }
 }
 
-export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point, highestLevel: number): NpcSnapshot {
+export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point, standing: Standing, rules: ReputationRules): NpcSnapshot {
+  const prices = priceFactors(rules, standing.reputation)
   const stock = npc.role === 'merchant' ? npc.stock.flatMap(entry => {
     const item = itemInfo(items, entry.itemId)
-    return item ? [{ item, price: stockPrice(entry, highestLevel) }] : []
+    return item ? [{ item, price: stockPrice(entry, standing.highestLevel, prices.buy) }] : []
   }) : []
   return freezeDeep({
     id: npc.id,
@@ -43,7 +62,9 @@ export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: P
     x: npc.at.x,
     y: npc.at.y,
     inReach: withinReach(map, position, npc.at),
-    line: npc.role === 'guard' ? npc.line : null,
+    line: npc.role === 'guard' ? (reputationTier(rules, standing.reputation) === 'infamous' ? npc.infamousLine ?? npc.line : npc.line) : null,
     stock,
+    sellFactor: npc.role === 'merchant' ? prices.sell : 1,
+    atone: npc.role === 'priest' ? atoneOffer(rules, standing) : null,
   })
 }

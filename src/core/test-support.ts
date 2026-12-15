@@ -1,5 +1,6 @@
 import type { Classes } from '../data/classes'
 import type { DeathRules } from '../data/death'
+import type { ReputationRules } from '../data/reputation'
 import { enhancementData } from '../data/enhancement'
 import type { EnhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
@@ -284,6 +285,8 @@ export interface TestGameOptions {
   readonly storage?: readonly PackFixture[]
   /** 死亡規則表；預設是正式資料，測試注入小表驗邊界（夾 1、取消豁免）。 */
   readonly deathRules?: DeathRules
+  /** 聲望規則表；預設是正式資料。 */
+  readonly reputationRules?: ReputationRules
   /** 強化資料；預設是正式資料。 */
   readonly enhancement?: EnhancementData
   /** 快捷欄配置（createGameWithInventory 用）；預設是全空。 */
@@ -296,8 +299,8 @@ export interface TestGameOptions {
 
 /** 測試用的遊戲資料：沒給的用小型測試資料；預設固定種子、沒有怪物種類資料。 */
 function gameOptionsOf(place: GameMap | World, options: TestGameOptions): GameOptions {
-  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData, deathRules } = options
-  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}) }
+  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData, deathRules, reputationRules } = options
+  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}), ...(reputationRules ? { reputationRules } : {}) }
 }
 
 /** 讀檔會丟掉職業技能清單以外的技能，所以測試用 learned 額外學會的技能要先併進建角職業的清單（最低學習等級 1）。 */
@@ -360,6 +363,7 @@ export function monsterKind(overrides: Partial<MonsterKind> = {}): MonsterKind {
     attackIntervalMs: 2000,
     magicResist: 0,
     exp: 10,
+    reputation: 0,
     moveSpeed: 3,
     sightRange: 5,
     leashRange: 50,

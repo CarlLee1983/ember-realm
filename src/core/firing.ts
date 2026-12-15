@@ -112,7 +112,7 @@ function ammoDamage(s: Session, plan: FirePlan): number {
 
 /** 這次出手影響到的怪物，依範圍規則的順序（距離由近到遠、再依 id）。 */
 export function targetsOf(s: Session, plan: FirePlan, target: MonsterState | undefined): readonly MonsterState[] {
-  const monsters = s.monsters.map(({ id, position }) => ({ id, x: position.x, y: position.y }))
+  const monsters = s.monsters.map(({ id, position, kindData }) => ({ id, x: position.x, y: position.y, tame: kindData.tame === true }))
   return affectedMonsters(s.map, monsters, s.player.position, plan.shape, target?.id ?? null).flatMap(id => s.monsters.find(other => other.id === id) ?? [])
 }
 

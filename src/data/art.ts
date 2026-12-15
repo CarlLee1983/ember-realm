@@ -34,6 +34,8 @@ export const npcArt = {
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
 export const monsterArt: Readonly<Record<string, string>> = {
   'ash-beetle': 'monsters/ash-beetle',
+  'ash-fawn': 'monsters/ash-fawn',
+  'scorch-gazelle': 'monsters/scorch-gazelle',
   'ember-moth': 'monsters/ember-moth',
   'ash-wolf': 'monsters/ash-wolf',
   'cinder-spitter': 'monsters/cinder-spitter',

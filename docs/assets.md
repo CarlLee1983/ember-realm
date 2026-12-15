@@ -53,6 +53,8 @@
 | `public/art/actors/priest.png` | `player/` 圖層：base/human_female.png、boots/short_brown.png、body/robe_blue_white.png、head/hood_gray.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/guard.png` | `player/` 圖層：base/human_male.png、legs/metal_gray.png、boots/middle_gray.png、body/half_plate.png、head/helm_plume.png、hand_right/spear.png、hand_left/shield_kite_1.png | 角色：圖層疊成一張（衍生）|
 | `public/art/monsters/ash-beetle.png` | `monster/animals/giant_beetle.png` | 原封複製，只改檔名 |
+| `public/art/monsters/ash-fawn.png` | `monster/animals/sheep.png` | 原封複製，只改檔名（溫馴生物，找不到合適的鹿圖，暫代用羊）|
+| `public/art/monsters/scorch-gazelle.png` | `monster/animals/yak_new.png` | 原封複製，只改檔名（溫馴生物，找不到合適的羚羊圖，暫代用犛牛）|
 | `public/art/monsters/ember-moth.png` | `monster/animals/moth_of_wrath_new.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ash-wolf.png` | `monster/animals/wolf.png` | 原封複製，只改檔名 |
 | `public/art/monsters/cinder-spitter.png` | `monster/animals/salamander.png` | 原封複製，只改檔名 |

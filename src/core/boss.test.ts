@@ -33,7 +33,7 @@ describe('首領', () => {
     expect(game.drainEvents().filter(event => event.type === 'monster-respawned')).toEqual([])
 
     game.advance(10)
-    expect(game.snapshot().monsters).toEqual([{ id: 1, kind: 'boss', name: '巢母', behaviour: 'passive', hp: 1, maxHp: 1, x: 1, y: 0, mode: 'idle', statuses: [] }])
+    expect(game.snapshot().monsters).toEqual([{ id: 1, kind: 'boss', name: '巢母', behaviour: 'passive', tame: false, hp: 1, maxHp: 1, x: 1, y: 0, mode: 'idle', statuses: [] }])
     expect(game.drainEvents().filter(event => event.type === 'monster-respawned')).toEqual([{ type: 'monster-respawned', monsterId: 1 }])
   })
 

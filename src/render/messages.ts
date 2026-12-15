@@ -3,7 +3,7 @@ import type { Actor, GameEvent } from '../core/events'
 import { enhancedName } from '../core/items'
 import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
-import { rejectMessages, statusLabels } from './overlay/labels'
+import { rejectMessages, reputationLabels, statusLabels } from './overlay/labels'
 import { epicDrop, notableDrop, notableExpiry } from './notable'
 import { goldColor, rarityColors, textColors } from './theme'
 
@@ -54,6 +54,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain('你倒下了，在城鎮重生')
     case 'experience-restored':
       return plain(`祭司為你復原了 ${event.exp} 點經驗，花費 ${event.gold} 金幣，你現在是 ${event.levelAfter} 級`)
+    case 'reputation-changed':
+      return event.tierChanged ? plain(`你的聲望變成了${reputationLabels[event.tier]}（${event.value}）`) : null
     case 'recovery-expired':
       return plain('一筆經驗復原紀錄過期了，損失的經驗拿不回來了')
     case 'loot-dropped': {

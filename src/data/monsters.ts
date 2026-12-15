@@ -41,6 +41,10 @@ export interface MonsterKind {
   /** 看穿隱身：玩家隱身時這種怪物視野不縮小、也不放棄追擊。 */
   readonly seesThroughStealth?: true
   readonly exp: number
+  /** 擊殺時加減的聲望（必填、有正負號）；不受倍率影響，休閒模式不加減。 */
+  readonly reputation: number
+  /** 溫馴生物：只有玩家明確點選才會成為目標，範圍技能與自動選目標一律排除它（見 GLOSSARY「溫馴生物」）。 */
+  readonly tame?: true
   /** 追擊時的移動速度，單位為格／秒。 */
   readonly moveSpeed: number
   /** 主動怪看得到玩家的距離（格）；被動怪不看，填 0。 */
@@ -76,6 +80,7 @@ export const monsterKinds: MonsterKinds = {
     magicResist: 0,
     attackIntervalMs: 2000,
     exp: 6,
+    reputation: 1,
     moveSpeed: 3,
     sightRange: 0,
     leashRange: 12,
@@ -110,6 +115,7 @@ export const monsterKinds: MonsterKinds = {
     magicResist: 2,
     attackIntervalMs: 1600,
     exp: 7,
+    reputation: 1,
     moveSpeed: 4,
     sightRange: 0,
     leashRange: 12,
@@ -142,6 +148,7 @@ export const monsterKinds: MonsterKinds = {
     magicResist: 1,
     attackIntervalMs: 1500,
     exp: 55,
+    reputation: 2,
     moveSpeed: 4.5,
     sightRange: 6,
     leashRange: 14,
@@ -185,6 +192,7 @@ export const monsterKinds: MonsterKinds = {
     range: 4,
     attackIntervalMs: 1800,
     exp: 62,
+    reputation: 2,
     moveSpeed: 3.5,
     sightRange: 7,
     leashRange: 14,
@@ -224,6 +232,7 @@ export const monsterKinds: MonsterKinds = {
     magicResist: 3,
     attackIntervalMs: 2200,
     exp: 100,
+    reputation: 2,
     moveSpeed: 3.5,
     sightRange: 5,
     leashRange: 12,
@@ -275,6 +284,7 @@ export const monsterKinds: MonsterKinds = {
     ],
     attackIntervalMs: 1600,
     exp: 600,
+    reputation: 3,
     moveSpeed: 4,
     sightRange: 7,
     leashRange: 16,
@@ -325,6 +335,7 @@ export const monsterKinds: MonsterKinds = {
     seesThroughStealth: true,
     attackIntervalMs: 3000,
     exp: 2000,
+    reputation: 4,
     moveSpeed: 2.5,
     sightRange: 5,
     leashRange: 10,
@@ -360,6 +371,45 @@ export const monsterKinds: MonsterKinds = {
       gold: { min: 35, max: 70, chance: 1 },
     },
   },
+  // 溫馴生物（見 GLOSSARY）：被動怪的規則，不計入練功區的怪物清單；擊殺大幅扣聲望，給少量經驗與必掉的少量金幣當誘惑。
+  'ash-fawn': {
+    name: '灰燼小鹿',
+    behaviour: 'passive',
+    maxHp: 20,
+    attack: 2,
+    defense: 0,
+    hit: 5,
+    dodge: 5,
+    magicResist: 0,
+    attackIntervalMs: 2000,
+    exp: 2,
+    reputation: -300,
+    tame: true,
+    moveSpeed: 3,
+    sightRange: 0,
+    leashRange: 8,
+    respawnMs: 45_000,
+    loot: { entries: [], gold: { min: 1, max: 2, chance: 1 } },
+  },
+  'scorch-gazelle': {
+    name: '焦原羚',
+    behaviour: 'passive',
+    maxHp: 60,
+    attack: 5,
+    defense: 1,
+    hit: 8,
+    dodge: 8,
+    magicResist: 0,
+    attackIntervalMs: 2000,
+    exp: 15,
+    reputation: -300,
+    tame: true,
+    moveSpeed: 3,
+    sightRange: 0,
+    leashRange: 8,
+    respawnMs: 45_000,
+    loot: { entries: [], gold: { min: 3, max: 5, chance: 1 } },
+  },
   // 首領：普通怪物種類，掉寶表標 boss（只有它能放史詩）；被動，不去追人，要玩家上門挑戰，重生間隔見 monsterRules.bossRespawnMs。
   // 生命約 8 倍、經驗約 5 倍以上於同區最強的一般怪，攻擊明顯更高；金幣必掉且遠多於一般怪。
   'ash-broodmother': {
@@ -373,6 +423,7 @@ export const monsterKinds: MonsterKinds = {
     magicResist: 3,
     attackIntervalMs: 2000,
     exp: 40,
+    reputation: 25,
     moveSpeed: 3,
     sightRange: 0,
     leashRange: 10,
@@ -402,6 +453,7 @@ export const monsterKinds: MonsterKinds = {
     magicResist: 4,
     attackIntervalMs: 1800,
     exp: 800,
+    reputation: 40,
     moveSpeed: 4,
     sightRange: 0,
     leashRange: 12,
@@ -435,6 +487,7 @@ export const monsterKinds: MonsterKinds = {
     statusImmune: ['sleep'],
     attackIntervalMs: 3000,
     exp: 14500,
+    reputation: 60,
     moveSpeed: 2.5,
     sightRange: 0,
     leashRange: 10,

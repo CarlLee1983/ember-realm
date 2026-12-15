@@ -28,6 +28,8 @@ BUILDINGS = [("dungeon/wall/brick_gray_0", "dungeon/wall/brick_brown_0"), ("dung
 
 COPIES = {
     "monsters/ash-beetle": "monster/animals/giant_beetle",
+    "monsters/ash-fawn": "monster/animals/sheep",
+    "monsters/scorch-gazelle": "monster/animals/yak_new",
     "monsters/ember-moth": "monster/animals/moth_of_wrath_new",
     "monsters/ash-wolf": "monster/animals/wolf",
     "monsters/cinder-spitter": "monster/animals/salamander",

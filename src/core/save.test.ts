@@ -39,7 +39,7 @@ describe('存出', () => {
     expect(game.save(savedAt)).toEqual({
       version: saveVersion,
       savedAt: '2026-12-14T03:04:05.000Z',
-      character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, recoveryRecords: [], nextRecordId: 1 },
+      character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
       player: { mapId: 'main', x: 3, y: 0 },
       inventory: { gold: 0, pack: [], equipment: { weapon: [null], offhand: [null], head: [null], body: [null], hands: [null], feet: [null], cloak: [null], necklace: [null], ring: [null, null] }, ammo: null },
       groundItems: [],

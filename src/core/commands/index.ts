@@ -32,6 +32,7 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'return-to-town':
       return runHotbarCommand(s, command)
     case 'restore-experience':
+    case 'atone':
       return runPriestCommand(s, command)
     case 'set-casual-mode':
     case 'set-muted':

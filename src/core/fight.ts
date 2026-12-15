@@ -10,6 +10,7 @@ import { attacked, damaged, freeTileNear, provoke, spawnMonster, speedFactor, ty
 import { monsterTurn } from './monster-ai'
 import { monsterCast } from './monster-spells'
 import { tileOf } from './map'
+import { adjustReputation } from './reputation'
 import { scaledExp } from './rates'
 import { classOf, emit, enterCombat, playerStats, replaceMonster, type Session } from './session'
 import { applyOnHit, inflictOnMonster, statusLands, wakeMonster } from './status-effects'
@@ -18,6 +19,13 @@ import { distancePerStep, STEP_MS } from './timing'
 import { die } from './travel'
 
 const noPassives: ActivePassives = { reactionChanceBonus: 0, damagePercent: 0, onHit: [], doubleDamageChances: [] }
+
+/** 擊殺的聲望加減（與擊殺經驗同一個歸屬判定；不受倍率影響）；數值確實改變才發事件。 */
+function gainReputation(s: Session, state: CharacterState, amount: number): CharacterState {
+  const { state: next, change } = adjustReputation(state, s.reputationRules, amount)
+  if (change) emit(s, { type: 'reputation-changed', ...change })
+  return next
+}
 
 /** 經驗入帳：升級發 level-up（含給點）與 save-due；announce 為 false 時不發 exp-gained（祭司復原有自己的事件）。 */
 export function gainExperience(s: Session, state: CharacterState, amount: number, announce = true): CharacterState {
@@ -36,7 +44,7 @@ export function kill(s: Session, monster: MonsterState, state: CharacterState): 
   emit(s, { type: 'killed', monsterId: monster.id })
   const gained = gainExperience(s, state, scaledExp(monster.kindData.exp, s.rates))
   dropLoot(s, monster)
-  return gained
+  return s.casualMode ? gained : gainReputation(s, gained, monster.kindData.reputation)
 }
 
 /** 玩家出手（普攻與重擊類技能）的戰鬥數值：手上武器的傷害類別決定用近戰或遠程那一組，徒手是近戰。 */

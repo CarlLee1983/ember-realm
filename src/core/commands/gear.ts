@@ -3,6 +3,7 @@ import { enhanceItem } from '../enhance'
 import { equipItem, unequipItem } from '../equipment'
 import { dropItem } from '../inventory'
 import { tileOf } from '../map'
+import { priceFactors } from '../reputation'
 import { classOf, emit, playerStats, type Session } from '../session'
 import { placeLoot } from '../ground-items'
 import { runTownCommand, type TownCommand } from '../town-services'
@@ -39,7 +40,7 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
     case 'sell':
     case 'deposit':
     case 'withdraw': {
-      const change = runTownCommand(command, { inventory: s.inventory, storage: s.storage }, { map: s.map, items: s.items, position: s.player.position, capacity: playerStats(s, s.character).carryCapacity, highestLevel: s.character.highestLevel })
+      const change = runTownCommand(command, { inventory: s.inventory, storage: s.storage }, { map: s.map, items: s.items, position: s.player.position, capacity: playerStats(s, s.character).carryCapacity, highestLevel: s.character.highestLevel, prices: priceFactors(s.reputationRules, s.character.reputation) })
       if (!change.ok) return change
       s.inventory = change.state.inventory
       s.storage = change.state.storage

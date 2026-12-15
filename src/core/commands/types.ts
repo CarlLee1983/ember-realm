@@ -35,6 +35,8 @@ export type Command =
   | TownCommand
   /** 站在祭司旁邊，付金幣把一筆復原紀錄的損失經驗加回來；紀錄編號取自快照，任意一筆都可以（不必按順序）。 */
   | { readonly type: 'restore-experience'; readonly recordId: number }
+  /** 站在祭司旁邊，付金幣贖罪：補一個步長的聲望，最多補到平凡上緣；價格與步長見快照祭司的 atone。 */
+  | { readonly type: 'atone' }
   /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
   /** 使用快捷欄第 slot 格的技能或消耗品。 */

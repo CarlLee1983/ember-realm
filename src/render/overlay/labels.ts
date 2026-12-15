@@ -1,6 +1,7 @@
 import { characterRules, growthRules, type AttributeKey, type DerivedStatKey } from '../../core/character'
 import type { RejectReason } from '../../core/game'
 import type { DeathGrade } from '../../data/death'
+import type { ReputationTier } from '../../data/reputation'
 import type { ArmorMaterial, EnhanceClass } from '../../data/equipment'
 import type { BonusKey } from '../../data/items'
 import { rateRules } from '../../data/rates'
@@ -41,6 +42,9 @@ export const bonusLabels: Readonly<Record<BonusKey, string>> = { ...statLabels, 
 /** 強化類別的名稱；背包的卷軸資訊與強化視窗共用。 */
 export const enhanceClassLabels: Readonly<Record<EnhanceClass, string>> = { weapon: '武器', armor: '防具' }
 
+/** 聲望級的名稱；訊息欄、角色視窗共用。 */
+export const reputationLabels: Readonly<Record<ReputationTier, string>> = { respected: '受敬重', neutral: '平凡', infamous: '惡名' }
+
 /** 死亡分級的名稱；HUD 與訊息欄共用。 */
 export const deathGradeLabels: Readonly<Record<DeathGrade, string>> = { safe: '安全區', normal: '一般區', danger: '危險區' }
 
@@ -69,6 +73,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'insufficient-gold': '金幣不足',
   overweight: '負重已滿，裝不下',
   'item-equipped': '穿在身上的裝備要先卸下',
+  'reputation-maxed': '你的聲望已經在平凡的上緣，不需要贖罪',
   'record-not-found': '找不到這筆復原紀錄：可能已經過期了',
   'invalid-slot': '沒有這個快捷欄格子',
   'empty-slot': '這一格是空的',

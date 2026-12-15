@@ -2,6 +2,8 @@ import { characterRules, growthRules } from '../data/character'
 import type { ClassDef, Classes } from '../data/classes'
 import { freezeDeep } from './events'
 import type { RecoveryLedger } from './recovery'
+import type { ReputationHolder } from './reputation'
+import type { ReputationTier } from '../data/reputation'
 import { expToNextLevel, levelCap } from './experience'
 import { attributeKeys, deriveStats, mapAttributes, sumOf, type AttributeKey, type Attributes, type DerivedStats } from './stats'
 
@@ -60,7 +62,7 @@ export function checkAllocation(points: Partial<Attributes>, unspentPoints: numb
   return attributeKeys.some(key => attributes[key] + (points[key] ?? 0) > growthRules.attributeHardCap) ? 'over-attribute-cap' : null
 }
 
-export interface CharacterState extends RecoveryLedger {
+export interface CharacterState extends RecoveryLedger, ReputationHolder {
   readonly name: string
   readonly classId: string
   readonly level: number
@@ -76,6 +78,8 @@ export interface CharacterState extends RecoveryLedger {
 }
 
 export interface CharacterSnapshot extends CharacterState {
+  /** 聲望級（由 reputation 推導，不存檔）。 */
+  readonly reputationTier: ReputationTier
   readonly className: string
   readonly derived: DerivedStats
   /** 每個角色的餘燼精華使用上限。 */
@@ -98,6 +102,7 @@ export function newCharacter(name: string, points: Attributes, classId: string, 
     hp: derived.hpMax,
     mp: derived.mpMax,
     attributes,
+    reputation: 0,
     recoveryRecords: [],
     nextRecordId: 1,
   }
@@ -222,9 +227,10 @@ export function regenerate(state: CharacterState, derived: DerivedStats, multipl
 }
 
 /** derived 用 effectiveAttributes（含增益給的臨時屬性）算；attributes 欄位仍是角色自己的屬性。 */
-export function characterSnapshot(state: CharacterState, classDef: ClassDef, bonuses: Partial<DerivedStats> = {}, effectiveAttributes: Attributes = state.attributes): CharacterSnapshot {
+export function characterSnapshot(state: CharacterState, classDef: ClassDef, bonuses: Partial<DerivedStats> = {}, effectiveAttributes: Attributes = state.attributes, reputationTier: ReputationTier = 'neutral'): CharacterSnapshot {
   return Object.freeze({
     ...state,
+    reputationTier,
     className: classDef.name,
     attributes: Object.freeze({ ...state.attributes }),
     recoveryRecords: freezeDeep(state.recoveryRecords.map(record => ({ ...record }))),

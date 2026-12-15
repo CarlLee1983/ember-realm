@@ -44,16 +44,18 @@ function dropGear(inventory: InventoryState, gear: GearRules, chanceLimit: numbe
 export interface DeathContext {
   readonly grade: DeathGrade
   readonly rules: DeathRules
+  /** 聲望級對掉裝機率的倍率；不影響經驗損失。 */
+  readonly reputationDropFactor: number
   readonly casual: boolean
   readonly random: Random
 }
 
 /**
  * 死亡懲罰（見 GLOSSARY）：扣目前等級所需經驗的 `基準比例 × 分級倍率`，不夠扣就降級（屬性與未分配點數不動）；
- * 另以 `min(1, 基準機率 × 分級倍率)` 的機率讓一件身上裝備掉落。低等級豁免時倍率視為 0，但亂數照取以維持序列。
+ * 另以 `min(1, 基準機率 × 分級倍率 × 聲望級倍率)` 的機率讓一件身上裝備掉落。低等級豁免時倍率視為 0，但亂數照取以維持序列。
  * 休閒模式只扣到該級起點為止，不降級、不掉裝備，也不取亂數。
  */
-export function applyDeath(state: CharacterState, inventory: InventoryState, gear: GearRules, { grade, rules, casual, random }: DeathContext): DeathOutcome {
+export function applyDeath(state: CharacterState, inventory: InventoryState, gear: GearRules, { grade, rules, reputationDropFactor, casual, random }: DeathContext): DeathOutcome {
   const exempt = state.level <= rules.exemptLevel
   const { expLoss, gearDrop } = exempt ? { expLoss: 0, gearDrop: 0 } : rules.grades[grade]
   const before = totalExperience(state.level, state.exp)
@@ -62,5 +64,5 @@ export function applyDeath(state: CharacterState, inventory: InventoryState, gea
   const lost = { ...state, ...after }
   const expLost = before - totalExperience(after.level, after.exp)
   if (casual) return { state: lost, inventory, expLost, dropped: null }
-  return { state: lost, expLost, ...dropGear(inventory, gear, Math.min(1, rules.gearDropChance * gearDrop), random) }
+  return { state: lost, expLost, ...dropGear(inventory, gear, Math.min(1, rules.gearDropChance * gearDrop * reputationDropFactor), random) }
 }

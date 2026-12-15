@@ -217,13 +217,13 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const nearest = <T extends Tile>(list: readonly T[]) => [...list].sort((a, b) => distance(a, here) - distance(b, here))[0]
     const boss = bossZone()
     // 打首領時身邊有別的怪在打自己，先清掉（典型玩家不會背著一群怪打首領）。
-    const adds = boss === undefined ? undefined : nearest(snap.monsters.filter(monster => monster.mode === 'aggro' && monster.kind !== boss.boss && distance(monster, here) <= ADD_RADIUS))
+    const adds = boss === undefined ? undefined : nearest(snap.monsters.filter(monster => monster.mode === 'aggro' && !monster.tame && monster.kind !== boss.boss && distance(monster, here) <= ADD_RADIUS))
     if (adds !== undefined && snap.player.target !== adds.id) send({ type: 'attack', monsterId: adds.id })
     if (snap.player.target !== null) {
       fight(snap)
       return
     }
-    const hostile = snap.monsters.filter(monster => monster.mode === 'aggro')
+    const hostile = snap.monsters.filter(monster => monster.mode === 'aggro' && !monster.tame)
     const attacker = nearest(hostile)
     if (attacker) {
       send({ type: 'attack', monsterId: attacker.id })
@@ -288,7 +288,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       return
     }
     const zone = huntZone(snap, c.level)
-    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && zone.monsters.includes(monster.kind) && canKill(monster, strategy, c.derived)))
+    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && !monster.tame && zone.monsters.includes(monster.kind) && canKill(monster, strategy, c.derived)))
     if (prey) send({ type: 'attack', monsterId: prey.id })
   }
 

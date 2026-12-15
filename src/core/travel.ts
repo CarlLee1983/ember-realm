@@ -4,6 +4,7 @@ import { placeLoot } from './ground-items'
 import { itemLoot } from './loot'
 import { itemRef } from './items'
 import { addRecord } from './recovery'
+import { tierRule } from './reputation'
 import { calm, spawnMonsters } from './monsters'
 import { noStatus } from './status'
 import { deathGradeAt, portalAt, tileOf, type Tile } from './map'
@@ -48,7 +49,7 @@ function moveToTown(s: Session) {
 export function die(s: Session, state: CharacterState): CharacterState {
   const at = tileOf(s.player.position)
   const grade = deathGradeAt(s.map, s.player.position)
-  const settled = applyDeath(state, s.inventory, s.gear, { grade, rules: s.deathRules, casual: s.casualMode, random: s.random })
+  const settled = applyDeath(state, s.inventory, s.gear, { grade, rules: s.deathRules, reputationDropFactor: tierRule(s.reputationRules, state.reputation).gearDrop, casual: s.casualMode, random: s.random })
   const recorded = settled.expLost > 0 ? addRecord(settled.state, s.deathRules.recovery, state.level, settled.expLost) : null
   const death = { ...settled, state: recorded?.state ?? settled.state }
   s.inventory = death.inventory

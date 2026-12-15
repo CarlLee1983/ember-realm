@@ -29,6 +29,8 @@ export interface MonsterSnapshot extends Point {
   readonly kind: string
   readonly name: string
   readonly behaviour: MonsterKind['behaviour']
+  /** 溫馴生物：不主動攻擊，只有明確點選才會成為目標（畫面據此標示，bot 據此排除）。 */
+  readonly tame: boolean
   readonly hp: number
   readonly maxHp: number
   readonly mode: MonsterMode
@@ -111,6 +113,7 @@ export function monsterSnapshot(monster: MonsterState, now: number): MonsterSnap
     kind: monster.kind,
     name: monster.kindData.name,
     behaviour: monster.kindData.behaviour,
+    tame: monster.kindData.tame === true,
     hp: monster.hp,
     maxHp: monster.kindData.maxHp,
     x: monster.position.x,

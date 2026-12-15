@@ -9,6 +9,7 @@ import { deathGradeAt, tileOf, type Point, type Tile } from './map'
 import { monsterSnapshot, type MonsterSnapshot } from './monsters'
 import { npcSnapshot, type NpcSnapshot } from './npcs'
 import type { Rates } from './rates'
+import { reputationTier } from './reputation'
 import { saveVersion, type SaveData } from './save'
 import { attributesOf, bonusesFor, classOf, statsWith, type Session } from './session'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
@@ -68,7 +69,7 @@ export function buildSnapshot(s: Session): Snapshot {
     timeMs: s.timeMs,
     mapId: s.mapId,
     deathGrade: deathGradeAt(s.map, s.player.position),
-    character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character)),
+    character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character), reputationTier(s.reputationRules, character.reputation)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
@@ -78,7 +79,7 @@ export function buildSnapshot(s: Session): Snapshot {
       character && (held => statsWith(s, character, held)),
       character && (itemId => learnInfo(s.items, s.skills, classOf(s, character), character.level, s.learned, itemId)),
     ),
-    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, character?.highestLevel ?? 0))),
+    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, { highestLevel: character?.highestLevel ?? 0, reputation: character?.reputation ?? 0 }, s.reputationRules))),
     storage: storageSnapshot(s.storage, s.gear),
     skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),
     classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources).map(entry => freezeDeep(entry)) : []),

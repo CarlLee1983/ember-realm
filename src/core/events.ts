@@ -1,4 +1,5 @@
 import type { DeathGrade } from '../data/death'
+import type { ReputationTier } from '../data/reputation'
 import type { ItemRef } from './items'
 import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
@@ -58,6 +59,8 @@ export type GameEvent =
   | { readonly type: 'experience-restored'; readonly recordId: number; readonly exp: number; readonly gold: number; readonly levelBefore: number; readonly levelAfter: number }
   /** 一筆復原紀錄過期消失了。 */
   | { readonly type: 'recovery-expired'; readonly recordId: number }
+  /** 聲望變了（數值確實改變才發）：delta 是實際變化量，value 是新數值，tier 是新級，tierChanged 表示跨級。 */
+  | { readonly type: 'reputation-changed'; readonly delta: number; readonly value: number; readonly tier: ReputationTier; readonly tierChanged: boolean }
   /** 怪物死亡後掉在地上的東西；x、y 是掉落的格子。 */
   | { readonly type: 'loot-dropped'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }
   | { readonly type: 'picked-up'; readonly groundItemId: number; readonly loot: Loot }

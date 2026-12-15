@@ -151,9 +151,9 @@ describe('世界資料', () => {
     expect(dungeon.portals.every(portal => reachable(dungeon, dungeon.spawn, portal.at))).toBe(true)
   })
 
-  it('5 到 6 種一般怪物：野外入口附近是被動的甲蟲與飛蛾，往深處是主動的野狼、遠程的灼喉蜥與野豬，地城是更強的主動小鬼與石像，一路掉寶更好；每區末尾另有一隻被動的首領', () => {
+  it('5 到 6 種一般怪物：野外入口附近是被動的甲蟲與飛蛾，往深處是主動的野狼、遠程的灼喉蜥與野豬，地城是更強的主動小鬼與石像，一路掉寶更好；每區末尾另有一隻被動的首領（溫馴生物不計）', () => {
     const bosses = trainingZones.map(zone => zone.boss)
-    const kindsOf = (map: GameMap) => [...new Set(map.monsterSpawns.map(spawn => spawn.kind))].filter(kind => !bosses.includes(kind))
+    const kindsOf = (map: GameMap) => [...new Set(map.monsterSpawns.map(spawn => spawn.kind))].filter(kind => !bosses.includes(kind) && !monsterKinds[kind]?.tame)
     const field = world.maps.field
     const dungeon = world.maps.dungeon
     const behaviours = (kinds: readonly string[]) => kinds.map(kind => monsterKinds[kind]?.behaviour)
