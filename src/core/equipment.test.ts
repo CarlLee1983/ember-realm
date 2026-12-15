@@ -39,11 +39,11 @@ describe('十格裝備欄位', () => {
     game.dispatch({ type: 'unequip', slot: 'ring', index: 1 })
 
     expect(game.drainEvents()).toEqual([
-      { type: 'equipped', slot: 'ring', index: 0, quantity: 1, itemId: 'ringA', name: '銅戒', rarity: 'common' },
+      { type: 'equipped', slot: 'ring', index: 0, quantity: 1, itemId: 'ringA', name: '銅戒', rarity: 'common', enhancement: 0 },
       { type: 'save-due' },
-      { type: 'equipped', slot: 'ring', index: 1, quantity: 1, itemId: 'ringB', name: '銀戒', rarity: 'uncommon' },
+      { type: 'equipped', slot: 'ring', index: 1, quantity: 1, itemId: 'ringB', name: '銀戒', rarity: 'uncommon', enhancement: 0 },
       { type: 'save-due' },
-      { type: 'unequipped', slot: 'ring', index: 1, quantity: 1, itemId: 'ringB', name: '銀戒', rarity: 'uncommon' },
+      { type: 'unequipped', slot: 'ring', index: 1, quantity: 1, itemId: 'ringB', name: '銀戒', rarity: 'uncommon', enhancement: 0 },
       { type: 'save-due' },
     ])
   })
@@ -211,7 +211,7 @@ describe('彈藥欄', () => {
 
     expect(game.snapshot().inventory.ammo).toMatchObject({ item: { id: 'arrow', name: '箭' }, quantity: 120 })
     expect(packOf(game)).toEqual([{ id: 'shell', quantity: 1 }])
-    expect(game.drainEvents()).toEqual([{ type: 'equipped', slot: 'ammo', index: 0, quantity: 120, itemId: 'arrow', name: '箭', rarity: 'common' }, { type: 'save-due' }])
+    expect(game.drainEvents()).toEqual([{ type: 'equipped', slot: 'ammo', index: 0, quantity: 120, itemId: 'arrow', name: '箭', rarity: 'common', enhancement: 0 }, { type: 'save-due' }])
 
     expect(game.dispatch({ type: 'unequip', slot: 'ammo' })).toEqual({ ok: true })
     expect(game.snapshot().inventory.ammo).toBeNull()

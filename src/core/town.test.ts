@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
+import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
@@ -13,7 +14,7 @@ import { lineOfSight } from './sight'
 import { collectUntil } from './test-support'
 
 const points = { str: 6, dex: 2, con: 4, int: 0, spi: 0 }
-const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots })
+const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData })
 
 /** 地形上走得到：從 from 以四向相鄰一格格擴張，看能不能到 to（不依賴尋路內部）。 */
 function reachable(map: GameMap, from: Tile, to: Tile): boolean {
@@ -173,7 +174,7 @@ describe('世界資料', () => {
 
     const dropped = collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000).flatMap(event => (event.type === 'loot-dropped' ? [event.loot] : []))
 
-    expect(dropped).toContainEqual({ kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', quantity: 1 })
+    expect(dropped).toContainEqual({ kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', enhancement: 0, quantity: 1 })
     const gold = dropped.find(loot => loot.kind === 'gold')
     expect(gold?.kind === 'gold' && gold.amount).toBeGreaterThanOrEqual(2)
     expect(gold?.kind === 'gold' && gold.amount).toBeLessThanOrEqual(6)

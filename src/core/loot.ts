@@ -1,5 +1,6 @@
 import type { LootTable } from '../data/loot'
 import { lootRules } from '../data/loot'
+import { legalEnhancement, type EnhancementRules } from './enhancement'
 import { itemInfo, itemRef, type ItemInfo, type ItemRef, type Items } from './items'
 import { isWalkable, type Tile } from './map'
 import type { Random } from './random'
@@ -12,7 +13,7 @@ export type ItemLoot = ItemRef & { readonly kind: 'item'; readonly quantity: num
 export type GoldLoot = { readonly kind: 'gold'; readonly amount: number }
 export type Loot = ItemLoot | GoldLoot
 
-export function itemLoot(info: ItemInfo, quantity: number): ItemLoot {
+export function itemLoot(info: Pick<ItemInfo, 'id' | 'name' | 'rarity' | 'enhancement'>, quantity: number): ItemLoot {
   return { kind: 'item', ...itemRef(info), quantity }
 }
 
@@ -68,20 +69,20 @@ export function savedGroundItems(ground: readonly GroundItem[], timeMs: number):
     x: tile.x,
     y: tile.y,
     remainingMs: expiresAt - timeMs,
-    loot: loot.kind === 'gold' ? { kind: 'gold', amount: loot.amount } : { kind: 'item', itemId: loot.itemId, quantity: loot.quantity },
+    loot: loot.kind === 'gold' ? { kind: 'gold', amount: loot.amount } : { kind: 'item', itemId: loot.itemId, enhancement: loot.enhancement, quantity: loot.quantity },
   }))
 }
 
 /**
- * 從存檔還原，編號從 1 起依序給。道具 id 不在資料表、地圖不在世界裡、那格走不到的（存檔來自別的版本）直接丟掉，
+ * 從存檔還原，編號從 1 起依序給。道具 id 不在資料表、地圖不在世界裡、那格走不到的（存檔來自別的版本）直接丟掉，強化階夾回合法值，
  * 與背包的還原一樣不讓遊戲開不起來。
  */
-export function restoreGroundItems(saved: SaveData['groundItems'], items: Items, world: World, timeMs: number): readonly GroundItem[] {
+export function restoreGroundItems(saved: SaveData['groundItems'], rules: EnhancementRules, world: World, timeMs: number): readonly GroundItem[] {
   const restored: GroundItem[] = []
   for (const { mapId, x, y, remainingMs, loot } of saved) {
     const map = world.maps[mapId]
-    const info = loot.kind === 'item' ? itemInfo(items, loot.itemId) : null
-    const known: Loot | null = loot.kind === 'gold' ? loot : info && itemLoot(info, loot.quantity)
+    const info = loot.kind === 'item' ? itemInfo(rules.items, loot.itemId) : null
+    const known: Loot | null = loot.kind === 'gold' ? loot : info && itemLoot({ ...info, enhancement: legalEnhancement(rules, loot) }, loot.quantity)
     if (!map || !known || !isWalkable(map, { x, y })) continue
     restored.push(placeOnGround(restored.length + 1, mapId, known, { x, y }, timeMs, remainingMs))
   }

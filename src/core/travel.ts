@@ -47,7 +47,7 @@ function moveToTown(s: Session) {
  */
 export function die(s: Session, state: CharacterState): CharacterState {
   const at = tileOf(s.player.position)
-  const death = applyDeath(state, s.inventory, s.items, s.casualMode, s.random)
+  const death = applyDeath(state, s.inventory, s.gear, s.casualMode, s.random)
   s.inventory = death.inventory
   s.playerStatus = noStatus
   const { dropped } = death

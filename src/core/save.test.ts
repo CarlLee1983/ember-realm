@@ -126,7 +126,7 @@ describe('背包、裝備與金幣的存檔', () => {
   const bareMap = parseMap([row], { x: 0, y: 0 })
   const inventory = {
     gold: 37,
-    pack: [{ itemId: 'potion', quantity: 3 }, { itemId: 'sword', quantity: 1 }, { itemId: 'sword', quantity: 1 }],
+    pack: [{ itemId: 'potion', enhancement: 0, quantity: 3 }, { itemId: 'sword', enhancement: 0, quantity: 1 }, { itemId: 'sword', enhancement: 0, quantity: 1 }],
     ...wearing({ weapon: 'blade', body: 'crown', ring: ['ringA', 'ringB'] }, { itemId: 'arrow', quantity: 40 }),
   }
   const load = (save: SaveData) => createGame({ world: singleMapWorld(bareMap), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save })
@@ -162,7 +162,7 @@ describe('背包、裝備與金幣的存檔', () => {
     expect(game.snapshot().groundItems).toHaveLength(1)
 
     expect(game.save(savedAt)?.inventory).toEqual({ gold: 6, pack: [], ...wearing({ weapon: 'blade' }) })
-    expect(game.save(savedAt)?.groundItems).toEqual([{ mapId: 'main', x: 0, y: 0, remainingMs: 60_000, loot: { kind: 'item', itemId: 'sword', quantity: 1 } }])
+    expect(game.save(savedAt)?.groundItems).toEqual([{ mapId: 'main', x: 0, y: 0, remainingMs: 60_000, loot: { kind: 'item', itemId: 'sword', enhancement: 0, quantity: 1 } }])
   })
 
   it('地上的道具存出再讀入：各自剩下的時間接在新遊戲的時鐘上，名稱與稀有度依資料表重建；已消失的不存', () => {
@@ -174,12 +174,12 @@ describe('背包、裝備與金幣的存檔', () => {
     game.advance(45_000)
 
     const saved = game.save(savedAt)
-    expect(saved?.groundItems).toEqual([{ mapId: 'main', x: 0, y: 0, remainingMs: 15_000, loot: { kind: 'item', itemId: 'potion', quantity: 2 } }])
+    expect(saved?.groundItems).toEqual([{ mapId: 'main', x: 0, y: 0, remainingMs: 15_000, loot: { kind: 'item', itemId: 'potion', enhancement: 0, quantity: 2 } }])
     const parsed = parseSaveText(serializeSave(saved as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     const loaded = load(parsed.save)
 
-    expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 0, y: 0, expiresAt: 15_000, loot: { kind: 'item', itemId: 'potion', name: '藥水', rarity: 'common', quantity: 2 } }])
+    expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 0, y: 0, expiresAt: 15_000, loot: { kind: 'item', itemId: 'potion', name: '藥水', rarity: 'common', enhancement: 0, quantity: 2 } }])
     loaded.advance(14_990)
     expect(loaded.snapshot().groundItems).toHaveLength(1)
     loaded.advance(10)
@@ -203,7 +203,7 @@ describe('背包、裝備與金幣的存檔', () => {
   })
 
   it('倉庫內容進存檔：存出再讀入相同，且不計入負重；資料表沒有的道具丟掉、同種疊在一起', () => {
-    const storage = [{ itemId: 'potion', quantity: 3 }, { itemId: 'sword', quantity: 1 }]
+    const storage = [{ itemId: 'potion', enhancement: 0, quantity: 3 }, { itemId: 'sword', enhancement: 0, quantity: 1 }]
     const game = createGameWithInventory(bareMap, inventory, { storage })
     const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
@@ -216,7 +216,7 @@ describe('背包、裝備與金幣的存檔', () => {
     expect(loaded.snapshot().inventory.weight).toBe(game.snapshot().inventory.weight)
     expect(loaded.save(savedAt)).toEqual(game.save(savedAt))
 
-    const messy = { ...validSave(), storage: [{ itemId: 'gone', quantity: 2 }, { itemId: 'potion', quantity: 1 }, { itemId: 'potion', quantity: 2 }] }
+    const messy = { ...validSave(), storage: [{ itemId: 'gone', enhancement: 0, quantity: 2 }, { itemId: 'potion', enhancement: 0, quantity: 1 }, { itemId: 'potion', enhancement: 0, quantity: 2 }] }
     expect(load(messy).snapshot().storage).toMatchObject([{ item: { id: 'potion' }, quantity: 3 }])
   })
 
@@ -230,7 +230,7 @@ describe('背包、裝備與金幣的存檔', () => {
   })
 
   it('存檔裡資料表沒有的道具直接丟掉，其餘照常載入', () => {
-    const save = { ...validSave(), inventory: { gold: 5, pack: [{ itemId: 'gone', quantity: 2 }, { itemId: 'shell', quantity: 1 }], ...wearing({ weapon: 'gone', body: 'vest' }, { itemId: 'lost-arrow', quantity: 9 }) } }
+    const save = { ...validSave(), inventory: { gold: 5, pack: [{ itemId: 'gone', enhancement: 0, quantity: 2 }, { itemId: 'shell', enhancement: 0, quantity: 1 }], ...wearing({ weapon: 'gone', body: 'vest' }, { itemId: 'lost-arrow', quantity: 9 }) } }
 
     const loaded = load(save)
 
@@ -248,7 +248,7 @@ describe('背包、裝備與金幣的存檔', () => {
   })
 
   it('讀入後改動原存檔物件，不影響背包', () => {
-    const save = { ...validSave(), inventory: { gold: 5, pack: [{ itemId: 'potion', quantity: 2 }], ...noGear } }
+    const save = { ...validSave(), inventory: { gold: 5, pack: [{ itemId: 'potion', enhancement: 0, quantity: 2 }], ...noGear } }
     const loaded = load(save)
 
     ;(save.inventory.pack[0] as { quantity: number }).quantity = 99
@@ -268,7 +268,7 @@ describe('背包、裝備與金幣的存檔', () => {
     expect(reject({ ...good, gold: 1.5 })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.gold' })
     expect(reject({ ...good, pack: [{ itemId: 'sword', quantity: 0 }] })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.pack.0.quantity' })
     expect(reject({ ...good, pack: [{ quantity: 1 }] })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.pack.0.itemId' })
-    expect(reject({ ...good, equipment: { weapon: ['a', 5] } })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.equipment.weapon.1' })
+    expect(reject({ ...good, equipment: { weapon: [{ itemId: 'a', enhancement: 0 }, 'blade'] } })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.equipment.weapon.1' })
     expect(reject({ ...good, equipment: { weapon: 'blade' } })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.equipment.weapon' })
     expect(reject({ ...good, ammo: { itemId: 'arrow', quantity: 0 } })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.ammo.quantity' })
     expect(reject({ gold: 0, pack: [], equipment: good.equipment })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.ammo' })

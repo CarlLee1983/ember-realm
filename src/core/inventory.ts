@@ -2,20 +2,22 @@ import type { DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep } from './events'
 import { ammoSlotId, weaponSlotId, type EquipmentSlots } from '../data/equipment'
-import { isStackable, itemInfo, slotIdOf, type ItemInfo, type Items } from './items'
+import type { GearRules } from './equipment'
+import { instanceInfo, legalEnhancement } from './enhancement'
+import { isStackable, itemInfo, slotIdOf, type ItemInfo, type ItemInstance, type Items } from './items'
 import type { LearnInfo } from './learning'
 import { itemLoot, type Loot } from './loot'
 import type { SaveData } from './save'
 
 type SaveInventory = SaveData['inventory']
 
-export interface PackEntry {
-  readonly itemId: string
+/** 清單的一筆：道具實例加數量；裝備每件一筆（數量 1），堆疊型道具的強化階恆為 0。 */
+export interface PackEntry extends ItemInstance {
   readonly quantity: number
 }
 
-/** 欄位 id 對各格的道具 id（空格為 null）；每個欄位的格數就是它的容量（戒指 2）。 */
-export type EquipmentCells = Readonly<Record<string, readonly (string | null)[]>>
+/** 欄位 id 對各格的道具實例（空格為 null）；每個欄位的格數就是它的容量（戒指 2）。 */
+export type EquipmentCells = Readonly<Record<string, readonly (ItemInstance | null)[]>>
 
 /** 彈藥欄裡的一疊箭：整疊穿卸，所以不拆格。 */
 export interface AmmoStack {
@@ -38,7 +40,7 @@ function gearSlots(slots: EquipmentSlots): EquipmentSlots {
   return slots.filter(slot => !isAmmoSlot(slot.id))
 }
 
-export function emptyEquipment(slots: EquipmentSlots): Record<string, (string | null)[]> {
+export function emptyEquipment(slots: EquipmentSlots): Record<string, (ItemInstance | null)[]> {
   return Object.fromEntries(gearSlots(slots).map(({ id, capacity }) => [id, Array.from({ length: capacity }, () => null)]))
 }
 
@@ -53,40 +55,40 @@ function stackable(items: Items, itemId: string): boolean {
   return def ? isStackable(def.kind) : false
 }
 
-/** 放進清單：消耗品與雜物疊在同一格，裝備每件各佔一格。背包與倉庫共用。 */
-export function addToPack(pack: readonly PackEntry[], items: Items, itemId: string, quantity: number): readonly PackEntry[] {
+/** 放進清單：消耗品與雜物疊在同一格，裝備每件各佔一格（帶自己的強化階，同名不同階分開）。背包與倉庫共用。 */
+export function addToPack(pack: readonly PackEntry[], items: Items, itemId: string, quantity: number, enhancement = 0): readonly PackEntry[] {
   if (stackable(items, itemId)) {
     return pack.some(entry => entry.itemId === itemId)
       ? pack.map(entry => (entry.itemId === itemId ? { ...entry, quantity: entry.quantity + quantity } : entry))
-      : [...pack, { itemId, quantity }]
+      : [...pack, { itemId, enhancement: 0, quantity }]
   }
-  return [...pack, ...Array.from({ length: quantity }, () => ({ itemId, quantity: 1 }))]
+  return [...pack, ...Array.from({ length: quantity }, () => ({ itemId, enhancement, quantity: 1 }))]
 }
 
-/** 清單裡這種道具的總數量。 */
-export function countInPack(pack: readonly PackEntry[], itemId: string): number {
-  return pack.filter(entry => entry.itemId === itemId).reduce((total, entry) => total + entry.quantity, 0)
+/** 清單裡這種實例（道具 id 加強化階，缺省 0）的總數量。 */
+export function countInPack(pack: readonly PackEntry[], itemId: string, enhancement = 0): number {
+  return pack.filter(entry => entry.itemId === itemId && entry.enhancement === enhancement).reduce((total, entry) => total + entry.quantity, 0)
 }
 
-/** 從清單拿走 quantity 個；數量不夠回傳 null。 */
-export function takeFromPack(pack: readonly PackEntry[], itemId: string, quantity: number): readonly PackEntry[] | null {
-  if (countInPack(pack, itemId) < quantity) return null
+/** 從清單拿走 quantity 個這種實例；數量不夠回傳 null。 */
+export function takeFromPack(pack: readonly PackEntry[], itemId: string, quantity: number, enhancement = 0): readonly PackEntry[] | null {
+  if (countInPack(pack, itemId, enhancement) < quantity) return null
   let remaining = quantity
   return pack.flatMap(entry => {
-    if (entry.itemId !== itemId || remaining === 0) return [entry]
+    if (entry.itemId !== itemId || entry.enhancement !== enhancement || remaining === 0) return [entry]
     const taken = Math.min(remaining, entry.quantity)
     remaining -= taken
     return entry.quantity > taken ? [{ ...entry, quantity: entry.quantity - taken }] : []
   })
 }
 
-export function addItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): InventoryState {
-  return { ...inventory, pack: addToPack(inventory.pack, items, itemId, quantity) }
+export function addItem(inventory: InventoryState, items: Items, itemId: string, quantity: number, enhancement = 0): InventoryState {
+  return { ...inventory, pack: addToPack(inventory.pack, items, itemId, quantity, enhancement) }
 }
 
-/** 從背包拿走 quantity 個；數量不夠回傳 null。 */
-export function removeItem(inventory: InventoryState, itemId: string, quantity: number): InventoryState | null {
-  const pack = takeFromPack(inventory.pack, itemId, quantity)
+/** 從背包拿走 quantity 個這種實例；數量不夠回傳 null。 */
+export function removeItem(inventory: InventoryState, itemId: string, quantity: number, enhancement = 0): InventoryState | null {
+  const pack = takeFromPack(inventory.pack, itemId, quantity, enhancement)
   return pack && { ...inventory, pack }
 }
 
@@ -96,13 +98,7 @@ export function lootWeight(items: Items, loot: Loot): number {
 }
 
 export function addLoot(inventory: InventoryState, items: Items, loot: Loot): InventoryState {
-  return loot.kind === 'gold' ? { ...inventory, gold: inventory.gold + loot.amount } : addItem(inventory, items, loot.itemId, loot.quantity)
-}
-
-function infoOf(items: Items, itemId: string): ItemInfo {
-  const info = itemInfo(items, itemId)
-  if (!info) throw new Error(`未知的道具：${itemId}`)
-  return info
+  return loot.kind === 'gold' ? { ...inventory, gold: inventory.gold + loot.amount } : addItem(inventory, items, loot.itemId, loot.quantity, loot.enhancement)
 }
 
 export type RemovalRejection = 'item-not-found' | 'item-equipped' | 'invalid-quantity'
@@ -116,18 +112,19 @@ export function isValidQuantity(quantity: number): boolean {
   return Number.isInteger(quantity) && quantity >= 1
 }
 
-/** 穿在身上的每件裝備的道具 id（不含彈藥欄）。 */
-export function wornItemIds(inventory: InventoryState): string[] {
-  return Object.values(inventory.equipment).flatMap(cells => cells.flatMap(id => (id === null ? [] : [id])))
+/** 穿在身上的每件裝備實例（不含彈藥欄）。 */
+export function wornInstances(inventory: InventoryState): ItemInstance[] {
+  return Object.values(inventory.equipment).flatMap(cells => cells.flatMap(cell => (cell === null ? [] : [cell])))
 }
 
-/** 從背包拿走 quantity 個（賣出、存倉庫）；只穿在身上、背包裡沒有的裝備要先卸下。 */
-export function removeFromPack(inventory: InventoryState, items: Items, itemId: string, quantity: number): Removal {
+/** 從背包拿走 quantity 個這種實例（賣出、存倉庫）；只穿在身上、背包裡沒有的裝備要先卸下。 */
+export function removeFromPack(inventory: InventoryState, items: Items, itemId: string, quantity: number, enhancement = 0): Removal {
   if (!itemInfo(items, itemId)) return { ok: false, reason: 'item-not-found' }
-  if (countInPack(inventory.pack, itemId) === 0) {
-    return { ok: false, reason: wornItemIds(inventory).includes(itemId) || inventory.ammo?.itemId === itemId ? 'item-equipped' : 'item-not-found' }
+  if (countInPack(inventory.pack, itemId, enhancement) === 0) {
+    const worn = wornInstances(inventory).some(cell => cell.itemId === itemId && cell.enhancement === enhancement)
+    return { ok: false, reason: worn || (enhancement === 0 && inventory.ammo?.itemId === itemId) ? 'item-equipped' : 'item-not-found' }
   }
-  const removed = isValidQuantity(quantity) ? removeItem(inventory, itemId, quantity) : null
+  const removed = isValidQuantity(quantity) ? removeItem(inventory, itemId, quantity, enhancement) : null
   return removed ? { ok: true, inventory: removed } : { ok: false, reason: 'invalid-quantity' }
 }
 
@@ -135,19 +132,19 @@ export type DropResult =
   | { readonly ok: true; readonly inventory: InventoryState; readonly loot: Loot }
   | { readonly ok: false; readonly reason: InventoryRejection }
 
-/** 從背包丟出 quantity 個；實際放到地上由呼叫端處理。 */
-export function dropItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): DropResult {
+/** 從背包丟出 quantity 個這種實例；實際放到地上由呼叫端處理。 */
+export function dropItem(inventory: InventoryState, items: Items, itemId: string, quantity: number, enhancement = 0): DropResult {
   const info = itemInfo(items, itemId)
-  if (!info || countInPack(inventory.pack, itemId) === 0) return { ok: false, reason: 'item-not-found' }
-  const removed = isValidQuantity(quantity) ? removeItem(inventory, itemId, quantity) : null
+  if (!info || countInPack(inventory.pack, itemId, enhancement) === 0) return { ok: false, reason: 'item-not-found' }
+  const removed = isValidQuantity(quantity) ? removeItem(inventory, itemId, quantity, enhancement) : null
   if (!removed) return { ok: false, reason: 'invalid-quantity' }
-  return { ok: true, inventory: removed, loot: itemLoot(info, quantity) }
+  return { ok: true, inventory: removed, loot: itemLoot({ ...info, enhancement }, quantity) }
 }
 
-/** 身上穿的每件裝備（不含彈藥欄）。 */
+/** 身上穿的每件裝備的道具資料（不含彈藥欄）；重量不看強化階，所以給基礎資料就夠。 */
 export function equippedInfos(inventory: InventoryState, items: Items): ItemInfo[] {
-  return wornItemIds(inventory).flatMap(id => {
-    const info = itemInfo(items, id)
+  return wornInstances(inventory).flatMap(({ itemId }) => {
+    const info = itemInfo(items, itemId)
     return info ? [info] : []
   })
 }
@@ -209,23 +206,24 @@ function statsIfEquipped(inventory: InventoryState, statsFor: StatsFor | null, i
   const cells = slotId === null ? undefined : inventory.equipment[slotId]
   if (slotId === null || !cells || !statsFor) return null
   const at = targetCell(inventory, slotId)
-  const swapped = { ...inventory, equipment: { ...inventory.equipment, [slotId]: cells.map((id, index) => (index === at ? info.id : id)) } }
+  const swapped = { ...inventory, equipment: { ...inventory.equipment, [slotId]: cells.map((cell, index) => (index === at ? { itemId: info.id, enhancement: info.enhancement } : cell)) } }
   return Object.freeze(statsFor(swapped))
 }
 
-/** 某欄位某格穿著的道具 id；空格或沒有這個欄位為 null。 */
-export function wornIn(inventory: InventoryState, slotId: string, index = 0): string | null {
+/** 某欄位某格穿著的道具實例；空格或沒有這個欄位為 null。 */
+export function wornIn(inventory: InventoryState, slotId: string, index = 0): ItemInstance | null {
   return inventory.equipment[slotId]?.[index] ?? null
 }
 
 /** statsFor、learnOf 為 null 表示還沒有角色：沒有穿上後的數值與學習狀態，負重上限為 0。 */
-export function inventorySnapshot(inventory: InventoryState, items: Items, statsFor: StatsFor | null, learnOf: ((itemId: string) => LearnInfo | null) | null): InventorySnapshot {
-  const entries = inventory.pack.flatMap(({ itemId, quantity }) => {
-    const item = itemInfo(items, itemId)
+export function inventorySnapshot(inventory: InventoryState, rules: GearRules, statsFor: StatsFor | null, learnOf: ((itemId: string) => LearnInfo | null) | null): InventorySnapshot {
+  const { items } = rules
+  const entries = inventory.pack.flatMap(({ itemId, enhancement, quantity }) => {
+    const item = instanceInfo(rules, { itemId, enhancement })
     return item ? [Object.freeze({ item: freezeDeep(item), quantity, learn: learnOf && freezeDeep(learnOf(itemId)), statsIfEquipped: statsIfEquipped(inventory, statsFor, item) })] : []
   })
-  const worn = (id: string | null) => {
-    const info = id ? itemInfo(items, id) : null
+  const worn = (cell: ItemInstance | null) => {
+    const info = cell && instanceInfo(rules, cell)
     return info && freezeDeep(info)
   }
   const ammoItem = inventory.ammo ? itemInfo(items, inventory.ammo.itemId) : null
@@ -236,7 +234,7 @@ export function inventorySnapshot(inventory: InventoryState, items: Items, stats
     pack: Object.freeze(entries),
     equipment: Object.freeze(Object.fromEntries(Object.entries(inventory.equipment).map(([slotId, cells]) => [slotId, Object.freeze(cells.map(worn))]))),
     ammo: inventory.ammo && ammoItem ? Object.freeze({ item: freezeDeep(ammoItem), quantity: inventory.ammo.quantity }) : null,
-    weaponType: itemInfo(items, wornIn(inventory, weaponSlotId) ?? '')?.weaponType ?? null,
+    weaponType: itemInfo(items, wornIn(inventory, weaponSlotId)?.itemId ?? '')?.weaponType ?? null,
     weight,
     capacity,
     load: loadBand(weight, capacity),
@@ -247,17 +245,18 @@ export function inventorySnapshot(inventory: InventoryState, items: Items, stats
  * 從存檔還原。資料表裡沒有的道具（存檔來自別的版本）直接丟掉，不讓遊戲開不起來；
  * 裝備欄位放了不屬於它的道具（欄位不符）也當作不存在，只驗欄位形狀、不重驗職業與等級，免得資料調整讓存檔作廢。
  */
-export function restoreInventory(saved: SaveInventory, items: Items, slots: EquipmentSlots): InventoryState {
+export function restoreInventory(saved: SaveInventory, rules: GearRules): InventoryState {
+  const { items, slots } = rules
   const known = (itemId: string) => itemInfo(items, itemId) !== null
-  const packed = saved.pack.filter(entry => known(entry.itemId)).reduce((state, { itemId, quantity }) => addItem(state, items, itemId, quantity), emptyInventory(slots))
-  const fits = (itemId: string | null, slotId: string) => {
-    const info = itemId === null ? null : itemInfo(items, itemId)
+  const packed = saved.pack.filter(entry => known(entry.itemId)).reduce((state, entry) => addItem(state, items, entry.itemId, entry.quantity, legalEnhancement(rules, entry)), emptyInventory(slots))
+  const fits = (cell: ItemInstance | null, slotId: string): cell is ItemInstance => {
+    const info = cell === null ? null : itemInfo(items, cell.itemId)
     return info !== null && info.kind !== 'ammo' && slotIdOf(info) === slotId
   }
   const equipment = Object.fromEntries(
     Object.entries(packed.equipment).map(([slotId, cells]) => [slotId, cells.map((_, index) => {
-      const itemId = saved.equipment[slotId]?.[index] ?? null
-      return fits(itemId, slotId) ? itemId : null
+      const cell = saved.equipment[slotId]?.[index] ?? null
+      return fits(cell, slotId) ? { itemId: cell.itemId, enhancement: legalEnhancement(rules, cell) } : null
     })]),
   )
   const ammoInfo = saved.ammo ? itemInfo(items, saved.ammo.itemId) : null

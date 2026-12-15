@@ -130,7 +130,7 @@ describe('負重與撿取', () => {
 
   it('撿起後會超過 100%：被拒，東西留在地上，發一次 pickup-refused', () => {
     const game = killedMonsterDropping([entry('shell', 88)], swordTable, [0.5])
-    const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', quantity: 1 }
+    const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0, quantity: 1 }
 
     game.dispatch({ type: 'pick-up', groundItemId: 1 })
     const events = collect(game, 3000)

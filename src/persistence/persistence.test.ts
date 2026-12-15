@@ -155,6 +155,23 @@ describe('舊版存檔的保留', () => {
     expect(items.get(saveStorageKey)).toBe(legacyV2)
   })
 
+  it('版本 3 的字面樣本（身上欄位是道具 id 字串）被拒、原文保留；保留位置已有另一份時要玩家確認才取代', () => {
+    const legacyV3 = '{"version": 3, "inventory": {"gold": 0, "pack": [{"itemId": "sword", "quantity": 1}], "equipment": {"weapon": ["sword"], "ring": [null, null]}, "ammo": null}}'
+    const earlier = '{"version": 1, "第一份": true}'
+    const { storage, items } = memoryStorage({ [saveStorageKey]: legacyV3 })
+    const store = createSaveStore(storage, testClasses, saveGear)
+    expect(store.load()).toEqual({ status: 'rejected', reason: 'unsupported-version' })
+
+    expect(store.backUpRaw('unsupported-version')).toBe('copied')
+
+    expect(items.get(legacyBackupKey)).toBe(legacyV3)
+    expect(items.get(saveStorageKey)).toBe(legacyV3)
+    const conflict = memoryStorage({ [saveStorageKey]: legacyV3, [legacyBackupKey]: earlier })
+    const other = createSaveStore(conflict.storage, testClasses, saveGear)
+    expect(other.backUpRaw('unsupported-version')).toBe('needs-confirmation')
+    expect(conflict.items.get(legacyBackupKey)).toBe(earlier)
+  })
+
   it('沒有舊版存檔時 legacyText 是 null', () => {
     expect(createSaveStore(memoryStorage().storage, testClasses, saveGear).legacyText()).toBeNull()
   })

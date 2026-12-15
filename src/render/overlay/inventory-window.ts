@@ -1,7 +1,7 @@
 import { derivedStatKeys, type CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
 import { roundWeight, type InventorySnapshot, type PackEntrySnapshot } from '../../core/inventory'
-import { slotIdOf, type ItemInfo } from '../../core/items'
+import { enhancedName, slotIdOf, type ItemInfo } from '../../core/items'
 import { kindLabels, loadLabels, loadSummary } from '../item-labels'
 import { button, el } from './dom'
 import { equipmentDoll } from './equipment-doll'
@@ -51,7 +51,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
   /** 穿上走的欄位與格：戒指有空格就放空格，沒有就換第一格。 */
   function equipCommand(item: ItemInfo, equipment: InventorySnapshot['equipment']): Parameters<Game['dispatch']>[0] | null {
     const slot = slotIdOf(item)
-    return slot === null ? null : { type: 'equip', itemId: item.id, slot, index: Math.max(0, equipment[slot]?.indexOf(null) ?? 0) }
+    return slot === null ? null : { type: 'equip', itemId: item.id, slot, index: Math.max(0, equipment[slot]?.indexOf(null) ?? 0), enhancement: item.enhancement }
   }
 
   function packRow(character: CharacterSnapshot, equipment: InventorySnapshot['equipment'], { item, quantity, statsIfEquipped, learn }: PackEntrySnapshot): HTMLElement {
@@ -60,8 +60,8 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
       ...(item.kind === 'consumable'
         ? [button('使用', `使用${item.name}`, () => run({ type: 'use-item', itemId: item.id })), ...hotbarAssign(game, { kind: 'item', itemId: item.id }, item.name, text => (message = text))]
         : []),
-      ...(equip ? [button('穿上', `穿上${item.name}`, () => run(equip))] : []),
-      button('丟棄', `丟棄${item.name}`, () => run({ type: 'drop', itemId: item.id })),
+      ...(equip ? [button('穿上', `穿上${enhancedName(item)}`, () => run(equip))] : []),
+      button('丟棄', `丟棄${enhancedName(item)}`, () => run({ type: 'drop', itemId: item.id, enhancement: item.enhancement })),
     ]
     const compare = comparison(character, statsIfEquipped)
     return el(

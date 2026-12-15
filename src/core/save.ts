@@ -5,17 +5,18 @@ import { hotbarSize } from '../data/hotbar'
 import { isValidName } from './character'
 import { expToNextLevel, levelCap } from './experience'
 import { equipmentBonuses, type GearRules } from './equipment'
+import { isStackable } from './items'
 import { isValidRate } from './rates'
 import { deriveStats } from './stats'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒（不遷移）。 */
-export const saveVersion = 3
+export const saveVersion = 4
 
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
 
-/** 驗證 HP／MP 上限要算進身上裝備的加成，所以要帶道具與武器類型資料。 */
-export type SaveGear = Pick<GearRules, 'items' | 'weaponTypes'>
+/** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料。 */
+export type SaveGear = GearRules
 
 /** 職業 id 要在職業資料表裡才能算上限，所以角色區塊的檢查依傳入的職業資料建出；HP／MP 上限含裝備，要連同背包一起看，在整份存檔的檢查裡做。 */
 const characterSchemaFor = (classes: Classes) =>
@@ -39,11 +40,14 @@ const characterSchemaFor = (classes: Classes) =>
       if (exp >= (expToNextLevel(level) ?? 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['exp'] })
     })
 
-/** 背包與倉庫共用的清單；裝備每件一筆。資料表裡沒有的道具 id 載入時丟掉，所以這裡只驗形狀。 */
-const packSchema = z.array(z.object({ itemId: z.string(), quantity: z.int().min(1) }))
+/** 一件道具實例：道具 id 加強化階（非負整數，缺省 0）。強化階超過資料上限、掛在不可強化的欄位或道具上，載入時夾回合法值；堆疊型道具帶強化階大於 0 則整份拒絕（見 saveSchemaFor）。 */
+const instanceFields = { itemId: z.string(), enhancement: z.int().min(0).default(0) }
 
-/** 身上裝備：欄位 id 對各格的道具 id（戒指兩格）；欄位不存在或放了不屬於它的道具，載入時當作不存在。 */
-const equipmentSchema = z.record(z.string(), z.array(z.string().nullable()))
+/** 背包與倉庫共用的清單；裝備每件一筆。資料表裡沒有的道具 id 載入時丟掉，所以這裡只驗形狀。 */
+const packSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1) }))
+
+/** 身上裝備：欄位 id 對各格的道具實例（戒指兩格）；欄位不存在或放了不屬於它的道具，載入時當作不存在。 */
+const equipmentSchema = z.record(z.string(), z.array(z.object(instanceFields).nullable()))
 
 const inventorySchema = z.object({
   gold: z.int().min(0),
@@ -53,9 +57,9 @@ const inventorySchema = z.object({
   ammo: z.object({ itemId: z.string(), quantity: z.int().min(1) }).nullable(),
 })
 
-/** 地上道具的內容：道具只存 id 與數量，名稱與稀有度載入時依資料表重建。 */
+/** 地上道具的內容：道具只存實例與數量，名稱與稀有度載入時依資料表重建。 */
 const groundLootSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('item'), itemId: z.string(), quantity: z.int().min(1) }),
+  z.object({ kind: z.literal('item'), ...instanceFields, quantity: z.int().min(1) }),
   z.object({ kind: z.literal('gold'), amount: z.int().min(1) }),
 ])
 
@@ -91,10 +95,17 @@ const saveObjectFor = (classes: Classes) =>
     rates: z.object({ exp: rateValue, gold: rateValue, drop: rateValue }),
   })
 
-/** 整份存檔的檢查：HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
+/** 整份存檔的檢查：堆疊型道具不得帶強化階；HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
 const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
   saveObjectFor(classes).check(ctx => {
-    const { character, inventory } = ctx.value
+    const { character, inventory, storage, groundItems } = ctx.value
+    const checkStackable = (entry: { itemId: string; enhancement: number }, path: (string | number)[]) => {
+      const def = Object.hasOwn(gear.items, entry.itemId) ? gear.items[entry.itemId] : undefined
+      if (def && isStackable(def.kind) && entry.enhancement > 0) ctx.issues.push({ code: 'custom', message: '堆疊型道具不能有強化階', input: entry.enhancement, path: [...path, 'enhancement'] })
+    }
+    inventory.pack.forEach((entry, index) => checkStackable(entry, ['inventory', 'pack', index]))
+    storage.forEach((entry, index) => checkStackable(entry, ['storage', index]))
+    groundItems.forEach(({ loot }, index) => loot.kind === 'item' && checkStackable(loot, ['groundItems', index, 'loot']))
     const classDef = Object.hasOwn(classes, character.classId) ? classes[character.classId] : undefined
     if (!classDef) return
     const { hpMax, mpMax } = deriveStats(character.attributes, character.level, classDef, equipmentBonuses(inventory, gear))

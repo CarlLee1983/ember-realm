@@ -17,7 +17,7 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
     case 'unequip': {
       const wearer = { classId: s.character.classId, classDef: classOf(s, s.character), level: s.character.level }
       const index = command.index ?? 0
-      const change = command.type === 'equip' ? equipItem(s.inventory, s.gear, wearer, command.itemId, command.slot, index) : unequipItem(s.inventory, s.items, command.slot, index)
+      const change = command.type === 'equip' ? equipItem(s.inventory, s.gear, wearer, command.itemId, command.slot, index, command.enhancement) : unequipItem(s.inventory, s.gear, command.slot, index)
       if (!change.ok) return change
       s.inventory = change.inventory
       s.character = clampVitals(s.character, playerStats(s, s.character))
@@ -25,7 +25,7 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
       return { ok: true }
     }
     case 'drop': {
-      const dropped = dropItem(s.inventory, s.items, command.itemId, command.quantity ?? 1)
+      const dropped = dropItem(s.inventory, s.items, command.itemId, command.quantity ?? 1, command.enhancement)
       if (!dropped.ok) return dropped
       s.inventory = dropped.inventory
       const item = placeLoot(s, dropped.loot, tileOf(s.player.position))

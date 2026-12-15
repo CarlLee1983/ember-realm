@@ -18,15 +18,15 @@ export type Command =
   | { readonly type: 'reset-attributes'; readonly creation: Attributes; readonly extra: Attributes }
   /** 走到地上的道具旁撿起來（與它同格或相鄰）。 */
   | { readonly type: 'pick-up'; readonly groundItemId: number }
-  /** 穿上背包裡的裝備：slot 是欄位 id（要和道具的欄位相符），index 是同欄位的第幾格（戒指 0 或 1，預設 0）；彈藥欄整疊穿上。 */
-  | { readonly type: 'equip'; readonly itemId: string; readonly slot: string; readonly index?: number }
+  /** 穿上背包裡的裝備：slot 是欄位 id（要和道具的欄位相符），index 是同欄位的第幾格（戒指 0 或 1，預設 0）；enhancement 指定是哪一階的那件（預設 0，找不到就 item-not-found）；彈藥欄整疊穿上。 */
+  | { readonly type: 'equip'; readonly itemId: string; readonly slot: string; readonly index?: number; readonly enhancement?: number }
   /** 卸下一格裝備；彈藥欄整疊卸下。 */
   | { readonly type: 'unequip'; readonly slot: string; readonly index?: number }
-  /** 把背包裡的道具丟在腳下；quantity 預設 1。 */
-  | { readonly type: 'drop'; readonly itemId: string; readonly quantity?: number }
+  /** 把背包裡的道具丟在腳下；quantity 預設 1，enhancement 指定是哪一階的那件（預設 0）。 */
+  | { readonly type: 'drop'; readonly itemId: string; readonly quantity?: number; readonly enhancement?: number }
   /** 走到 NPC 旁邊，到了就發出 npc-interacted。 */
   | { readonly type: 'interact'; readonly npcId: string }
-  /** 買賣與倉庫存取（quantity 預設 1）：要站在對應 NPC 旁邊。 */
+  /** 買賣與倉庫存取（quantity 預設 1；賣出、存入、領取的 enhancement 指定是哪一階的那件，預設 0）：要站在對應 NPC 旁邊。 */
   | TownCommand
   /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }

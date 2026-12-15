@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import type { Actor, GameEvent } from '../core/events'
 import type { Game, Snapshot } from '../core/game'
+import { enhancedName } from '../core/items'
 import type { GameMap, Point, Tile } from '../core/map'
 import { playerArt } from '../data/art'
 import { ActorSprite, type Pose } from './actor-sprite'
@@ -182,7 +183,7 @@ export class WorldScene extends Phaser.Scene {
     if (event.type === 'level-up') {
       floatText(this, this.above(snapshot.player), '升級！', textColors.levelUp, depth)
     } else if (event.type === 'loot-dropped' && drop) {
-      floatText(this, this.above(event), drop.name, rarityColors[drop.rarity], depth)
+      floatText(this, this.above(event), enhancedName(drop), rarityColors[drop.rarity], depth)
     } else if (gold) {
       floatText(this, this.above(snapshot.player), `+${gold.amount}`, goldColor, depth)
     } else if (event.type === 'counter-struck') {

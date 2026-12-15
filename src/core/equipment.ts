@@ -1,17 +1,16 @@
 import { characterRules } from '../data/character'
 import type { ClassDef } from '../data/classes'
-import { ammoSlotId, offhandSlotId, weaponSlotId, type AmmoCategory, type EquipmentSlots } from '../data/equipment'
+import { ammoSlotId, offhandSlotId, weaponSlotId, type AmmoCategory } from '../data/equipment'
 import { bonusKeys } from '../data/items'
 import type { DamageClass, Grip, WeaponTypes } from '../data/weapons'
 import type { DerivedStats, DerivedStatKey } from './stats'
 import type { GameEvent } from './events'
-import { addItem, countInPack, removeItem, wornIn, wornItemIds, type InventoryRejection, type InventoryState } from './inventory'
+import { effectiveBonuses, instanceInfo, type EnhancementRules } from './enhancement'
+import { addItem, countInPack, removeItem, wornIn, wornInstances, type InventoryRejection, type InventoryState } from './inventory'
 import { itemInfo, itemRef, slotIdOf, type ItemInfo, type Items } from './items'
 
 /** 穿脫裝備需要知道的資料表。 */
-export interface GearRules {
-  readonly items: Items
-  readonly slots: EquipmentSlots
+export interface GearRules extends EnhancementRules {
   readonly weaponTypes: WeaponTypes
 }
 
@@ -45,8 +44,8 @@ export interface WeaponProfile {
 const bareHanded: WeaponProfile = { typeId: null, grip: 'one-handed', damageClass: 'melee', intervalMs: characterRules.attackIntervalMs, range: 1, ammo: undefined }
 
 function weaponInfo(inventory: InventoryState, items: Items): ItemInfo | null {
-  const id = wornIn(inventory, weaponSlotId)
-  return id === null ? null : itemInfo(items, id)
+  const worn = wornIn(inventory, weaponSlotId)
+  return worn === null ? null : itemInfo(items, worn.itemId)
 }
 
 /** 手上武器的類型與個別覆寫（攻擊間隔）合併後的出手方式。 */
@@ -57,17 +56,17 @@ export function weaponProfile(inventory: InventoryState, { items, weaponTypes }:
   return { typeId: info.weaponType ?? null, grip: type.grip, damageClass: type.damageClass, intervalMs: info.intervalMs ?? type.intervalMs, range: info.range ?? type.range, ammo: type.ammo }
 }
 
-/** 身上所有裝備提供的衍生數值加成：武器攻擊與命中依手上武器的傷害類別併入近戰或遠程那一組，其餘照鍵相加。 */
-export function equipmentBonuses(inventory: InventoryState, rules: Pick<GearRules, 'items' | 'weaponTypes'>): Partial<DerivedStats> {
+/** 身上所有裝備提供的衍生數值加成（含強化階給的）：武器攻擊與命中依手上武器的傷害類別併入近戰或遠程那一組，其餘照鍵相加。 */
+export function equipmentBonuses(inventory: InventoryState, rules: GearRules): Partial<DerivedStats> {
   const ranged = weaponProfile(inventory, rules).damageClass === 'ranged'
   const totals: Partial<Record<DerivedStatKey, number>> = {}
   const add = (key: DerivedStatKey, value: number) => {
     totals[key] = (totals[key] ?? 0) + value
   }
-  for (const id of wornItemIds(inventory)) {
-    const info = itemInfo(rules.items, id)
+  for (const instance of wornInstances(inventory)) {
+    const bonuses = effectiveBonuses(rules, instance)
     for (const key of bonusKeys) {
-      const value = info?.bonuses[key] ?? 0
+      const value = bonuses[key] ?? 0
       if (key === 'weaponAttack') add(ranged ? 'rangedDamage' : 'meleeDamage', value)
       else if (key === 'weaponHit') add(ranged ? 'rangedHit' : 'meleeHit', value)
       else add(key, value)
@@ -113,11 +112,11 @@ function equipAmmo(inventory: InventoryState, items: Items, info: ItemInfo): Equ
   return { ok: true, inventory: { ...returned, ammo: { itemId: info.id, quantity: inSlot + moved } }, events: worn(info, ammoSlotId, 0, moved, 'equipped') }
 }
 
-/** 穿上背包裡的一件裝備（戒指帶第幾格）；該格原有的裝備回到背包。握法衝突不自動卸下。 */
-export function equipItem(inventory: InventoryState, rules: GearRules, wearer: Wearer, itemId: string, slotId: string, index: number): EquipChange {
+/** 穿上背包裡的一件裝備實例（道具 id 加強化階，缺省 0；戒指帶第幾格）；該格原有的裝備回到背包。握法衝突不自動卸下。 */
+export function equipItem(inventory: InventoryState, rules: GearRules, wearer: Wearer, itemId: string, slotId: string, index: number, enhancement = 0): EquipChange {
   const { items, slots } = rules
-  const info = itemInfo(items, itemId)
-  if (!info || countInPack(inventory.pack, itemId) === 0) return { ok: false, reason: 'item-not-found' }
+  const info = instanceInfo(rules, { itemId, enhancement })
+  if (!info || countInPack(inventory.pack, itemId, enhancement) === 0) return { ok: false, reason: 'item-not-found' }
   const target = slotIdOf(info)
   if (!target) return { ok: false, reason: 'not-equippable' }
   const capacity = slots.find(slot => slot.id === slotId)?.capacity ?? 0
@@ -125,16 +124,17 @@ export function equipItem(inventory: InventoryState, rules: GearRules, wearer: W
   const refused = checkWear(info, slotId, inventory, rules, wearer)
   if (refused) return { ok: false, reason: refused }
   if (slotId === ammoSlotId) return equipAmmo(inventory, items, info)
-  const removed = removeItem(inventory, itemId, 1)
+  const removed = removeItem(inventory, itemId, 1, enhancement)
   if (!removed) return { ok: false, reason: 'item-not-found' }
   const previous = wornIn(inventory, slotId, index)
-  const cells = (inventory.equipment[slotId] ?? []).map((id, at) => (at === index ? itemId : id))
+  const cells = (inventory.equipment[slotId] ?? []).map((cell, at) => (at === index ? { itemId, enhancement } : cell))
   const dressed = { ...removed, equipment: { ...removed.equipment, [slotId]: cells } }
-  return { ok: true, inventory: previous ? addItem(dressed, items, previous, 1) : dressed, events: worn(info, slotId, index, 1, 'equipped') }
+  return { ok: true, inventory: previous ? addItem(dressed, items, previous.itemId, 1, previous.enhancement) : dressed, events: worn(info, slotId, index, 1, 'equipped') }
 }
 
 /** 卸下一格裝備；彈藥欄整疊回背包。 */
-export function unequipItem(inventory: InventoryState, items: Items, slotId: string, index: number): EquipChange {
+export function unequipItem(inventory: InventoryState, rules: GearRules, slotId: string, index: number): EquipChange {
+  const { items } = rules
   if (slotId === ammoSlotId) {
     const stack = inventory.ammo
     const info = stack && itemInfo(items, stack.itemId)
@@ -143,11 +143,11 @@ export function unequipItem(inventory: InventoryState, items: Items, slotId: str
   }
   const cells = inventory.equipment[slotId]
   if (!cells || !Number.isInteger(index) || index < 0 || index >= cells.length) return { ok: false, reason: 'slot-mismatch' }
-  const id = cells[index] ?? null
-  const info = id === null ? null : itemInfo(items, id)
-  if (!id || !info) return { ok: false, reason: 'nothing-equipped' }
+  const cell = cells[index] ?? null
+  const info = cell && instanceInfo(rules, cell)
+  if (!cell || !info) return { ok: false, reason: 'nothing-equipped' }
   const bare = { ...inventory, equipment: { ...inventory.equipment, [slotId]: cells.map((other, at) => (at === index ? null : other)) } }
-  return { ok: true, inventory: addItem(bare, items, id, 1), events: worn(info, slotId, index, 1, 'unequipped') }
+  return { ok: true, inventory: addItem(bare, items, cell.itemId, 1, cell.enhancement), events: worn(info, slotId, index, 1, 'unequipped') }
 }
 
 /** 資料表的一致性（開局檢查）：結構性欄位都在、道具的欄位與武器類型與材質都存在、職業引用的武器類型都存在；不合就丟例外。專屬職業引用的職業 id 由內容測試檢查。 */

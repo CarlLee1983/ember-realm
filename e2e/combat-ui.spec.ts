@@ -30,7 +30,7 @@ const hunterSave = (weapon: string | null, ammo: number) => ({
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 } },
   player: { mapId: 'town', x: 11, y: 9 },
-  inventory: { gold: 0, pack: [], equipment: { ...noGear.equipment, weapon: [weapon] }, ammo: ammo > 0 ? { itemId: 'ash-arrow', quantity: ammo } : null },
+  inventory: { gold: 0, pack: [], equipment: { ...noGear.equipment, weapon: [weapon === null ? null : { itemId: weapon, enhancement: 0 }] }, ammo: ammo > 0 ? { itemId: 'ash-arrow', quantity: ammo } : null },
   storage: [],
   learnedSkills: ['precise-shot', 'cinder-arrow'],
   hotbar: emptyHotbar,

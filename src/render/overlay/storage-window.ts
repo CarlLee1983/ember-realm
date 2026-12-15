@@ -1,5 +1,6 @@
 import type { Game } from '../../core/game'
 import type { PackEntrySnapshot } from '../../core/inventory'
+import { enhancedName } from '../../core/items'
 import type { StorageEntrySnapshot } from '../../core/storage'
 import { loadSummary } from '../item-labels'
 import { button, el } from './dom'
@@ -7,7 +8,7 @@ import { itemName } from './item-parts'
 import { windowHeader } from './live-window'
 import { createServiceWindow, type ServiceWindow } from './service-window'
 
-type Move = (command: { type: 'deposit' | 'withdraw'; itemId: string; quantity?: number }) => void
+type Move = (command: { type: 'deposit' | 'withdraw'; itemId: string; quantity?: number; enhancement?: number }) => void
 
 function row(entry: PackEntrySnapshot | StorageEntrySnapshot, verb: '存入' | '取出', type: 'deposit' | 'withdraw', move: Move): HTMLElement {
   const { item, quantity } = entry
@@ -15,8 +16,8 @@ function row(entry: PackEntrySnapshot | StorageEntrySnapshot, verb: '存入' | '
     'li',
     { 'data-testid': `${type}-item` },
     itemName(item, quantity),
-    button(verb, `${verb}${item.name}`, () => move({ type, itemId: item.id })),
-    ...(quantity > 1 ? [button(`全部${verb}`, `全部${verb}${item.name}`, () => move({ type, itemId: item.id, quantity }))] : []),
+    button(verb, `${verb}${enhancedName(item)}`, () => move({ type, itemId: item.id, enhancement: item.enhancement })),
+    ...(quantity > 1 ? [button(`全部${verb}`, `全部${verb}${enhancedName(item)}`, () => move({ type, itemId: item.id, quantity, enhancement: item.enhancement }))] : []),
   )
 }
 

@@ -2,12 +2,14 @@ import { characterRules } from '../data/character'
 import { regenRules } from '../data/combat'
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
+import type { EnhancementData } from '../data/enhancement'
 import type { EquipmentSlots } from '../data/equipment'
 import type { WeaponTypes } from '../data/weapons'
 import { clampVitals, deriveStats, type Attributes, type CharacterState, type DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
+import { checkEnhancementData } from './enhancement'
 import { checkGearData, equipmentBonuses, weaponProfile, type GearRules } from './equipment'
 import { checkFireData } from './firing'
 import { checkStatusData } from './status-data'
@@ -47,6 +49,8 @@ export interface GameOptions {
   readonly weaponTypes: WeaponTypes
   /** 裝備欄位資料（十格加彈藥欄）；道具的欄位與存檔的裝備都以它為準。 */
   readonly equipmentSlots: EquipmentSlots
+  /** 強化資料：階數上限、安全線、成功率與每階加成；道具實例的有效加成與存檔的強化階夾值都以它為準。 */
+  readonly enhancement: EnhancementData
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -120,10 +124,11 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, save }: GameOptions): Session {
+export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, save }: GameOptions): Session {
   checkWorld(world, monsterKinds)
-  const gear = { items, slots: equipmentSlots, weaponTypes }
+  const gear = { items, slots: equipmentSlots, weaponTypes, enhancement }
   checkGearData(gear, classes)
+  checkEnhancementData(gear, weaponTypes)
   if (save && !classes[save.character.classId]) throw new Error(`職業資料沒有存檔的職業：${save.character.classId}`)
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
@@ -139,7 +144,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   const map = mapOf(world, opening.mapId)
   const found = finders.get(opening.mapId)
   if (!found) throw new Error(`世界沒有這張地圖：${opening.mapId}`)
-  const ground = save ? restoreGroundItems(save.groundItems, items, world, 0) : []
+  const ground = save ? restoreGroundItems(save.groundItems, gear, world, 0) : []
   const learned = save ? restoreLearned(save.learnedSkills, skills, classes[save.character.classId]) : []
   const session: Session = {
     world,
@@ -162,8 +167,8 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     pendingSkill: null,
     pickupTarget: null,
     interactTarget: null,
-    inventory: save ? restoreInventory(save.inventory, items, equipmentSlots) : emptyInventory(equipmentSlots),
-    storage: save ? restoreStorage(save.storage, items) : [],
+    inventory: save ? restoreInventory(save.inventory, gear) : emptyInventory(equipmentSlots),
+    storage: save ? restoreStorage(save.storage, gear) : [],
     hotbar: save ? restoreHotbar(save.hotbar, skills, items, learned) : emptyHotbar,
     learned,
     cooldowns: {},

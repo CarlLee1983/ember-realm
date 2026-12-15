@@ -196,7 +196,7 @@ describe('屬性重置道具的購買價', () => {
     expect(game.dispatch({ type: 'buy', itemId: 'reset' })).toEqual({ ok: true })
 
     expect(game.snapshot().inventory).toMatchObject({ gold: 500, pack: [{ item: { id: 'reset' }, quantity: 1 }] })
-    expect(game.drainEvents()).toContainEqual({ type: 'transaction', action: 'buy', itemId: 'reset', name: '屬性重置道具', rarity: 'uncommon', quantity: 1, gold: 500 })
+    expect(game.drainEvents()).toContainEqual({ type: 'transaction', action: 'buy', itemId: 'reset', name: '屬性重置道具', rarity: 'uncommon', enhancement: 0, quantity: 1, gold: 500 })
   })
 
   it('金幣不足以支付當下價格就被拒：499 金幣買不起 500', () => {

@@ -126,7 +126,7 @@ describe('地上的道具', () => {
     game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
     const events = collectUntil(game, found => found.some(event => event.type === 'map-changed'))
     expect(game.snapshot().groundItems).toEqual([])
-    expect(events).toContainEqual({ type: 'item-expired', groundItemId: id, loot: { kind: 'item', itemId: 'shell', name: '甲殼', rarity: 'common', quantity: 1 } })
+    expect(events).toContainEqual({ type: 'item-expired', groundItemId: id, loot: { kind: 'item', itemId: 'shell', name: '甲殼', rarity: 'common', enhancement: 0, quantity: 1 } })
   })
 })
 

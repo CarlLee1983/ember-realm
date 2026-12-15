@@ -1,5 +1,6 @@
 import { levelCap } from '../core/character'
 import type { Actor, GameEvent } from '../core/events'
+import { enhancedName } from '../core/items'
 import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
 import { rejectMessages, statusLabels } from './overlay/labels'
@@ -18,7 +19,7 @@ const colorOf = (loot: Loot) => (loot.kind === 'gold' ? goldColor : rarityColors
 
 function lootText(loot: Loot): string {
   if (loot.kind === 'gold') return `金幣 ×${loot.amount}`
-  return loot.quantity > 1 ? `${loot.name} ×${loot.quantity}` : loot.name
+  return loot.quantity > 1 ? `${enhancedName(loot)} ×${loot.quantity}` : enhancedName(loot)
 }
 
 /** 事件對應的訊息欄文字；沒有要顯示的事件回傳 null。monsterName 把怪物 id 轉成名稱。 */
@@ -53,20 +54,20 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain('你倒下了，在城鎮重生')
     case 'loot-dropped': {
       const drop = notableDrop(event)
-      return drop && { text: `【${rarityLabels[drop.rarity]}掉寶】${drop.name}掉在地上了！`, color: colorOf(drop) }
+      return drop && { text: `【${rarityLabels[drop.rarity]}掉寶】${enhancedName(drop)}掉在地上了！`, color: colorOf(drop) }
     }
     case 'picked-up':
       return { text: `你撿起了${lootText(event.loot)}`, color: colorOf(event.loot) }
     case 'item-expired': {
       const expired = notableExpiry(event)
-      return expired && { text: `${expired.name}消失在地上了`, color: colorOf(expired) }
+      return expired && { text: `${enhancedName(expired)}消失在地上了`, color: colorOf(expired) }
     }
     case 'dropped':
       return { text: `你丟下了${lootText(event.loot)}`, color: colorOf(event.loot) }
     case 'equipped':
-      return { text: `你穿上了${event.name}`, color: rarityColors[event.rarity] }
+      return { text: `你穿上了${enhancedName(event)}`, color: rarityColors[event.rarity] }
     case 'unequipped':
-      return { text: `你卸下了${event.name}`, color: rarityColors[event.rarity] }
+      return { text: `你卸下了${enhancedName(event)}`, color: rarityColors[event.rarity] }
     case 'pickup-refused':
       return { text: `負重已滿，撿不起${lootText(event.loot)}`, color: textColors.damageTaken }
     case 'encumbrance-changed':
@@ -117,7 +118,7 @@ export function describeDeathLoss(event: GameEvent): readonly Message[] {
   return [
     ...(expLost > 0 ? [plain(`損失了 ${expLost} 點經驗`)] : []),
     ...(levelAfter < levelBefore ? [plain(`等級從 ${levelBefore} 級降到 ${levelAfter} 級`)] : []),
-    ...(dropped ? [{ text: `${dropped.name}從你身上掉落在死亡的地點，記得去撿回來`, color: rarityColors[dropped.rarity] }] : []),
+    ...(dropped ? [{ text: `${enhancedName(dropped)}從你身上掉落在死亡的地點，記得去撿回來`, color: rarityColors[dropped.rarity] }] : []),
   ]
 }
 

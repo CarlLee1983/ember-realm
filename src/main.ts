@@ -3,6 +3,7 @@ import { createGame, type Snapshot } from './core/game'
 import type { Tile } from './core/map'
 import { mulberry32 } from './core/random'
 import { classes } from './data/classes'
+import { enhancementData } from './data/enhancement'
 import { equipmentSlots } from './data/equipment'
 import { items } from './data/items'
 import { monsterKinds } from './data/monsters'
@@ -44,7 +45,7 @@ declare global {
   }
 }
 
-const store = createSaveStore(localStorage, classes, { items, weaponTypes })
+const store = createSaveStore(localStorage, classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
 const stored = store.load()
 const unreadable = stored.status === 'rejected' ? { reason: stored.reason, detail: stored.detail, backup: store.backUpRaw(stored.reason) } : undefined
 const core = createGame({
@@ -56,6 +57,7 @@ const core = createGame({
   classes,
   weaponTypes,
   equipmentSlots,
+  enhancement: enhancementData,
   save: stored.status === 'found' ? stored.save : undefined,
 })
 const autosave = createAutosave(core, store)

@@ -29,7 +29,7 @@ function untilAttack(game: Game) {
 }
 
 const shot = (id: number, hit: boolean, damage: number) => ({ type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id }, hit, damage, ranged: true })
-const spent = (remaining: number, itemId = 'arrow', name = '箭', rarity = 'common') => ({ type: 'ammo-spent', itemId, name, rarity, remaining })
+const spent = (remaining: number, itemId = 'arrow', name = '箭', rarity = 'common') => ({ type: 'ammo-spent', itemId, name, rarity, enhancement: 0, remaining })
 
 describe('弓的普通攻擊', () => {
   it('目標在射程內且看得到：原地出手，命中與未命中各扣一支箭', () => {
@@ -219,7 +219,7 @@ describe('技能的出手檢查', () => {
 
     const events = collect(game, 3100).filter(event => event.type === 'ammo-spent' || event.type === 'ammo-low')
 
-    expect(events).toEqual([spent(20), spent(19), { type: 'ammo-low', itemId: 'arrow', name: '箭', rarity: 'common', remaining: 19 }, spent(18), spent(17)])
+    expect(events).toEqual([spent(20), spent(19), { type: 'ammo-low', itemId: 'arrow', name: '箭', rarity: 'common', enhancement: 0, remaining: 19 }, spent(18), spent(17)])
   })
 
   it('重擊類技能依手上武器選遠程那一組，持弓時要箭、射程用弓的；持劍打不到遠處', () => {

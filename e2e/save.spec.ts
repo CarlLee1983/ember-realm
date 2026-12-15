@@ -28,7 +28,7 @@ const importedSave = {
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
   player: fieldEntrance,
-  inventory: { gold: 12, pack: [{ itemId: 'ash-shell', quantity: 3 }], ...noGear },
+  inventory: { gold: 12, pack: [{ itemId: 'ash-shell', enhancement: 0, quantity: 3 }], ...noGear },
   storage: [],
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,

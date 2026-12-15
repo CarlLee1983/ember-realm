@@ -1,5 +1,6 @@
 import type { Game } from '../../core/game'
 import type { PackEntrySnapshot } from '../../core/inventory'
+import { enhancedName } from '../../core/items'
 import { sellPrice } from '../../core/shop'
 import { kindLabels, loadSummary } from '../item-labels'
 import { button, el } from './dom'
@@ -9,15 +10,15 @@ import { createServiceWindow, type ServiceWindow } from './service-window'
 
 /** 商店視窗：商人的價目（購買）與背包裡可賣的道具（賣出，賣價是基準價的一半）。 */
 export function createShopWindow(root: HTMLElement, game: Game): ServiceWindow {
-  const sellRow = (entry: PackEntrySnapshot, run: (command: { type: 'sell'; itemId: string; quantity?: number }) => void) => {
+  const sellRow = (entry: PackEntrySnapshot, run: (command: { type: 'sell'; itemId: string; quantity?: number; enhancement?: number }) => void) => {
     const { item, quantity } = entry
     return el(
       'li',
       { 'data-testid': 'sell-item' },
       itemName(item, quantity),
       el('span', { class: 'weight' }, `賣價 ${sellPrice(item)}`),
-      button('賣出', `賣出${item.name}`, () => run({ type: 'sell', itemId: item.id })),
-      ...(quantity > 1 ? [button('全部賣出', `全部賣出${item.name}`, () => run({ type: 'sell', itemId: item.id, quantity }))] : []),
+      button('賣出', `賣出${enhancedName(item)}`, () => run({ type: 'sell', itemId: item.id, enhancement: item.enhancement })),
+      ...(quantity > 1 ? [button('全部賣出', `全部賣出${enhancedName(item)}`, () => run({ type: 'sell', itemId: item.id, quantity, enhancement: item.enhancement }))] : []),
     )
   }
 

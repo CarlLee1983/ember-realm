@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
+import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
@@ -11,7 +12,7 @@ import { mulberry32 } from './random'
 import { parseSave } from './save'
 
 /** 用正式的世界與職業資料建角：每個職業的起始配備、起手技能、快捷欄與衍生數值，加上存檔來回。 */
-const newGame = (save?: Parameters<typeof createGame>[0]['save']) => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, save })
+const newGame = (save?: Parameters<typeof createGame>[0]['save']) => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData, save })
 const create = (classId: string, points: Partial<Record<'str' | 'dex' | 'con' | 'int' | 'spi', number>>) => {
   const game = newGame()
   const result = game.dispatch({ type: 'create-character', classId, name: '艾倫', points: { str: 0, dex: 0, con: 0, int: 0, spi: 0, ...points } })
@@ -70,7 +71,7 @@ describe('用正式資料建角', () => {
       const { game } = create(classId, points)
       const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
       expect(save, classId).not.toBeNull()
-      const parsed = parseSave(JSON.parse(JSON.stringify(save)), classes, { items, weaponTypes })
+      const parsed = parseSave(JSON.parse(JSON.stringify(save)), classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
       if (!parsed.ok) throw new Error(`${classId} 的存檔讀不回來`)
 
       const reloaded = newGame(parsed.save).snapshot()

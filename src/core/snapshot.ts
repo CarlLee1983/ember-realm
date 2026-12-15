@@ -70,12 +70,12 @@ export function buildSnapshot(s: Session): Snapshot {
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
     inventory: inventorySnapshot(
       s.inventory,
-      s.items,
+      s.gear,
       character && (held => statsWith(s, character, held)),
       character && (itemId => learnInfo(s.items, s.skills, classOf(s, character), character.level, s.learned, itemId)),
     ),
     npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, character?.highestLevel ?? 0))),
-    storage: storageSnapshot(s.storage, s.items),
+    storage: storageSnapshot(s.storage, s.gear),
     skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),
     classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources).map(entry => freezeDeep(entry)) : []),
     buffs: buffSnapshots(s.buffs, s.timeMs),
@@ -92,8 +92,8 @@ function savedInventory({ inventory }: Session): SaveData['inventory'] {
   const { gold, pack, equipment, ammo } = inventory
   return {
     gold,
-    pack: pack.map(({ itemId, quantity }) => ({ itemId, quantity })),
-    equipment: Object.fromEntries(Object.entries(equipment).map(([slotId, cells]) => [slotId, [...cells]])),
+    pack: pack.map(({ itemId, enhancement, quantity }) => ({ itemId, enhancement, quantity })),
+    equipment: Object.fromEntries(Object.entries(equipment).map(([slotId, cells]) => [slotId, cells.map(cell => cell && { itemId: cell.itemId, enhancement: cell.enhancement })])),
     ammo: ammo && { ...ammo },
   }
 }
@@ -108,7 +108,7 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     character: { ...s.character, attributes: { ...s.character.attributes } },
     player: { mapId: s.mapId, x, y },
     inventory: savedInventory(s),
-    storage: s.storage.map(({ itemId, quantity }) => ({ itemId, quantity })),
+    storage: s.storage.map(({ itemId, enhancement, quantity }) => ({ itemId, enhancement, quantity })),
     hotbar: s.hotbar.map(entry => entry && { ...entry }),
     learnedSkills: [...s.learned],
     casualMode: s.casualMode,

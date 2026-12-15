@@ -20,7 +20,7 @@ describe('穿上與卸下', () => {
 
     expect(game.dispatch({ type: 'equip', itemId: 'sword', slot: 'weapon' })).toEqual({ ok: true })
 
-    expect(game.drainEvents()).toEqual([{ type: 'equipped', slot: 'weapon', index: 0, quantity: 1, itemId: 'sword', name: '短劍', rarity: 'common' }, { type: 'save-due' }])
+    expect(game.drainEvents()).toEqual([{ type: 'equipped', slot: 'weapon', index: 0, quantity: 1, itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0 }, { type: 'save-due' }])
     expect(wornOf(game)).toEqual({ weapon: 'sword', body: null })
     expect(packOf(game)).toEqual([{ id: 'shell', quantity: 1 }])
     expect(game.snapshot().character?.derived).toEqual({ ...baseStats, meleeDamage: 19 })
@@ -54,7 +54,7 @@ describe('穿上與卸下', () => {
 
     expect(game.dispatch({ type: 'unequip', slot: 'weapon' })).toEqual({ ok: true })
 
-    expect(game.drainEvents()).toEqual([{ type: 'unequipped', slot: 'weapon', index: 0, quantity: 1, itemId: 'blade', name: '長劍', rarity: 'rare' }, { type: 'save-due' }])
+    expect(game.drainEvents()).toEqual([{ type: 'unequipped', slot: 'weapon', index: 0, quantity: 1, itemId: 'blade', name: '長劍', rarity: 'rare', enhancement: 0 }, { type: 'save-due' }])
     expect(game.snapshot().character?.derived).toMatchObject({ meleeDamage: 15, meleeHit: 21, defense: 9 })
     expect(packOf(game)).toEqual([{ id: 'blade', quantity: 1 }])
     expect(wornOf(game)).toEqual({ weapon: null, body: 'vest' })
@@ -110,7 +110,7 @@ describe('丟棄', () => {
 
     expect(game.dispatch({ type: 'drop', itemId: 'sword' })).toEqual({ ok: true })
 
-    const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', quantity: 1 }
+    const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0, quantity: 1 }
     expect(game.drainEvents()).toEqual([{ type: 'dropped', groundItemId: 1, loot: sword }])
     expect(packOf(game)).toEqual([{ id: 'potion', quantity: 3 }])
     expect(game.snapshot().groundItems.map(({ id, x, y, loot }) => ({ id, x, y, loot }))).toEqual([{ id: 1, x: 4, y: 0, loot: sword }])
@@ -126,7 +126,7 @@ describe('丟棄', () => {
     game.dispatch({ type: 'drop', itemId: 'potion', quantity: 2 })
 
     expect(packOf(game)).toEqual([{ id: 'potion', quantity: 1 }])
-    expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'potion', name: '藥水', rarity: 'common', quantity: 2 }])
+    expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'potion', name: '藥水', rarity: 'common', enhancement: 0, quantity: 2 }])
     game.dispatch({ type: 'pick-up', groundItemId: 1 })
     collectUntil(game, events => events.some(event => event.type === 'picked-up'))
     expect(packOf(game)).toEqual([{ id: 'potion', quantity: 3 }])

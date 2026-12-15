@@ -77,6 +77,8 @@ export interface ItemDef {
   readonly armorMaterial?: ArmorMaterial
   /** 專屬職業；有填就只有清單內的職業能穿。 */
   readonly classRestriction?: readonly string[]
+  /** 覆寫所屬強化類別的安全線（見 EnhancementData）；沒給就用類別的安全線。 */
+  readonly safeLevel?: number
   /** 覆寫武器類型的預設射程與攻擊間隔。 */
   readonly range?: number
   readonly intervalMs?: number

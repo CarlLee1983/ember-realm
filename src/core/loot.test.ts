@@ -10,7 +10,7 @@ const line = (...xs: number[]) => parseMap(['..........'], { x: 0, y: 0 }, xs.ma
 const killed = (events: readonly GameEvent[]) => events.some(event => event.type === 'killed')
 const lootEvents = (events: readonly GameEvent[]) => events.filter(event => event.type === 'loot-dropped')
 
-const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', quantity: 1 }
+const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0, quantity: 1 }
 
 /**
  * 站在怪物旁一擊斃命（HP 1），之後的亂數依序是 rolls：先掉寶表的條目、再金幣的機率與數量。
@@ -80,8 +80,8 @@ describe('掉寶', () => {
     const { events } = killWithLoot(table, [0, 0])
 
     expect(lootEvents(events).map(event => event.type === 'loot-dropped' && event.loot)).toEqual([
-      { kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', quantity: 1 },
-      { kind: 'item', itemId: 'crown', name: '王冠', rarity: 'epic', quantity: 1 },
+      { kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', enhancement: 0, quantity: 1 },
+      { kind: 'item', itemId: 'crown', name: '王冠', rarity: 'epic', enhancement: 0, quantity: 1 },
     ])
   })
 

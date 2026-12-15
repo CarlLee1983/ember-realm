@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameEvent } from './events'
 import { parseMap, type NpcDef } from './map'
-import type { SaveData } from './save'
-import { collectUntil, createGameWithInventory, createTestGame, type TestGameOptions, noGear, wearing } from './test-support'
+import { collectUntil, createGameWithInventory, createTestGame, type InventoryFixture, type TestGameOptions, noGear, wearing } from './test-support'
 
 const merchant: NpcDef = {
   id: 'shop',
@@ -23,13 +22,13 @@ const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
 const interacted = (events: readonly GameEvent[]) => events.some(event => event.type === 'npc-interacted')
 
 /** 預設站在 (2, 0)：商人在 (3, 0) 旁邊，倉庫管理員（9, 0）與守衛（6, 2）都離得遠。 */
-function townGame(inventory: Partial<SaveData['inventory']> = {}, options: TestGameOptions = {}, spawn = { x: 2, y: 0 }) {
+function townGame(inventory: Partial<InventoryFixture> = {}, options: TestGameOptions = {}, spawn = { x: 2, y: 0 }) {
   const map = parseMap(rows, spawn, [], { npcs: [merchant, keeper, guard] })
   return createGameWithInventory(map, { gold: 0, pack: [], ...bare, ...inventory }, options)
 }
 
 /** 站在 (8, 0)：倉庫管理員在隔壁。 */
-const atVault = (inventory: Partial<SaveData['inventory']> = {}, options: TestGameOptions = {}) => townGame(inventory, options, { x: 8, y: 0 })
+const atVault = (inventory: Partial<InventoryFixture> = {}, options: TestGameOptions = {}) => townGame(inventory, options, { x: 8, y: 0 })
 
 describe('和 NPC 互動', () => {
   it('走到商人旁邊就停下，發出 npc-interacted；NPC 佔著自己的格子', () => {
@@ -119,7 +118,7 @@ describe('商店：購買', () => {
     expect(game.dispatch({ type: 'buy', itemId: 'potion', quantity: 2 })).toEqual({ ok: true })
 
     expect(game.snapshot().inventory).toMatchObject({ gold: 10, weight: 4, pack: [{ item: { id: 'potion' }, quantity: 2 }] })
-    expect(game.drainEvents()).toEqual([{ type: 'transaction', action: 'buy', itemId: 'potion', name: '藥水', rarity: 'common', quantity: 2, gold: 10 }, { type: 'save-due' }])
+    expect(game.drainEvents()).toEqual([{ type: 'transaction', action: 'buy', itemId: 'potion', name: '藥水', rarity: 'common', enhancement: 0, quantity: 2, gold: 10 }, { type: 'save-due' }])
   })
 
   it('數量省略就是 1；裝備買幾件佔幾格', () => {
@@ -184,7 +183,7 @@ describe('商店：賣出', () => {
     expect(game.dispatch({ type: 'sell', itemId: 'sword' })).toEqual({ ok: true })
 
     expect(game.snapshot().inventory).toMatchObject({ gold: 5, weight: 0, pack: [] })
-    expect(game.drainEvents()).toEqual([{ type: 'transaction', action: 'sell', itemId: 'sword', name: '短劍', rarity: 'common', quantity: 1, gold: 5 }, { type: 'save-due' }])
+    expect(game.drainEvents()).toEqual([{ type: 'transaction', action: 'sell', itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0, quantity: 1, gold: 5 }, { type: 'save-due' }])
   })
 
   it('疊放的道具可以只賣一部分；單價 2.5 捨去成 2', () => {
@@ -224,7 +223,7 @@ describe('倉庫', () => {
 
     expect(game.snapshot().inventory).toMatchObject({ weight: 2, pack: [{ item: { id: 'potion' }, quantity: 1 }] })
     expect(game.snapshot().storage).toMatchObject([{ item: { id: 'potion', name: '藥水' }, quantity: 2 }])
-    expect(game.drainEvents()).toEqual([{ type: 'transaction', action: 'deposit', itemId: 'potion', name: '藥水', rarity: 'common', quantity: 2, gold: 0 }, { type: 'save-due' }])
+    expect(game.drainEvents()).toEqual([{ type: 'transaction', action: 'deposit', itemId: 'potion', name: '藥水', rarity: 'common', enhancement: 0, quantity: 2, gold: 0 }, { type: 'save-due' }])
   })
 
   it('取出：回到背包、負重增加；再存同一種會疊在一起', () => {

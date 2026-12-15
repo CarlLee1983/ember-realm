@@ -12,7 +12,10 @@ export interface ItemInfo {
   readonly rarity: Rarity
   readonly weight: number
   readonly price: number
+  /** 道具資料的加成；快照與事件裡的實例已加上強化階給的加成（見 instanceInfo）。 */
   readonly bonuses: StatBonuses
+  /** 強化階；堆疊型道具恆為 0。 */
+  readonly enhancement: number
   /** 最低使用等級；沒有限制時不帶。 */
   readonly minLevel?: number
   /** 以下只有對應的道具才帶：穿戴欄位、武器類型、防具材質、專屬職業、武器覆寫的射程與間隔、彈藥資料。 */
@@ -25,15 +28,25 @@ export interface ItemInfo {
   readonly ammo?: AmmoDef
 }
 
-/** 事件與掉落指稱一件道具的方式：id、名稱、稀有度（畫面據此上色，不必再查資料表）。 */
-export interface ItemRef {
+/** 一件道具實例：道具 id 加強化階（堆疊型道具恆為 0）；兩者都相同的實例完全可互換，所以不另設編號。 */
+export interface ItemInstance {
   readonly itemId: string
+  readonly enhancement: number
+}
+
+/** 事件與掉落指稱一件道具的方式：id、強化階、名稱、稀有度（畫面據此上色，不必再查資料表）。 */
+export interface ItemRef extends ItemInstance {
   readonly name: string
   readonly rarity: Rarity
 }
 
-export function itemRef({ id, name, rarity }: ItemInfo): ItemRef {
-  return { itemId: id, name, rarity }
+export function itemRef({ id, name, rarity, enhancement }: Pick<ItemInfo, 'id' | 'name' | 'rarity' | 'enhancement'>): ItemRef {
+  return { itemId: id, enhancement, name, rarity }
+}
+
+/** 顯示名稱：強化階大於 0 時為「+N 名稱」。 */
+export function enhancedName({ name, enhancement }: Pick<ItemInfo, 'name' | 'enhancement'>): string {
+  return enhancement > 0 ? `+${enhancement} ${name}` : name
 }
 
 /** 資料表裡沒有這個 id 時回傳 null（存檔來自別的版本、被竄改）。 */
@@ -49,6 +62,7 @@ export function itemInfo(items: Items, id: string): ItemInfo | null {
     weight,
     price,
     bonuses: { ...bonuses },
+    enhancement: 0,
     ...(minLevel === undefined ? {} : { minLevel }),
     ...(slot === undefined ? {} : { slot }),
     ...(weaponType === undefined ? {} : { weaponType }),

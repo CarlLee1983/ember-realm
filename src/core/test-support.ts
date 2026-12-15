@@ -1,4 +1,6 @@
 import type { Classes } from '../data/classes'
+import { enhancementData } from '../data/enhancement'
+import type { EnhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
 import { weaponTypes } from '../data/weapons'
 import type { Attributes } from './character'
@@ -23,8 +25,8 @@ export function singleMapWorld(map: GameMap): World {
 /** 測試的地圖參數：給一張地圖就包成單圖世界，給 World 就原樣使用。 */
 const worldOf = (place: GameMap | World): World => ('maps' in place ? place : singleMapWorld(place))
 
-/** createGame 要的武器類型與裝備欄位資料（用正式資料）；直接呼叫 createGame 的測試用 `...gearData` 帶入。 */
-export const gearData = { weaponTypes, equipmentSlots }
+/** createGame 要的武器類型、裝備欄位與強化資料（用正式資料）；直接呼叫 createGame 的測試用 `...gearData` 帶入。 */
+export const gearData = { weaponTypes, equipmentSlots, enhancement: enhancementData }
 
 /** 守爐衛的初始配點：力 14、敏 10、體 12、智 8、精 8。 */
 export const wardenPoints = { str: 6, dex: 2, con: 4, int: 0, spi: 0 } as const
@@ -113,11 +115,28 @@ export const testClasses: Classes = {
 /** 沒穿任何裝備、彈藥欄是空的；背包存檔 fixture 用 `{ gold, pack, ...noGear }`。 */
 export const noGear = { equipment: emptyEquipment(equipmentSlots), ammo: null } as const
 
-/** 穿著指定裝備的存檔片段：欄位 id 對道具 id（戒指給兩格的陣列），其餘欄位是空的；ammo 是彈藥欄那一疊。 */
-export function wearing(worn: Readonly<Record<string, string | readonly (string | null)[]>>, ammo: SaveData['inventory']['ammo'] = null): Pick<SaveData['inventory'], 'equipment' | 'ammo'> {
-  const cells = Object.fromEntries(Object.entries(worn).map(([slot, value]) => [slot, typeof value === 'string' ? [value] : [...value]]))
+/** 穿在身上的一格：道具 id（強化階 0），或帶強化階的實例。 */
+type WornCell = string | { readonly itemId: string; readonly enhancement: number } | null
+
+const cellOf = (cell: WornCell) => (typeof cell === 'string' ? { itemId: cell, enhancement: 0 } : cell && { ...cell })
+
+/** 穿著指定裝備的存檔片段：欄位 id 對道具 id 或實例（戒指給兩格的陣列），其餘欄位是空的；ammo 是彈藥欄那一疊。 */
+export function wearing(worn: Readonly<Record<string, WornCell | readonly WornCell[]>>, ammo: SaveData['inventory']['ammo'] = null): Pick<SaveData['inventory'], 'equipment' | 'ammo'> {
+  const cells = Object.fromEntries(Object.entries(worn).map(([slot, value]) => [slot, Array.isArray(value) ? value.map(cellOf) : [cellOf(value as WornCell)]]))
   return { equipment: { ...emptyEquipment(equipmentSlots), ...cells }, ammo }
 }
+
+/** 測試寫存檔背包與倉庫時的一筆：強化階省略就是 0。 */
+export interface PackFixture {
+  readonly itemId: string
+  readonly quantity: number
+  readonly enhancement?: number
+}
+
+/** createGameWithInventory 的背包參數：和存檔的 inventory 相同，只是背包裡的強化階可以省略。 */
+export type InventoryFixture = Omit<SaveData['inventory'], 'pack'> & { readonly pack: readonly PackFixture[] }
+
+const packOf = (entries: readonly PackFixture[]): SaveData['storage'] => entries.map(entry => ({ ...entry, enhancement: entry.enhancement ?? 0 }))
 
 /** 測試用的小型道具資料；數值直接寫在測試的期望值裡。 */
 export const testItems: Items = {
@@ -154,8 +173,8 @@ export const testItems: Items = {
   rallyBook: { name: '激勵書', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 50, use: { kind: 'learn-skill', skillId: 'rally' } },
 }
 
-/** parseSave 驗證 HP／MP 上限時要算進身上裝備加成，所以要帶道具與武器類型資料（測試用的小型資料）。 */
-export const saveGear = { items: testItems, weaponTypes }
+/** parseSave 驗證 HP／MP 上限時要算進身上裝備加成，所以要帶道具、欄位、武器類型與強化資料（測試用的小型道具資料）。 */
+export const saveGear = { items: testItems, slots: equipmentSlots, weaponTypes, enhancement: enhancementData }
 
 /** 測試用的小型技能資料；守爐衛 1 級（力 14）近戰傷害 15、MP 34。 */
 export const testSkills: Skills = {
@@ -257,7 +276,9 @@ export interface TestGameOptions {
   /** 覆寫存檔裡的角色欄位（createGameWithInventory 用），例如造出受傷或有未分配點數的角色。 */
   readonly character?: Partial<SaveData['character']>
   /** 倉庫裡的東西（createGameWithInventory 用）；預設是空的。 */
-  readonly storage?: SaveData['storage']
+  readonly storage?: readonly PackFixture[]
+  /** 強化資料；預設是正式資料。 */
+  readonly enhancement?: EnhancementData
   /** 快捷欄配置（createGameWithInventory 用）；預設是全空。 */
   readonly hotbar?: SaveData['hotbar']
   /** 倍率（createGameWithCharacter 起用）；預設全 1，讓測試用基礎數值斷言。 */
@@ -268,8 +289,8 @@ export interface TestGameOptions {
 
 /** 測試用的遊戲資料：沒給的用小型測試資料；預設固定種子、沒有怪物種類資料。 */
 function gameOptionsOf(place: GameMap | World, options: TestGameOptions): GameOptions {
-  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses } = options
-  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData }
+  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData } = options
+  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement }
 }
 
 /** 讀檔會丟掉職業技能清單以外的技能，所以測試用 learned 額外學會的技能要先併進建角職業的清單（最低學習等級 1）。 */
@@ -300,12 +321,12 @@ export function createGameWithCharacter(place: GameMap | World, options: TestGam
 }
 
 /** 已建好角色、背包與身上裝備已是給定內容的遊戲（經由存檔讀入，與玩家重新開啟遊戲的路徑相同）。 */
-export function createGameWithInventory(place: GameMap | World, inventory: SaveData['inventory'], options: TestGameOptions = {}): Game {
+export function createGameWithInventory(place: GameMap | World, inventory: InventoryFixture, options: TestGameOptions = {}): Game {
   const save = createGameWithCharacter(place, options).save(new Date('2026-12-14T00:00:00.000Z'))
   if (!save) throw new Error('已建角的遊戲應該能存檔')
   const { character, storage = [], hotbar = save.hotbar } = options
   const restored = { ...save.character, ...character }
-  return createGame({ ...gameOptionsOf(place, options), save: { ...save, character: { ...restored, highestLevel: Math.max(restored.highestLevel, restored.level) }, inventory, storage, hotbar } })
+  return createGame({ ...gameOptionsOf(place, options), save: { ...save, character: { ...restored, highestLevel: Math.max(restored.highestLevel, restored.level) }, inventory: { ...inventory, pack: packOf(inventory.pack) }, storage: packOf(storage), hotbar } })
 }
 
 /** 依序回傳給定的值並循環；用來把命中與傷害的亂數釘死（核心每次出手先取命中、再取傷害浮動）。 */

@@ -36,8 +36,9 @@ export function buyItem(inventory: InventoryState, items: Items, stock: readonly
   return { ok: true, inventory: { ...addItem(inventory, items, itemId, quantity), gold: inventory.gold - cost }, gold: cost }
 }
 
-export function sellItem(inventory: InventoryState, items: Items, itemId: string, quantity: number): Sale {
-  const removed = removeFromPack(inventory, items, itemId, quantity)
+/** 賣出價只看道具基準價，不看強化階。 */
+export function sellItem(inventory: InventoryState, items: Items, itemId: string, quantity: number, enhancement = 0): Sale {
+  const removed = removeFromPack(inventory, items, itemId, quantity, enhancement)
   const info = itemInfo(items, itemId)
   if (!removed.ok || !info) return removed.ok ? { ok: false, reason: 'item-not-found' } : removed
   const gold = sellPrice(info) * quantity

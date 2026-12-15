@@ -17,7 +17,7 @@ const save = {
       { itemId: 'cinder-blade', quantity: 1 },
       { itemId: 'ash-shell', quantity: 3 },
     ],
-    equipment: { ...noGear.equipment, body: ['leather-vest'] }, ammo: null,
+    equipment: { ...noGear.equipment, body: [{ itemId: 'leather-vest', enhancement: 0 }] }, ammo: null,
   },
   storage: [],
   learnedSkills: starterSkills,
@@ -72,7 +72,7 @@ test('丟棄：道具離開背包、掉在角色腳下，重量減少', async ({
   await expect(page.getByTestId('inventory-weight')).toHaveText('17 / 90（18.9%）')
   const { groundItems, player } = await snapshotOf(page)
   expect(groundItems.map(item => ({ x: item.x, y: item.y, loot: item.loot }))).toEqual([
-    { x: player.x, y: player.y, loot: { kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', quantity: 1 } },
+    { x: player.x, y: player.y, loot: { kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', enhancement: 0, quantity: 1 } },
   ])
 })
 
@@ -103,7 +103,7 @@ test('戒指有兩格、彈藥放專屬的彈藥欄：穿上、卸下都以整�
 const hunterSave = {
   ...save,
   character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 } },
-  inventory: { gold: 0, pack: [{ itemId: 'wooden-buckler', quantity: 1 }], equipment: { ...noGear.equipment, weapon: ['ash-bow'], body: ['leather-vest'] }, ammo: { itemId: 'ash-arrow', quantity: 40 } },
+  inventory: { gold: 0, pack: [{ itemId: 'wooden-buckler', quantity: 1 }], equipment: { ...noGear.equipment, weapon: [{ itemId: 'ash-bow', enhancement: 0 }], body: [{ itemId: 'leather-vest', enhancement: 0 }] }, ammo: { itemId: 'ash-arrow', quantity: 40 } },
   learnedSkills: ['precise-shot', 'cinder-arrow'],
 }
 

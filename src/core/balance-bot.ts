@@ -1,5 +1,6 @@
 import { balanceStrategies, type SkillRule } from '../data/balance-strategies'
 import { classes } from '../data/classes'
+import { enhancementData } from '../data/enhancement'
 import { ammoSlotId, equipmentSlots, weaponSlotId } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
@@ -65,7 +66,7 @@ export interface BotOptions {
 const targetGear = new Set(trainingZones.flatMap(zone => zone.targetGear))
 
 export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: BotOptions): BotRun {
-  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots })
+  const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData })
   const classDef = game.classes[classId]
   const strategy = balanceStrategies[classId]
   if (!classDef || !strategy) throw new Error('職業資料或策略表沒有典型玩家的職業：' + classId)
@@ -142,7 +143,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
   function equipBetter(snap: Snapshot) {
     for (const { item } of snap.inventory.pack) {
       const slot = gearSlotOf(item)
-      if (slot !== null && gearScore(item) > gearScore(wornIn(snap, slot))) send({ type: 'equip', itemId: item.id, slot })
+      if (slot !== null && gearScore(item) > gearScore(wornIn(snap, slot))) send({ type: 'equip', itemId: item.id, slot, enhancement: item.enhancement })
     }
   }
 
@@ -197,7 +198,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
     equipBetter(snap)
     const afterEquip = game.snapshot()
     for (const { item, quantity } of afterEquip.inventory.pack) {
-      if (item.kind === 'misc' || item.kind === 'weapon' || item.kind === 'armor') send({ type: 'sell', itemId: item.id, quantity })
+      if (item.kind === 'misc' || item.kind === 'weapon' || item.kind === 'armor') send({ type: 'sell', itemId: item.id, quantity, enhancement: item.enhancement })
     }
     const merchant = game.snapshot().npcs.find(npc => npc.role === 'merchant')
     const stock = merchant?.stock ?? []
@@ -236,7 +237,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel }: Bot
     topUpPotions('mp', strategy.potions.mp)
     learnAffordableBooks(stock, goldNow)
     const leftover = game.snapshot()
-    for (const { item, quantity } of leftover.inventory.pack) if (item.kind === 'weapon' || item.kind === 'armor') send({ type: 'sell', itemId: item.id, quantity })
+    for (const { item, quantity } of leftover.inventory.pack) if (item.kind === 'weapon' || item.kind === 'armor') send({ type: 'sell', itemId: item.id, quantity, enhancement: item.enhancement })
     bagFull = false
     refused.clear()
   }

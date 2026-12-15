@@ -117,7 +117,7 @@ describe('金幣倍率', () => {
 })
 
 describe('掉寶倍率', () => {
-  const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', quantity: 1 }
+  const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0, quantity: 1 }
   const swordAt = (chance: number): LootTable => ({ entries: [{ itemId: 'sword', chance }] })
 
   it('機率乘倍率：0.1 的條目在 3 倍時等同 0.3', () => {

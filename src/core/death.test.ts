@@ -5,7 +5,7 @@ import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave, type SaveData } from './save'
 import { experienceCurve } from './experience'
-import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, testItems, testSkills, type TestGameOptions, saveGear, testClasses, gearData, wearing } from './test-support'
+import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, testItems, testSkills, type InventoryFixture, type TestGameOptions, saveGear, testClasses, gearData, wearing } from './test-support'
 import type { World } from './world'
 
 const row = '..........'
@@ -21,7 +21,7 @@ const bare = { gold: 0, pack: [], ...noGear }
 const geared = { gold: 0, pack: [], ...wearing({ weapon: 'blade', body: 'vest' }) }
 
 /** chance：死亡時「掉不掉裝備」的亂數；pick：掉哪一件。 */
-function fight(options: TestGameOptions, inventory: SaveData['inventory'] = bare, { chance = 0.5, pick = 0.5 } = {}): Game {
+function fight(options: TestGameOptions, inventory: InventoryFixture = bare, { chance = 0.5, pick = 0.5 } = {}): Game {
   return createGameWithInventory(arena, inventory, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, chance, pick), ...options })
 }
 
@@ -99,12 +99,12 @@ describe('死亡懲罰：掉裝備', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'vest', name: '背心', rarity: 'uncommon' }, mapId: 'main', tile: { x: 0, y: 0 } })
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'vest', name: '背心', rarity: 'uncommon', enhancement: 0 }, mapId: 'main', tile: { x: 0, y: 0 } })
     const { inventory, character, groundItems, timeMs } = game.snapshot()
     expect(inventory.equipment.body).toEqual([null])
     expect(inventory.equipment.weapon).toMatchObject([{ id: 'blade' }])
     expect(character?.derived.defense).toBe(6)
-    expect(groundItems).toEqual([{ id: 1, x: 0, y: 0, expiresAt: timeMs + 300_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', quantity: 1 } }])
+    expect(groundItems).toEqual([{ id: 1, x: 0, y: 0, expiresAt: timeMs + 300_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', enhancement: 0, quantity: 1 } }])
   })
 
   it('挑中第一件（武器）：長劍掉在地上，背心還穿著', () => {
@@ -112,9 +112,24 @@ describe('死亡懲罰：掉裝備', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'blade', name: '長劍', rarity: 'rare' } })
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'blade', name: '長劍', rarity: 'rare', enhancement: 0 } })
     expect(game.snapshot().inventory.equipment).toMatchObject({ weapon: [null], body: [{ id: 'vest' }] })
-    expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', quantity: 1 }])
+    expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', enhancement: 0, quantity: 1 }])
+  })
+
+  it('掉出的裝備保留強化階：事件與地上道具都帶它，撿回後仍是原階', () => {
+    const enhanced = { gold: 0, pack: [], ...wearing({ weapon: { itemId: 'blade', enhancement: 4 }, body: 'vest' }) }
+    const game = fight({ character: { level: 3, exp: 1000 } }, enhanced, { chance: 0.01, pick: 0 })
+
+    const events = dieOnce(game)
+
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'blade', name: '長劍', rarity: 'rare', enhancement: 4 } })
+    expect(game.snapshot().groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', enhancement: 4, quantity: 1 }])
+    expect(game.snapshot().character?.derived.meleeDamage).toBe(15)
+    game.dispatch({ type: 'pick-up', groundItemId: 1 })
+    collectUntil(game, found => found.some(event => event.type === 'picked-up'))
+    expect(game.snapshot().inventory.pack.map(({ item }) => [item.id, item.enhancement])).toEqual([['blade', 4]])
+    expect(game.snapshot().inventory.pack[0]?.item.bonuses).toEqual({ weaponAttack: 13, weaponHit: 2 })
   })
 
   it('機率沒抽中（0.05 以上）：什麼都不掉', () => {
@@ -242,7 +257,7 @@ describe('掉在野外的裝備', () => {
   it('在野外死亡：在城鎮復活，裝備留在野外的死亡格；回野外撿起來可以再穿上', () => {
     const { game, events } = dieInField()
 
-    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'vest', name: '背心', rarity: 'uncommon' }, mapId: 'field', tile: { x: 1, y: 0 } })
+    expect(deathOf(events)).toMatchObject({ dropped: { itemId: 'vest', name: '背心', rarity: 'uncommon', enhancement: 0 }, mapId: 'field', tile: { x: 1, y: 0 } })
     expect(game.snapshot()).toMatchObject({ mapId: 'town', player: { x: 0, y: 0 }, groundItems: [] })
 
     game.dispatch({ type: 'move', to: { x: 7, y: 0 } })
@@ -262,7 +277,7 @@ describe('掉在野外的裝備', () => {
     game.advance(299_990)
     expect(game.save(savedAt)?.groundItems).toMatchObject([{ remainingMs: 10 }])
 
-    expect(collectUntil(game, found => found.some(event => event.type === 'item-expired'))).toContainEqual({ type: 'item-expired', groundItemId: 1, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', quantity: 1 } })
+    expect(collectUntil(game, found => found.some(event => event.type === 'item-expired'))).toContainEqual({ type: 'item-expired', groundItemId: 1, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', enhancement: 0, quantity: 1 } })
     expect(game.save(savedAt)?.groundItems).toEqual([])
   })
 
@@ -273,12 +288,12 @@ describe('掉在野外的裝備', () => {
 
     const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
-    expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', quantity: 1 } }])
+    expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', enhancement: 0, quantity: 1 } }])
     const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 3, highestLevel: 3, exp: 766 } })
     loaded.dispatch({ type: 'move', to: { x: 7, y: 0 } })
     collectUntil(loaded, found => found.some(event => event.type === 'map-changed'))
-    expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 1, y: 0, expiresAt: 200_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', quantity: 1 } }])
+    expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 1, y: 0, expiresAt: 200_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', enhancement: 0, quantity: 1 } }])
   })
 })
