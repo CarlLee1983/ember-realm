@@ -137,6 +137,8 @@ export interface PackFixture {
   readonly itemId: string
   readonly quantity: number
   readonly enhancement?: number
+  /** 限時道具的剩餘毫秒；省略就是存檔沒帶（載入時算整段期限）。 */
+  readonly remainingMs?: number
 }
 
 /** createGameWithInventory 的背包參數：和存檔的 inventory 相同，只是背包裡的強化階可以省略。 */
@@ -172,6 +174,8 @@ export const testItems: Items = {
   ringB: { name: '銀戒', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 1, price: 80, bonuses: { defense: 1 } },
   arrow: { name: '箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 1, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
   fineArrow: { name: '精製箭', kind: 'ammo', rarity: 'uncommon', weight: 0.1, price: 3, ammo: { category: 'arrow', damage: 2, stackLimit: 100, onHit: { status: 'slow', chance: 0.25, durationMs: 3000, strength: 30 } } },
+  /** 限時傳送道具：綁定、期限 60 秒（正式資料是 6 遊戲小時，測試縮短好讓期限在測試內走完）。 */
+  waystone: { name: '引路石', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 100, bound: true, timed: { durationMs: 60_000 }, use: { kind: 'open-teleport' } },
   tonic: { name: '傷藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', hp: 30 } },
   elixir: { name: '魔藥', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'restore', mp: 20 } },
   scroll: { name: '卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 20, use: { kind: 'return-to-town' } },

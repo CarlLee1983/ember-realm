@@ -106,6 +106,10 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'out-of-range': '走不到能出手的位置：目標太遠或被地形隔開',
   controlled: '你被控制住了，現在什麼都做不了',
   silenced: '你被沉默了，不能施放法術（技藝還能用）',
+  'settlement-not-found': '沒有這個據點',
+  'settlement-unvisited': '還沒到過那個據點：先走到那裡，傳送師才送得過去',
+  'already-here': '你已經在那個據點了',
+  'item-bound': '綁定的道具不能賣、不能存、不能丟',
 }
 
 /** 狀態效果的名稱；訊息欄與狀態圖示列共用。 */

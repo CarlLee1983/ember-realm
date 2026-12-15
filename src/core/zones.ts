@@ -1,4 +1,5 @@
 import type { DeathGrade } from '../data/death'
+import { teleportRules } from '../data/teleport'
 import type { TrainingZone } from '../data/zones'
 import { inRect, inSafeZone, isWalkable, tileOf, type Point, type Settlement, type Tile } from './map'
 import { mapOf, type MapId, type World } from './world'
@@ -11,6 +12,15 @@ export interface SettlementRef extends Settlement {
 /** 世界裡的據點，依地圖在世界資料裡的順序；第一個是新遊戲的據點。 */
 export function settlementsOf(world: World): readonly SettlementRef[] {
   return Object.entries(world.maps).flatMap(([mapId, map]) => (map.settlement ? [{ ...map.settlement, mapId }] : []))
+}
+
+/** 據點加上去那裡的傳送費（依據點順序查 teleportRules.fees）；據點多於價格表就是資料錯誤。 */
+export function settlementsWithFee(world: World): readonly (SettlementRef & { readonly fee: number })[] {
+  return settlementsOf(world).map((settlement, index) => {
+    const fee = teleportRules.fees[index]
+    if (fee === undefined) throw new Error(`傳送費表沒有第 ${index + 1} 個據點（${settlement.id}）的價格`)
+    return { ...settlement, fee }
+  })
 }
 
 /** 第一個據點：新遊戲一開始就算到訪，位置在資料裡對不上時也回到它的出生點。checkWorld 保證世界至少有一個據點。 */

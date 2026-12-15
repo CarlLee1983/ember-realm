@@ -12,7 +12,7 @@ test('擊殺甲蟲後撿起掉落的灰燼甲殼與金幣：訊息欄、背包�
   if (!shell || coins?.loot.kind !== 'gold') throw new Error('甲蟲必掉灰燼甲殼與金幣')
 
   await clickGroundItem(page, shell.id)
-  await expect.poll(async () => (await snapshotOf(page)).inventory.pack.map(entry => entry.item.id), { timeout: 15_000 }).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll', 'ash-shell'])
+  await expect.poll(async () => (await snapshotOf(page)).inventory.pack.map(entry => entry.item.id), { timeout: 15_000 }).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll', 'ember-waymark', 'ash-shell'])
   await clickGroundItem(page, coins.id)
   await expect.poll(async () => (await snapshotOf(page)).inventory.gold, { timeout: 15_000 }).toBe(coins.loot.amount)
 
@@ -26,7 +26,7 @@ test('擊殺甲蟲後撿起掉落的灰燼甲殼與金幣：訊息欄、背包�
   const inventory = page.getByRole('dialog', { name: '背包' })
   await expect(inventory.getByTestId('pack-item').filter({ hasText: '灰燼甲殼' })).toHaveCount(1)
   await expect(page.getByTestId('inventory-gold')).toHaveText(String(coins.loot.amount))
-  await expect(page.getByTestId('inventory-weight')).toHaveText('8 / 90（8.9%）')
+  await expect(page.getByTestId('inventory-weight')).toHaveText('8.1 / 90（9.0%）')
 })
 
 /** 30 級劍士持餘燼長劍站在灰燼巢母旁（巢母在野外 (22, 26)），掉寶倍率拉到最高：巢母的兩件史詩各約 90% 掉出。 */

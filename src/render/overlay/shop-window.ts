@@ -6,7 +6,7 @@ import { sellPrice } from '../../core/shop'
 import { kindLabels, loadSummary } from '../item-labels'
 import { confirmDialog } from './confirm-dialog'
 import { button, el } from './dom'
-import { itemName } from './item-parts'
+import { itemName, packKey } from './item-parts'
 import { windowHeader } from './live-window'
 import { createServiceWindow, type ServiceWindow } from './service-window'
 
@@ -32,7 +32,7 @@ export function createShopWindow(root: HTMLElement, game: Game): ServiceWindow {
   }
 
   return createServiceWindow(root, game, {
-    key: ({ inventory }, npc, message) => JSON.stringify([npc.stock, inventory.gold, inventory.pack, inventory.weight, message]),
+    key: ({ inventory }, npc, message) => JSON.stringify([npc.stock, inventory.gold, packKey(inventory.pack), inventory.weight, message]),
     build: ({ inventory }, npc, message, run, close) =>
       el(
         'section',

@@ -109,7 +109,7 @@ test('新角色有預設快捷欄與起始配備：兩個起手技能在 1、2 �
     null,
     null,
   ])
-  expect(inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll'])
+  expect(inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll', 'ember-waymark'])
 })
 
 test('從背包視窗把藥水設到快捷欄第 7 格，再從技能視窗把技能設到第 8 格', async ({ page }) => {
@@ -220,5 +220,5 @@ test('背包視窗的「使用」鈕喝 MP 藥水', async ({ page }) => {
 
   await page.keyboard.press('KeyI')
   await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: '使用MP 藥水' }).click()
-  await expect.poll(async () => (await snapshotOf(page)).inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'return-scroll'])
+  await expect.poll(async () => (await snapshotOf(page)).inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'return-scroll', 'ember-waymark'])
 })

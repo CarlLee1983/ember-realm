@@ -72,9 +72,12 @@ const packSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1
 /** 身上裝備：欄位 id 對各格的道具實例（戒指兩格）；欄位不存在或放了不屬於它的道具，載入時當作不存在。 */
 const equipmentSchema = z.record(z.string(), z.array(z.object(instanceFields).nullable()))
 
+/** 背包的一筆：限時道具另帶剩餘毫秒（非負整數；超過期限夾回期限、0 載入時丟掉，見 restoreInventory）。 */
+const inventoryPackSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1), remainingMs: z.int().min(0).optional() }))
+
 const inventorySchema = z.object({
   gold: z.int().min(0).max(shopRules.goldCap),
-  pack: packSchema,
+  pack: inventoryPackSchema,
   equipment: equipmentSchema,
   /** 彈藥欄：道具 id 加數量；沒放為 null。 */
   ammo: z.object({ itemId: z.string(), quantity: z.int().min(1) }).nullable(),

@@ -29,7 +29,7 @@ describe('用正式資料建角', () => {
     expect(snapshot.skills.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
     expect(snapshot.inventory.equipment.weapon).toEqual([null])
     expect(snapshot.inventory.ammo).toBeNull()
-    expect(snapshot.inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['hearth-cake', 3], ['mp-potion', 1], ['return-scroll', 1]])
+    expect(snapshot.inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['hearth-cake', 3], ['mp-potion', 1], ['return-scroll', 1], ['ember-waymark', 1]])
   })
 
   it('獵燼者：穿著灰燼短弓、彈藥欄一百支灰燼箭（不占背包）、起手技能精準射擊與滯燼箭', () => {
@@ -41,7 +41,7 @@ describe('用正式資料建角', () => {
     expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['ash-bow'])
     expect(snapshot.inventory.weaponType).toBe('bow')
     expect(snapshot.inventory.ammo).toMatchObject({ item: { id: 'ash-arrow' }, quantity: 100 })
-    expect(snapshot.inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll'])
+    expect(snapshot.inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll', 'ember-waymark'])
     expect(snapshot.character?.derived).toMatchObject({ rangedDamage: 20, rangedHit: 25 })
   })
 
@@ -80,6 +80,19 @@ describe('用正式資料建角', () => {
       expect(reloaded.skills.map(skill => skill.id), classId).toEqual(game.snapshot().skills.map(skill => skill.id))
       expect(reloaded.inventory.equipment, classId).toEqual(game.snapshot().inventory.equipment)
       expect(reloaded.inventory.ammo, classId).toEqual(game.snapshot().inventory.ammo)
+    }
+  })
+
+  it('四個職業的新角色都有一個限時傳送道具，整段 6 遊戲小時；玩了 10 秒存出再讀入，剩餘時間跟著少 10 秒', () => {
+    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }]] as const) {
+      const { game } = create(classId, points)
+      const waymark = (target: typeof game) => target.snapshot().inventory.pack.find(({ item }) => item.id === 'ember-waymark')
+      expect(waymark(game), classId).toMatchObject({ quantity: 1, remainingMs: 21_600_000 })
+      game.advance(10_000)
+      const parsed = parseSave(JSON.parse(JSON.stringify(game.save(new Date('2026-12-14T00:00:00.000Z')))), classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
+      if (!parsed.ok) throw new Error(`${classId} 的存檔讀不回來`)
+
+      expect(waymark(newGame(parsed.save)), classId).toMatchObject({ quantity: 1, remainingMs: 21_590_000 })
     }
   })
 })

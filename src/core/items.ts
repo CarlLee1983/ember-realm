@@ -26,6 +26,8 @@ export interface ItemInfo {
   readonly weaponType?: string
   readonly armorMaterial?: ArmorMaterial
   readonly classRestriction?: readonly string[]
+  /** 綁定（不能賣、存、丟）的道具才帶。 */
+  readonly bound?: true
   readonly range?: number
   readonly intervalMs?: number
   readonly ammo?: AmmoDef
@@ -56,7 +58,7 @@ export function enhancedName({ name, enhancement }: Pick<ItemInfo, 'name' | 'enh
 export function itemInfo(items: Items, id: string): ItemInfo | null {
   const def = items[id]
   if (!def) return null
-  const { name, kind, rarity, weight, price, bonuses = {}, minLevel, use, slot, weaponType, armorMaterial, classRestriction, range, intervalMs, ammo } = def
+  const { name, kind, rarity, weight, price, bonuses = {}, minLevel, use, bound, slot, weaponType, armorMaterial, classRestriction, range, intervalMs, ammo } = def
   return {
     id,
     name,
@@ -72,6 +74,7 @@ export function itemInfo(items: Items, id: string): ItemInfo | null {
     ...(weaponType === undefined ? {} : { weaponType }),
     ...(armorMaterial === undefined ? {} : { armorMaterial }),
     ...(classRestriction === undefined ? {} : { classRestriction: [...classRestriction] }),
+    ...(bound === undefined ? {} : { bound }),
     ...(range === undefined ? {} : { range }),
     ...(intervalMs === undefined ? {} : { intervalMs }),
     ...(ammo === undefined ? {} : { ammo: { ...ammo, ...(ammo.onHit === undefined ? {} : { onHit: { ...ammo.onHit } }) } }),

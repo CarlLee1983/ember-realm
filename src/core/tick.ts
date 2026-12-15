@@ -14,6 +14,7 @@ import { isControlled } from './status'
 import { tickStatuses } from './status-tick'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
 import { syncZone } from './places'
+import { expireTimedItems } from './timed-items'
 import { takePortal } from './travel'
 
 /** 復原紀錄的剩餘時間隨遊戲時間遞減；到期的移除並通知。 */
@@ -63,6 +64,7 @@ export function step(s: Session) {
   expireBuffs(s)
   expireGround(s)
   if (!s.character) return
+  expireTimedItems(s)
   let state = playerAct(s, tickStatuses(s, expireRecords(s, tickSatiety(s, s.character, STEP_MS))))
   respawnDue(s)
   respawnBossesDue(s)

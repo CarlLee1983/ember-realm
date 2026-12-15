@@ -8,7 +8,7 @@ import { button, el } from './dom'
 import { itemDetails } from './enhance-info'
 import { equipmentDoll } from './equipment-doll'
 import { hotbarAssign } from './hotbar-assign'
-import { itemName } from './item-parts'
+import { itemName, packKey } from './item-parts'
 import { learnStatusLabels, rejectMessages, statLabels } from './labels'
 
 export interface InventoryWindow {
@@ -117,7 +117,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
   /** 快照內容變了才重建，避免每幀重畫讓按鈕在點擊中途消失。 */
   function sync() {
     const { character, inventory } = game.snapshot()
-    const key = JSON.stringify([inventory, character?.level, character?.derived, message])
+    const key = JSON.stringify([{ ...inventory, pack: packKey(inventory.pack) }, character?.level, character?.derived, message])
     if (panel && key !== shown) {
       const next = build()
       if (next) {
@@ -135,7 +135,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     panel = next
     root.append(panel)
     const { character, inventory } = game.snapshot()
-    shown = JSON.stringify([inventory, character?.level, character?.derived, message])
+    shown = JSON.stringify([{ ...inventory, pack: packKey(inventory.pack) }, character?.level, character?.derived, message])
     frame = requestAnimationFrame(sync)
   }
 

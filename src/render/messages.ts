@@ -88,11 +88,16 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`進入${event.name}`)
     case 'settlement-discovered':
       return plain(`發現據點：${event.name}`)
+    case 'teleported':
+      return plain(event.gold > 0 ? `你被傳送到${event.name}，花費 ${event.gold} 金幣` : `你被傳送到${event.name}`)
+    case 'timed-item-expired':
+      return { text: `${event.name}到期消失了`, color: rarityColors[event.rarity] }
     case 'zone-entered':
       return plain(`進入${event.name}（${event.from} 到 ${event.to} 級）`)
     case 'boss-killed':
       return plain(`${monsterName(event.monsterId)}被擊倒了，${event.respawnMs / 60_000} 分鐘後再現`)
     case 'npc-interacted':
+    case 'teleport-list-opened':
     case 'monster-respawned':
     case 'save-due':
       return null

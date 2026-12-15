@@ -4,7 +4,7 @@ import { enhancedName } from '../../core/items'
 import type { StorageEntrySnapshot } from '../../core/storage'
 import { loadSummary } from '../item-labels'
 import { button, el } from './dom'
-import { itemName } from './item-parts'
+import { itemName, packKey } from './item-parts'
 import { windowHeader } from './live-window'
 import { createServiceWindow, type ServiceWindow } from './service-window'
 
@@ -25,7 +25,7 @@ const list = (rows: HTMLElement[]) => el('ul', { class: 'items' }, ...(rows.leng
 /** 倉庫視窗：背包與倉庫兩份清單，點按鈕搬過去；倉庫的東西不計負重。 */
 export function createStorageWindow(root: HTMLElement, game: Game): ServiceWindow {
   return createServiceWindow(root, game, {
-    key: ({ inventory, storage, storageInfo }, _npc, message) => JSON.stringify([inventory.pack, inventory.weight, inventory.gold, storage, storageInfo, message]),
+    key: ({ inventory, storage, storageInfo }, _npc, message) => JSON.stringify([packKey(inventory.pack), inventory.weight, inventory.gold, storage, storageInfo, message]),
     build: ({ inventory, storage, storageInfo }, npc, message, run, close) => {
       const broke = inventory.gold < storageInfo.withdrawFee
       return el(

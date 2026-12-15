@@ -28,6 +28,7 @@ export const npcArt = {
   merchant: 'actors/merchant',
   storekeeper: 'actors/storekeeper',
   priest: 'actors/priest',
+  teleporter: 'actors/teleporter',
   guard: 'actors/guard',
 } as const satisfies Readonly<Record<NpcRole, string>>
 
@@ -59,6 +60,7 @@ export const monsterArt: Readonly<Record<string, string>> = {
 
 /** 道具 id（src/data/items.ts）對到的圖示：地上的掉落物、快捷欄與各視窗共用。 */
 export const itemArt: Readonly<Record<string, string>> = {
+  'ember-waymark': 'items/ember-waymark',
   'ash-shell': 'items/ash-shell',
   'moth-dust': 'items/moth-dust',
   'wolf-pelt': 'items/wolf-pelt',

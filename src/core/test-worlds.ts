@@ -89,7 +89,7 @@ export function lairWorld(extra: { readonly lair?: readonly MonsterSpawn[]; read
 
 /**
  * 兩個據點的小型世界：甲鎮 alpha（x 0–9）—甲野 fieldA（x 0–11）—乙鎮 beta（x 0–9）—乙野 fieldB（x 0–11）串成一條路，
- * 每張地圖兩列（切換點與倉庫管理員在第 0 列，路可以繞過去）；兩個據點都有倉庫管理員（(5, 0)），兩張野外各有一隻木樁（(6, 1)）；甲野屬於區 zone-a、綁定 alpha，乙野是危險區 zone-b、綁定 beta。
+ * 每張地圖兩列（切換點與倉庫管理員在第 0 列，路可以繞過去）；兩個據點都有倉庫管理員（(5, 0)）與傳送師（(7, 1)），兩張野外各有一隻木樁（(6, 1)）；甲野屬於區 zone-a、綁定 alpha，乙野是危險區 zone-b、綁定 beta。
  * 場景切換點：甲鎮 (9, 0) 到甲野 (1, 0)；甲野 (0, 0) 回甲鎮 (8, 0)、(11, 0) 到乙鎮 (1, 0)；乙鎮 (0, 0) 回甲野 (10, 0)、(9, 0) 到乙野 (1, 0)；乙野 (0, 0) 回乙鎮 (8, 0)。
  * 怪物種類要有 dummy 與 boss（boss 要有 boss 欄位，見 test-support 的 bossKind）；兩個區的首領生成點由 completeZones 補。
  */
@@ -99,7 +99,10 @@ export function twoTownWorld(): World {
       name: settlement.name,
       settlement,
       safeZone: [{ x: 0, y: 0, width: 10, height: 2 }],
-      npcs: [{ id: 'keeper', role: 'storekeeper', name: '管理員', at: { x: 5, y: 0 } }],
+      npcs: [
+        { id: 'keeper', role: 'storekeeper', name: '管理員', at: { x: 5, y: 0 } },
+        { id: 'teleporter', role: 'teleporter', name: '傳送師', at: { x: 7, y: 1 } },
+      ],
       portals,
     })
   const field = (name: string, portals: ReturnType<typeof parseMap>['portals']) => parseMap(['............', '............'], { x: 1, y: 0 }, [{ kind: 'dummy', at: { x: 6, y: 1 } }], { name, portals })

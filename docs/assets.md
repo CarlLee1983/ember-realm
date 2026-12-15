@@ -51,6 +51,7 @@
 | `public/art/actors/merchant.png` | `player/` 圖層：base/dwarf_male.png、legs/pants_brown.png、boots/short_brown.png、body/coat_red.png、beard/long_white.png、head/hat_black.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/storekeeper.png` | `player/` 圖層：base/gnome_male.png、legs/pants_darkgreen.png、boots/short_brown.png、body/jacket_2.png、hair/brown_1.png、cloak/green.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/priest.png` | `player/` 圖層：base/human_female.png、boots/short_brown.png、body/robe_blue_white.png、head/hood_gray.png | 角色：圖層疊成一張（衍生）|
+| `public/art/actors/teleporter.png` | `player/` 圖層：base/elf_male.png、boots/short_brown.png、body/robe_purple.png、head/hood_black_2.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/guard.png` | `player/` 圖層：base/human_male.png、legs/metal_gray.png、boots/middle_gray.png、body/half_plate.png、head/helm_plume.png、hand_right/spear.png、hand_left/shield_kite_1.png | 角色：圖層疊成一張（衍生）|
 | `public/art/monsters/ash-beetle.png` | `monster/animals/giant_beetle.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ash-fawn.png` | `monster/animals/sheep.png` | 原封複製，只改檔名（溫馴生物，找不到合適的鹿圖，暫代用羊）|
@@ -178,6 +179,7 @@
 | `public/art/items/ember-gloves.png` | `item/armor/hands/glove_4_new.png` | 原封複製，只改檔名 |
 | `public/art/items/ember-boots.png` | `item/armor/feet/boots_3_stripe_new.png` | 原封複製，只改檔名 |
 | `public/art/items/ember-essence.png` | `item/misc/misc_phial.png` | 原封複製，只改檔名 |
+| `public/art/items/ember-waymark.png` | `item/misc/misc_disc_new.png` | 原封複製，只改檔名 |
 | `public/art/items/gold.png` | `item/gold/gold_pile_10.png` | 原封複製，只改檔名 |
 | `public/art/skills/flame-strike.png` | `gui/spells/fire/flame_tongue_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/battle-fervor.png` | `gui/spells/enchantment/berserker_rage_new.png` | 原封複製，只改檔名 |

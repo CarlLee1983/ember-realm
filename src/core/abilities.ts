@@ -27,6 +27,10 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
   const { item, use } = used
   const refused = checkUse(item, use, state) ?? (use.kind === 'learn-skill' ? checkLearn(classOf(s, state), state.level, s.learned, use.skillId) : null)
   if (refused) return { ok: false, reason: refused }
+  if (use.kind === 'open-teleport') {
+    emit(s, { type: 'teleport-list-opened' })
+    return { ok: true }
+  }
   s.inventory = used.inventory
   const restored = use.kind === 'restore' ? restore(state, use, playerStats(s, state)) : { state, hp: 0, mp: 0 }
   const fed = use.kind === 'eat' ? Math.min(satietyRules.max, restored.state.satiety + use.satiety) : restored.state.satiety

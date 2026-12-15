@@ -83,6 +83,7 @@ export const townMap = parseMap(
         ],
       },
       { id: 'priest', role: 'priest', name: '祭司', at: { x: 14, y: 6 } },
+      { id: 'teleporter', role: 'teleporter', name: '傳送師', at: { x: 9, y: 6 } },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員', at: { x: 14, y: 8 } },
       { id: 'guard', role: 'guard', name: '守衛', at: { x: 13, y: 18 }, infamousLine: '我認得你……傷害溫馴生物的人，在這座城裡可不受歡迎。別惹麻煩，我盯著你。', line: '地城在野外的最南端。出了南邊的城門（發光的格子）沿著大路一直往南走，小心，越深入的地方怪物越凶。' },
     ],

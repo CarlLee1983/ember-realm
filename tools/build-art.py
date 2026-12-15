@@ -124,6 +124,7 @@ COPIES = {
     "items/return-scroll": "item/scroll/scroll_new",
     "items/attribute-reset": "item/scroll/scroll-purple",
     "items/ember-essence": "item/misc/misc_phial",
+    "items/ember-waymark": "item/misc/misc_disc_new",
     "items/weapon-enhance-scroll": "item/scroll/scroll-red",
     "items/armor-enhance-scroll": "item/scroll/scroll-blue",
     "items/blaze-weapon-scroll": "item/scroll/scroll-yellow",
@@ -191,6 +192,7 @@ DOLLS = {
     "actors/merchant": ["base/dwarf_male", "legs/pants_brown", "boots/short_brown", "body/coat_red", "beard/long_white", "head/hat_black"],
     "actors/storekeeper": ["base/gnome_male", "legs/pants_darkgreen", "boots/short_brown", "body/jacket_2", "hair/brown_1", "cloak/green"],
     "actors/priest": ["base/human_female", "boots/short_brown", "body/robe_blue_white", "head/hood_gray"],
+    "actors/teleporter": ["base/elf_male", "boots/short_brown", "body/robe_purple", "head/hood_black_2"],
     "actors/guard": ["base/human_male", "legs/metal_gray", "boots/middle_gray", "body/half_plate", "head/helm_plume", "hand_right/spear", "hand_left/shield_kite_1"],
 }
 

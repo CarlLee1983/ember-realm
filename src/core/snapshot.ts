@@ -18,7 +18,7 @@ import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
 import { storageRules } from '../data/storage'
 import { slotsUsed, storageSnapshot, type StorageEntrySnapshot } from './storage'
 import type { MapId } from './world'
-import { boundSettlement, deathGradeAt, settlementsOf, zoneAt } from './zones'
+import { boundSettlement, deathGradeAt, settlementsWithFee, zoneAt } from './zones'
 
 export interface Snapshot {
   readonly timeMs: number
@@ -26,7 +26,7 @@ export interface Snapshot {
   readonly mapId: MapId
   /** 玩家目前位置的死亡分級（畫面標示用，不自己判斷安全區矩形）。 */
   readonly deathGrade: DeathGrade
-  /** 世界裡的據點（第一個在最前）：visited 是到訪過（傳送清單只列到訪的）、here 是玩家站的地圖就是這個據點。 */
+  /** 世界裡的據點（第一個在最前）：visited 是到訪過（傳送清單只列到訪的）、fee 是傳送到那裡的傳送費、here 是玩家站的地圖就是這個據點。 */
   readonly settlements: readonly SettlementSnapshot[]
   /** 玩家所在的練功區與它的等級段；據點地圖為 null。 */
   readonly zone: ZoneSnapshot | null
@@ -75,6 +75,7 @@ export interface SettlementSnapshot {
   readonly id: string
   readonly name: string
   readonly visited: boolean
+  readonly fee: number
   readonly here: boolean
 }
 
@@ -85,7 +86,7 @@ export interface ZoneSnapshot {
 }
 
 function settlementSnapshots(s: Session): readonly SettlementSnapshot[] {
-  return Object.freeze(settlementsOf(s.world).map(({ id, name }) => Object.freeze({ id, name, visited: s.visited.includes(id), here: s.map.settlement?.id === id })))
+  return Object.freeze(settlementsWithFee(s.world).map(({ id, name, fee }) => Object.freeze({ id, name, visited: s.visited.includes(id), fee, here: s.map.settlement?.id === id })))
 }
 
 function zoneSnapshot(s: Session): ZoneSnapshot | null {
@@ -137,7 +138,7 @@ function savedInventory({ inventory }: Session): SaveData['inventory'] {
   const { gold, pack, equipment, ammo } = inventory
   return {
     gold,
-    pack: pack.map(({ itemId, enhancement, quantity }) => ({ itemId, enhancement, quantity })),
+    pack: pack.map(({ itemId, enhancement, quantity, remainingMs }) => ({ itemId, enhancement, quantity, ...(remainingMs === undefined ? {} : { remainingMs }) })),
     equipment: Object.fromEntries(Object.entries(equipment).map(([slotId, cells]) => [slotId, cells.map(cell => cell && { itemId: cell.itemId, enhancement: cell.enhancement })])),
     ammo: ammo && { ...ammo },
   }

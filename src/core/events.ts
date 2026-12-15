@@ -12,6 +12,9 @@ export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; re
 
 export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
 
+/** 傳送的來源：站在傳送師旁付費，或用限時傳送道具（免費、不必靠近傳送師）。 */
+export type TeleportSource = 'teleporter' | 'charm'
+
 /** 屬性點的來源；升級給點另有 level-up 事件的 pointsGained。 */
 export type PointsSource = 'essence'
 
@@ -106,6 +109,12 @@ export type GameEvent =
   | { readonly type: 'points-gained'; readonly source: PointsSource; readonly points: number }
   /** 玩家被傳回所在練功區綁定的據點（回城卷軸）。 */
   | { readonly type: 'returned-to-town' }
+  /** 傳送成交（之後一定接 save-due）：fromMapId 是出發的地圖，settlementId 與 name 是目的據點，gold 是傳送費（道具來源為 0）。 */
+  | { readonly type: 'teleported'; readonly fromMapId: string; readonly settlementId: string; readonly name: string; readonly gold: number; readonly source: TeleportSource }
+  /** 用了限時傳送道具：畫面據此開傳送清單視窗（道具不消耗、狀態不變）。 */
+  | { readonly type: 'teleport-list-opened' }
+  /** 背包裡的限時道具到期消失（之後一定接 save-due）。 */
+  | (ItemRef & { readonly type: 'timed-item-expired' })
   /** 第一次走進一個據點（新遊戲的第一個據點不發）；之後一定接 save-due。 */
   | { readonly type: 'settlement-discovered'; readonly settlementId: string; readonly name: string }
   /** 進入一個練功區：換地圖進來，或在共用地圖上跨過區域邊界；from、to 是等級段。 */
@@ -124,7 +133,7 @@ export type GameEvent =
   | { readonly type: 'shield-absorbed'; readonly amount: number; readonly remaining: number }
   /** 玩家迴避了近戰攻擊並對那隻怪物還擊；damage 是反擊造成的傷害（怪物被打死時另有 killed）。 */
   | { readonly type: 'counter-struck'; readonly monsterId: number; readonly damage: number }
-  /** 該存檔了（升級、交易、回城、死亡、使用餘燼精華、學會技能、重置屬性、強化、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、傳送、道具到期、死亡、使用餘燼精華、學會技能、重置屬性、強化、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

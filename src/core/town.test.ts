@@ -81,7 +81,7 @@ describe('世界資料', () => {
     expect(waters.every(seen => seen)).toBe(true)
   })
 
-  it('城鎮整張都是安全區、沒有怪物；四位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
+  it('城鎮整張都是安全區、沒有怪物；五位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
     const game = newGame()
     const town = world.maps.town
 
@@ -94,6 +94,7 @@ describe('世界資料', () => {
     expect(game.snapshot().npcs.map(({ id, role, name }) => ({ id, role, name }))).toEqual([
       { id: 'merchant', role: 'merchant', name: '商人' },
       { id: 'priest', role: 'priest', name: '祭司' },
+      { id: 'teleporter', role: 'teleporter', name: '傳送師' },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員' },
       { id: 'guard', role: 'guard', name: '守衛' },
     ])
@@ -218,14 +219,14 @@ describe('世界資料', () => {
     expect(game.snapshot().character).toMatchObject({ classId: 'warden', className: '守爐衛' })
   })
 
-  it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，學會烈焰重擊與灰燼護體，快捷欄 1 到 5 格依序是兩個技能與三種消耗品', () => {
+  it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1、限時傳送道具 1，學會烈焰重擊與灰燼護體，快捷欄 1 到 5 格依序是兩個技能與三種消耗品', () => {
     const game = newGame()
 
     game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
 
     const { inventory, hotbar, skills: learned } = game.snapshot()
     expect(learned.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
-    expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['hearth-cake', 3], ['mp-potion', 1], ['return-scroll', 1]])
+    expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['hearth-cake', 3], ['mp-potion', 1], ['return-scroll', 1], ['ember-waymark', 1]])
     expect(hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : slot?.kind === 'item' ? slot.item.id : null))).toEqual([
       'flame-strike',
       'ash-ward',

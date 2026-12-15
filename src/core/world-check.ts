@@ -4,7 +4,7 @@ import { isWalkable, portalAt, type Rect } from './map'
 import { mapOf, type World } from './world'
 import { checkSpawns } from './world-check-spawns'
 import { hopsFrom, key, reachableTiles } from './world-paths'
-import { settlementsOf } from './zones'
+import { settlementsOf, settlementsWithFee } from './zones'
 
 /** 每個場景切換點通往存在的地圖，落腳點走得到而且本身不是切換點（否則會來回彈跳）。 */
 function checkPortals(world: World): void {
@@ -22,6 +22,7 @@ function checkPortals(world: World): void {
 function checkSettlements(world: World): void {
   const settlements = settlementsOf(world)
   if (settlements.length === 0) throw new Error('世界沒有據點')
+  settlementsWithFee(world)
   const ids = settlements.map(settlement => settlement.id)
   const repeated = ids.find((id, index) => ids.indexOf(id) !== index)
   if (repeated !== undefined) throw new Error(`據點 id 重複：${repeated}`)

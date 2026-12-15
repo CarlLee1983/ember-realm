@@ -13,12 +13,13 @@ import { portalAt, tileOf, type Tile } from './map'
 import { discoverSettlement, homeOf, syncZone } from './places'
 import { emit, findersOf, playerStats, type Session } from './session'
 import { mapOf, type MapId } from './world'
-import { deathGradeAt } from './zones'
+import { deathGradeAt, type SettlementRef } from './zones'
 
 /** 把玩家放到某一格並解除所有鎖定（追擊、撿取、互動、移動路徑）。 */
 function placePlayer(s: Session, at: Tile) {
   s.player = { position: at, route: [], chaseGoal: null }
   s.target = null
+  s.pendingSkill = null
   s.pickupTarget = null
   s.interactTarget = null
 }
@@ -80,6 +81,11 @@ export function die(s: Session, state: CharacterState): CharacterState {
   emit(s, { type: 'save-due' })
   const stats = playerStats(s, death.state)
   return { ...death.state, hp: stats.hpMax, mp: stats.mpMax, satiety: satietyAfterRespawn(death.state.satiety) }
+}
+
+/** 傳送：直接站到目的據點的出生點（清掉路徑與鎖定，怪物依進場規則重生）；不算戰鬥，不動自然回復的計時。 */
+export function teleportToSettlement(s: Session, destination: SettlementRef) {
+  enterMap(s, destination.mapId, mapOf(s.world, destination.mapId).spawn)
 }
 
 export function returnToTown(s: Session) {

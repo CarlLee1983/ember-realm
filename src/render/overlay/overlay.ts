@@ -60,7 +60,8 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
 
   if (!game.snapshot().character) mountCreateScreen(root, game, store, unreadable)
 
-  const services: Readonly<Record<NpcRole, ServiceWindow>> = {
+  /** 傳送師的視窗（傳送清單）還沒做：走到傳送師旁只發 npc-interacted。 */
+  const services: Readonly<Partial<Record<NpcRole, ServiceWindow>>> = {
     merchant: createShopWindow(root, game),
     storekeeper: createStorageWindow(root, game),
     priest: createPriestWindow(root, game),

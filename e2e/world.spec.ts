@@ -26,7 +26,7 @@ test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面�
   await enterTown(page)
   const town = await snapshotOf(page)
   expect(town).toMatchObject({ mapId: 'town', monsters: [] })
-  expect(town.npcs).toHaveLength(4)
+  expect(town.npcs).toHaveLength(5)
 
   await walkThroughPortal(page, townGate, 'field')
 
@@ -40,7 +40,7 @@ test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面�
 
   const back = await snapshotOf(page)
   expect(back).toMatchObject({ monsters: [], player: { x: 11, y: 18 } })
-  expect(back.npcs).toHaveLength(4)
+  expect(back.npcs).toHaveLength(5)
   expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入城鎮')
 })
 

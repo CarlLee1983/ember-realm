@@ -83,6 +83,7 @@ export const classes: Classes = {
         { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 1 },
         { itemId: 'return-scroll', quantity: 1 },
+        { itemId: 'ember-waymark', quantity: 1 },
       ],
       hotbar: [
         { kind: 'skill', skillId: 'flame-strike' },
@@ -126,6 +127,7 @@ export const classes: Classes = {
         { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 1 },
         { itemId: 'return-scroll', quantity: 1 },
+        { itemId: 'ember-waymark', quantity: 1 },
       ],
       equipped: ['ash-bow'],
       ammo: { itemId: 'ash-arrow', quantity: 100 },
@@ -173,6 +175,7 @@ export const classes: Classes = {
         { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 3 },
         { itemId: 'return-scroll', quantity: 1 },
+        { itemId: 'ember-waymark', quantity: 1 },
       ],
       equipped: ['ember-staff'],
       hotbar: [
@@ -217,6 +220,7 @@ export const classes: Classes = {
         { itemId: 'hearth-cake', quantity: 3 },
         { itemId: 'mp-potion', quantity: 1 },
         { itemId: 'return-scroll', quantity: 1 },
+        { itemId: 'ember-waymark', quantity: 1 },
       ],
       equipped: ['twin-daggers'],
       hotbar: [

@@ -1,5 +1,6 @@
 import type { AmmoCategory, ArmorMaterial, EnhanceClass } from './equipment'
 import type { OnHitStatus } from './status'
+import { teleportRules } from './teleport'
 
 export type ItemKind = 'weapon' | 'armor' | 'ammo' | 'consumable' | 'misc'
 
@@ -37,7 +38,8 @@ export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
  * 消耗品的效果：回復 HP／MP（不超過上限）、立刻傳回城鎮、重置屬性（開配點畫面，確認後才消耗）、
  * 增加屬性點（餘燼精華：受每個角色的使用上限約束，見 growthRules.essenceLimit）、
  * 強化裝備（強化卷軸：沒有直接的效果，要用 enhance 指令指定目標；blaze 是熾燃卷軸，成功時一次加 1 到 3 階），
- * 或學會一個技能（技能書：職業、最低學習等級與是否已學過的檢查見 src/core/learning.ts）。
+ * 學會一個技能（技能書：職業、最低學習等級與是否已學過的檢查見 src/core/learning.ts），
+ * 或開啟傳送清單（限時傳送道具：不消耗、不改狀態，只通知畫面開視窗，真正的傳送是指令 `teleport`）。
  */
 export type ItemUse =
   | { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number }
@@ -48,6 +50,7 @@ export type ItemUse =
   | { readonly kind: 'grant-points' }
   | { readonly kind: 'enhance'; readonly enhanceClass: EnhanceClass; readonly blaze?: true }
   | { readonly kind: 'learn-skill'; readonly skillId: string }
+  | { readonly kind: 'open-teleport' }
 
 export interface AmmoDef {
   readonly category: AmmoCategory
@@ -73,6 +76,10 @@ export interface ItemDef {
   readonly use?: ItemUse
   /** 招牌技能書暫放在掉寶表（暫放，等級任務階段移除）：等級任務上線後改由任務給，屆時刪掉這個標記並把書移出掉寶表。 */
   readonly interimDrop?: true
+  /** 綁定：不能賣給商人、存倉庫或丟棄，所以只會留在背包裡。 */
+  readonly bound?: true
+  /** 限時道具：每個實例各帶剩餘的遊戲毫秒，只由遊戲時間扣減，歸零就消失（見 src/core/timed-items.ts）；不疊放。 */
+  readonly timed?: { readonly durationMs: number }
   /** 穿在哪個欄位（EquipmentSlots 的 id）；武器與防具必填，彈藥一律放彈藥欄。 */
   readonly slot?: string
   /** 武器類型 id（WeaponTypes 的鍵）；只有武器有。 */
@@ -214,5 +221,7 @@ export const items: Items = {
   'book-riposte-stance': { name: '技能書：回燼反擊', kind: 'consumable', rarity: 'rare', weight: 1, price: 700, interimDrop: true, use: { kind: 'learn-skill', skillId: 'riposte-stance' } },
   'book-arrow-rain': { name: '技能書：箭雨', kind: 'consumable', rarity: 'rare', weight: 1, price: 600, interimDrop: true, use: { kind: 'learn-skill', skillId: 'arrow-rain' } },
   'book-ember-fall': { name: '技能書：焚燼天降', kind: 'consumable', rarity: 'rare', weight: 1, price: 800, interimDrop: true, use: { kind: 'learn-skill', skillId: 'ember-fall' } },
+  // 限時傳送道具：新角色起始配備送一個，免費、不限次數、不必靠近傳送師；綁定，期限 6 遊戲小時。
+  'ember-waymark': { name: '引路燼符', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 100, bound: true, timed: { durationMs: teleportRules.charmDurationMs }, use: { kind: 'open-teleport' } },
   'book-blood-strike': { name: '技能書：耗血重擊', kind: 'consumable', rarity: 'rare', weight: 1, price: 450, interimDrop: true, use: { kind: 'learn-skill', skillId: 'blood-strike' } },
 }
