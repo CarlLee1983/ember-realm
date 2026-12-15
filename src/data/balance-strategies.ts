@@ -56,7 +56,7 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
     rest: { hpBelow: 0.65, hpUntil: 0.95 },
   },
   ashhunter: {
-    creation: { str: 0, dex: 6, con: 3, int: 0, spi: 3 },
+    creation: { str: 3, dex: 3, con: 3, int: 0, spi: 3 },
     pointRotation: ['dex', 'con', 'dex', 'str'],
     weaponTypes: ['bow'],
     damage: { stat: 'rangedDamage' },

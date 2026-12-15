@@ -33,7 +33,7 @@ export const canKill = (monster: { readonly kind: string; readonly maxHp: number
 
 /** 該種類怪物所在的地圖。 */
 export function mapOfKind(kind: string): string {
-  const found = Object.entries(world.maps).find(([, map]) => map.monsterSpawns.some(spawn => spawn.kind === kind))
+  const found = Object.entries(world.maps).find(([, map]) => [...map.monsterSpawns, ...map.bossSpawns].some(spawn => spawn.kind === kind))
   if (!found) throw new Error('沒有地圖生成 ' + kind)
   return found[0]
 }

@@ -44,6 +44,7 @@ describe('存出', () => {
       inventory: { gold: 0, pack: [], equipment: { weapon: [null], offhand: [null], head: [null], body: [null], hands: [null], feet: [null], cloak: [null], necklace: [null], ring: [null, null] }, ammo: null },
       groundItems: [],
       visitedSettlements: ['home'],
+      bossRespawns: {},
       storage: [],
       hotbar: [null, null, null, null, null, null, null, null],
       learnedSkills: ['smash', 'rally'],

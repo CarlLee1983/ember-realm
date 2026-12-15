@@ -1,5 +1,5 @@
 import { stealthRules } from '../data/status'
-import { calm, giveUp, provoke, type MonsterState } from './monsters'
+import { calm, giveUp, leashRangeOf, provoke, type MonsterState } from './monsters'
 import { inSafeZone, tileOf, type GameMap, type Point } from './map'
 import { canFire, canStrike, chase, chaseInRange, travel } from './movement'
 import type { Pathfinder } from './pathfinding'
@@ -44,7 +44,7 @@ export function monsterTurn(monster: MonsterState, { map, pathfinder, player, ti
     const walking = { ...monster, ...travel(pathfinder, monster, monster.home, stepDistance(kindData.moveSpeed)) }
     return stay(walking.route.length > 0 ? walking : { ...calm(walking), hp: kindData.maxHp })
   }
-  if (playerSafe || distanceBetween(monster.position, monster.home) > kindData.leashRange || (playerHidden && !seenHidden)) return stay(giveUp(monster))
+  if (playerSafe || distanceBetween(monster.position, monster.home) > leashRangeOf(kindData) || (playerHidden && !seenHidden)) return stay(giveUp(monster))
   const range = kindData.range ?? 1
   if (range <= 1 ? canStrike(map, monster, player) : canFire(map, monster, player, range)) return { monster, attack: timeMs >= monster.nextAttackAt }
   const step = stepDistance(kindData.moveSpeed)

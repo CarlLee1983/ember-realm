@@ -19,7 +19,8 @@ import { emptyInventory, restoreInventory, totalWeight, type InventoryState } fr
 import type { Items } from './items'
 import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
 import type { GameMap } from './map'
-import { spawnMonsters, type MonsterState } from './monsters'
+import { monstersOnEntry, restoreBossTimers } from './bosses'
+import type { MonsterState } from './monsters'
 import type { Mover } from './movement'
 import { checkLearningData, restoreLearned, skillSources, type SkillSource } from './learning'
 import { checkNpcStock } from './npcs'
@@ -136,6 +137,8 @@ export interface Session {
   events: GameEvent[]
   monsters: readonly MonsterState[]
   respawns: readonly PendingRespawn[]
+  /** 計時中的首領：首領生成點 id 對遊戲時鐘上的重生時間點；沒有紀錄（或時間點已過）的首領進場就是滿血新首領。存檔存剩餘毫秒。 */
+  bossRespawnAt: Readonly<Record<string, number>>
   /** 上一次對外報告的負重狀態；讀檔當下的狀態是起點，不發事件。 */
   load: LoadBand
 }
@@ -206,10 +209,12 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     nextRegenAt: 0,
     satietyClockMs: 0,
     events: [],
-    monsters: spawnMonsters(map, monsterKinds),
+    monsters: [],
     respawns: [],
+    bossRespawnAt: save ? restoreBossTimers(save.bossRespawns, world, monsterKinds) : {},
     load: 'normal',
   }
+  session.monsters = monstersOnEntry(session)
   if (session.character) session.character = clampVitals(session.character, playerStats(session, session.character))
   session.load = currentLoad(session)
   return session

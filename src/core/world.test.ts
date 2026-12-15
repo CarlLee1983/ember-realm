@@ -3,29 +3,30 @@ import { createGame } from './game'
 import { parseMap, type Portal } from './map'
 import { mulberry32 } from './random'
 import { asSettlement, testZone } from './test-worlds'
-import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills, testClasses, gearData, noGear } from './test-support'
+import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills, testClasses, gearData, noGear, bossKind } from './test-support'
 import type { World } from './world'
 
 const bare = { gold: 0, pack: [], ...noGear }
 const row = (length: number) => '.'.repeat(length)
 
-/** 甲：x 0–7，(7, 0) 通往乙的 (1, 0)，木樁在 (2, 0)；乙：x 0–7，(0, 0) 通往甲的 (6, 0)，木樁在 (5, 0)。城鎮是甲。 */
+/** 甲：x 0–7，(7, 0) 通往乙的 (1, 0)，木樁在 (2, 0)；乙：x 0–11，(0, 0) 通往甲的 (6, 0)，木樁在 (5, 0)、首領在 (11, 0)。城鎮是甲。 */
 function twoMaps(overrides: { readonly aPortal?: Partial<Portal>; readonly bMonster?: 'dummy' | 'brute' } = {}): World {
   const a = parseMap([row(8)], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 2, y: 0 } }], {
     name: '甲',
     portals: [{ at: { x: 7, y: 0 }, to: 'b', arrival: { x: 1, y: 0 }, ...overrides.aPortal }],
   })
-  const b = parseMap([row(8)], { x: 1, y: 0 }, [{ kind: overrides.bMonster ?? 'dummy', at: { x: 5, y: 0 } }], {
+  const b = parseMap([row(12)], { x: 1, y: 0 }, [{ kind: overrides.bMonster ?? 'dummy', at: { x: 5, y: 0 } }], {
     name: '乙',
+    bossSpawns: [{ id: 'b-boss', kind: 'boss', at: { x: 11, y: 0 } }],
     portals: [{ at: { x: 0, y: 0 }, to: 'a', arrival: { x: 6, y: 0 } }],
   })
-  return { maps: { a: asSettlement(a), b }, start: 'a', zones: [testZone('b', 'home')] }
+  return { maps: { a: asSettlement(a), b }, start: 'a', zones: [testZone('b', 'home', { shallow: [overrides.bMonster ?? 'dummy'] })] }
 }
 
 const dummy = monsterKind()
 /** 乙地圖的主動怪：離乙的落腳點 4 格，一擊就能打死劍士。 */
 const brute = monsterKind({ name: '凶獸', behaviour: 'aggressive', sightRange: 5, attack: 500, attackIntervalMs: 1000, maxHp: 1000 })
-const kinds = { dummy, brute, boss: dummy }
+const kinds = { dummy, brute, boss: bossKind() }
 
 function goToB(game: ReturnType<typeof createTestGame>) {
   game.dispatch({ type: 'move', to: { x: 7, y: 0 } })
@@ -88,7 +89,7 @@ describe('怪物只存在於目前的地圖', () => {
 
     game.dispatch({ type: 'move', to: { x: 7, y: 0 } })
     collectUntil(game, found => found.some(event => event.type === 'map-changed'))
-    expect(game.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }])
+    expect(game.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }, { id: 2, x: 11 }])
 
     game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
     collectUntil(game, found => found.some(event => event.type === 'map-changed'))
@@ -172,7 +173,7 @@ describe('存檔裡的地圖', () => {
     const loaded = createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save })
 
     expect(loaded.snapshot()).toMatchObject({ mapId: 'b', player: { x: 4, y: 0 } })
-    expect(loaded.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }])
+    expect(loaded.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }, { id: 2, x: 11 }])
     expect(loaded.save(new Date('2026-12-14T00:00:00.000Z'))).toEqual(save)
   })
 
@@ -199,7 +200,7 @@ describe('世界資料檢查', () => {
   it('起點不在世界裡、任何一張地圖的生成點引用未知怪物種類，都建立失敗', () => {
     const { maps } = twoMaps()
     expect(build({ maps, start: 'nowhere', zones: [] })).toThrow('世界沒有這張地圖：nowhere')
-    expect(() => createTestGame(twoMaps({ bMonster: 'brute' }), { monsterKinds: { dummy, boss: dummy } })).toThrow('未知的怪物種類：brute')
+    expect(() => createTestGame(twoMaps({ bMonster: 'brute' }), { monsterKinds: { dummy, boss: bossKind() } })).toThrow('未知的怪物種類：brute')
   })
 
   it('切換點不能放在走不過去的格子上', () => {

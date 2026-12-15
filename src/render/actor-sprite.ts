@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import type { Point } from '../core/map'
 import { artSizes } from '../data/art'
 
-/** 角色與怪物的三種姿勢：待機（輕微起伏）、移動（上下彈跳）、攻擊（朝目標前撲）。只動位移、不縮放，像素才不會糊。 */
+/** 角色與怪物的三種姿勢：待機（輕微起伏）、移動（上下彈跳）、攻擊（朝目標前撲）。只動位移、不縮放（首領的固定整數倍放大除外），像素才不會糊。 */
 export type Pose = 'idle' | 'move' | 'attack'
 
 const timing = {
@@ -26,10 +26,11 @@ export class ActorSprite {
   private movingUntil = 0
   private attack: { readonly start: number; readonly dx: number; readonly dy: number } | null = null
 
-  constructor(scene: Phaser.Scene, texture: string, underlay: readonly Phaser.GameObjects.GameObject[] = []) {
+  /** scale 是圖的整數倍放大（首領用），影子與底圈不放大。 */
+  constructor(scene: Phaser.Scene, texture: string, underlay: readonly Phaser.GameObjects.GameObject[] = [], scale = 1) {
     const { width, height, feetY } = artSizes.sprite
     const base = scene.add.ellipse(0, 0, shadow.width, shadow.height, 0x000000, shadow.alpha)
-    this.image = scene.add.image(0, 0, texture).setOrigin(0.5, feetY / height)
+    this.image = scene.add.image(0, 0, texture).setOrigin(0.5, feetY / height).setScale(scale)
     this.container = scene.add.container(0, 0, [base, ...underlay, this.image])
     this.container.setSize(width, height)
   }

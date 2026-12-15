@@ -19,7 +19,20 @@ export interface MonsterSpell {
   readonly cooldownMs: number
 }
 
-export interface MonsterKind {
+/** 首領專屬的資料（見 GLOSSARY「首領」）：重生間隔、追擊範圍、是否看穿隱身與免疫的狀態都以這裡為準，一般怪的同名欄位不適用。 */
+export interface BossTraits {
+  /** 被擊殺後到再現的間隔（毫秒）：不隨倍率縮放，計時存在世界狀態上（跨換圖與存檔），不走一般怪的重生佇列。 */
+  readonly respawnMs: number
+  /** 追擊時離生成點超過這個距離（格）就放棄，走回生成點並補滿 HP。 */
+  readonly leashRange: number
+  /** 看穿隱身：玩家隱身時視野不縮小、也不放棄追擊。 */
+  readonly seesThroughStealth: boolean
+  /** 完全免疫的狀態。 */
+  readonly statusImmune: readonly HarmfulStatus[]
+}
+
+/** 一般怪與首領共有的欄位。 */
+interface MonsterBase {
   readonly name: string
   readonly behaviour: MonsterBehaviour
   readonly maxHp: number
@@ -31,15 +44,11 @@ export interface MonsterKind {
   readonly magicResist: number
   /** 各狀態的成功率修正（百分點，正數是更難被施加）。 */
   readonly statusResist?: Readonly<Partial<Record<HarmfulStatus, number>>>
-  /** 完全免疫的狀態。 */
-  readonly statusImmune?: readonly HarmfulStatus[]
   readonly attackIntervalMs: number
   /** 普通攻擊的射程（格）；沒給是 1（貼身近戰），大於 1 是遠程：追擊時走到射程內且看得到才出手，停在射程邊緣。 */
   readonly range?: number
   /** 會施放的法術；沒給就不施法。 */
   readonly spells?: readonly MonsterSpell[]
-  /** 看穿隱身：玩家隱身時這種怪物視野不縮小、也不放棄追擊。 */
-  readonly seesThroughStealth?: true
   readonly exp: number
   /** 擊殺時加減的聲望（必填、有正負號）；不受倍率影響，休閒模式不加減。 */
   readonly reputation: number
@@ -49,20 +58,43 @@ export interface MonsterKind {
   readonly moveSpeed: number
   /** 主動怪看得到玩家的距離（格）；被動怪不看，填 0。 */
   readonly sightRange: number
-  /** 追擊時離生成點超過這個距離（格）就放棄，走回生成點並補滿 HP。 */
-  readonly leashRange: number
-  /** 被擊殺後經過多久在原區域重生。 */
-  readonly respawnMs: number
   /** 沒有掉寶表的怪物什麼都不掉。 */
   readonly loot?: LootTable
 }
 
+/** 一般怪：追擊範圍、重生間隔（進重生佇列，換地圖作廢）、可選的免疫與看穿隱身都在自己身上。 */
+export interface OrdinaryMonsterKind extends MonsterBase {
+  readonly boss?: undefined
+  /** 追擊時離生成點超過這個距離（格）就放棄，走回生成點並補滿 HP。 */
+  readonly leashRange: number
+  /** 被擊殺後經過多久在原區域重生。 */
+  readonly respawnMs: number
+  /** 完全免疫的狀態。 */
+  readonly statusImmune?: readonly HarmfulStatus[]
+  /** 看穿隱身：玩家隱身時這種怪物視野不縮小、也不放棄追擊。 */
+  readonly seesThroughStealth?: true
+}
+
+/** 首領：重生、追擊範圍、免疫與看穿隱身都由 boss 欄位決定，不走一般怪的欄位。 */
+export interface BossMonsterKind extends MonsterBase {
+  readonly boss: BossTraits
+  readonly leashRange?: undefined
+  readonly respawnMs?: undefined
+  readonly statusImmune?: undefined
+  readonly seesThroughStealth?: undefined
+}
+
+export type MonsterKind = OrdinaryMonsterKind | BossMonsterKind
+
 export const monsterRules = {
   /** 重生時生成點被佔住，就在這個半徑（格）內找最近的空格。 */
   respawnSearchRadius: 2,
-  /** 首領重生間隔（毫秒）：數分鐘級，明顯長於一般怪；與一般怪一樣不隨倍率縮放。 */
-  bossRespawnMs: 480_000,
+  /** 同一張地圖上任兩個生成點（一般、溫馴與首領）至少相隔的格數（切比雪夫距離）。 */
+  minSpawnSpacing: 3,
 } as const
+
+/** 首領預設免疫的狀態：無法行動的四種（暈眩、束縛、冰凍、睡眠）；吃減速與持續傷害，沉默也有效（沉默只擋魔法技能）。 */
+const bossImmunities: readonly HarmfulStatus[] = ['stun', 'bind', 'freeze', 'sleep']
 
 export type MonsterKinds = Readonly<Record<string, MonsterKind>>
 
@@ -137,6 +169,45 @@ export const monsterKinds: MonsterKinds = {
       gold: { min: 3, max: 7, chance: 0.9 },
     },
   },
+  // 近野外的深處：比淺處的甲蟲與飛蛾更肥、更痛，數量較少，守在靠出口的那一側。
+  'scorch-mantis': {
+    name: '焦殼螳',
+    behaviour: 'passive',
+    maxHp: 38,
+    attack: 13,
+    defense: 3,
+    hit: 18,
+    dodge: 6,
+    magicResist: 1,
+    attackIntervalMs: 1800,
+    exp: 1.5,
+    reputation: 1,
+    moveSpeed: 3.5,
+    sightRange: 0,
+    leashRange: 12,
+    respawnMs: 45_000,
+    loot: {
+      entries: [
+        { itemId: 'ash-shell', ratio: 3 },
+        { itemId: 'rusty-sword', ratio: 0.34 },
+        { itemId: 'leather-vest', ratio: 0.34 },
+        { itemId: 'carapace-vest', ratio: 0.8 },
+        { itemId: 'moth-bow', ratio: 0.5 },
+        { itemId: 'cinder-twig', ratio: 0.5 },
+        { itemId: 'shell-greatsword', ratio: 0.8 },
+        { itemId: 'beetle-mail', ratio: 0.8 },
+        { itemId: 'moth-hood', ratio: 0.5 },
+        { itemId: 'moth-slippers', ratio: 0.5 },
+        { itemId: 'moth-silk-gloves', ratio: 0.5 },
+        { itemId: 'veil-fang', ratio: 0.8 },
+        { itemId: 'moth-knives', ratio: 0.5 },
+        { itemId: 'carapace-mace', ratio: 0.8 },
+        { itemId: 'beetle-plate', ratio: 0.8 },
+        { itemId: 'hp-potion', ratio: 0.34 },
+      ],
+      gold: { min: 4, max: 8, chance: 0.9 },
+    },
+  },
   'ash-wolf': {
     name: '灰燼野狼',
     behaviour: 'aggressive',
@@ -178,6 +249,49 @@ export const monsterKinds: MonsterKinds = {
         { itemId: 'blaze-armor-scroll', ratio: 0.6 },
       ],
       gold: { min: 6, max: 12, chance: 0.9 },
+    },
+  },
+  // 野外深處的淺處：貼地俯衝的主動怪，比野狼脆一點、快一點。
+  'ember-crow': {
+    name: '餘燼鴉',
+    behaviour: 'aggressive',
+    maxHp: 50,
+    attack: 18,
+    defense: 3,
+    hit: 28,
+    dodge: 14,
+    magicResist: 2,
+    attackIntervalMs: 1400,
+    exp: 3,
+    reputation: 2,
+    moveSpeed: 5,
+    sightRange: 6,
+    leashRange: 14,
+    respawnMs: 60_000,
+    loot: {
+      entries: [
+        { itemId: 'wolf-pelt', ratio: 3 },
+        { itemId: 'wolf-fang', ratio: 0.8 },
+        { itemId: 'iron-sword', ratio: 0.6 },
+        { itemId: 'leather-vest', ratio: 0.34 },
+        { itemId: 'scale-armor', ratio: 0.8 },
+        { itemId: 'fang-bow', ratio: 0.5 },
+        { itemId: 'wolf-bone-staff', ratio: 0.5 },
+        { itemId: 'ash-weave-robe', ratio: 0.8 },
+        { itemId: 'tusk-greatsword', ratio: 0.8 },
+        { itemId: 'wolf-hood', ratio: 0.7 },
+        { itemId: 'wolf-gloves', ratio: 0.7 },
+        { itemId: 'wolf-boots', ratio: 0.7 },
+        { itemId: 'boar-hammer', ratio: 0.8 },
+        { itemId: 'tusk-plate', ratio: 0.8 },
+        { itemId: 'charred-hide', ratio: 0.8 },
+        { itemId: 'hp-potion', ratio: 0.34 },
+        { itemId: 'weapon-enhance-scroll', ratio: 0.6 },
+        { itemId: 'armor-enhance-scroll', ratio: 0.6 },
+        { itemId: 'blaze-weapon-scroll', ratio: 0.6 },
+        { itemId: 'blaze-armor-scroll', ratio: 0.6 },
+      ],
+      gold: { min: 5, max: 11, chance: 0.9 },
     },
   },
   // 遠程怪：停在射程邊緣吐火，要找掩護或貼過去。目標裝備的掉率比野狼與野豬低一點，免得多一種怪稀釋了刷裝時間。
@@ -324,6 +438,48 @@ export const monsterKinds: MonsterKinds = {
       gold: { min: 20, max: 40, chance: 1 },
     },
   },
+  // 地城的淺處：盤旋的主動怪，閃得快、打得疼，不帶技能書（書留給小鬼與石像）。
+  'slag-bat': {
+    name: '熔渣蝙蝠',
+    behaviour: 'aggressive',
+    maxHp: 130,
+    attack: 34,
+    defense: 8,
+    hit: 38,
+    dodge: 26,
+    magicResist: 5,
+    attackIntervalMs: 1400,
+    exp: 28,
+    reputation: 3,
+    moveSpeed: 5,
+    sightRange: 7,
+    leashRange: 14,
+    respawnMs: 75_000,
+    loot: {
+      entries: [
+        { itemId: 'imp-horn', ratio: 2.4 },
+        { itemId: 'cinder-blade', ratio: 1 },
+        { itemId: 'magma-axe', ratio: 1 },
+        { itemId: 'slag-mail', ratio: 1 },
+        { itemId: 'magma-mace', ratio: 1 },
+        { itemId: 'ember-hood', ratio: 1 },
+        { itemId: 'ember-gloves', ratio: 1 },
+        { itemId: 'ember-boots', ratio: 1 },
+        { itemId: 'ember-essence', ratio: 0.5 },
+        { itemId: 'slag-bow', ratio: 0.5 },
+        { itemId: 'ember-scepter', ratio: 0.5 },
+        { itemId: 'slag-hauberk', ratio: 1 },
+        { itemId: 'ember-silk-robe', ratio: 1 },
+        { itemId: 'greater-hp-potion', ratio: 1.6 },
+        { itemId: 'clinging-arrow', quantity: 8 },
+        { itemId: 'weapon-enhance-scroll', ratio: 0.6 },
+        { itemId: 'armor-enhance-scroll', ratio: 0.6 },
+        { itemId: 'blaze-weapon-scroll', ratio: 0.6 },
+        { itemId: 'blaze-armor-scroll', ratio: 0.6 },
+      ],
+      gold: { min: 14, max: 26, chance: 1 },
+    },
+  },
   'slag-golem': {
     name: '熔渣石像',
     behaviour: 'aggressive',
@@ -412,7 +568,8 @@ export const monsterKinds: MonsterKinds = {
     respawnMs: 45_000,
     loot: { entries: [], gold: { min: 3, max: 5, chance: 1 } },
   },
-  // 首領：普通怪物種類，掉寶表標 boss（只有它能放史詩）；被動，不去追人，要玩家上門挑戰，重生間隔見 monsterRules.bossRespawnMs。
+  // 首領：怪物種類加 boss 欄位，掉寶表標 boss（只有它能放史詩）；被動，不去追人，要玩家上門挑戰。
+  // 重生間隔第一區 8 分鐘、每區加 1 分鐘；追擊範圍不小於同區最大一般怪追擊範圍的 1.5 倍。
   // 生命約 8 倍、經驗約 5 倍以上於同區最強的一般怪，攻擊明顯更高；金幣必掉且遠多於一般怪。
   'ash-broodmother': {
     name: '灰燼巢母',
@@ -428,8 +585,7 @@ export const monsterKinds: MonsterKinds = {
     reputation: 25,
     moveSpeed: 3,
     sightRange: 0,
-    leashRange: 10,
-    respawnMs: monsterRules.bossRespawnMs,
+    boss: { respawnMs: 480_000, leashRange: 18, seesThroughStealth: true, statusImmune: bossImmunities },
     loot: {
       boss: true,
       entries: [
@@ -458,8 +614,7 @@ export const monsterKinds: MonsterKinds = {
     reputation: 40,
     moveSpeed: 4,
     sightRange: 0,
-    leashRange: 12,
-    respawnMs: monsterRules.bossRespawnMs,
+    boss: { respawnMs: 540_000, leashRange: 21, seesThroughStealth: true, statusImmune: bossImmunities },
     loot: {
       boss: true,
       entries: [
@@ -486,19 +641,17 @@ export const monsterKinds: MonsterKinds = {
     hit: 40,
     dodge: 2,
     magicResist: 10,
-    statusImmune: ['sleep'],
     attackIntervalMs: 3000,
     exp: 600,
     reputation: 60,
     moveSpeed: 2.5,
     sightRange: 0,
-    leashRange: 10,
-    respawnMs: monsterRules.bossRespawnMs,
+    boss: { respawnMs: 600_000, leashRange: 24, seesThroughStealth: true, statusImmune: bossImmunities },
     loot: {
       boss: true,
       entries: [
-        { itemId: 'slag-maul', ratio: 1.5 },
-        { itemId: 'ember-plate', ratio: 1.5 },
+        { itemId: 'slag-maul', ratio: 1.55 },
+        { itemId: 'ember-plate', ratio: 1.55 },
         { itemId: 'magma-axe', ratio: 1 },
         { itemId: 'slag-mail', ratio: 1 },
         { itemId: 'golem-core', ratio: 3 },

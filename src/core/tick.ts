@@ -1,6 +1,7 @@
 import { regenRules } from '../data/combat'
 import { regenerate, type CharacterState } from './character'
 import { expireBuffs } from './abilities'
+import { respawnBossesDue } from './bosses'
 import { monsterAct, respawnDue } from './fight'
 import { expireGround, pickUp } from './ground-items'
 import { inSafeZone } from './map'
@@ -64,6 +65,7 @@ export function step(s: Session) {
   if (!s.character) return
   let state = playerAct(s, tickStatuses(s, expireRecords(s, tickSatiety(s, s.character, STEP_MS))))
   respawnDue(s)
+  respawnBossesDue(s)
   const here = s.mapId
   for (const { id } of s.monsters) {
     if (s.mapId !== here) break

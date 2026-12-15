@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MonsterKind, MonsterSpell } from '../data/monsters'
+import type { MonsterKind, MonsterSpell, OrdinaryMonsterKind } from '../data/monsters'
 import type { SkillDef } from '../data/skills'
 import type { GameEvent } from './events'
 import type { Game } from './game'
@@ -62,7 +62,7 @@ describe('怪物的遠程普通攻擊', () => {
 describe('怪物施法', () => {
   const fireball: SkillDef = { name: '熔火球', description: '怪物的法術', mpCost: 0, cooldownMs: 0, range: 6, spell: true, effect: { kind: 'magic-damage', power: 30 } }
   const stun: SkillDef = { name: '震懾', description: '怪物的法術', mpCost: 0, cooldownMs: 0, range: 6, spell: true, effect: { kind: 'status', status: 'stun', target: 'enemy', durationMs: 2000, successPercent: 100 } }
-  const caster = (spell: MonsterSpell, extra: Partial<MonsterKind> = {}) =>
+  const caster = (spell: MonsterSpell, extra: Partial<OrdinaryMonsterKind> = {}) =>
     monsterKind({ behaviour: 'aggressive', sightRange: 9, attack: 26, attackIntervalMs: 1000, maxHp: 500, leashRange: 50, spells: [spell], ...extra })
   const sure = (skill: SkillDef, cooldownMs = 5000): MonsterSpell => ({ skill, chance: 1, cooldownMs })
   const spellHit = (damage: number) => ({ type: 'attack', attacker: { kind: 'monster', id: 1 }, target: { kind: 'player' }, hit: true, damage, magic: true })

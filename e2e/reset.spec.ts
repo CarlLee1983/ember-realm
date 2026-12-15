@@ -16,6 +16,7 @@ const veteran = {
   hotbar: [{ kind: 'item', itemId: 'attribute-reset' }, ...emptyHotbar.slice(1)],
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
+  bossRespawns: {},
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },

@@ -16,6 +16,7 @@ const nearDungeonSave = {
   hotbar: emptyHotbar,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
+  bossRespawns: {},
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },
@@ -70,9 +71,9 @@ test.describe('地城入口', () => {
 
     const dungeon = await snapshotOf(page)
     expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-golem', 'forge-colossus']))
+    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat', 'slag-golem', 'forge-colossus']))
     expect(dungeon.monsters.filter(monster => monster.kind !== 'forge-colossus').every(monster => monster.behaviour === 'aggressive')).toBe(true)
-    expect(dungeon.monsters.find(monster => monster.kind === 'forge-colossus')).toMatchObject({ x: 18, y: 31, behaviour: 'passive' })
+    expect(dungeon.monsters.find(monster => monster.kind === 'forge-colossus')).toMatchObject({ x: 21, y: 31, behaviour: 'passive', boss: true })
     expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入地城', '進入地城（10 到 15 級）'])
   })
 })

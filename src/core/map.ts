@@ -35,6 +35,13 @@ export interface MonsterSpawn {
   readonly at: Tile
 }
 
+/** 首領生成點（見 GLOSSARY「首領生成點」）：id 在整個世界唯一且穩定（存檔的重生計時以它為鍵），種類要有 boss 欄位，單隻、固定格子、不遊蕩。 */
+export interface BossSpawn {
+  readonly id: string
+  readonly kind: string
+  readonly at: Tile
+}
+
 /** 以左上角格與寬高圈出的矩形格子範圍。 */
 export interface Rect {
   readonly x: number
@@ -91,6 +98,8 @@ export interface GameMap {
   /** 玩家出生與重生的位置。 */
   readonly spawn: Tile
   readonly monsterSpawns: readonly MonsterSpawn[]
+  /** 首領生成點，與一般生成點分開；首領的怪物 id 接在一般生成點之後依這份清單的順序編號。 */
+  readonly bossSpawns: readonly BossSpawn[]
   /** 安全區（城鎮）：怪物不會進入，自然回復較快。 */
   readonly safeZone: readonly Rect[]
   /** NPC 站的格子不能通行。 */
@@ -105,6 +114,7 @@ export interface MapLayout {
   readonly safeZone?: readonly Rect[]
   readonly npcs?: readonly NpcDef[]
   readonly portals?: readonly Portal[]
+  readonly bossSpawns?: readonly BossSpawn[]
 }
 
 const glyphs: Readonly<Record<string, Terrain>> = {
@@ -126,7 +136,7 @@ export function inSafeZone(map: GameMap, point: Point): boolean {
 }
 
 /** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內、據點地圖沒有整張圈進安全區（所以也不能放怪物）都視為地圖資料錯誤。 */
-export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', settlement, safeZone = [], npcs = [], portals = [] }: MapLayout = {}): GameMap {
+export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', settlement, safeZone = [], npcs = [], portals = [], bossSpawns = [] }: MapLayout = {}): GameMap {
   const terrain = rows.map(row =>
     [...row].map(glyph => {
       const kind = glyphs[glyph]
@@ -134,13 +144,14 @@ export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: re
       return kind
     }),
   )
-  const map: GameMap = { name, ...(settlement ? { settlement } : {}), width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs, portals }
+  const map: GameMap = { name, ...(settlement ? { settlement } : {}), width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, bossSpawns, safeZone, npcs, portals }
   for (const npc of npcs) {
     if (!isWalkable(map, npc.at)) throw new Error(`NPC ${npc.id} 站在不可通行的格子`)
     if (npcs.some(other => other !== npc && other.id === npc.id)) throw new Error(`NPC id 重複：${npc.id}`)
   }
   for (const portal of portals) if (!isWalkable(map, portal.at)) throw new Error(`場景切換點在不可通行的格子：(${portal.at.x}, ${portal.at.y})`)
   for (const { kind, at } of monsterSpawns) if (inSafeZone(map, at)) throw new Error(`怪物 ${kind} 生成在安全區內`)
+  for (const { id, at } of bossSpawns) if (inSafeZone(map, at)) throw new Error(`首領生成點 ${id} 在安全區內`)
   if (settlement && !terrain.every((line, y) => line.every((_, x) => inSafeZone(map, { x, y })))) throw new Error(`據點 ${settlement.id} 的地圖必須整張都是安全區`)
   return map
 }

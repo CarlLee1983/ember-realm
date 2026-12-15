@@ -6,7 +6,8 @@ import { itemRef } from './items'
 import { satietyAfterRespawn } from './satiety'
 import { addRecord } from './recovery'
 import { tierRule } from './reputation'
-import { calm, spawnMonsters } from './monsters'
+import { monstersOnEntry } from './bosses'
+import { calm } from './monsters'
 import { noStatus } from './status'
 import { portalAt, tileOf, type Tile } from './map'
 import { discoverSettlement, homeOf, syncZone } from './places'
@@ -22,7 +23,7 @@ function placePlayer(s: Session, at: Tile) {
   s.interactTarget = null
 }
 
-/** 換到另一張地圖：怪物只存在於目前的地圖，進場時依生成點重新生成，之前排隊的重生一併作廢；地上的道具各留在自己的地圖。 */
+/** 換到另一張地圖：怪物只存在於目前的地圖，進場時依生成點重新生成，之前排隊的重生一併作廢（首領的計時不作廢，見 bosses.ts）；地上的道具各留在自己的地圖。 */
 function enterMap(s: Session, id: MapId, arrival: Tile) {
   s.mapId = id
   s.map = mapOf(s.world, id)
@@ -30,7 +31,7 @@ function enterMap(s: Session, id: MapId, arrival: Tile) {
   s.pathfinder = player
   s.monsterPathfinder = monster
   placePlayer(s, arrival)
-  s.monsters = spawnMonsters(s.map, s.monsterKinds)
+  s.monsters = monstersOnEntry(s)
   s.respawns = []
   emit(s, { type: 'map-changed', mapId: id, name: s.map.name })
   discoverSettlement(s)

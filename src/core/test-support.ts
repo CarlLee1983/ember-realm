@@ -9,7 +9,7 @@ import type { Attributes } from './character'
 import type { Items } from '../data/items'
 import type { ReactionEffect, SkillDef, Skills } from '../data/skills'
 import type { StarterKit } from '../data/starter-kit'
-import type { MonsterKind, MonsterKinds } from '../data/monsters'
+import type { BossMonsterKind, BossTraits, MonsterKinds, OrdinaryMonsterKind } from '../data/monsters'
 import type { GameEvent } from './events'
 import { createGame, STEP_MS, type Game, type GameOptions } from './game'
 import { emptyEquipment } from './inventory'
@@ -354,26 +354,31 @@ export function scriptedRandom(...values: readonly number[]): Random {
   }
 }
 
+/** 木樁與首領共有的欄位：不會躲、血厚。 */
+const stumpBase = {
+  name: '木樁',
+  behaviour: 'passive',
+  maxHp: 40,
+  attack: 5,
+  defense: 2,
+  hit: 0,
+  dodge: 0,
+  attackIntervalMs: 2000,
+  magicResist: 0,
+  exp: 10,
+  reputation: 0,
+  moveSpeed: 3,
+  sightRange: 5,
+} as const
+
 /** 木樁：不會躲、血厚；測試以 overrides 改出需要的怪物。 */
-export function monsterKind(overrides: Partial<MonsterKind> = {}): MonsterKind {
-  return {
-    name: '木樁',
-    behaviour: 'passive',
-    maxHp: 40,
-    attack: 5,
-    defense: 2,
-    hit: 0,
-    dodge: 0,
-    attackIntervalMs: 2000,
-    magicResist: 0,
-    exp: 10,
-    reputation: 0,
-    moveSpeed: 3,
-    sightRange: 5,
-    leashRange: 50,
-    respawnMs: 10_000,
-    ...overrides,
-  }
+export function monsterKind(overrides: Partial<OrdinaryMonsterKind> = {}): OrdinaryMonsterKind {
+  return { ...stumpBase, leashRange: 50, respawnMs: 10_000, ...overrides }
+}
+
+/** 首領的測試版：木樁加 boss 欄位（重生 8 分鐘、追擊範圍 50、免疫四種無法行動的狀態、看穿隱身），traits 與 overrides 各改自己那一塊。 */
+export function bossKind(traits: Partial<BossTraits> = {}, overrides: Partial<Omit<BossMonsterKind, 'boss'>> = {}): BossMonsterKind {
+  return { ...stumpBase, name: '首領', ...overrides, boss: { respawnMs: 480_000, leashRange: 50, seesThroughStealth: true, statusImmune: ['stun', 'bind', 'freeze', 'sleep'], ...traits } }
 }
 
 /** 每個步長取一次事件，直到 done 成立或超過 maxMs；回傳累積的所有事件。 */

@@ -29,18 +29,19 @@ test('擊殺甲蟲後撿起掉落的灰燼甲殼與金幣：訊息欄、背包�
   await expect(page.getByTestId('inventory-weight')).toHaveText('8 / 90（8.9%）')
 })
 
-/** 30 級劍士持餘燼長劍站在灰燼巢母旁（巢母在野外 (17, 25)），掉寶倍率拉到最高：巢母的兩件史詩各約 90% 掉出。 */
+/** 30 級劍士持餘燼長劍站在灰燼巢母旁（巢母在野外 (22, 26)），掉寶倍率拉到最高：巢母的兩件史詩各約 90% 掉出。 */
 const bossSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 30, highestLevel: 30, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
-  player: { mapId: 'field', x: 17, y: 24 },
+  player: { mapId: 'field', x: 22, y: 25 },
   inventory: { gold: 0, pack: [], ...noGear, equipment: { ...noGear.equipment, weapon: [{ itemId: 'cinder-blade', enhancement: 0 }], body: [{ itemId: 'leather-vest', enhancement: 0 }] } },
   storage: [],
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
+  bossRespawns: {},
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 50 },

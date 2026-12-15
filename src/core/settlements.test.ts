@@ -4,11 +4,11 @@ import type { GameEvent } from './events'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave, serializeSave, type SaveData } from './save'
-import { collectUntil, createGameWithInventory, gearData, monsterKind, noGear, saveGear, scriptedRandom, testClasses, testItems, testSkills } from './test-support'
-import { gradedWorld, testZone, twoTownWorld } from './test-worlds'
+import { collectUntil, createGameWithInventory, gearData, monsterKind, noGear, saveGear, scriptedRandom, testClasses, testItems, testSkills, bossKind } from './test-support'
+import { completeZones, gradedWorld, testZone, twoTownWorld } from './test-worlds'
 import type { World } from './world'
 
-const kinds = { dummy: monsterKind(), boss: monsterKind() }
+const kinds = { dummy: monsterKind(), boss: bossKind() }
 const savedAt = new Date('2026-12-14T00:00:00.000Z')
 const bare = { gold: 0, pack: [], ...noGear }
 const withScrolls = { gold: 0, pack: [{ itemId: 'scroll', quantity: 4 }], ...noGear }
@@ -102,7 +102,7 @@ describe('回城卷軸去所在練功區綁定的據點', () => {
 
 describe('死亡重生去綁定的據點', () => {
   /** 兩張野外的木樁換成一擊必殺的主動怪。 */
-  const killers = { dummy: monsterKind({ behaviour: 'aggressive', sightRange: 8, attack: 5000, attackIntervalMs: 1000 }), boss: monsterKind() }
+  const killers = { dummy: monsterKind({ behaviour: 'aggressive', sightRange: 8, attack: 5000, attackIntervalMs: 1000 }), boss: bossKind() }
   const dieAt = (mapId: string) => {
     const game = loadAt(twoTownWorld(), { mapId, x: 1, y: 0 }, ['alpha', 'beta'], { monsterKinds: killers })
     return { game, events: collectUntil(game, found => found.some(event => event.type === 'player-died')) }
@@ -186,14 +186,14 @@ describe('練功區', () => {
     const field = parseMap(['....................'], { x: 0, y: 0 }, [], { name: '野外', portals: [{ at: { x: 0, y: 0 }, to: 'home', arrival: { x: 0, y: 0 } }] })
     const base = gradedWorld(field, 'normal')
     const maps = { ...base.maps, main: { ...field, portals: [{ at: { x: 19, y: 0 }, to: 'home', arrival: { x: 0, y: 0 } }] } }
-    return {
+    return completeZones({
       ...base,
       maps,
       zones: [
         testZone('main', 'home', { id: 'low', name: '低區', levels: { from: 1, to: 5 }, maps: [{ mapId: 'main', rect: { x: 0, y: 0, width: 10, height: 1 } }] }),
         testZone('main', 'home', { id: 'high', name: '高區', levels: { from: 5, to: 10 }, deathGrade: 'danger', maps: [{ mapId: 'main', rect: { x: 10, y: 0, width: 10, height: 1 } }] }),
       ],
-    }
+    })
   }
 
   it('進入練功區發出區進入事件（區名與等級段）；在共用地圖上跨過區域矩形的邊界，快照的區與死亡分級跟著換', () => {

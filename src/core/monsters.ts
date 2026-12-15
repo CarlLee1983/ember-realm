@@ -1,4 +1,5 @@
 import { monsterRules, type MonsterKind, type MonsterKinds } from '../data/monsters'
+import type { HarmfulStatus } from '../data/status'
 import { inSafeZone, isWalkable, type GameMap, type Point, type Tile } from './map'
 import type { Mover } from './movement'
 import { noStatus, slowPercent, statusSnapshots, type StatusSnapshot, type StatusState } from './status'
@@ -8,8 +9,10 @@ export type MonsterMode = 'idle' | 'aggro' | 'returning'
 
 /** 核心內部的怪物狀態；每次變化都產生新物件，外部拿到的是 MonsterSnapshot。 */
 export interface MonsterState extends Mover {
-  /** 生成點的序號 + 1；同一個生成點重生時沿用同一個 id。 */
+  /** 生成點的序號 + 1（首領接在一般生成點之後依首領生成點的順序編號）；同一個生成點重生時沿用同一個 id。 */
   readonly id: number
+  /** 首領生成點 id（見 GameMap.bossSpawns）；一般怪是 null。重生計時以它為鍵，不走一般怪的重生佇列。 */
+  readonly bossSpawnId: string | null
   /** 種類 id，對應 src/data/monsters.ts 的鍵。 */
   readonly kind: string
   readonly kindData: MonsterKind
@@ -29,6 +32,8 @@ export interface MonsterSnapshot extends Point {
   readonly kind: string
   readonly name: string
   readonly behaviour: MonsterKind['behaviour']
+  /** 首領（見 GLOSSARY「首領」）：畫面據此放大、標示。 */
+  readonly boss: boolean
   /** 溫馴生物：不主動攻擊，只有明確點選才會成為目標（畫面據此標示，bot 據此排除）。 */
   readonly tame: boolean
   readonly hp: number
@@ -37,17 +42,45 @@ export interface MonsterSnapshot extends Point {
   readonly statuses: readonly StatusSnapshot[]
 }
 
-/** 生成第 index 個生成點的怪物；重生時 at 是生成點附近的空格，預設就在生成點上。 */
+/** 追擊範圍（格）：首領看 boss 欄位，一般怪看自己的欄位。 */
+export function leashRangeOf(kind: MonsterKind): number {
+  return kind.boss ? kind.boss.leashRange : kind.leashRange
+}
+
+/** 免疫的狀態：首領看 boss 欄位，一般怪看自己的欄位。 */
+export function statusImmuneOf(kind: MonsterKind): readonly HarmfulStatus[] {
+  return kind.boss ? kind.boss.statusImmune : (kind.statusImmune ?? [])
+}
+
+/** 看穿隱身：首領看 boss 欄位，一般怪看自己的欄位。 */
+export function seesThroughStealthOf(kind: MonsterKind): boolean {
+  return kind.boss ? kind.boss.seesThroughStealth : kind.seesThroughStealth === true
+}
+
+/** 生成第 index 個一般生成點的怪物；重生時 at 是生成點附近的空格，預設就在生成點上。 */
 export function spawnMonster(map: GameMap, kinds: MonsterKinds, index: number, at?: Tile): MonsterState {
   const spawn = map.monsterSpawns[index]
-  const kindData = spawn && kinds[spawn.kind]
-  if (!spawn || !kindData) throw new Error(`未知的怪物種類：${spawn?.kind}`)
-  const start = at ?? spawn.at
+  if (!spawn) throw new Error(`沒有第 ${index} 個生成點`)
+  return buildMonster(kinds, index + 1, spawn.kind, spawn.at, null, at)
+}
+
+/** 生成第 index 個首領生成點的首領；id 接在一般生成點之後。 */
+export function spawnBoss(map: GameMap, kinds: MonsterKinds, index: number, at?: Tile): MonsterState {
+  const spawn = map.bossSpawns[index]
+  if (!spawn) throw new Error(`沒有第 ${index} 個首領生成點`)
+  return buildMonster(kinds, map.monsterSpawns.length + index + 1, spawn.kind, spawn.at, spawn.id, at)
+}
+
+function buildMonster(kinds: MonsterKinds, id: number, kind: string, home: Tile, bossSpawnId: string | null, at?: Tile): MonsterState {
+  const kindData = kinds[kind]
+  if (!kindData) throw new Error(`未知的怪物種類：${kind}`)
+  const start = at ?? home
   return {
-    id: index + 1,
-    kind: spawn.kind,
+    id,
+    bossSpawnId,
+    kind,
     kindData,
-    home: { x: spawn.at.x, y: spawn.at.y },
+    home: { x: home.x, y: home.y },
     hp: kindData.maxHp,
     position: { x: start.x, y: start.y },
     route: [],
@@ -59,6 +92,7 @@ export function spawnMonster(map: GameMap, kinds: MonsterKinds, index: number, a
   }
 }
 
+/** 進場時的一般怪（每個生成點一隻）；首領不在這裡，見 bosses.ts。 */
 export function spawnMonsters(map: GameMap, kinds: MonsterKinds): MonsterState[] {
   return map.monsterSpawns.map((_, index) => spawnMonster(map, kinds, index))
 }
@@ -113,6 +147,7 @@ export function monsterSnapshot(monster: MonsterState, now: number): MonsterSnap
     kind: monster.kind,
     name: monster.kindData.name,
     behaviour: monster.kindData.behaviour,
+    boss: monster.bossSpawnId !== null,
     tame: monster.kindData.tame === true,
     hp: monster.hp,
     maxHp: monster.kindData.maxHp,

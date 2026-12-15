@@ -148,7 +148,6 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   let bossIndex = -1
   let bossArrivedMs: number | null = null
   let bossRestock = false
-  let lastBossKillMs: number | null = null
   const bossTimes: { zone: string; epicMs: number | null; kills: number; deaths: number }[] = trainingZones.map(zone => ({ zone: zone.id, epicMs: null, kills: 0, deaths: 0 }))
   const bossZone = () => (bossIndex >= 0 ? trainingZones[bossIndex] : undefined)
 
@@ -302,7 +301,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const junkWeight = snap.inventory.pack
       .filter(entry => entry.item.kind !== 'consumable' && entry.item.kind !== 'ammo')
       .reduce((sum, entry) => sum + entry.item.weight * (entry.quantity - (gear.isKeeper(snap, entry.item) ? 1 : 0)), 0)
-    // 挑戰首領時不為了背包重量回城（換地圖會讓首領重生），只在補給用完或剛換區時回城。
+    // 挑戰首領時不為了背包重量回城，只在補給用完或剛換區時回城。
     const bagTrip = bossZone() === undefined && ((snap.inventory.load !== 'normal' && junkWeight > 0) || snap.inventory.load === 'overloaded' || snap.inventory.load === 'full' || bagFull || junkWeight / snap.inventory.capacity >= BAG_TRIP_AT)
     if (bagTrip || noPotions || noFood || outOfArrows || bossRestock) {
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, homeMapOf(snap)) })
@@ -318,9 +317,8 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (boss) {
       bossArrivedMs ??= now
       const lord = snap.monsters.find(monster => monster.kind === boss.boss)
-      // 回城補給再回來時首領會是重生好的（換地圖重置的缺口），典型玩家不靠它：離上次擊殺滿一個重生間隔才動手，沒到就站著等。
-      const respawned = lastBossKillMs === null || now - lastBossKillMs >= (monsterKinds[boss.boss]?.respawnMs ?? 0)
-      if (lord && respawned) send({ type: 'attack', monsterId: lord.id })
+      // 首領的重生計時跨地圖保留：被擊殺後不在快照裡，站著等它再現。
+      if (lord) send({ type: 'attack', monsterId: lord.id })
       return
     }
     const zone = huntZone(snap, c.level)
@@ -352,7 +350,6 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     record.epicMs ??= now - (bossArrivedMs ?? now)
     bossIndex += 1
     bossArrivedMs = null
-    lastBossKillMs = null
     bossRestock = true
   }
 
@@ -383,7 +380,6 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
         const record = bossTimes[bossIndex]
         if (boss && record && kind === boss.boss) {
           record.kills += 1
-          lastBossKillMs = now
         }
       } else if (event.type === 'loot-dropped' && boss && event.loot.kind === 'item') noteEpic(boss, event.loot.itemId)
       else if (event.type === 'skill-used') skillsUsed[event.skillId] = (skillsUsed[event.skillId] ?? 0) + 1

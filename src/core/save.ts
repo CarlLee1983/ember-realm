@@ -106,6 +106,8 @@ const saveObjectFor = (classes: Classes) =>
     groundItems: z.array(z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0), remainingMs: z.int().min(1), loot: groundLootSchema })),
     /** 到訪過的據點 id（見 GLOSSARY「到訪」）；只驗形狀，資料表沒有的據點載入時丟掉。 */
     visitedSettlements: z.array(z.string()),
+    /** 首領重生計時（見 GLOSSARY「首領生成點」）：首領生成點 id 對剩餘毫秒，只存計時中的；活著的首領血量不存，載入是滿血新首領。資料表沒有的生成點載入時丟掉，剩餘毫秒超過該種類的間隔夾回間隔。 */
+    bossRespawns: z.record(z.string(), z.int().min(0)),
     /** 倉庫內容（不計負重）。 */
     storage: packSchema,
     /** 快捷欄配置（固定格數，空格為 null）。冷卻與增益不存：重新載入視同結束。 */

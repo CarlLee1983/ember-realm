@@ -31,16 +31,26 @@ export const npcArt = {
   guard: 'actors/guard',
 } as const satisfies Readonly<Record<NpcRole, string>>
 
+/** 畫面放大倍數：沒列的種類是 1；首領的圖放大，讓人一眼認得出來（見 GLOSSARY「首領」）。 */
+export const monsterScale: Readonly<Record<string, number>> = {
+  'ash-broodmother': 2,
+  'ash-packlord': 2,
+  'forge-colossus': 2,
+}
+
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
 export const monsterArt: Readonly<Record<string, string>> = {
   'ash-beetle': 'monsters/ash-beetle',
   'ash-fawn': 'monsters/ash-fawn',
   'scorch-gazelle': 'monsters/scorch-gazelle',
   'ember-moth': 'monsters/ember-moth',
+  'scorch-mantis': 'monsters/scorch-mantis',
+  'ember-crow': 'monsters/ember-crow',
   'ash-wolf': 'monsters/ash-wolf',
   'cinder-spitter': 'monsters/cinder-spitter',
   'cinder-boar': 'monsters/cinder-boar',
   'magma-imp': 'monsters/magma-imp',
+  'slag-bat': 'monsters/slag-bat',
   'slag-golem': 'monsters/slag-golem',
   'ash-broodmother': 'monsters/ash-broodmother',
   'ash-packlord': 'monsters/ash-packlord',

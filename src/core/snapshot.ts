@@ -1,3 +1,4 @@
+import { bossSnapshots, savedBossTimers, type BossSnapshot } from './bosses'
 import { characterSnapshot, type CharacterSnapshot } from './character'
 import { freezeDeep } from './events'
 import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
@@ -44,6 +45,8 @@ export interface Snapshot {
     readonly interactTarget: string | null
   }
   readonly monsters: readonly MonsterSnapshot[]
+  /** 世界裡每個首領生成點的狀態（可出現或計時中，計時中帶剩餘毫秒）；畫面只顯示目前地圖的。 */
+  readonly bosses: readonly BossSnapshot[]
   readonly groundItems: readonly GroundItemSnapshot[]
   readonly inventory: InventorySnapshot
   readonly npcs: readonly NpcSnapshot[]
@@ -107,6 +110,7 @@ export function buildSnapshot(s: Session): Snapshot {
     character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character), reputationTier(s.reputationRules, character.reputation)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),
+    bosses: bossSnapshots(s),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
     inventory: inventorySnapshot(
       s.inventory,
@@ -157,5 +161,6 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     rates: { ...s.rates },
     groundItems: savedGroundItems(s.ground, s.timeMs),
     visitedSettlements: [...s.visited],
+    bossRespawns: { ...savedBossTimers(s) },
   }
 }

@@ -38,19 +38,19 @@ export const dungeonMap = parseMap(
   ],
   { x: 11, y: 1 },
   [
-    { kind: 'magma-imp', at: { x: 5, y: 10 } },
+    { kind: 'slag-bat', at: { x: 5, y: 10 } },
     { kind: 'magma-imp', at: { x: 18, y: 10 } },
     { kind: 'magma-imp', at: { x: 8, y: 17 } },
-    { kind: 'magma-imp', at: { x: 16, y: 17 } },
+    { kind: 'slag-bat', at: { x: 16, y: 17 } },
     { kind: 'slag-golem', at: { x: 5, y: 24 } },
     { kind: 'slag-golem', at: { x: 18, y: 24 } },
     { kind: 'slag-golem', at: { x: 12, y: 29 } },
     { kind: 'slag-golem', at: { x: 3, y: 30 } },
-    // 地城首領守在最南端（見 src/data/zones.ts）。
-    { kind: 'forge-colossus', at: { x: 18, y: 31 } },
   ],
   {
     name: '地城',
+    // 地城首領守在最南端（見 src/data/zones.ts）。
+    bossSpawns: [{ id: 'dungeon-boss', kind: 'forge-colossus', at: { x: 21, y: 31 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'field', arrival: { x: 11, y: 54 } },
       { at: { x: 12, y: 0 }, to: 'field', arrival: { x: 12, y: 54 } },

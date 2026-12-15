@@ -112,7 +112,9 @@ export type GameEvent =
   | { readonly type: 'zone-entered'; readonly zoneId: string; readonly name: string; readonly from: number; readonly to: number }
   /** 玩家走上場景切換點或被傳回城鎮，換到另一張地圖；name 是新地圖的名稱。 */
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
-  /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */
+  /** 首領被擊殺（接在 killed 之後，再接 save-due：重生計時要撐過重新載入）；kind 是種類 id，spawnId 是首領生成點 id，respawnMs 是多久後再現（不隨倍率縮放）。 */
+  | { readonly type: 'boss-killed'; readonly monsterId: number; readonly kind: string; readonly spawnId: string; readonly respawnMs: number }
+  /** 被擊殺的怪物重生了（首領計時到期在場時也是）；monsterId 與它被擊殺前相同。 */
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
   /** 目標身上掛上了狀態（已有同種狀態時是刷新）；被控制保護擋下或抵抗成功時不發。durationMs 是這次的持續時間。 */
   | { readonly type: 'status-applied'; readonly target: Actor; readonly status: StatusKind; readonly durationMs: number }

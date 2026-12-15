@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
-import { createTestGame, monsterKind } from './test-support'
-import { testZone, twoTownWorld } from './test-worlds'
+import { createTestGame, monsterKind, bossKind } from './test-support'
+import { completeZones, testZone, twoTownWorld } from './test-worlds'
 import type { World } from './world'
 
-const kinds = { dummy: monsterKind(), boss: monsterKind() }
+const kinds = { dummy: monsterKind(), boss: bossKind() }
 const build = (world: World) => () => createTestGame(world, { monsterKinds: kinds })
 
 /** 兩個據點的小型世界，只換掉區表。 */
@@ -69,11 +69,13 @@ describe('世界資料檢查：練功區表', () => {
   it('共用一張地圖的區要各自宣告矩形，矩形不能重疊、不能超出地圖', () => {
     const half = (x: number) => ({ x, y: 0, width: 6, height: 2 })
     const shared = (rects: readonly [Partial<{ x: number; y: number; width: number; height: number }> | undefined, Partial<{ x: number; y: number; width: number; height: number }> | undefined]) =>
-      withZones([
-        testZone('fieldA', 'alpha', { id: 'zone-a', levels: { from: 1, to: 5 }, maps: [{ mapId: 'fieldA', ...(rects[0] ? { rect: { ...half(0), ...rects[0] } } : {}) }] }),
-        testZone('fieldA', 'alpha', { id: 'zone-c', levels: { from: 5, to: 10 }, maps: [{ mapId: 'fieldA', ...(rects[1] ? { rect: { ...half(6), ...rects[1] } } : {}) }] }),
-        testZone('fieldB', 'beta', { id: 'zone-b', levels: { from: 10, to: 15 } }),
-      ])
+      completeZones(
+        withZones([
+          testZone('fieldA', 'alpha', { id: 'zone-a', levels: { from: 1, to: 5 }, maps: [{ mapId: 'fieldA', ...(rects[0] ? { rect: { ...half(0), ...rects[0] } } : {}) }] }),
+          testZone('fieldA', 'alpha', { id: 'zone-c', levels: { from: 5, to: 10 }, maps: [{ mapId: 'fieldA', ...(rects[1] ? { rect: { ...half(6), ...rects[1] } } : {}) }] }),
+          testZone('fieldB', 'beta', { id: 'zone-b', levels: { from: 10, to: 15 } }),
+        ]),
+      )
 
     expect(build(shared([{}, {}]))).not.toThrow()
     expect(build(shared([undefined, {}]))).toThrow('練功區 zone-a 與其他區共用地圖 fieldA，要宣告區域矩形')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { MonsterKind } from '../data/monsters'
+import type { OrdinaryMonsterKind } from '../data/monsters'
 import type { SkillDef } from '../data/skills'
 import { parseMap } from './map'
 import { createTestGame, monsterKind, testSkills } from './test-support'
@@ -8,7 +8,7 @@ const map = parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 3
 const base: SkillDef = { name: '測試', description: '測試', mpCost: 1, cooldownMs: 0, effect: { kind: 'heal', amount: 10 } }
 
 const withSkill = (skill: SkillDef) => () => createTestGame(map, { monsterKinds: { wolf: monsterKind() }, skills: { ...testSkills, bad: skill } })
-const withMonster = (kind: Partial<MonsterKind>) => () => createTestGame(map, { monsterKinds: { wolf: monsterKind(kind) } })
+const withMonster = (kind: Partial<OrdinaryMonsterKind>) => () => createTestGame(map, { monsterKinds: { wolf: monsterKind(kind) } })
 
 describe('開局的技能資料檢查：不合就丟例外', () => {
   it('正常的測試資料可以開局', () => {

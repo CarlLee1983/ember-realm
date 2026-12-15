@@ -34,7 +34,7 @@ const zones: Readonly<Record<string, readonly string[]>> = Object.fromEntries(tr
 const placeholderWords = /placeholder|佔位|待補|待定|TODO|TBD|XXX/i
 
 const itemIds = Object.keys(items)
-const spawnedKinds = new Set(Object.values(world.maps).flatMap(map => map.monsterSpawns.map(spawn => spawn.kind)))
+const spawnedKinds = new Set(Object.values(world.maps).flatMap(map => [...map.monsterSpawns, ...map.bossSpawns].map(spawn => spawn.kind)))
 const shopEntries = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock : [])))
 /** 價目價的每個可能值：固定價就是它自己，階梯表是每一段的價。 */
 const listedPrices = (price: number | PriceTable): readonly number[] => (typeof price === 'number' ? [price] : price.map(entry => entry.price))
@@ -349,7 +349,7 @@ describe('狀態與魔法抗性', () => {
   it('怪物都有魔法抗性（非負整數）；狀態抗性與免疫只引用存在的狀態', () => {
     for (const [kind, data] of Object.entries(monsterKinds)) {
       expect(Number.isInteger(data.magicResist) && data.magicResist >= 0, kind).toBe(true)
-      for (const status of [...Object.keys(data.statusResist ?? {}), ...(data.statusImmune ?? [])]) expect(harmfulStatuses as readonly string[], kind).toContain(status)
+      for (const status of [...Object.keys(data.statusResist ?? {}), ...(data.statusImmune ?? data.boss?.statusImmune ?? [])]) expect(harmfulStatuses as readonly string[], kind).toContain(status)
     }
   })
 })
@@ -359,7 +359,7 @@ describe('死亡分級資料', () => {
     for (const zone of trainingZones) {
       expect(deathGrades, zone.id).toContain(zone.deathGrade)
       const members = [...zoneMonsters(zone), ...zone.tame, zone.boss]
-      const spawns = Object.entries(world.maps).flatMap(([mapId, map]) => map.monsterSpawns.filter(spawn => members.includes(spawn.kind)).map(spawn => ({ mapId, spawn })))
+      const spawns = Object.entries(world.maps).flatMap(([mapId, map]) => [...map.monsterSpawns, ...map.bossSpawns].filter(spawn => members.includes(spawn.kind)).map(spawn => ({ mapId, spawn })))
       expect(new Set(spawns.map(({ spawn }) => spawn.kind)), zone.id).toEqual(new Set(members))
       for (const { mapId, spawn } of spawns) {
         expect(zoneAt(world, mapId, spawn.at)?.id, `${spawn.kind} 在 ${mapId} (${spawn.at.x}, ${spawn.at.y})`).toBe(zone.id)

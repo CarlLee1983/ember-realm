@@ -35,6 +35,7 @@ function saveAt(mapId: string, at: { x: number; y: number }) {
       ground(-2, 0, { kind: 'item', itemId: 'magma-axe', quantity: 1 }),
     ],
     visitedSettlements: ['ember-hearth'],
+    bossRespawns: {},
     casualMode: false,
     muted: false,
     rates: { exp: 1, gold: 1, drop: 1 },

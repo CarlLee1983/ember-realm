@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { deathRules } from '../data/death'
-import type { MonsterKind } from '../data/monsters'
+import type { MonsterKind, OrdinaryMonsterKind } from '../data/monsters'
 import { reputationRules } from '../data/reputation'
 import type { GameEvent } from './events'
 import type { Game } from './game'
 import { parseMap, type NpcDef } from './map'
 import { parseSave } from './save'
-import { collect, collectUntil, createGameWithInventory, monsterKind, noGear, saveGear, scriptedRandom, testClasses, wearing, type TestGameOptions } from './test-support'
+import { collect, collectUntil, createGameWithInventory, monsterKind, noGear, saveGear, scriptedRandom, testClasses, wearing, type TestGameOptions, bossKind } from './test-support'
 import { gradedWorld } from './test-worlds'
 
 const reputationEvents = (events: readonly GameEvent[]) => events.filter(event => event.type === 'reputation-changed')
 
 /** 一擊就倒的靶：擊殺時加減 reputation 點聲望。 */
-const target = (reputation: number, extra: Partial<MonsterKind> = {}) => monsterKind({ maxHp: 1, attackIntervalMs: 60_000, reputation, ...extra })
+const target = (reputation: number, extra: Partial<OrdinaryMonsterKind> = {}) => monsterKind({ maxHp: 1, attackIntervalMs: 60_000, reputation, ...extra })
 const near = parseMap(['............'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }, { kind: 'second', at: { x: 2, y: 0 } }])
 
 function arena(options: TestGameOptions & { kinds?: Record<string, MonsterKind> } = {}): Game {
@@ -175,7 +175,7 @@ describe('聲望影響死亡掉裝機率', () => {
 
   it('分級倍率與聲望倍率相乘後夾在 1：基準 0.3 × 危險區 2 × 惡名 2 仍是必掉', () => {
     const danger = gradedWorld(parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }]), 'danger')
-    const game = createGameWithInventory(danger, geared, { monsterKinds: { wolf, boss: monsterKind() }, random: scriptedRandom(0.5, 0.5, 0.999, 0), character: { level: 11, exp: 5000, reputation: -1 }, deathRules: { ...deathRules, gearDropChance: 0.3 } })
+    const game = createGameWithInventory(danger, geared, { monsterKinds: { wolf, boss: bossKind() }, random: scriptedRandom(0.5, 0.5, 0.999, 0), character: { level: 11, exp: 5000, reputation: -1 }, deathRules: { ...deathRules, gearDropChance: 0.3 } })
     const events = collectUntil(game, found => found.some(event => event.type === 'player-died'))
     expect(events.find(event => event.type === 'player-died')).toMatchObject({ dropped: { itemId: 'blade' } })
   })

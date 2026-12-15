@@ -16,6 +16,7 @@ const savedWithPoints = (str: number, unspentPoints: number) => ({
   hotbar: emptyHotbar,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
+  bossRespawns: {},
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },

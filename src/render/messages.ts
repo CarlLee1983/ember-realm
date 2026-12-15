@@ -90,6 +90,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`發現據點：${event.name}`)
     case 'zone-entered':
       return plain(`進入${event.name}（${event.from} 到 ${event.to} 級）`)
+    case 'boss-killed':
+      return plain(`${monsterName(event.monsterId)}被擊倒了，${event.respawnMs / 60_000} 分鐘後再現`)
     case 'npc-interacted':
     case 'monster-respawned':
     case 'save-due':

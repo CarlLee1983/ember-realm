@@ -16,6 +16,7 @@ const withEssence = (level: number, essenceUsed: number) => ({
   hotbar: [{ kind: 'item', itemId: 'ember-essence' }, ...emptyHotbar.slice(1)],
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
+  bossRespawns: {},
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },

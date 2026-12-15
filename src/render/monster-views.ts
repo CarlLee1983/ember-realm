@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import type { Point } from '../core/map'
 import type { MonsterSnapshot } from '../core/monsters'
-import { monsterArt } from '../data/art'
+import { monsterArt, monsterScale } from '../data/art'
 import { ActorSprite, type Pose } from './actor-sprite'
 import { depthOf, project } from './iso'
 import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
@@ -13,8 +13,12 @@ const targetBar = { width: 40, height: 5, gap: 18 }
 /** 主動怪腳下的紅圈寬高（像素）。 */
 const aggressiveRing = { width: 32, height: 14, thickness: 2 }
 
+/** 種類的放大倍數：點擊範圍、血條位置都跟著它。 */
+const scaleOf = (kind: string) => monsterScale[kind] ?? 1
+
 interface View {
   readonly sprite: ActorSprite
+  readonly scale: number
   name: string
   position: Point
 }
@@ -57,10 +61,11 @@ export class MonsterViews {
     let found: { id: number; depth: number } | null = null
     for (const [id, view] of this.views) {
       const at = project(view.position)
+      const top = hitBox.top * view.scale
       const inside =
-        world.x >= at.x + hitBox.left &&
-        world.x <= at.x + hitBox.left + hitBox.width &&
-        world.y >= at.y + hitBox.top &&
+        world.x >= at.x + hitBox.left * view.scale &&
+        world.x <= at.x + (hitBox.left + hitBox.width) * view.scale &&
+        world.y >= at.y + top &&
         world.y <= at.y + hitBox.top + hitBox.height
       const depth = depthOf(view.position)
       if (inside && !isCovered(depth) && (!found || depth > found.depth)) found = { id, depth }
@@ -98,7 +103,8 @@ export class MonsterViews {
       monster.behaviour === 'aggressive'
         ? [this.scene.add.ellipse(0, 0, aggressiveRing.width, aggressiveRing.height).setStrokeStyle(aggressiveRing.thickness, aggressiveMark.ring)]
         : []
-    const view = { sprite: new ActorSprite(this.scene, texture, marks), name: monster.name, position: { x: monster.x, y: monster.y } }
+    const scale = scaleOf(monster.kind)
+    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale), scale, name: monster.name, position: { x: monster.x, y: monster.y } }
     this.views.set(monster.id, view)
     return view
   }
@@ -108,7 +114,7 @@ export class MonsterViews {
     this.targetName.setVisible(monster !== null)
     if (!monster) return
     const at = project(monster)
-    const top = at.y + hitBox.top - targetBar.gap
+    const top = at.y + hitBox.top * scaleOf(monster.kind) - targetBar.gap
     this.targetBars.fillStyle(palette.barBackground).fillRect(at.x - targetBar.width / 2, top, targetBar.width, targetBar.height)
     this.targetBars
       .fillStyle(palette.hpFill)

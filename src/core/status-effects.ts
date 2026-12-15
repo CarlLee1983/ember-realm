@@ -1,7 +1,7 @@
 import type { BuffEffect } from '../data/skills'
 import type { HarmfulStatus, OnHitStatus } from '../data/status'
 import type { Actor } from './events'
-import type { MonsterState } from './monsters'
+import { statusImmuneOf, type MonsterState } from './monsters'
 import { dissolve, hasStatus, inflict, successChance, type StatusKind } from './status'
 import { emit, type Session } from './session'
 
@@ -14,7 +14,7 @@ const playerActor: Actor = { kind: 'player' }
  */
 export function statusLands(s: Session, monster: MonsterState, kind: HarmfulStatus, basePercent: number): boolean {
   const { kindData } = monster
-  return !kindData.statusImmune?.includes(kind) && s.random() < successChance(basePercent, kindData.magicResist, kindData.statusResist?.[kind] ?? 0)
+  return !statusImmuneOf(kindData).includes(kind) && s.random() < successChance(basePercent, kindData.magicResist, kindData.statusResist?.[kind] ?? 0)
 }
 
 /** 重擊、彈藥與被動的命中附帶狀態：機率（0 到 1）當基礎成功率走 statusLands，成功就掛上。 */

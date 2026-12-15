@@ -56,10 +56,13 @@
 | `public/art/monsters/ash-fawn.png` | `monster/animals/sheep.png` | 原封複製，只改檔名（溫馴生物，找不到合適的鹿圖，暫代用羊）|
 | `public/art/monsters/scorch-gazelle.png` | `monster/animals/yak_new.png` | 原封複製，只改檔名（溫馴生物，找不到合適的羚羊圖，暫代用犛牛）|
 | `public/art/monsters/ember-moth.png` | `monster/animals/moth_of_wrath_new.png` | 原封複製，只改檔名 |
+| `public/art/monsters/scorch-mantis.png` | `monster/animals/scorpion_new.png` | 原封複製，只改檔名（找不到合適的螳螂圖，暫代用蠍子）|
+| `public/art/monsters/ember-crow.png` | `monster/raven.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ash-wolf.png` | `monster/animals/wolf.png` | 原封複製，只改檔名 |
 | `public/art/monsters/cinder-spitter.png` | `monster/animals/salamander.png` | 原封複製，只改檔名 |
 | `public/art/monsters/cinder-boar.png` | `monster/animals/hell_hog_new.png` | 原封複製，只改檔名 |
 | `public/art/monsters/magma-imp.png` | `monster/demons/imp.png` | 原封複製，只改檔名 |
+| `public/art/monsters/slag-bat.png` | `monster/animals/fire_bat.png` | 原封複製，只改檔名 |
 | `public/art/monsters/slag-golem.png` | `monster/nonliving/stone_golem.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ash-broodmother.png` | `monster/animals/queen_ant_new.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ash-packlord.png` | `monster/animals/warg.png` | 原封複製，只改檔名 |

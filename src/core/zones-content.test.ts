@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
 import { equipmentSlots, weaponSlotId, type SlotDef } from '../data/equipment'
 import { items, type ItemDef } from '../data/items'
-import { monsterKinds, monsterRules } from '../data/monsters'
+import { monsterKinds } from '../data/monsters'
+import { controlStatuses } from '../data/status'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { trainingZones, type TrainingZone } from '../data/zones'
-import { inSafeZone } from './map'
+import { inSafeZone, type Tile } from './map'
 import { targetGearOf } from './target-gear'
-import { zoneMonsters } from './zones'
+import { distancesFrom, entranceTiles, key } from './world-paths'
+import { zoneAt, zoneMonsters } from './zones'
 
 /**
  * 練功區的目標裝備與首領（見 GLOSSARY「目標裝備」「首領」）：直接檢查正式資料。
@@ -138,27 +140,46 @@ describe('目標裝備（由掉寶表推導）', () => {
 })
 
 describe('首領', () => {
-  const spawnsOf = (kind: string) => Object.entries(world.maps).flatMap(([mapId, map]) => map.monsterSpawns.filter(spawn => spawn.kind === kind).map(spawn => ({ mapId, map, at: spawn.at })))
+  const bossSpawns = Object.entries(world.maps).flatMap(([mapId, map]) => map.bossSpawns.map(spawn => ({ mapId, map, ...spawn })))
+  const traitsOf = (zone: TrainingZone) => monsterKinds[zone.boss]?.boss
 
-  it('每個練功區有一隻首領種類，只被一張地圖生成一隻，生成格不在安全區，守在該區怪物所在地圖的最深處', () => {
+  it('每個練功區恰有一個首領生成點（id 世界唯一），種類有首領欄位，在該區的範圍內、不在安全區，離入口比該區所有一般生成點（含溫馴生物）都遠', () => {
+    expect(new Set(bossSpawns.map(spawn => spawn.id)).size).toBe(bossSpawns.length)
+    expect(bossSpawns.map(spawn => spawn.kind).sort()).toEqual(trainingZones.map(zone => zone.boss).sort())
     for (const zone of trainingZones) {
-      const boss = spawnsOf(zone.boss)
-      expect(monsterKinds[zone.boss], zone.name).toBeDefined()
-      expect(boss, zone.name).toHaveLength(1)
-      const [spawn] = boss
+      const found = bossSpawns.filter(spawn => spawn.kind === zone.boss)
+      expect(found, zone.name).toHaveLength(1)
+      const [spawn] = found
       if (!spawn) continue
+      expect(traitsOf(zone), zone.name).toBeDefined()
+      expect(zoneAt(world, spawn.mapId, spawn.at)?.id, zone.name).toBe(zone.id)
       expect(inSafeZone(spawn.map, spawn.at), zone.name).toBe(false)
-      const regular = spawn.map.monsterSpawns.filter(other => zoneMonsters(zone).includes(other.kind))
+      const distances = distancesFrom(spawn.map, entranceTiles(world, spawn.mapId))
+      const distanceOf = (at: Tile) => distances.get(key(at)) ?? -1
+      const regular = spawn.map.monsterSpawns.filter(other => zoneAt(world, spawn.mapId, other.at)?.id === zone.id)
       expect(regular.length, zone.name + ' 同一張地圖有這一區的一般怪').toBeGreaterThan(0)
-      expect(spawn.at.y, zone.name).toBeGreaterThanOrEqual(Math.max(...regular.map(other => other.at.y)))
+      for (const other of regular) expect(distanceOf(spawn.at), zone.name + ' ' + other.kind).toBeGreaterThan(distanceOf(other.at))
     }
   })
 
-  it('首領重生間隔是資料裡的首領間隔（數分鐘級、至少 5 分鐘），比同區所有一般怪都長', () => {
-    expect(monsterRules.bossRespawnMs).toBeGreaterThanOrEqual(5 * 60_000)
+  it('首領重生間隔是資料裡的首領欄位：第一區 8 分鐘、每區加 1 分鐘，比同區所有一般怪都長', () => {
+    trainingZones.forEach((zone, index) => {
+      expect(traitsOf(zone)?.respawnMs, zone.name).toBe((8 + index) * 60_000)
+      for (const kind of zoneMonsters(zone)) expect(monsterKinds[kind]?.respawnMs ?? Number.POSITIVE_INFINITY, kind).toBeLessThan(traitsOf(zone)?.respawnMs ?? 0)
+    })
+  })
+
+  it('首領的追擊範圍不小於同區最大一般怪追擊範圍的 1.5 倍', () => {
     for (const zone of trainingZones) {
-      expect(monsterKinds[zone.boss]?.respawnMs, zone.name).toBe(monsterRules.bossRespawnMs)
-      for (const kind of zoneMonsters(zone)) expect(monsterKinds[kind]?.respawnMs ?? Number.POSITIVE_INFINITY, kind).toBeLessThan(monsterRules.bossRespawnMs)
+      const widest = Math.max(...zoneMonsters(zone).map(kind => monsterKinds[kind]?.leashRange ?? 0))
+      expect(traitsOf(zone)?.leashRange, zone.name).toBeGreaterThanOrEqual(1.5 * widest)
+    }
+  })
+
+  it('首領免疫暈眩、束縛、冰凍、睡眠（正好是無法行動類），吃減速、持續傷害與沉默，看穿隱身', () => {
+    for (const zone of trainingZones) {
+      expect([...(traitsOf(zone)?.statusImmune ?? [])].sort(), zone.name).toEqual([...controlStatuses].sort())
+      expect(traitsOf(zone)?.seesThroughStealth, zone.name).toBe(true)
     }
   })
 

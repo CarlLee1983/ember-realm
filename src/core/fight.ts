@@ -6,7 +6,8 @@ import { applyHit, resolveIncoming } from './defense'
 import { weaponProfile } from './equipment'
 import { activePassives, learnedPassives, type ActivePassives } from './passives'
 import { dropLoot } from './ground-items'
-import { attacked, damaged, freeTileNear, provoke, spawnMonster, speedFactor, type MonsterState } from './monsters'
+import { attacked, damaged, freeTileNear, provoke, seesThroughStealthOf, spawnMonster, speedFactor, type MonsterState } from './monsters'
+import { startBossTimer } from './bosses'
 import { monsterTurn } from './monster-ai'
 import { monsterCast } from './monster-spells'
 import { tileOf } from './map'
@@ -39,9 +40,11 @@ export function gainExperience(s: Session, state: CharacterState, amount: number
 
 export function kill(s: Session, monster: MonsterState, state: CharacterState): CharacterState {
   s.monsters = s.monsters.filter(other => other.id !== monster.id)
-  s.respawns = [...s.respawns, { id: monster.id, at: s.timeMs + monster.kindData.respawnMs }]
+  const { kindData } = monster
   if (s.target === monster.id) s.target = null
   emit(s, { type: 'killed', monsterId: monster.id })
+  if (kindData.boss) startBossTimer(s, monster, kindData.boss)
+  else s.respawns = [...s.respawns, { id: monster.id, at: s.timeMs + kindData.respawnMs }]
   const gained = gainExperience(s, state, scaledExp(monster.kindData.exp, s.rates))
   dropLoot(s, monster)
   return gainReputation(s, gained, monster.kindData.reputation)
@@ -132,7 +135,7 @@ export function monsterAct(s: Session, state: CharacterState, monster: MonsterSt
     return state
   }
   const speed = speedFactor(monster)
-  const playerHidden = hasStatus(s.playerStatus, 'stealth') && !monster.kindData.seesThroughStealth
+  const playerHidden = hasStatus(s.playerStatus, 'stealth') && !seesThroughStealthOf(monster.kindData)
   const turn = monsterTurn(monster, { map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
   const cast = monster.kindData.spells ? monsterCast(s, state, turn.monster, turn.attack) : null
   if (cast) return cast

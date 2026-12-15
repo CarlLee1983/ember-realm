@@ -153,20 +153,20 @@ describe('世界資料', () => {
     expect(dungeon.portals.every(portal => reachable(dungeon, dungeon.spawn, portal.at))).toBe(true)
   })
 
-  it('5 到 6 種一般怪物：野外入口附近是被動的甲蟲與飛蛾，往深處是主動的野狼、遠程的灼喉蜥與野豬，地城是更強的主動小鬼與石像，一路掉寶更好；每區末尾另有一隻被動的首領（溫馴生物不計）', () => {
+  it('每區有淺處與深處的一般怪：野外入口附近是被動的甲蟲與飛蛾、深一點是焦殼螳，往深處是主動的野狼、餘燼鴉、遠程的灼喉蜥與野豬，地城是更強的主動蝙蝠、小鬼與石像，一路掉寶更好；每區另有一隻被動的首領（溫馴生物不計）', () => {
     const bosses = trainingZones.map(zone => zone.boss)
     const kindsOf = (map: GameMap) => [...new Set(map.monsterSpawns.map(spawn => spawn.kind))].filter(kind => !bosses.includes(kind) && !monsterKinds[kind]?.tame)
     const field = world.maps.field
     const dungeon = world.maps.dungeon
     const behaviours = (kinds: readonly string[]) => kinds.map(kind => monsterKinds[kind]?.behaviour)
 
-    expect(kindsOf(field)).toEqual(['ash-beetle', 'ember-moth', 'ash-wolf', 'cinder-spitter', 'cinder-boar'])
-    expect(behaviours(kindsOf(field))).toEqual(['passive', 'passive', 'aggressive', 'aggressive', 'aggressive'])
-    expect(kindsOf(dungeon)).toEqual(['magma-imp', 'slag-golem'])
-    expect(behaviours(kindsOf(dungeon))).toEqual(['aggressive', 'aggressive'])
+    expect(kindsOf(field)).toEqual(['ash-beetle', 'ember-moth', 'scorch-mantis', 'ash-wolf', 'ember-crow', 'cinder-spitter', 'cinder-boar'])
+    expect(behaviours(kindsOf(field))).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
+    expect(kindsOf(dungeon)).toEqual(['slag-bat', 'magma-imp', 'slag-golem'])
+    expect(behaviours(kindsOf(dungeon))).toEqual(['aggressive', 'aggressive', 'aggressive'])
     expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(['passive', 'passive', 'passive'])
-    expect(field.monsterSpawns.slice(-2).map(spawn => spawn.kind)).toEqual(['ash-broodmother', 'ash-packlord'])
-    expect(dungeon.monsterSpawns.slice(-1).map(spawn => spawn.kind)).toEqual(['forge-colossus'])
+    expect(field.bossSpawns.map(spawn => spawn.kind)).toEqual(['ash-broodmother', 'ash-packlord'])
+    expect(dungeon.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
     const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))
     expect(Math.min(...kindsOf(dungeon).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
     // 入口附近（離城門落腳點 10 格內）沒有主動怪，主動怪的視野也碰不到落腳點。
