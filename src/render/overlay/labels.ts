@@ -68,6 +68,10 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'not-enough-mp': 'MP 不足',
   'invalid-rate': `倍率需介於 ${rateRules.min} 到 ${rateRules.max}`,
   'no-target-in-range': '射程內沒有目標：先點選要攻擊的怪物並靠近它',
+  'no-line-of-sight': '視線被擋住了：換個位置再試',
+  'weapon-mismatch': '手上的武器不能使用這個技能',
+  'no-ammo': '沒有彈藥：先把箭矢裝到彈藥欄（可回城補給）',
+  'out-of-range': '走不到能出手的位置：目標太遠或被地形隔開',
 }
 
 /** 技能視窗與背包裡技能書旁的學習狀態。 */

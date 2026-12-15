@@ -2,6 +2,7 @@ import { levelCap } from '../core/character'
 import type { Actor, GameEvent } from '../core/events'
 import type { Loot } from '../core/loot'
 import { loadMessages, rarityLabels } from './item-labels'
+import { rejectMessages } from './overlay/labels'
 import { notableDrop, notableExpiry } from './notable'
 import { goldColor, rarityColors, textColors } from './theme'
 
@@ -32,6 +33,12 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       const name = actorName(attacker, monsterName)
       return plain(hit ? `${name}攻擊你，造成 ${damage} 點傷害` : `${name}的攻擊沒有命中你`)
     }
+    case 'attack-stopped':
+      return { text: rejectMessages[event.reason], color: textColors.damageTaken }
+    case 'ammo-spent':
+      return null
+    case 'ammo-low':
+      return { text: `${event.name}只剩 ${event.remaining} 支，記得補給`, color: textColors.damageTaken }
     case 'killed':
       return plain(`你擊倒了${monsterName(event.monsterId)}`)
     case 'exp-gained':

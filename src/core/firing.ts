@@ -1,0 +1,129 @@
+import { ammoRules } from '../data/combat'
+import type { WeaponTypes } from '../data/weapons'
+import type { SkillDef, Skills, TargetShape } from '../data/skills'
+import type { CharacterState } from './character'
+import { affectedMonsters } from './area'
+import { weaponProfile, type WeaponProfile } from './equipment'
+import { hitMonster, playerOffense } from './fight'
+import { itemInfo, itemRef } from './items'
+import { inRange } from './movement'
+import { emit, playerStats, type Session } from './session'
+import { lineOfSight } from './sight'
+import type { FireRejection } from './skills'
+import type { MonsterState } from './monsters'
+
+/** 一次出手的規格：普通攻擊與重擊類技能共用同一套出手檢查與結算。 */
+export interface FirePlan {
+  readonly weapon: WeaponProfile
+  /** 射程（格）。 */
+  readonly range: number
+  readonly shape: TargetShape
+  readonly requiresWeapon: readonly string[] | undefined
+  /** 出手要扣的彈藥支數；0 是不吃彈藥。 */
+  readonly ammoCost: number
+}
+
+/** 重擊類技能的效果：命中加成與傷害倍數；普通攻擊兩者都是中性值。 */
+export interface StrikeBoost {
+  readonly hitBonus: number
+  readonly damageMultiplier: number
+}
+
+const single: TargetShape = { kind: 'single' }
+
+/** 彈藥只看手上武器吃不吃：吃彈藥的武器每次出手至少扣一支，不會退化成空手射擊。 */
+function ammoCostOf(weapon: WeaponProfile, declared: number | undefined): number {
+  return weapon.ammo === undefined ? 0 : (declared ?? 1)
+}
+
+export function basicAttackPlan(s: Session): FirePlan {
+  const weapon = weaponProfile(s.inventory, s.gear)
+  return { weapon, range: weapon.range, shape: single, requiresWeapon: undefined, ammoCost: ammoCostOf(weapon, undefined) }
+}
+
+export function skillPlan(s: Session, skill: SkillDef): FirePlan {
+  const weapon = weaponProfile(s.inventory, s.gear)
+  return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost) }
+}
+
+/** 彈藥欄裡沒有這把武器吃的彈藥，或數量不夠這次扣。 */
+export function lacksAmmo(s: Session, plan: FirePlan): boolean {
+  if (plan.ammoCost === 0) return false
+  const stack = s.inventory.ammo
+  return !stack || stack.quantity < plan.ammoCost || itemInfo(s.items, stack.itemId)?.ammo?.category !== plan.weapon.ammo
+}
+
+/**
+ * 出手檢查（普通攻擊與技能共用）：依序是武器類型、彈藥、目標與射程、視線；通過回傳 null。
+ * 以自身為中心的範圍不需要目標，也沒有視線問題。冷卻與 MP 由呼叫端先檢查。
+ */
+export function checkFire(s: Session, plan: FirePlan, target: MonsterState | undefined): FireRejection | null {
+  const { typeId } = plan.weapon
+  if (plan.requiresWeapon && !(typeId !== null && plan.requiresWeapon.includes(typeId))) return 'weapon-mismatch'
+  if (lacksAmmo(s, plan)) return 'no-ammo'
+  if (plan.shape.kind === 'self-circle') return null
+  if (!target || !inRange(s.map, s.player.position, target.position, plan.range)) return 'no-target-in-range'
+  return lineOfSight(s.map, s.player.position, target.position) ? null : 'no-line-of-sight'
+}
+
+/** 開局檢查技能資料的出手欄位：要求的武器類型都存在，射程、彈藥支數與範圍的數字都是正的整數（直線的寬度與範圍半徑為正）。 */
+export function checkFireData(skills: Skills, weaponTypes: WeaponTypes): void {
+  const positiveInteger = (value: number) => Number.isInteger(value) && value >= 1
+  for (const [id, skill] of Object.entries(skills)) {
+    for (const type of skill.requiresWeapon ?? []) if (!weaponTypes[type]) throw new Error(`技能要求了未知的武器類型：${id} → ${type}`)
+    if (skill.range !== undefined && !positiveInteger(skill.range)) throw new Error(`技能的射程要是正整數：${id}`)
+    if (skill.ammoCost !== undefined && !positiveInteger(skill.ammoCost)) throw new Error(`技能的彈藥消耗要是正整數：${id}`)
+    const { shape } = skill
+    if (shape && shape.kind !== 'single' && !positiveInteger(shape.maxTargets)) throw new Error(`技能的單次最大目標數要是正整數：${id}`)
+    if (shape?.kind === 'line' && !(positiveInteger(shape.length) && shape.width > 0)) throw new Error(`直線技能的長度要是正整數、寬度要大於 0：${id}`)
+    if ((shape?.kind === 'target-circle' || shape?.kind === 'self-circle') && !positiveInteger(shape.radius)) throw new Error(`圓形技能的半徑要是正整數：${id}`)
+  }
+}
+
+/** 出手成功後扣彈藥（命中與否都扣），發出剩餘數量；剛降到門檻以下那一次另發彈藥不足事件。 */
+function spendAmmo(s: Session, plan: FirePlan) {
+  const stack = s.inventory.ammo
+  const info = stack && itemInfo(s.items, stack.itemId)
+  if (plan.ammoCost === 0 || !stack || !info) return
+  const remaining = stack.quantity - plan.ammoCost
+  s.inventory = { ...s.inventory, ammo: remaining > 0 ? { itemId: stack.itemId, quantity: remaining } : null }
+  emit(s, { type: 'ammo-spent', ...itemRef(info), remaining })
+  if (stack.quantity >= ammoRules.lowThreshold && remaining < ammoRules.lowThreshold) emit(s, { type: 'ammo-low', ...itemRef(info), remaining })
+}
+
+/** 箭的追加傷害；這次出手不吃彈藥就是 0。 */
+function ammoDamage(s: Session, plan: FirePlan): number {
+  const stack = s.inventory.ammo
+  return plan.ammoCost > 0 && stack ? (itemInfo(s.items, stack.itemId)?.ammo?.damage ?? 0) : 0
+}
+
+/**
+ * 結算一次已通過檢查的出手：受影響的怪物依範圍規則取出，各自判命中與傷害（亂數依距離由近到遠的順序取），
+ * 全部結算完才扣彈藥。傷害與命中依手上武器的傷害類別選近戰或遠程那一組；遠程武器的 attack 事件帶 ranged。
+ */
+export function resolveFire(s: Session, state: CharacterState, plan: FirePlan, target: MonsterState | undefined, boost: StrikeBoost): CharacterState {
+  const offense = playerOffense(s, state)
+  const attacker = { ...offense, attack: offense.attack + ammoDamage(s, plan), hit: offense.hit + boost.hitBonus }
+  const ranged = plan.weapon.damageClass === 'ranged'
+  const monsters = s.monsters.map(({ id, position }) => ({ id, x: position.x, y: position.y }))
+  let current = state
+  for (const id of affectedMonsters(s.map, monsters, s.player.position, plan.shape, target?.id ?? null)) {
+    const monster = s.monsters.find(other => other.id === id)
+    if (monster) current = hitMonster(s, current, monster, attacker, boost.damageMultiplier, ranged)
+  }
+  spendAmmo(s, plan)
+  return current
+}
+
+/** 普通攻擊：呼叫端已確認站定、在射程內而且看得到；彈藥不夠就中斷自動追擊。 */
+export function playerAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
+  const plan = basicAttackPlan(s)
+  const refused = checkFire(s, plan, monster)
+  if (refused) {
+    s.target = null
+    emit(s, { type: 'attack-stopped', reason: refused })
+    return state
+  }
+  s.nextAttackAt = s.timeMs + Math.round((plan.weapon.intervalMs * 100) / playerStats(s, state).attackSpeed)
+  return resolveFire(s, state, plan, monster, { hitBonus: 0, damageMultiplier: 1 })
+}

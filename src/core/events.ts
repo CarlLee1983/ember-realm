@@ -2,6 +2,7 @@ import type { ItemRef } from './items'
 import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
 import type { NpcRole, Tile } from './map'
+import type { FireRejection } from './skills'
 
 /** 事件裡指稱戰鬥雙方的方式。 */
 export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number }
@@ -11,9 +12,18 @@ export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
 /** 屬性點的來源；升級給點另有 level-up 事件的 pointsGained。 */
 export type PointsSource = 'essence'
 
-/** 自上次讀取後發生的事；miss 時 damage 為 0。 */
+/** 自動追擊被中斷的原因：出手檢查的拒絕原因（見 FireRejection），或 out-of-range：遠程出手要走到的位置走不到（隔著走不過去的地形）。 */
+export type AttackStopReason = FireRejection | 'out-of-range'
+
+/** 自上次讀取後發生的事；miss 時 damage 為 0。ranged 只在遠程武器出手時帶（true），畫面據此畫飛行動畫。 */
 export type GameEvent =
-  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number }
+  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number; readonly ranged?: true }
+  /** 玩家的自動追擊中斷了，目標已清掉；訊息欄據此提示原因。 */
+  | { readonly type: 'attack-stopped'; readonly reason: AttackStopReason }
+  /** 出手扣了彈藥（命中與否都扣）；remaining 是彈藥欄剩下的支數。 */
+  | (ItemRef & { readonly type: 'ammo-spent'; readonly remaining: number })
+  /** 這次出手讓彈藥降到低於門檻（ammoRules.lowThreshold）；只在剛跨過門檻的那一次發出。 */
+  | (ItemRef & { readonly type: 'ammo-low'; readonly remaining: number })
   | { readonly type: 'killed'; readonly monsterId: number }
   | { readonly type: 'exp-gained'; readonly amount: number }
   /** pointsGained：這次升級實際得到的屬性點；降級後重新升回到過的等級為 0。 */

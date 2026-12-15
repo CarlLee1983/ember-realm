@@ -1,5 +1,6 @@
 import { isWalkable, tileOf, type GameMap, type Point, type Tile } from './map'
 import type { Pathfinder } from './pathfinding'
+import { canSee, chebyshev } from './sight'
 
 /** 會走路的東西（玩家、怪物）共用的移動狀態。 */
 export interface Mover {
@@ -38,6 +39,16 @@ export function canStrike(map: GameMap, mover: Mover, target: Point): boolean {
   return isSettled(mover) && withinReach(map, mover.position, target)
 }
 
+/** 目標在射程內：射程 1 要相鄰（斜角不切牆角），更遠的看切比雪夫距離；視線另外檢查。 */
+export function inRange(map: GameMap, position: Point, target: Point, range: number): boolean {
+  return range <= 1 ? withinReach(map, position, target) : chebyshev(position, target) <= range
+}
+
+/** 站定、目標在遠程射程內而且看得到，可以出手；相鄰時也射得到。 */
+export function canFire(map: GameMap, mover: Mover, target: Point, range: number): boolean {
+  return isSettled(mover) && canSee(map, mover.position, target, range)
+}
+
 /** 從目前位置規劃到目的格的路徑；先回到所在格的中心再接新路徑，避免從兩格之間直線切過建築角落。 */
 export function planRoute(pathfinder: Pathfinder, position: Point, to: Tile): Tile[] {
   const from = tileOf(position)
@@ -72,6 +83,18 @@ export function walk(mover: Mover, distance: number): Mover {
 export function travel(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number): Mover {
   if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance)
   return walk({ ...mover, route: planRoute(pathfinder, mover.position, goal), chaseGoal: goal }, distance)
+}
+
+/**
+ * 朝 goal 格上的目標前進，走到路徑上第一個 inReach 成立的格子（遠程：射程內而且有視線）就停；
+ * 路徑上沒有這樣的格子（目標走不到）時 reachable 為 false，不移動。
+ */
+export function chaseInRange(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number, inReach: (tile: Tile) => boolean): { readonly mover: Mover; readonly reachable: boolean } {
+  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y && mover.route.length > 0) return { mover: walk(mover, distance), reachable: true }
+  const full = planRoute(pathfinder, mover.position, goal)
+  const at = full.findIndex(inReach)
+  if (at < 0) return { mover: { ...mover, route: [], chaseGoal: null }, reachable: false }
+  return { mover: walk({ ...mover, route: full.slice(0, at + 1), chaseGoal: goal }, distance), reachable: true }
 }
 
 /** 朝 goal 格上的目標前進 distance 格，走到它旁邊的格子為止（不踩上目標所在格）。 */

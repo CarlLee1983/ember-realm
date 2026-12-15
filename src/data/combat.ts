@@ -10,6 +10,11 @@ export const combatCoefficients = {
   minDamage: 1,
 } as const
 
+/** 彈藥：剩餘數量扣到低於 lowThreshold 的那一次出手發出彈藥不足事件。 */
+export const ammoRules = {
+  lowThreshold: 20,
+} as const
+
 /** 自然回復：最後一次出手（命中或未命中）後經過 delayMs 才開始，之後每 intervalMs 回復一次（量是衍生數值 hpRegen、mpRegen）。 */
 export const regenRules = {
   delayMs: 5000,

@@ -151,6 +151,11 @@ export const testSkills: Skills = {
   smash: { name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, effect: { kind: 'strike', damageMultiplier: 2, hitBonus: 20 } },
   rally: { name: '激勵', description: '近戰傷害提高', mpCost: 10, cooldownMs: 8000, effect: { kind: 'buff', durationMs: 3000, meleeDamagePercent: 50 } },
   guard: { name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, effect: { kind: 'buff', durationMs: 3000, defenseBonus: 5 } },
+  shoot: { name: '精射', description: '用弓射擊', mpCost: 5, cooldownMs: 1000, range: 6, requiresWeapon: ['bow'], ammoCost: 1, effect: { kind: 'strike', damageMultiplier: 1.5, hitBonus: 10 } },
+  volley: { name: '連射', description: '一次射三支箭', mpCost: 5, cooldownMs: 1000, range: 6, requiresWeapon: ['bow'], ammoCost: 3, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
+  pierce: { name: '貫穿', description: '沿直線打穿', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'line', length: 5, width: 1, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
+  blast: { name: '爆裂', description: '以目標為中心的圓', mpCost: 6, cooldownMs: 1000, range: 6, shape: { kind: 'target-circle', radius: 2, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
+  quake: { name: '震地', description: '以自身為中心的圓', mpCost: 6, cooldownMs: 1000, shape: { kind: 'self-circle', radius: 2, maxTargets: 2 }, effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } },
 }
 
 export interface TestGameOptions {

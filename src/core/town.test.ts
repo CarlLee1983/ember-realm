@@ -9,6 +9,7 @@ import { world } from '../data/world'
 import { createGame, type Game } from './game'
 import { inSafeZone, isWalkable, type GameMap, type Tile } from './map'
 import { mulberry32 } from './random'
+import { lineOfSight } from './sight'
 import { collectUntil } from './test-support'
 
 const points = { str: 6, dex: 2, con: 4, int: 0, spi: 0 }
@@ -53,6 +54,29 @@ describe('世界資料', () => {
         expect(reachable(map, map.spawn, portal.at), `(${portal.at.x}, ${portal.at.y}) 走不到`).toBe(true)
       }
     }
+  })
+
+  it('建築擋視線、水面不擋：隔著一格建築看不到對面，隔著一格水面看得到', () => {
+    /** 每一段橫向連續的該地形，兩端都是可走的格子時，從左端到右端看不看得到。 */
+    const across = (map: GameMap, terrain: 'building' | 'water') => {
+      const seen: boolean[] = []
+      map.terrain.forEach((row, y) =>
+        row.forEach((kind, x) => {
+          if (kind === terrain || row[x + 1] !== terrain) return
+          let end = x + 1
+          while (row[end] === terrain) end += 1
+          if (isWalkable(map, { x, y }) && isWalkable(map, { x: end, y })) seen.push(lineOfSight(map, { x, y }, { x: end, y }))
+        }),
+      )
+      return seen
+    }
+    const buildings = Object.values(world.maps).flatMap(map => across(map, 'building'))
+    const waters = Object.values(world.maps).flatMap(map => across(map, 'water'))
+
+    expect(buildings.length).toBeGreaterThan(0)
+    expect(buildings.every(seen => !seen)).toBe(true)
+    expect(waters.length).toBeGreaterThan(0)
+    expect(waters.every(seen => seen)).toBe(true)
   })
 
   it('城鎮整張都是安全區、沒有怪物；三位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（基準價 240）與入門裝備', () => {

@@ -1,10 +1,9 @@
 import { growthRules, useEssence, type CharacterState } from './character'
 import { checkSkillUse } from './skills'
 import { checkUse, consumeItem, restore } from './consumables'
-import { hitMonster, playerOffense } from './fight'
+import { checkFire, resolveFire, skillPlan } from './firing'
 import { itemRef } from './items'
 import { checkLearn } from './learning'
-import { withinReach } from './movement'
 import { classOf, emit, playerStats, type Session } from './session'
 import { returnToTown } from './travel'
 import type { CommandResult } from './commands/types'
@@ -34,7 +33,7 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
   return { ok: true }
 }
 
-/** 施放技能：先檢查冷卻、MP、（重擊）目標，通過才扣 MP、開始冷卻並生效。 */
+/** 施放技能：先檢查冷卻、MP、（重擊類）出手檢查（武器、彈藥、射程、視線），通過才扣 MP、開始冷卻並生效。 */
 export function useSkill(s: Session, state: CharacterState, skillId: string): CommandResult {
   const skill = s.skills[skillId]
   if (!skill) return { ok: false, reason: 'unknown-skill' }
@@ -42,13 +41,14 @@ export function useSkill(s: Session, state: CharacterState, skillId: string): Co
   if (refused) return { ok: false, reason: refused }
   const { effect } = skill
   const monster = effect.kind === 'strike' ? s.monsters.find(other => other.id === s.target) : undefined
-  if (effect.kind === 'strike' && !(monster && withinReach(s.map, s.player.position, monster.position))) return { ok: false, reason: 'no-target-in-range' }
+  const plan = effect.kind === 'strike' ? skillPlan(s, skill) : null
+  const unfit = plan && checkFire(s, plan, monster)
+  if (unfit) return { ok: false, reason: unfit }
   const paid = { ...state, mp: state.mp - skill.mpCost }
   s.cooldowns = { ...s.cooldowns, [skillId]: s.timeMs + skill.cooldownMs }
   emit(s, { type: 'skill-used', skillId, name: skill.name })
-  if (effect.kind === 'strike' && monster) {
-    const attacker = playerOffense(s, paid)
-    s.character = hitMonster(s, paid, monster, { ...attacker, hit: attacker.hit + effect.hitBonus }, effect.damageMultiplier)
+  if (effect.kind === 'strike' && plan) {
+    s.character = resolveFire(s, paid, plan, monster, effect)
   } else if (effect.kind === 'buff') {
     s.buffs = [...s.buffs.filter(buff => buff.skillId !== skillId), { skillId, name: skill.name, effect, endsAt: s.timeMs + effect.durationMs }]
     s.character = paid

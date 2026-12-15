@@ -15,11 +15,31 @@ export interface BuffEffect {
   readonly defenseBonus?: number
 }
 
+/**
+ * 目標形狀（見 GLOSSARY「目標形狀」）；長度、寬度、半徑都以格計，距離用切比雪夫距離。
+ * 單體與直線、以目標為中心的圓要先選定目標；以自身為中心的圓不需要。
+ * maxTargets 是單次最多影響幾隻，超過時留下離中心近的（等距再依怪物 id 由小到大）。
+ */
+export type TargetShape =
+  | { readonly kind: 'single' }
+  /** 從施放者朝目標方向延伸 length 格、寬 width 格（含目標之後）。 */
+  | { readonly kind: 'line'; readonly length: number; readonly width: number; readonly maxTargets: number }
+  | { readonly kind: 'target-circle'; readonly radius: number; readonly maxTargets: number }
+  | { readonly kind: 'self-circle'; readonly radius: number; readonly maxTargets: number }
+
 export interface SkillDef {
   readonly name: string
   readonly description: string
   readonly mpCost: number
   readonly cooldownMs: number
+  /** 射程（格）；沒給就用手上武器的射程（徒手與近戰為 1）。 */
+  readonly range?: number
+  /** 目標形狀；沒給就是單體。 */
+  readonly shape?: TargetShape
+  /** 手上武器的類型必須在這份清單裡（WeaponTypes 的鍵）；沒給就不限。 */
+  readonly requiresWeapon?: readonly string[]
+  /** 出手要扣的彈藥支數；手上武器吃彈藥時才扣，沒給就是 1。 */
+  readonly ammoCost?: number
   readonly effect: StrikeEffect | BuffEffect
 }
 

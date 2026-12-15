@@ -1,3 +1,4 @@
+import { basicAttackPlan, lacksAmmo } from '../firing'
 import { planRoute } from '../movement'
 import type { Session } from '../session'
 import type { CommandOf, CommandResult } from './types'
@@ -16,6 +17,7 @@ export function runTargetingCommand(s: Session, command: TargetingCommand): Comm
       return { ok: true }
     case 'attack':
       if (!s.monsters.some(monster => monster.id === command.monsterId)) return { ok: false, reason: 'monster-not-found' }
+      if (lacksAmmo(s, basicAttackPlan(s))) return { ok: false, reason: 'no-ammo' }
       s.target = command.monsterId
       s.pickupTarget = null
       s.interactTarget = null

@@ -29,7 +29,7 @@ function gainExperience(s: Session, state: CharacterState, amount: number): Char
 function kill(s: Session, monster: MonsterState, state: CharacterState): CharacterState {
   s.monsters = s.monsters.filter(other => other.id !== monster.id)
   s.respawns = [...s.respawns, { id: monster.id, at: s.timeMs + monster.kindData.respawnMs }]
-  s.target = null
+  if (s.target === monster.id) s.target = null
   emit(s, { type: 'killed', monsterId: monster.id })
   const gained = gainExperience(s, state, scaledExp(monster.kindData.exp, s.rates))
   dropLoot(s, monster)
@@ -51,23 +51,16 @@ export function playerOffense(s: Session, state: CharacterState): CombatStats {
   return offenseStats(weaponProfile(s.inventory, s.gear).damageClass, playerStats(s, state))
 }
 
-/** 玩家對怪物出一次手（普攻或技能）：算命中與傷害，傷害再乘 damageMultiplier；怪物被激怒，打倒時結算。 */
-export function hitMonster(s: Session, state: CharacterState, monster: MonsterState, attacker: CombatStats, damageMultiplier = 1): CharacterState {
+/** 玩家對怪物出一次手（普攻或技能）：算命中與傷害，傷害再乘 damageMultiplier；怪物被激怒，打倒時結算。ranged 是遠程武器出手（事件據此帶標記）。 */
+export function hitMonster(s: Session, state: CharacterState, monster: MonsterState, attacker: CombatStats, damageMultiplier = 1, ranged = false): CharacterState {
   enterCombat(s)
   const roll = rollAttack(s.random, attacker, monster.kindData)
   const damage = Math.round(roll.damage * damageMultiplier)
-  emit(s, { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage })
+  emit(s, { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage, ...(ranged ? { ranged: true as const } : {}) })
   const hurt = damaged(provoke(monster, s.timeMs), damage)
   if (hurt.hp <= 0) return kill(s, hurt, state)
   replaceMonster(s, hurt)
   return state
-}
-
-export function playerAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
-  const stats = playerStats(s, state)
-  const profile = weaponProfile(s.inventory, s.gear)
-  s.nextAttackAt = s.timeMs + Math.round((profile.intervalMs * 100) / stats.attackSpeed)
-  return hitMonster(s, state, monster, offenseStats(profile.damageClass, stats))
 }
 
 function monsterAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {

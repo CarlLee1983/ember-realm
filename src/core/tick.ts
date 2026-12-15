@@ -1,10 +1,11 @@
 import { regenRules } from '../data/combat'
 import { regenerate, type CharacterState } from './character'
 import { expireBuffs } from './abilities'
-import { monsterAct, playerAttack, respawnDue } from './fight'
+import { monsterAct, respawnDue } from './fight'
 import { expireGround, pickUp } from './ground-items'
-import { inSafeZone, tileOf } from './map'
+import { inSafeZone } from './map'
 import { canStrike, chase, walk } from './movement'
+import { pursue } from './pursuit'
 import { emit, playerStats, reportLoad, type Session } from './session'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
 import { takePortal } from './travel'
@@ -33,9 +34,7 @@ function playerAct(s: Session, state: CharacterState): CharacterState {
     s.player = walk(s.player, distance())
     return state
   }
-  if (canStrike(s.map, s.player, monster.position)) return s.timeMs >= s.nextAttackAt ? playerAttack(s, state, monster) : state
-  s.player = chase(s.pathfinder, s.player, tileOf(monster.position), distance())
-  return state
+  return pursue(s, state, monster, distance)
 }
 
 function regen(s: Session, state: CharacterState): CharacterState {

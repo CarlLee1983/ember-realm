@@ -8,6 +8,7 @@ import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
 import { checkGearData, equipmentBonuses, type GearRules } from './equipment'
+import { checkFireData } from './firing'
 import { emptyInventory, restoreInventory, totalWeight, type InventoryState } from './inventory'
 import type { Items } from './items'
 import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
@@ -113,6 +114,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   for (const [kind, { loot }] of Object.entries(monsterKinds)) if (loot) checkLootTable(loot, items, kind)
   for (const map of Object.values(world.maps)) checkNpcStock(map, items)
   checkLearningData(classes, skills, items)
+  checkFireData(skills, weaponTypes)
   const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }) }]))
   const opening = openingPlace(world, save?.player)
   const map = mapOf(world, opening.mapId)

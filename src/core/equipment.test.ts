@@ -146,7 +146,7 @@ describe('穿上的檢查：欄位、職業可用、等級、握法', () => {
 describe('武器類型', () => {
   const fightWith = (worn: Record<string, string>, items = testItems) => {
     const map = parseMap([row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
-    const game = createGameWithInventory(map, { gold: 0, pack: [], ...wearing(worn) }, { items, monsterKinds: { dummy: monsterKind({ maxHp: 1000, attack: 0 }) }, random: scriptedRandom(0.5, 0.5) })
+    const game = createGameWithInventory(map, { gold: 0, pack: [], ...wearing(worn, { itemId: 'arrow', quantity: 10 }) }, { items, monsterKinds: { dummy: monsterKind({ maxHp: 1000, attack: 0 }) }, random: scriptedRandom(0.5, 0.5) })
     game.dispatch({ type: 'attack', monsterId: 1 })
     return game
   }

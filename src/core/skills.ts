@@ -2,7 +2,7 @@ import type { ClassDef } from '../data/classes'
 import { deriveStats, type Attributes, type DerivedStats } from './character'
 import type { BuffEffect, SkillDef, Skills } from '../data/skills'
 
-export { type BuffEffect, type SkillDef, type Skills, type StrikeEffect } from '../data/skills'
+export { type BuffEffect, type SkillDef, type Skills, type StrikeEffect, type TargetShape } from '../data/skills'
 
 /** 生效中的增益；冷卻與增益都不存檔，重新載入視同結束。 */
 export interface ActiveBuff {
@@ -28,7 +28,13 @@ export interface BuffSnapshot {
   readonly remainingMs: number
 }
 
-export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | 'no-target-in-range'
+/**
+ * 出手檢查（src/core/firing.ts）的拒絕原因：weapon-mismatch 手上武器不是技能要求的類型、no-ammo 沒有或不夠彈藥、
+ * no-target-in-range 沒有目標或目標超出射程、no-line-of-sight 視線被擋。
+ */
+export type FireRejection = 'weapon-mismatch' | 'no-ammo' | 'no-target-in-range' | 'no-line-of-sight'
+
+export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | FireRejection
 
 /** 冷卻與 MP 的檢查；目標要不要檢查看技能種類，由呼叫端處理。readyAt 是冷卻結束的模擬時間。 */
 export function checkSkillUse(skill: SkillDef, mp: number, readyAt: number, now: number): 'on-cooldown' | 'not-enough-mp' | null {

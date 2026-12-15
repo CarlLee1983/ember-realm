@@ -18,6 +18,15 @@ export const walkable: Readonly<Record<Terrain, boolean>> = {
   stone: true,
 }
 
+/** 擋視線（見 GLOSSARY）：與可通行分開，水面可走不了卻看得穿，建築兩者皆擋；遠程攻擊與範圍技能的視線檢查只看這張表。 */
+export const blocksSight: Readonly<Record<Terrain, boolean>> = {
+  grass: false,
+  road: false,
+  water: false,
+  building: true,
+  stone: false,
+}
+
 /** 怪物生成點：種類 id（對應 src/data/monsters.ts）與所在格。 */
 export interface MonsterSpawn {
   readonly kind: string
@@ -121,6 +130,12 @@ export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: re
 
 export function terrainAt(map: GameMap, tile: Tile): Terrain | undefined {
   return map.terrain[tile.y]?.[tile.x]
+}
+
+/** 這一格擋視線；地圖外視為擋住。 */
+export function blocksSightAt(map: GameMap, tile: Tile): boolean {
+  const terrain = terrainAt(map, tile)
+  return terrain === undefined || blocksSight[terrain]
 }
 
 /** 地形可通行（不計 NPC 站的格子）。 */

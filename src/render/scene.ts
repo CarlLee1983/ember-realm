@@ -77,7 +77,8 @@ export class WorldScene extends Phaser.Scene {
       const covered = (depth: number) => this.isBuildingInFront(world, depth)
       const monsterId = this.monsters.monsterAt(world, covered)
       if (monsterId !== null) {
-        this.sim.dispatch({ type: 'attack', monsterId })
+        const result = this.sim.dispatch({ type: 'attack', monsterId })
+        if (!result.ok) this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })
         return
       }
       const npcId = this.npcs.npcAt(world, covered)

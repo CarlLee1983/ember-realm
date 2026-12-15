@@ -1,6 +1,6 @@
 import { characterRules } from '../data/character'
 import type { ClassDef } from '../data/classes'
-import { ammoSlotId, offhandSlotId, weaponSlotId, type EquipmentSlots } from '../data/equipment'
+import { ammoSlotId, offhandSlotId, weaponSlotId, type AmmoCategory, type EquipmentSlots } from '../data/equipment'
 import { bonusKeys } from '../data/items'
 import type { DamageClass, Grip, WeaponTypes } from '../data/weapons'
 import type { DerivedStats, DerivedStatKey } from './stats'
@@ -31,12 +31,18 @@ export type EquipChange =
 
 /** 目前手上武器決定的出手方式；徒手是近戰、普攻間隔用 characterRules。 */
 export interface WeaponProfile {
+  /** 武器類型 id；徒手為 null。 */
+  readonly typeId: string | null
   readonly grip: Grip
   readonly damageClass: DamageClass
   readonly intervalMs: number
+  /** 射程（格），近戰為 1。 */
+  readonly range: number
+  /** 出手要吃的彈藥類別；不吃彈藥為 undefined。 */
+  readonly ammo: AmmoCategory | undefined
 }
 
-const bareHanded: WeaponProfile = { grip: 'one-handed', damageClass: 'melee', intervalMs: characterRules.attackIntervalMs }
+const bareHanded: WeaponProfile = { typeId: null, grip: 'one-handed', damageClass: 'melee', intervalMs: characterRules.attackIntervalMs, range: 1, ammo: undefined }
 
 function weaponInfo(inventory: InventoryState, items: Items): ItemInfo | null {
   const id = wornIn(inventory, weaponSlotId)
@@ -48,7 +54,7 @@ export function weaponProfile(inventory: InventoryState, { items, weaponTypes }:
   const info = weaponInfo(inventory, items)
   const type = info?.weaponType === undefined ? undefined : weaponTypes[info.weaponType]
   if (!info || !type) return bareHanded
-  return { grip: type.grip, damageClass: type.damageClass, intervalMs: info.intervalMs ?? type.intervalMs }
+  return { typeId: info.weaponType ?? null, grip: type.grip, damageClass: type.damageClass, intervalMs: info.intervalMs ?? type.intervalMs, range: info.range ?? type.range, ammo: type.ammo }
 }
 
 /** 身上所有裝備提供的衍生數值加成：武器攻擊與命中依手上武器的傷害類別併入近戰或遠程那一組，其餘照鍵相加。 */
