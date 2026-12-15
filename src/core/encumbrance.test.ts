@@ -10,7 +10,7 @@ const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
 const killed = (events: readonly GameEvent[]) => events.some(event => event.type === 'killed')
 const loadEvents = (events: readonly GameEvent[]) => events.filter(event => event.type === 'encumbrance-changed')
 
-/** 力 14 的劍士負重上限 90（20 + 力量 × 5）；測試用的甲殼每個重 1，方便湊出 50% 與 100%。 */
+/** 力 14 的劍士負重上限 90（20 + 力量 × 5）；測試用的甲殼每個重 1，方便湊出 45% 與 100%。 */
 function withPack(pack: ReturnType<typeof entry>[], options: TestGameOptions = {}, worn: Record<string, string> = {}) {
   return createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack, ...wearing(worn) }, options)
 }
@@ -53,32 +53,32 @@ describe('負重上限', () => {
     expect(game.snapshot().character?.derived.carryCapacity).toBe(100)
   })
 
-  it('分配力量讓比例降回 50% 以下：發出 encumbrance-changed 回到 normal', () => {
-    const game = withPack([entry('shell', 46)], { character: { unspentPoints: 2 } })
+  it('分配力量讓比例降回 45% 以下：發出 encumbrance-changed 回到 normal', () => {
+    const game = withPack([entry('shell', 41)], { character: { unspentPoints: 2 } })
     expect(game.snapshot().inventory.load).toBe('heavy')
 
     game.dispatch({ type: 'allocate-points', points: { str: 2 } })
 
     expect(game.drainEvents()).toEqual([{ type: 'encumbrance-changed', from: 'heavy', load: 'normal' }])
-    expect(game.snapshot().inventory).toMatchObject({ weight: 46, capacity: 100, load: 'normal' })
+    expect(game.snapshot().inventory).toMatchObject({ weight: 41, capacity: 100, load: 'normal' })
   })
 })
 
 describe('負重狀態', () => {
-  it('50% 以內是 normal、超過 50% 是 heavy、超過 82% 是 overloaded、達到 100% 是 full；穿在身上的裝備也計入', () => {
+  it('45% 以內是 normal、超過 45% 是 heavy、超過 80% 是 overloaded、達到 100% 是 full；穿在身上的裝備也計入', () => {
     const loadOf = (pack: ReturnType<typeof entry>[], worn: Record<string, string> = {}) => withPack(pack, {}, worn).snapshot().inventory.load
 
-    expect(loadOf([entry('shell', 45)])).toBe('normal')
-    expect(loadOf([entry('shell', 46)])).toBe('heavy')
-    expect(loadOf([entry('shell', 73)])).toBe('heavy')
-    expect(loadOf([entry('shell', 74)])).toBe('overloaded')
+    expect(loadOf([entry('shell', 40)])).toBe('normal')
+    expect(loadOf([entry('shell', 41)])).toBe('heavy')
+    expect(loadOf([entry('shell', 72)])).toBe('heavy')
+    expect(loadOf([entry('shell', 73)])).toBe('overloaded')
     expect(loadOf([entry('shell', 89)])).toBe('overloaded')
     expect(loadOf([entry('shell', 90)])).toBe('full')
     expect(loadOf([entry('shell', 40)], { weapon: 'sword', body: 'vest' })).toBe('heavy')
   })
 
-  it('丟棄使比例跨過 50%：發出 encumbrance-changed，撿回來再跨回去又發一次；讀檔當下不發', () => {
-    const game = withPack([entry('shell', 46)])
+  it('丟棄使比例跨過 45%：發出 encumbrance-changed，撿回來再跨回去又發一次；讀檔當下不發', () => {
+    const game = withPack([entry('shell', 41)])
     expect(game.drainEvents()).toEqual([])
 
     game.dispatch({ type: 'drop', itemId: 'shell' })
@@ -87,7 +87,7 @@ describe('負重狀態', () => {
     game.dispatch({ type: 'pick-up', groundItemId: 1 })
     const events = collect(game, 100)
     expect(loadEvents(events)).toEqual([{ type: 'encumbrance-changed', from: 'normal', load: 'heavy' }])
-    expect(game.snapshot().inventory.weight).toBe(46)
+    expect(game.snapshot().inventory.weight).toBe(41)
   })
 
   it('同一個狀態內重量改變不重複發事件', () => {
@@ -100,12 +100,12 @@ describe('負重狀態', () => {
 })
 
 describe('負重與自然回復', () => {
-  it('負重剛好 50% 時照常回復；超過 50% 就停止，降回來後恢復', () => {
-    const half = withPack([entry('shell', 45)], { character: { hp: 50 } })
+  it('負重剛好 45% 時照常回復；超過 45% 就停止，降回來後恢復', () => {
+    const half = withPack([entry('shell', 40)], { character: { hp: 50 } })
     collect(half, 10)
     expect(half.snapshot().character?.hp).toBe(56)
 
-    const heavy = withPack([entry('shell', 46)], { character: { hp: 50 } })
+    const heavy = withPack([entry('shell', 41)], { character: { hp: 50 } })
     collect(heavy, 60_000)
     expect(heavy.snapshot().character?.hp).toBe(50)
 
@@ -188,7 +188,7 @@ describe('超重：不能自己出手', () => {
     expect(game.snapshot().skills.find(skill => skill.id === 'rally')?.cooldownRemainingMs).toBe(0)
   })
 
-  it('移動、用藥、丟棄、回城以外的逃生動作照常：移動與丟棄成功，丟到 82% 以下後又能攻擊', () => {
+  it('移動、用藥、丟棄、回城以外的逃生動作照常：移動與丟棄成功，丟到 80% 以下後又能攻擊', () => {
     const game = overloaded()
 
     expect(game.dispatch({ type: 'move', to: { x: 5, y: 0 } })).toEqual({ ok: true })

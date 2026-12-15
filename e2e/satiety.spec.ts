@@ -4,7 +4,7 @@ import { emptyHotbar, noGear, openGame, snapshotOf, starterSkills } from './supp
 
 const storageKey = 'ember-realm:save'
 
-/** 飽食度只剩 100（10%，低於 17% 門檻）、HP 50 的 1 級守爐衛，背包有 2 份爐邊麵餅。 */
+/** 飽食度只剩 100（10%，低於 15% 門檻）、HP 50 的 1 級守爐衛，背包有 2 份爐邊麵餅。 */
 const save = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',

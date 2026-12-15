@@ -52,26 +52,26 @@ describe('飽食度下降', () => {
   })
 
   it('往下越過門檻發一次 satiety-low；已在門檻下、上升越過都不發', () => {
-    const game = fed(170)
+    const game = fed(150)
     expect(game.drainEvents()).toEqual([])
 
-    expect(lowEvents(collect(game, 3000))).toEqual([{ type: 'satiety-low', satiety: 169 }])
+    expect(lowEvents(collect(game, 3000))).toEqual([{ type: 'satiety-low', satiety: 149 }])
     expect(lowEvents(collect(game, 9000))).toEqual([])
-    expect(satietyOf(game)).toBe(166)
+    expect(satietyOf(game)).toBe(146)
 
     game.dispatch({ type: 'use-item', itemId: 'bread' })
     expect(lowEvents(game.drainEvents())).toEqual([])
-    expect(satietyOf(game)).toBe(466)
+    expect(satietyOf(game)).toBe(446)
   })
 })
 
 describe('飽食度與自然回復', () => {
-  it('剛好在門檻（170）時照常回復；低於門檻（169）整個停止，吃了就恢復', () => {
-    const atEdge = fed(170)
+  it('剛好在門檻（150）時照常回復；低於門檻（149）整個停止，吃了就恢復', () => {
+    const atEdge = fed(150)
     atEdge.advance(2000)
     expect(atEdge.snapshot().character?.hp).toBeGreaterThan(50)
 
-    const hungry = fed(169)
+    const hungry = fed(149)
     collect(hungry, 20_000)
     expect(hungry.snapshot().character?.hp).toBe(50)
 
@@ -126,7 +126,7 @@ describe('死亡重生的飽食度', () => {
 
   it('低於門檻補到 220；已在門檻以上不動', () => {
     expect(dieWith(5)).toBe(220)
-    expect(dieWith(169)).toBe(220)
+    expect(dieWith(149)).toBe(220)
     expect(dieWith(600)).toBeLessThanOrEqual(600)
     expect(dieWith(600)).toBeGreaterThanOrEqual(590)
   })

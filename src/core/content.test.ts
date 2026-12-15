@@ -133,7 +133,7 @@ describe('內容資料', () => {
   it('負重門檻遞增、倉庫與飽食度參數都來自資料', () => {
     expect(encumbranceRules.heavyAbove).toBeLessThan(encumbranceRules.overloadedAbove)
     expect(encumbranceRules.overloadedAbove).toBeLessThan(1)
-    expect(storageRules).toEqual({ slotLimit: 100, withdrawFee: 50 })
+    expect(storageRules).toEqual({ slotLimit: 80, withdrawFee: 50 })
     expect(satietyRules.lowBelow).toBeLessThan(satietyRules.respawnAt)
     expect(satietyRules.respawnAt).toBeLessThan(satietyRules.max)
   })

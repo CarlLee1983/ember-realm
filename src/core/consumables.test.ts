@@ -80,7 +80,7 @@ describe('藥水', () => {
   })
 
   it('用掉藥水讓負重換檔時發出 encumbrance-changed', () => {
-    const game = withPotions([['tonic', 46]], { character: { hp: 50 } })
+    const game = withPotions([['tonic', 41]], { character: { hp: 50 } })
     game.drainEvents()
 
     game.dispatch({ type: 'use-item', itemId: 'tonic' })

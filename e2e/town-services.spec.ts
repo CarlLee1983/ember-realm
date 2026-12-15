@@ -88,7 +88,7 @@ test('倉庫管理員：存入的灰燼甲殼離開背包、不計負重，取�
   await expect(vault.getByTestId('withdraw-item')).toHaveText(/灰燼甲殼 ×3/)
   expect((await snapshotOf(page)).storage.map(({ item, quantity }) => ({ id: item.id, quantity }))).toEqual([{ id: 'ash-shell', quantity: 3 }])
 
-  await expect(vault.getByTestId('storage-slots')).toHaveText('1 / 100')
+  await expect(vault.getByTestId('storage-slots')).toHaveText('1 / 80')
   await expect(vault.getByTestId('storage-fee')).toContainText('50 金幣')
 
   await vault.getByRole('button', { name: '取出灰燼甲殼', exact: true }).click()

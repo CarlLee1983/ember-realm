@@ -4,7 +4,7 @@ import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './supp
 
 const storageKey = 'ember-realm:save'
 
-/** 力 14 的劍士負重上限 90；背包放 50 個灰燼甲殼（重 50）= 55.6%，超過一半。 */
+/** 力 14 的劍士負重上限 90；背包放 50 個灰燼甲殼（重 50）= 55.6%，超過 45%。 */
 const save = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
@@ -42,8 +42,8 @@ test('負重過半：背包與角色視窗顯示比例與狀態，自然回復�
   expect((await snapshotOf(page)).character?.hp).toBe(50)
 
   await page.keyboard.press('KeyC')
-  for (let i = 0; i < 5; i++) await inventory.getByRole('button', { name: '丟棄灰燼甲殼' }).click()
-  await expect(page.getByTestId('inventory-weight')).toHaveText('45 / 90（50.0%）')
+  for (let i = 0; i < 10; i++) await inventory.getByRole('button', { name: '丟棄灰燼甲殼' }).click()
+  await expect(page.getByTestId('inventory-weight')).toHaveText('40 / 90（44.4%）')
   await expect(page.getByTestId('inventory-load')).toHaveText('正常')
   await expect.poll(async () => (await snapshotOf(page)).character?.hp, { timeout: 15_000 }).toBeGreaterThan(50)
 })

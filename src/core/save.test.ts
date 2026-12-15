@@ -413,14 +413,14 @@ describe('金幣上限與倉庫格數的存檔驗證', () => {
     expect(reject({ ...over, inventory: { ...over.inventory, gold: 2_000_000_001 } })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.gold' })
   })
 
-  it('倉庫剛好 100 格往返不變、101 格整筆拒絕（先算格再丟資料表沒有的道具）', () => {
-    const full = { ...validSave(), storage: [{ itemId: 'sword', enhancement: 0, quantity: 100 }] }
+  it('倉庫剛好 80 格往返不變、81 格整筆拒絕（先算格再丟資料表沒有的道具）', () => {
+    const full = { ...validSave(), storage: [{ itemId: 'sword', enhancement: 0, quantity: 80 }] }
     expect(reject(full).ok).toBe(true)
-    const game = createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack: [], ...noGear }, { storage: [{ itemId: 'sword', quantity: 100 }] })
-    expect(game.snapshot().storageInfo.used).toBe(100)
-    expect(createGame({ ...gameOptionsFor(), save: game.save(savedAt) as SaveData }).snapshot().storageInfo.used).toBe(100)
+    const game = createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack: [], ...noGear }, { storage: [{ itemId: 'sword', quantity: 80 }] })
+    expect(game.snapshot().storageInfo.used).toBe(80)
+    expect(createGame({ ...gameOptionsFor(), save: game.save(savedAt) as SaveData }).snapshot().storageInfo.used).toBe(80)
 
-    const over = { ...validSave(), storage: [{ itemId: 'sword', enhancement: 0, quantity: 100 }, { itemId: 'gone', enhancement: 0, quantity: 1 }] }
+    const over = { ...validSave(), storage: [{ itemId: 'sword', enhancement: 0, quantity: 80 }, { itemId: 'gone', enhancement: 0, quantity: 1 }] }
     expect(reject(over)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage' })
   })
 })
@@ -428,7 +428,7 @@ describe('金幣上限與倉庫格數的存檔驗證', () => {
 describe('飽食度與版本 6 的存檔', () => {
   const reject = (save: unknown) => parseSave(save, testClasses, saveGear)
 
-  it.each([0, 169, 170, 1000])('飽食度 %i 存出再讀入不變', satiety => {
+  it.each([0, 149, 150, 1000])('飽食度 %i 存出再讀入不變', satiety => {
     const game = createGameWithInventory(parseMap([row], { x: 0, y: 0 }), { gold: 0, pack: [], ...noGear }, { character: { satiety } })
     const save = game.save(savedAt)
     const parsed = reject(JSON.parse(serializeSave(save as SaveData)))

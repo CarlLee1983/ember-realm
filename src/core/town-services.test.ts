@@ -352,27 +352,27 @@ describe('倉庫格數與領取手續費', () => {
   it('格數：堆疊每種一格、裝備每個實例一格；快照列出已用格數、上限與手續費', () => {
     const game = atVault({}, { storage: [entry('shell', 99), entry('potion', 5), entry('sword', 3), { itemId: 'sword', quantity: 1, enhancement: 2 }] })
 
-    expect(game.snapshot().storageInfo).toEqual({ used: 6, limit: 100, withdrawFee: 50 })
+    expect(game.snapshot().storageInfo).toEqual({ used: 6, limit: 80, withdrawFee: 50 })
   })
 
-  it('滿格（100）時存入新的一格被拒為 storage-full、道具不動；存入已有堆疊不占新格', () => {
-    const game = atVault({ pack: [entry('shell', 5), entry('potion', 2)] }, { storage: [entry('sword', 98), entry('shell', 1)] })
-    expect(game.snapshot().storageInfo.used).toBe(99)
+  it('滿格（80）時存入新的一格被拒為 storage-full、道具不動；存入已有堆疊不占新格', () => {
+    const game = atVault({ pack: [entry('shell', 5), entry('potion', 2)] }, { storage: [entry("sword", 78), entry('shell', 1)] })
+    expect(game.snapshot().storageInfo.used).toBe(79)
 
     expect(game.dispatch({ type: 'deposit', itemId: 'shell', quantity: 5 })).toEqual({ ok: true })
-    expect(game.snapshot().storageInfo.used).toBe(99)
+    expect(game.snapshot().storageInfo.used).toBe(79)
     expect(game.dispatch({ type: 'deposit', itemId: 'potion' })).toEqual({ ok: true })
-    expect(game.snapshot().storageInfo.used).toBe(100)
+    expect(game.snapshot().storageInfo.used).toBe(80)
     expect(game.dispatch({ type: 'deposit', itemId: 'potion' })).toEqual({ ok: true })
-    expect(game.snapshot().storageInfo.used).toBe(100)
+    expect(game.snapshot().storageInfo.used).toBe(80)
   })
 
   it('滿格時存裝備被拒，背包不動', () => {
-    const game = atVault({ pack: [entry('sword')] }, { storage: [entry('sword', 100)] })
+    const game = atVault({ pack: [entry('sword')] }, { storage: [entry("sword", 80)] })
 
     expect(game.dispatch({ type: 'deposit', itemId: 'sword' })).toEqual({ ok: false, reason: 'storage-full' })
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'sword' }, quantity: 1 }])
-    expect(game.snapshot().storageInfo.used).toBe(100)
+    expect(game.snapshot().storageInfo.used).toBe(80)
   })
 })
 
