@@ -4,7 +4,8 @@ import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { starterKit } from '../data/starter-kit'
 import { world } from '../data/world'
-import { levelCap, type AttributeKey } from './character'
+import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
+import type { AttributeKey } from './character'
 import { createGame, type Game, type Snapshot } from './game'
 import type { ItemInfo } from './items'
 import { mulberry32 } from './random'
@@ -14,37 +15,36 @@ import type { Rates } from './rates'
  * 平衡模擬用的「典型玩家」：只透過核心入口（dispatch、advance、snapshot、drainEvents）玩，
  * 依等級選練功區、點最近的怪、血低喝藥、脫戰後休息、背包重了回城賣貨補給、換上更好的裝備。
  * 時間成本（走路、休息、往返城鎮）都由核心照實算，不另外估。
+ * 每個練功區量兩項時間（見 src/data/zones.ts）：練過等級段、刷到目標裝備，起點都是第一次選這一區的怪來打。
  */
 
 /** 每隔多久做一次決策（遊戲毫秒）；戰鬥與走路由核心自己推進。 */
 const DECISION_MS = 250
 
-/**
- * 依等級與裝備挑練功區：等級到了 fromLevel、身上武器與防具的分數也到了 weapon／armor，才改打這些怪（鍵是怪物種類 id）；
- * 裝備不夠的玩家會留在前一區刷到裝備為止，這是典型玩家「先換裝再深入」的習慣。
- */
-const zonePlan: readonly { readonly fromLevel: number; readonly weapon: number; readonly armor: number; readonly kinds: readonly string[] }[] = [
-  { fromLevel: 1, weapon: 0, armor: 0, kinds: ['ash-beetle', 'ember-moth'] },
-  { fromLevel: 5, weapon: 4, armor: 2, kinds: ['ash-wolf'] },
-  { fromLevel: 8, weapon: 7, armor: 6, kinds: ['cinder-boar'] },
-  { fromLevel: 11, weapon: 7, armor: 9, kinds: ['magma-imp'] },
-  { fromLevel: 13, weapon: 12, armor: 12, kinds: ['slag-golem'] },
-]
-
 /** 守爐衛的建角配點與之後升級點數的輪替。 */
 const creationPoints = { str: 5, dex: 2, con: 4, int: 0, spi: 1 } as const
 const pointRotation: readonly AttributeKey[] = ['str', 'con', 'str', 'dex']
 
-const HP_POTION_TARGET = 8
+const HP_POTION_TARGET = 4
 const LOW_HP = 0.4
 const REST_BELOW = 0.65
 const RESTED_AT = 0.95
 const BAG_TRIP_AT = 0.4
 const PICKUP_RADIUS = 10
 
+/** 一個練功區的兩項量測（遊戲毫秒，起點是第一次打這一區的怪）；null 表示到時限還沒完成。 */
+export interface ZoneTimes {
+  readonly zone: string
+  /** 升到這一區上界等級。 */
+  readonly levelSegmentMs: number | null
+  /** 目標裝備都到手（撿起）。 */
+  readonly targetGearMs: number | null
+}
+
 export interface BotRun {
   /** 到達各等級的遊戲毫秒；索引是等級，1 級為 0。 */
   readonly reachedMs: readonly number[]
+  readonly zones: readonly ZoneTimes[]
   readonly kills: number
   readonly deaths: number
   readonly townTrips: number
@@ -55,7 +55,7 @@ export interface BotRun {
 export interface BotOptions {
   readonly rates: Rates
   readonly seed: number
-  /** 超過這個遊戲時間還沒到等級上限就放棄。 */
+  /** 超過這個遊戲時間還沒量完每一區就放棄。 */
   readonly limitMs: number
 }
 
@@ -63,7 +63,16 @@ type Tile = { readonly x: number; readonly y: number }
 const distance = (a: Tile, b: Tile) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** 裝備好壞的粗略分數：典型玩家看攻擊與防禦，命中與迴避算一點。 */
-const gearScore = (item: ItemInfo | null) => (item ? (item.bonuses.meleeDamage ?? 0) + (item.bonuses.defense ?? 0) + ((item.bonuses.meleeHit ?? 0) + (item.bonuses.dodge ?? 0)) / 4 : 0)
+const gearScore = (item: { readonly bonuses?: ItemInfo['bonuses'] } | null) => (item ? (item.bonuses?.meleeDamage ?? 0) + (item.bonuses?.defense ?? 0) + ((item.bonuses?.meleeHit ?? 0) + (item.bonuses?.dodge ?? 0)) / 4 : 0)
+
+const targetGear = new Set(trainingZones.flatMap(zone => zone.targetGear))
+
+/** 典型玩家不去碰打不動的怪：一般傷害（近戰傷害扣防禦）要在 KILL_WITHIN_MS 內打倒它。 */
+const KILL_WITHIN_MS = 40_000
+const canKill = (monster: { readonly kind: string; readonly maxHp: number }, meleeDamage: number) => {
+  const kind = monsterKinds[monster.kind]
+  return kind !== undefined && monster.maxHp / Math.max(1, meleeDamage - kind.defense) <= KILL_WITHIN_MS / 1000
+}
 
 /** 該種類怪物所在的地圖。 */
 function mapOfKind(kind: string): string {
@@ -109,16 +118,25 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
   let resting = false
   let shopped = false
   let pointsSpent = 0
+  const zoneEnteredMs: Record<string, number> = {}
+  const zoneLevelMs: Record<string, number> = {}
+  const zoneGearMs: Record<string, number> = {}
+  const gearFound = new Set<string>()
   const kindOf = new Map<string, string>()
   const refused = new Set<number>()
   let bagFull = false
 
   const send = (command: Parameters<Game['dispatch']>[0]) => game.dispatch(command).ok
 
-  function planFor(snap: Snapshot, level: number) {
-    const { weapon, armor } = snap.inventory.equipment
-    const ready = zonePlan.filter(plan => plan.fromLevel <= level && gearScore(weapon) >= plan.weapon && gearScore(armor) >= plan.armor)
-    return ready.at(-1) ?? zonePlan[0]
+  /**
+   * 現在要練的區：等級到了下緣，而且前一區的目標裝備已到手（沒到手的玩家留在前一區刷到手為止，典型玩家「先換裝再深入」的習慣）。
+   * 順便記下這一區是什麼時候開始打的。
+   */
+  function huntZone(level: number): TrainingZone {
+    const open = trainingZones.filter((zone, index) => zone.levels.from <= level && (index === 0 || zoneGearMs[trainingZones[index - 1]?.id ?? ''] !== undefined))
+    const zone = open.at(-1) ?? firstZone
+    zoneEnteredMs[zone.id] ??= now
+    return zone
   }
 
   /** 背包裡回復量最大的 HP 藥水（沒有就是 null）。 */
@@ -223,13 +241,19 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
         return
       }
       if (hpRatio < RESTED_AT && snap.inventory.load === 'normal') return
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, mapOfKind(planFor(snap, c.level)?.kinds[0] ?? '')) })
+      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, mapOfKind(huntZone(c.level).kinds[0] ?? '')) })
       return
     }
     equipBetter(snap)
     if (snap.player.pickupTarget !== null) return
     const stocked = potionCount(snap) >= HP_POTION_TARGET
-    const wanted = (item: (typeof snap.groundItems)[number]) => !(stocked && item.loot.kind === 'item' && items[item.loot.itemId]?.kind === 'consumable')
+    const wanted = (ground: (typeof snap.groundItems)[number]) => {
+      if (ground.loot.kind === 'gold') return true
+      const item = items[ground.loot.itemId]
+      if (item?.kind === 'consumable') return !stocked && (restoreOf(ground.loot.itemId)?.hp ?? 0) > 0
+      if (item?.kind === 'weapon' || item?.kind === 'armor') return gearScore(item) > gearScore(snap.inventory.equipment[item.kind]) || targetGear.has(ground.loot.itemId)
+      return false
+    }
     const loot = nearest(snap.groundItems.filter(item => !refused.has(item.id) && wanted(item) && distance(item, here) <= PICKUP_RADIUS))
     if (loot) {
       send({ type: 'pick-up', groundItemId: loot.id })
@@ -237,29 +261,48 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
     }
     if (resting && hpRatio >= RESTED_AT) resting = false
     if (!resting && hpRatio < REST_BELOW) resting = true
-    const packWeight = snap.inventory.pack.reduce((sum, entry) => sum + entry.item.weight * entry.quantity, 0)
-    const needTown = snap.inventory.load !== 'normal' || bagFull || packWeight / snap.inventory.capacity >= BAG_TRIP_AT || (potionCount(snap) === 0 && snap.inventory.gold >= 90)
+    const junkWeight = snap.inventory.pack.filter(entry => entry.item.kind !== 'consumable').reduce((sum, entry) => sum + entry.item.weight * entry.quantity, 0)
+    const needTown = (snap.inventory.load !== 'normal' && junkWeight > 0) || bagFull || junkWeight / snap.inventory.capacity >= BAG_TRIP_AT || (potionCount(snap) === 0 && snap.inventory.gold >= 90)
     if (needTown) {
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, world.town) })
       return
     }
     if (resting) return
-    const plan = planFor(snap, c.level)
-    const targetMap = mapOfKind(plan?.kinds[0] ?? '')
+    const zone = huntZone(c.level)
+    const targetMap = mapOfKind(zone.kinds[0] ?? '')
     if (snap.mapId !== targetMap) {
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, targetMap) })
       return
     }
-    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && plan?.kinds.includes(monster.kind)))
+    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && zone.kinds.includes(monster.kind) && canKill(monster, c.derived.meleeDamage)))
     if (prey) send({ type: 'attack', monsterId: prey.id })
   }
 
-  while (now < limitMs && (reachedMs.length - 1 < levelCap)) {
+  const measured = () => trainingZones.every(zone => zoneLevelMs[zone.id] !== undefined && zoneGearMs[zone.id] !== undefined)
+
+  /** 記下撿到的目標裝備；這一區的目標裝備湊齊了就記下時間。 */
+  function noteTargetGear(itemId: string) {
+    for (const zone of trainingZones) {
+      if (!zone.targetGear.includes(itemId) || zoneEnteredMs[zone.id] === undefined) continue
+      gearFound.add(itemId)
+      if (zone.targetGear.every(id => gearFound.has(id))) zoneGearMs[zone.id] ??= now - (zoneEnteredMs[zone.id] ?? now)
+    }
+  }
+
+  function noteLevel(zone: TrainingZone, level: number) {
+    const entered = zoneEnteredMs[zone.id]
+    if (level >= zone.levels.to && entered !== undefined) zoneLevelMs[zone.id] ??= now - entered
+  }
+
+  while (now < limitMs && !measured()) {
     act()
     game.advance(DECISION_MS)
     now += DECISION_MS
     for (const event of game.drainEvents()) {
-      if (event.type === 'level-up') reachedMs[event.newLevel] = now
+      if (event.type === 'level-up') {
+        reachedMs[event.newLevel] = now
+        for (const zone of trainingZones) noteLevel(zone, event.newLevel)
+      } else if (event.type === 'picked-up' && event.loot.kind === 'item') noteTargetGear(event.loot.itemId)
       else if (event.type === 'killed') {
         kills += 1
         const kind = kindOf.get(currentMap + ':' + event.monsterId) ?? '?'
@@ -276,5 +319,6 @@ export function runBalanceBot({ rates, seed, limitMs }: BotOptions): BotRun {
       if (event.type === 'map-changed') currentMap = event.mapId
     }
   }
-  return { reachedMs, kills, deaths, townTrips, potionsUsed, killsByKind }
+  const zones = trainingZones.map(zone => ({ zone: zone.id, levelSegmentMs: zoneLevelMs[zone.id] ?? null, targetGearMs: zoneGearMs[zone.id] ?? null }))
+  return { reachedMs, zones, kills, deaths, townTrips, potionsUsed, killsByKind }
 }

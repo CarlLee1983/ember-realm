@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { clickTile, defeatNearestMonster, enterField, snapshotOf, useBaseRates, useExpRate, walkTo } from './support'
+import { clickTile, defeatNearestMonster, enterField, snapshotOf, startNearLevelUp, useBaseRates, walkTo } from './support'
 
 /** 野外入口附近（落腳點 (11, 1)）都是被動的灰燼甲蟲；站在這裡最近的怪還在畫面內。 */
 const fieldEntrance = { x: 11, y: 1 }
@@ -55,15 +55,15 @@ test('攻擊途中點地面會中斷攻擊，改成移動', async ({ page }) => 
 })
 
 test('角色資訊視窗開著時隨戰鬥即時更新；30 級以前升級不給屬性點，視窗沒有分配按鈕', async ({ page }) => {
-  await useExpRate(page, 20)
+  await startNearLevelUp(page)
   const characterWindow = page.getByRole('dialog', { name: '角色資訊' })
   await page.keyboard.press('KeyC')
-  await expect(page.getByTestId('info-exp')).toHaveText('0')
+  await expect(page.getByTestId('info-exp')).toHaveText('1450')
   await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)
 
   await defeatNearestMonster(page)
   await expect(page.getByTestId('info-level')).toHaveText('2')
-  await expect(page.getByTestId('info-exp')).toHaveText('20')
+  await expect(page.getByTestId('info-exp')).toHaveText('70')
   await expect(page.getByTestId('info-hp')).toHaveText('120 / 120')
   await expect(page.getByTestId('remaining')).toHaveText('0')
   await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)

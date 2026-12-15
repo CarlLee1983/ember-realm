@@ -91,7 +91,7 @@ describe('擊殺與經驗', () => {
   })
 
   it('99 級上限：到達時只發一次 level-cap-reached，之後經驗不再累積也不再發事件', () => {
-    const game = fight(1_000_000_000, 1, 2)
+    const game = fight(4_000_000_000, 1, 2)
 
     const first = killNext(game, 1)
 
@@ -106,13 +106,13 @@ describe('擊殺與經驗', () => {
     expect(game.snapshot().character).toMatchObject({ level: 99, exp: 0, unspentPoints: 70 })
   })
 
-  it('經驗曲線：1 到 2 級需要 100，前段每級約 1.25 倍，後段約 1.05 倍，共 98 段', () => {
-    expect(experienceCurve.slice(0, 4)).toEqual([100, 125, 156, 195])
-    expect(experienceCurve[38]).toBe(481_482)
-    expect(experienceCurve[39]).toBe(601_853)
-    expect(experienceCurve[40]).toBe(631_946)
+  it('經驗曲線：1 到 2 級需要 1,500，前段每級約 1.25 倍，後段約 1.05 倍，共 98 段', () => {
+    expect(experienceCurve.slice(0, 4)).toEqual([1500, 1875, 2344, 2930])
+    expect(experienceCurve[38]).toBe(7_222_237)
+    expect(experienceCurve[39]).toBe(9_027_797)
+    expect(experienceCurve[40]).toBe(9_479_186)
     expect(experienceCurve).toHaveLength(98)
-    expect(experienceCurve.at(-1)).toBe(10_196_940)
+    expect(experienceCurve.at(-1)).toBe(152_954_096)
   })
 })
 

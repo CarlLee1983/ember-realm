@@ -29,21 +29,21 @@ function fight(options: TestGameOptions, inventory: SaveData['inventory'] = bare
 const dieOnce = (game: Game) => collectUntil(game, died)
 
 describe('死亡懲罰：經驗與降級', () => {
-  it('扣目前等級升下一級所需經驗的 10%：3 級要 156，扣 15', () => {
-    const game = fight({ character: { level: 3, exp: 100 } })
+  it('扣目前等級升下一級所需經驗的 10%：3 級要 2,344，扣 234', () => {
+    const game = fight({ character: { level: 3, exp: 1000 } })
 
     const events = dieOnce(game)
 
     expect(deathOf(events)).toEqual({
       type: 'player-died',
-      expLost: 15,
+      expLost: 234,
       levelBefore: 3,
       levelAfter: 3,
       dropped: null,
       mapId: 'main',
       tile: { x: 0, y: 0 },
     })
-    expect(game.snapshot().character).toMatchObject({ level: 3, exp: 85 })
+    expect(game.snapshot().character).toMatchObject({ level: 3, exp: 766 })
   })
 
   it('經驗不夠扣就降一級：屬性與未分配點數不動，經驗補成上一級的差額，HP/MP 依新等級補滿', () => {
@@ -51,11 +51,11 @@ describe('死亡懲罰：經驗與降級', () => {
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 15, levelBefore: 3, levelAfter: 2 })
+    expect(deathOf(events)).toMatchObject({ expLost: 234, levelBefore: 3, levelAfter: 2 })
     expect(game.snapshot().character).toMatchObject({
       level: 2,
       highestLevel: 3,
-      exp: 115,
+      exp: 1646,
       unspentPoints: 2,
       attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 },
       hp: 120,
@@ -72,29 +72,29 @@ describe('死亡懲罰：經驗與降級', () => {
     expect(game.snapshot().character).toMatchObject({ level: 1, exp: 0 })
   })
 
-  it('在等級上限（99 級，經驗恆為 0）死亡：以最後一段所需經驗 10,196,940 的 10% 計，降到 98 級', () => {
+  it('在等級上限（99 級，經驗恆為 0）死亡：以最後一段所需經驗 152,954,096 的 10% 計，降到 98 級', () => {
     const game = fight({ character: { level: 99, exp: 0, hp: 110 } })
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 1_019_694, levelBefore: 99, levelAfter: 98 })
-    expect(game.snapshot().character).toMatchObject({ level: 98, highestLevel: 99, exp: 9_177_246 })
+    expect(deathOf(events)).toMatchObject({ expLost: 15_295_409, levelBefore: 99, levelAfter: 98 })
+    expect(game.snapshot().character).toMatchObject({ level: 98, highestLevel: 99, exp: 137_658_687 })
   })
 
   it('死亡後在出生點復活並發出 save-due，損失才撐得過重新載入', () => {
-    const game = fight({ character: { level: 3, exp: 100 } })
+    const game = fight({ character: { level: 3, exp: 1000 } })
 
     const events = dieOnce(game)
 
     expect(events.at(-1)).toEqual({ type: 'save-due' })
     expect(game.snapshot()).toMatchObject({ mapId: 'main', player: { x: 0, y: 0 }, character: { hp: 130 } })
-    expect(game.save(new Date('2026-12-14T00:00:00.000Z'))?.character).toMatchObject({ level: 3, exp: 85, highestLevel: 3 })
+    expect(game.save(new Date('2026-12-14T00:00:00.000Z'))?.character).toMatchObject({ level: 3, exp: 766, highestLevel: 3 })
   })
 })
 
 describe('死亡懲罰：掉裝備', () => {
   it('機率抽中、挑中第二件（防具）：背心離身掉在死亡地點，衍生數值更新', () => {
-    const game = fight({ character: { level: 3, exp: 100 } }, geared, { chance: 0.01, pick: 0.99 })
+    const game = fight({ character: { level: 3, exp: 1000 } }, geared, { chance: 0.01, pick: 0.99 })
     expect(game.snapshot().character?.derived.defense).toBe(9)
 
     const events = dieOnce(game)
@@ -108,7 +108,7 @@ describe('死亡懲罰：掉裝備', () => {
   })
 
   it('挑中第一件（武器）：長劍掉在地上，背心還穿著', () => {
-    const game = fight({ character: { level: 3, exp: 100 } }, geared, { chance: 0.01, pick: 0 })
+    const game = fight({ character: { level: 3, exp: 1000 } }, geared, { chance: 0.01, pick: 0 })
 
     const events = dieOnce(game)
 
@@ -118,7 +118,7 @@ describe('死亡懲罰：掉裝備', () => {
   })
 
   it('機率沒抽中（0.05 以上）：什麼都不掉', () => {
-    const game = fight({ character: { level: 3, exp: 100 } }, geared, { chance: 0.05, pick: 0 })
+    const game = fight({ character: { level: 3, exp: 1000 } }, geared, { chance: 0.05, pick: 0 })
 
     const events = dieOnce(game)
 
@@ -128,7 +128,7 @@ describe('死亡懲罰：掉裝備', () => {
   })
 
   it('身上沒穿裝備：就算機率抽中也沒東西可掉；背包裡的東西不會掉', () => {
-    const game = fight({ character: { level: 3, exp: 100 } }, { ...bare, pack: [{ itemId: 'sword', quantity: 1 }] }, { chance: 0.01, pick: 0 })
+    const game = fight({ character: { level: 3, exp: 1000 } }, { ...bare, pack: [{ itemId: 'sword', quantity: 1 }] }, { chance: 0.01, pick: 0 })
 
     const events = dieOnce(game)
 
@@ -151,12 +151,12 @@ describe('休閒模式', () => {
     expect(game.snapshot().groundItems).toEqual([])
   })
 
-  it('經驗夠扣時照扣同樣的量（3 級 156 的 10% = 15）', () => {
-    const game = fight({ character: { level: 3, exp: 100 } })
+  it('經驗夠扣時照扣同樣的量（3 級 2,344 的 10% = 234）', () => {
+    const game = fight({ character: { level: 3, exp: 1000 } })
     game.dispatch({ type: 'set-casual-mode', enabled: true })
 
-    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 15, levelAfter: 3 })
-    expect(game.snapshot().character).toMatchObject({ exp: 85 })
+    expect(deathOf(dieOnce(game))).toMatchObject({ expLost: 234, levelAfter: 3 })
+    expect(game.snapshot().character).toMatchObject({ exp: 766 })
   })
 
   it('set-casual-mode：建角前被拒；切換時發出 save-due，沒變就不發；快照與存檔帶著旗標', () => {
@@ -208,7 +208,7 @@ describe('掉在野外的裝備', () => {
     start: 'town',
     town: 'town',
   }
-  const options = { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0.99), character: { level: 3, exp: 100 } }
+  const options = { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0.99), character: { level: 3, exp: 1000 } }
   const savedAt = new Date('2026-12-14T00:00:00.000Z')
 
   function dieInField() {
@@ -255,7 +255,7 @@ describe('掉在野外的裝備', () => {
     expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', quantity: 1 } }])
     const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, save: parsed.save })
 
-    expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 3, highestLevel: 3, exp: 85 } })
+    expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 3, highestLevel: 3, exp: 766 } })
     loaded.dispatch({ type: 'move', to: { x: 7, y: 0 } })
     collectUntil(loaded, found => found.some(event => event.type === 'map-changed'))
     expect(loaded.snapshot().groundItems).toEqual([{ id: 1, x: 1, y: 0, expiresAt: 200_000, loot: { kind: 'item', itemId: 'vest', name: '背心', rarity: 'uncommon', quantity: 1 } }])

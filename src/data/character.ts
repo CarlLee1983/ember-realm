@@ -49,7 +49,7 @@ export const growthRules = {
  * 之後乘較小的 late；等級上限 nominalCap（需求表有 nominalCap − 1 段）。數字與怪物經驗一起由平衡模擬驗證。
  */
 export const experienceCurveRules = {
-  start: 100,
+  start: 1500,
   early: 1.25,
   turnLevel: 40,
   late: 1.05,

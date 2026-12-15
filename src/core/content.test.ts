@@ -7,18 +7,15 @@ import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { starterKit } from '../data/starter-kit'
 import { world } from '../data/world'
+import { trainingZones } from '../data/zones'
 
 /**
  * 內容資料的一致性：直接檢查正式資料（不是測試用的小資料），平衡調整後最常出的錯是名字重複、引用不存在的道具、
  * 新道具沒人掉。數值本身好不好玩由 balance.test.ts 的模擬負責。
  */
 
-/** 練功區：近野外、野外深處、地城各自的怪物種類（來源是 src/data/world.ts 各張地圖的生成點）。 */
-const zones: Readonly<Record<string, readonly string[]>> = {
-  近野外: ['ash-beetle', 'ember-moth'],
-  野外深處: ['ash-wolf', 'cinder-boar'],
-  地城: ['magma-imp', 'slag-golem'],
-}
+/** 練功區：近野外、野外深處、地城各自的怪物種類（來源是 src/data/zones.ts）。 */
+const zones: Readonly<Record<string, readonly string[]>> = Object.fromEntries(trainingZones.map(zone => [zone.name, zone.kinds]))
 
 const placeholderWords = /placeholder|佔位|待補|待定|TODO|TBD|XXX/i
 
@@ -141,6 +138,24 @@ describe('內容資料', () => {
         const previous = Math.max(...(ladder[index] ?? []).map(measure))
         expect(Math.min(...kinds.map(measure))).toBeGreaterThan(previous)
       })
+    }
+  })
+
+  it('練功區表：等級段從 1 級起首尾相接，目標裝備是該區獨有、稀有度最高的武器與防具各一件，且該區怪物真的會掉', () => {
+    expect(trainingZones[0].levels.from).toBe(1)
+    trainingZones.slice(1).forEach((zone, index) => expect(zone.levels.from, zone.name).toBe(trainingZones[index]?.levels.to))
+    for (const zone of trainingZones) {
+      expect(zone.levels.to, zone.name).toBeGreaterThan(zone.levels.from)
+      const others = trainingZones.filter(other => other.id !== zone.id).flatMap(other => other.kinds.flatMap(dropsOf))
+      const exclusive = zone.kinds.flatMap(dropsOf).filter(id => !others.includes(id))
+      for (const slot of ['weapon', 'armor'] as const) {
+        const best = Math.max(...exclusive.flatMap(id => (items[id]?.kind === slot ? [rarities.indexOf(items[id].rarity)] : [])))
+        const targets = zone.targetGear.filter(id => items[id]?.kind === slot)
+        expect(targets.length, zone.name + ' ' + slot).toBe(1)
+        expect(zone.targetGear.every(id => exclusive.includes(id)), zone.name).toBe(true)
+        expect(rarities.indexOf(items[targets[0] ?? '']?.rarity ?? 'common'), zone.name + ' ' + slot).toBe(best)
+      }
+      expect(zone.targetGear.length, zone.name).toBe(2)
     }
   })
 

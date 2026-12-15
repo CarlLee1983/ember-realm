@@ -62,14 +62,28 @@ export async function useBaseRates(page: Page) {
   await expect(options).toBeHidden()
 }
 
-/** 把經驗倍率調到 rate（選項視窗下拉的選項之一）再關上視窗；甲蟲 1 倍只給 6 點，要升級的測試用它加速。 */
-export async function useExpRate(page: Page, rate: 20) {
-  await page.keyboard.press('KeyO')
-  const options = page.getByRole('dialog', { name: '選項' })
-  await options.getByLabel('經驗倍率').selectOption({ value: String(rate) })
-  await expect.poll(async () => (await snapshotOf(page)).rates.exp).toBe(rate)
-  await page.keyboard.press('KeyO')
-  await expect(options).toBeHidden()
+/**
+ * 重新載入成一個野外入口（11, 1）的守爐衛：1 級、離升級還差 50 點經驗、經驗倍率 20，
+ * 打倒一隻灰燼甲蟲（6 × 20 = 120 點）就升到 2 級、剩 70 點；1 到 2 級要 1,500 點，從零開始打太久。
+ */
+export async function startNearLevelUp(page: Page) {
+  const save = {
+    version: 2,
+    savedAt: '2026-12-01T08:00:00.000Z',
+    character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 1450, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } },
+    player: { mapId: 'field', x: 11, y: 1 },
+    inventory: { gold: 0, pack: [], equipment: { weapon: null, armor: null } },
+    storage: [],
+    hotbar: emptyHotbar,
+    groundItems: [],
+    casualMode: false,
+    muted: false,
+    rates: { exp: 20, gold: 1, drop: 1 },
+  }
+  await page.evaluate(text => localStorage.setItem('ember-realm:save', text), JSON.stringify(save))
+  await page.reload()
+  await openGame(page)
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
 
 /** 建角後從城鎮出生點走出南邊城門，進入野外。 */

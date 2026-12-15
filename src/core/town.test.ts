@@ -128,7 +128,7 @@ describe('世界資料', () => {
     expect(gold?.kind === 'gold' && gold.amount).toBeLessThanOrEqual(6)
   })
 
-  it('剛建角的守爐衛在 1 倍下打倒一隻甲蟲得 6 點經驗；預設倍率（經驗 10、金幣 10、掉寶 3）下打倒兩隻甲蟲（含重生的）就升到 2 級', () => {
+  it('剛建角的守爐衛在 1 倍下打倒一隻甲蟲得 6 點經驗；經驗倍率調到預設的 10 後每隻甲蟲得 60 點，升 2 級要 1,500 點所以還在 1 級', () => {
     const game = newGame()
     enterField(game)
     expect(game.snapshot().monsters.slice(0, 2).map(({ kind, hp, mode }) => ({ kind, hp, mode }))).toEqual([
@@ -145,7 +145,7 @@ describe('世界資料', () => {
       collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
     }
 
-    expect(game.snapshot().character).toMatchObject({ level: 2, exp: 26, unspentPoints: 0 })
+    expect(game.snapshot().character).toMatchObject({ level: 1, exp: 126, unspentPoints: 0 })
   })
 
   it('新遊戲的倍率預設是經驗 10、金幣 10、掉寶 3，建角時職業是守爐衛', () => {
