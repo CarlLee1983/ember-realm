@@ -16,7 +16,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 - `src/core/`：遊戲規則，純 TypeScript，**不得 import `phaser`**。單一入口 `createGame({ world, random, monsterKinds, items, skills, classes, starterKit?, save? })`（`classes` 是職業資料表，核心只查表；`Game.classes` 讓畫面層讀同一份）：下指令（`dispatch`）、以固定步長推進時間（`advance`）、讀唯讀快照（`snapshot`）、取走事件流（`drainEvents`）、取出可存狀態（`save(savedAt)`，時鐘由呼叫端給）。亂數只能由 `random` 注入（核心不用 `Math.random`）。核心狀態只由核心自己寫，外部拿到的快照是凍結的。
 - `src/core/game.ts` 只組裝：`session.ts` 持有一局的可變狀態（`Session`），其餘模組都是對它操作的函式，各管一塊規則：`commands/`（指令依領域分派）、`tick.ts`（每個步長的順序）、`fight.ts`（戰鬥與重生）、`travel.ts`（換地圖、回城、死亡重生）、`abilities.ts`（技能與消耗品）、`ground-items.ts`（地上道具）、`snapshot.ts`（快照與存檔輸出）。
-- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
+- `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`、`nextThreshold`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
 - `src/data/`：資料定義（地圖、之後的道具、怪物、掉寶表等），與規則程式分離。
 - 尋路使用 `easystarjs`（同步模式），不自己寫尋路。
@@ -86,6 +86,11 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 ## 畫面
 
 內部解析度 960×540，整數倍放大（`pixelArt`）；地塊 64×32 菱形；物件依 `x + y` 排深度；底部面板高 96 px。
+
+- 配點畫面共用 `src/render/overlay/allocator.ts`（建角畫面與角色資訊視窗）與 `stat-preview.ts`（十三項衍生數值清單 `createStatList`、門檻提示 `createThresholdHint`）：預覽一律呼叫核心的 `deriveStats`，「再 N 點：近戰傷害…」的門檻由核心純函式 `nextThreshold(屬性, 值, 職業)`（`src/core/stats.ts`）給出，畫面不讀斷點表、不重寫公式；累計加成不變的斷點不算門檻，沒有下一個門檻時顯示「已沒有更高的門檻」。
+- 建角畫面讀職業的建角點數與各屬性建角上限；角色資訊視窗列名稱、職業、等級、經驗、HP／MP、「餘燼精華 已用／上限」、負重、五項屬性、十三項衍生數值與「未分配點數」，有點數時可預覽並確認；被拒原因（`rejectMessages`，`src/render/overlay/labels.ts`）顯示在視窗訊息欄或場景訊息欄。
+- 重置彈出層（`reset-window.ts`）比照建角畫面：屬性預覽、十三項衍生數值與門檻提示都有，剩餘量分成「建角點數」「升級點數」「餘燼精華點數」三個顯示（升級池與精華池在核心裡合成「其餘點數」，畫面分配時先扣升級池）；測試識別都帶 `reset-` 前綴，才不會和同時開著的角色視窗撞名。
+- 倍率下拉的段數讀 `rateRules.steps`；舊版存檔的說明、保留確認與匯入被拒的版本不符訊息見「存檔」。
 
 ## 音效與靜音
 

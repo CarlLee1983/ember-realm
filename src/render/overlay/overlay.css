@@ -82,9 +82,16 @@
 
 #overlay ul.attributes li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 3px 0;
+}
+
+#overlay .hint {
+  flex-basis: 100%;
+  font-size: 0.85em;
+  color: var(--ember-muted);
 }
 
 #overlay .label {

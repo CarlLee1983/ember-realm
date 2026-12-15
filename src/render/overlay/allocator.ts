@@ -1,15 +1,8 @@
 import type { ClassDef } from '../../data/classes'
-import {
-  attributeKeys,
-  deriveStats,
-  derivedStatKeys,
-  mapAttributes,
-  type AttributeKey,
-  type Attributes,
-  type DerivedStats,
-} from '../../core/character'
+import { attributeKeys, deriveStats, mapAttributes, type AttributeKey, type Attributes } from '../../core/character'
 import { button, el } from './dom'
-import { attributeLabels, statLabels } from './labels'
+import { attributeLabels } from './labels'
+import { createStatList, createThresholdHint } from './stat-preview'
 
 export interface AllocatorOptions {
   /** 分配前的屬性。 */
@@ -35,7 +28,7 @@ export interface Allocator {
   remaining(): number
 }
 
-/** 屬性 +/− 與衍生數值預覽；預覽用核心的 deriveStats，不在畫面重寫公式。 */
+/** 屬性 +/− 與衍生數值預覽、距下一個門檻的提示；預覽用核心的 deriveStats 與 nextThreshold，不在畫面重寫公式。 */
 export function createAllocator(options: AllocatorOptions): Allocator {
   const { base, level, classDef, budget, capOf, editable, remainingLabel, initial, onChange } = options
   const fits = initial !== undefined && attributeKeys.reduce((sum, key) => sum + initial[key], 0) <= budget
@@ -55,23 +48,21 @@ export function createAllocator(options: AllocatorOptions): Allocator {
     const value = el('span', { class: 'value', 'data-testid': `attribute-${key}` })
     const minus = editable ? button('−', `減少${attributeLabels[key]}`, () => adjust(key, -1)) : null
     const plus = editable ? button('+', `增加${attributeLabels[key]}`, () => adjust(key, 1)) : null
-    const item = el('li', {}, el('span', { class: 'label' }, attributeLabels[key]), ...(minus && plus ? [minus, value, plus] : [value]))
-    return { key, value, minus, plus, item }
+    const hint = createThresholdHint(`threshold-${key}`, classDef)
+    const item = el('li', {}, el('span', { class: 'label' }, attributeLabels[key]), ...(minus && plus ? [minus, value, plus] : [value]), hint.element)
+    return { key, value, minus, plus, item, hint }
   })
-  const stats = derivedStatKeys.map(key => {
-    const value = el('dd', { 'data-testid': `stat-${key}` })
-    return { key, value, entries: [el('dt', {}, statLabels[key]), value] }
-  })
+  const stats = createStatList('')
 
   function refresh() {
     remainingValue.textContent = String(remaining())
-    for (const { key, value, minus, plus } of rows) {
+    for (const { key, value, minus, plus, hint } of rows) {
       value.textContent = String(total(key))
+      hint.update(key, total(key))
       if (minus) minus.disabled = pending[key] === 0
       if (plus) plus.disabled = remaining() === 0 || total(key) >= capOf(key)
     }
-    const derived: DerivedStats = deriveStats(mapAttributes(total), level, classDef)
-    for (const { key, value } of stats) value.textContent = String(derived[key])
+    stats.update(deriveStats(mapAttributes(total), level, classDef))
   }
 
   const element = el(
@@ -79,7 +70,7 @@ export function createAllocator(options: AllocatorOptions): Allocator {
     { class: 'allocator' },
     el('p', { class: 'remaining' }, `${remainingLabel} `, remainingValue),
     el('ul', { class: 'attributes' }, ...rows.map(row => row.item)),
-    el('dl', { class: 'stats' }, ...stats.flatMap(stat => stat.entries)),
+    stats.element,
   )
   refresh()
 

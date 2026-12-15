@@ -66,7 +66,7 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       budget: unspentPoints,
       capOf: () => growthRules.attributeHardCap,
       editable,
-      remainingLabel: '可用點數',
+      remainingLabel: '未分配點數',
       initial: preview,
       onChange: () => {
         confirm.disabled = allocator.remaining() === unspentPoints
@@ -90,6 +90,7 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
       { label: '經驗', id: 'info-exp', valueOf: (state: CharacterSnapshot) => String(state.exp) },
       { label: 'HP', id: 'info-hp', valueOf: (state: CharacterSnapshot) => `${state.hp} / ${state.derived.hpMax}` },
       { label: 'MP', id: 'info-mp', valueOf: (state: CharacterSnapshot) => `${state.mp} / ${state.derived.mpMax}` },
+      { label: '餘燼精華 已用／上限', id: 'info-essence', valueOf: (state: CharacterSnapshot) => `${state.essenceUsed} / ${state.essenceLimit}` },
       { label: '負重', id: 'info-load', valueOf: (_: CharacterSnapshot, held: InventorySnapshot) => `${loadSummary(held.weight, held.capacity)} ${loadLabels[held.load]}` },
     ].map(row => ({ ...row, cell: el('dd', { 'data-testid': row.id }) }))
     const refresh = (state: CharacterSnapshot, held: InventorySnapshot) => {

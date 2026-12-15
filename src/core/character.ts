@@ -5,7 +5,7 @@ import { expToNextLevel, levelCap } from './experience'
 import { attributeKeys, deriveStats, mapAttributes, sumOf, type AttributeKey, type Attributes, type DerivedStats } from './stats'
 
 export { attributeKeys, characterRules, deriveStats, expToNextLevel, growthRules, levelCap, mapAttributes, type AttributeKey, type Attributes, type DerivedStats }
-export { derivedStatKeys, type DerivedStatKey } from './stats'
+export { derivedStatKeys, nextThreshold, type DerivedStatKey, type Threshold } from './stats'
 
 export type CreationPointsRejection = 'invalid-points' | 'points-sum-mismatch' | 'attribute-over-cap'
 export type CreationRejection = 'invalid-name' | CreationPointsRejection

@@ -65,6 +65,20 @@ test.describe('建角畫面', () => {
     await expect(page.getByRole('button', { name: '增加敏捷' })).toBeDisabled()
   })
 
+  test('每項屬性標出距下一個門檻還差幾點，到最後一個門檻前都有提示', async ({ page }) => {
+    await expect(page.getByTestId('threshold-str')).toHaveText('再 2 點：負重上限')
+    await expect(page.getByTestId('threshold-dex')).toHaveText('再 4 點：迴避')
+    await expect(page.getByTestId('threshold-con')).toHaveText('再 4 點：防禦、HP 回復')
+    await expect(page.getByTestId('threshold-int')).toHaveText('再 4 點：魔法傷害')
+    await expect(page.getByTestId('threshold-spi')).toHaveText('再 4 點：MP 回復、魔法抗性')
+
+    await addPoints(page, '力量', 2)
+
+    await expect(page.getByTestId('threshold-str')).toHaveText('再 2 點：負重上限')
+    await addPoints(page, '力量', 2)
+    await expect(page.getByTestId('threshold-str')).toHaveText('再 2 點：近戰傷害、近戰命中、負重上限')
+  })
+
   test('建角畫面標題是守爐衛', async ({ page }) => {
     await expect(page.getByRole('heading', { name: '建立守爐衛' })).toBeVisible()
   })
@@ -152,6 +166,10 @@ test.describe('角色資訊視窗', () => {
     await expect(page.getByTestId('info-exp')).toHaveText('0')
     await expect(page.getByTestId('info-hp')).toHaveText('110 / 110')
     await expect(page.getByTestId('info-mp')).toHaveText('34 / 34')
+    await expect(page.getByTestId('info-essence')).toHaveText('0 / 5')
+    await expect(characterWindow.getByText('餘燼精華 已用／上限')).toBeVisible()
+    await expect(characterWindow.getByText('未分配點數')).toBeVisible()
+    await expect(characterWindow.locator('[data-testid^="stat-"]')).toHaveCount(13)
     await expect(page.getByTestId('attribute-str')).toHaveText('14')
     await expect(page.getByTestId('attribute-dex')).toHaveText('10')
     await expect(page.getByTestId('attribute-con')).toHaveText('12')
