@@ -29,6 +29,7 @@ TERRAIN = {
     "mud": ["dungeon/floor/mud_0", "dungeon/floor/mud_1", "dungeon/floor/mud_2"],
 }
 BUILDINGS = [("dungeon/wall/brick_gray_0", "dungeon/wall/brick_brown_0"), ("dungeon/wall/brick_gray_1", "dungeon/wall/brick_brown_3")]
+CLIFFS = [("dungeon/wall/stone_2_brown_0", "dungeon/wall/pebble_red_0_new"), ("dungeon/wall/stone_2_brown_1", "dungeon/wall/pebble_red_2_new")]
 RUINS = [("dungeon/wall/stone_dark_0", "dungeon/wall/brick_dark_0"), ("dungeon/wall/stone_dark_1", "dungeon/wall/brick_dark_2")]
 
 COPIES = {
@@ -253,6 +254,30 @@ COPIES = {
     "items/ashhunter-gale-hauberk": "item/armor/torso/elven_leather_armor",
     "items/flamespeaker-embersilk": "item/armor/torso/robe_ego_2",
     "items/smokewalker-duskvest": "item/armor/torso/troll_leather_armor",
+    "monsters/canyon-vulture": "monster/harpy",
+    "monsters/scorch-goat": "monster/animals/black_sheep",
+    "monsters/wind-eroded-soldier": "monster/nonliving/gargoyle",
+    "monsters/gale-warlock": "monster/deep_elf_conjurer",
+    "monsters/canyon-hare": "monster/animals/grey_rat",
+    "monsters/scorch-kid": "monster/animals/yak_old",
+    "monsters/gale-lord": "monster/griffon",
+    "items/galeforged-scimitar": "item/weapon/scimitar_2",
+    "items/windcut-claymore": "item/weapon/claymore_3",
+    "items/cliffbreaker": "item/weapon/eveningstar_3",
+    "items/scorch-crossbow": "item/weapon/ranged/crossbow_1",
+    "items/windsinger-staff": "item/staff/staff_9",
+    "items/gale-rapiers": "item/weapon/rapier_3",
+    "items/galelord-hammer": "item/weapon/hammer_3",
+    "items/canyon-hood": "item/armor/headgear/helmet_4",
+    "items/canyon-gloves": "item/armor/hands/glove_2_old",
+    "items/canyon-boots": "item/armor/feet/boots_2_jackboots",
+    "items/dustsilk-robe": "item/armor/torso/robe_2_old",
+    "items/cliffscale-hauberk": "item/armor/torso/elven_ringmail",
+    "items/windstone-plate": "item/armor/torso/orcish_ringmail",
+    "items/galelord-plate": "item/armor/torso/swamp_dragon_armor_new",
+    "items/vulture-feather": "item/misc/misc_fan_new",
+    "items/scorch-horn": "item/misc/misc_lantern",
+    "items/windstone-core": "item/misc/key",
     "items/gold": "item/gold/gold_pile_10",
     "skills/flame-strike": "gui/spells/fire/flame_tongue_new",
     "skills/battle-fervor": "gui/spells/enchantment/berserker_rage_new",
@@ -361,6 +386,8 @@ def main(src: Path, dest: Path) -> None:
         save(block(load(src, side), load(src, roof)), dest, f"terrain/building-{index}")
     for index, (side, roof) in enumerate(RUINS):
         save(block(load(src, side), load(src, roof)), dest, f"terrain/ruin-{index}")
+    for index, (side, roof) in enumerate(CLIFFS):
+        save(block(load(src, side), load(src, roof)), dest, f"terrain/cliff-{index}")
     for target, source in COPIES.items():
         path = dest / f"{target}.png"
         path.parent.mkdir(parents=True, exist_ok=True)

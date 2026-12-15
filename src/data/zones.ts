@@ -107,6 +107,18 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     boss: 'bog-elder-toad',
     deathGrade: 'normal',
   },
+  {
+    id: 'scorch-canyon',
+    name: '焦風峽谷',
+    levels: { from: 34, to: 41 },
+    settlement: 'ashen-keep',
+    maps: [{ mapId: 'canyon' }],
+    shallow: ['canyon-vulture', 'scorch-goat'],
+    deep: ['wind-eroded-soldier', 'gale-warlock'],
+    tame: ['canyon-hare', 'scorch-kid'],
+    boss: 'gale-lord',
+    deathGrade: 'normal',
+  },
 ]
 
 export const [firstZone] = trainingZones

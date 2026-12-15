@@ -25,10 +25,11 @@ export const terrainArt = {
   ruin: ['terrain/ruin-0', 'terrain/ruin-1'],
   pit: ['terrain/pit-0', 'terrain/pit-1'],
   mud: ['terrain/mud-0', 'terrain/mud-1', 'terrain/mud-2'],
+  cliff: ['terrain/cliff-0', 'terrain/cliff-1'],
 } as const satisfies Readonly<Record<Terrain, readonly string[]>>
 
 /** 畫成方塊（畫在地面之上）的地形，對到方塊底下鋪的地面地形。 */
-export const blockFloors: Readonly<Partial<Record<Terrain, Terrain>>> = { building: 'grass', ruin: 'ash' }
+export const blockFloors: Readonly<Partial<Record<Terrain, Terrain>>> = { building: 'grass', ruin: 'ash', cliff: 'rubble' }
 
 export const playerArt = 'actors/player'
 
@@ -49,6 +50,7 @@ export const monsterScale: Readonly<Record<string, number>> = {
   'rust-crown-lord': 2,
   'snuffed-overseer': 2,
   'bog-elder-toad': 2,
+  'gale-lord': 2,
 }
 
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
@@ -83,6 +85,13 @@ export const monsterArt: Readonly<Record<string, string>> = {
   'bog-bone-beast': 'monsters/bog-bone-beast',
   'marsh-egret': 'monsters/marsh-egret',
   'bog-elder-toad': 'monsters/bog-elder-toad',
+  'canyon-vulture': 'monsters/canyon-vulture',
+  'scorch-goat': 'monsters/scorch-goat',
+  'wind-eroded-soldier': 'monsters/wind-eroded-soldier',
+  'gale-warlock': 'monsters/gale-warlock',
+  'canyon-hare': 'monsters/canyon-hare',
+  'scorch-kid': 'monsters/scorch-kid',
+  'gale-lord': 'monsters/gale-lord',
 }
 
 /** 道具 id（src/data/items.ts）對到的圖示：地上的掉落物、快捷欄與各視窗共用。 */
@@ -281,6 +290,23 @@ export const itemArt: Readonly<Record<string, string>> = {
   'ashhunter-gale-hauberk': 'items/ashhunter-gale-hauberk',
   'flamespeaker-embersilk': 'items/flamespeaker-embersilk',
   'smokewalker-duskvest': 'items/smokewalker-duskvest',
+  'galeforged-scimitar': 'items/galeforged-scimitar',
+  'windcut-claymore': 'items/windcut-claymore',
+  'cliffbreaker': 'items/cliffbreaker',
+  'scorch-crossbow': 'items/scorch-crossbow',
+  'windsinger-staff': 'items/windsinger-staff',
+  'gale-rapiers': 'items/gale-rapiers',
+  'galelord-hammer': 'items/galelord-hammer',
+  'canyon-hood': 'items/canyon-hood',
+  'canyon-gloves': 'items/canyon-gloves',
+  'canyon-boots': 'items/canyon-boots',
+  'dustsilk-robe': 'items/dustsilk-robe',
+  'cliffscale-hauberk': 'items/cliffscale-hauberk',
+  'windstone-plate': 'items/windstone-plate',
+  'galelord-plate': 'items/galelord-plate',
+  'vulture-feather': 'items/vulture-feather',
+  'scorch-horn': 'items/scorch-horn',
+  'windstone-core': 'items/windstone-core',
 }
 
 /** 金幣不是道具表裡的道具，圖另外列。 */

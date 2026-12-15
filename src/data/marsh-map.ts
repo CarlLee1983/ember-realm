@@ -82,6 +82,8 @@ export const marshMap = parseMap(
     portals: [
       { at: { x: 11, y: 0 }, to: 'keep', arrival: { x: 13, y: 24 } },
       { at: { x: 12, y: 0 }, to: 'keep', arrival: { x: 14, y: 24 } },
+      { at: { x: 11, y: 51 }, to: 'canyon', arrival: { x: 11, y: 1 } },
+      { at: { x: 12, y: 51 }, to: 'canyon', arrival: { x: 12, y: 1 } },
     ],
   },
 )

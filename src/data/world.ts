@@ -1,6 +1,7 @@
 import type { World } from '../core/world'
 import { dungeonMap } from './dungeon-map'
 import { ferryMap } from './ferry-map'
+import { canyonMap } from './canyon-map'
 import { fieldMap } from './field-map'
 import { keepMap } from './keep-map'
 import { marshMap } from './marsh-map'
@@ -10,11 +11,11 @@ import { trainingZones } from './zones'
 import { wastesMap } from './wastes-map'
 
 /**
- * 沿一條路串起來的八張地圖：城鎮、野外、地城、第二據點餘燼渡、鏽蝕荒原、熄火礦坑、第三據點灰冠堡、灰沼（據點與練功地圖交替）；
+ * 沿一條路串起來的九張地圖：城鎮、野外、地城、第二據點餘燼渡、鏽蝕荒原、熄火礦坑、第三據點灰冠堡、灰沼、焦風峽谷（據點與練功地圖交替）；
  * 新遊戲從第一個據點（城鎮）開始，回城與死亡重生去所在練功區綁定的據點（見 src/data/zones.ts）。
  */
 export const world: World = {
-  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, keep: keepMap, marsh: marshMap },
+  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, keep: keepMap, marsh: marshMap, canyon: canyonMap },
   start: 'town',
   zones: trainingZones,
 }

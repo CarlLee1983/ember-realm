@@ -42,7 +42,7 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('八張地圖：城鎮、野外、地城、餘燼渡、鏽蝕荒原、熄火礦坑、灰冠堡、灰沼；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('九張地圖：城鎮、野外、地城、餘燼渡、鏽蝕荒原、熄火礦坑、灰冠堡、灰沼、焦風峽谷；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
@@ -53,7 +53,8 @@ describe('世界資料', () => {
       ['wastes', '鏽蝕荒原', 4],
       ['mine', '熄火礦坑', 4],
       ['keep', '灰冠堡', 4],
-      ['marsh', '灰沼', 2],
+      ['marsh', '灰沼', 4],
+      ['canyon', '焦風峽谷', 2],
     ])
     for (const map of Object.values(world.maps)) {
       for (const portal of map.portals) {
