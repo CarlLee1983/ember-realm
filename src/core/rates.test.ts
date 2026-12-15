@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave } from './save'
-import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills, testClasses, gearData } from './test-support'
+import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills, saveGear, testClasses, gearData } from './test-support'
 import type { LootTable } from '../data/loot'
 import { rateRules } from '../data/rates'
 import type { GameEvent } from './events'
@@ -144,7 +144,7 @@ describe('倍率存檔', () => {
     game.dispatch({ type: 'set-rates', exp: 12, gold: 2, drop: 9.5 })
 
     const saved = game.save(savedAt)
-    const parsed = parseSaveText(serializeSave(saved ?? ({} as never)), testClasses)
+    const parsed = parseSaveText(serializeSave(saved ?? ({} as never)), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     const loaded = createGame({ world: singleMapWorld(line), random: mulberry32(1), monsterKinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
@@ -156,7 +156,7 @@ describe('倍率存檔', () => {
     const save = createGameWithCharacter(line, { monsterKinds }).save(savedAt)
     if (!save) throw new Error('已建角的遊戲應該能存檔')
 
-    const parsed = parseSaveText(JSON.stringify({ ...save, rates: { exp: 30, gold: 50, drop: 1 } }), testClasses)
+    const parsed = parseSaveText(JSON.stringify({ ...save, rates: { exp: 30, gold: 50, drop: 1 } }), testClasses, saveGear)
 
     expect(parsed).toMatchObject({ ok: true, save: { rates: { exp: 30, gold: 50, drop: 1 } } })
   })
@@ -166,8 +166,8 @@ describe('倍率存檔', () => {
     if (!save) throw new Error('已建角的遊戲應該能存檔')
     const { rates: _omitted, ...withoutRates } = save
 
-    expect(parseSaveText(JSON.stringify(withoutRates), testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates' })
-    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, gold: 51 } }), testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.gold' })
-    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, exp: 0.5 } }), testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.exp' })
+    expect(parseSaveText(JSON.stringify(withoutRates), testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates' })
+    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, gold: 51 } }), testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.gold' })
+    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, exp: 0.5 } }), testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.exp' })
   })
 })

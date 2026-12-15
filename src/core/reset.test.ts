@@ -5,7 +5,7 @@ import { createGame } from './game'
 import { parseMap, type NpcDef } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave, type SaveData } from './save'
-import { createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
+import { createGameWithInventory, singleMapWorld, saveGear, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
 
 const items: Items = {
   ...testItems,
@@ -124,7 +124,7 @@ describe('重置屬性：確認', () => {
     game.dispatch({ type: 'reset-attributes', creation, extra })
 
     const saved = game.save(savedAt) as SaveData
-    const parsed = parseSaveText(serializeSave(saved), testClasses)
+    const parsed = parseSaveText(serializeSave(saved), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 

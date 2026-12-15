@@ -3,7 +3,7 @@ import { experienceCurve } from '../core/experience'
 import { createGame, type Game } from './game'
 import { parseMap } from './map'
 import { parseSave, parseSaveText, saveVersion, serializeSave, type SaveData } from './save'
-import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, noGear, singleMapWorld, testItems, testSkills, testClasses, gearData, wearing } from './test-support'
+import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, noGear, singleMapWorld, testItems, testSkills, saveGear, testClasses, gearData, wearing } from './test-support'
 import { mulberry32 } from './random'
 const [toLevel2] = experienceCurve
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
@@ -80,7 +80,7 @@ describe('存出再讀入', () => {
     const before = game.snapshot()
     expect(before.monsters).toHaveLength(1)
 
-    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses)
+    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     const map = parseMap([row, row], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }, { kind: 'dummy', at: { x: 5, y: 1 } }])
     const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: { dummy: monsterKind() }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
@@ -134,7 +134,7 @@ describe('背包、裝備與金幣的存檔', () => {
   it('存出再讀入：金幣、背包、各欄位的裝備（戒指兩格）、彈藥欄的箭種與數量，與裝備帶來的數值都和存出時相同', () => {
     const game = createGameWithInventory(bareMap, inventory)
     const text = serializeSave(game.save(savedAt) as SaveData)
-    const parsed = parseSaveText(text, testClasses)
+    const parsed = parseSaveText(text, testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
 
     const loaded = load(parsed.save)
@@ -175,7 +175,7 @@ describe('背包、裝備與金幣的存檔', () => {
 
     const saved = game.save(savedAt)
     expect(saved?.groundItems).toEqual([{ mapId: 'main', x: 0, y: 0, remainingMs: 15_000, loot: { kind: 'item', itemId: 'potion', quantity: 2 } }])
-    const parsed = parseSaveText(serializeSave(saved as SaveData), testClasses)
+    const parsed = parseSaveText(serializeSave(saved as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     const loaded = load(parsed.save)
 
@@ -205,7 +205,7 @@ describe('背包、裝備與金幣的存檔', () => {
   it('倉庫內容進存檔：存出再讀入相同，且不計入負重；資料表沒有的道具丟掉、同種疊在一起', () => {
     const storage = [{ itemId: 'potion', quantity: 3 }, { itemId: 'sword', quantity: 1 }]
     const game = createGameWithInventory(bareMap, inventory, { storage })
-    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses)
+    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
 
     const loaded = load(parsed.save)
@@ -224,9 +224,9 @@ describe('背包、裝備與金幣的存檔', () => {
     const save = validSave()
     const { storage: _, ...withoutStorage } = save
 
-    expect(parseSave(withoutStorage, testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage' })
-    expect(parseSave({ ...save, storage: [{ itemId: 'potion', quantity: 0 }] }, testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage.0.quantity' })
-    expect(parseSave({ ...save, storage: [{ quantity: 1 }] }, testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage.0.itemId' })
+    expect(parseSave(withoutStorage, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage' })
+    expect(parseSave({ ...save, storage: [{ itemId: 'potion', quantity: 0 }] }, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage.0.quantity' })
+    expect(parseSave({ ...save, storage: [{ quantity: 1 }] }, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'storage.0.itemId' })
   })
 
   it('存檔裡資料表沒有的道具直接丟掉，其餘照常載入', () => {
@@ -259,11 +259,11 @@ describe('背包、裝備與金幣的存檔', () => {
 
   it('背包欄位不合格的存檔被拒，並指出欄位', () => {
     const save = validSave()
-    const reject = (changed: unknown) => parseSave({ ...save, inventory: changed }, testClasses)
+    const reject = (changed: unknown) => parseSave({ ...save, inventory: changed }, testClasses, saveGear)
     const good = { gold: 0, pack: [], ...noGear }
 
     const { inventory: _, ...withoutInventory } = save
-    expect(parseSave(withoutInventory, testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory' })
+    expect(parseSave(withoutInventory, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory' })
     expect(reject({ ...good, gold: -1 })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.gold' })
     expect(reject({ ...good, gold: 1.5 })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.gold' })
     expect(reject({ ...good, pack: [{ itemId: 'sword', quantity: 0 }] })).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.pack.0.quantity' })
@@ -276,15 +276,15 @@ describe('背包、裝備與金幣的存檔', () => {
 })
 
 describe('讀入驗證', () => {
-  const rejects = (raw: unknown) => parseSave(raw, testClasses)
+  const rejects = (raw: unknown) => parseSave(raw, testClasses, saveGear)
 
   it('完整的存檔通過', () => {
     expect(rejects(validSave())).toEqual({ ok: true, save: validSave() })
   })
 
   it('不是 JSON：原因為 not-json', () => {
-    expect(parseSaveText('{"version": 1,', testClasses)).toEqual({ ok: false, reason: 'not-json' })
-    expect(parseSaveText('', testClasses)).toEqual({ ok: false, reason: 'not-json' })
+    expect(parseSaveText('{"version": 1,', testClasses, saveGear)).toEqual({ ok: false, reason: 'not-json' })
+    expect(parseSaveText('', testClasses, saveGear)).toEqual({ ok: false, reason: 'not-json' })
   })
 
   it('版本不符：原因為 unsupported-version', () => {
@@ -296,7 +296,7 @@ describe('讀入驗證', () => {
   it('版本 2 的字面樣本（裝備只有武器與防具兩欄）被拒為 unsupported-version，不遷移', () => {
     const version2 = '{"version": 2, "inventory": {"gold": 0, "pack": [], "equipment": {"weapon": null, "armor": null}}}'
 
-    expect(parseSaveText(version2, testClasses)).toEqual({ ok: false, reason: 'unsupported-version' })
+    expect(parseSaveText(version2, testClasses, saveGear)).toEqual({ ok: false, reason: 'unsupported-version' })
   })
 
   it('結構不符：原因為 invalid-structure，並指出第一個出問題的欄位', () => {
@@ -357,7 +357,7 @@ describe('快捷欄存檔', () => {
     const save = saved(configured())
     expect(save.hotbar).toEqual(layout)
 
-    const parsed = parseSaveText(serializeSave(save), testClasses)
+    const parsed = parseSaveText(serializeSave(save), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存出的存檔應該通過驗證')
     const loaded = reload(parsed.save)
     expect(loaded.snapshot().hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : slot?.kind === 'item' ? slot.item.id : null))).toEqual(['smash', 'tonic', null, 'guard', null, null, null, 'scroll'])
@@ -387,10 +387,10 @@ describe('快捷欄存檔', () => {
   it('快捷欄欄位不合格的存檔被拒，並指出欄位', () => {
     const save = validSave()
     const { hotbar } = save
-    const reject = (changed: unknown) => parseSave({ ...save, hotbar: changed }, testClasses)
+    const reject = (changed: unknown) => parseSave({ ...save, hotbar: changed }, testClasses, saveGear)
 
     const { hotbar: _, ...withoutHotbar } = save
-    expect(parseSave(withoutHotbar, testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar' })
+    expect(parseSave(withoutHotbar, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar' })
     expect(reject(hotbar.slice(1))).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar' })
     expect(reject([...hotbar, null])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar' })
     expect(reject([{ kind: 'spell', skillId: 'smash' }, ...hotbar.slice(1)])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar.0.kind' })

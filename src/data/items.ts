@@ -9,7 +9,7 @@ export type Rarity = (typeof rarities)[number]
 
 /**
  * 裝備可以加成的數值。武器攻擊與武器命中只給武器用，併入哪一組由武器類型的傷害類別決定（見 GLOSSARY「武器類型」）；
- * 其餘是明確的衍生數值鍵。不含 HP／MP 上限，卸下裝備時就不必處理目前 HP／MP 超過上限，存檔驗證的上限也不必含裝備。
+ * 其餘是明確的衍生數值鍵，含 HP／MP 上限：卸下裝備時目前 HP／MP 夾到新上限，存檔驗證的上限也算進裝備加成。
  */
 export const bonusKeys = [
   'weaponAttack',
@@ -20,8 +20,10 @@ export const bonusKeys = [
   'rangedHit',
   'dodge',
   'defense',
+  'hpMax',
   'hpRegen',
   'magicDamage',
+  'mpMax',
   'mpRegen',
   'magicResist',
   'attackSpeed',
@@ -49,7 +51,7 @@ export interface AmmoDef {
   readonly damage: number
   /** 彈藥欄一疊最多放幾支。 */
   readonly stackLimit: number
-  /** 命中（且怪物沒死）時依機率施加的狀態；不吃魔法抗性，只看免疫。 */
+  /** 命中（且怪物沒死）時依機率施加的狀態；成功率走狀態成功率公式（見 OnHitStatus）。 */
   readonly onHit?: OnHitStatus
 }
 

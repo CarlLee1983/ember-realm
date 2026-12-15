@@ -60,16 +60,29 @@ describe('重擊', () => {
     expect(game.snapshot().player.target).toBeNull()
   })
 
-  it('沒有目標、目標離得太遠都被拒，MP 與冷卻不變', () => {
+  it('沒有目標被拒，MP 與冷卻不變', () => {
     const game = fighter()
 
-    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-target-in-range' })
-    game.dispatch({ type: 'attack', monsterId: 2 })
     expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-target-in-range' })
 
     expect(game.snapshot().character).toMatchObject({ mp: 34 })
     expect(game.snapshot().skills[0]).toMatchObject({ cooldownRemainingMs: 0 })
     expect(game.drainEvents()).toEqual([])
+  })
+
+  it('目標離得太遠：接受指令，MP 與冷卻先不動，走到相鄰才出手並扣 MP', () => {
+    const game = fighter()
+    game.dispatch({ type: 'attack', monsterId: 2 })
+
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+
+    expect(game.snapshot().character).toMatchObject({ mp: 34 })
+    expect(game.snapshot().skills[0]).toMatchObject({ cooldownRemainingMs: 0 })
+    expect(game.drainEvents()).toEqual([])
+    const events = collect(game, 5000)
+    expect(events.find(event => event.type === 'skill-used')).toEqual({ type: 'skill-used', skillId: 'smash', name: '重擊' })
+    expect(game.snapshot().player).toMatchObject({ x: 5, y: 0 })
+    expect(game.snapshot().character).toMatchObject({ mp: 26 })
   })
 
   it('冷卻中被拒、MP 不扣；冷卻走完就能再用', () => {

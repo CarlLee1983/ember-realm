@@ -261,6 +261,6 @@ export function restoreInventory(saved: SaveInventory, items: Items, slots: Equi
     })]),
   )
   const ammoInfo = saved.ammo ? itemInfo(items, saved.ammo.itemId) : null
-  const ammo = saved.ammo && ammoInfo?.kind === 'ammo' ? { itemId: saved.ammo.itemId, quantity: saved.ammo.quantity } : null
+  const ammo = saved.ammo && ammoInfo?.kind === 'ammo' ? { itemId: saved.ammo.itemId, quantity: Math.min(saved.ammo.quantity, ammoInfo.ammo?.stackLimit ?? saved.ammo.quantity) } : null
   return { ...packed, gold: saved.gold, equipment, ammo }
 }

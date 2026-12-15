@@ -44,7 +44,7 @@ declare global {
   }
 }
 
-const store = createSaveStore(localStorage, classes)
+const store = createSaveStore(localStorage, classes, { items, weaponTypes })
 const stored = store.load()
 const unreadable = stored.status === 'rejected' ? { reason: stored.reason, detail: stored.detail, backup: store.backUpRaw(stored.reason) } : undefined
 const core = createGame({

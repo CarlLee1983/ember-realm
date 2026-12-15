@@ -23,6 +23,8 @@ export interface FirePlan {
   readonly requiresWeapon: readonly string[] | undefined
   /** 出手要扣的彈藥支數；0 是不吃彈藥。 */
   readonly ammoCost: number
+  /** 連射的支數（每支各自判命中與傷害）；一般出手是 1。 */
+  readonly shots: number
 }
 
 /** 重擊類技能的效果：命中加成、傷害倍數與耗血傷害（每個目標加上的固定傷害）；普通攻擊都是中性值。 */
@@ -43,12 +45,18 @@ function ammoCostOf(weapon: WeaponProfile, declared: number | undefined, fallbac
 
 export function basicAttackPlan(s: Session): FirePlan {
   const weapon = weaponProfile(s.inventory, s.gear)
-  return { weapon, range: weapon.range, shape: single, requiresWeapon: undefined, ammoCost: ammoCostOf(weapon, undefined, 1) }
+  return { weapon, range: weapon.range, shape: single, requiresWeapon: undefined, ammoCost: ammoCostOf(weapon, undefined, 1), shots: 1 }
 }
 
 export function skillPlan(s: Session, skill: SkillDef): FirePlan {
   const weapon = weaponProfile(s.inventory, s.gear)
-  return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost, skill.effect.kind === 'strike' ? 1 : 0) }
+  const shots = skill.effect.kind === 'strike' ? (skill.effect.shots ?? 1) : 1
+  return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost, skill.effect.kind === 'strike' ? shots : 0), shots }
+}
+
+/** 技能要求的武器類型，手上的武器不符（徒手不符）；沒有要求就符合。 */
+export function lacksRequiredWeapon(requiresWeapon: readonly string[] | undefined, typeId: string | null): boolean {
+  return requiresWeapon !== undefined && !(typeId !== null && requiresWeapon.includes(typeId))
 }
 
 /** 彈藥欄裡沒有這把武器吃的彈藥，或數量不夠這次扣。 */
@@ -63,8 +71,7 @@ export function lacksAmmo(s: Session, plan: FirePlan): boolean {
  * 以自身為中心的範圍不需要目標，也沒有視線問題。冷卻與 MP 由呼叫端先檢查。
  */
 export function checkFire(s: Session, plan: FirePlan, target: MonsterState | undefined): FireRejection | null {
-  const { typeId } = plan.weapon
-  if (plan.requiresWeapon && !(typeId !== null && plan.requiresWeapon.includes(typeId))) return 'weapon-mismatch'
+  if (lacksRequiredWeapon(plan.requiresWeapon, plan.weapon.typeId)) return 'weapon-mismatch'
   if (lacksAmmo(s, plan)) return 'no-ammo'
   if (plan.shape.kind === 'self-circle') return null
   if (!target || !inRange(s.map, s.player.position, target.position, plan.range)) return 'no-target-in-range'
@@ -78,6 +85,7 @@ export function checkFireData(skills: Skills, weaponTypes: WeaponTypes): void {
     for (const type of skill.requiresWeapon ?? []) if (!weaponTypes[type]) throw new Error(`技能要求了未知的武器類型：${id} → ${type}`)
     if (skill.range !== undefined && !positiveInteger(skill.range)) throw new Error(`技能的射程要是正整數：${id}`)
     if (skill.ammoCost !== undefined && !positiveInteger(skill.ammoCost)) throw new Error(`技能的彈藥消耗要是正整數：${id}`)
+    if (skill.effect.kind === 'strike' && skill.effect.shots !== undefined && !positiveInteger(skill.effect.shots)) throw new Error(`技能的連射支數要是正整數：${id}`)
     const { shape } = skill
     if (shape && shape.kind !== 'single' && !positiveInteger(shape.maxTargets)) throw new Error(`技能的單次最大目標數要是正整數：${id}`)
     if (shape?.kind === 'line' && !(positiveInteger(shape.length) && shape.width > 0)) throw new Error(`直線技能的長度要是正整數、寬度要大於 0：${id}`)
@@ -115,17 +123,19 @@ function ammoOnHit(s: Session, plan: FirePlan): OnHitStatus | undefined {
 }
 
 /**
- * 結算一次已通過檢查的出手：受影響的怪物依範圍規則取出，各自判命中與傷害（亂數依距離由近到遠的順序取），
- * 全部結算完才扣彈藥。傷害與命中依手上武器的傷害類別選近戰或遠程那一組；遠程武器的 attack 事件帶 ranged。
+ * 結算一次已通過檢查的出手：受影響的怪物依範圍規則取出，各自判命中與傷害（亂數依距離由近到遠的順序取）；
+ * 連射則一支一輪，每輪重取受影響的怪物（打倒了就不再射）。全部結算完才扣彈藥。傷害與命中依手上武器的傷害類別選近戰或遠程那一組；遠程武器的 attack 事件帶 ranged。
  */
 export function resolveFire(s: Session, state: CharacterState, plan: FirePlan, target: MonsterState | undefined, boost: StrikeBoost): CharacterState {
   const offense = playerOffense(s, state)
   const attacker = { ...offense, attack: offense.attack + ammoDamage(s, plan), hit: offense.hit + boost.hitBonus }
   const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: boost.onHit ?? ammoOnHit(s, plan), flatDamage: boost.flatDamage }
   let current = state
-  for (const { id } of targetsOf(s, plan, target)) {
-    const monster = s.monsters.find(other => other.id === id)
-    if (monster) current = hitMonster(s, current, monster, attacker, boost.damageMultiplier, shot)
+  for (let arrow = 0; arrow < plan.shots; arrow += 1) {
+    for (const { id } of targetsOf(s, plan, target)) {
+      const monster = s.monsters.find(other => other.id === id)
+      if (monster) current = hitMonster(s, current, monster, attacker, boost.damageMultiplier, shot)
+    }
   }
   spendAmmo(s, plan)
   return current

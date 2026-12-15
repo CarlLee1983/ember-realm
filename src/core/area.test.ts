@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { affectedMonsters } from './area'
 import type { GameEvent } from './events'
 import { parseMap } from './map'
-import { createGameWithInventory, monsterKind, noGear, scriptedRandom, type TestGameOptions } from './test-support'
+import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, type TestGameOptions } from './test-support'
 
 const dummy = monsterKind({ maxHp: 500, attackIntervalMs: 60_000 })
 const spawns = (...xs: readonly (readonly [number, number])[]) => xs.map(([x, y]) => ({ kind: 'dummy', at: { x, y } }))
@@ -89,11 +89,16 @@ describe('以目標為中心的圓', () => {
     expect(victims(game.drainEvents())).toEqual([1, 2])
   })
 
-  it('目標超出射程被拒', () => {
+  it('目標超出射程：先走到射程（6）內再爆裂，中心的怪物受影響', () => {
     const game = caster(parseMap(['..........'], { x: 0, y: 0 }, spawns([8, 0])))
     game.dispatch({ type: 'attack', monsterId: 1 })
 
-    expect(game.dispatch({ type: 'use-hotbar', slot: 1 })).toEqual({ ok: false, reason: 'no-target-in-range' })
+    expect(game.dispatch({ type: 'use-hotbar', slot: 1 })).toEqual({ ok: true })
+    expect(game.drainEvents()).toEqual([])
+    const events = collectUntil(game, collected => collected.some(event => event.type === 'attack'))
+
+    expect(victims(events)).toEqual([1])
+    expect(game.snapshot().player).toMatchObject({ x: 2, y: 0 })
   })
 
   it('沒有選目標被拒', () => {

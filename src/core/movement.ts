@@ -49,11 +49,21 @@ export function canFire(map: GameMap, mover: Mover, target: Point, range: number
   return isSettled(mover) && canSee(map, mover.position, target, range)
 }
 
+/** 能出手的格子：射程 1 是目標旁邊（不切牆角），更遠是射程內而且看得到；追擊走過去與走不走得到共用它。 */
+export function reachTile(map: GameMap, target: Point, range: number): (tile: Tile) => boolean {
+  return range <= 1 ? tile => withinReach(map, tile, target) : tile => canSee(map, tile, target, range)
+}
+
 /** 從目前位置規劃到目的格的路徑；先回到所在格的中心再接新路徑，避免從兩格之間直線切過建築角落。 */
 export function planRoute(pathfinder: Pathfinder, position: Point, to: Tile): Tile[] {
   const from = tileOf(position)
   const backToCenter = position.x === from.x && position.y === from.y ? [] : [from]
   return [...backToCenter, ...pathfinder.findNearest(from, to)]
+}
+
+/** 往 goal 的路徑上有沒有 inReach 成立的格子；沒有就是走不到能出手的位置。 */
+export function canApproach(pathfinder: Pathfinder, position: Point, goal: Tile, inReach: (tile: Tile) => boolean): boolean {
+  return planRoute(pathfinder, position, goal).some(inReach)
 }
 
 /** 沿路徑前進 distance 格。 */

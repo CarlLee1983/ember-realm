@@ -1,3 +1,4 @@
+import { clampVitals } from '../character'
 import { equipItem, unequipItem } from '../equipment'
 import { dropItem } from '../inventory'
 import { tileOf } from '../map'
@@ -19,6 +20,7 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
       const change = command.type === 'equip' ? equipItem(s.inventory, s.gear, wearer, command.itemId, command.slot, index) : unequipItem(s.inventory, s.items, command.slot, index)
       if (!change.ok) return change
       s.inventory = change.inventory
+      s.character = clampVitals(s.character, playerStats(s, s.character))
       for (const event of change.events) emit(s, event)
       return { ok: true }
     }

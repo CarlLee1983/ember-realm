@@ -1,5 +1,5 @@
 import type { Classes } from '../data/classes'
-import { parseSaveText, serializeSave, type SaveData, type SaveRejection } from '../core/save'
+import { parseSaveText, serializeSave, type SaveData, type SaveGear, type SaveRejection } from '../core/save'
 
 /** localStorage 的最小介面；測試傳記憶體版，正式用 window.localStorage。 */
 export interface StorageLike {
@@ -39,13 +39,13 @@ export interface SaveStore {
   importText(text: string): ImportResult
 }
 
-export function createSaveStore(storage: StorageLike, classes: Classes): SaveStore {
+export function createSaveStore(storage: StorageLike, classes: Classes, gear: SaveGear): SaveStore {
   let imported = false
   return {
     load() {
       const text = storage.getItem(saveStorageKey)
       if (text === null) return { status: 'empty' }
-      const parsed = parseSaveText(text, classes)
+      const parsed = parseSaveText(text, classes, gear)
       return parsed.ok ? { status: 'found', save: parsed.save } : { status: 'rejected', reason: parsed.reason, detail: parsed.detail }
     },
     backUpRaw(reason) {
@@ -69,7 +69,7 @@ export function createSaveStore(storage: StorageLike, classes: Classes): SaveSto
       if (!imported) storage.setItem(saveStorageKey, serializeSave(save))
     },
     importText(text) {
-      const parsed = parseSaveText(text, classes)
+      const parsed = parseSaveText(text, classes, gear)
       if (parsed.ok) {
         storage.setItem(saveStorageKey, serializeSave(parsed.save))
         imported = true

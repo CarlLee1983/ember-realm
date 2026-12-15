@@ -3,7 +3,7 @@ import type { MonsterKind } from '../data/monsters'
 import type { Game } from './game'
 import { parseMap } from './map'
 import { STEP_MS } from './timing'
-import { collect, createGameWithInventory, monsterKind, noGear, scriptedRandom, spellSkillIds, statusSkillIds, type TestGameOptions, wearing } from './test-support'
+import { collect, collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, spellSkillIds, statusSkillIds, type TestGameOptions, wearing } from './test-support'
 
 /** 智力 16（魔法傷害 +3）、其餘照測試職業的基礎值；防禦 5、HP 110、MP 34。 */
 const casterPoints = { str: 2, dex: 0, con: 2, int: 8, spi: 0 } as const
@@ -102,14 +102,25 @@ describe('攻擊法術的傷害', () => {
 })
 
 describe('施放條件', () => {
-  it('射程外沒有目標、隔著建築看不到：被拒，不扣 MP', () => {
-    const far = caster(dummy, {}, null, parseMap(['............'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 9, y: 0 } }]))
+  it('隔著建築看不到：被拒，不扣 MP', () => {
     const walled = caster(dummy, {}, null, parseMap(['..#.......'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 4, y: 0 } }]))
 
-    expect(cast(far, 'firebolt')).toEqual({ ok: false, reason: 'no-target-in-range' })
     expect(cast(walled, 'firebolt')).toEqual({ ok: false, reason: 'no-line-of-sight' })
+    expect(walled.snapshot().character).toMatchObject({ mp: 34 })
+    expect(walled.drainEvents()).toEqual([])
+  })
+
+  it('射程外：先走到射程（6）內再施放，到了才扣 MP', () => {
+    const far = caster(dummy, {}, null, parseMap(['............'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 9, y: 0 } }]))
+
+    expect(cast(far, 'firebolt')).toEqual({ ok: true })
     expect(far.snapshot().character).toMatchObject({ mp: 34 })
     expect(far.drainEvents()).toEqual([])
+    const events = collectUntil(far, collected => collected.some(event => event.type === 'attack'))
+
+    expect(events.filter(event => event.type === 'attack')).toEqual([bolt(23)])
+    expect(far.snapshot().player).toMatchObject({ x: 3, y: 0 })
+    expect(far.snapshot().character).toMatchObject({ mp: 29 })
   })
 
   it('MP 不足被拒，什麼都不發生', () => {
@@ -125,7 +136,6 @@ describe('施放條件', () => {
     cast(game, 'gag')
 
     expect(cast(game, 'firebolt')).toEqual({ ok: false, reason: 'silenced' })
-    expect(cast(game, 'smash', 1)).toEqual({ ok: false, reason: 'no-target-in-range' })
     game.dispatch({ type: 'move', to: { x: 2, y: 0 } })
     game.advance(1000)
     game.dispatch({ type: 'attack', monsterId: 1 })

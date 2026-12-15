@@ -12,7 +12,7 @@ import { monsterCast } from './monster-spells'
 import { tileOf } from './map'
 import { scaledExp } from './rates'
 import { classOf, emit, enterCombat, playerStats, replaceMonster, type Session } from './session'
-import { inflictOnMonster, wakeMonster } from './status-effects'
+import { applyOnHit, inflictOnMonster, statusLands, wakeMonster } from './status-effects'
 import { hasStatus, isControlled } from './status'
 import { distancePerStep, STEP_MS } from './timing'
 import { die } from './travel'
@@ -55,12 +55,6 @@ export interface Shot {
   readonly flatDamage?: number
 }
 
-/** 彈藥附帶的狀態：不吃魔法抗性，免疫的怪物不取機率亂數。 */
-function applyAmmoStatus(s: Session, monster: MonsterState, onHit: OnHitStatus): MonsterState {
-  if (monster.kindData.statusImmune?.includes(onHit.status) || s.random() >= onHit.chance) return monster
-  return inflictOnMonster(s, monster, onHit.status, onHit.strength ?? 0, onHit.durationMs)
-}
-
 /** 怪物受到一次傷害：被激怒、睡眠被叫醒；打倒時結算經驗與掉寶。回傳結算後的玩家狀態，與還活著的怪物（打倒了為 null，呼叫端負責放回場上）。 */
 export function damageMonster(s: Session, state: CharacterState, monster: MonsterState, damage: number): { readonly state: CharacterState; readonly monster: MonsterState | null } {
   const hurt = damage > 0 ? wakeMonster(s, damaged(provoke(monster, s.timeMs), damage)) : provoke(monster, s.timeMs)
@@ -83,7 +77,7 @@ export function hitMonster(s: Session, state: CharacterState, monster: MonsterSt
   enterCombat(s)
   const passives = offensePassives(s, state)
   const roll = rollAttack(s.random, attacker, monster.kindData)
-  const poisons = roll.hit ? passives.onHit.filter(onHit => !monster.kindData.statusImmune?.includes(onHit.status) && s.random() < onHit.chance) : []
+  const poisons = roll.hit ? passives.onHit.filter(onHit => statusLands(s, monster, onHit.status, onHit.chance * 100)) : []
   const doubled = roll.hit && passives.doubleDamageChances.map(chance => s.random() < chance).includes(true)
   const struck = roll.hit ? Math.round(roll.damage * damageMultiplier) + (shot.flatDamage ?? 0) : 0
   const boosted = Math.round((struck * (100 + passives.damagePercent)) / 100)
@@ -92,7 +86,7 @@ export function hitMonster(s: Session, state: CharacterState, monster: MonsterSt
   const result = damageMonster(s, state, monster, damage)
   if (!result.monster) return result.state
   const afflicted = poisons.reduce((current, onHit) => inflictOnMonster(s, current, onHit.status, onHit.strength ?? 0, onHit.durationMs), result.monster)
-  replaceMonster(s, roll.hit && shot.onHit ? applyAmmoStatus(s, afflicted, shot.onHit) : afflicted)
+  replaceMonster(s, roll.hit && shot.onHit ? applyOnHit(s, afflicted, shot.onHit) : afflicted)
   return result.state
 }
 

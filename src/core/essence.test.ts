@@ -5,7 +5,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave, parseSaveText, serializeSave, type SaveData } from './save'
-import { createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
+import { createGameWithInventory, singleMapWorld, saveGear, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
 
 const items: Items = {
   ...testItems,
@@ -79,7 +79,7 @@ describe('餘燼精華', () => {
     game.dispatch({ type: 'use-item', itemId: 'essence' })
 
     const saved = game.save(savedAt) as SaveData
-    const parsed = parseSaveText(serializeSave(saved), testClasses)
+    const parsed = parseSaveText(serializeSave(saved), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
@@ -88,6 +88,6 @@ describe('餘燼精華', () => {
     expect(packOf(loaded)).toEqual([['essence', 2]])
     expect(loaded.dispatch({ type: 'use-item', itemId: 'essence' })).toEqual({ ok: true })
     expect(loaded.dispatch({ type: 'use-item', itemId: 'essence' })).toEqual({ ok: false, reason: 'essence-cap-reached' })
-    expect(parseSave({ ...saved, character: { ...saved.character, essenceUsed: 6 } }, testClasses)).toMatchObject({ ok: false, detail: 'character.essenceUsed' })
+    expect(parseSave({ ...saved, character: { ...saved.character, essenceUsed: 6 } }, testClasses, saveGear)).toMatchObject({ ok: false, detail: 'character.essenceUsed' })
   })
 })

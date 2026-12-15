@@ -3,7 +3,7 @@ import type { CharacterState } from './character'
 import { spendAmmo, targetsOf, type FirePlan } from './firing'
 import { provoke, type MonsterState } from './monsters'
 import { enterCombat, playerStats, replaceMonster, type Session } from './session'
-import { inflictOnMonster, inflictOnPlayer } from './status-effects'
+import { inflictOnMonster, inflictOnPlayer, statusLands } from './status-effects'
 import { successChance } from './status'
 
 /**
@@ -19,8 +19,7 @@ export function castStatus(s: Session, state: CharacterState, effect: StatusEffe
   if (!plan) return state
   enterCombat(s)
   for (const monster of targetsOf(s, plan, target)) {
-    const { kindData } = monster
-    const lands = !kindData.statusImmune?.includes(effect.status) && s.random() < successChance(effect.successPercent, kindData.magicResist, kindData.statusResist?.[effect.status] ?? 0)
+    const lands = statusLands(s, monster, effect.status, effect.successPercent)
     replaceMonster(s, provoke(lands ? inflictOnMonster(s, monster, effect.status, strength, effect.durationMs) : monster, s.timeMs))
   }
   spendAmmo(s, plan)

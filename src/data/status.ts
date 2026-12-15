@@ -7,7 +7,7 @@ export type HarmfulStatus = (typeof harmfulStatuses)[number]
 /** 狀態種類：負面狀態加上護盾（吸收量放在強度上，吸收完就移除）與隱身（只掛在玩家身上，見 stealthRules）。 */
 export type StatusKind = HarmfulStatus | 'shield' | 'stealth'
 
-/** 命中後依機率附帶的狀態（彈藥與被動技能共用）；不吃魔法抗性。 */
+/** 命中後依機率附帶的狀態（重擊、彈藥與被動技能共用）；機率當基礎成功率，和狀態技能走同一條公式：扣魔法抗性減免與該狀態的抗性，夾在上下限之間；免疫的怪物不取亂數。 */
 export interface OnHitStatus {
   readonly status: HarmfulStatus
   /** 0 到 1。 */

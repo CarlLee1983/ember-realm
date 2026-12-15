@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { STEP_MS, type Game } from './game'
 import { parseMap } from './map'
+import { skills as realSkills } from '../data/skills'
 import { createTestGame, testSkills, collect, createGameWithInventory, monsterKind, noGear, scriptedRandom, wearing, type TestGameOptions } from './test-support'
 
 /** 打不死也不還手的靶：測試只看射程、視線與彈藥。 */
@@ -134,14 +135,21 @@ describe('弓的普通攻擊', () => {
 })
 
 describe('技能的出手檢查', () => {
-  it('射程用切比雪夫距離：斜向 6 格射得到、第 7 格射不到', () => {
+  it('射程用切比雪夫距離：斜向 6 格當場射得到；第 7 格射不到，要先走近一格才出手', () => {
     const map = parseMap(Array.from({ length: 8 }, () => '........'), { x: 0, y: 0 }, spawns([6, 6], [7, 0]))
-    const game = archer(map)
+    const near = archer(map)
+    near.dispatch({ type: 'attack', monsterId: 1 })
+    expect(near.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+    expect(near.drainEvents().map(event => event.type)).toEqual(['skill-used', 'attack', 'ammo-spent'])
 
-    game.dispatch({ type: 'attack', monsterId: 2 })
-    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-target-in-range' })
-    game.dispatch({ type: 'attack', monsterId: 1 })
-    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+    const far = archer(map)
+    far.dispatch({ type: 'attack', monsterId: 2 })
+    expect(far.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+    expect(far.drainEvents()).toEqual([])
+    const { events, player } = untilAttack(far)
+
+    expect(events[0]).toEqual({ type: 'skill-used', skillId: 'shoot', name: '精射' })
+    expect(player).toMatchObject({ x: 1, y: 0 })
   })
 
   it('射中：傷害乘倍數、扣 MP 與一支箭、事件帶遠程標記', () => {
@@ -224,7 +232,10 @@ describe('技能的出手檢查', () => {
     const sword = createGameWithInventory(map, { gold: 0, pack: [], ...wearing({ weapon: 'sword' }) }, { monsterKinds: { dummy } })
     sword.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'smash' } })
     sword.dispatch({ type: 'attack', monsterId: 1 })
-    expect(sword.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-target-in-range' })
+    expect(sword.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+    const { events, player } = untilAttack(sword)
+    expect(events[0]).toEqual({ type: 'skill-used', skillId: 'smash', name: '重擊' })
+    expect(player).toMatchObject({ x: 4, y: 0 })
   })
 })
 
@@ -245,5 +256,117 @@ describe('技能的出手資料檢查', () => {
 
   it('正常的技能資料可以開局', () => {
     expect(withSkill({ ...base, requiresWeapon: ['bow'], range: 6, ammoCost: 2, shape: { kind: 'line', length: 5, width: 1, maxTargets: 3 } })).not.toThrow()
+  })
+})
+
+describe('技能超出射程：走到射程內有視線的第一格再施放', () => {
+  const lane = () => archer(parseMap(['.............'], { x: 0, y: 0 }, spawns([12, 0])))
+
+  it('接受指令但還不出手：資源與冷卻不動，走到射程（6）內的第一格才施放並一次扣清', () => {
+    const game = lane()
+    game.dispatch({ type: 'attack', monsterId: 1 })
+
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+    expect(game.snapshot().character).toMatchObject({ mp: 34 })
+    expect(game.snapshot().inventory.ammo).toMatchObject({ quantity: 10 })
+    expect(game.snapshot().skills.find(skill => skill.id === 'shoot')).toMatchObject({ cooldownRemainingMs: 0 })
+    const { events, player } = untilAttack(game)
+
+    expect(events).toEqual([{ type: 'skill-used', skillId: 'shoot', name: '精射' }, shot(1, true, 20), spent(9)])
+    expect(player).toMatchObject({ x: 6, y: 0 })
+    expect(game.snapshot().character).toMatchObject({ mp: 29 })
+  })
+
+  it('連按同一個技能不會讓角色原地打轉：照樣走到射程內才施放', () => {
+    const game = lane()
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    const events: unknown[] = []
+    for (let elapsed = 0; elapsed < 10_000 && !events.some(event => (event as { type: string }).type === 'skill-used'); elapsed += STEP_MS) {
+      game.dispatch({ type: 'use-hotbar', slot: 0 })
+      game.advance(STEP_MS)
+      events.push(...game.drainEvents())
+    }
+
+    expect(events.some(event => (event as { type: string }).type === 'skill-used')).toBe(true)
+    expect(game.snapshot().player.x).toBeGreaterThan(5)
+    expect(collect(game, 3000).some(event => event.type === 'attack-stopped')).toBe(false)
+  })
+
+  it('走不到能出手的位置（隔著寬水面、射程不夠）：指令被拒 out-of-range，什麼都不動', () => {
+    const game = archer(parseMap(['..' + '~'.repeat(11) + '...'], { x: 0, y: 0 }, spawns([14, 0])))
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    game.drainEvents()
+
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'out-of-range' })
+
+    expect(game.snapshot().character).toMatchObject({ mp: 34 })
+    expect(game.snapshot().inventory.ammo).toMatchObject({ quantity: 10 })
+    expect(collect(game, 500).some(event => event.type === 'skill-used')).toBe(false)
+  })
+
+  it('沒有選目標還是 no-target-in-range，不會自己走', () => {
+    const game = lane()
+
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-target-in-range' })
+  })
+
+  it('走到時施放條件已不成立（途中卸下了弓）：中斷並說明原因，不扣 MP 與箭', () => {
+    const game = lane()
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    game.dispatch({ type: 'use-hotbar', slot: 0 })
+    game.dispatch({ type: 'unequip', slot: 'weapon' })
+
+    const events = collect(game, 5000)
+
+    expect(events).toContainEqual({ type: 'attack-stopped', reason: 'weapon-mismatch' })
+    expect(events.some(event => event.type === 'skill-used')).toBe(false)
+    expect(game.snapshot().character).toMatchObject({ mp: 34 })
+  })
+
+  it('途中改下別的指令（移動）就取消，不會到了再偷偷施放', () => {
+    const game = lane()
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    game.dispatch({ type: 'use-hotbar', slot: 0 })
+    game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
+
+    expect(collect(game, 5000).some(event => event.type === 'skill-used')).toBe(false)
+  })
+})
+
+describe('多重射擊：連射多支箭', () => {
+  const real = { ...testSkills, multishot: realSkills.multishot! }
+  const volleyer = (random: readonly number[], ammo = arrows(10), kind = dummy) => {
+    const game = archer(parseMap(['.....'], { x: 0, y: 0 }, spawns([3, 0])), ammo, { skills: real, learned: ['shoot', 'volley', 'multishot'], random: scriptedRandom(...random), monsterKinds: { dummy: kind } })
+    game.dispatch({ type: 'set-hotbar', slot: 3, entry: { kind: 'skill', skillId: 'multishot' } })
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    return game
+  }
+
+  it('三支箭各自判命中與傷害（亂數依序：命中、浮動，一支一組），耗箭等於支數，只發一次耗箭事件', () => {
+    const game = volleyer([0.5, 0.5, 0.99, 0.5, 0.5, 0.5])
+
+    expect(game.dispatch({ type: 'use-hotbar', slot: 3 })).toEqual({ ok: true })
+
+    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'multishot', name: '多重射擊' }, shot(1, true, 10), shot(1, false, 0), shot(1, true, 10), spent(7)])
+    expect(game.snapshot().character).toMatchObject({ mp: 22 })
+  })
+
+  it('中途打倒目標：剩下的箭不射，但這一輪連射的箭照扣', () => {
+    const game = volleyer([0.5], arrows(10), monsterKind({ maxHp: 15, attackIntervalMs: 60_000 }))
+
+    game.dispatch({ type: 'use-hotbar', slot: 3 })
+
+    const events = game.drainEvents()
+    expect(events.filter(event => event.type === 'attack')).toEqual([shot(1, true, 10), shot(1, true, 10)])
+    expect(events.filter(event => event.type === 'ammo-spent')).toEqual([spent(7)])
+  })
+
+  it('箭不夠三支被拒，MP 與箭都不動', () => {
+    const game = volleyer([0.5], arrows(2))
+
+    expect(game.dispatch({ type: 'use-hotbar', slot: 3 })).toEqual({ ok: false, reason: 'no-ammo' })
+
+    expect(game.snapshot().inventory.ammo).toMatchObject({ quantity: 2 })
+    expect(game.snapshot().character).toMatchObject({ mp: 34 })
   })
 })

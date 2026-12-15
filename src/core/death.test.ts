@@ -5,7 +5,7 @@ import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave, type SaveData } from './save'
 import { experienceCurve } from './experience'
-import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, testItems, testSkills, type TestGameOptions, testClasses, gearData, wearing } from './test-support'
+import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, testItems, testSkills, type TestGameOptions, saveGear, testClasses, gearData, wearing } from './test-support'
 import type { World } from './world'
 
 const row = '..........'
@@ -271,7 +271,7 @@ describe('掉在野外的裝備', () => {
     game.dispatch({ type: 'set-casual-mode', enabled: true })
     game.advance(100_000)
 
-    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses)
+    const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', quantity: 1 } }])
     const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })

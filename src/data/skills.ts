@@ -6,8 +6,10 @@ export interface StrikeEffect {
   readonly kind: 'strike'
   readonly damageMultiplier: number
   readonly hitBonus: number
-  /** 命中而且怪物沒死時依機率附帶的狀態（爐震的暈眩）；不吃魔法抗性，免疫的怪物不取亂數。 */
+  /** 命中而且怪物沒死時依機率附帶的狀態（爐震的暈眩）；成功率走狀態成功率公式，免疫的怪物不取亂數。 */
   readonly onHit?: OnHitStatus
+  /** 連射的支數：每支各自判命中與傷害（亂數一支一組），怪物先死剩下的不射；耗箭預設等於支數。沒給就是一次出手。 */
+  readonly shots?: number
 }
 
 /**
@@ -228,9 +230,10 @@ export const skills: Skills = {
   },
   'riposte-stance': {
     name: '回燼反擊',
-    description: '30 秒內，被近戰命中前有三成機率迴避並以 1.5 倍傷害反擊；要拿雙手刃才生效',
+    description: '30 秒內，被近戰命中前有三成機率迴避並以 1.5 倍傷害反擊；要拿雙手刃才放得出來，中途換掉武器反擊就失效',
     mpCost: 30,
     cooldownMs: 60_000,
+    requiresWeapon: ['two-handed-blade'],
     effect: { kind: 'buff', durationMs: 30_000, reaction: { trigger: 'before-melee-hit', chance: 0.3, weaponTypes: ['two-handed-blade'], counterMultiplier: 1.5 } },
   },
   'precise-shot': {
@@ -267,12 +270,11 @@ export const skills: Skills = {
   },
   multishot: {
     name: '多重射擊',
-    description: '對目標連射三支箭，傷害 2.2 倍；要持弓，耗 3 支箭',
+    description: '對目標連射三支箭，每支各自判命中、傷害 0.8 倍；要持弓，耗 3 支箭',
     mpCost: 12,
     cooldownMs: 6000,
     requiresWeapon: ['bow'],
-    ammoCost: 3,
-    effect: { kind: 'strike', damageMultiplier: 2.2, hitBonus: 10 },
+    effect: { kind: 'strike', damageMultiplier: 0.8, hitBonus: 10, shots: 3 },
   },
   'pierce-shot': {
     name: '穿透射擊',

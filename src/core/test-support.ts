@@ -142,6 +142,7 @@ export const testItems: Items = {
   cloak: { name: '披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'common', weight: 2, price: 30, bonuses: { dodge: 2 } },
   runecloak: { name: '符文披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 200, bonuses: { magicResist: 8 } },
   charm: { name: '護符', kind: 'armor', slot: 'necklace', rarity: 'common', weight: 1, price: 40, bonuses: { hpRegen: 2, damageReduction: 3 } },
+  vitalAmulet: { name: '活力護符', kind: 'armor', slot: 'necklace', rarity: 'uncommon', weight: 1, price: 90, bonuses: { hpMax: 20, mpMax: 10 } },
   ringA: { name: '銅戒', kind: 'armor', slot: 'ring', rarity: 'common', weight: 1, price: 40, bonuses: { dodge: 1 } },
   ringB: { name: '銀戒', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 1, price: 80, bonuses: { defense: 1 } },
   arrow: { name: '箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 1, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
@@ -152,6 +153,9 @@ export const testItems: Items = {
   guardBook: { name: '護身書', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 50, use: { kind: 'learn-skill', skillId: 'guard' } },
   rallyBook: { name: '激勵書', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 50, use: { kind: 'learn-skill', skillId: 'rally' } },
 }
+
+/** parseSave 驗證 HP／MP 上限時要算進身上裝備加成，所以要帶道具與武器類型資料（測試用的小型資料）。 */
+export const saveGear = { items: testItems, weaponTypes }
 
 /** 測試用的小型技能資料；守爐衛 1 級（力 14）近戰傷害 15、MP 34。 */
 export const testSkills: Skills = {
@@ -263,8 +267,16 @@ export interface TestGameOptions {
 }
 
 /** 測試用的遊戲資料：沒給的用小型測試資料；預設固定種子、沒有怪物種類資料。 */
-function gameOptionsOf(place: GameMap | World, { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses }: TestGameOptions): GameOptions {
-  return { world: worldOf(place), random, monsterKinds, items, skills, classes, ...gearData }
+function gameOptionsOf(place: GameMap | World, options: TestGameOptions): GameOptions {
+  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses } = options
+  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData }
+}
+
+/** 讀檔會丟掉職業技能清單以外的技能，所以測試用 learned 額外學會的技能要先併進建角職業的清單（最低學習等級 1）。 */
+function withLearnedSkills(classes: Classes, classId: string, learned: readonly string[] = []): Classes {
+  const classDef = classes[classId]
+  const extra = learned.filter(skillId => !classDef?.skills.some(entry => entry.skillId === skillId)).map(skillId => ({ skillId, minLevel: 1 }))
+  return classDef && extra.length > 0 ? { ...classes, [classId]: { ...classDef, skills: [...classDef.skills, ...extra] } } : classes
 }
 
 /** 測試用的遊戲：預設固定種子、沒有怪物種類資料、新角色沒有起始配備。 */

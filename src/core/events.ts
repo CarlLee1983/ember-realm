@@ -3,7 +3,7 @@ import type { LoadBand } from './encumbrance'
 import type { Loot } from './loot'
 import type { NpcRole, Tile } from './map'
 import type { StatusKind } from './status'
-import type { FireRejection } from './skills'
+import type { SkillRejection } from './skills'
 
 /** 事件裡指稱戰鬥雙方的方式。 */
 export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number }
@@ -13,8 +13,8 @@ export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
 /** 屬性點的來源；升級給點另有 level-up 事件的 pointsGained。 */
 export type PointsSource = 'essence'
 
-/** 自動追擊被中斷的原因：出手檢查的拒絕原因（見 FireRejection），或 out-of-range：遠程出手要走到的位置走不到（隔著走不過去的地形）。 */
-export type AttackStopReason = FireRejection | 'out-of-range'
+/** 自動追擊被中斷的原因：普攻的出手檢查，或走到射程後技能施放被拒（見 SkillRejection）；out-of-range 是要走到的出手位置走不到（隔著走不過去的地形）。 */
+export type AttackStopReason = SkillRejection
 
 /**
  * 自上次讀取後發生的事；miss 時 damage 為 0。ranged 只在遠程出手（遠程武器或怪物的遠程普攻）時帶（true）、

@@ -1,12 +1,26 @@
 import type { BuffEffect } from '../data/skills'
-import type { HarmfulStatus } from '../data/status'
+import type { HarmfulStatus, OnHitStatus } from '../data/status'
 import type { Actor } from './events'
 import type { MonsterState } from './monsters'
-import { dissolve, hasStatus, inflict, type StatusKind } from './status'
+import { dissolve, hasStatus, inflict, successChance, type StatusKind } from './status'
 import { emit, type Session } from './session'
 
 const monsterActor = (monster: MonsterState): Actor => ({ kind: 'monster', id: monster.id })
 const playerActor: Actor = { kind: 'player' }
+
+/**
+ * 怪物吃不吃得下這個狀態（狀態技能與命中附帶共用）：免疫的怪物不取亂數；其餘取一個亂數，
+ * 成功率 = 基礎成功率（百分點）扣魔法抗性的階梯減免與該狀態的抗性，夾在上下限之間（見 successChance）。
+ */
+export function statusLands(s: Session, monster: MonsterState, kind: HarmfulStatus, basePercent: number): boolean {
+  const { kindData } = monster
+  return !kindData.statusImmune?.includes(kind) && s.random() < successChance(basePercent, kindData.magicResist, kindData.statusResist?.[kind] ?? 0)
+}
+
+/** 重擊、彈藥與被動的命中附帶狀態：機率（0 到 1）當基礎成功率走 statusLands，成功就掛上。 */
+export function applyOnHit(s: Session, monster: MonsterState, onHit: OnHitStatus): MonsterState {
+  return statusLands(s, monster, onHit.status, onHit.chance * 100) ? inflictOnMonster(s, monster, onHit.status, onHit.strength ?? 0, onHit.durationMs) : monster
+}
 
 /** 怪物身上掛上狀態並發出事件；被控制保護擋下就原樣回傳。呼叫端負責把回傳的怪物放回場上。 */
 export function inflictOnMonster(s: Session, monster: MonsterState, kind: HarmfulStatus, strength: number, durationMs: number): MonsterState {

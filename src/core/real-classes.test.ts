@@ -70,7 +70,7 @@ describe('用正式資料建角', () => {
       const { game } = create(classId, points)
       const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
       expect(save, classId).not.toBeNull()
-      const parsed = parseSave(JSON.parse(JSON.stringify(save)), classes)
+      const parsed = parseSave(JSON.parse(JSON.stringify(save)), classes, { items, weaponTypes })
       if (!parsed.ok) throw new Error(`${classId} 的存檔讀不回來`)
 
       const reloaded = newGame(parsed.save).snapshot()

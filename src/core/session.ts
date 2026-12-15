@@ -4,7 +4,7 @@ import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
 import type { EquipmentSlots } from '../data/equipment'
 import type { WeaponTypes } from '../data/weapons'
-import { deriveStats, type Attributes, type CharacterState, type DerivedStats } from './character'
+import { clampVitals, deriveStats, type Attributes, type CharacterState, type DerivedStats } from './character'
 import { loadBand, type LoadBand } from './encumbrance'
 import { freezeDeep, type GameEvent } from './events'
 import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
@@ -86,6 +86,8 @@ export interface Session {
   player: Mover
   character: CharacterState | null
   target: number | null
+  /** 對遠處目標下的技能：走到它的射程內有視線的第一格再施放（見 castSkill）；換行動目標就清掉，不存檔。 */
+  pendingSkill: string | null
   pickupTarget: number | null
   interactTarget: string | null
   inventory: InventoryState
@@ -138,7 +140,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   const found = finders.get(opening.mapId)
   if (!found) throw new Error(`世界沒有這張地圖：${opening.mapId}`)
   const ground = save ? restoreGroundItems(save.groundItems, items, world, 0) : []
-  const learned = save ? restoreLearned(save.learnedSkills, skills) : []
+  const learned = save ? restoreLearned(save.learnedSkills, skills, classes[save.character.classId]) : []
   const session: Session = {
     world,
     random,
@@ -157,6 +159,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     player: { position: opening.at, route: [], chaseGoal: null },
     character: save ? { ...save.character, attributes: { ...save.character.attributes } } : null,
     target: null,
+    pendingSkill: null,
     pickupTarget: null,
     interactTarget: null,
     inventory: save ? restoreInventory(save.inventory, items, equipmentSlots) : emptyInventory(equipmentSlots),
@@ -180,6 +183,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     respawns: [],
     load: 'normal',
   }
+  if (session.character) session.character = clampVitals(session.character, playerStats(session, session.character))
   session.load = currentLoad(session)
   return session
 }

@@ -4,6 +4,7 @@ import type { Classes } from '../data/classes'
 import { hotbarSize } from '../data/hotbar'
 import { isValidName } from './character'
 import { expToNextLevel, levelCap } from './experience'
+import { equipmentBonuses, type GearRules } from './equipment'
 import { isValidRate } from './rates'
 import { deriveStats } from './stats'
 
@@ -13,7 +14,10 @@ export const saveVersion = 3
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
 
-/** 職業 id 要在職業資料表裡才能算上限，所以角色區塊的檢查依傳入的職業資料建出。 */
+/** 驗證 HP／MP 上限要算進身上裝備的加成，所以要帶道具與武器類型資料。 */
+export type SaveGear = Pick<GearRules, 'items' | 'weaponTypes'>
+
+/** 職業 id 要在職業資料表裡才能算上限，所以角色區塊的檢查依傳入的職業資料建出；HP／MP 上限含裝備，要連同背包一起看，在整份存檔的檢查裡做。 */
 const characterSchemaFor = (classes: Classes) =>
   z
     .object({
@@ -29,12 +33,7 @@ const characterSchemaFor = (classes: Classes) =>
       attributes: z.object({ str: attributeValue, dex: attributeValue, con: attributeValue, int: attributeValue, spi: attributeValue }),
     })
     .check(ctx => {
-      const { classId, level, highestLevel, exp, hp, mp, attributes } = ctx.value
-      const classDef = Object.hasOwn(classes, classId) ? classes[classId] : undefined
-      if (!classDef) return
-      const derived = deriveStats(attributes, level, classDef)
-      if (hp > derived.hpMax) ctx.issues.push({ code: 'custom', message: 'hp 超過上限', input: hp, path: ['hp'] })
-      if (mp > derived.mpMax) ctx.issues.push({ code: 'custom', message: 'mp 超過上限', input: mp, path: ['mp'] })
+      const { level, highestLevel, exp } = ctx.value
       if (highestLevel < level) ctx.issues.push({ code: 'custom', message: 'highestLevel 低於目前等級', input: highestLevel, path: ['highestLevel'] })
       // 已在等級上限時經驗恆為 0。
       if (exp >= (expToNextLevel(level) ?? 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['exp'] })
@@ -66,7 +65,7 @@ const hotbarEntrySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('item'), itemId: z.string() }),
 ])
 
-const saveSchemaFor = (classes: Classes) =>
+const saveObjectFor = (classes: Classes) =>
   z.object({
     version: z.literal(saveVersion),
     /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
@@ -92,6 +91,17 @@ const saveSchemaFor = (classes: Classes) =>
     rates: z.object({ exp: rateValue, gold: rateValue, drop: rateValue }),
   })
 
+/** 整份存檔的檢查：HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
+const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
+  saveObjectFor(classes).check(ctx => {
+    const { character, inventory } = ctx.value
+    const classDef = Object.hasOwn(classes, character.classId) ? classes[character.classId] : undefined
+    if (!classDef) return
+    const { hpMax, mpMax } = deriveStats(character.attributes, character.level, classDef, equipmentBonuses(inventory, gear))
+    if (character.hp > hpMax) ctx.issues.push({ code: 'custom', message: 'hp 超過上限', input: character.hp, path: ['character', 'hp'] })
+    if (character.mp > mpMax) ctx.issues.push({ code: 'custom', message: 'mp 超過上限', input: character.mp, path: ['character', 'mp'] })
+  })
+
 export type SaveData = z.infer<ReturnType<typeof saveSchemaFor>>
 
 export type SaveRejection = 'not-json' | 'unsupported-version' | 'invalid-structure'
@@ -103,19 +113,19 @@ export type SaveParseResult =
 
 const versionProbe = z.object({ version: z.int() })
 
-/** 驗證任意值是否為目前版本的存檔（職業 id 以 classes 為準）；失敗時回報原因，不丟例外。 */
-export function parseSave(raw: unknown, classes: Classes): SaveParseResult {
+/** 驗證任意值是否為目前版本的存檔（職業 id 以 classes 為準，HP／MP 上限含 gear 的裝備加成）；失敗時回報原因，不丟例外。 */
+export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveParseResult {
   const probe = versionProbe.safeParse(raw)
   if (probe.success && probe.data.version !== saveVersion) return { ok: false, reason: 'unsupported-version' }
-  const result = saveSchemaFor(classes).safeParse(raw)
+  const result = saveSchemaFor(classes, gear).safeParse(raw)
   if (result.success) return { ok: true, save: result.data }
   return { ok: false, reason: 'invalid-structure', detail: result.error.issues[0]?.path.join('.') }
 }
 
 /** 從 JSON 文字讀入存檔（匯入檔案、localStorage 都走這裡）。 */
-export function parseSaveText(text: string, classes: Classes): SaveParseResult {
+export function parseSaveText(text: string, classes: Classes, gear: SaveGear): SaveParseResult {
   try {
-    return parseSave(JSON.parse(text), classes)
+    return parseSave(JSON.parse(text), classes, gear)
   } catch {
     return { ok: false, reason: 'not-json' }
   }

@@ -8,6 +8,7 @@ type TargetingCommand = CommandOf<'move' | 'attack' | 'pick-up' | 'interact'>
 /** 移動、追擊、撿取、互動：換一個行動目標，並清掉其他目標。 */
 export function runTargetingCommand(s: Session, command: TargetingCommand): CommandResult {
   if (!s.character) return { ok: false, reason: 'no-character' }
+  s.pendingSkill = null
   switch (command.type) {
     case 'move':
       s.target = null

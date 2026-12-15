@@ -156,17 +156,16 @@ export function checkReset(creation: Attributes, extra: Attributes, state: Chara
   return attributeKeys.some(key => classDef.attributes[key] + creation[key] + extra[key] > plan.attributeCap) ? 'over-attribute-cap' : null
 }
 
+/** 目前 HP／MP 夾到衍生數值的上限（卸下加成上限的裝備、讀檔時裝備對不上）。 */
+export function clampVitals(state: CharacterState, derived: Pick<DerivedStats, 'hpMax' | 'mpMax'>): CharacterState {
+  return { ...state, hp: Math.min(state.hp, derived.hpMax), mp: Math.min(state.mp, derived.mpMax) }
+}
+
 /** 重置生效：屬性 = 職業基礎值 + 建角分配 + 其餘分配，沒分完的其餘點數留成未分配點數；已用精華顆數不動，HP／MP 夾到新上限。呼叫前須通過 checkReset。 */
 export function resetAttributes(state: CharacterState, classDef: ClassDef, creation: Attributes, extra: Attributes): CharacterState {
   const attributes = mapAttributes(key => classDef.attributes[key] + creation[key] + extra[key])
   const derived = deriveStats(attributes, state.level, classDef)
-  return {
-    ...state,
-    attributes,
-    unspentPoints: resetPlan(state, classDef).extraPoints - sumOf(attributeKeys.map(key => extra[key])),
-    hp: Math.min(state.hp, derived.hpMax),
-    mp: Math.min(state.mp, derived.mpMax),
-  }
+  return { ...clampVitals(state, derived), attributes, unspentPoints: resetPlan(state, classDef).extraPoints - sumOf(attributeKeys.map(key => extra[key])) }
 }
 
 /** 餘燼精華生效：未分配點數與已用顆數各加上一顆的份。上限與等級由呼叫端先檢查。 */

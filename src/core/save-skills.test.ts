@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave, parseSaveText, serializeSave, type SaveData } from './save'
-import { createGameWithCharacter, createGameWithInventory, noGear, singleMapWorld, testClasses, testItems, testSkills, gearData } from './test-support'
+import { createGameWithCharacter, createGameWithInventory, noGear, singleMapWorld, saveGear, testClasses, testItems, testSkills, gearData } from './test-support'
 
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
 const row = '..........'
@@ -33,7 +33,7 @@ describe('已學技能存檔', () => {
 
     const save = game.save(savedAt)
     expect(save?.learnedSkills).toEqual(['smash', 'rally', 'guard'])
-    const parsed = parseSaveText(serializeSave(save as SaveData), testClasses)
+    const parsed = parseSaveText(serializeSave(save as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存出的存檔應該通過驗證')
     const loaded = reload(parsed.save)
 
@@ -50,7 +50,7 @@ describe('已學技能存檔', () => {
   it('學習清單欄位不合格的存檔被拒，並指出欄位', () => {
     const { learnedSkills: _, ...withoutLearned } = validSave()
 
-    expect(parseSave(withoutLearned, testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'learnedSkills' })
-    expect(parseSave({ ...validSave(), learnedSkills: ['smash', 5] }, testClasses)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'learnedSkills.1' })
+    expect(parseSave(withoutLearned, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'learnedSkills' })
+    expect(parseSave({ ...validSave(), learnedSkills: ['smash', 5] }, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'learnedSkills.1' })
   })
 })

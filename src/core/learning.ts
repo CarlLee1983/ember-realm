@@ -26,9 +26,9 @@ export function starterSkillIds(classDef: ClassDef): readonly string[] {
   return classDef.skills.filter(entry => entry.starter).map(entry => entry.skillId)
 }
 
-/** 從存檔還原已學技能：資料表沒有的技能（存檔來自別的版本）丟掉，重複的只留一個。 */
-export function restoreLearned(saved: readonly string[], skills: Skills): readonly string[] {
-  return [...new Set(saved)].filter(skillId => Object.hasOwn(skills, skillId))
+/** 從存檔還原已學技能：資料表沒有的、或不在這個職業技能清單裡的技能（存檔來自別的版本或被改過）丟掉，重複的只留一個。 */
+export function restoreLearned(saved: readonly string[], skills: Skills, classDef: ClassDef | undefined): readonly string[] {
+  return [...new Set(saved)].filter(skillId => Object.hasOwn(skills, skillId) && classDef?.skills.some(entry => entry.skillId === skillId))
 }
 
 /** 職業的技能清單、技能書與起始配備引用的技能、道具都要在資料表裡；不在就是資料錯誤。 */

@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave, parseSaveText, serializeSave, type SaveData } from './save'
-import { createGameWithCharacter, createGameWithInventory, singleMapWorld, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
+import { createGameWithCharacter, createGameWithInventory, singleMapWorld, saveGear, testClasses, testItems, testSkills, gearData, noGear } from './test-support'
 
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
 const row = '..........'
@@ -20,7 +20,7 @@ describe('成長狀態的往返', () => {
     const game = createGameWithInventory(map, { gold: 0, pack: [], ...noGear }, { character: { level: 31, highestLevel: 31, unspentPoints: 4, essenceUsed: 3, attributes: { str: 20, dex: 9, con: 14, int: 8, spi: 18 } } })
 
     const saved = game.save(savedAt)
-    const parsed = parseSaveText(serializeSave(saved as SaveData), testClasses)
+    const parsed = parseSaveText(serializeSave(saved as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     const loaded = createGame({ world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
@@ -32,7 +32,7 @@ describe('成長狀態的往返', () => {
 })
 
 describe('成長狀態的讀入驗證', () => {
-  const rejects = (raw: unknown) => parseSave(raw, testClasses)
+  const rejects = (raw: unknown) => parseSave(raw, testClasses, saveGear)
 
   it('舊版（版本 1）的存檔樣本整份被拒為 unsupported-version，不嘗試遷移', () => {
     const legacy = {
@@ -49,7 +49,7 @@ describe('成長狀態的讀入驗證', () => {
       rates: { exp: 1, gold: 1, drop: 1 },
     }
 
-    expect(parseSaveText(JSON.stringify(legacy), testClasses)).toEqual({ ok: false, reason: 'unsupported-version' })
+    expect(parseSaveText(JSON.stringify(legacy), testClasses, saveGear)).toEqual({ ok: false, reason: 'unsupported-version' })
   })
 
   it('HP/MP 上限依職業與屬性算出：體質 14 的 2 級角色上限 122（每級成長 12），123 被拒、122 通過', () => {

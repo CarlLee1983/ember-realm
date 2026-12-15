@@ -1,11 +1,14 @@
 import { growthRules, useEssence, type CharacterState } from './character'
-import { checkSkillUse, hpCostOf, type CastRejection } from './skills'
+import { checkSkillUse, hpCostOf, type CastRejection, type SkillRejection } from './skills'
 import { checkUse, consumeItem, restore } from './consumables'
-import { checkFire, resolveFire, skillPlan } from './firing'
+import { weaponProfile } from './equipment'
+import { checkFire, lacksRequiredWeapon, resolveFire, skillPlan, type FirePlan } from './firing'
 import { itemRef } from './items'
 import { checkLearn } from './learning'
 import { classOf, emit, playerStats, type Session } from './session'
 import { castDash, checkDash } from './dash'
+import { canApproach, reachTile } from './movement'
+import { tileOf } from './map'
 import { castHeal, castMagicDamage, castMpRestore, castStealth } from './skill-effects'
 import { breakStealth, startBuff } from './status-effects'
 import { castShield, castStatus } from './status-skills'
@@ -13,6 +16,7 @@ import { isControlled, hasStatus } from './status'
 import type { SkillDef } from './skills'
 import { returnToTown } from './travel'
 import type { CommandResult } from './commands/types'
+import type { MonsterState } from './monsters'
 
 /** 用掉一個消耗品並套用效果；用藥不算戰鬥。 */
 export function useItem(s: Session, state: CharacterState, itemId: string): CommandResult {
@@ -46,14 +50,21 @@ function checkCasting(s: Session, skill: SkillDef): CastRejection | null {
   return s.timeMs < s.castEndsAt ? 'casting' : null
 }
 
-/**
- * 施放技能：先檢查被動、控制與沉默、施法動作、冷卻、MP 與 HP，再依技能種類做出手檢查（武器、彈藥、射程、視線；位移只看目標），
- * 通過才扣 MP 與 HP（HP 直接扣，不走受擊結算）、開始冷卻與施法動作並生效。
- * 對怪物的攻擊（重擊、攻擊法術、對敵人的狀態）出手後解除隱身；條件加成（突襲）在解除之前讀。
- */
+/** 施放技能；沒有這個技能回 unknown-skill，其餘見 castSkill。 */
 export function useSkill(s: Session, state: CharacterState, skillId: string): CommandResult {
   const skill = s.skills[skillId]
-  if (!skill) return { ok: false, reason: 'unknown-skill' }
+  return skill ? castSkill(s, state, skillId, skill) : { ok: false, reason: 'unknown-skill' }
+}
+
+export type CastResult = { readonly ok: true } | { readonly ok: false; readonly reason: SkillRejection }
+
+/**
+ * 施放技能：先檢查被動、控制與沉默、施法動作、冷卻、MP 與 HP，再做出手檢查（武器類型、彈藥、射程、視線；位移只看目標），
+ * 通過才扣 MP 與 HP（HP 直接扣，不走受擊結算）、開始冷卻與施法動作並生效。
+ * 已選了目標但在射程外：走得到射程內有視線的格子就先不扣任何東西、記下技能，由追擊（pursue）走過去再施放；走不到才拒絕 out-of-range。
+ * 對怪物的攻擊（重擊、攻擊法術、對敵人的狀態）出手後解除隱身；條件加成（突襲）在解除之前讀。
+ */
+export function castSkill(s: Session, state: CharacterState, skillId: string, skill: SkillDef): CastResult {
   const { effect } = skill
   if (effect.kind === 'passive') return { ok: false, reason: 'passive-skill' }
   const hpCost = hpCostOf(skill, playerStats(s, state).hpMax)
@@ -62,8 +73,10 @@ export function useSkill(s: Session, state: CharacterState, skillId: string): Co
   const aimed = effect.kind === 'strike' || effect.kind === 'magic-damage' || (effect.kind === 'status' && effect.target === 'enemy')
   const monster = s.monsters.find(other => other.id === s.target)
   const plan = aimed ? skillPlan(s, skill) : null
-  const unfit = plan ? checkFire(s, plan, monster) : effect.kind === 'dash' ? checkDash(s, skill, monster) : null
+  const unfit = plan ? checkFire(s, plan, monster) : checkUnaimed(s, skill, monster)
+  if (unfit === 'no-target-in-range' && plan && monster) return startApproach(s, skillId, plan, monster)
   if (unfit) return { ok: false, reason: unfit }
+  if (s.pendingSkill === skillId) s.pendingSkill = null
   const paid = { ...state, mp: state.mp - skill.mpCost, hp: state.hp - hpCost }
   s.cooldowns = { ...s.cooldowns, [skillId]: s.timeMs + skill.cooldownMs }
   if (skill.castMs !== undefined) {
@@ -94,6 +107,25 @@ export function useSkill(s: Session, state: CharacterState, skillId: string): Co
     castDash(s, effect, monster)
   }
   if (aimed) breakStealth(s)
+  return { ok: true }
+}
+
+/** 不需要瞄準的技能的出手檢查：要求的武器類型（增益也可以要求），位移另外看目標。 */
+function checkUnaimed(s: Session, skill: SkillDef, target: MonsterState | undefined): 'weapon-mismatch' | 'no-target-in-range' | null {
+  if (lacksRequiredWeapon(skill.requiresWeapon, weaponProfile(s.inventory, s.gear).typeId)) return 'weapon-mismatch'
+  return skill.effect.kind === 'dash' ? checkDash(s, skill, target) : null
+}
+
+/**
+ * 目標在技能射程外：路徑上有能出手的格子就記下技能，之後由 pursue 走過去再施放（後下的技能取代先前等著的）。
+ * 路徑是照射程規劃的，射程變了才清掉重排；射程沒變就接著走，連按同一個技能不會讓角色原地打轉。
+ */
+function startApproach(s: Session, skillId: string, plan: FirePlan, target: MonsterState): CastResult {
+  if (!canApproach(s.pathfinder, s.player.position, tileOf(target.position), reachTile(s.map, target.position, plan.range))) return { ok: false, reason: 'out-of-range' }
+  const waiting = s.pendingSkill === null ? undefined : s.skills[s.pendingSkill]
+  const approachRange = waiting ? skillPlan(s, waiting).range : weaponProfile(s.inventory, s.gear).range
+  s.pendingSkill = skillId
+  if (plan.range !== approachRange) s.player = { ...s.player, route: [], chaseGoal: null }
   return { ok: true }
 }
 

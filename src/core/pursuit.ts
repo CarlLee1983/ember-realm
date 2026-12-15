@@ -1,30 +1,46 @@
+import { castSkill } from './abilities'
 import type { CharacterState } from './character'
 import { weaponProfile } from './equipment'
-import { playerAttack } from './firing'
+import { playerAttack, skillPlan } from './firing'
 import { tileOf } from './map'
 import type { MonsterState } from './monsters'
-import { canFire, canStrike, chase, chaseInRange } from './movement'
+import { canFire, canStrike, chase, chaseInRange, reachTile } from './movement'
 import { emit, type Session } from './session'
-import { canSee } from './sight'
+
+/** 走到射程內而且看得到之後，施放走過來要放的技能；放不出來（資源或武器變了）就中斷並說明原因。 */
+function castPending(s: Session, state: CharacterState, skillId: string): CharacterState {
+  s.pendingSkill = null
+  const skill = s.skills[skillId]
+  if (!skill) return state
+  const cast = castSkill(s, state, skillId, skill)
+  if (cast.ok) return s.character ?? state
+  emit(s, { type: 'attack-stopped', reason: cast.reason })
+  return state
+}
 
 /**
- * 玩家追擊選定的怪物這一步：在射程內就出手（間隔到了才打），否則往目標走。
+ * 玩家追擊選定的怪物這一步：在射程內就出手，否則往目標走。有等著施放的技能（pendingSkill）時射程用技能的、到了先施放；
+ * 沒有就用手上武器的射程打普通攻擊（間隔到了才打）。
  * 近戰走到相鄰；遠程走到路徑上第一個「射程內而且看得到」的格子，路徑上沒有這樣的格子就中斷追擊。
  */
 export function pursue(s: Session, state: CharacterState, monster: MonsterState, distance: () => number): CharacterState {
-  const { range } = weaponProfile(s.inventory, s.gear)
+  const pending = s.pendingSkill
+  const skill = pending === null ? undefined : s.skills[pending]
+  const { range } = skill ? skillPlan(s, skill) : weaponProfile(s.inventory, s.gear)
   const melee = range <= 1
   if (melee ? canStrike(s.map, s.player, monster.position) : canFire(s.map, s.player, monster.position, range)) {
+    if (pending !== null) return castPending(s, state, pending)
     return s.timeMs >= s.nextAttackAt ? playerAttack(s, state, monster) : state
   }
   if (melee) {
     s.player = chase(s.pathfinder, s.player, tileOf(monster.position), distance())
     return state
   }
-  const approach = chaseInRange(s.pathfinder, s.player, tileOf(monster.position), distance(), tile => canSee(s.map, tile, monster.position, range))
+  const approach = chaseInRange(s.pathfinder, s.player, tileOf(monster.position), distance(), reachTile(s.map, monster.position, range))
   s.player = approach.mover
   if (!approach.reachable) {
     s.target = null
+    s.pendingSkill = null
     emit(s, { type: 'attack-stopped', reason: 'out-of-range' })
   }
   return state
