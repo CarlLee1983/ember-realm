@@ -1,7 +1,7 @@
 import { parseMap } from '../core/map'
 import { resetPrices } from './prices'
 
-/** 城鎮整張都是安全區，沒有怪物；南邊城門（兩格寬的大路盡頭）是通往野外的場景切換點。 */
+/** 第一個據點爐火鎮：整張都是安全區，沒有怪物；南邊城門（兩格寬的大路盡頭）是通往野外的場景切換點。 */
 export const townMap = parseMap(
   [
     '...........==...........',
@@ -29,7 +29,7 @@ export const townMap = parseMap(
   [],
   {
     name: '城鎮',
-    deathGrade: 'safe',
+    settlement: { id: 'ember-hearth', name: '爐火鎮' },
     safeZone: [{ x: 0, y: 0, width: 24, height: 20 }],
     portals: [
       { at: { x: 11, y: 19 }, to: 'field', arrival: { x: 11, y: 1 } },

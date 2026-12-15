@@ -34,7 +34,9 @@ import { learnedPassives, passiveBonuses } from './passives'
 import { checkMonsterData, checkSkillData, monsterSpellSkills } from './skill-data'
 import { noStatus, slowPercent, type StatusState } from './status'
 import { restoreStorage, type Storage } from './storage'
-import { checkWorld, mapOf, openingPlace, type MapId, type World } from './world'
+import { mapOf, type MapId, type World } from './world'
+import { checkWorld } from './world-check'
+import { firstSettlement, openingPlace, settlementsOf, zoneAt } from './zones'
 
 export interface GameOptions {
   readonly world: World
@@ -93,6 +95,10 @@ export interface Session {
   readonly finders: ReadonlyMap<MapId, MapFinders>
   mapId: MapId
   map: GameMap
+  /** 玩家目前所在的練功區 id（據點地圖與不在任何區為 null）；跨區時用它判斷要不要發「區進入」。 */
+  zoneId: string | null
+  /** 到訪過的據點 id，依到訪的順序；新遊戲第一個據點就算到訪，存檔存它。 */
+  visited: readonly string[]
   pathfinder: Pathfinder
   monsterPathfinder: Pathfinder
   timeMs: number
@@ -171,6 +177,8 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     finders,
     mapId: opening.mapId,
     map,
+    zoneId: map.settlement ? null : (zoneAt(world, opening.mapId, opening.at)?.id ?? null),
+    visited: restoreVisited(world, opening.mapId, save?.visitedSettlements),
     pathfinder: found.player,
     monsterPathfinder: found.monster,
     timeMs: 0,
@@ -205,6 +213,15 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   if (session.character) session.character = clampVitals(session.character, playerStats(session, session.character))
   session.load = currentLoad(session)
   return session
+}
+
+/** 到訪清單：新遊戲只有第一個據點；存檔的清單丟掉資料表沒有的據點，玩家站的地圖是據點而清單沒有它就補進去（不發事件）。 */
+function restoreVisited(world: World, mapId: MapId, saved: readonly string[] | undefined): readonly string[] {
+  if (!saved) return [firstSettlement(world).id]
+  const known = new Set(settlementsOf(world).map(settlement => settlement.id))
+  const kept = saved.filter((id, index) => known.has(id) && saved.indexOf(id) === index)
+  const here = mapOf(world, mapId).settlement?.id
+  return here !== undefined && !kept.includes(here) ? [...kept, here] : kept
 }
 
 export function findersOf(s: Session, id: MapId): MapFinders {

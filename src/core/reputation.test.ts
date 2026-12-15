@@ -7,6 +7,7 @@ import type { Game } from './game'
 import { parseMap, type NpcDef } from './map'
 import { parseSave } from './save'
 import { collect, collectUntil, createGameWithInventory, monsterKind, noGear, saveGear, scriptedRandom, testClasses, wearing, type TestGameOptions } from './test-support'
+import { gradedWorld } from './test-worlds'
 
 const reputationEvents = (events: readonly GameEvent[]) => events.filter(event => event.type === 'reputation-changed')
 
@@ -173,8 +174,8 @@ describe('聲望影響死亡掉裝機率', () => {
   })
 
   it('分級倍率與聲望倍率相乘後夾在 1：基準 0.3 × 危險區 2 × 惡名 2 仍是必掉', () => {
-    const danger = parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { deathGrade: 'danger' })
-    const game = createGameWithInventory(danger, geared, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.999, 0), character: { level: 11, exp: 5000, reputation: -1 }, deathRules: { ...deathRules, gearDropChance: 0.3 } })
+    const danger = gradedWorld(parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }]), 'danger')
+    const game = createGameWithInventory(danger, geared, { monsterKinds: { wolf, boss: monsterKind() }, random: scriptedRandom(0.5, 0.5, 0.999, 0), character: { level: 11, exp: 5000, reputation: -1 }, deathRules: { ...deathRules, gearDropChance: 0.3 } })
     const events = collectUntil(game, found => found.some(event => event.type === 'player-died'))
     expect(events.find(event => event.type === 'player-died')).toMatchObject({ dropped: { itemId: 'blade' } })
   })
@@ -228,10 +229,10 @@ describe('商人價格與守衛', () => {
 describe('祭司贖罪', () => {
   const priest: NpcDef = { id: 'priest', role: 'priest', name: '祭司', at: { x: 1, y: 0 } }
   const temple = parseMap(['..........', '..........'], { x: 0, y: 0 }, [], { npcs: [priest] })
-  const start = (reputation: number, gold: number, character: TestGameOptions['character'] = {}) => createGameWithInventory(temple, { gold, pack: [], ...noGear }, { character: { level: 11, reputation, ...character } })
+  const start = (reputation: number, gold: number, character: TestGameOptions['character'] = {}) => createGameWithInventory(temple, { gold, pack: [], ...noGear }, { character: { level: 3, reputation, ...character } })
   const offer = (game: Game) => game.snapshot().npcs[0]?.atone
 
-  it('每步補 100 聲望，價格依最高等級查階梯表（11 級是 170）；發聲望事件與 save-due；不限次數', () => {
+  it('每步補 100 聲望，價格依最高等級查階梯表（3 級是 170）；發聲望事件與 save-due；不限次數', () => {
     const game = start(-250, 2000)
     expect(offer(game)).toEqual({ price: 170, step: 100, available: true })
 
@@ -245,8 +246,9 @@ describe('祭司贖罪', () => {
   })
 
   it('價格隨最高等級上升，不受聲望調整', () => {
-    expect(offer(start(-250, 0, { level: 20, highestLevel: 20 }))?.price).toBe(430)
-    expect(offer(start(300, 0, { level: 20, highestLevel: 20 }))?.price).toBe(430)
+    expect(offer(start(-250, 0, { level: 7, highestLevel: 7 }))?.price).toBe(430)
+    expect(offer(start(300, 0, { level: 7, highestLevel: 7 }))?.price).toBe(430)
+    expect(offer(start(300, 0, { level: 12, highestLevel: 12 }))?.price).toBe(1650)
   })
 
   it('最多補到平凡上緣：加完會超過只補到 500；已在上緣被拒且不扣金幣', () => {

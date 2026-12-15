@@ -104,8 +104,12 @@ export type GameEvent =
   | (ItemRef & { readonly type: 'item-used'; readonly hp: number; readonly mp: number; readonly satiety: number })
   /** 用道具得到未分配的屬性點（餘燼精華）；points 是這次得到的點數。 */
   | { readonly type: 'points-gained'; readonly source: PointsSource; readonly points: number }
-  /** 玩家被傳回城鎮（回城卷軸）。 */
+  /** 玩家被傳回所在練功區綁定的據點（回城卷軸）。 */
   | { readonly type: 'returned-to-town' }
+  /** 第一次走進一個據點（新遊戲的第一個據點不發）；之後一定接 save-due。 */
+  | { readonly type: 'settlement-discovered'; readonly settlementId: string; readonly name: string }
+  /** 進入一個練功區：換地圖進來，或在共用地圖上跨過區域邊界；from、to 是等級段。 */
+  | { readonly type: 'zone-entered'; readonly zoneId: string; readonly name: string; readonly from: number; readonly to: number }
   /** 玩家走上場景切換點或被傳回城鎮，換到另一張地圖；name 是新地圖的名稱。 */
   | { readonly type: 'map-changed'; readonly mapId: string; readonly name: string }
   /** 被擊殺的怪物重生了；monsterId 與它被擊殺前相同。 */

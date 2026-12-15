@@ -5,7 +5,7 @@ import { inventorySnapshot, type InventorySnapshot } from './inventory'
 import { classSkillSnapshots, learnInfo, type ClassSkillSnapshot } from './learning'
 import { groundItemSnapshot, savedGroundItems, type GroundItemSnapshot } from './loot'
 import type { DeathGrade } from '../data/death'
-import { deathGradeAt, tileOf, type Point, type Tile } from './map'
+import { tileOf, type Point, type Tile } from './map'
 import { monsterSnapshot, type MonsterSnapshot } from './monsters'
 import { npcSnapshot, type NpcSnapshot } from './npcs'
 import type { Rates } from './rates'
@@ -17,6 +17,7 @@ import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
 import { storageRules } from '../data/storage'
 import { slotsUsed, storageSnapshot, type StorageEntrySnapshot } from './storage'
 import type { MapId } from './world'
+import { boundSettlement, deathGradeAt, settlementsOf, zoneAt } from './zones'
 
 export interface Snapshot {
   readonly timeMs: number
@@ -24,6 +25,12 @@ export interface Snapshot {
   readonly mapId: MapId
   /** 玩家目前位置的死亡分級（畫面標示用，不自己判斷安全區矩形）。 */
   readonly deathGrade: DeathGrade
+  /** 世界裡的據點（第一個在最前）：visited 是到訪過（傳送清單只列到訪的）、here 是玩家站的地圖就是這個據點。 */
+  readonly settlements: readonly SettlementSnapshot[]
+  /** 玩家所在的練功區與它的等級段；據點地圖為 null。 */
+  readonly zone: ZoneSnapshot | null
+  /** 玩家目前位置綁定的據點 id（回城卷軸與死亡重生的去處；據點地圖是自己）。 */
+  readonly boundSettlement: string
   /** 建角前為 null。 */
   readonly character: CharacterSnapshot | null
   readonly player: Point & {
@@ -61,6 +68,28 @@ export interface Snapshot {
   readonly rates: Rates
 }
 
+export interface SettlementSnapshot {
+  readonly id: string
+  readonly name: string
+  readonly visited: boolean
+  readonly here: boolean
+}
+
+export interface ZoneSnapshot {
+  readonly id: string
+  readonly name: string
+  readonly levels: { readonly from: number; readonly to: number }
+}
+
+function settlementSnapshots(s: Session): readonly SettlementSnapshot[] {
+  return Object.freeze(settlementsOf(s.world).map(({ id, name }) => Object.freeze({ id, name, visited: s.visited.includes(id), here: s.map.settlement?.id === id })))
+}
+
+function zoneSnapshot(s: Session): ZoneSnapshot | null {
+  const zone = s.map.settlement ? undefined : zoneAt(s.world, s.mapId, s.player.position)
+  return zone ? Object.freeze({ id: zone.id, name: zone.name, levels: Object.freeze({ from: zone.levels.from, to: zone.levels.to }) }) : null
+}
+
 function destination(s: Session): Tile | null {
   const last = s.player.route.at(-1)
   return last ? Object.freeze({ x: last.x, y: last.y }) : null
@@ -71,7 +100,10 @@ export function buildSnapshot(s: Session): Snapshot {
   return Object.freeze({
     timeMs: s.timeMs,
     mapId: s.mapId,
-    deathGrade: deathGradeAt(s.map, s.player.position),
+    deathGrade: deathGradeAt(s.world, s.mapId, s.player.position),
+    settlements: settlementSnapshots(s),
+    zone: zoneSnapshot(s),
+    boundSettlement: boundSettlement(s.world, s.mapId, s.player.position).id,
     character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character), reputationTier(s.reputationRules, character.reputation)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),
@@ -124,5 +156,6 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     muted: s.muted,
     rates: { ...s.rates },
     groundItems: savedGroundItems(s.ground, s.timeMs),
+    visitedSettlements: [...s.visited],
   }
 }

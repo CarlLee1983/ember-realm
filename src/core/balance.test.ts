@@ -37,8 +37,8 @@ const meanOf = (zone: string, key: 'level' | 'gear') => runs().reduce((sum, run)
 const recoveryWindowMinutes = { min: 5, max: 15 }
 
 describe('平衡模擬：死亡的復原價格', () => {
-  for (const zone of trainingZones) {
-    // 前兩個練功區的低段在豁免等級以內，不會有損失；取豁免之上與區間中段的較大者。
+  // 整段在豁免等級以內的練功區不會有損失（沒有復原價格可量）；其餘取豁免之上與區間中段的較大者。
+  for (const zone of trainingZones.filter(candidate => candidate.levels.to > deathRules.exemptLevel)) {
     const level = Math.max(Math.round((zone.levels.from + zone.levels.to) / 2), deathRules.exemptLevel + 1)
     it(zone.name + '：' + level + ' 級時一次一般損失的復原價格約等於 5 到 15 分鐘的金幣收入', () => {
       const incomes = runs().map(run => run.zoneIncome[zone.id] ?? { gold: 0, ms: 1 })

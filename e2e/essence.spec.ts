@@ -15,6 +15,7 @@ const withEssence = (level: number, essenceUsed: number) => ({
   learnedSkills: starterSkills,
   hotbar: [{ kind: 'item', itemId: 'ember-essence' }, ...emptyHotbar.slice(1)],
   groundItems: [],
+  visitedSettlements: ['ember-hearth'],
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },

@@ -9,6 +9,7 @@ import { skills } from '../data/skills'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
+import { zoneMonsters } from './zones'
 import { entryChance } from './loot'
 
 /**
@@ -153,7 +154,7 @@ describe('職業的技能表', () => {
       expect(items[id]?.rarity, id).toBe('rare')
       expect(shopIds.has(id), id).toBe(false)
       expect(droppedBy(id).length, id).toBeGreaterThan(0)
-      expect(droppedBy(id).filter(kind => !deepestZone?.monsters.includes(kind)), id).toEqual([])
+      expect(droppedBy(id).filter(kind => !(deepestZone && zoneMonsters(deepestZone).includes(kind))), id).toEqual([])
       for (const kind of droppedBy(id)) expect(chanceOf(kind, id), id).toBeLessThanOrEqual(rarityRules.rare.baseChance)
     }
   })
@@ -167,7 +168,7 @@ describe('職業的技能表', () => {
         if (shopIds.has(bookId)) {
           expect(droppers, id + ' ' + skillId).toEqual([])
         } else if (minLevel >= 20) {
-          expect(droppers.filter(kind => !deepestZone?.monsters.includes(kind)), id + ' ' + skillId).toEqual([])
+          expect(droppers.filter(kind => !(deepestZone && zoneMonsters(deepestZone).includes(kind))), id + ' ' + skillId).toEqual([])
         }
         for (const kind of droppers) expect(chanceOf(kind, bookId), id + ' ' + skillId).toBeLessThanOrEqual(rarityRules.rare.baseChance)
       }

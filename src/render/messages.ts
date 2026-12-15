@@ -86,6 +86,10 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return { text: '你餓了，自然回復停止：吃點東西吧', color: textColors.levelUp }
     case 'map-changed':
       return plain(`進入${event.name}`)
+    case 'settlement-discovered':
+      return plain(`發現據點：${event.name}`)
+    case 'zone-entered':
+      return plain(`進入${event.name}（${event.from} 到 ${event.to} 級）`)
     case 'npc-interacted':
     case 'monster-respawned':
     case 'save-due':

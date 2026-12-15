@@ -5,7 +5,7 @@ import type { GameEvent } from './events'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave } from './save'
-import { collect, collectUntil, createGameWithInventory, gearData, monsterKind, noGear, saveGear, scriptedRandom, testClasses, testItems, testSkills, type TestGameOptions } from './test-support'
+import { collect, collectUntil, createGameWithInventory, gearData, monsterKind, noGear, saveGear, scriptedRandom, singleMapWorld, testClasses, testItems, testSkills, type TestGameOptions } from './test-support'
 
 /** 一擊必殺的主動怪，守在遠端；玩家走到 (5, 1) 就被打死，之後在左側的安全區重生。 */
 const wolf = monsterKind({ behaviour: 'aggressive', sightRange: 5, attack: 1000, attackIntervalMs: 1000 })
@@ -177,7 +177,7 @@ describe('復原紀錄：存檔', () => {
   const reload = (game: Game, loadRules: DeathRules = rules) => {
     const parsed = parseSave(JSON.parse(JSON.stringify(game.save(savedAt))), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
-    return createGame({ world: { maps: { main: arena }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, deathRules: loadRules, save: parsed.save })
+    return createGame({ world: singleMapWorld(arena), random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, deathRules: loadRules, save: parsed.save })
   }
 
   it('存出再讀入：三筆紀錄、編號計數與剩餘時間原樣保留，期限沒有被重置', () => {

@@ -7,6 +7,7 @@ import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
+import { settlementsOf, zoneMonsters } from './zones'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
 import { createGearPolicy, targetsOf } from './balance-bot-gear'
 import { shopTrip } from './balance-bot-shop'
@@ -151,6 +152,9 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const bossTimes: { zone: string; epicMs: number | null; kills: number; deaths: number }[] = trainingZones.map(zone => ({ zone: zone.id, epicMs: null, kills: 0, deaths: 0 }))
   const bossZone = () => (bossIndex >= 0 ? trainingZones[bossIndex] : undefined)
 
+  const inSettlement = (mapId: string) => world.maps[mapId]?.settlement !== undefined
+  /** 玩家目前位置綁定的據點所在的地圖：補給與休息要走回去的地方。 */
+  const homeMapOf = (snap: Snapshot) => settlementsOf(world).find(settlement => settlement.id === snap.boundSettlement)?.mapId ?? world.start
   const send = (command: Parameters<Game['dispatch']>[0]) => game.dispatch(command).ok
   const shopContext = { game, send, strategy, gear }
 
@@ -172,7 +176,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   /** 現在要去的地圖：主流程是練功區的地圖，挑戰首領時是首領所在的地圖。 */
   const destinationMap = (snap: Snapshot, playerLevel: number) => {
     const boss = bossZone()
-    return boss ? mapOfKind(boss.boss) : mapOfKind(huntZone(snap, playerLevel).monsters[0] ?? '')
+    return boss ? mapOfKind(boss.boss) : (huntZone(snap, playerLevel).maps[0]?.mapId ?? '')
   }
 
   /** 出手優先序的這一項現在該不該試（條件都成立；能不能放由核心判定）。 */
@@ -254,7 +258,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     }
     const hpRatio = c.hp / c.derived.hpMax
     const mpRatio = c.mp / c.derived.mpMax
-    if (snap.mapId === world.town) {
+    if (inSettlement(snap.mapId)) {
       if (!shopped) {
         const merchant = snap.npcs.find(npc => npc.role === 'merchant')
         if (merchant?.inReach) {
@@ -301,7 +305,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     // 挑戰首領時不為了背包重量回城（換地圖會讓首領重生），只在補給用完或剛換區時回城。
     const bagTrip = bossZone() === undefined && ((snap.inventory.load !== 'normal' && junkWeight > 0) || snap.inventory.load === 'overloaded' || snap.inventory.load === 'full' || bagFull || junkWeight / snap.inventory.capacity >= BAG_TRIP_AT)
     if (bagTrip || noPotions || noFood || outOfArrows || bossRestock) {
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, world.town) })
+      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, homeMapOf(snap)) })
       return
     }
     // 負重超過一半（heavy）時自然回復停止，休息永遠等不到補血，所以只在負重正常時休息。
@@ -320,7 +324,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       return
     }
     const zone = huntZone(snap, c.level)
-    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && !monster.tame && zone.monsters.includes(monster.kind) && canKill(monster, strategy, c.derived)))
+    const prey = nearest(snap.monsters.filter(monster => monster.mode === 'idle' && !monster.tame && zoneMonsters(zone).includes(monster.kind) && canKill(monster, strategy, c.derived)))
     if (prey) send({ type: 'attack', monsterId: prey.id })
   }
 
@@ -403,7 +407,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       else if (event.type === 'pickup-refused') {
         refused.add(event.groundItemId)
         bagFull = true
-      } else if (event.type === 'map-changed' && event.mapId === world.town) {
+      } else if (event.type === 'map-changed' && inSettlement(event.mapId)) {
         shopped = false
         townTrips += 1
       }

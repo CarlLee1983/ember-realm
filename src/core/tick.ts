@@ -12,6 +12,7 @@ import { emit, playerStats, reportLoad, type Session } from './session'
 import { isControlled } from './status'
 import { tickStatuses } from './status-tick'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
+import { syncZone } from './places'
 import { takePortal } from './travel'
 
 /** 復原紀錄的剩餘時間隨遊戲時間遞減；到期的移除並通知。 */
@@ -71,5 +72,6 @@ export function step(s: Session) {
   }
   s.character = regen(s, state)
   takePortal(s)
+  syncZone(s)
   reportLoad(s)
 }

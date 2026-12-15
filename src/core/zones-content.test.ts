@@ -8,6 +8,7 @@ import { world } from '../data/world'
 import { trainingZones, type TrainingZone } from '../data/zones'
 import { inSafeZone } from './map'
 import { targetGearOf } from './target-gear'
+import { zoneMonsters } from './zones'
 
 /**
  * 練功區的目標裝備與首領（見 GLOSSARY「目標裝備」「首領」）：直接檢查正式資料。
@@ -20,7 +21,7 @@ const lootOf = (kind: string) => monsterKinds[kind]?.loot?.entries.map(entry => 
 const targetsOf = (zone: TrainingZone) => targetGearOf(zone, trainingZones, monsterKinds, items).flatMap(id => (items[id] ? [{ id, item: items[id] }] : []))
 const rareTargetsOf = (zone: TrainingZone) => targetsOf(zone).filter(({ item }) => item.rarity === 'rare')
 const epicTargetsOf = (zone: TrainingZone) => targetsOf(zone).filter(({ item }) => item.rarity === 'epic')
-const regularDrops = (zone: TrainingZone) => new Set(zone.monsters.flatMap(lootOf))
+const regularDrops = (zone: TrainingZone) => new Set(zoneMonsters(zone).flatMap(lootOf))
 const requiredSlots = equipmentSlots.filter(slot => slot.required)
 const shopIds = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : [])))
 const bodySlot = 'body'
@@ -43,7 +44,7 @@ const canWear = (classId: string, slot: SlotDef, item: ItemDef) => {
 describe('目標裝備（由掉寶表推導）', () => {
   it('每個練功區都有目標裝備：都是只在這一區怪物（含首領）掉的稀有或史詩武器與防具，稀有的由一般怪掉、至少兩件', () => {
     for (const zone of trainingZones) {
-      const others = trainingZones.filter(other => other.id !== zone.id).flatMap(other => [...other.monsters, other.boss].flatMap(lootOf))
+      const others = trainingZones.filter(other => other.id !== zone.id).flatMap(other => [...zoneMonsters(other), other.boss].flatMap(lootOf))
       expect(targetsOf(zone).length, zone.name).toBeGreaterThan(0)
       for (const { id, item } of targetsOf(zone)) {
         expect(['weapon', 'armor'], zone.name + ' ' + id).toContain(item.kind)
@@ -147,7 +148,7 @@ describe('首領', () => {
       const [spawn] = boss
       if (!spawn) continue
       expect(inSafeZone(spawn.map, spawn.at), zone.name).toBe(false)
-      const regular = spawn.map.monsterSpawns.filter(other => zone.monsters.includes(other.kind))
+      const regular = spawn.map.monsterSpawns.filter(other => zoneMonsters(zone).includes(other.kind))
       expect(regular.length, zone.name + ' 同一張地圖有這一區的一般怪').toBeGreaterThan(0)
       expect(spawn.at.y, zone.name).toBeGreaterThanOrEqual(Math.max(...regular.map(other => other.at.y)))
     }
@@ -157,14 +158,14 @@ describe('首領', () => {
     expect(monsterRules.bossRespawnMs).toBeGreaterThanOrEqual(5 * 60_000)
     for (const zone of trainingZones) {
       expect(monsterKinds[zone.boss]?.respawnMs, zone.name).toBe(monsterRules.bossRespawnMs)
-      for (const kind of zone.monsters) expect(monsterKinds[kind]?.respawnMs ?? Number.POSITIVE_INFINITY, kind).toBeLessThan(monsterRules.bossRespawnMs)
+      for (const kind of zoneMonsters(zone)) expect(monsterKinds[kind]?.respawnMs ?? Number.POSITIVE_INFINITY, kind).toBeLessThan(monsterRules.bossRespawnMs)
     }
   })
 
   it('首領比同區最強的一般怪明顯強：生命 6 到 10 倍、經驗至少 5 倍、攻擊更高', () => {
     for (const zone of trainingZones) {
       const boss = monsterKinds[zone.boss]
-      const regular = zone.monsters.flatMap(kind => (monsterKinds[kind] ? [monsterKinds[kind]] : []))
+      const regular = zoneMonsters(zone).flatMap(kind => (monsterKinds[kind] ? [monsterKinds[kind]] : []))
       const strongest = (pick: (kind: NonNullable<typeof boss>) => number) => Math.max(...regular.map(pick))
       expect(boss?.maxHp, zone.name).toBeGreaterThanOrEqual(6 * strongest(kind => kind.maxHp))
       expect(boss?.maxHp, zone.name).toBeLessThanOrEqual(10 * strongest(kind => kind.maxHp))
@@ -176,7 +177,7 @@ describe('首領', () => {
   it('首領掉寶表標 boss：金幣保證（機率 1、下限遠高於一般怪的上限），含這一區的每一件史詩目標裝備', () => {
     for (const zone of trainingZones) {
       const loot = monsterKinds[zone.boss]?.loot
-      const regularGoldMax = Math.max(...zone.monsters.map(kind => monsterKinds[kind]?.loot?.gold?.max ?? 0))
+      const regularGoldMax = Math.max(...zoneMonsters(zone).map(kind => monsterKinds[kind]?.loot?.gold?.max ?? 0))
       expect(loot?.boss, zone.name).toBe(true)
       expect(loot?.gold?.chance, zone.name).toBe(1)
       expect(loot?.gold?.min ?? 0, zone.name).toBeGreaterThanOrEqual(5 * regularGoldMax)

@@ -19,13 +19,13 @@ export function priceAt(table: PriceTable, level: number): number {
  */
 export const resetPrices: PriceTable = [
   { fromLevel: 1, price: 3400 },
-  { fromLevel: 12, price: 8600 },
-  { fromLevel: 22, price: 33_000 },
+  { fromLevel: 5, price: 8600 },
+  { fromLevel: 10, price: 33_000 },
 ]
 
 /** 祭司贖罪每一步的價格（依最高等級）：每段 ≈ 該區每擊殺金幣期望的 4 倍，取整到十位。 */
 export const atonePrices: PriceTable = [
   { fromLevel: 1, price: 170 },
-  { fromLevel: 12, price: 430 },
-  { fromLevel: 22, price: 1650 },
+  { fromLevel: 5, price: 430 },
+  { fromLevel: 10, price: 1650 },
 ]

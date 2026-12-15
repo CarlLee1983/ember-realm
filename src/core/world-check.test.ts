@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { parseMap } from './map'
+import { createTestGame, monsterKind } from './test-support'
+import { testZone, twoTownWorld } from './test-worlds'
+import type { World } from './world'
+
+const kinds = { dummy: monsterKind(), boss: monsterKind() }
+const build = (world: World) => () => createTestGame(world, { monsterKinds: kinds })
+
+/** 兩個據點的小型世界，只換掉區表。 */
+const withZones = (zones: World['zones']): World => ({ ...twoTownWorld(), zones })
+const zoneA = testZone('fieldA', 'alpha', { id: 'zone-a', levels: { from: 1, to: 5 } })
+const zoneB = testZone('fieldB', 'beta', { id: 'zone-b', levels: { from: 5, to: 10 } })
+
+describe('世界資料檢查：據點', () => {
+  it('合法的兩個據點世界建得起來', () => {
+    expect(build(twoTownWorld())).not.toThrow()
+  })
+
+  it('世界沒有據點、據點 id 重複、據點從起點走不到，都建立失敗', () => {
+    const { maps } = twoTownWorld()
+    const noSettlement = Object.fromEntries(Object.entries(maps).map(([id, map]) => [id, { ...map, settlement: undefined }]))
+    expect(build({ maps: noSettlement, start: 'alpha', zones: [] })).toThrow('世界沒有據點')
+    expect(build({ ...twoTownWorld(), maps: { ...maps, beta: { ...maps.beta!, settlement: { id: 'alpha', name: '重複' } } } })).toThrow('據點 id 重複：alpha')
+    const island = parseMap(['..'], { x: 0, y: 0 }, [], { settlement: { id: 'island', name: '孤島' }, safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })
+    expect(build({ ...twoTownWorld(), maps: { ...maps, island } })).toThrow('據點 island 從起點走不到')
+  })
+
+  it('據點地圖要整張是安全區，所以也不能放怪物（組地圖時就擋）', () => {
+    expect(() => parseMap(['...'], { x: 0, y: 0 }, [], { settlement: { id: 's', name: '鎮' }, safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })).toThrow('必須整張都是安全區')
+    expect(() => parseMap(['...'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 2, y: 0 } }], { settlement: { id: 's', name: '鎮' }, safeZone: [{ x: 0, y: 0, width: 3, height: 1 }] })).toThrow('生成在安全區內')
+  })
+
+  it('據點的出生點被建築圍住、走不到場景切換點或 NPC 旁邊，建立失敗', () => {
+    const { maps } = twoTownWorld()
+    const walled = parseMap(['.#........'], { x: 0, y: 0 }, [], { settlement: { id: 'alpha', name: '甲鎮' }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], portals: [{ at: { x: 9, y: 0 }, to: 'fieldA', arrival: { x: 1, y: 0 } }] })
+    expect(build({ ...twoTownWorld(), maps: { ...maps, alpha: walled } })).toThrow('據點 alpha 的出生點走不到場景切換點')
+    const sealedKeeper = parseMap(['..#.......'], { x: 0, y: 0 }, [], { settlement: { id: 'alpha', name: '甲鎮' }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], npcs: [{ id: 'keeper', role: 'storekeeper', name: '管理員', at: { x: 4, y: 0 } }] })
+    expect(build({ ...twoTownWorld(), maps: { ...maps, alpha: sealedKeeper } })).toThrow('據點 alpha 的出生點走不到 NPC keeper 的旁邊')
+  })
+})
+
+describe('世界資料檢查：練功區表', () => {
+  it('每張非據點地圖至少屬於一個區', () => {
+    expect(build(withZones([zoneA]))).toThrow('地圖 fieldB 不屬於任何練功區')
+  })
+
+  it('區的據點、地圖、怪物與首領種類不存在，或地圖是據點，建立失敗', () => {
+    expect(build(withZones([zoneA, { ...zoneB, settlement: 'gone' }]))).toThrow('據點不存在：gone')
+    expect(build(withZones([zoneA, { ...zoneB, maps: [{ mapId: 'nowhere' }] }]))).toThrow('世界沒有這張地圖：nowhere')
+    expect(build(withZones([zoneA, { ...zoneB, shallow: ['ghost'] }]))).toThrow('怪物種類不存在：ghost')
+    expect(build(withZones([zoneA, { ...zoneB, boss: 'ghost' }]))).toThrow('怪物種類不存在：ghost')
+    expect(build(withZones([zoneA, { ...zoneB, tame: ['ghost'] }]))).toThrow('怪物種類不存在：ghost')
+    expect(build(withZones([zoneA, { ...zoneB, maps: [{ mapId: 'beta' }] }]))).toThrow('的地圖是據點：beta')
+  })
+
+  it('等級段要從 1 級起、首尾相接（下緣不得高於前一區上緣）、上緣大於下緣；id 不得重複；死亡分級要在規則表裡', () => {
+    expect(build(withZones([{ ...zoneA, levels: { from: 2, to: 5 } }, zoneB]))).toThrow('練功區 zone-a 的等級段沒有接上前一區')
+    expect(build(withZones([zoneA, { ...zoneB, levels: { from: 6, to: 10 } }]))).toThrow('練功區 zone-b 的等級段沒有接上前一區')
+    expect(build(withZones([zoneA, { ...zoneB, levels: { from: 5, to: 5 } }]))).toThrow('等級段上緣要大於下緣')
+    expect(build(withZones([zoneA, { ...zoneB, id: 'zone-a' }]))).toThrow('練功區 zone-a 的 id 重複')
+    expect(build(withZones([zoneA, { ...zoneB, deathGrade: 'doomed' as never }]))).toThrow('死亡分級不合法：doomed')
+  })
+
+  it('區的順序要和從起點走過去的順序一致', () => {
+    expect(build(withZones([{ ...zoneB, levels: { from: 1, to: 5 } }, { ...zoneA, levels: { from: 5, to: 10 } }]))).toThrow('比前一區更靠近起點')
+  })
+
+  it('共用一張地圖的區要各自宣告矩形，矩形不能重疊、不能超出地圖', () => {
+    const half = (x: number) => ({ x, y: 0, width: 6, height: 2 })
+    const shared = (rects: readonly [Partial<{ x: number; y: number; width: number; height: number }> | undefined, Partial<{ x: number; y: number; width: number; height: number }> | undefined]) =>
+      withZones([
+        testZone('fieldA', 'alpha', { id: 'zone-a', levels: { from: 1, to: 5 }, maps: [{ mapId: 'fieldA', ...(rects[0] ? { rect: { ...half(0), ...rects[0] } } : {}) }] }),
+        testZone('fieldA', 'alpha', { id: 'zone-c', levels: { from: 5, to: 10 }, maps: [{ mapId: 'fieldA', ...(rects[1] ? { rect: { ...half(6), ...rects[1] } } : {}) }] }),
+        testZone('fieldB', 'beta', { id: 'zone-b', levels: { from: 10, to: 15 } }),
+      ])
+
+    expect(build(shared([{}, {}]))).not.toThrow()
+    expect(build(shared([undefined, {}]))).toThrow('練功區 zone-a 與其他區共用地圖 fieldA，要宣告區域矩形')
+    expect(build(shared([{ width: 7 }, {}]))).toThrow('區域矩形重疊')
+    expect(build(shared([{}, { x: 8 }]))).toThrow('練功區 zone-c 在 fieldA 的區域矩形超出地圖')
+  })
+})

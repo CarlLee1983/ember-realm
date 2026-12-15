@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createGame } from './game'
 import { parseMap, type Portal } from './map'
 import { mulberry32 } from './random'
+import { asSettlement, testZone } from './test-worlds'
 import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills, testClasses, gearData, noGear } from './test-support'
 import type { World } from './world'
 
@@ -18,13 +19,13 @@ function twoMaps(overrides: { readonly aPortal?: Partial<Portal>; readonly bMons
     name: '乙',
     portals: [{ at: { x: 0, y: 0 }, to: 'a', arrival: { x: 6, y: 0 } }],
   })
-  return { maps: { a, b }, start: 'a', town: 'a' }
+  return { maps: { a: asSettlement(a), b }, start: 'a', zones: [testZone('b', 'home')] }
 }
 
 const dummy = monsterKind()
 /** 乙地圖的主動怪：離乙的落腳點 4 格，一擊就能打死劍士。 */
 const brute = monsterKind({ name: '凶獸', behaviour: 'aggressive', sightRange: 5, attack: 500, attackIntervalMs: 1000, maxHp: 1000 })
-const kinds = { dummy, brute }
+const kinds = { dummy, brute, boss: dummy }
 
 function goToB(game: ReturnType<typeof createTestGame>) {
   game.dispatch({ type: 'move', to: { x: 7, y: 0 } })
@@ -131,7 +132,7 @@ describe('地上的道具', () => {
 })
 
 describe('回城與死亡', () => {
-  it('在乙使用回城卷軸：回到城鎮那張地圖的出生點，發出 map-changed 與 returned-to-town', () => {
+  it('在乙使用回城卷軸：回到乙綁定的據點（甲）的出生點，發出 map-changed 與 returned-to-town', () => {
     const game = createGameWithInventory(twoMaps(), { ...bare, pack: [{ itemId: 'scroll', quantity: 1 }] }, { monsterKinds: kinds })
     goToB(game)
     game.drainEvents()
@@ -195,10 +196,10 @@ describe('世界資料檢查', () => {
     expect(build(twoMaps({ aPortal: { arrival: { x: 0, y: 0 } } }))).toThrow('落腳點本身是場景切換點')
   })
 
-  it('起點或城鎮不在世界裡、任何一張地圖的生成點引用未知怪物種類，都建立失敗', () => {
+  it('起點不在世界裡、任何一張地圖的生成點引用未知怪物種類，都建立失敗', () => {
     const { maps } = twoMaps()
-    expect(build({ maps, start: 'a', town: 'nowhere' })).toThrow('世界沒有這張地圖：nowhere')
-    expect(() => createTestGame(twoMaps({ bMonster: 'brute' }), { monsterKinds: { dummy } })).toThrow('未知的怪物種類：brute')
+    expect(build({ maps, start: 'nowhere', zones: [] })).toThrow('世界沒有這張地圖：nowhere')
+    expect(() => createTestGame(twoMaps({ bMonster: 'brute' }), { monsterKinds: { dummy, boss: dummy } })).toThrow('未知的怪物種類：brute')
   })
 
   it('切換點不能放在走不過去的格子上', () => {

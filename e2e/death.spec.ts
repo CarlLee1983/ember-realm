@@ -32,6 +32,7 @@ const saveOf = (player: { mapId: string; x: number; y: number }, character: Reco
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
+  visitedSettlements: ['ember-hearth'],
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },
@@ -74,12 +75,12 @@ test('在地城（危險區）倒下：訊息帶區域分級與經驗損失，�
   await expect(priest.getByTestId('recovery-record')).toHaveCount(0)
   const after = await snapshotOf(page)
   expect(after.character).toMatchObject({ exp: 5000, recoveryRecords: [] })
-  expect(after.inventory.gold).toBe(50_000 - 14_138)
+  expect(after.inventory.gold).toBe(50_000 - 17_323)
   expect((await messagesOf(page)).some(line => line.startsWith('祭司為你復原了 2794 點經驗'))).toBe(true)
 })
 
 test('惡名：祭司視窗顯示聲望與價格，贖罪每次補 100 並扣金幣；補到平凡上緣後按鈕停用', async ({ page }) => {
-  await load(page, saveOf(townPriest, characterOf({ hp: 150, reputation: -150 }), 5000))
+  await load(page, saveOf(townPriest, characterOf({ hp: 100, exp: 100, reputation: -150, level: 3, highestLevel: 3 }), 5000))
   await clickNpc(page, 'priest')
   const priest = page.getByRole('dialog', { name: '祭司' })
   await expect(priest.getByTestId('atone-reputation')).toHaveText('聲望 -150（惡名）')

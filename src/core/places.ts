@@ -1,0 +1,25 @@
+import { emit, type Session } from './session'
+import { boundSettlement, zoneAt } from './zones'
+
+/** 玩家站的地圖是還沒到訪的據點：加進到訪清單，發「發現據點」與存檔事件。傳送抵達與走進都走這裡。 */
+export function discoverSettlement(s: Session) {
+  const { settlement } = s.map
+  if (!settlement || s.visited.includes(settlement.id)) return
+  s.visited = [...s.visited, settlement.id]
+  emit(s, { type: 'settlement-discovered', settlementId: settlement.id, name: settlement.name })
+  emit(s, { type: 'save-due' })
+}
+
+/** 玩家所在的區換了（換地圖或在共用地圖上跨過區域邊界）：更新目前所在區，進入區時發「區進入」事件；進據點地圖算離開區，不發事件。 */
+export function syncZone(s: Session) {
+  const zone = zoneAt(s.world, s.mapId, s.player.position)
+  const id = s.map.settlement ? null : (zone?.id ?? null)
+  if (id === s.zoneId) return
+  s.zoneId = id
+  if (zone && id !== null) emit(s, { type: 'zone-entered', zoneId: zone.id, name: zone.name, from: zone.levels.from, to: zone.levels.to })
+}
+
+/** 玩家目前位置綁定的據點（回城與死亡重生的去處）。 */
+export function homeOf(s: Session) {
+  return boundSettlement(s.world, s.mapId, s.player.position)
+}

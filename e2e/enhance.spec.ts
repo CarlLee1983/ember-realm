@@ -29,6 +29,7 @@ const save = {
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
+  visitedSettlements: ['ember-hearth'],
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },

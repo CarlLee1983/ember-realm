@@ -16,7 +16,7 @@ import { isValidRate } from './rates'
 import { deriveStats } from './stats'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒（不遷移）。 */
-export const saveVersion = 6
+export const saveVersion = 7
 
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
@@ -98,12 +98,14 @@ const saveObjectFor = (classes: Classes) =>
     /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
     savedAt: z.iso.datetime(),
     character: characterSchemaFor(classes),
-    /** 玩家所在的地圖與格子；怪物不存，載入時依地圖資料重新生成。地圖 id 或位置在資料裡對不上時，載入回到城鎮出生點。 */
+    /** 玩家所在的地圖與格子；怪物不存，載入時依地圖資料重新生成。地圖 id 或位置在資料裡對不上時，載入回到第一個據點的出生點。 */
     player: z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0) }),
     /** 金幣、背包與身上裝備。 */
     inventory: inventorySchema,
     /** 各地圖地上的道具與它們還能停留多久（毫秒）；死亡掉落的裝備要能撐過重新載入。 */
     groundItems: z.array(z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0), remainingMs: z.int().min(1), loot: groundLootSchema })),
+    /** 到訪過的據點 id（見 GLOSSARY「到訪」）；只驗形狀，資料表沒有的據點載入時丟掉。 */
+    visitedSettlements: z.array(z.string()),
     /** 倉庫內容（不計負重）。 */
     storage: packSchema,
     /** 快捷欄配置（固定格數，空格為 null）。冷卻與增益不存：重新載入視同結束。 */

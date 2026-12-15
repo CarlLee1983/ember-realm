@@ -65,7 +65,7 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
       { skillId: 'cinder-arrow', targetMaxHpAtLeast: 100 },
     ],
     potions: { hp: 4, mp: 0 },
-    ammo: { itemId: 'ash-arrow', target: 150, lowAt: 20 },
+    ammo: { itemId: 'ash-arrow', target: 130, lowAt: 45 },
     drinkBelow: { hp: 0.4 },
     rest: { hpBelow: 0.65, hpUntil: 0.95 },
   },

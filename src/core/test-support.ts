@@ -17,11 +17,15 @@ import type { GameMap } from './map'
 import { mulberry32, type Random } from './random'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
+import { asSettlement } from './test-worlds'
 import type { World } from './world'
 
-/** 只有一張地圖的世界（id 為 main，起點與城鎮都在這張）；單一地圖的測試用。 */
+/**
+ * 只有一張地圖的世界（id 為 main，起點與據點都在這張，沒有練功區）；單一地圖的測試用。
+ * 地圖標成據點（見 asSettlement）：回城與重生都落在這張圖的出生點。
+ */
 export function singleMapWorld(map: GameMap): World {
-  return { maps: { main: map }, start: 'main', town: 'main' }
+  return { maps: { main: asSettlement(map) }, start: 'main', zones: [] }
 }
 
 /** 測試的地圖參數：給一張地圖就包成單圖世界，給 World 就原樣使用。 */

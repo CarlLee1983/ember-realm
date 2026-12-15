@@ -15,6 +15,7 @@ const nearDungeonSave = {
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
+  visitedSettlements: ['ember-hearth'],
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },
@@ -32,7 +33,7 @@ test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面�
   expect(field.player).toMatchObject({ x: 11, y: 1, destination: null, target: null })
   expect(field.npcs).toEqual([])
   expect(field.monsters.slice(0, 5).map(monster => monster.kind)).toEqual(Array.from({ length: 5 }, () => 'ash-beetle'))
-  expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入野外')
+  expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入野外', '進入近野外（1 到 5 級）'])
 
   await walkThroughPortal(page, fieldNorthGate, 'town')
 
@@ -72,6 +73,6 @@ test.describe('地城入口', () => {
     expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-golem', 'forge-colossus']))
     expect(dungeon.monsters.filter(monster => monster.kind !== 'forge-colossus').every(monster => monster.behaviour === 'aggressive')).toBe(true)
     expect(dungeon.monsters.find(monster => monster.kind === 'forge-colossus')).toMatchObject({ x: 18, y: 31, behaviour: 'passive' })
-    expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入地城')
+    expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入地城', '進入地城（10 到 15 級）'])
   })
 })

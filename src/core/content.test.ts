@@ -17,6 +17,7 @@ import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 import { entryChance } from './loot'
 import { inSafeZone } from './map'
+import { deathGradeAt, firstSettlement, settlementsOf, zoneAt, zoneMonsters } from './zones'
 import { expPerKill, goldPerKill } from './economy'
 import { recoveryPrice } from './recovery'
 import { sellPrice, stockPrice } from './shop'
@@ -27,8 +28,8 @@ import { targetGearOf } from './target-gear'
  * 新道具沒人掉。數值本身好不好玩由 balance.test.ts 的模擬負責。
  */
 
-/** 練功區：近野外、野外深處、地城各自的一般怪物種類（來源是 src/data/zones.ts，首領另在 zones-content.test.ts 檢查）。 */
-const zones: Readonly<Record<string, readonly string[]>> = Object.fromEntries(trainingZones.map(zone => [zone.name, zone.monsters]))
+/** 練功區各自的一般怪物種類（來源是區表 src/data/zones.ts，首領另在 zones-content.test.ts 檢查）。 */
+const zones: Readonly<Record<string, readonly string[]>> = Object.fromEntries(trainingZones.map(zone => [zone.name, zoneMonsters(zone)]))
 
 const placeholderWords = /placeholder|佔位|待補|待定|TODO|TBD|XXX/i
 
@@ -151,8 +152,7 @@ describe('內容資料', () => {
   it('每張地圖生成點的怪物種類都有資料，每種怪物都被某張地圖生成，且都歸在某個練功區（一般怪或首領）或是溫馴生物', () => {
     for (const kind of spawnedKinds) expect(monsterKinds[kind], kind).toBeDefined()
     expect([...Object.keys(monsterKinds)].filter(kind => !spawnedKinds.has(kind))).toEqual([])
-    const tame = Object.entries(monsterKinds).flatMap(([kind, data]) => (data.tame ? [kind] : []))
-    expect([...Object.values(zones).flat(), ...trainingZones.map(zone => zone.boss), ...tame].sort()).toEqual([...spawnedKinds].sort())
+    expect([...Object.values(zones).flat(), ...trainingZones.map(zone => zone.boss), ...trainingZones.flatMap(zone => zone.tame)].sort()).toEqual([...spawnedKinds].sort())
   })
 
   it('沒有孤兒道具：每個道具要嘛有怪物掉、要嘛商店賣、要嘛是起始配備', () => {
@@ -215,9 +215,9 @@ describe('內容資料', () => {
     ])
     expect(scrollIds.map(id => items[id]?.rarity)).toEqual(['uncommon', 'uncommon', 'rare', 'rare'])
     expect(scrollIds.map(shopPrice)).toEqual([500, 350, undefined, undefined])
-    expect([...firstZone.monsters, firstZone.boss].flatMap(dropsOf).filter(id => scrollIds.includes(id))).toEqual([])
+    expect([...zoneMonsters(firstZone), firstZone.boss].flatMap(dropsOf).filter(id => scrollIds.includes(id))).toEqual([])
     for (const zone of laterZones) {
-      for (const kind of zone.monsters) expect(dropsOf(kind).filter(id => scrollIds.includes(id)), zone.name + ' 的 ' + kind).toEqual(scrollIds)
+      for (const kind of zoneMonsters(zone)) expect(dropsOf(kind).filter(id => scrollIds.includes(id)), zone.name + ' 的 ' + kind).toEqual(scrollIds)
     }
     for (const boss of bosses) expect(dropsOf(boss).filter(id => scrollIds.includes(id)), boss).toEqual(scrollIds)
   })
@@ -240,10 +240,10 @@ describe('內容資料', () => {
   it('練功區表：等級段從 1 級起首尾相接，每區一般怪物與首領的種類都有資料，一般怪與首領不重複', () => {
     expect(trainingZones[0].levels.from).toBe(1)
     trainingZones.slice(1).forEach((zone, index) => expect(zone.levels.from, zone.name).toBe(trainingZones[index]?.levels.to))
-    const kinds = trainingZones.flatMap(zone => [...zone.monsters, zone.boss])
+    const kinds = trainingZones.flatMap(zone => [...zoneMonsters(zone), zone.boss])
     for (const zone of trainingZones) {
       expect(zone.levels.to, zone.name).toBeGreaterThan(zone.levels.from)
-      for (const kind of [...zone.monsters, zone.boss]) expect(monsterKinds[kind], zone.name + ' ' + kind).toBeDefined()
+      for (const kind of [...zoneMonsters(zone), zone.boss]) expect(monsterKinds[kind], zone.name + ' ' + kind).toBeDefined()
     }
     expect(new Set(kinds).size).toBe(kinds.length)
   })
@@ -355,32 +355,36 @@ describe('狀態與魔法抗性', () => {
 })
 
 describe('死亡分級資料', () => {
-  const mapsOf = (zone: (typeof trainingZones)[number]) =>
-    Object.entries(world.maps).filter(([, map]) => map.monsterSpawns.some(spawn => [...zone.monsters, zone.boss].includes(spawn.kind)))
-
-  it('每個練功區有合法分級；地圖的分級等於所屬區（含首領所在地），同一張地圖上的區同級', () => {
+  it('每個練功區有合法分級；區裡每個生成點（一般怪、溫馴生物、首領）依所在格查到的區就是這一區，所以死亡分級跟著區走', () => {
     for (const zone of trainingZones) {
       expect(deathGrades, zone.id).toContain(zone.deathGrade)
-      const homes = mapsOf(zone)
-      expect(homes.length, zone.id).toBeGreaterThan(0)
-      for (const [id, map] of homes) expect(map.deathGrade, `${zone.id} 在 ${id}`).toBe(zone.deathGrade)
-      const bossMap = Object.values(world.maps).find(map => map.monsterSpawns.some(spawn => spawn.kind === zone.boss))
-      expect(bossMap?.deathGrade, `${zone.id} 首領`).toBe(zone.deathGrade)
+      const members = [...zoneMonsters(zone), ...zone.tame, zone.boss]
+      const spawns = Object.entries(world.maps).flatMap(([mapId, map]) => map.monsterSpawns.filter(spawn => members.includes(spawn.kind)).map(spawn => ({ mapId, spawn })))
+      expect(new Set(spawns.map(({ spawn }) => spawn.kind)), zone.id).toEqual(new Set(members))
+      for (const { mapId, spawn } of spawns) {
+        expect(zoneAt(world, mapId, spawn.at)?.id, `${spawn.kind} 在 ${mapId} (${spawn.at.x}, ${spawn.at.y})`).toBe(zone.id)
+        expect(deathGradeAt(world, mapId, spawn.at), `${spawn.kind} 在 ${mapId}`).toBe(zone.deathGrade)
+      }
     }
   })
 
-  it('城鎮是安全；有怪物的地圖分級合法', () => {
-    expect(world.maps[world.town]?.deathGrade).toBe('safe')
-    for (const map of Object.values(world.maps)) expect(deathGrades).toContain(map.deathGrade)
+  it('據點整張都是安全區（分級恆為安全）；每個據點服務至少一個練功區', () => {
+    const settlements = settlementsOf(world)
+    expect(settlements.length).toBeGreaterThan(0)
+    for (const { id, mapId } of settlements) {
+      const map = world.maps[mapId]
+      expect(map && deathGradeAt(world, mapId, map.spawn), id).toBe('safe')
+      expect(trainingZones.some(zone => zone.settlement === id), id).toBe(true)
+    }
   })
 
-  it('規則表單調（安全 ≤ 一般 ≤ 危險）；豁免等級不超過第一個一般區之上的等級段', () => {
+  it('規則表單調（安全 ≤ 一般 ≤ 危險）；豁免等級之上還有練功區（死亡懲罰有用武之地）', () => {
     const { safe, normal, danger } = deathRules.grades
     expect(safe.expLoss).toBeLessThanOrEqual(normal.expLoss)
     expect(normal.expLoss).toBeLessThanOrEqual(danger.expLoss)
     expect(safe.gearDrop).toBeLessThanOrEqual(normal.gearDrop)
     expect(normal.gearDrop).toBeLessThanOrEqual(danger.gearDrop)
-    expect(deathRules.exemptLevel).toBeLessThan(trainingZones[0].levels.to)
+    expect(trainingZones.some(zone => zone.levels.to > deathRules.exemptLevel)).toBe(true)
   })
   it('復原單價表的段起點對齊練功區表的每一段，單價隨區遞減（區內固定，區間的總價窗口由 balance.test.ts 守）', () => {
     const table = deathRules.recovery.pricePerExp
@@ -392,8 +396,8 @@ describe('死亡分級資料', () => {
     }
   })
 
-  it('祭司站在城鎮的安全區內', () => {
-    const town = world.maps[world.town]
+  it('祭司站在第一個據點的安全區內', () => {
+    const town = world.maps[firstSettlement(world).mapId]
     const priest = town?.npcs.find(npc => npc.role === 'priest')
     expect(priest).toBeDefined()
     expect(town && priest && inSafeZone(town, priest.at)).toBe(true)
@@ -402,7 +406,7 @@ describe('死亡分級資料', () => {
 
 describe('聲望資料', () => {
   const spawnedOn = (kind: string) => Object.entries(world.maps).filter(([, map]) => map.monsterSpawns.some(spawn => spawn.kind === kind)).map(([id]) => id)
-  const hostile = (zone: (typeof trainingZones)[number]) => zone.monsters.map(kind => monsterKinds[kind]?.reputation ?? 0)
+  const hostile = (zone: (typeof trainingZones)[number]) => zoneMonsters(zone).map(kind => monsterKinds[kind]?.reputation ?? 0)
 
   it('每種怪物都帶整數的聲望變化量；一般敵對怪為正且越深的區越大，首領比同區一般怪大', () => {
     for (const [kind, data] of Object.entries(monsterKinds)) expect(Number.isInteger(data.reputation), kind).toBe(true)
@@ -414,16 +418,19 @@ describe('聲望資料', () => {
     })
   })
 
-  it('溫馴生物：聲望大幅為負、被動、近野外與野外深處各至少一種有生成點、地城沒有', () => {
+  it('溫馴生物：聲望大幅為負、被動、列在區表的溫馴清單；危險區沒有，其餘每區至少一種、每種都有生成點', () => {
     const tame = Object.entries(monsterKinds).filter(([, data]) => data.tame)
     for (const [kind, data] of tame) {
       expect(data.reputation, kind).toBeLessThanOrEqual(-100)
       expect(data.behaviour, kind).toBe('passive')
-      expect(spawnedOn(kind), kind).not.toContain('dungeon')
+      expect(trainingZones.filter(zone => zone.tame.includes(kind)).length, kind).toBe(1)
     }
-    const onField = new Set(world.maps.field?.monsterSpawns.map(spawn => spawn.kind))
-    expect(tame.filter(([kind]) => onField.has(kind)).length).toBeGreaterThanOrEqual(2)
-    expect(world.maps.dungeon?.monsterSpawns.some(spawn => monsterKinds[spawn.kind]?.tame)).toBe(false)
+    expect(trainingZones.flatMap(zone => zone.tame).sort()).toEqual(tame.map(([kind]) => kind).sort())
+    for (const zone of trainingZones) {
+      if (zone.deathGrade === 'danger') expect(zone.tame, zone.id).toEqual([])
+      else expect(zone.tame.length, zone.id).toBeGreaterThanOrEqual(1)
+      for (const kind of zone.tame) expect(spawnedOn(kind).length, kind).toBeGreaterThan(0)
+    }
   })
 
   it('規則表單調：受敬重 < 平凡 < 惡名的掉裝倍率；購買價受敬重 ≤ 平凡 ≤ 惡名；賣出價反過來；贖罪補不進受敬重', () => {

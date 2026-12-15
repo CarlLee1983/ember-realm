@@ -1,10 +1,11 @@
 import type { Items } from '../data/items'
 import type { MonsterKinds } from '../data/monsters'
 import type { TrainingZone } from '../data/zones'
+import { zoneMonsters } from './zones'
 
 /** 這個練功區的怪物（含首領）掉寶表裡的所有道具 id。 */
 function dropsOf(zone: TrainingZone, kinds: MonsterKinds): readonly string[] {
-  return [...zone.monsters, zone.boss].flatMap(kind => (kinds[kind]?.loot?.entries ?? []).map(entry => entry.itemId))
+  return [...zoneMonsters(zone), zone.boss].flatMap(kind => (kinds[kind]?.loot?.entries ?? []).map(entry => entry.itemId))
 }
 
 /**

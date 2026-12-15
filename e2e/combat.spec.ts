@@ -18,11 +18,11 @@ test('走到怪旁點擊，角色追上去普攻，打倒後經驗增加，訊�
   await clickTile(page, first)
 
   await expect.poll(async () => (await snapshotOf(page)).player.target).toBe(first.id)
-  await expect.poll(async () => (await snapshotOf(page)).character?.exp, { timeout: 30_000 }).toBe(6)
+  await expect.poll(async () => (await snapshotOf(page)).character?.exp, { timeout: 30_000 }).toBe(1)
   const messages = await page.evaluate(() => window.__ember!.messages())
   expect(messages.some(message => message.startsWith('你攻擊灰燼甲蟲'))).toBe(true)
   expect(messages).toContain('你擊倒了灰燼甲蟲')
-  expect(messages).toContain('獲得 6 點經驗')
+  expect(messages).toContain('獲得 1 點經驗')
   const distances = await page.evaluate(() => window.__ember!.attackDistances())
   expect(distances.length).toBeGreaterThan(0)
   // 出手時雙方在相鄰格的格心上：直線相鄰 1、斜角相鄰 √2。
@@ -58,12 +58,12 @@ test('角色資訊視窗開著時隨戰鬥即時更新；30 級以前升級不�
   await startNearLevelUp(page)
   const characterWindow = page.getByRole('dialog', { name: '角色資訊' })
   await page.keyboard.press('KeyC')
-  await expect(page.getByTestId('info-exp')).toHaveText('1450')
+  await expect(page.getByTestId('info-exp')).toHaveText('1490')
   await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)
 
   await defeatNearestMonster(page)
   await expect(page.getByTestId('info-level')).toHaveText('2')
-  await expect(page.getByTestId('info-exp')).toHaveText('70')
+  await expect(page.getByTestId('info-exp')).toHaveText('6')
   await expect(page.getByTestId('info-hp')).toHaveText('120 / 120')
   await expect(page.getByTestId('remaining')).toHaveText('0')
   await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)

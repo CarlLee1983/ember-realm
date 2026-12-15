@@ -8,9 +8,11 @@ import { addRecord } from './recovery'
 import { tierRule } from './reputation'
 import { calm, spawnMonsters } from './monsters'
 import { noStatus } from './status'
-import { deathGradeAt, portalAt, tileOf, type Tile } from './map'
+import { portalAt, tileOf, type Tile } from './map'
+import { discoverSettlement, homeOf, syncZone } from './places'
 import { emit, findersOf, playerStats, type Session } from './session'
 import { mapOf, type MapId } from './world'
+import { deathGradeAt } from './zones'
 
 /** 把玩家放到某一格並解除所有鎖定（追擊、撿取、互動、移動路徑）。 */
 function placePlayer(s: Session, at: Tile) {
@@ -31,25 +33,29 @@ function enterMap(s: Session, id: MapId, arrival: Tile) {
   s.monsters = spawnMonsters(s.map, s.monsterKinds)
   s.respawns = []
   emit(s, { type: 'map-changed', mapId: id, name: s.map.name })
+  discoverSettlement(s)
+  syncZone(s)
 }
 
-/** 把玩家送回城鎮出生點；回城與死亡重生共用。已在城鎮那張地圖時只是回到出生點，怪物解除鎖定。 */
-function moveToTown(s: Session) {
-  if (s.mapId !== s.world.town) {
-    enterMap(s, s.world.town, mapOf(s.world, s.world.town).spawn)
+/** 把玩家送回目前所在練功區綁定的據點出生點；回城與死亡重生共用。已在那個據點的地圖時只是回到出生點，怪物解除鎖定。 */
+function moveToSettlement(s: Session) {
+  const home = homeOf(s)
+  if (s.mapId !== home.mapId) {
+    enterMap(s, home.mapId, mapOf(s.world, home.mapId).spawn)
     return
   }
   placePlayer(s, s.map.spawn)
   s.monsters = s.monsters.map(calm)
+  syncZone(s)
 }
 
 /**
- * 死亡：先結算懲罰（扣經驗、可能降級、可能掉一件裝備在死亡地點），再回城鎮重生點，HP/MP 依新等級與剩下的裝備補滿；
+ * 死亡：先結算懲罰（扣經驗、可能降級、可能掉一件裝備在死亡地點），再回綁定據點的重生點，HP/MP 依新等級與剩下的裝備補滿；
  * 損失經驗留一筆復原紀錄；損失與掉落要撐過重新載入，所以最後發 save-due。
  */
 export function die(s: Session, state: CharacterState): CharacterState {
   const at = tileOf(s.player.position)
-  const grade = deathGradeAt(s.map, s.player.position)
+  const grade = deathGradeAt(s.world, s.mapId, s.player.position)
   const settled = applyDeath(state, s.inventory, s.gear, { grade, rules: s.deathRules, reputationDropFactor: tierRule(s.reputationRules, state.reputation).gearDrop, casual: s.casualMode, random: s.random })
   const recorded = settled.expLost > 0 ? addRecord(settled.state, s.deathRules.recovery, state.level, settled.expLost) : null
   const death = { ...settled, state: recorded?.state ?? settled.state }
@@ -69,14 +75,14 @@ export function die(s: Session, state: CharacterState): CharacterState {
     mapId: s.mapId,
     tile: at,
   })
-  moveToTown(s)
+  moveToSettlement(s)
   emit(s, { type: 'save-due' })
   const stats = playerStats(s, death.state)
   return { ...death.state, hp: stats.hpMax, mp: stats.mpMax, satiety: satietyAfterRespawn(death.state.satiety) }
 }
 
 export function returnToTown(s: Session) {
-  moveToTown(s)
+  moveToSettlement(s)
   emit(s, { type: 'returned-to-town' })
   emit(s, { type: 'save-due' })
 }

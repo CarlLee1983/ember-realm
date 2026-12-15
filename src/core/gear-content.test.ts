@@ -6,6 +6,7 @@ import { monsterKinds } from '../data/monsters'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
+import { zoneMonsters } from './zones'
 
 /**
  * 裝備資料的一致性（欄位、武器類型、防具材質、彈藥）：直接檢查正式資料。
@@ -16,7 +17,7 @@ const shopIds = new Set(Object.values(world.maps).flatMap(map => map.npcs.flatMa
 const dropIds = (kinds: readonly string[]) => new Set(kinds.flatMap(kind => (monsterKinds[kind]?.loot?.entries ?? []).map(entry => entry.itemId)))
 const allDrops = dropIds(Object.keys(monsterKinds))
 const obtainable = (itemId: string) => shopIds.has(itemId) || allDrops.has(itemId)
-const zoneDrops = (zoneId: string) => dropIds(trainingZones.find(zone => zone.id === zoneId)?.monsters ?? [])
+const zoneDrops = (zoneId: string) => dropIds(zoneMonsters(trainingZones.find(zone => zone.id === zoneId) ?? { shallow: [], deep: [] }))
 const itemList = Object.entries(items)
 
 describe('裝備資料', () => {

@@ -23,6 +23,7 @@ const save = {
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
   groundItems: [],
+  visitedSettlements: ['ember-hearth'],
   casualMode: false,
   muted: false,
   rates: { exp: 1, gold: 1, drop: 1 },
@@ -185,7 +186,7 @@ test('強化過的裝備：欄位與清單顯示「+N 名稱」、含強化的�
   await expect(row('+6 生鏽短劍').getByTestId('item-bonuses')).toHaveText('加成：武器攻擊 +8')
   await expect(row('+6 生鏽短劍').getByTestId('item-next-step')).toHaveText('下一階 +7：成功率 45%')
   await expect(row('+6 生鏽短劍').getByTestId('level-requirement')).toHaveCount(0)
-  await expect(row('餘燼長劍').getByTestId('level-requirement')).toHaveText('等級不足：最低 28 級')
+  await expect(row('餘燼長劍').getByTestId('level-requirement')).toHaveText('等級不足：最低 15 級')
   await expect(row('武器強化卷軸').getByTestId('scroll-info')).toHaveText('可強化武器：安全線 +6，過線失敗會毀損')
   await expect(row('熾燃武器卷軸').getByTestId('scroll-info')).toHaveText('可強化武器：安全線 +6，過線失敗會毀損；熾燃：成功時一次加 1 到 3 階')
 })

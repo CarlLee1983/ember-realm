@@ -1,4 +1,3 @@
-import type { DeathGrade } from '../data/death'
 import type { PriceTable } from '../data/prices'
 
 /** 整數格座標。 */
@@ -75,11 +74,17 @@ export interface Portal {
   readonly arrival: Tile
 }
 
+/** 據點（見 GLOSSARY）：id 在世界裡唯一，name 是顯示名稱；據點的重生點就是所在地圖的出生點。 */
+export interface Settlement {
+  readonly id: string
+  readonly name: string
+}
+
 export interface GameMap {
   /** 進入場景時訊息欄顯示的名稱。 */
   readonly name: string
-  /** 死亡分級（見 GLOSSARY）；安全區矩形內一律視為安全，見 deathGradeAt。 */
-  readonly deathGrade: DeathGrade
+  /** 有這個欄位的地圖是據點：整張是安全區、沒有怪物；回城與死亡重生落在據點地圖的出生點。非據點地圖綁定哪個據點只由區表決定（見 src/core/zones.ts）。 */
+  readonly settlement?: Settlement
   readonly width: number
   readonly height: number
   readonly terrain: readonly (readonly Terrain[])[]
@@ -96,7 +101,7 @@ export interface GameMap {
 /** 地圖上除了地形與怪物之外的設定：名稱、城鎮的安全區與 NPC、場景切換點。 */
 export interface MapLayout {
   readonly name?: string
-  readonly deathGrade?: DeathGrade
+  readonly settlement?: Settlement
   readonly safeZone?: readonly Rect[]
   readonly npcs?: readonly NpcDef[]
   readonly portals?: readonly Portal[]
@@ -110,18 +115,18 @@ const glyphs: Readonly<Record<string, Terrain>> = {
   ',': 'stone',
 }
 
-export function inSafeZone(map: GameMap, point: Point): boolean {
+/** 這個點所在的格子在矩形內。 */
+export function inRect(rect: Rect, point: Point): boolean {
   const { x, y } = tileOf(point)
-  return map.safeZone.some(zone => x >= zone.x && x < zone.x + zone.width && y >= zone.y && y < zone.y + zone.height)
+  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
 }
 
-/** 死亡當下的分級：站在安全區矩形內一律安全，否則取地圖的分級。 */
-export function deathGradeAt(map: GameMap, point: Point): DeathGrade {
-  return inSafeZone(map, point) ? 'safe' : map.deathGrade
+export function inSafeZone(map: GameMap, point: Point): boolean {
+  return map.safeZone.some(zone => inRect(zone, point))
 }
 
-/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內都視為地圖資料錯誤。 */
-export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', deathGrade = 'normal', safeZone = [], npcs = [], portals = [] }: MapLayout = {}): GameMap {
+/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內、據點地圖沒有整張圈進安全區（所以也不能放怪物）都視為地圖資料錯誤。 */
+export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', settlement, safeZone = [], npcs = [], portals = [] }: MapLayout = {}): GameMap {
   const terrain = rows.map(row =>
     [...row].map(glyph => {
       const kind = glyphs[glyph]
@@ -129,13 +134,14 @@ export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: re
       return kind
     }),
   )
-  const map = { name, deathGrade, width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs, portals }
+  const map: GameMap = { name, ...(settlement ? { settlement } : {}), width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs, portals }
   for (const npc of npcs) {
     if (!isWalkable(map, npc.at)) throw new Error(`NPC ${npc.id} 站在不可通行的格子`)
     if (npcs.some(other => other !== npc && other.id === npc.id)) throw new Error(`NPC id 重複：${npc.id}`)
   }
   for (const portal of portals) if (!isWalkable(map, portal.at)) throw new Error(`場景切換點在不可通行的格子：(${portal.at.x}, ${portal.at.y})`)
   for (const { kind, at } of monsterSpawns) if (inSafeZone(map, at)) throw new Error(`怪物 ${kind} 生成在安全區內`)
+  if (settlement && !terrain.every((line, y) => line.every((_, x) => inSafeZone(map, { x, y })))) throw new Error(`據點 ${settlement.id} 的地圖必須整張都是安全區`)
   return map
 }
 

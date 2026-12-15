@@ -6,7 +6,8 @@ import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave, type SaveData } from './save'
 import { experienceCurve } from './experience'
-import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, testItems, testSkills, type InventoryFixture, type TestGameOptions, saveGear, testClasses, gearData, wearing } from './test-support'
+import { collectUntil, createGameWithInventory, monsterKind, noGear, scriptedRandom, singleMapWorld, testItems, testSkills, type InventoryFixture, type TestGameOptions, saveGear, testClasses, gearData, wearing } from './test-support'
+import { gradedWorld, testZone } from './test-worlds'
 import type { World } from './world'
 
 const row = '..........'
@@ -199,7 +200,7 @@ describe('休閒模式', () => {
   })
 
   it('set-casual-mode：建角前被拒；切換時發出 save-due，沒變就不發；快照與存檔帶著旗標', () => {
-    const empty = createGame({ world: { maps: { main: arena }, start: 'main', town: 'main' }, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData })
+    const empty = createGame({ world: singleMapWorld(arena), random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData })
     expect(empty.dispatch({ type: 'set-casual-mode', enabled: true })).toEqual({ ok: false, reason: 'no-character' })
 
     const game = fight({})
@@ -241,13 +242,13 @@ describe('掉在野外的裝備', () => {
   /** 城（出生點 (0, 0)，(7, 0) 通野外）與野外（入口 (1, 0)，狼在 (5, 0)，(0, 0) 回城）。 */
   const world: World = {
     maps: {
-      town: parseMap([row], { x: 0, y: 0 }, [], { name: '城', portals: [{ at: { x: 7, y: 0 }, to: 'field', arrival: { x: 1, y: 0 } }] }),
+      town: parseMap([row], { x: 0, y: 0 }, [], { name: '城', settlement: { id: 'home', name: '城' }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], portals: [{ at: { x: 7, y: 0 }, to: 'field', arrival: { x: 1, y: 0 } }] }),
       field: parseMap([row], { x: 1, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { name: '野', portals: [{ at: { x: 0, y: 0 }, to: 'town', arrival: { x: 6, y: 0 } }] }),
     },
     start: 'town',
-    town: 'town',
+    zones: [testZone('field', 'home')],
   }
-  const options = { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0.99), character: { level: 11, exp: 5000 } }
+  const options = { monsterKinds: { wolf, boss: monsterKind() }, random: scriptedRandom(0.5, 0.5, 0.01, 0.99), character: { level: 11, exp: 5000 } }
   const savedAt = new Date('2026-12-14T00:00:00.000Z')
 
   function dieInField() {
@@ -292,7 +293,7 @@ describe('掉在野外的裝備', () => {
     const parsed = parseSaveText(serializeSave(game.save(savedAt) as SaveData), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
     expect(parsed.save.groundItems).toEqual([{ mapId: 'field', x: 1, y: 0, remainingMs: 200_000, loot: { kind: 'item', itemId: 'vest', enhancement: 0, quantity: 1 } }])
-    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
+    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: { wolf, boss: monsterKind() }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(loaded.snapshot()).toMatchObject({ casualMode: true, mapId: 'town', character: { level: 11, highestLevel: 11, exp: 3603 } })
     loaded.dispatch({ type: 'move', to: { x: 7, y: 0 } })
@@ -303,9 +304,9 @@ describe('掉在野外的裝備', () => {
 
 describe('死亡分級', () => {
   const snapshotAt = (grade: 'safe' | 'normal' | 'danger', safeZone: { x: number; y: number; width: number; height: number }[] = []) =>
-    parseMap([row], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { deathGrade: grade, safeZone })
-  const loss = (map: ReturnType<typeof snapshotAt>, character = { level: 11, exp: 5000 }, inventory = geared) => {
-    const game = createGameWithInventory(map, inventory, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0), character })
+    gradedWorld(parseMap([row], { x: 0, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { safeZone }), grade)
+  const loss = (place: Parameters<typeof createGameWithInventory>[0], character = { level: 11, exp: 5000 }, inventory = geared) => {
+    const game = createGameWithInventory(place, inventory, { monsterKinds: { wolf, boss: monsterKind() }, random: scriptedRandom(0.5, 0.5, 0.01, 0), character })
     const events = dieOnce(game)
     return { game, death: deathOf(events) }
   }
@@ -318,7 +319,7 @@ describe('死亡分級', () => {
 
   it('危險區的掉裝機率是一般區的兩倍：亂數 0.07 在一般區（5%）不掉、在危險區（10%）掉', () => {
     const dropAt = (grade: 'normal' | 'danger') => {
-      const game = createGameWithInventory(snapshotAt(grade), geared, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.07, 0), character: { level: 11, exp: 5000 } })
+      const game = createGameWithInventory(snapshotAt(grade), geared, { monsterKinds: { wolf, boss: monsterKind() }, random: scriptedRandom(0.5, 0.5, 0.07, 0), character: { level: 11, exp: 5000 } })
       return deathOf(dieOnce(game))
     }
     expect(dropAt('normal')).toMatchObject({ dropped: null })
@@ -327,7 +328,7 @@ describe('死亡分級', () => {
 
   it('死在安全區矩形內視為安全，即使地圖是危險：快照的分級也隨位置變化', () => {
     const map = snapshotAt('danger', [{ x: 0, y: 0, width: 3, height: 1 }])
-    const game = createGameWithInventory(map, geared, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.01, 0), character: { level: 11, exp: 5000 } })
+    const game = createGameWithInventory(map, geared, { monsterKinds: { wolf, boss: monsterKind() }, random: scriptedRandom(0.5, 0.5, 0.01, 0), character: { level: 11, exp: 5000 } })
     expect(game.snapshot().deathGrade).toBe('safe')
     game.dispatch({ type: 'move', to: { x: 3, y: 0 } })
     collectUntil(game, () => game.snapshot().player.x >= 3)
@@ -342,12 +343,12 @@ describe('死亡分級', () => {
   it('死亡分級不在規則表裡：建立遊戲就丟例外', () => {
     const small = { ...deathRules, grades: { ...deathRules.grades } } as { grades: Record<string, unknown> }
     delete small.grades.danger
-    expect(() => createGameWithInventory(snapshotAt('danger'), bare, { deathRules: small as typeof deathRules })).toThrow('死亡分級不合法')
+    expect(() => createGameWithInventory(snapshotAt('danger'), bare, { monsterKinds: { wolf, boss: monsterKind() }, deathRules: small as typeof deathRules })).toThrow('死亡分級不合法')
   })
 
   it('掉裝機率相乘後夾在 1：基準機率 0.6 乘危險區 2 仍是必掉，亂數序列不變', () => {
     const rules = { ...deathRules, gearDropChance: 0.6 }
-    const game = createGameWithInventory(snapshotAt('danger'), geared, { monsterKinds: { wolf }, random: scriptedRandom(0.5, 0.5, 0.999, 0), character: { level: 11, exp: 5000 }, deathRules: rules })
+    const game = createGameWithInventory(snapshotAt('danger'), geared, { monsterKinds: { wolf, boss: monsterKind() }, random: scriptedRandom(0.5, 0.5, 0.999, 0), character: { level: 11, exp: 5000 }, deathRules: rules })
     expect(deathOf(dieOnce(game))).toMatchObject({ dropped: { itemId: 'blade' } })
   })
 })
