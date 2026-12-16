@@ -17,11 +17,11 @@ function validSave(): SaveData {
 
 describe('已學技能存檔', () => {
   it('存檔裡快捷欄引用了還沒學會的技能，那格讀入時清成空格', () => {
-    const save = { ...validSave(), hotbar: [{ kind: 'skill', skillId: 'guard' }, { kind: 'skill', skillId: 'rally' }, null, null, null, null, null, null] } satisfies SaveData
+    const save = { ...validSave(), hotbar: [{ kind: 'skill', skillId: 'guard' }, { kind: 'skill', skillId: 'rally' }, ...Array.from({ length: 14 }, () => null)] } satisfies SaveData
 
     const loaded = reload(save)
 
-    expect(loaded.snapshot().hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : null))).toEqual([null, 'rally', null, null, null, null, null, null])
+    expect(loaded.snapshot().hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : null))).toEqual([null, 'rally', ...Array.from({ length: 14 }, () => null)])
   })
 
   const bareMap = parseMap([row], { x: 0, y: 0 })

@@ -1,10 +1,10 @@
-import { hotbarSize, type Hotbar, type HotbarEntry } from '../data/hotbar'
+import { hotbarPageSize, hotbarSize, type Hotbar, type HotbarEntry } from '../data/hotbar'
 import { freezeDeep } from './events'
 import { countInPack, type PackEntry } from './inventory'
 import { itemInfo, type ItemInfo, type Items } from './items'
 import { skillSnapshot, type Skills, type SkillSnapshot } from './skills'
 
-export { hotbarSize, type Hotbar, type HotbarEntry }
+export { hotbarPageSize, hotbarSize, type Hotbar, type HotbarEntry }
 
 /** not-learned：技能在資料表裡，但這個角色還沒學會；passive-skill：被動技能學會就生效，不進快捷欄。 */
 export type HotbarRejection = 'invalid-slot' | 'empty-slot' | 'unknown-skill' | 'not-learned' | 'passive-skill' | 'item-not-found' | 'not-usable'

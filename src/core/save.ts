@@ -7,16 +7,18 @@ import { storageRules } from '../data/storage'
 import { reputationRules } from '../data/reputation'
 import type { Classes } from '../data/classes'
 import { hotbarSize } from '../data/hotbar'
+import { hireRules } from '../data/mercenaries'
 import { isValidName } from './character'
 import { expToNextLevel, levelCap } from './experience'
 import { equipmentBonuses, type GearRules } from './equipment'
 import { isStackable } from './items'
 import { savedSlotsUsed } from './storage'
 import { isValidRate } from './rates'
+import { savedCompanionSchema, savedFormSchema } from './save-companions'
 import { deriveStats } from './stats'
 
 /** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒（不遷移）。 */
-export const saveVersion = 7
+export const saveVersion = 8
 
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
@@ -115,8 +117,12 @@ const saveObjectFor = (classes: Classes) =>
     quests: z.record(z.string(), z.discriminatedUnion('state', [z.object({ state: z.literal('active'), kills: z.int().min(0) }), z.object({ state: z.literal('done') })])),
     /** 倉庫內容（不計負重）。 */
     storage: packSchema,
-    /** 快捷欄配置（固定格數，空格為 null）。冷卻與增益不存：重新載入視同結束。 */
+    /** 快捷欄配置（固定格數，兩頁共 16 格，空格為 null；目前頁不存）。冷卻與增益不存：重新載入視同結束。 */
     hotbar: z.array(hotbarEntrySchema.nullable()).length(hotbarSize),
+    /** 雇用的傭兵（召喚物不存）；數量上限見 saveSchemaFor，資料表沒有的種類載入時丟掉，HP 與剩餘契約載入時夾值。 */
+    companions: z.array(savedCompanionSchema),
+    /** 形態（沒有形態是 null）；資料表沒有的形態載入時丟掉，剩餘時間載入時夾在可能的最長持續時間內。 */
+    form: savedFormSchema,
     /** 已學會的技能 id；只驗形狀，資料表沒有的技能載入時丟掉，快捷欄引用沒學會的技能也一併清成空格。 */
     learnedSkills: z.array(z.string()),
     /** 休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。 */
@@ -127,11 +133,12 @@ const saveObjectFor = (classes: Classes) =>
     rates: z.object({ exp: rateValue, gold: rateValue, drop: rateValue }),
   })
 
-/** 整份存檔的檢查：進行中的等級任務最多一個；限時道具必須帶剩餘毫秒；堆疊型道具不得帶強化階；HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
+/** 整份存檔的檢查：進行中的等級任務最多一個；傭兵不得超過 hireRules.limit；限時道具必須帶剩餘毫秒；堆疊型道具不得帶強化階；HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）；有形態時 HP 不設上限檢查（形態的最大 HP 加成要看形態資料，載入時再夾到實際上限）。 */
 const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
   saveObjectFor(classes).check(ctx => {
-    const { character, inventory, storage, groundItems, quests } = ctx.value
+    const { character, inventory, storage, groundItems, quests, companions, form } = ctx.value
     if (Object.values(quests).filter(state => state.state === 'active').length > 1) ctx.issues.push({ code: 'custom', message: '進行中的等級任務多於一個', input: quests, path: ['quests'] })
+    if (companions.length > hireRules.limit) ctx.issues.push({ code: 'custom', message: '傭兵多於資料的同時上限', input: companions, path: ['companions'] })
     const checkStackable = (entry: { itemId: string; enhancement: number }, path: (string | number)[]) => {
       const def = Object.hasOwn(gear.items, entry.itemId) ? gear.items[entry.itemId] : undefined
       if (def && isStackable(def.kind) && entry.enhancement > 0) ctx.issues.push({ code: 'custom', message: '堆疊型道具不能有強化階', input: entry.enhancement, path: [...path, 'enhancement'] })
@@ -146,7 +153,7 @@ const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
     const classDef = Object.hasOwn(classes, character.classId) ? classes[character.classId] : undefined
     if (!classDef) return
     const { hpMax, mpMax } = deriveStats(character.attributes, character.level, classDef, equipmentBonuses(inventory, gear))
-    if (character.hp > hpMax) ctx.issues.push({ code: 'custom', message: 'hp 超過上限', input: character.hp, path: ['character', 'hp'] })
+    if (character.hp > hpMax && form === null) ctx.issues.push({ code: 'custom', message: 'hp 超過上限', input: character.hp, path: ['character', 'hp'] })
     if (character.mp > mpMax) ctx.issues.push({ code: 'custom', message: 'mp 超過上限', input: character.mp, path: ['character', 'mp'] })
   })
 

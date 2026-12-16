@@ -1,5 +1,5 @@
 import type { Game } from '../../core/game'
-import { hotbarSize, type HotbarEntry } from '../../core/hotbar'
+import { hotbarPageSize, type HotbarEntry } from '../../core/hotbar'
 import { button, el } from './dom'
 import { rejectMessages } from './labels'
 
@@ -8,7 +8,7 @@ export function hotbarAssign(game: Game, entry: HotbarEntry, name: string, repor
   const select = el(
     'select',
     { 'aria-label': `${name}要設到的快捷欄格` },
-    ...Array.from({ length: hotbarSize }, (_, slot) => el('option', { value: String(slot) }, String(slot + 1))),
+    ...Array.from({ length: hotbarPageSize }, (_, slot) => el('option', { value: String(slot) }, String(slot + 1))),
   )
   const assign = button('設到快捷欄', `把${name}設到快捷欄`, () => {
     const slot = Number(select.value)

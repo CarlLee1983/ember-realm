@@ -252,8 +252,7 @@ describe('世界資料', () => {
       'hp-potion',
       'mp-potion',
       'return-scroll',
-      null,
-      null,
+      ...Array.from({ length: 10 }, () => null),
     ])
   })
 })

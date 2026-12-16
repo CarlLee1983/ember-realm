@@ -1,6 +1,6 @@
 import type { ItemUse } from '../data/items'
 import { clampVitals, type CharacterState } from './character'
-import { activeForm, selectableForms } from './form-gear'
+import { activeForm, formEntry, selectableForms } from './form-gear'
 import { emit, playerStats, type Session } from './session'
 
 export { activeForm, replacedSkillId, selectableForms, skillBlockedByForm, wornGear, type ActiveForm, type SelectableForm } from './form-gear'
@@ -29,7 +29,7 @@ export function checkTransform(s: Session, state: CharacterState, use: Extract<I
  */
 export function startForm(s: Session, state: CharacterState, formId: string, durationMs: number): CharacterState {
   const others = s.playerStatus.entries.filter(entry => entry.kind !== 'form')
-  s.playerStatus = { ...s.playerStatus, entries: [...others, { kind: 'form', strength: 0, stacks: 1, endsAt: s.timeMs + durationMs, nextTickAt: 0, formId }] }
+  s.playerStatus = { ...s.playerStatus, entries: [...others, formEntry(formId, s.timeMs, durationMs)] }
   emit(s, { type: 'status-applied', target: playerActor, status: 'form', durationMs })
   return announce(s, state, formId)
 }

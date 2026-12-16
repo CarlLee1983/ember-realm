@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { hotbarSize, type HotbarSlotSnapshot } from '../core/hotbar'
+import { hotbarPageSize, type HotbarSlotSnapshot } from '../core/hotbar'
 import type { AmmoDisplay } from './ammo-display'
 import { itemIcon, skillIcon } from './art'
 import { colorValue, hudLayout, palette, panelDepth, rarityColors, textColors } from './theme'
@@ -26,7 +26,7 @@ export class HotbarView {
     const text = (x: number, y: number, size: string = font.fontSize, color: string = textColors.body) =>
       scene.add.text(x, y, '', { ...font, fontSize: size, color }).setScrollFactor(0).setDepth(panelDepth + 4)
     this.ammo = text(hudLayout.ammo.x, hudLayout.ammo.y).setOrigin(1, 0)
-    this.slots = Array.from({ length: hotbarSize }, (_, index) => {
+    this.slots = Array.from({ length: hotbarPageSize }, (_, index) => {
       const x = hotbar.x + index * hotbar.slotWidth
       scene.add
         .zone(x, hotbar.y, hotbar.slotWidth, hotbar.slotHeight)

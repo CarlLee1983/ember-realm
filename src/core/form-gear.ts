@@ -5,6 +5,7 @@ import { weaponProfile, type WeaponProfile } from './equipment'
 import type { InventoryState } from './inventory'
 import type { DerivedStatKey, DerivedStats } from './stats'
 import type { Session } from './session'
+import type { StatusEntry } from './status'
 
 /** 玩家身上生效中的形態：id、資料與結束的模擬時間（毫秒）。 */
 export interface ActiveForm {
@@ -21,6 +22,11 @@ export function activeForm(s: Pick<Session, 'playerStatus' | 'forms'>): ActiveFo
   const entry = s.playerStatus.entries.find(other => other.kind === 'form')
   const def = entry?.formId === undefined ? undefined : s.forms[entry.formId]
   return entry?.formId !== undefined && def ? { id: entry.formId, def, endsAt: entry.endsAt } : null
+}
+
+/** 玩家身上的形態狀態條目（開始形態與載入存檔共用）：從 timeMs 起算持續 durationMs。 */
+export function formEntry(formId: string, timeMs: number, durationMs: number): StatusEntry {
+  return { kind: 'form', strength: 0, stacks: 1, endsAt: timeMs + durationMs, nextTickAt: 0, formId }
 }
 
 /**

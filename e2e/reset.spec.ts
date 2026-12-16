@@ -14,6 +14,8 @@ const veteran = {
   storage: [],
   learnedSkills: starterSkills,
   hotbar: [{ kind: 'item', itemId: 'attribute-reset' }, ...emptyHotbar.slice(1)],
+  companions: [],
+  form: null,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
   bossRespawns: {},

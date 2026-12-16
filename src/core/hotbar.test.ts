@@ -7,7 +7,7 @@ import type { StarterKit } from '../data/starter-kit'
 
 const map = parseMap(['..........'], { x: 0, y: 0 })
 const bare = noGear
-const empty = Array.from({ length: 8 }, () => null)
+const empty = Array.from({ length: 16 }, () => null)
 
 describe('快捷欄指令', () => {
   it('建角前所有相關指令都被拒', () => {
@@ -19,7 +19,7 @@ describe('快捷欄指令', () => {
     expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: false, reason: 'no-character' })
   })
 
-  it('沒有起始配備時，新角色有 8 個空格', () => {
+  it('沒有起始配備時，新角色有 16 個空格（兩頁）', () => {
     expect(createGameWithCharacter(map).snapshot().hotbar).toEqual(empty)
   })
 
@@ -31,14 +31,14 @@ describe('快捷欄指令', () => {
     expect(game.dispatch({ type: 'set-hotbar', slot: 3, entry: { kind: 'item', itemId: 'elixir' } })).toEqual({ ok: true })
 
     const { hotbar } = game.snapshot()
-    expect(hotbar).toHaveLength(8)
+    expect(hotbar).toHaveLength(16)
     expect(hotbar[0]).toEqual({
       kind: 'skill',
       skill: { id: 'smash', name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, cooldownRemainingMs: 0 },
     })
     expect(hotbar[7]).toMatchObject({ kind: 'item', item: { id: 'tonic', name: '傷藥' }, quantity: 3 })
     expect(hotbar[3]).toMatchObject({ kind: 'item', item: { id: 'elixir' }, quantity: 0 })
-    expect(hotbar.filter(slot => slot === null)).toHaveLength(5)
+    expect(hotbar.filter(slot => slot === null)).toHaveLength(13)
   })
 
   it('後放的覆蓋原本的，null 清空該格', () => {
@@ -55,7 +55,7 @@ describe('快捷欄指令', () => {
     const game = createGameWithCharacter(map)
     const skill = { kind: 'skill', skillId: 'smash' } as const
 
-    expect(game.dispatch({ type: 'set-hotbar', slot: 8, entry: skill })).toEqual({ ok: false, reason: 'invalid-slot' })
+    expect(game.dispatch({ type: 'set-hotbar', slot: 16, entry: skill })).toEqual({ ok: false, reason: 'invalid-slot' })
     expect(game.dispatch({ type: 'set-hotbar', slot: -1, entry: skill })).toEqual({ ok: false, reason: 'invalid-slot' })
     expect(game.dispatch({ type: 'set-hotbar', slot: 1.5, entry: skill })).toEqual({ ok: false, reason: 'invalid-slot' })
     expect(game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'nope' } })).toEqual({ ok: false, reason: 'unknown-skill' })
@@ -70,7 +70,7 @@ describe('快捷欄指令', () => {
     const game = createGameWithCharacter(map)
 
     expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'empty-slot' })
-    expect(game.dispatch({ type: 'use-hotbar', slot: 8 })).toEqual({ ok: false, reason: 'invalid-slot' })
+    expect(game.dispatch({ type: 'use-hotbar', slot: 16 })).toEqual({ ok: false, reason: 'invalid-slot' })
     expect(game.dispatch({ type: 'use-hotbar', slot: -1 })).toEqual({ ok: false, reason: 'invalid-slot' })
   })
 })

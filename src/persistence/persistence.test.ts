@@ -172,6 +172,20 @@ describe('舊版存檔的保留', () => {
     expect(conflict.items.get(legacyBackupKey)).toBe(earlier)
   })
 
+  it('版本 7 的存檔（沒有同伴與形態、快捷欄 8 格）被拒、原文保留，主存檔不動', () => {
+    const { companions: _companions, form: _form, hotbar, ...rest } = savedGame()
+    const legacyV7 = JSON.stringify({ ...rest, version: 7, hotbar: hotbar.slice(0, 8) })
+    const { storage, items } = memoryStorage({ [saveStorageKey]: legacyV7 })
+    const store = createSaveStore(storage, testClasses, saveGear)
+    expect(store.load()).toEqual({ status: 'rejected', reason: 'unsupported-version' })
+
+    expect(store.backUpRaw('unsupported-version')).toBe('copied')
+
+    expect(items.get(legacyBackupKey)).toBe(legacyV7)
+    expect(items.get(saveStorageKey)).toBe(legacyV7)
+    expect(items.has(corruptBackupKey)).toBe(false)
+  })
+
   it('沒有舊版存檔時 legacyText 是 null', () => {
     expect(createSaveStore(memoryStorage().storage, testClasses, saveGear).legacyText()).toBeNull()
   })

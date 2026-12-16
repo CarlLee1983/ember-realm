@@ -22,6 +22,8 @@ const outsideSave = {
   storage: [],
   learnedSkills: starterSkills,
   hotbar: emptyHotbar.map((_, slot) => (slot === 3 ? { kind: 'item', itemId: 'hp-potion' } : slot === 5 ? { kind: 'item', itemId: 'return-scroll' } : null)),
+  companions: [],
+  form: null,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
   bossRespawns: {},
@@ -52,6 +54,8 @@ const bookSave = (level: number) => ({
   storage: [],
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
+  companions: [],
+  form: null,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
   bossRespawns: {},
@@ -108,8 +112,7 @@ test('新角色有預設快捷欄與起始配備：兩個起手技能在 1、2 �
     'HP 藥水×2',
     'MP 藥水×1',
     '回城卷軸×1',
-    null,
-    null,
+    ...emptyHotbar.slice(6),
   ])
   expect(inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll', 'ember-waymark'])
 })

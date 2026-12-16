@@ -47,7 +47,9 @@ describe('存出', () => {
       bossRespawns: {},
       quests: {},
       storage: [],
-      hotbar: [null, null, null, null, null, null, null, null],
+      hotbar: Array.from({ length: 16 }, () => null),
+      companions: [],
+      form: null,
       learnedSkills: ['smash', 'rally'],
       casualMode: false,
       muted: false,
@@ -342,6 +344,7 @@ describe('快捷欄存檔', () => {
     null,
     null,
     { kind: 'item', itemId: 'scroll' },
+    ...Array.from({ length: 8 }, () => null),
   ] as const
 
   function saved(game: Game): SaveData {
@@ -363,7 +366,7 @@ describe('快捷欄存檔', () => {
     const parsed = parseSaveText(serializeSave(save), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存出的存檔應該通過驗證')
     const loaded = reload(parsed.save)
-    expect(loaded.snapshot().hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : slot?.kind === 'item' ? slot.item.id : null))).toEqual(['smash', 'tonic', null, 'guard', null, null, null, 'scroll'])
+    expect(loaded.snapshot().hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : slot?.kind === 'item' ? slot.item.id : null))).toEqual(['smash', 'tonic', null, 'guard', null, null, null, 'scroll', ...Array.from({ length: 8 }, () => null)])
     expect(loaded.snapshot().hotbar[1]).toMatchObject({ kind: 'item', quantity: 2 })
   })
 
@@ -380,11 +383,11 @@ describe('快捷欄存檔', () => {
   })
 
   it('資料表裡沒有的技能或道具（存檔來自別的版本）讀入時清成空格', () => {
-    const save = { ...validSave(), hotbar: [{ kind: 'skill', skillId: 'gone' }, { kind: 'item', itemId: 'gone' }, { kind: 'item', itemId: 'sword' }, { kind: 'skill', skillId: 'smash' }, null, null, null, null] } satisfies SaveData
+    const save = { ...validSave(), hotbar: [{ kind: 'skill', skillId: 'gone' }, { kind: 'item', itemId: 'gone' }, { kind: 'item', itemId: 'sword' }, { kind: 'skill', skillId: 'smash' }, ...Array.from({ length: 12 }, () => null)] } satisfies SaveData
 
     const loaded = reload(save)
 
-    expect(loaded.snapshot().hotbar.map(slot => slot?.kind ?? null)).toEqual([null, null, null, 'skill', null, null, null, null])
+    expect(loaded.snapshot().hotbar.map(slot => slot?.kind ?? null)).toEqual([null, null, null, 'skill', ...Array.from({ length: 12 }, () => null)])
   })
 
   it('快捷欄欄位不合格的存檔被拒，並指出欄位', () => {
@@ -398,7 +401,7 @@ describe('快捷欄存檔', () => {
     expect(reject([...hotbar, null])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar' })
     expect(reject([{ kind: 'spell', skillId: 'smash' }, ...hotbar.slice(1)])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar.0.kind' })
     expect(reject([{ kind: 'skill' }, ...hotbar.slice(1)])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar.0.skillId' })
-    expect(reject([...hotbar.slice(1), { kind: 'item', itemId: 5 }])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar.7.itemId' })
+    expect(reject([...hotbar.slice(1), { kind: 'item', itemId: 5 }])).toEqual({ ok: false, reason: 'invalid-structure', detail: 'hotbar.15.itemId' })
   })
 })
 

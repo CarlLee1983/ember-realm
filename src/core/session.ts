@@ -35,6 +35,7 @@ import { checkLearningData, restoreLearned, skillSources, type SkillSource } fro
 import { checkNpcStock } from './npcs'
 import { checkQuests } from './quest-check'
 import { restoreQuests } from './quest-state'
+import { restoreCompanions, restoreForm } from './save-companions'
 import type { QuestLog } from './quests'
 import { restoreRecords } from './recovery'
 import { giveStarterKit } from './starter-kit'
@@ -160,7 +161,7 @@ export interface Session {
   /** 技能冷卻結束的模擬時間；沒有記錄就是可以用。 */
   cooldowns: Readonly<Record<string, number>>
   buffs: readonly ActiveBuff[]
-  /** 玩家身上的狀態與護盾；不存檔，死亡時清掉。 */
+  /** 玩家身上的狀態與護盾；死亡時清掉。只有形態存檔（見 save-companions.ts），其餘不存。 */
   playerStatus: StatusState
   casualMode: boolean
   muted: boolean
@@ -178,7 +179,7 @@ export interface Session {
   satietyClockMs: number
   events: GameEvent[]
   monsters: readonly MonsterState[]
-  /** 同伴清單（依編號由小到大）；不存檔。 */
+  /** 同伴清單（依編號由小到大）；只有雇用來源的傭兵存檔（見 save-companions.ts），召喚物不存。 */
   companions: readonly CompanionState[]
   nextCompanionId: number
   respawns: readonly PendingRespawn[]
@@ -276,6 +277,10 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     load: 'normal',
   }
   session.monsters = monstersOnEntry(session)
+  if (save) {
+    restoreForm(session, save.form)
+    restoreCompanions(session, save.companions)
+  }
   if (session.character) session.character = clampVitals(session.character, playerStats(session, session.character))
   session.load = currentLoad(session)
   return session

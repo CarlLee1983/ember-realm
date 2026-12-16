@@ -14,6 +14,8 @@ const save = {
   storage: [],
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
+  companions: [],
+  form: null,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
   bossRespawns: {},

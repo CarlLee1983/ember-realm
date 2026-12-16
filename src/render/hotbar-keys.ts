@@ -1,9 +1,9 @@
 import type { Game, RejectReason } from '../core/game'
-import { hotbarSize } from '../core/hotbar'
+import { hotbarPageSize } from '../core/hotbar'
 import { onShortcut } from './shortcut'
 
 /** 數字鍵 1 到 8 依序對應快捷欄第 1 到 8 格。 */
-const hotbarKeyCodes = Array.from({ length: hotbarSize }, (_, slot) => `Digit${slot + 1}`)
+const hotbarKeyCodes = Array.from({ length: hotbarPageSize }, (_, slot) => `Digit${slot + 1}`)
 
 /** 按數字鍵使用快捷欄；被拒（MP 不足、冷卻中、沒有目標……）時把原因交給 onRejected。 */
 export function bindHotbarKeys(game: Game, onRejected: (reason: RejectReason) => void) {

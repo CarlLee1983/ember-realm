@@ -17,6 +17,7 @@ import { questSnapshots, savedQuests, type QuestSnapshot } from './quest-state'
 import type { Rates } from './rates'
 import { reputationTier } from './reputation'
 import { saveVersion, type SaveData } from './save'
+import { savedCompanions, savedForm } from './save-companions'
 import { attributesOf, bonusesFor, classOf, statsWith, type Session } from './session'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
 import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
@@ -71,7 +72,7 @@ export interface Snapshot {
   readonly classSkills: readonly ClassSkillSnapshot[]
   /** 生效中的增益與剩餘時間。 */
   readonly buffs: readonly BuffSnapshot[]
-  /** 玩家身上的狀態（含護盾）：種類、強度與剩餘時間；狀態不存檔。 */
+  /** 玩家身上的狀態（含護盾）：種類、強度與剩餘時間；只有形態存檔。 */
   readonly statuses: readonly StatusSnapshot[]
   /** 目前的形態（外觀、修正、技能集規則與剩餘時間）；沒有形態為 null。形態的剩餘時間會存檔。 */
   readonly form: FormSnapshot | null
@@ -173,6 +174,8 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     inventory: savedInventory(s),
     storage: s.storage.map(({ itemId, enhancement, quantity }) => ({ itemId, enhancement, quantity })),
     hotbar: s.hotbar.map(entry => entry && { ...entry }),
+    companions: savedCompanions(s),
+    form: savedForm(s),
     learnedSkills: [...s.learned],
     casualMode: s.casualMode,
     muted: s.muted,

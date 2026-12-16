@@ -14,6 +14,8 @@ const savedWithPoints = (str: number, unspentPoints: number) => ({
   storage: [],
   learnedSkills: starterSkills,
   hotbar: emptyHotbar,
+  companions: [],
+  form: null,
   groundItems: [],
   visitedSettlements: ['ember-hearth'],
   bossRespawns: {},

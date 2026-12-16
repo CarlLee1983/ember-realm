@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test'
+import { hotbarSize } from '../src/data/hotbar'
 import { saveVersion } from '../src/core/save'
 
-/** 存檔裡全空的快捷欄（8 格）。 */
-export const emptyHotbar = Array.from({ length: 8 }, () => null)
+/** 存檔裡全空的快捷欄（兩頁共 16 格）。 */
+export const emptyHotbar = Array.from({ length: hotbarSize }, () => null)
 
 /** 守爐衛建角時就學會的技能；存檔 fixture 的 learnedSkills 用它。 */
 export const starterSkills = ['flame-strike', 'ash-ward']
@@ -114,6 +115,8 @@ export async function startNearLevelUp(page: Page) {
     storage: [],
     learnedSkills: starterSkills,
     hotbar: emptyHotbar,
+    companions: [],
+    form: null,
     groundItems: [],
     visitedSettlements: ['ember-hearth'],
     bossRespawns: {},
@@ -151,6 +154,8 @@ export function wardenSave(overrides: Readonly<Record<string, unknown>> = {}) {
     storage: [],
     learnedSkills: starterSkills,
     hotbar: emptyHotbar,
+    companions: [],
+    form: null,
     groundItems: [],
     visitedSettlements: ['ember-hearth'],
     bossRespawns: {},

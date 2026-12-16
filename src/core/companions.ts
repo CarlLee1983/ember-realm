@@ -39,6 +39,8 @@ export interface CompanionState extends Mover {
   readonly skillId: string | null
   /** 雇用它的條目 id（傭兵，契約時限就是 `expiresAt`）；召喚物為 null。 */
   readonly hireId: string | null
+  /** 生成時的強度參數（存檔存它，載入時重算 stats）。 */
+  readonly power: number
   readonly stats: CompanionStats
   readonly hp: number
   readonly mode: CompanionMode
@@ -117,8 +119,8 @@ export function settleNear(s: Session, companion: CompanionState): CompanionStat
   return { ...companion, position: { x: at.x, y: at.y }, route: [], chaseGoal: null, target: null, placed: true }
 }
 
-/** 生成一隻同伴（召喚與雇用共用的入口，只認種類加強度）：放在玩家旁最近的空格，沒有就待生成。名額由呼叫端先檢查。 */
-export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt, hireId = null }: SpawnRequest): CompanionState {
+/** 依種類與強度造出一隻滿 HP、還沒放到場上的同伴（拿下一個編號）。 */
+function newCompanion(s: Session, { kind, power, skillId, expiresAt, hireId = null }: SpawnRequest): CompanionState {
   const kindData = companionKindOf(s, kind)
   const stats = statsOf(kindData, power)
   const id = s.nextCompanionId
@@ -129,6 +131,7 @@ export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt, hi
     kindData,
     skillId,
     hireId,
+    power,
     stats,
     hp: stats.maxHp,
     position: { x: s.player.position.x, y: s.player.position.y },
@@ -143,10 +146,20 @@ export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt, hi
     status: noStatus,
     buffs: [],
   }
-  const pending = { ...bare, hp: effectiveStats(s, bare).maxHp }
-  const settled = settleNear(s, pending)
+  return { ...bare, hp: effectiveStats(s, bare).maxHp }
+}
+
+/** 生成一隻同伴（召喚與雇用共用的入口，只認種類加強度）：放在玩家旁最近的空格，沒有就待生成。名額由呼叫端先檢查。 */
+export function spawnCompanion(s: Session, request: SpawnRequest): CompanionState {
+  const settled = settleNear(s, newCompanion(s, request))
   s.companions = [...s.companions, settled]
   return settled
+}
+
+/** 載入存檔時放回一隻同伴：HP 夾在 1 到有效最大值之間；不發生成事件（附近沒空格就待生成，之後放得下才發）。 */
+export function restoreCompanion(s: Session, request: SpawnRequest, hp: number) {
+  const fresh = newCompanion(s, request)
+  s.companions = [...s.companions, settleNear(s, { ...fresh, hp: Math.max(1, Math.min(hp, fresh.hp)), placed: true })]
 }
 
 /** 換地圖、回城、傳送與死亡重生之後：所有同伴（編號小到大）一起出現在玩家旁；放不下的待生成。 */
