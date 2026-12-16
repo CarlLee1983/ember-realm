@@ -84,8 +84,8 @@ export function shopTrip(ctx: ShopContext, supplyFactor = 1) {
   const stock = merchant?.stock ?? []
   const goldNow = () => read().inventory.gold
   const buy = (itemId: string, quantity: number) => send({ type: 'buy', itemId, quantity })
-  const scroll = stock.find(entry => items[entry.item.id]?.use?.kind === 'return-to-town')
-  const hasScroll = () => read().inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-town')
+  const scroll = stock.find(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')
+  const hasScroll = () => read().inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')
   if (scroll && !hasScroll() && goldNow() >= scroll.price) buy(scroll.item.id, 1)
   // 先備一半的藥水與箭矢，再看有沒有買得起的裝備，剩下的錢補滿藥水。
   const topUpPotions = (kind: PotionKind, target: number) => {

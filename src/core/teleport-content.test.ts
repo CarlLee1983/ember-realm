@@ -16,8 +16,7 @@ const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, i
 const waymarks = Object.entries(items).filter(([, item]) => item.use?.kind === 'open-teleport')
 
 describe('傳送資料', () => {
-  it('傳送費依據點順序 150／600／2000，越遠越貴；正式世界的據點都查得到價格', () => {
-    expect(teleportRules.fees).toEqual([150, 600, 2000])
+  it('每個據點自帶傳送費 150／600／2000，越遠越貴', () => {
     expect(newGame().snapshot().settlements).toEqual([
       { id: 'ember-hearth', name: '爐火鎮', visited: true, fee: 150, here: true },
       { id: 'ember-ferry', name: '餘燼渡', visited: false, fee: 600, here: false },

@@ -39,7 +39,7 @@ export const keepMap = parseMap(
   [],
   {
     name: '灰冠堡',
-    settlement: { id: 'ashen-keep', name: '灰冠堡' },
+    settlement: { id: 'ashen-keep', name: '灰冠堡', teleportFee: 2000 },
     safeZone: [{ x: 0, y: 0, width: 28, height: 26 }],
     portals: [
       { at: { x: 13, y: 0 }, to: 'mine', arrival: { x: 11, y: 50 } },

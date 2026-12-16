@@ -133,16 +133,16 @@ describe('地上的道具', () => {
 })
 
 describe('回城與死亡', () => {
-  it('在乙使用回城卷軸：回到乙綁定的據點（甲）的出生點，發出 map-changed 與 returned-to-town', () => {
+  it('在乙使用回城卷軸：回到乙綁定的據點（甲）的出生點，發出 map-changed 與 returned-to-settlement', () => {
     const game = createGameWithInventory(twoMaps(), { ...bare, pack: [{ itemId: 'scroll', quantity: 1 }] }, { monsterKinds: kinds })
     goToB(game)
     game.drainEvents()
 
-    expect(game.dispatch({ type: 'return-to-town' })).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: true })
 
-    expect(game.drainEvents().filter(event => event.type === 'map-changed' || event.type === 'returned-to-town')).toEqual([
+    expect(game.drainEvents().filter(event => event.type === 'map-changed' || event.type === 'returned-to-settlement')).toEqual([
       { type: 'map-changed', mapId: 'a', name: '甲' },
-      { type: 'returned-to-town' },
+      { type: 'returned-to-settlement' },
     ])
     expect(game.snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })
   })

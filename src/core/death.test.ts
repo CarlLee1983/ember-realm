@@ -242,7 +242,7 @@ describe('掉在野外的裝備', () => {
   /** 城（出生點 (0, 0)，(7, 0) 通野外）與野外（入口 (1, 0)，狼在 (5, 0)，(0, 0) 回城）。 */
   const world: World = completeZones({
     maps: {
-      town: parseMap([row], { x: 0, y: 0 }, [], { name: '城', settlement: { id: 'home', name: '城' }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], portals: [{ at: { x: 7, y: 0 }, to: 'field', arrival: { x: 1, y: 0 } }] }),
+      town: parseMap([row], { x: 0, y: 0 }, [], { name: '城', settlement: { id: 'home', name: '城', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], portals: [{ at: { x: 7, y: 0 }, to: 'field', arrival: { x: 1, y: 0 } }] }),
       field: parseMap([row], { x: 1, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { name: '野', portals: [{ at: { x: 0, y: 0 }, to: 'town', arrival: { x: 6, y: 0 } }] }),
     },
     start: 'town',

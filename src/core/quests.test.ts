@@ -28,7 +28,7 @@ function enterField(game: Game) {
   game.drainEvents()
 }
 
-function backToTown(game: Game) {
+function backToSettlement(game: Game) {
   game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
   collectUntil(game, () => game.snapshot().mapId === 'alpha')
   standAt(game, 4, 1)
@@ -134,7 +134,7 @@ describe('等級任務：擊殺型的進度', () => {
     const game = startGame()
     enterField(game)
     slay(game, 1)
-    backToTown(game)
+    backToSettlement(game)
     game.dispatch({ type: 'accept-quest', questId: 'q-slay' })
     game.drainEvents()
     enterField(game)
@@ -263,7 +263,7 @@ describe('等級任務：回報', () => {
     game.dispatch({ type: 'accept-quest', questId: 'q-late' })
     enterField(game)
     slay(game, 3)
-    backToTown(game)
+    backToSettlement(game)
 
     expect(game.dispatch({ type: 'report-quest', questId: 'q-late' })).toEqual({ ok: true })
 
@@ -276,7 +276,7 @@ describe('等級任務：回報', () => {
     enterField(game)
     slay(game, 1)
     slay(game, 2)
-    backToTown(game)
+    backToSettlement(game)
 
     expect(game.dispatch({ type: 'report-quest', questId: 'q-slay' })).toEqual({ ok: true })
 
@@ -326,7 +326,7 @@ describe('等級任務：放棄', () => {
     expect(game.dispatch({ type: 'abandon-quest', questId: 'q-slay' })).toEqual({ ok: true })
 
     expect(game.drainEvents()).toEqual([{ type: 'quest-abandoned', questId: 'q-slay', name: '清掃獵場' }, { type: 'save-due' }])
-    backToTown(game)
+    backToSettlement(game)
     expect(statusOf(game, 'q-slay')).toBe('available')
     game.dispatch({ type: 'accept-quest', questId: 'q-slay' })
     expect(game.snapshot().quests[0]).toMatchObject({ status: 'active', progress: 0 })

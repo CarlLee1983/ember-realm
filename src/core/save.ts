@@ -72,7 +72,7 @@ const packSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1
 /** 身上裝備：欄位 id 對各格的道具實例（戒指兩格）；欄位不存在或放了不屬於它的道具，載入時當作不存在。 */
 const equipmentSchema = z.record(z.string(), z.array(z.object(instanceFields).nullable()))
 
-/** 背包的一筆：限時道具另帶剩餘毫秒（非負整數；超過期限夾回期限、0 載入時丟掉，見 restoreInventory）。 */
+/** 背包的一筆：限時道具另帶剩餘毫秒（非負整數；超過期限夾回期限、0 載入時丟掉，見 restoreInventory）；限時道具缺它整份存檔被拒（見 saveSchemaFor）。 */
 const inventoryPackSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1), remainingMs: z.int().min(0).optional() }))
 
 const inventorySchema = z.object({
@@ -127,7 +127,7 @@ const saveObjectFor = (classes: Classes) =>
     rates: z.object({ exp: rateValue, gold: rateValue, drop: rateValue }),
   })
 
-/** 整份存檔的檢查：進行中的等級任務最多一個；堆疊型道具不得帶強化階；HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
+/** 整份存檔的檢查：進行中的等級任務最多一個；限時道具必須帶剩餘毫秒；堆疊型道具不得帶強化階；HP／MP 不得超過職業算出的上限加上身上裝備的加成（讀入時裝備對不上的，再夾到實際上限）。 */
 const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
   saveObjectFor(classes).check(ctx => {
     const { character, inventory, storage, groundItems, quests } = ctx.value
@@ -136,7 +136,10 @@ const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
       const def = Object.hasOwn(gear.items, entry.itemId) ? gear.items[entry.itemId] : undefined
       if (def && isStackable(def.kind) && entry.enhancement > 0) ctx.issues.push({ code: 'custom', message: '堆疊型道具不能有強化階', input: entry.enhancement, path: [...path, 'enhancement'] })
     }
-    inventory.pack.forEach((entry, index) => checkStackable(entry, ['inventory', 'pack', index]))
+    inventory.pack.forEach((entry, index) => {
+      checkStackable(entry, ['inventory', 'pack', index])
+      if (entry.remainingMs === undefined && Object.hasOwn(gear.items, entry.itemId) && gear.items[entry.itemId]?.timed) ctx.issues.push({ code: 'custom', message: '限時道具缺少剩餘毫秒', input: entry.itemId, path: ['inventory', 'pack', index, 'remainingMs'] })
+    })
     storage.forEach((entry, index) => checkStackable(entry, ['storage', index]))
     groundItems.forEach(({ loot }, index) => loot.kind === 'item' && checkStackable(loot, ['groundItems', index, 'loot']))
     if (savedSlotsUsed(storage, gear.items) > storageRules.slotLimit) ctx.issues.push({ code: 'custom', message: '倉庫格數超過上限', input: storage.length, path: ['storage'] })

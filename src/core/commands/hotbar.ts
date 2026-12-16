@@ -3,7 +3,7 @@ import { hotbarEntryAt, setHotbarSlot } from '../hotbar'
 import type { Session } from '../session'
 import type { CommandOf, CommandResult } from './types'
 
-type HotbarCommand = CommandOf<'set-hotbar' | 'use-hotbar' | 'use-item' | 'return-to-town'>
+type HotbarCommand = CommandOf<'set-hotbar' | 'use-hotbar' | 'use-item' | 'return-to-settlement'>
 
 /** 快捷欄配置，以及技能與消耗品的使用（快捷欄、背包視窗、回城卷軸共用同一套規則）。 */
 export function runHotbarCommand(s: Session, command: HotbarCommand): CommandResult {
@@ -23,8 +23,8 @@ export function runHotbarCommand(s: Session, command: HotbarCommand): CommandRes
     }
     case 'use-item':
       return useItem(s, character, command.itemId)
-    case 'return-to-town': {
-      const scroll = s.inventory.pack.find(({ itemId }) => s.items[itemId]?.use?.kind === 'return-to-town')
+    case 'return-to-settlement': {
+      const scroll = s.inventory.pack.find(({ itemId }) => s.items[itemId]?.use?.kind === 'return-to-settlement')
       return scroll ? useItem(s, character, scroll.itemId) : { ok: false, reason: 'item-not-found' }
     }
   }

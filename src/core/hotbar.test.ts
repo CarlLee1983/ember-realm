@@ -16,7 +16,7 @@ describe('快捷欄指令', () => {
     expect(game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'smash' } })).toEqual({ ok: false, reason: 'no-character' })
     expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-character' })
     expect(game.dispatch({ type: 'use-item', itemId: 'tonic' })).toEqual({ ok: false, reason: 'no-character' })
-    expect(game.dispatch({ type: 'return-to-town' })).toEqual({ ok: false, reason: 'no-character' })
+    expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: false, reason: 'no-character' })
   })
 
   it('沒有起始配備時，新角色有 8 個空格', () => {

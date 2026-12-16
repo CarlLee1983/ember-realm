@@ -101,6 +101,8 @@ export interface Portal {
 export interface Settlement {
   readonly id: string
   readonly name: string
+  /** 向傳送師傳送「到這個據點」的費用（金幣，非負整數）；按預設金幣倍率平衡，是金幣出口之一（ADR 0004）。 */
+  readonly teleportFee: number
 }
 
 export interface GameMap {

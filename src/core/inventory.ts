@@ -261,11 +261,12 @@ export function inventorySnapshot(inventory: InventoryState, rules: GearRules, s
   })
 }
 
-/** 限時道具帶存檔的剩餘毫秒（沒存的算整段期限、超過期限夾回期限、已歸零的丟掉）；其他道具照強化階夾值放進背包。 */
+/** 限時道具帶存檔的剩餘毫秒（超過期限夾回期限、已歸零的丟掉；沒帶的存檔在 parseSave 就被拒，到這裡是呼叫端的錯）；其他道具照強化階夾值放進背包。 */
 function restoreEntry(state: InventoryState, rules: GearRules, entry: SaveInventory['pack'][number]): InventoryState {
   const timed = rules.items[entry.itemId]?.timed
   if (!timed) return addItem(state, rules.items, entry.itemId, entry.quantity, legalEnhancement(rules, entry))
-  const remainingMs = Math.min(entry.remainingMs ?? timed.durationMs, timed.durationMs)
+  if (entry.remainingMs === undefined) throw new Error(`限時道具缺少剩餘毫秒：${entry.itemId}`)
+  const remainingMs = Math.min(entry.remainingMs, timed.durationMs)
   return remainingMs > 0 ? { ...state, pack: addTimed(state.pack, entry.itemId, entry.quantity, remainingMs) } : state
 }
 

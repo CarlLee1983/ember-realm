@@ -203,7 +203,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (hpRatio < strategy.drinkBelow.hp) {
       const potion = bestPotion(snap, 'hp')
       if (potion) send({ type: 'use-item', itemId: potion })
-      else if (hpRatio < ESCAPE_HP && snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-town')) send({ type: 'return-to-town' })
+      else if (hpRatio < ESCAPE_HP && snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) send({ type: 'return-to-settlement' })
     }
     if (strategy.drinkBelow.mp !== undefined && c.mp / c.derived.mpMax < strategy.drinkBelow.mp) {
       const potion = bestPotion(snap, 'mp')

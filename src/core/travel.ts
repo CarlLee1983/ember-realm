@@ -88,9 +88,9 @@ export function teleportToSettlement(s: Session, destination: SettlementRef) {
   enterMap(s, destination.mapId, mapOf(s.world, destination.mapId).spawn)
 }
 
-export function returnToTown(s: Session) {
+export function returnToSettlement(s: Session) {
   moveToSettlement(s)
-  emit(s, { type: 'returned-to-town' })
+  emit(s, { type: 'returned-to-settlement' })
   emit(s, { type: 'save-due' })
 }
 

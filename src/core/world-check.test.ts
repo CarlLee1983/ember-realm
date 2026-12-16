@@ -21,9 +21,18 @@ describe('世界資料檢查：據點', () => {
     const { maps } = twoTownWorld()
     const noSettlement = Object.fromEntries(Object.entries(maps).map(([id, map]) => [id, { ...map, settlement: undefined }]))
     expect(build({ maps: noSettlement, start: 'alpha', zones: [] })).toThrow('世界沒有據點')
-    expect(build({ ...twoTownWorld(), maps: { ...maps, beta: { ...maps.beta!, settlement: { id: 'alpha', name: '重複' } } } })).toThrow('據點 id 重複：alpha')
-    const island = parseMap(['..'], { x: 0, y: 0 }, [], { settlement: { id: 'island', name: '孤島' }, safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })
+    expect(build({ ...twoTownWorld(), maps: { ...maps, beta: { ...maps.beta!, settlement: { id: 'alpha', name: '重複', teleportFee: 150 } } } })).toThrow('據點 id 重複：alpha')
+    const island = parseMap(['..'], { x: 0, y: 0 }, [], { settlement: { id: 'island', name: '孤島', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })
     expect(build({ ...twoTownWorld(), maps: { ...maps, island } })).toThrow('據點 island 從起點走不到')
+  })
+
+  it('據點的傳送費不是非負整數，建立失敗（0 是合法的免費）', () => {
+    const { maps } = twoTownWorld()
+    const withFee = (teleportFee: number) => build({ ...twoTownWorld(), maps: { ...maps, beta: { ...maps.beta!, settlement: { id: 'beta', name: '乙鎮', teleportFee } } } })
+
+    expect(withFee(-1)).toThrow('據點 beta 的傳送費要是非負整數：-1')
+    expect(withFee(1.5)).toThrow('據點 beta 的傳送費要是非負整數：1.5')
+    expect(withFee(0)).not.toThrow()
   })
 
   it('據點缺少必備的 NPC 角色（傳入的角色清單是資料），建立失敗；角色補齊就建得起來', () => {
@@ -41,15 +50,15 @@ describe('世界資料檢查：據點', () => {
   })
 
   it('據點地圖要整張是安全區，所以也不能放怪物（組地圖時就擋）', () => {
-    expect(() => parseMap(['...'], { x: 0, y: 0 }, [], { settlement: { id: 's', name: '鎮' }, safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })).toThrow('必須整張都是安全區')
-    expect(() => parseMap(['...'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 2, y: 0 } }], { settlement: { id: 's', name: '鎮' }, safeZone: [{ x: 0, y: 0, width: 3, height: 1 }] })).toThrow('生成在安全區內')
+    expect(() => parseMap(['...'], { x: 0, y: 0 }, [], { settlement: { id: 's', name: '鎮', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 2, height: 1 }] })).toThrow('必須整張都是安全區')
+    expect(() => parseMap(['...'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 2, y: 0 } }], { settlement: { id: 's', name: '鎮', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 3, height: 1 }] })).toThrow('生成在安全區內')
   })
 
   it('據點的出生點被建築圍住、走不到場景切換點或 NPC 旁邊，建立失敗', () => {
     const { maps } = twoTownWorld()
-    const walled = parseMap(['.#........'], { x: 0, y: 0 }, [], { settlement: { id: 'alpha', name: '甲鎮' }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], portals: [{ at: { x: 9, y: 0 }, to: 'fieldA', arrival: { x: 1, y: 0 } }] })
+    const walled = parseMap(['.#........'], { x: 0, y: 0 }, [], { settlement: { id: 'alpha', name: '甲鎮', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], portals: [{ at: { x: 9, y: 0 }, to: 'fieldA', arrival: { x: 1, y: 0 } }] })
     expect(build({ ...twoTownWorld(), maps: { ...maps, alpha: walled } })).toThrow('據點 alpha 的出生點走不到場景切換點')
-    const sealedKeeper = parseMap(['..#.......'], { x: 0, y: 0 }, [], { settlement: { id: 'alpha', name: '甲鎮' }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], npcs: [{ id: 'keeper', role: 'storekeeper', name: '管理員', at: { x: 4, y: 0 } }] })
+    const sealedKeeper = parseMap(['..#.......'], { x: 0, y: 0 }, [], { settlement: { id: 'alpha', name: '甲鎮', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], npcs: [{ id: 'keeper', role: 'storekeeper', name: '管理員', at: { x: 4, y: 0 } }] })
     expect(build({ ...twoTownWorld(), maps: { ...maps, alpha: sealedKeeper } })).toThrow('據點 alpha 的出生點走不到 NPC keeper 的旁邊')
   })
 })

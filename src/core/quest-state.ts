@@ -1,6 +1,7 @@
 import type { QuestDef, Quests } from '../data/quests'
 import { freezeDeep } from './events'
 import { itemInfo, type ItemInfo } from './items'
+import { findNpcs } from './npcs'
 import { progressOf, type QuestLog } from './quests'
 import type { SaveData } from './save'
 import type { Session } from './session'
@@ -41,10 +42,11 @@ export function questSnapshots(s: Session): readonly QuestSnapshot[] {
   const mine = s.quests.filter(quest => quest.classId === character.classId)
   return Object.freeze(
     mine.flatMap(quest => {
-      const giver = Object.entries(s.world.maps).find(([, map]) => map.npcs.some(npc => npc.id === quest.npc && npc.role === 'quest-giver'))
+      const giver = findNpcs(s.world, quest.npc).find(({ npc }) => npc.role === 'quest-giver')
+      const settlement = giver?.map.settlement
       const { objective } = quest
       const status = statusOf(s, quest, character.level)
-      return giver
+      return giver && settlement
         ? [
             freezeDeep({
               id: quest.id,
@@ -56,8 +58,8 @@ export function questSnapshots(s: Session): readonly QuestSnapshot[] {
               progress: status === 'done' ? objective.quantity : progressOf(s, quest),
               required: objective.quantity,
               npcId: quest.npc,
-              mapId: giver[0],
-              settlementId: giver[1].settlement?.id ?? '',
+              mapId: giver.mapId,
+              settlementId: settlement.id,
               rewards: quest.rewards.flatMap(({ itemId, quantity = 1 }) => {
                 const item = itemInfo(s.items, itemId)
                 return item ? [{ item, quantity }] : []

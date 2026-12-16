@@ -2,6 +2,7 @@ import type { ClassDef } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
 import type { QuestDef, Quests } from '../data/quests'
 import type { Items } from './items'
+import { findNpcs } from './npcs'
 import type { World } from './world'
 import { zoneMonsters } from './zones'
 
@@ -28,10 +29,11 @@ export function checkQuests(quests: Quests, { world, monsterKinds, items, classe
 
 /** 任務 NPC 所在的據點 id；NPC 不在恰一張地圖上、角色不是任務 NPC、地圖不是據點都是資料錯誤。 */
 function giverSettlement(world: World, quest: QuestDef): string {
-  const maps = Object.values(world.maps).filter(map => map.npcs.some(npc => npc.id === quest.npc))
-  const [map] = maps
-  if (maps.length !== 1 || !map) throw new Error(`任務 ${quest.id} 的 NPC 要恰在一張地圖上：${quest.npc}`)
-  if (!map.npcs.some(npc => npc.id === quest.npc && npc.role === 'quest-giver')) throw new Error(`任務 ${quest.id} 的 NPC 不是任務 NPC：${quest.npc}`)
+  const found = findNpcs(world, quest.npc)
+  const [home] = found
+  if (found.length !== 1 || !home) throw new Error(`任務 ${quest.id} 的 NPC 要恰在一張地圖上：${quest.npc}`)
+  const { map, npc } = home
+  if (npc.role !== 'quest-giver') throw new Error(`任務 ${quest.id} 的 NPC 不是任務 NPC：${quest.npc}`)
   if (!map.settlement) throw new Error(`任務 ${quest.id} 的 NPC 不在據點上：${quest.npc}`)
   return map.settlement.id
 }

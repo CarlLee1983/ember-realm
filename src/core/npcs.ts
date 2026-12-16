@@ -5,6 +5,7 @@ import type { GameMap, NpcDef, NpcRole, Point } from './map'
 import { atoneOffer, priceFactors, reputationTier } from './reputation'
 import { stockPrice } from './shop'
 import type { ReputationRules } from '../data/reputation'
+import type { MapId, World } from './world'
 
 export interface NpcSnapshot {
   readonly id: string
@@ -39,6 +40,11 @@ export interface Standing {
 /** 玩家位置旁邊、指定身分的 NPC；沒有就是 null。 */
 export function npcInReach<R extends NpcRole>(map: GameMap, position: Point, role: R): Extract<NpcDef, { role: R }> | null {
   return map.npcs.find((npc): npc is Extract<NpcDef, { role: R }> => npc.role === role && withinReach(map, position, npc.at)) ?? null
+}
+
+/** 世界裡 id 為 npcId 的 NPC 與它所在的地圖；正常資料恰有一筆（任務 NPC 由 checkQuests 擋），回傳全部好讓資料檢查區分「不存在」與「重複」。 */
+export function findNpcs(world: World, npcId: string): readonly { readonly mapId: MapId; readonly map: GameMap; readonly npc: NpcDef }[] {
+  return Object.entries(world.maps).flatMap(([mapId, map]) => map.npcs.filter(npc => npc.id === npcId).map(npc => ({ mapId, map, npc })))
 }
 
 /** 商人的價目引用的道具都要在資料表裡；不在就是資料錯誤。 */

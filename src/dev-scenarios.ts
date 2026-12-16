@@ -13,19 +13,16 @@ export interface Scenario {
 
 /**
  * 傳送與發現據點的 E2E 要一個離爐火鎮只有一道城門的據點，正式世界的第二據點餘燼渡要穿過野外與地城才到，所以情境在正式世界上加兩樣東西：
- * 爐火鎮東邊大路盡頭的城門通往小據點灰渡（有傳送師與倉庫管理員，排在據點順序第二、傳送費 600，餘燼渡退到第三），爐火鎮多一位任務 NPC 長老（站在商人旁）；
- * 守爐衛有兩個任務：1 級擊殺兩隻灰燼甲蟲、3 級收集兩個飛蛾鱗粉（情境把飛蛾鱗粉標成任務道具）。
- * 傳送費表只有三筆（爐火鎮、第二、第三據點），情境多了灰渡就放不下第四個據點，所以情境拿掉第三據點灰冠堡與它服務的三區（熄火礦坑南端的切換點跟著拿掉）與那些區的任務。
+ * 爐火鎮東邊大路盡頭的城門通往小據點灰渡（有傳送師與倉庫管理員，排在據點順序第二、傳送費 600），爐火鎮多一位任務 NPC 長老（站在商人旁）；
+ * 守爐衛有兩個任務：1 級擊殺兩隻灰燼甲蟲、3 級收集兩個飛蛾鱗粉（情境把飛蛾鱗粉標成任務道具）。其餘（餘燼渡、灰冠堡與各區、任務）沿用正式資料。
  */
 function towns(): Scenario {
-  const { town, mine } = realWorld.maps
+  const { town } = realWorld.maps
   const dust = items['moth-dust']
-  if (!town || !mine || !dust) throw new Error('正式世界沒有城鎮或熄火礦坑地圖或飛蛾鱗粉')
-  const keepSettlement = realWorld.maps.keep?.settlement?.id
-  const keepMaps = new Set(realWorld.zones.filter(zone => zone.settlement === keepSettlement).flatMap(zone => zone.maps.map(entry => entry.mapId)).concat(['keep']))
+  if (!town || !dust) throw new Error('正式世界沒有城鎮地圖或飛蛾鱗粉')
   const ford = parseMap(['..........', '..........', '..........', '..........'], { x: 2, y: 1 }, [], {
     name: '渡口',
-    settlement: { id: 'cinder-ford', name: '灰渡' },
+    settlement: { id: 'cinder-ford', name: '灰渡', teleportFee: 600 },
     safeZone: [{ x: 0, y: 0, width: 10, height: 4 }],
     npcs: [
       { id: 'ford-teleporter', role: 'teleporter', name: '渡口傳送師', at: { x: 5, y: 1 } },
@@ -39,7 +36,6 @@ function towns(): Scenario {
   return {
     world: {
       ...realWorld,
-      zones: realWorld.zones.filter(zone => zone.settlement !== keepSettlement),
       maps: {
         town: {
           ...town,
@@ -51,13 +47,12 @@ function towns(): Scenario {
           ],
         },
         ford,
-        ...Object.fromEntries(Object.entries(realWorld.maps).filter(([id]) => id !== 'town' && !keepMaps.has(id))),
-        mine: { ...mine, portals: mine.portals.filter(portal => !keepMaps.has(portal.to)) },
+        ...Object.fromEntries(Object.entries(realWorld.maps).filter(([id]) => id !== 'town')),
       },
     },
     items: { ...items, 'moth-dust': { ...dust, quest: true } },
     quests: [
-      ...realQuests.filter(quest => quest.npc !== 'keep-marshal'),
+      ...realQuests,
       { id: 'beetle-sweep', classId: 'warden', level: 1, npc: 'elder', name: '清掃甲蟲', text: '野外的灰燼甲蟲太多了，去清掉兩隻。', objective: { kind: 'kill', monster: 'ash-beetle', quantity: 2 }, rewards: [{ itemId: 'hp-potion', quantity: 2 }] },
       { id: 'dust-gathering', classId: 'warden', level: 3, npc: 'elder', name: '收集鱗粉', text: '帶回兩個飛蛾鱗粉給我。', objective: { kind: 'collect', itemId: 'moth-dust', quantity: 2 }, rewards: [{ itemId: 'mp-potion', quantity: 3 }] },
     ],

@@ -137,7 +137,7 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return { text: itemUsedText(event), color: rarityColors[event.rarity] }
     case 'points-gained':
       return plain(`獲得 ${event.points} 點屬性點`)
-    case 'returned-to-town':
+    case 'returned-to-settlement':
       return plain('你回到了城鎮')
     case 'transaction':
       return { text: transactionText(event), color: rarityColors[event.rarity] }

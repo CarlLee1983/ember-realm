@@ -98,7 +98,7 @@ describe('回城', () => {
     return game
   }
 
-  it('用卷軸：回到城鎮出生點、清掉路徑與目標，發出 returned-to-town 與 save-due', () => {
+  it('用卷軸：回到城鎮出生點、清掉路徑與目標，發出 returned-to-settlement 與 save-due', () => {
     const game = farFromTown()
     game.dispatch({ type: 'attack', monsterId: 1 })
     expect(game.snapshot().player.x).toBeGreaterThan(5)
@@ -110,7 +110,7 @@ describe('回城', () => {
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'scroll' }, quantity: 1 }])
     expect(game.drainEvents()).toEqual([
       { type: 'item-used', itemId: 'scroll', name: '卷軸', rarity: 'common', enhancement: 0, hp: 0, mp: 0, satiety: 0 },
-      { type: 'returned-to-town' },
+      { type: 'returned-to-settlement' },
       { type: 'save-due' },
     ])
   })
@@ -120,28 +120,28 @@ describe('回城', () => {
     game.dispatch({ type: 'move', to: { x: 9, y: 0 } })
     game.advance(700)
 
-    game.dispatch({ type: 'return-to-town' })
+    game.dispatch({ type: 'return-to-settlement' })
     game.advance(2000)
 
     expect(game.snapshot().player).toMatchObject({ x: 0, y: 0, destination: null })
   })
 
-  it('return-to-town 指令從背包找卷軸，走同一條路；沒有卷軸就被拒、什麼都不變', () => {
+  it('return-to-settlement 指令從背包找卷軸，走同一條路；沒有卷軸就被拒、什麼都不變', () => {
     const game = farFromTown([['tonic', 1]])
     const before = game.snapshot().player
     game.drainEvents()
 
-    expect(game.dispatch({ type: 'return-to-town' })).toEqual({ ok: false, reason: 'item-not-found' })
+    expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: false, reason: 'item-not-found' })
 
     expect(game.snapshot().player).toEqual(before)
     expect(game.drainEvents()).toEqual([])
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'tonic' }, quantity: 1 }])
   })
 
-  it('return-to-town 指令用掉一張卷軸', () => {
+  it('return-to-settlement 指令用掉一張卷軸', () => {
     const game = farFromTown()
 
-    expect(game.dispatch({ type: 'return-to-town' })).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: true })
 
     expect(game.snapshot().player).toMatchObject({ x: 0, y: 0 })
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'scroll' }, quantity: 1 }])
@@ -157,7 +157,7 @@ describe('回城', () => {
 
     game.drainEvents()
 
-    game.dispatch({ type: 'return-to-town' })
+    game.dispatch({ type: 'return-to-settlement' })
 
     expect(game.snapshot().monsters[0]?.mode).toBe('idle')
     expect(collect(game, 3000).filter(event => event.type === 'attack')).toEqual([])

@@ -16,7 +16,7 @@ import { breakStealth, startBuff } from './status-effects'
 import { castShield, castStatus } from './status-skills'
 import { isControlled, hasStatus } from './status'
 import type { SkillDef } from './skills'
-import { returnToTown } from './travel'
+import { returnToSettlement } from './travel'
 import type { CommandResult } from './commands/types'
 import type { MonsterState } from './monsters'
 
@@ -36,7 +36,7 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
   const fed = use.kind === 'eat' ? Math.min(satietyRules.max, restored.state.satiety + use.satiety) : restored.state.satiety
   s.character = { ...restored.state, satiety: fed }
   emit(s, { type: 'item-used', ...itemRef(item), hp: restored.hp, mp: restored.mp, satiety: fed - restored.state.satiety })
-  if (use.kind === 'return-to-town') returnToTown(s)
+  if (use.kind === 'return-to-settlement') returnToSettlement(s)
   if (use.kind === 'grant-points') {
     s.character = useEssence(restored.state)
     emit(s, { type: 'points-gained', source: 'essence', points: growthRules.pointsPerEssence })

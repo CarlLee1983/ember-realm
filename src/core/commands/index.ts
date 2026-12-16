@@ -31,7 +31,7 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'set-hotbar':
     case 'use-hotbar':
     case 'use-item':
-    case 'return-to-town':
+    case 'return-to-settlement':
       return runHotbarCommand(s, command)
     case 'restore-experience':
     case 'atone':

@@ -4,7 +4,7 @@ import { isWalkable, portalAt, type NpcRole, type Rect } from './map'
 import { mapOf, type World } from './world'
 import { checkSpawns } from './world-check-spawns'
 import { hopsFrom, key, reachableTiles } from './world-paths'
-import { settlementsOf, settlementsWithFee } from './zones'
+import { settlementsOf } from './zones'
 
 /** 每個場景切換點通往存在的地圖，落腳點走得到而且本身不是切換點（否則會來回彈跳）。 */
 function checkPortals(world: World): void {
@@ -18,17 +18,17 @@ function checkPortals(world: World): void {
   }
 }
 
-/** 據點：id 唯一、世界至少有一個、含必備的 NPC 角色、從起點經場景切換點走得到，出生點走得到，每個切換點與每個 NPC 的相鄰格從出生點走得到。 */
+/** 據點：id 唯一、世界至少有一個、傳送費是非負整數、含必備的 NPC 角色、從起點經場景切換點走得到，出生點走得到，每個切換點與每個 NPC 的相鄰格從出生點走得到。 */
 function checkSettlements(world: World, roles: readonly NpcRole[]): void {
   const settlements = settlementsOf(world)
   if (settlements.length === 0) throw new Error('世界沒有據點')
-  settlementsWithFee(world)
   const ids = settlements.map(settlement => settlement.id)
   const repeated = ids.find((id, index) => ids.indexOf(id) !== index)
   if (repeated !== undefined) throw new Error(`據點 id 重複：${repeated}`)
   const hops = hopsFrom(world, world.start)
-  for (const { id, mapId } of settlements) {
+  for (const { id, mapId, teleportFee } of settlements) {
     const map = mapOf(world, mapId)
+    if (!Number.isInteger(teleportFee) || teleportFee < 0) throw new Error(`據點 ${id} 的傳送費要是非負整數：${teleportFee}`)
     if (!hops.has(mapId)) throw new Error(`據點 ${id} 從起點走不到`)
     for (const role of roles) if (!map.npcs.some(npc => npc.role === role)) throw new Error(`據點 ${id} 缺少必備的 NPC 角色：${role}`)
     if (!isWalkable(map, map.spawn)) throw new Error(`據點 ${id} 的出生點走不到`)

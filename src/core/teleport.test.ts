@@ -122,13 +122,19 @@ describe('傳送師', () => {
   })
 })
 
-describe('傳送費表', () => {
-  it('世界的據點比傳送費表多（表有三筆）：開局就丟例外', () => {
+describe('傳送費', () => {
+  it('每個據點的傳送費寫在自己的資料上，據點數量不受限制（四個據點各有各的價格）', () => {
+    const fees: Readonly<Record<string, number>> = { a: 10, b: 20, c: 30, d: 40 }
     const town = (id: string, to: string, back?: string) =>
-      asSettlement(parseMap(['....'], { x: 1, y: 0 }, [], { name: id, safeZone: [{ x: 0, y: 0, width: 4, height: 1 }], portals: [...(back ? [{ at: { x: 0, y: 0 }, to: back, arrival: { x: 2, y: 0 } }] : []), { at: { x: 3, y: 0 }, to, arrival: { x: 1, y: 0 } }] }), { id, name: id })
+      asSettlement(parseMap(['....'], { x: 1, y: 0 }, [], { name: id, safeZone: [{ x: 0, y: 0, width: 4, height: 1 }], portals: [...(back ? [{ at: { x: 0, y: 0 }, to: back, arrival: { x: 2, y: 0 } }] : []), { at: { x: 3, y: 0 }, to, arrival: { x: 1, y: 0 } }] }), { id, name: id, teleportFee: fees[id] ?? 0 })
     const world: World = { maps: { a: town('a', 'b'), b: town('b', 'c', 'a'), c: town('c', 'd', 'b'), d: town('d', 'd', 'c') }, start: 'a', zones: [] }
 
-    expect(() => createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData })).toThrow(/傳送費表沒有第 4 個據點/)
+    expect(createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData }).snapshot().settlements.map(({ id, fee }) => ({ id, fee }))).toEqual([
+      { id: 'a', fee: 10 },
+      { id: 'b', fee: 20 },
+      { id: 'c', fee: 30 },
+      { id: 'd', fee: 40 },
+    ])
   })
 })
 
@@ -219,7 +225,7 @@ describe('使用限時傳送道具只開清單', () => {
 describe('一般世界的傳送師', () => {
   it('第一個據點只有它自己：傳送清單沒有別的據點，傳到自己被拒', () => {
     const map = parseMap(['......'], { x: 0, y: 0 }, [], { name: '小鎮', safeZone: [{ x: 0, y: 0, width: 6, height: 1 }], npcs: [{ id: 'teleporter', role: 'teleporter', name: '傳送師', at: { x: 1, y: 0 } }] })
-    const game = createGameWithInventory(asSettlement(map, { id: 'solo', name: '孤鎮' }) && { maps: { main: asSettlement(map, { id: 'solo', name: '孤鎮' }) }, start: 'main', zones: [] }, purse(500))
+    const game = createGameWithInventory({ maps: { main: asSettlement(map, { id: 'solo', name: '孤鎮', teleportFee: 150 }) }, start: 'main', zones: [] }, purse(500))
 
     expect(game.snapshot().settlements).toEqual([{ id: 'solo', name: '孤鎮', visited: true, fee: 150, here: true }])
     expect(game.dispatch({ type: 'teleport', settlementId: 'solo', source: 'teleporter' })).toEqual({ ok: false, reason: 'already-here' })

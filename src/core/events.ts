@@ -117,7 +117,7 @@ export type GameEvent =
   /** 用道具得到未分配的屬性點（餘燼精華）；points 是這次得到的點數。 */
   | { readonly type: 'points-gained'; readonly source: PointsSource; readonly points: number }
   /** 玩家被傳回所在練功區綁定的據點（回城卷軸）。 */
-  | { readonly type: 'returned-to-town' }
+  | { readonly type: 'returned-to-settlement' }
   /** 傳送成交（之後一定接 save-due）：fromMapId 是出發的地圖，settlementId 與 name 是目的據點，gold 是傳送費（道具來源為 0）。 */
   | { readonly type: 'teleported'; readonly fromMapId: string; readonly settlementId: string; readonly name: string; readonly gold: number; readonly source: TeleportSource }
   /** 用了限時傳送道具：畫面據此開傳送清單視窗（道具不消耗、狀態不變）。 */

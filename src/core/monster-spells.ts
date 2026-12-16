@@ -5,7 +5,7 @@ import { rollMagicDamage } from './combat'
 import { applyHit, resolveIncoming } from './defense'
 import type { Actor } from './events'
 import type { IncomingHit } from './hit'
-import { areaTiles, centerOf, membersOf, singleShape, type AreaMonster } from './area'
+import { areaTiles, centerOf, membersOf, singleShape } from './area'
 import { tileOf, type Tile } from './map'
 import { attacked, type Casting, type MonsterState } from './monsters'
 import { emit, enterCombat, playerStats, replaceMonster, type Session } from './session'
@@ -14,15 +14,7 @@ import { hasStatus, successChance } from './status'
 import { inflictOnPlayer } from './status-effects'
 import { die } from './travel'
 
-/** 怪物的敵方目標：範圍選取與結算的對象；id 在敵方內唯一（玩家是 0，同伴階段的同伴用自己的正整數 id）。 */
-interface Foe extends AreaMonster {
-  readonly actor: Actor
-}
-
-/** 怪物的敵方目標，依結算順序（先玩家、再同伴依 id 由小到大）。目前只有玩家；同伴階段在這裡加進同伴，施法規則不變。 */
-function enemyTargets(s: Session): readonly Foe[] {
-  return [{ id: 0, x: s.player.position.x, y: s.player.position.y, actor: { kind: 'player' } }]
-}
+const playerActor: Actor = { kind: 'player' }
 
 /** 施放的射程（格）：沒給就是自身圓的半徑（目標進了圈子才放）。 */
 function castRange(skill: SkillDef): number {
@@ -44,36 +36,33 @@ function incomingOf(s: Session, monster: MonsterState, effect: MagicDamageEffect
 }
 
 /**
- * 結算一個法術或技能：依「當時」的位置在形狀裡選出敵方目標（aim 是開始施放時鎖定的目標所在格），先玩家再同伴依 id 逐一取亂數。
+ * 結算一個法術或技能：依「當時」的位置判斷玩家是否在形狀裡（aim 是開始施放時鎖定的目標所在格）；不在就落空，不取亂數。
  * 物理（重擊）走命中、迴避與防禦，魔法傷害走魔法抗性、必中、不吃防禦；狀態看玩家的魔法抗性。
- * 發一則 monster-spell（多目標都在裡面），傷害與狀態另有 attack、status-applied；怪物沒有 MP，也不受冷卻以外的限制。
+ * 發一則 monster-spell（targets 只有命中或中招的玩家，落空為空陣列），傷害與狀態另有 attack、status-applied；怪物沒有 MP，也不受冷卻以外的限制。
  */
 function resolveSpell(s: Session, state: CharacterState, monster: MonsterState, spell: MonsterSpell, aim: Tile): CharacterState {
   const { effect, name } = spell.skill
-  const foes = enemyTargets(s)
-  const inside = membersOf(s.map, foes, monster.position, aim, spell.skill.shape ?? singleShape)
-  const victims = foes.filter(foe => inside.includes(foe.id))
-  const announce = (targets: readonly { readonly target: Actor; readonly damage: number }[]) =>
-    emit(s, { type: 'monster-spell', monsterId: monster.id, name, center: centerOf(spell.skill.shape ?? singleShape, monster.position, aim), targets })
+  const caught = membersOf(s.map, [{ id: 0, ...s.player.position }], monster.position, aim, spell.skill.shape ?? singleShape).length > 0
+  const announce = (damage: number | null) =>
+    emit(s, { type: 'monster-spell', monsterId: monster.id, name, center: centerOf(spell.skill.shape ?? singleShape, monster.position, aim), targets: damage === null ? [] : [{ target: playerActor, damage }] })
   enterCombat(s)
   const { magicResist } = playerStats(s, state)
   if (effect.kind === 'status') {
-    const landed = victims.filter(() => s.random() < successChance(effect.successPercent, magicResist, 0))
-    announce(landed.map(foe => ({ target: foe.actor, damage: 0 })))
-    if (landed.length > 0) inflictOnPlayer(s, effect.status, effect.strength ?? 0, effect.durationMs)
+    const landed = caught && s.random() < successChance(effect.successPercent, magicResist, 0)
+    announce(landed ? 0 : null)
+    if (landed) inflictOnPlayer(s, effect.status, effect.strength ?? 0, effect.durationMs)
     return state
   }
   if (effect.kind !== 'strike' && effect.kind !== 'magic-damage') throw new Error(`怪物的法術效果不支援（開局已檢查）：${name}`)
-  const settled = victims.map(foe => ({ foe, result: resolveIncoming(s, state, incomingOf(s, monster, effect, magicResist)) }))
-  announce(settled.filter(({ result }) => result.hit).map(({ foe, result }) => ({ target: foe.actor, damage: result.damage })))
-  let current = state
-  for (const { foe, result } of settled) {
-    emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: foe.actor, hit: result.hit, damage: result.damage, ...(effect.kind === 'magic-damage' ? { magic: true as const } : {}) })
-    const hurt = applyHit(s, current, result)
-    if (hurt.hp === 0) return die(s, hurt)
-    current = hurt
+  if (!caught) {
+    announce(null)
+    return state
   }
-  return current
+  const result = resolveIncoming(s, state, incomingOf(s, monster, effect, magicResist))
+  announce(result.hit ? result.damage : null)
+  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: playerActor, hit: result.hit, damage: result.damage, ...(effect.kind === 'magic-damage' ? { magic: true as const } : {}) })
+  const hurt = applyHit(s, state, result)
+  return hurt.hp === 0 ? die(s, hurt) : hurt
 }
 
 /**

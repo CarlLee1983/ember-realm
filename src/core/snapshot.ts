@@ -19,7 +19,7 @@ import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
 import { storageRules } from '../data/storage'
 import { slotsUsed, storageSnapshot, type StorageEntrySnapshot } from './storage'
 import type { MapId } from './world'
-import { boundSettlement, deathGradeAt, settlementsWithFee, zoneAt } from './zones'
+import { boundSettlement, deathGradeAt, settlementsOf, zoneAt } from './zones'
 
 export interface Snapshot {
   readonly timeMs: number
@@ -89,7 +89,7 @@ export interface ZoneSnapshot {
 }
 
 function settlementSnapshots(s: Session): readonly SettlementSnapshot[] {
-  return Object.freeze(settlementsWithFee(s.world).map(({ id, name, fee }) => Object.freeze({ id, name, visited: s.visited.includes(id), fee, here: s.map.settlement?.id === id })))
+  return Object.freeze(settlementsOf(s.world).map(({ id, name, teleportFee }) => Object.freeze({ id, name, visited: s.visited.includes(id), fee: teleportFee, here: s.map.settlement?.id === id })))
 }
 
 function zoneSnapshot(s: Session): ZoneSnapshot | null {

@@ -2,7 +2,7 @@ import type { TeleportSource } from './events'
 import { npcInReach } from './npcs'
 import { emit, type Session } from './session'
 import { teleportToSettlement } from './travel'
-import { settlementsWithFee } from './zones'
+import { settlementsOf } from './zones'
 import type { CommandResult } from './commands/types'
 
 export type TeleportRejection = 'settlement-not-found' | 'settlement-unvisited' | 'already-here'
@@ -23,11 +23,11 @@ export function teleport(s: Session, command: TeleportCommand): CommandResult {
   if (!s.character) return { ok: false, reason: 'no-character' }
   if (command.source === 'teleporter' && !npcInReach(s.map, s.player.position, 'teleporter')) return { ok: false, reason: 'out-of-reach' }
   if (command.source === 'charm' && !s.inventory.pack.some(entry => s.items[entry.itemId]?.use?.kind === 'open-teleport')) return { ok: false, reason: 'item-not-found' }
-  const destination = settlementsWithFee(s.world).find(settlement => settlement.id === command.settlementId)
+  const destination = settlementsOf(s.world).find(settlement => settlement.id === command.settlementId)
   if (!destination) return { ok: false, reason: 'settlement-not-found' }
   if (!s.visited.includes(destination.id)) return { ok: false, reason: 'settlement-unvisited' }
   if (s.map.settlement?.id === destination.id) return { ok: false, reason: 'already-here' }
-  const gold = command.source === 'teleporter' ? destination.fee : 0
+  const gold = command.source === 'teleporter' ? destination.teleportFee : 0
   if (gold > s.inventory.gold) return { ok: false, reason: 'insufficient-gold' }
   const fromMapId = s.mapId
   s.inventory = { ...s.inventory, gold: s.inventory.gold - gold }

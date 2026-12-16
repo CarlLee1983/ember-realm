@@ -43,7 +43,7 @@ export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
  */
 export type ItemUse =
   | { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number }
-  | { readonly kind: 'return-to-town' }
+  | { readonly kind: 'return-to-settlement' }
   /** 食物：補回固定的飽食度（補到上限為止；已滿不能吃）。 */
   | { readonly kind: 'eat'; readonly satiety: number }
   | { readonly kind: 'reset-attributes' }
@@ -190,7 +190,7 @@ export const items: Items = {
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },
   'greater-mp-potion': { name: '強效 MP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', mp: 80 } },
-  'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'return-to-town' } },
+  'return-scroll': { name: '回城卷軸', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'return-to-settlement' } },
   // 屬性重置道具只有商人賣（價格隨最高等級上升，見城鎮商人的價目）；餘燼精華只由地城怪物掉落。
   'attribute-reset': { name: '屬性重置道具', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'reset-attributes' } },
   'ember-essence': { name: '餘燼精華', kind: 'consumable', rarity: 'rare', weight: 1, price: 500, minLevel: 30, use: { kind: 'grant-points' } },

@@ -36,7 +36,7 @@ export const ferryMap = parseMap(
   [],
   {
     name: '餘燼渡',
-    settlement: { id: 'ember-ferry', name: '餘燼渡' },
+    settlement: { id: 'ember-ferry', name: '餘燼渡', teleportFee: 600 },
     safeZone: [{ x: 0, y: 0, width: 24, height: 24 }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'dungeon', arrival: { x: 11, y: 38 } },

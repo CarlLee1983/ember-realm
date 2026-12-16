@@ -50,7 +50,7 @@ export type Command =
   /** 使用背包裡的一個消耗品（背包視窗的「使用」）；與快捷欄走同一套規則。 */
   | { readonly type: 'use-item'; readonly itemId: string }
   /** 用掉背包裡的一張回城卷軸，立刻回到城鎮。 */
-  | { readonly type: 'return-to-town' }
+  | { readonly type: 'return-to-settlement' }
   /** 開關休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。存檔層級的設定。 */
   | { readonly type: 'set-casual-mode'; readonly enabled: boolean }
   /** 調整倍率（見 GLOSSARY）：只改給了的項目，立即生效；範圍見 rateRules，超出就整筆拒絕。存檔層級的設定。 */

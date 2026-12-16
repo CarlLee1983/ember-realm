@@ -23,7 +23,7 @@ function reload(game: Game): Game {
   if (!save) throw new Error('已建角的遊戲應該能存檔')
   const parsed = parseSave(JSON.parse(serializeSave(save)), testClasses, saveGear)
   if (!parsed.ok) throw new Error('存檔應該能讀回')
-  return createGame({ world: { maps: { main: { ...town, settlement: { id: 'home', name: '據點' } } }, start: 'main', zones: [] }, random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
+  return createGame({ world: { maps: { main: { ...town, settlement: { id: 'home', name: '據點', teleportFee: 150 } } }, start: 'main', zones: [] }, random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 }
 
 describe('限時道具的剩餘時間', () => {
@@ -35,7 +35,7 @@ describe('限時道具的剩餘時間', () => {
   })
 
   it('只由遊戲時間扣：推進 25 秒剩 35 秒，沒推進時間的指令不動它', () => {
-    const game = createGameWithInventory(town, worn(undefined))
+    const game = createGameWithInventory(town, worn(60_000))
 
     game.dispatch({ type: 'use-item', itemId: 'waystone' })
     expect(remainingOf(game)).toEqual([60_000])
@@ -81,10 +81,16 @@ describe('剩餘時間存在存檔', () => {
     expect(remainingOf(loaded)).toEqual([20_000])
   })
 
-  it('載入時：超過資料期限夾回期限、歸零（0）的丟掉、沒帶剩餘時間的算整段期限', () => {
+  it('載入時：超過資料期限夾回期限、歸零（0）的丟掉', () => {
     expect(remainingOf(createGameWithInventory(town, worn(999_999)))).toEqual([60_000])
     expect(remainingOf(createGameWithInventory(town, worn(0)))).toEqual([])
-    expect(remainingOf(createGameWithInventory(town, worn(undefined)))).toEqual([60_000])
+  })
+
+  it('限時道具的存檔條目缺剩餘毫秒：整份存檔被拒（不補整段期限），開新局也不接受', () => {
+    const save = createGameWithInventory(town, worn(5000)).save(savedAt)
+
+    expect(parseSave({ ...save, inventory: { ...save?.inventory, pack: [{ itemId: 'waystone', enhancement: 0, quantity: 1 }] } }, testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'inventory.pack.0.remainingMs' })
+    expect(() => createGameWithInventory(town, worn(undefined))).toThrow('限時道具缺少剩餘毫秒')
   })
 
   it('剩餘毫秒是負數或非整數：整份存檔被拒', () => {

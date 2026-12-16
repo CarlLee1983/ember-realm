@@ -5,7 +5,7 @@ import { chebyshev } from './sight'
 import type { World } from './world'
 import { distancesFrom, entranceTiles } from './world-paths'
 
-const home: Settlement = { id: 'home', name: '據點' }
+const home: Settlement = { id: 'home', name: '據點', teleportFee: 150 }
 
 /** 把測試地圖標成據點（id 為 home）；測試地圖常在據點上放怪物或只圈一部分安全區，所以不經 parseMap 的據點檢查（正式地圖一律經 parseMap）。 */
 export function asSettlement(map: GameMap, settlement: Settlement = home): GameMap {
@@ -74,7 +74,7 @@ export const lairSpawn = { id: 'lair-1', kind: 'boss', at: { x: 6, y: 0 } } as c
  * 怪物種類要有 boss（首領）與 extra 用到的種類。
  */
 export function lairWorld(extra: { readonly lair?: readonly MonsterSpawn[]; readonly yard?: readonly MonsterSpawn[] } = {}): World {
-  const home = parseMap(['...'], { x: 0, y: 0 }, [], { name: '據點', settlement: { id: 'home', name: '據點' }, safeZone: [{ x: 0, y: 0, width: 3, height: 1 }], portals: [{ at: { x: 2, y: 0 }, to: 'lair', arrival: { x: 1, y: 0 } }] })
+  const home = parseMap(['...'], { x: 0, y: 0 }, [], { name: '據點', settlement: { id: 'home', name: '據點', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 3, height: 1 }], portals: [{ at: { x: 2, y: 0 }, to: 'lair', arrival: { x: 1, y: 0 } }] })
   const lair = parseMap(['..............'], { x: 1, y: 0 }, extra.lair ?? [], {
     name: '巢穴',
     bossSpawns: [lairSpawn],
@@ -108,12 +108,12 @@ export function twoTownWorld(): World {
   const field = (name: string, portals: ReturnType<typeof parseMap>['portals']) => parseMap(['............', '............'], { x: 1, y: 0 }, [{ kind: 'dummy', at: { x: 6, y: 1 } }], { name, portals })
   return completeZones({
     maps: {
-      alpha: town({ id: 'alpha', name: '甲鎮' }, [{ at: { x: 9, y: 0 }, to: 'fieldA', arrival: { x: 1, y: 0 } }]),
+      alpha: town({ id: 'alpha', name: '甲鎮', teleportFee: 150 }, [{ at: { x: 9, y: 0 }, to: 'fieldA', arrival: { x: 1, y: 0 } }]),
       fieldA: field('甲野', [
         { at: { x: 0, y: 0 }, to: 'alpha', arrival: { x: 8, y: 0 } },
         { at: { x: 11, y: 0 }, to: 'beta', arrival: { x: 1, y: 0 } },
       ]),
-      beta: town({ id: 'beta', name: '乙鎮' }, [
+      beta: town({ id: 'beta', name: '乙鎮', teleportFee: 600 }, [
         { at: { x: 0, y: 0 }, to: 'fieldA', arrival: { x: 10, y: 0 } },
         { at: { x: 9, y: 0 }, to: 'fieldB', arrival: { x: 1, y: 0 } },
       ]),

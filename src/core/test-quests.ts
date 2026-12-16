@@ -29,7 +29,7 @@ export const questKinds = {
 export function questWorld(): World {
   const alpha = parseMap(['..........', '..........', '..........'], { x: 2, y: 0 }, [], {
     name: '甲鎮',
-    settlement: { id: 'alpha', name: '甲鎮' },
+    settlement: { id: 'alpha', name: '甲鎮', teleportFee: 150 },
     safeZone: [{ x: 0, y: 0, width: 10, height: 3 }],
     npcs: [
       { id: 'elder', role: 'quest-giver', name: '長老', at: { x: 3, y: 1 } },
