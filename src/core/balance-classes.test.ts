@@ -6,9 +6,9 @@ import { runBalanceBot, type BotRun } from './balance-bot'
 
 const HOUR = 60 * 60_000
 
-/** 每職業只驗「能跑」：預設倍率、固定種子，從 1 級練到 15 級；超過寬鬆上限（資料決定）還沒練完就當作卡住；15 級是第三區的上緣，三區各約 1 到 1.5 小時，上限因此是舊（15 級在第二區中段）的兩倍。 */
+/** 每職業只驗「能跑」：預設倍率、固定種子，從 1 級練到 15 級；超過寬鬆上限（資料決定）還沒練完就當作卡住；15 級是第三區的上緣，三區各約 1 到 1.5 小時，上限取三區窗口上緣的加總 4.5 小時（ticket 30：整程總時間落在各區窗口加總內）。 */
 const goalLevel = 15
-const limitMs = 6 * HOUR
+const limitMs = 4.5 * HOUR
 const seed = 1
 
 const cache = new Map<string, BotRun>()
@@ -26,7 +26,7 @@ const runOf = (classId: string) => {
  */
 describe('平衡模擬：每個職業在預設倍率下從 1 級練到 15 級', () => {
   for (const [classId, classDef] of Object.entries(classes)) {
-    it(classDef.name + '：練完 15 級、沒卡住、總時間低於 6 小時', () => {
+    it(classDef.name + '：練完 15 級、沒卡住、總時間低於 4.5 小時', () => {
       const run = runOf(classId)
       const finishedMs = run.reachedMs[goalLevel]
       expect(finishedMs).toEqual(expect.any(Number))
