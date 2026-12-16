@@ -53,6 +53,7 @@ const pricePerExp: PriceTable = [
   { fromLevel: 21, price: 1 },
   { fromLevel: 27, price: 0.35 },
   { fromLevel: 34, price: 0.15 },
+  { fromLevel: 41, price: 0.14 },
 ]
 
 export const deathRules: DeathRules = {

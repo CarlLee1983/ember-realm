@@ -106,9 +106,12 @@ export interface BotOptions {
   readonly untilLevel?: number
   /** 量完兩項時間後，再逐區挑戰首領量指標二。 */
   readonly bosses?: true
+  /** 只量練功區表的前幾區（兩項時間與首領都只算這幾區，後面的區不練）：首領史詩的指標跑八區太慢，npm test 只放前三區。 */
+  readonly zoneLimit?: number
 }
 
-export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosses: challengeBosses }: BotOptions): BotRun {
+export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosses: challengeBosses, zoneLimit }: BotOptions): BotRun {
+  const scoped = trainingZones.slice(0, zoneLimit ?? trainingZones.length)
   const game: Game = createGame({ world, random: mulberry32(seed), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData, quests })
   const classDef = game.classes[classId]
   const strategy = balanceStrategies[classId]
@@ -330,8 +333,8 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (prey) send({ type: 'attack', monsterId: prey.id })
   }
 
-  const measured = () => trainingZones.every(zone => zoneLevelMs[zone.id] !== undefined && zoneGearMs[zone.id] !== undefined)
-  const finished = () => (untilLevel === undefined ? measured() && (!challengeBosses || bossIndex >= trainingZones.length) : level >= untilLevel)
+  const measured = () => scoped.every(zone => zoneLevelMs[zone.id] !== undefined && zoneGearMs[zone.id] !== undefined)
+  const finished = () => (untilLevel === undefined ? measured() && (!challengeBosses || bossIndex >= scoped.length) : level >= untilLevel)
 
   /** 穿裝備之後看每一區的必要欄位是不是都穿齊了，穿齊了就記下時間。 */
   function noteGear() {

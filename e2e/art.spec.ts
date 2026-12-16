@@ -4,7 +4,7 @@ import { clickTile, enterField, openGame, snapshotOf, noGear, starterSkills } fr
 
 const storageKey = 'ember-realm:save'
 
-/** 六張地圖各自一個站位；背包、快捷欄與腳邊的掉落物都帶齊，截圖才看得到各種圖。 */
+/** 十張地圖各自一個站位；背包、快捷欄與腳邊的掉落物都帶齊，截圖才看得到各種圖。 */
 const scenes = [
   { name: 'town', at: { x: 11, y: 9 } },
   { name: 'field', at: { x: 11, y: 8 } },
@@ -12,6 +12,10 @@ const scenes = [
   { name: 'ferry', at: { x: 11, y: 5 } },
   { name: 'wastes', at: { x: 12, y: 2 } },
   { name: 'mine', at: { x: 12, y: 6 } },
+  { name: 'keep', at: { x: 13, y: 5 } },
+  { name: 'marsh', at: { x: 11, y: 4 } },
+  { name: 'canyon', at: { x: 11, y: 4 } },
+  { name: 'temple', at: { x: 11, y: 4 } },
 ] as const
 
 function saveAt(mapId: string, at: { x: number; y: number }) {

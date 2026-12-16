@@ -99,6 +99,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     expect(ferry.settlements.map(({ id, visited, here }) => ({ id, visited, here }))).toEqual([
       { id: 'ember-hearth', visited: true, here: false },
       { id: 'ember-ferry', visited: true, here: true },
+      { id: 'ashen-keep', visited: false, here: false },
     ])
     await expect.poll(() => page.evaluate(() => window.__ember!.messages())).toContain('發現據點：餘燼渡')
   })

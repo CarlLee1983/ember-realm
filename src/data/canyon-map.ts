@@ -86,6 +86,8 @@ export const canyonMap = parseMap(
     portals: [
       { at: { x: 11, y: 0 }, to: 'marsh', arrival: { x: 11, y: 50 } },
       { at: { x: 12, y: 0 }, to: 'marsh', arrival: { x: 12, y: 50 } },
+      { at: { x: 11, y: 51 }, to: 'temple', arrival: { x: 11, y: 1 } },
+      { at: { x: 12, y: 51 }, to: 'temple', arrival: { x: 12, y: 1 } },
     ],
   },
 )

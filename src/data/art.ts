@@ -26,6 +26,7 @@ export const terrainArt = {
   pit: ['terrain/pit-0', 'terrain/pit-1'],
   mud: ['terrain/mud-0', 'terrain/mud-1', 'terrain/mud-2'],
   cliff: ['terrain/cliff-0', 'terrain/cliff-1'],
+  vein: ['terrain/vein-0', 'terrain/vein-1'],
 } as const satisfies Readonly<Record<Terrain, readonly string[]>>
 
 /** 畫成方塊（畫在地面之上）的地形，對到方塊底下鋪的地面地形。 */
@@ -51,6 +52,7 @@ export const monsterScale: Readonly<Record<string, number>> = {
   'snuffed-overseer': 2,
   'bog-elder-toad': 2,
   'gale-lord': 2,
+  'dimlight-highpriest': 2,
 }
 
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
@@ -92,6 +94,11 @@ export const monsterArt: Readonly<Record<string, string>> = {
   'canyon-hare': 'monsters/canyon-hare',
   'scorch-kid': 'monsters/scorch-kid',
   'gale-lord': 'monsters/gale-lord',
+  'lamp-golem': 'monsters/lamp-golem',
+  'ash-priest': 'monsters/ash-priest',
+  'dimlight-knight': 'monsters/dimlight-knight',
+  'cinder-giant': 'monsters/cinder-giant',
+  'dimlight-highpriest': 'monsters/dimlight-highpriest',
 }
 
 /** 道具 id（src/data/items.ts）對到的圖示：地上的掉落物、快捷欄與各視窗共用。 */
@@ -307,6 +314,28 @@ export const itemArt: Readonly<Record<string, string>> = {
   'vulture-feather': 'items/vulture-feather',
   'scorch-horn': 'items/scorch-horn',
   'windstone-core': 'items/windstone-core',
+  'dimlight-katana': 'items/dimlight-katana',
+  'lamplord-greatsword': 'items/lamplord-greatsword',
+  'snuffer-flail': 'items/snuffer-flail',
+  'vigil-crossbow': 'items/vigil-crossbow',
+  'ashen-litany-staff': 'items/ashen-litany-staff',
+  'wickblade-rapiers': 'items/wickblade-rapiers',
+  'highpriest-mace': 'items/highpriest-mace',
+  'vigil-hood': 'items/vigil-hood',
+  'vigil-gloves': 'items/vigil-gloves',
+  'vigil-boots': 'items/vigil-boots',
+  'chapel-silk-robe': 'items/chapel-silk-robe',
+  'chapel-hauberk': 'items/chapel-hauberk',
+  'emberknight-plate': 'items/emberknight-plate',
+  'highpriest-plate': 'items/highpriest-plate',
+  'lamp-wick-ash': 'items/lamp-wick-ash',
+  'sanctum-wax': 'items/sanctum-wax',
+  'cinder-heart': 'items/cinder-heart',
+  'dead-wick': 'items/dead-wick',
+  'warden-oath-pendant': 'items/warden-oath-pendant',
+  'flamespeaker-spark-pendant': 'items/flamespeaker-spark-pendant',
+  'ashhunter-wind-cloak': 'items/ashhunter-wind-cloak',
+  'smokewalker-cinder-cloak': 'items/smokewalker-cinder-cloak',
 }
 
 /** 金幣不是道具表裡的道具，圖另外列。 */

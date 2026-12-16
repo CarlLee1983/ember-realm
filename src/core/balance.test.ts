@@ -14,6 +14,8 @@ const HOUR = 60 * 60_000
 
 /** 練過等級段的窗口：規格要預設倍率下每區約 1 到 1.5 小時。 */
 const levelWindow = { min: 1 * HOUR, max: 1.5 * HOUR }
+/** 八區加起來練到 50 級的總時間窗口：規格估 8 到 12 小時（預設倍率下的典型玩家，沒有 50 級硬上限的特殊處理）。 */
+const totalWindow = { min: 8 * HOUR, max: 12 * HOUR }
 /** 湊齊目標裝備的窗口：規格同樣要預設倍率下每區約 1 到 1.5 小時；起點是第一次進這一區、終點是必要欄位都穿上這一區的目標裝備。 */
 const gearWindow = { min: 1 * HOUR, max: 1.5 * HOUR }
 
@@ -93,6 +95,25 @@ describe('平衡模擬：預設倍率下每個練功區的兩項時間', () => {
       expect(arrived).toBeGreaterThan(0)
       expect(arrived).toBeLessThan(teleportRules.charmDurationMs)
     }
+  })
+
+  it('第三個據點灰冠堡也是走路抵達的，而且比第二個據點晚到', () => {
+    const [, second, third] = settlementsOf(world)
+    expect(third).toBeDefined()
+    for (const run of runs()) {
+      const secondMs = run.settlementArrivalMs[second?.mapId ?? ''] ?? Number.POSITIVE_INFINITY
+      const thirdMs = run.settlementArrivalMs[third?.mapId ?? ''] ?? Number.POSITIVE_INFINITY
+      expect(thirdMs).toBeGreaterThan(secondMs)
+      expect(thirdMs).toBeLessThan(totalWindow.max)
+    }
+  })
+
+  it('八區練到 50 級的總時間：四個種子平均約 8 到 12 小時', () => {
+    const totals = runs().map(run => run.reachedMs[50] ?? Number.POSITIVE_INFINITY)
+    for (const total of totals) expect(Number.isFinite(total)).toBe(true)
+    const mean = totals.reduce((sum, total) => sum + total, 0) / totals.length
+    expect(mean).toBeGreaterThan(totalWindow.min)
+    expect(mean).toBeLessThan(totalWindow.max)
   })
 
   it('機器人用商店卷軸強化過身上的裝備，只在安全線以內、沒有毀損', () => {

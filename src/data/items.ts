@@ -74,8 +74,6 @@ export interface ItemDef {
   readonly minLevel?: number
   /** 只有消耗品有；沒有效果的消耗品不能使用。 */
   readonly use?: ItemUse
-  /** 招牌技能書暫放在掉寶表（暫放，等級任務階段移除）：等級任務上線後改由任務給，屆時刪掉這個標記並把書移出掉寶表。 */
-  readonly interimDrop?: true
   /** 綁定：不能賣給商人、存倉庫或丟棄，所以只會留在背包裡。 */
   readonly bound?: true
   /**
@@ -223,9 +221,9 @@ export const items: Items = {
   'book-ember-surge': { name: '技能書：燼血激發', kind: 'consumable', rarity: 'rare', weight: 1, price: 200, use: { kind: 'learn-skill', skillId: 'ember-surge' } },
   'book-twin-fang': { name: '技能書：雙持', kind: 'consumable', rarity: 'rare', weight: 1, price: 240, use: { kind: 'learn-skill', skillId: 'twin-fang' } },
   'book-desperation': { name: '技能書：亡命', kind: 'consumable', rarity: 'rare', weight: 1, price: 280, use: { kind: 'learn-skill', skillId: 'desperation' } },
-  'book-riposte-stance': { name: '技能書：回燼反擊', kind: 'consumable', rarity: 'rare', weight: 1, price: 700, interimDrop: true, use: { kind: 'learn-skill', skillId: 'riposte-stance' } },
+  'book-riposte-stance': { name: '技能書：回燼反擊', kind: 'consumable', rarity: 'rare', weight: 1, price: 700, use: { kind: 'learn-skill', skillId: 'riposte-stance' } },
   'book-arrow-rain': { name: '技能書：箭雨', kind: 'consumable', rarity: 'rare', weight: 1, price: 600, use: { kind: 'learn-skill', skillId: 'arrow-rain' } },
-  'book-ember-fall': { name: '技能書：焚燼天降', kind: 'consumable', rarity: 'rare', weight: 1, price: 800, interimDrop: true, use: { kind: 'learn-skill', skillId: 'ember-fall' } },
+  'book-ember-fall': { name: '技能書：焚燼天降', kind: 'consumable', rarity: 'rare', weight: 1, price: 800, use: { kind: 'learn-skill', skillId: 'ember-fall' } },
   // 限時傳送道具：新角色起始配備送一個，免費、不限次數、不必靠近傳送師；綁定，期限 6 遊戲小時。
   'ember-waymark': { name: '引路燼符', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 100, bound: true, timed: { durationMs: teleportRules.charmDurationMs }, use: { kind: 'open-teleport' } },
   'book-blood-strike': { name: '技能書：耗血重擊', kind: 'consumable', rarity: 'rare', weight: 1, price: 450, use: { kind: 'learn-skill', skillId: 'blood-strike' } },
@@ -335,4 +333,27 @@ export const items: Items = {
   'vulture-feather': { name: '禿鷲羽', kind: 'misc', rarity: 'common', weight: 1, price: 1800 },
   'scorch-horn': { name: '焦岩羊角', kind: 'misc', rarity: 'common', weight: 1, price: 2100 },
   'windstone-core': { name: '風蝕石核', kind: 'misc', rarity: 'common', weight: 1, price: 2800 },
+  // 第八區熄燈聖殿：雜物、任務道具與目標裝備、聖殿史詩；各職業 41 級任務的專屬項鍊與披風。
+  'dimlight-katana': { name: '熄燈長刃', kind: 'weapon', slot: 'weapon', weaponType: 'one-handed-blade', rarity: 'rare', weight: 6, price: 11000, minLevel: 48, bonuses: { weaponAttack: 32, weaponHit: 3 } },
+  'lamplord-greatsword': { name: '燈主巨劍', kind: 'weapon', slot: 'weapon', weaponType: 'two-handed-blade', rarity: 'rare', weight: 8, price: 15000, minLevel: 49, bonuses: { weaponAttack: 42, weaponHit: 2 } },
+  'snuffer-flail': { name: '滅燈連枷', kind: 'weapon', slot: 'weapon', weaponType: 'blunt', rarity: 'rare', weight: 9, price: 14000, minLevel: 49, bonuses: { weaponAttack: 40, weaponHit: 1 } },
+  'vigil-crossbow': { name: '守夜重弩', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'rare', weight: 5, price: 12500, minLevel: 48, bonuses: { weaponAttack: 37, weaponHit: 8 } },
+  'ashen-litany-staff': { name: '灰燼誦經杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'rare', weight: 5, price: 13000, minLevel: 48, bonuses: { weaponAttack: 6, magicDamage: 33, mpRegen: 6 } },
+  'wickblade-rapiers': { name: '燈芯雙刺', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'rare', weight: 4, price: 12500, minLevel: 48, bonuses: { weaponAttack: 33, weaponHit: 8, attackSpeed: 32 } },
+  'highpriest-mace': { name: '大祭司權錘', kind: 'weapon', slot: 'weapon', weaponType: 'blunt', rarity: 'epic', weight: 10, price: 32000, minLevel: 49, bonuses: { weaponAttack: 56, weaponHit: 6 } },
+  'vigil-hood': { name: '守夜兜帽', kind: 'armor', slot: 'head', armorMaterial: 'light', rarity: 'rare', weight: 1, price: 11500, minLevel: 46, bonuses: { defense: 21, magicResist: 2 } },
+  'vigil-gloves': { name: '守夜手套', kind: 'armor', slot: 'hands', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 11000, minLevel: 46, bonuses: { defense: 16, meleeHit: 4 } },
+  'vigil-boots': { name: '守夜長靴', kind: 'armor', slot: 'feet', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 11800, minLevel: 46, bonuses: { defense: 22, moveSpeed: 32 } },
+  'chapel-silk-robe': { name: '聖殿絲袍', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'rare', weight: 4, price: 13500, minLevel: 48, bonuses: { defense: 28, magicResist: 5, mpRegen: 4 } },
+  'chapel-hauberk': { name: '聖殿鎖甲', kind: 'armor', slot: 'body', armorMaterial: 'medium', rarity: 'rare', weight: 9, price: 14500, minLevel: 48, bonuses: { defense: 36, dodge: 2 } },
+  'emberknight-plate': { name: '殘燼騎士甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'rare', weight: 13, price: 15500, minLevel: 48, bonuses: { defense: 40, dodge: 2 } },
+  'highpriest-plate': { name: '大祭司板甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'epic', weight: 14, price: 32000, minLevel: 49, bonuses: { defense: 44, dodge: 4 } },
+  'lamp-wick-ash': { name: '燈芯灰', kind: 'misc', rarity: 'common', weight: 1, price: 3200 },
+  'sanctum-wax': { name: '聖殿燭蠟', kind: 'misc', rarity: 'common', weight: 1, price: 3600 },
+  'cinder-heart': { name: '巨靈燼心', kind: 'misc', rarity: 'common', weight: 1, price: 5000 },
+  'dead-wick': { name: '熄燈殘芯', kind: 'misc', rarity: 'common', weight: 1, price: 100, quest: true },
+  'warden-oath-pendant': { name: '爐衛誓言墜', kind: 'armor', slot: 'necklace', rarity: 'rare', weight: 1, price: 9000, minLevel: 41, classRestriction: ['warden'], bonuses: { defense: 5, hpMax: 80 } },
+  'flamespeaker-spark-pendant': { name: '焰語者的星火墜', kind: 'armor', slot: 'necklace', rarity: 'rare', weight: 1, price: 9000, minLevel: 41, classRestriction: ['flamespeaker'], bonuses: { defense: 4, mpMax: 80, magicDamage: 4 } },
+  'ashhunter-wind-cloak': { name: '灰羽風行披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 9000, minLevel: 41, classRestriction: ['ashhunter'], bonuses: { defense: 6, dodge: 4 } },
+  'smokewalker-cinder-cloak': { name: '煙行者的燼影披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 9000, minLevel: 41, classRestriction: ['smokewalker'], bonuses: { defense: 6, dodge: 5, moveSpeed: 10 } },
 }

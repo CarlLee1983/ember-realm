@@ -4,6 +4,7 @@ export default defineConfig({
   server: { host: '127.0.0.1' },
   test: {
     include: ['src/**/*.test.ts'],
+    exclude: ['**/node_modules/**', 'src/**/*.slow.test.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/core/**/*.ts'],

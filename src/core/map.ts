@@ -10,7 +10,7 @@ export function tileOf(point: Point): Tile {
   return { x: Math.round(point.x), y: Math.round(point.y) }
 }
 
-export type Terrain = 'grass' | 'road' | 'water' | 'building' | 'stone' | 'ash' | 'rubble' | 'ruin' | 'pit' | 'mud' | 'cliff'
+export type Terrain = 'grass' | 'road' | 'water' | 'building' | 'stone' | 'ash' | 'rubble' | 'ruin' | 'pit' | 'mud' | 'cliff' | 'vein'
 
 export const walkable: Readonly<Record<Terrain, boolean>> = {
   grass: true,
@@ -24,6 +24,7 @@ export const walkable: Readonly<Record<Terrain, boolean>> = {
   pit: false,
   mud: true,
   cliff: false,
+  vein: false,
 }
 
 /** 擋視線（見 GLOSSARY）：與可通行分開，水面與深坑可走不了卻看得穿，建築與廢牆兩者皆擋；遠程攻擊與範圍技能的視線檢查只看這張表。 */
@@ -39,6 +40,7 @@ export const blocksSight: Readonly<Record<Terrain, boolean>> = {
   pit: false,
   mud: false,
   cliff: true,
+  vein: false,
 }
 
 /** 怪物生成點：種類 id（對應 src/data/monsters.ts）與所在格。 */
@@ -143,6 +145,7 @@ const glyphs: Readonly<Record<string, Terrain>> = {
   O: 'pit',
   '-': 'mud',
   '^': 'cliff',
+  '*': 'vein',
 }
 
 /** 這個點所在的格子在矩形內。 */
@@ -155,7 +158,7 @@ export function inSafeZone(map: GameMap, point: Point): boolean {
   return map.safeZone.some(zone => inRect(zone, point))
 }
 
-/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地、: 灰燼地、; 碎石、% 廢牆（不可通行、擋視線）、O 深坑（不可通行、不擋視線）、- 泥沼（可通行）、^ 斷崖（不可通行、擋視線）。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內、據點地圖沒有整張圈進安全區（所以也不能放怪物）都視為地圖資料錯誤。 */
+/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地、: 灰燼地、; 碎石、% 廢牆（不可通行、擋視線）、O 深坑（不可通行、不擋視線）、- 泥沼（可通行）、^ 斷崖（不可通行、擋視線）、* 餘燼脈（不可通行、不擋視線）。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內、據點地圖沒有整張圈進安全區（所以也不能放怪物）都視為地圖資料錯誤。 */
 export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', settlement, safeZone = [], npcs = [], portals = [], bossSpawns = [] }: MapLayout = {}): GameMap {
   const terrain = rows.map(row =>
     [...row].map(glyph => {

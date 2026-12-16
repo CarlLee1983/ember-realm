@@ -351,3 +351,32 @@
 | `public/art/items/vulture-feather.png` | `item/misc/misc_fan_new.png` | 原封複製，只改檔名 |
 | `public/art/items/scorch-horn.png` | `item/misc/misc_lantern.png` | 原封複製，只改檔名 |
 | `public/art/items/windstone-core.png` | `item/misc/key.png` | 原封複製，只改檔名 |
+| `public/art/terrain/vein-0.png` | `floor/lava_0.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/terrain/vein-1.png` | `floor/lava_1.png` | 地塊：32×32 材質貼成 64×32 菱形（衍生）|
+| `public/art/monsters/lamp-golem.png` | `monster/nonliving/ushabti.png` | 原封複製，只改檔名 |
+| `public/art/monsters/ash-priest.png` | `monster/deep_elf_priest.png` | 原封複製，只改檔名 |
+| `public/art/monsters/dimlight-knight.png` | `monster/death_knight.png` | 原封複製，只改檔名 |
+| `public/art/monsters/cinder-giant.png` | `monster/fire_giant_old.png` | 原封複製，只改檔名 |
+| `public/art/monsters/dimlight-highpriest.png` | `monster/deep_elf_high_priest.png` | 原封複製，只改檔名 |
+| `public/art/items/dimlight-katana.png` | `item/weapon/katana.png` | 原封複製，只改檔名 |
+| `public/art/items/lamplord-greatsword.png` | `item/weapon/triple_sword_new.png` | 原封複製，只改檔名 |
+| `public/art/items/snuffer-flail.png` | `item/weapon/giant_spiked_club_new.png` | 原封複製，只改檔名 |
+| `public/art/items/vigil-crossbow.png` | `item/weapon/ranged/arbalest_1.png` | 原封複製，只改檔名 |
+| `public/art/items/ashen-litany-staff.png` | `item/weapon/quarterstaff_3.png` | 原封複製，只改檔名 |
+| `public/art/items/wickblade-rapiers.png` | `item/weapon/quickblade.png` | 原封複製，只改檔名 |
+| `public/art/items/highpriest-mace.png` | `item/weapon/great_flail_2.png` | 原封複製，只改檔名 |
+| `public/art/items/vigil-hood.png` | `item/armor/headgear/helmet_5.png` | 原封複製，只改檔名 |
+| `public/art/items/vigil-gloves.png` | `item/armor/hands/glove_4_old.png` | 原封複製，只改檔名 |
+| `public/art/items/vigil-boots.png` | `item/armor/feet/low_boots.png` | 原封複製，只改檔名 |
+| `public/art/items/chapel-silk-robe.png` | `item/armor/torso/robe_art_1.png` | 原封複製，只改檔名 |
+| `public/art/items/chapel-hauberk.png` | `item/armor/torso/dwarven_ringmail.png` | 原封複製，只改檔名 |
+| `public/art/items/emberknight-plate.png` | `item/armor/torso/blue_dragon_scale_mail_new.png` | 原封複製，只改檔名 |
+| `public/art/items/highpriest-plate.png` | `item/armor/torso/gold_dragon_armor_new.png` | 原封複製，只改檔名 |
+| `public/art/items/lamp-wick-ash.png` | `item/misc/misc_lamp_new.png` | 原封複製，只改檔名 |
+| `public/art/items/sanctum-wax.png` | `item/misc/mirror.png` | 原封複製，只改檔名 |
+| `public/art/items/cinder-heart.png` | `item/misc/misc_phial_inert.png` | 原封複製，只改檔名 |
+| `public/art/items/dead-wick.png` | `item/misc/misc_stone_inert.png` | 原封複製，只改檔名 |
+| `public/art/items/warden-oath-pendant.png` | `item/amulet/cameo_blue.png` | 原封複製，只改檔名 |
+| `public/art/items/flamespeaker-spark-pendant.png` | `item/amulet/crystal_green.png` | 原封複製，只改檔名 |
+| `public/art/items/ashhunter-wind-cloak.png` | `item/armor/back/cloak_3.png` | 原封複製，只改檔名 |
+| `public/art/items/smokewalker-cinder-cloak.png` | `item/armor/back/cloak_4.png` | 原封複製，只改檔名 |

@@ -29,8 +29,6 @@ const chanceOf = (kind: string, itemId: string) => {
   const entry = lootOf(kind).find(candidate => candidate.itemId === itemId)
   return entry ? entryChance(items, entry) : 1
 }
-/** 暫放的招牌書還在第五區的掉寶表（第八區的 41 級任務落地才搬走）。 */
-const interimZone = trainingZones.find(zone => zone.id === 'dead-mine')
 const questBookIds = new Set(quests.flatMap(quest => quest.rewards.map(reward => reward.itemId)))
 const bookOf = (skillId: string) => Object.entries(items).find(([, item]) => item.use?.kind === 'learn-skill' && item.use.skillId === skillId)?.[0]
 
@@ -128,13 +126,13 @@ describe('職業的技能表', () => {
     expect(starters('smokewalker')).toEqual(['煙遁', '突襲'])
   })
 
-  it('學習等級：起手 1 級、入門書（商店賣）5 到 12 級、中階書（掉落）16 到 35 級、招牌書（暫放或任務獎勵）35 到 46 級', () => {
+  it('學習等級：起手 1 級、入門書（商店賣）5 到 12 級、中階書（掉落）16 到 35 級、招牌書（等級任務獎勵）35 到 46 級', () => {
     for (const [id, classDef] of classList) {
       for (const { skillId, minLevel, starter } of classDef.skills) {
         const bookId = bookOf(skillId)
         if (starter) {
           expect(minLevel, id + ' ' + skillId).toBe(1)
-        } else if (bookId && (items[bookId]?.interimDrop || questBookIds.has(bookId))) {
+        } else if (bookId && questBookIds.has(bookId)) {
           expect(minLevel, id + ' ' + skillId).toBeGreaterThanOrEqual(35)
           expect(minLevel, id + ' ' + skillId).toBeLessThanOrEqual(46)
         } else if (bookId && shopIds.has(bookId)) {
@@ -148,17 +146,13 @@ describe('職業的技能表', () => {
     }
   })
 
-  it('招牌技能書暫放在掉寶表（暫放，第八區的 41 級任務落地才移除）：標記列出還沒搬家的兩本，稀有、機率低，只掉在第五區，商店不賣', () => {
-    const interim = Object.entries(items).filter(([, item]) => item.interimDrop).map(([id]) => id)
-    const droppedBy = (itemId: string) => Object.keys(monsterKinds).filter(kind => lootOf(kind).some(entry => entry.itemId === itemId))
-
-    expect(interim.sort()).toEqual(['book-ember-fall', 'book-riposte-stance'])
-    for (const id of interim) {
+  it('招牌技能書只由等級任務給：四本都是任務獎勵、稀有，商店不賣、怪物不掉', () => {
+    const signature = ['book-riposte-stance', 'book-arrow-rain', 'book-ember-fall', 'book-blood-strike']
+    for (const id of signature) {
       expect(items[id]?.rarity, id).toBe('rare')
+      expect(questBookIds.has(id), id).toBe(true)
       expect(shopIds.has(id), id).toBe(false)
-      expect(droppedBy(id).length, id).toBeGreaterThan(0)
-      expect(droppedBy(id).filter(kind => !(interimZone && zoneMonsters(interimZone).includes(kind))), id).toEqual([])
-      for (const kind of droppedBy(id)) expect(chanceOf(kind, id), id).toBeLessThanOrEqual(rarityRules.rare.baseChance)
+      expect(Object.keys(monsterKinds).filter(kind => lootOf(kind).some(entry => entry.itemId === id)), id).toEqual([])
     }
   })
 
@@ -170,7 +164,7 @@ describe('職業的技能表', () => {
         const droppers = Object.keys(monsterKinds).filter(kind => lootOf(kind).some(entry => entry.itemId === bookId))
         if (shopIds.has(bookId)) {
           expect(droppers, id + ' ' + skillId).toEqual([])
-        } else if (minLevel >= 20 && !items[bookId]?.interimDrop) {
+        } else if (minLevel >= 20 && !questBookIds.has(bookId)) {
           const reachable = trainingZones.filter(zone => zone.levels.to + 1 >= minLevel).flatMap(zone => zoneMonsters(zone))
           expect(droppers.filter(kind => !reachable.includes(kind)), id + ' ' + skillId).toEqual([])
         }

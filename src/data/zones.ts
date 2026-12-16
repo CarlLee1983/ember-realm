@@ -119,6 +119,18 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     boss: 'gale-lord',
     deathGrade: 'normal',
   },
+  {
+    id: 'dim-temple',
+    name: '熄燈聖殿',
+    levels: { from: 41, to: 50 },
+    settlement: 'ashen-keep',
+    maps: [{ mapId: 'temple' }],
+    shallow: ['lamp-golem', 'ash-priest'],
+    deep: ['dimlight-knight', 'cinder-giant'],
+    tame: [],
+    boss: 'dimlight-highpriest',
+    deathGrade: 'danger',
+  },
 ]
 
 export const [firstZone] = trainingZones

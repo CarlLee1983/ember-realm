@@ -16,7 +16,7 @@ import { settlementsOf } from './zones'
  * 等級任務的內容規則（見 GLOSSARY「等級任務」）：每個職業在每個節點有任務、沒有孤兒任務道具與孤兒技能書、招牌書由恰一個任務給、
  * 專屬裝備的限制與數值區間、任務份量。規則寫成 questProblems，對正式資料與一份小型內容各跑一次，再各注入一個錯誤確認規則真的會擋。
  * 正式的任務與專屬裝備隨各批練功區落地（15 級任務跟第四區、27 與 41 級任務跟第六到第八區）：節點要求「世界裡已有一個等級段從該節點起的練功區」才生效，
- * 所以批次一（五區，等級段 1、5、10、15、21 起）只有 15 級節點生效，要求每個職業在 15 級各有一個任務；27 與 41 級節點等批次二加進那一區的瞬間，這個測試就要求補齊。
+ * 所以前五區（等級段 1、5、10、15、21 起）只有 15 級節點生效；第六區加進來 27 級節點跟著生效，第八區加進來 41 級節點生效，每個職業在每個生效節點各要有一個任務。
  */
 
 interface QuestContent {
@@ -106,8 +106,8 @@ describe('等級任務的內容規則：正式資料', () => {
     expect(questRules.nodeLevels).toEqual([15, 27, 41])
   })
 
-  it('節點只在有練功區從該等級起時生效：15 級（第四區）與 27 級（第六區）已生效，41 級節點等第八區落地才要求任務', () => {
-    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from)).map(zone => zone.id)).toEqual(['rust-waste', 'grey-marsh'])
+  it('節點只在有練功區從該等級起時生效：15 級（第四區）、27 級（第六區）與 41 級（第八區）三個節點都生效', () => {
+    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from)).map(zone => zone.id)).toEqual(['rust-waste', 'grey-marsh', 'dim-temple'])
   })
 })
 
