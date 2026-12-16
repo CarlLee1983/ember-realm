@@ -26,7 +26,7 @@ import { targetGearOf } from './target-gear'
 
 /**
  * 內容資料的一致性：直接檢查正式資料（不是測試用的小資料），平衡調整後最常出的錯是名字重複、引用不存在的道具、
- * 新道具沒人掉。數值本身好不好玩由 balance-chain.slow.test.ts 的模擬負責。
+ * 新道具沒人掉。數值本身好不好玩由 balance-suite.ts 的模擬負責。
  */
 
 /** 練功區各自的一般怪物種類（來源是區表 src/data/zones.ts，首領另在 zones-content.test.ts 檢查）。 */
@@ -392,7 +392,7 @@ describe('死亡分級資料', () => {
     expect(normal.gearDrop).toBeLessThanOrEqual(danger.gearDrop)
     expect(trainingZones.some(zone => zone.levels.to > deathRules.exemptLevel)).toBe(true)
   })
-  it('復原單價表的段起點對齊練功區表的每一段，單價隨區遞減（區內固定，區間的總價窗口由 balance-chain.slow.test.ts 守）', () => {
+  it('復原單價表的段起點對齊練功區表的每一段，單價隨區遞減（區內固定，區間的總價窗口由 balance-chain-extras.slow.test.ts 守）', () => {
     const table = deathRules.recovery.pricePerExp
     expect(table.map(entry => entry.fromLevel)).toEqual(trainingZones.map(zone => zone.levels.from))
     table.slice(1).forEach((entry, index) => expect(entry.price).toBeLessThan(table[index]?.price ?? 0))

@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { balanceTargets } from '../data/balance-targets'
 import { rateRules } from '../data/rates'
 import { trainingZones } from '../data/zones'
 import { runBalanceBot, type BotRun } from './balance-bot'
 
 const HOUR = 60 * 60_000
 
-/** 首領史詩的窗口：規格只要求不為零、不長到不合理（建議 0.25 到 3 小時）。 */
-const epicWindow = { min: 0.25 * HOUR, max: 3 * HOUR }
-/** 每一區挑戰首領時的死亡次數上限（寬鬆：只擋「機器人打不贏首領」）。 */
-const deathLimit = 3
+/** 首領史詩的窗口與每一區挑戰首領時的死亡次數上限（寬鬆：只擋「機器人打不贏首領」）都讀 balance-targets.ts。 */
+const { minMs, maxMs, deathLimit } = balanceTargets.bossEpic
 
 /** 固定種子 1 到 4，取平均（首領史詩要靠運氣，單一種子可能一刀掉寶）；先量完這幾區的兩項時間再逐區挑戰首領。 */
 const seeds = [1, 2, 3, 4]
@@ -34,8 +33,8 @@ export function defineBossMetric(zoneCount: number, timeoutMs: number): void {
         const times = runs().map(run => bossOf(run, zone.id)?.epicMs ?? Number.POSITIVE_INFINITY)
         for (const time of times) expect(Number.isFinite(time), zone.name).toBe(true)
         const mean = times.reduce((sum, time) => sum + time, 0) / times.length
-        expect(mean).toBeGreaterThan(epicWindow.min)
-        expect(mean).toBeLessThan(epicWindow.max)
+        expect(mean).toBeGreaterThan(minMs)
+        expect(mean).toBeLessThan(maxMs)
       })
 
       it(zone.name + '首領：機器人打得贏，死亡次數低於寬鬆上限，至少打倒過一次', () => {
