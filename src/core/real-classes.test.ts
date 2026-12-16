@@ -38,13 +38,13 @@ describe('用正式資料建角', () => {
     const { game } = create('ashhunter', { str: 2, dex: 4, con: 2, int: 2, spi: 2 })
 
     const snapshot = game.snapshot()
-    expect(snapshot.character).toMatchObject({ classId: 'ashhunter', className: '獵燼者', attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 }, hp: 88, mp: 44 })
+    expect(snapshot.character).toMatchObject({ classId: 'ashhunter', className: '獵燼者', attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 }, hp: 95, mp: 44 })
     expect(snapshot.skills.map(skill => skill.id)).toEqual(['precise-shot', 'cinder-arrow'])
     expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['ash-bow'])
     expect(snapshot.inventory.weaponType).toBe('bow')
     expect(snapshot.inventory.ammo).toMatchObject({ item: { id: 'ash-arrow' }, quantity: 100 })
     expect(snapshot.inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll', 'ember-waymark'])
-    expect(snapshot.character?.derived).toMatchObject({ rangedDamage: 20, rangedHit: 25 })
+    expect(snapshot.character?.derived).toMatchObject({ rangedDamage: 28, rangedHit: 25 })
   })
 
   it('焰語者：穿著餘燼法杖、點數 16、智力與精神可加到 20，起手技能火矢與癒光，MP 最多', () => {

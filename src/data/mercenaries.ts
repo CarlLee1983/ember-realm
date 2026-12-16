@@ -59,10 +59,10 @@ const minute = 60_000
  * 價格是暫定值（約該階適用練功區契約時限內金幣收入的一成多），由 ticket 30 標定。
  */
 export const hireEntries: HireEntries = {
-  'hearth-blade': { kind: 'merc-hearth-blade', stance: 'melee', tier: 1, minLevel: 5, price: 700, durationMs: 30 * minute },
-  'hearth-bow': { kind: 'merc-hearth-bow', stance: 'ranged', tier: 1, minLevel: 5, price: 800, durationMs: 30 * minute },
-  'ferry-spear': { kind: 'merc-ferry-spear', stance: 'melee', tier: 2, minLevel: 18, price: 2200, durationMs: 40 * minute },
-  'ferry-crossbow': { kind: 'merc-ferry-crossbow', stance: 'ranged', tier: 2, minLevel: 18, price: 2500, durationMs: 40 * minute },
-  'keep-halberd': { kind: 'merc-keep-halberd', stance: 'melee', tier: 3, minLevel: 30, price: 4800, durationMs: 50 * minute },
-  'keep-marksman': { kind: 'merc-keep-marksman', stance: 'ranged', tier: 3, minLevel: 30, price: 5400, durationMs: 50 * minute },
+  'hearth-blade': { kind: 'merc-hearth-blade', stance: 'melee', tier: 1, minLevel: 5, price: 4600, durationMs: 30 * minute },
+  'hearth-bow': { kind: 'merc-hearth-bow', stance: 'ranged', tier: 1, minLevel: 5, price: 5300, durationMs: 30 * minute },
+  'ferry-spear': { kind: 'merc-ferry-spear', stance: 'melee', tier: 2, minLevel: 18, price: 11400, durationMs: 40 * minute },
+  'ferry-crossbow': { kind: 'merc-ferry-crossbow', stance: 'ranged', tier: 2, minLevel: 18, price: 13000, durationMs: 40 * minute },
+  'keep-halberd': { kind: 'merc-keep-halberd', stance: 'melee', tier: 3, minLevel: 30, price: 78000, durationMs: 50 * minute },
+  'keep-marksman': { kind: 'merc-keep-marksman', stance: 'ranged', tier: 3, minLevel: 30, price: 88000, durationMs: 50 * minute },
 }

@@ -32,7 +32,7 @@ describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
 
   it('策略要雇傭兵：到渡口招募官雇階級適合的近戰傭兵，之後不重複雇', () => {
     const save = zoneFixture('lampbearer', 'dead-mine')
-    const result = run('lampbearer', 'dead-mine', 10, { save: { ...save, inventory: { ...save.inventory, gold: 6000 } } })
+    const result = run('lampbearer', 'dead-mine', 10, { save: { ...save, inventory: { ...save.inventory, gold: 20000 } } })
     expect(result.hires).toEqual([{ entryId: 'ferry-spear', gold: expect.any(Number), atMs: expect.any(Number) }])
     expect(result.skillsUsed['rally-command']).toBeGreaterThan(0)
   }, 120_000)
