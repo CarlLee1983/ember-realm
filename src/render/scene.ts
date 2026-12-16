@@ -6,7 +6,7 @@ import type { GameMap, Point, Tile } from '../core/map'
 import { playerArt } from '../data/art'
 import { ActorSprite, type Pose } from './actor-sprite'
 import { ammoDisplay } from './ammo-display'
-import { artPaths, loadArt, missingArt } from './art'
+import { artPaths, loadArt, missingArt, monsterIcon } from './art'
 import { BossLine } from './boss-line'
 import { companionTargeting } from './companion-targeting'
 import { bindMuteKey } from './audio/mute-key'
@@ -15,6 +15,7 @@ import { SoundPlayer, type AudioReport } from './audio/sound-player'
 import { floatText } from './floating-text'
 import { GroundItemViews } from './ground-item-views'
 import { bindHotbarKeys } from './hotbar-keys'
+import { hotbarPages } from './hotbar-page'
 import { HotbarView } from './hotbar-view'
 import { Hud } from './hud'
 import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
@@ -26,7 +27,6 @@ import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { flyProjectile, type Flight } from './projectile'
 import { SkillPreview } from './skill-preview'
-import { StatusBar } from './status-bar'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, reputationColors, textColors } from './theme'
 
 /** 給 E2E 觀察：美術是否都載入，以及玩家與怪物此刻的姿勢。 */
@@ -34,13 +34,13 @@ export interface ArtReport {
   readonly total: number
   readonly missing: readonly string[]
   readonly playerPose: Pose
+  /** 玩家目前畫的圖（紋理鍵）：平常是玩家圖，有形態時換成形態借用的怪物圖塊。 */
+  readonly playerTexture: string
   readonly monsterPoses: Readonly<Record<number, Pose>>
 }
 
 /** 給 E2E 觀察：底部面板的動態內容（Phaser 畫的，DOM 看不到）與畫面自己畫的動畫、預覽。 */
 export interface HudReport {
-  /** 狀態圖示列每一枚的文字。 */
-  readonly statuses: readonly string[]
   /** HP 條上的文字（含護盾）。 */
   readonly hp: string
   /** 玩家頭上名字標籤的文字與顏色。 */
@@ -50,6 +50,10 @@ export interface HudReport {
   /** 底部面板的負重與飽食度文字與顏色。 */
   readonly load: { readonly text: string; readonly color: string }
   readonly satiety: { readonly text: string; readonly color: string }
+  /** 快捷欄目前頁（從 0 起算）、標題列的頁碼文字，以及被形態封鎖的格子（整個快捷欄的格號，兩頁都算）。 */
+  readonly hotbar: { readonly page: number; readonly label: string; readonly blocked: readonly number[] }
+  /** 怪物頭上的烙痕層數（怪物 id 對層數）；沒有烙痕的怪物不列。 */
+  readonly brands: Readonly<Record<number, number>>
   /** 快捷欄旁的箭數小字；手上武器不吃彈藥時為 null。 */
   readonly ammo: { readonly text: string; readonly warn: boolean } | null
   /** 到目前為止畫過幾次飛行動畫。 */
@@ -83,7 +87,6 @@ export class WorldScene extends Phaser.Scene {
   private groundItems!: GroundItemViews
   private hud!: Hud
   private hotbar!: HotbarView
-  private statusBar!: StatusBar
   private preview!: SkillPreview
   private bossLine!: BossLine
   private castWarning!: CastWarning
@@ -119,7 +122,6 @@ export class WorldScene extends Phaser.Scene {
     this.drawPanel()
     this.hud = new Hud(this)
     this.hotbar = new HotbarView(this)
-    this.statusBar = new StatusBar(this)
     this.preview = new SkillPreview(this)
     this.bossLine = new BossLine(this)
     this.castWarning = new CastWarning(this)
@@ -163,13 +165,13 @@ export class WorldScene extends Phaser.Scene {
     if (snapshot.mapId !== this.mapId) this.showMap(snapshot.mapId)
     const { player } = snapshot
     const at = project(player)
+    this.player.setTexture(snapshot.form ? monsterIcon(snapshot.form.art) : playerArt)
     this.player.update(time, at, depthOf(player))
     this.updateNameTag(snapshot, at)
     this.monsters.sync(snapshot.monsters, player.target, time)
     this.groundItems.sync(snapshot.groundItems)
     this.hud.update(snapshot.character, snapshot.inventory, snapshot.shield, snapshot.deathGrade)
     this.hotbar.update(snapshot.hotbar, ammoDisplay(snapshot.inventory, this.sim.weaponTypes))
-    this.statusBar.update(snapshot.statuses)
     this.bossLine.update(snapshot.bosses, snapshot.mapId)
     this.castWarning.update(snapshot.monsters)
     this.preview.update(this.hoveredShape(snapshot), this.sim.world.maps[this.mapId] ?? null, player, snapshot.monsters, player.target)
@@ -197,7 +199,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** 底部面板與動畫的狀況，給 E2E 觀察。 */
   hudReport(): HudReport {
-    return { statuses: this.statusBar.chips, hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, load: this.hud.loadReport, satiety: this.hud.satietyReport, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated], boss: this.bossLine.label, warning: { tiles: this.castWarning.tiles, started: this.castWarning.started } }
+    const { hotbar } = this.sim.snapshot()
+    const blocked = hotbar.flatMap((slot, index) => (slot?.kind === 'skill' && slot.formBlocked ? [index] : []))
+    return { hotbar: { page: hotbarPages.current(), label: this.hotbar.pageReport, blocked }, brands: this.monsters.brands(), hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, load: this.hud.loadReport, satiety: this.hud.satietyReport, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated], boss: this.bossLine.label, warning: { tiles: this.castWarning.tiles, started: this.castWarning.started } }
   }
 
   /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */
@@ -216,7 +220,7 @@ export class WorldScene extends Phaser.Scene {
   /** 美術載入與姿勢狀況，給 E2E 觀察。 */
   artReport(): ArtReport {
     const missing = missingArt(this)
-    return { total: artPaths.length, missing, playerPose: this.player.pose(this.now), monsterPoses: this.monsters.poses(this.now) }
+    return { total: artPaths.length, missing, playerPose: this.player.pose(this.now), playerTexture: this.player.texture, monsterPoses: this.monsters.poses(this.now) }
   }
 
   /** 把一個核心事件變成訊息欄文字、浮動文字與音效。 */
@@ -279,8 +283,8 @@ export class WorldScene extends Phaser.Scene {
   /** 滑鼠停在快捷欄的範圍技能上時，這個技能的目標形狀；其餘為 null（單體技能不需要預覽）。 */
   private hoveredShape(snapshot: Snapshot) {
     const slot = this.hotbar.hoveredSlot
-    const entry = slot === null ? null : snapshot.hotbar[slot]
-    return entry?.kind === 'skill' ? (this.sim.skills[entry.skill.id]?.shape ?? null) : null
+    const entry = slot === null ? null : snapshot.hotbar[hotbarPages.slotOf(slot)]
+    return entry?.kind === 'skill' ? (this.sim.skills[entry.effectiveSkillId]?.shape ?? null) : null
   }
 
   /** 出手的一方朝被打的格子 target 做攻擊姿勢。 */

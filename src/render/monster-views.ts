@@ -13,11 +13,17 @@ const targetBar = { width: 40, height: 5, gap: 18 }
 /** 主動怪腳下的紅圈寬高（像素）。 */
 const aggressiveRing = { width: 32, height: 14, thickness: 2 }
 
+/** 怪物頭上的烙痕標示：「烙」加層數，貼在頭部右上。 */
+const brandPrefix = '烙'
+const brandMark = { dx: 12, color: '#ff9a8a' } as const
+
 /** 種類的放大倍數：點擊範圍、血條位置都跟著它。 */
 const scaleOf = (kind: string) => monsterScale[kind] ?? 1
 
 interface View {
   readonly sprite: ActorSprite
+  /** 頭上的烙痕層數文字（沒有烙痕時隱藏）。 */
+  readonly brand: Phaser.GameObjects.Text
   readonly scale: number
   name: string
   position: Point
@@ -51,6 +57,11 @@ export class MonsterViews {
     this.views.get(id)?.sprite.attackToward(now, toward)
   }
 
+  /** 每隻怪物頭上目前標的烙痕層數（怪物 id 對層數），給 E2E 觀察；沒有烙痕的不列。 */
+  brands(): Readonly<Record<number, number>> {
+    return Object.fromEntries([...this.views].filter(([, view]) => view.brand.visible).map(([id, view]) => [id, Number(view.brand.text.slice(brandPrefix.length))]))
+  }
+
   /** 每隻怪物目前的姿勢，給 E2E 觀察。 */
   poses(now: number): Readonly<Record<number, Pose>> {
     return Object.fromEntries([...this.views].map(([id, view]) => [id, view.sprite.pose(now)]))
@@ -75,7 +86,7 @@ export class MonsterViews {
 
   /** 換地圖時清掉所有精靈：怪物 id 每張地圖各自從 1 編起，不能沿用上一張的。 */
   reset() {
-    for (const view of this.views.values()) view.sprite.destroy()
+    for (const view of this.views.values()) this.drop(view)
     this.views.clear()
   }
 
@@ -83,7 +94,7 @@ export class MonsterViews {
     const alive = new Set(monsters.map(monster => monster.id))
     for (const [id, view] of this.views) {
       if (alive.has(id)) continue
-      view.sprite.destroy()
+      this.drop(view)
       this.views.delete(id)
     }
     for (const monster of monsters) {
@@ -92,6 +103,8 @@ export class MonsterViews {
       const at = project(view.position)
       view.sprite.update(now, at, depthOf(view.position))
       view.sprite.tint(monster.statuses.map(({ kind }) => monsterStatusTints[kind]).find(color => color !== undefined) ?? null)
+      const stacks = monster.statuses.find(({ kind }) => kind === 'brand')?.stacks ?? 0
+      view.brand.setVisible(stacks > 0).setText(`${brandPrefix}${stacks}`).setPosition(at.x + brandMark.dx, at.y + hitBox.top * view.scale - 2).setDepth(panelDepth - 1)
     }
     this.drawTarget(monsters.find(monster => monster.id === targetId) ?? null)
   }
@@ -104,9 +117,15 @@ export class MonsterViews {
         ? [this.scene.add.ellipse(0, 0, aggressiveRing.width, aggressiveRing.height).setStrokeStyle(aggressiveRing.thickness, aggressiveMark.ring)]
         : []
     const scale = scaleOf(monster.kind)
-    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale), scale, name: monster.name, position: { x: monster.x, y: monster.y } }
+    const brand = this.scene.add.text(0, 0, '', { ...panelLayout.labelFont, color: brandMark.color, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0, 1).setVisible(false)
+    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale), brand, scale, name: monster.name, position: { x: monster.x, y: monster.y } }
     this.views.set(monster.id, view)
     return view
+  }
+
+  private drop(view: View) {
+    view.sprite.destroy()
+    view.brand.destroy()
   }
 
   private drawTarget(monster: MonsterSnapshot | null) {

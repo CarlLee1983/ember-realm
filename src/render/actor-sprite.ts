@@ -47,6 +47,16 @@ export class ActorSprite {
     this.applyPose(now)
   }
 
+  /** 目前畫的圖（紋理鍵）。 */
+  get texture(): string {
+    return this.image.texture.key
+  }
+
+  /** 換圖（玩家變身成形態的外觀）；同一張就什麼都不做。 */
+  setTexture(texture: string) {
+    if (this.image.texture.key !== texture) this.image.setTexture(texture)
+  }
+
   /** 身上有狀態時整張圖染上那個顏色（怪物的簡單視覺提示）；null 還原。 */
   tint(color: number | null) {
     if (color === null) this.image.clearTint()

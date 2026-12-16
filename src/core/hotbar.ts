@@ -1,5 +1,6 @@
 import { hotbarPageSize, hotbarSize, type Hotbar, type HotbarEntry } from '../data/hotbar'
 import { freezeDeep } from './events'
+import { replacedSkillId, skillBlockedByForm, type ActiveForm } from './form-gear'
 import { countInPack, type PackEntry } from './inventory'
 import { itemInfo, type ItemInfo, type Items } from './items'
 import { skillSnapshot, type Skills, type SkillSnapshot } from './skills'
@@ -10,7 +11,8 @@ export { hotbarPageSize, hotbarSize, type Hotbar, type HotbarEntry }
 export type HotbarRejection = 'invalid-slot' | 'empty-slot' | 'unknown-skill' | 'not-learned' | 'passive-skill' | 'item-not-found' | 'not-usable'
 
 export type HotbarSlotSnapshot =
-  | { readonly kind: 'skill'; readonly skill: SkillSnapshot }
+  /** effectiveSkillId：形態「替換」時這一格實際施放的技能（畫面顯示它的圖示），其餘等於 skill.id；formBlocked：目前的形態封鎖了這一格（畫面灰顯，按下會被拒 form-blocked）。 */
+  | { readonly kind: 'skill'; readonly skill: SkillSnapshot; readonly effectiveSkillId: string; readonly formBlocked: boolean }
   /** quantity 是背包裡目前的數量；用完了格子仍留著，顯示 0。 */
   | { readonly kind: 'item'; readonly item: ItemInfo; readonly quantity: number }
   | null
@@ -68,12 +70,15 @@ export function checkHotbarData(hotbar: Hotbar, skills: Skills, items: Items, le
   }
 }
 
-export function hotbarSnapshot(hotbar: Hotbar, skills: Skills, cooldowns: Readonly<Record<string, number>>, now: number, pack: readonly PackEntry[], items: Items): readonly HotbarSlotSnapshot[] {
-  const slots = hotbar.map((entry): HotbarSlotSnapshot => {
+export function hotbarSnapshot(hotbar: Hotbar, skills: Skills, cooldowns: Readonly<Record<string, number>>, now: number, pack: readonly PackEntry[], items: Items, form: ActiveForm | null): readonly HotbarSlotSnapshot[] {
+  const slots = hotbar.map((entry, slot): HotbarSlotSnapshot => {
     if (!entry) return null
     if (entry.kind === 'skill') {
       const skill = skills[entry.skillId]
-      return skill ? { kind: 'skill', skill: skillSnapshot(entry.skillId, skill, cooldowns[entry.skillId] ?? 0, now) } : null
+      if (!skill) return null
+      const effectiveSkillId = replacedSkillId(form, slot, entry.skillId)
+      const effective = skills[effectiveSkillId]
+      return { kind: 'skill', skill: skillSnapshot(entry.skillId, skill, cooldowns[entry.skillId] ?? 0, now), effectiveSkillId, formBlocked: form !== null && effective !== undefined && skillBlockedByForm(form.def.skillRule, effectiveSkillId, effective) }
     }
     const item = itemInfo(items, entry.itemId)
     return item ? { kind: 'item', item, quantity: countInPack(pack, entry.itemId) } : null

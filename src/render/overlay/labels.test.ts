@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bonusLabels, enhanceClassLabels, learnStatusLabels, rejectMessages, skillSourceLabels } from './labels'
+import { harmfulStatuses } from '../../data/status'
+import { bonusLabels, enhanceClassLabels, learnStatusLabels, rejectMessages, skillSourceLabels, statusGlyphs, statusHints, statusLabels } from './labels'
 
 describe('中文訊息對照表', () => {
   it('核心每個拒絕原因都有訊息（鍵由型別保證齊全），且沒有空白或重複', () => {
@@ -17,5 +18,17 @@ describe('中文訊息對照表', () => {
   it('技能學習的狀態與來源都有文字', () => {
     expect(learnStatusLabels).toEqual({ learnable: '可學', 'level-too-low': '等級不足', 'already-learned': '已學過', 'class-not-allowed': '職業不可用' })
     expect(skillSourceLabels).toEqual({ shop: '商人販售', drop: '怪物掉落', quest: '任務獎勵' })
+  })
+
+  it('每種狀態都有名稱、不重複的圖示暫代字與說明（鍵由型別保證齊全），涵蓋全部有害狀態與護盾、隱身、形態、連擊', () => {
+    const kinds = Object.keys(statusLabels).sort()
+
+    expect(kinds).toEqual([...harmfulStatuses, 'shield', 'stealth', 'form', 'combo'].sort())
+    expect(Object.keys(statusGlyphs).sort()).toEqual(kinds)
+    expect(Object.keys(statusHints).sort()).toEqual(kinds)
+    const glyphs = Object.values(statusGlyphs)
+    expect(glyphs.filter(text => [...text].length !== 1)).toEqual([])
+    expect(new Set(glyphs).size).toBe(glyphs.length)
+    expect(Object.values(statusHints).filter(text => text.trim() === '')).toEqual([])
   })
 })

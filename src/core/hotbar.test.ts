@@ -35,6 +35,8 @@ describe('快捷欄指令', () => {
     expect(hotbar[0]).toEqual({
       kind: 'skill',
       skill: { id: 'smash', name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, cooldownRemainingMs: 0 },
+      effectiveSkillId: 'smash',
+      formBlocked: false,
     })
     expect(hotbar[7]).toMatchObject({ kind: 'item', item: { id: 'tonic', name: '傷藥' }, quantity: 3 })
     expect(hotbar[3]).toMatchObject({ kind: 'item', item: { id: 'elixir' }, quantity: 0 })

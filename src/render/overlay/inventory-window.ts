@@ -30,7 +30,7 @@ function comparison(character: CharacterSnapshot, after: PackEntrySnapshot['stat
 }
 
 /** 背包視窗：金幣、負重、身上裝備（人形排列、可卸下）與背包清單（可穿上、丟棄、使用消耗品、設到快捷欄），穿上前顯示新舊數值比較。 */
-export function createInventoryWindow(root: HTMLElement, game: Game, openReset: () => void, openEnhance: (scrollId: string) => void): InventoryWindow {
+export function createInventoryWindow(root: HTMLElement, game: Game, openReset: () => void, openEnhance: (scrollId: string) => void, openForms: (scrollId: string) => void): InventoryWindow {
   let panel: HTMLElement | null = null
   let shown = ''
   let message = ''
@@ -44,12 +44,13 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     message = ''
   }
 
-  /** 重置道具與強化卷軸的「使用」不直接生效：核心回 needs-allocation 改開重置配點的彈出層、回 needs-target 改開強化視窗。 */
+  /** 重置道具、強化卷軸與變身卷軸的「使用」不直接生效：核心回 needs-allocation 改開重置配點的彈出層、回 needs-target 改開強化視窗、回 needs-form 改開形態選單。 */
   function run(command: Parameters<Game['dispatch']>[0]) {
     const result = game.dispatch(command)
     if (!result.ok && result.reason === 'needs-allocation') openReset()
     if (!result.ok && result.reason === 'needs-target' && command.type === 'use-item') openEnhance(command.itemId)
-    message = result.ok || result.reason === 'needs-target' ? '' : rejectMessages[result.reason]
+    if (!result.ok && result.reason === 'needs-form' && command.type === 'use-item') openForms(command.itemId)
+    message = result.ok || result.reason === 'needs-target' || result.reason === 'needs-form' ? '' : rejectMessages[result.reason]
   }
 
   /** 丟棄：強化過的裝備先彈確認（丟下的東西會在地上消失）。 */

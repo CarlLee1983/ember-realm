@@ -1,6 +1,8 @@
 import type { ClassDef, Classes } from '../data/classes'
 import type { MonsterKinds } from '../data/monsters'
 import type { Quests } from '../data/quests'
+import { lacksRequiredWeapon } from './firing'
+import { skillBlockedByForm, type ActiveForm } from './form-gear'
 import type { Items } from './items'
 import { checkStarterKit } from './starter-kit'
 import type { Skills } from './skills'
@@ -85,13 +87,25 @@ export interface ClassSkillSnapshot {
   readonly passive: boolean
   readonly status: LearnStatus
   readonly sources: readonly SkillSource[]
+  /** 技能要求的武器類型 id；沒有限制為空陣列（畫面用 Game.weaponTypes 查名稱）。 */
+  readonly requiresWeapon: readonly string[]
+  /** 手上的武器（含形態的武器類別限制）不符技能的要求：技能視窗灰顯並說明原因。 */
+  readonly weaponMismatch: boolean
+  /** 目前的形態封鎖這個技能（見 skillBlockedByForm）：技能視窗灰顯並說明原因。 */
+  readonly formBlocked: boolean
 }
 
-export function classSkillSnapshots(classDef: ClassDef, skills: Skills, level: number, learned: readonly string[], sources: Readonly<Record<string, readonly SkillSource[]>>): readonly ClassSkillSnapshot[] {
+/** 技能視窗灰顯用的現況：手上武器的類型 id（沒武器為 null）與目前的形態。 */
+export interface SkillGate {
+  readonly weaponTypeId: string | null
+  readonly form: ActiveForm | null
+}
+
+export function classSkillSnapshots(classDef: ClassDef, skills: Skills, level: number, learned: readonly string[], sources: Readonly<Record<string, readonly SkillSource[]>>, gate: SkillGate): readonly ClassSkillSnapshot[] {
   return classDef.skills.flatMap(({ skillId, minLevel, starter }) => {
     const skill = skills[skillId]
     if (!skill) return []
     const { name, description, mpCost, cooldownMs } = skill
-    return [{ id: skillId, name, description, mpCost, cooldownMs, minLevel, starter: starter === true, passive: skill.effect.kind === 'passive', status: checkLearn(classDef, level, learned, skillId) ?? ('learnable' as const), sources: sources[skillId] ?? [] }]
+    return [{ id: skillId, name, description, mpCost, cooldownMs, minLevel, starter: starter === true, passive: skill.effect.kind === 'passive', status: checkLearn(classDef, level, learned, skillId) ?? ('learnable' as const), sources: sources[skillId] ?? [], requiresWeapon: skill.requiresWeapon ?? [], weaponMismatch: lacksRequiredWeapon(skill.requiresWeapon, gate.weaponTypeId), formBlocked: gate.form !== null && skillBlockedByForm(gate.form.def.skillRule, skillId, skill) }]
   })
 }

@@ -13,7 +13,8 @@ export interface SkillWindow {
 /**
  * 技能視窗：主動技能分已學與未學兩區。已學的列出消耗、冷卻、說明，每個可以設到快捷欄任一格；
  * 未學的灰顯，列出最低學習等級、目前能不能學與技能書的來源。被動技能另列一區：學會就常駐生效、不佔快捷欄，
- * 沒學會的同樣灰顯並列出最低等級與來源。
+ * 沒學會的同樣灰顯並列出最低等級與來源。技能要求的武器類型寫成標籤；手上武器不符或目前的形態封鎖它時，那一列灰顯並寫明原因
+ * （武器與形態的判斷是核心算進快照的 weaponMismatch、formBlocked，畫面不重算）。
  */
 export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
   let panel: HTMLElement | null = null
@@ -31,25 +32,42 @@ export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
     message = text
   }
 
-  function learnedRow({ id, name, description, mpCost, cooldownMs }: ClassSkillSnapshot): HTMLElement {
+  /** 技能要求的武器類型名稱（沒有限制為空陣列）。 */
+  const weaponNames = ({ requiresWeapon }: ClassSkillSnapshot) => requiresWeapon.map(type => game.weaponTypes[type]?.name ?? type)
+
+  /** 這一列不能用的原因（武器不符、形態封鎖），沒有為空陣列。 */
+  const reasonsOf = (skill: ClassSkillSnapshot) => [
+    ...(skill.weaponMismatch ? [`手上的武器不符：要持${weaponNames(skill).join('、')}才能施放`] : []),
+    ...(skill.formBlocked ? ['形態封鎖中：解除形態後才能使用'] : []),
+  ]
+
+  function learnedRow(skill: ClassSkillSnapshot): HTMLElement {
+    const { id, name, description, mpCost, cooldownMs } = skill
+    const weapons = weaponNames(skill)
+    const reasons = reasonsOf(skill)
     return el(
       'li',
-      { 'data-testid': 'skill-item' },
+      { 'data-testid': 'skill-item', class: reasons.length > 0 ? 'locked' : '' },
       skillName(id, name),
       el('span', { class: 'kind' }, `MP ${mpCost}`),
       el('span', { class: 'weight' }, `冷卻 ${cooldownMs / 1000} 秒`),
+      ...(weapons.length > 0 ? [el('span', { class: 'tag', 'data-testid': 'skill-weapon' }, `限武器：${weapons.join('、')}`)] : []),
       ...hotbarAssign(game, { kind: 'skill', skillId: id }, name, report),
+      ...(reasons.length > 0 ? [el('div', { class: 'compare-lines reason', 'data-testid': 'skill-reason' }, reasons.join('；'))] : []),
       el('div', { class: 'compare-lines' }, description),
     )
   }
 
-  function lockedRow({ id, name, description, mpCost, cooldownMs, minLevel, status, sources, passive }: ClassSkillSnapshot): HTMLElement {
+  function lockedRow(skill: ClassSkillSnapshot): HTMLElement {
+    const { id, name, description, mpCost, cooldownMs, minLevel, status, sources, passive } = skill
+    const weapons = weaponNames(skill)
     const where = sources.length > 0 ? sources.map(source => skillSourceLabels[source]).join('、') : '尚無取得管道'
     return el(
       'li',
       { 'data-testid': passive ? 'locked-passive-item' : 'locked-skill-item', class: 'locked' },
       skillName(id, name),
       ...(passive ? [el('span', { class: 'kind' }, '被動')] : [el('span', { class: 'kind' }, `MP ${mpCost}`), el('span', { class: 'weight' }, `冷卻 ${cooldownMs / 1000} 秒`)]),
+      ...(weapons.length > 0 ? [el('span', { class: 'tag', 'data-testid': 'skill-weapon' }, `限武器：${weapons.join('、')}`)] : []),
       el('div', { class: 'compare-lines' }, el('span', {}, `最低 ${minLevel} 級`), el('span', {}, learnStatusLabels[status]), el('span', {}, `技能書：${where}`)),
       el('div', { class: 'compare-lines' }, description),
     )

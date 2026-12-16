@@ -89,13 +89,13 @@
 #overlay .slot-right {
   position: absolute;
   top: calc(var(--view-top, 0px) + 16px);
-  max-height: calc(var(--view-height, 100vh) - 32px);
+  max-height: calc(var(--view-height, 100vh) - 32px - 26px * var(--view-scale, 1));
 }
 
 #overlay .slot-left {
   left: calc(var(--view-left, 0px) + 16px);
   top: calc(var(--view-top, 0px) + 16px + var(--companion-bar-height, 0px));
-  max-height: calc(var(--view-height, 100vh) - 32px - var(--companion-bar-height, 0px));
+  max-height: calc(var(--view-height, 100vh) - 32px - 26px * var(--view-scale, 1) - var(--companion-bar-height, 0px));
 }
 
 #overlay .slot-right {
@@ -586,4 +586,95 @@
 
 body.picking-companion-target canvas {
   cursor: crosshair;
+}
+
+/* 狀態圖示列：底部面板上緣左側，內部解析度 960 的尺寸再依 --view-scale 縮放；視窗的最大高度留出這一列。 */
+#overlay .status-bar {
+  position: absolute;
+  left: calc(var(--view-left, 0px) + 8px * var(--view-scale, 1));
+  top: calc(var(--view-top, 0px) + var(--view-height, 100vh) - 26px * var(--view-scale, 1));
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  transform: scale(var(--view-scale, 1));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+#overlay .status-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 3px 0 1px;
+  font: inherit;
+  font-size: 10px;
+  color: var(--ember-text);
+  background: var(--ember-block-bg);
+  border: 2px solid var(--ember-border);
+  pointer-events: auto;
+}
+
+#overlay .status-chip.negative {
+  border-color: var(--ember-loss);
+}
+
+#overlay .status-chip.positive {
+  border-color: var(--ember-gain);
+}
+
+#overlay .status-chip.form {
+  border-color: #5aa7ff;
+  cursor: pointer;
+}
+
+#overlay .status-chip .icon,
+#overlay .status-glyph {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  image-rendering: pixelated;
+}
+
+#overlay .status-glyph {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ember-label);
+}
+
+#overlay .status-stacks {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  min-width: 9px;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 11px;
+  text-align: center;
+  background: var(--ember-bg);
+  border: 1px solid var(--ember-label);
+  border-radius: 6px;
+}
+
+#overlay .status-more {
+  align-self: center;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--ember-muted);
+}
+
+#overlay .form-window .items .modifiers {
+  color: var(--ember-gain);
+}
+
+#overlay .skill-window .reason {
+  color: var(--ember-warning);
+}
+
+#overlay [hidden] {
+  display: none !important;
 }

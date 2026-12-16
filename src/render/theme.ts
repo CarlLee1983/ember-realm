@@ -46,24 +46,6 @@ export const monsterStatusTints: Readonly<Partial<Record<StatusKind, number>>> =
   taunt: 0xff9a9a,
 }
 
-/** 狀態圖示列各狀態的底色：控制類偏橘、其他負面偏紅、護盾與隱身各一色。 */
-export const statusColors: Readonly<Record<StatusKind, number>> = {
-  stun: 0x8a5a1c,
-  bind: 0x8a5a1c,
-  freeze: 0x8a5a1c,
-  sleep: 0x8a5a1c,
-  slow: 0x7a3030,
-  silence: 0x7a3030,
-  dot: 0x7a3030,
-  taunt: 0x7a3030,
-  shield: 0x2a6a78,
-  stealth: 0x4a4a5a,
-  form: 0x3a5a8a,
-  combo: 0x8a3a5a,
-  brand: 0x7a3030,
-  'defense-down': 0x7a3030,
-}
-
 /** 浮動文字與頭上名稱的顏色。 */
 export const textColors = {
   damageDealt: '#ffffff',
@@ -148,12 +130,12 @@ export const hudLayout = {
   /** 目前所在位置的死亡分級（安全區、一般區、危險區），貼在「經驗」標題右邊。 */
   grade: { x: 256, y: panelLayout.top + 12 },
   expText: { x: 224, y: panelLayout.top + 54 },
-  /** 狀態圖示列：貼在底部面板上緣、靠左，一枚一枚往右排。 */
   /** 護盾疊在 HP 條上緣的高度（像素）。 */
   shieldHeight: 5,
-  statusRow: { x: 8, y: panelLayout.top - 20, height: 16, gap: 4, padding: 5 },
   /** 首領狀態一行字：貼在畫面上緣正中央（只讀目前地圖的首領）。 */
   bossLine: { x: VIEW.width / 2, y: 10 },
+  /** 快捷欄目前頁的標示（頁碼與換頁鍵）：貼在區塊標題右邊。 */
+  page: { x: 424, y: panelLayout.top + 12 },
   /** 箭數的小數字：右對齊在快捷欄區塊的標題列。 */
   ammo: { x: 640, y: panelLayout.top + 12 },
   messages: { x: 664, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 280 },

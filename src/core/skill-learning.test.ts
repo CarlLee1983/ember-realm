@@ -23,9 +23,9 @@ describe('起手技能', () => {
 
     expect(learnedIds(game)).toEqual(['smash', 'rally'])
     expect(game.snapshot().classSkills).toEqual([
-      { id: 'smash', name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, minLevel: 1, starter: true, passive: false, status: 'already-learned', sources: [] },
-      { id: 'rally', name: '激勵', description: '近戰傷害提高', mpCost: 10, cooldownMs: 8000, minLevel: 1, starter: true, passive: false, status: 'already-learned', sources: [] },
-      { id: 'guard', name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, minLevel: 3, starter: false, passive: false, status: 'level-too-low', sources: [] },
+      { id: 'smash', name: '重擊', description: '重擊目標', mpCost: 8, cooldownMs: 5000, minLevel: 1, starter: true, passive: false, status: 'already-learned', sources: [], requiresWeapon: [], weaponMismatch: false, formBlocked: false },
+      { id: 'rally', name: '激勵', description: '近戰傷害提高', mpCost: 10, cooldownMs: 8000, minLevel: 1, starter: true, passive: false, status: 'already-learned', sources: [], requiresWeapon: [], weaponMismatch: false, formBlocked: false },
+      { id: 'guard', name: '護身', description: '防禦增加', mpCost: 6, cooldownMs: 8000, minLevel: 3, starter: false, passive: false, status: 'level-too-low', sources: [], requiresWeapon: [], weaponMismatch: false, formBlocked: false },
     ])
   })
 

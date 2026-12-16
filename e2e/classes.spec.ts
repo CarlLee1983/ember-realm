@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { createCharacter, openGame, snapshotOf } from './support'
+import { classes } from '../src/data/classes'
+import { createCharacter, openGame, snapshotOf, submitName } from './support'
 
 /** 六個職業各建一次角：職業名稱、屬性、HP／MP、起手技能、快捷欄與起始配備都照職業資料。 */
 const expected = [
@@ -24,5 +25,33 @@ for (const entry of expected) {
     expect(snapshot.inventory.ammo?.item.name ?? null).toBe(entry.ammo)
     await page.keyboard.press('KeyC')
     await expect(page.getByTestId('info-class')).toHaveText(entry.className)
+  })
+}
+
+/** 建角第二步的職業卡：名稱、定位、標籤、基礎屬性、可用武器與起手技能、簡介都照職業資料顯示。 */
+const cards = [
+  { classId: 'bladedancer', weapons: '迴旋刃、單手刃', starters: '迅刃、迴旋斬' },
+  { classId: 'lampbearer', weapons: '燈杖、單手刃、鈍器', starters: '燈火庇護、燈火回春' },
+]
+
+for (const { classId, weapons, starters } of cards) {
+  test(`建角職業卡：${classes[classId]?.name}顯示定位、標籤、可用武器、起手技能與簡介`, async ({ page }) => {
+    const def = classes[classId]
+    if (!def) throw new Error(`沒有職業 ${classId}`)
+    await openGame(page)
+    await submitName(page, '艾倫')
+
+    const choice = page.getByTestId(`class-${classId}`)
+    await expect(choice).toContainText(def.name)
+    await expect(choice).toContainText(def.role)
+    await choice.click()
+
+    await expect(choice).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('class-tags')).toHaveText(def.tags.join('　'))
+    await expect(page.getByTestId('class-summary')).toHaveText(def.summary)
+    const detail = page.getByTestId('class-detail')
+    await expect(detail).toContainText(`力量 ${def.attributes.str}`)
+    await expect(detail).toContainText(`可用武器${weapons}`)
+    await expect(detail).toContainText(`起手技能${starters}`)
   })
 }

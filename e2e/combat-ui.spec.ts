@@ -59,32 +59,38 @@ async function startWith(page: Page, save: object) {
 }
 
 test.describe('狀態圖示列與護盾', () => {
-  test('沒有狀態時圖示列是空的；放護盾後出現「護盾 吸收量 秒數」，HP 條旁也標出護盾值', async ({ page }) => {
+  test('沒有狀態時圖示列是空的；放護盾後出現綠框的護盾圖示（帶倒數與吸收量），HP 條旁也標出護盾值', async ({ page }) => {
     await startWith(page, wardenSave(30, ['hearth-wall'], 'hearth-wall', fieldEntrance))
-    expect((await hudOf(page)).statuses).toEqual([])
+    await expect(page.getByTestId('status-chip')).toHaveCount(0)
     expect((await hudOf(page)).hp).toMatch(/^HP \d+ \/ \d+$/)
 
     await page.keyboard.press('Digit1')
 
     await expect.poll(async () => (await snapshotOf(page)).shield).toBeGreaterThan(40)
     // 圖示列每幀才依快照更新，快照剛出現護盾時畫面還沒跟上，所以先等畫面也出現護盾
-    await expect.poll(async () => (await hudOf(page)).statuses).toHaveLength(1)
+    const chip = page.getByTestId('status-chip')
+    await expect(chip).toHaveCount(1)
     const { shield, statuses } = await snapshotOf(page)
     const hud = await hudOf(page)
-    expect(hud.statuses).toHaveLength(1)
-    expect(hud.statuses[0]).toMatch(/^護盾 \d+ (1[0-5])秒$/)
+    await expect(chip).toHaveAttribute('data-status', 'shield')
+    await expect(chip).toHaveAttribute('data-group', 'positive')
+    await expect(chip.getByTestId('status-time')).toHaveText(/^(1[0-5])$/)
+    await expect(chip).toHaveAttribute('title', /^護盾（吸收量 \d+）：.*（剩 (1[0-5]) 秒）$/)
     expect(statuses.map(status => status.kind)).toEqual(['shield'])
     expect(hud.hp).toContain(`（護盾 ${shield}）`)
   })
 
-  test('隱身：圖示列出現「隱身 N 秒」，時間一到就消失', async ({ page }) => {
+  test('隱身：圖示列出現隱身圖示與倒數秒數，時間一到就消失', async ({ page }) => {
     await openGame(page)
     await createCharacter(page, '艾倫', 'smokewalker')
 
     await page.keyboard.press('Digit1')
 
-    await expect.poll(async () => (await hudOf(page)).statuses).toEqual([expect.stringMatching(/^隱身 \d+秒$/)])
-    await expect.poll(async () => (await hudOf(page)).statuses, { timeout: 30_000 }).toEqual([])
+    const chip = page.getByTestId('status-chip')
+    await expect(chip).toHaveCount(1)
+    await expect(chip).toHaveAttribute('data-status', 'stealth')
+    await expect(chip.getByTestId('status-time')).toHaveText(/^\d+$/)
+    await expect(chip).toHaveCount(0, { timeout: 30_000 })
   })
 })
 

@@ -152,6 +152,42 @@ export const statusLabels: Readonly<Record<StatusKind, string>> = {
   'defense-down': '減防',
 }
 
+/** 狀態圖示列的暫代圖：每種狀態一個字（不引進第二個美術來源）；形態與技能增益用自己的美術。 */
+export const statusGlyphs: Readonly<Record<StatusKind, string>> = {
+  stun: '暈',
+  bind: '縛',
+  freeze: '凍',
+  slow: '緩',
+  silence: '默',
+  sleep: '眠',
+  dot: '灼',
+  taunt: '嘲',
+  shield: '盾',
+  stealth: '隱',
+  form: '變',
+  combo: '連',
+  brand: '痕',
+  'defense-down': '破',
+}
+
+/** 狀態圖示游標停留時的說明；和 GLOSSARY 的定義一致。 */
+export const statusHints: Readonly<Record<StatusKind, string>> = {
+  stun: '無法行動',
+  bind: '無法行動',
+  freeze: '無法行動',
+  slow: '移動與出手變慢',
+  silence: '不能施放法術（技藝照常）',
+  sleep: '無法行動',
+  dot: '每秒受到傷害',
+  taunt: '被迫攻擊嘲諷者',
+  shield: '吸收傷害，吸收完就消失',
+  stealth: '看不穿隱身的怪物要貼近才看得到你',
+  form: '變身中：點一下可以解除',
+  combo: '連擊技累積的層數，每層提高攻擊速度與連擊技傷害，窗口內沒再出手就歸零',
+  brand: '每層讓目標受到的傷害增加',
+  'defense-down': '防禦降低',
+}
+
 /** 招募官視窗每列不能雇用時寫的原因（列上只有短句，指令被拒的完整說明在 rejectMessages）。 */
 export const hireBlockedLabels: Readonly<Record<HireRejection, string>> = {
   'level-too-low': '等級不足',

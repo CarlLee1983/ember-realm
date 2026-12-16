@@ -5,8 +5,10 @@ import type { SaveStore } from '../../persistence/save-store'
 import { domTheme } from '../theme'
 import { createCharacterWindow } from './character-window'
 import { mountCompanionBar } from './companion-bar'
+import { mountStatusBar } from './status-bar'
 import { createDialogueWindow } from './dialogue-window'
 import { createEnhanceWindow } from './enhance-window'
+import { createFormWindow } from './form-window'
 import { createInventoryWindow } from './inventory-window'
 import { mountCreateScreen, type UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
@@ -34,7 +36,7 @@ const questLogWindowCode = 'KeyJ'
 export interface Overlay {
   /** 場景每讀到一個核心事件就轉給這裡；走到 NPC 旁邊（npc-interacted）會打開對應的視窗，用了限時傳送道具（teleport-list-opened）會打開傳送清單。 */
   onEvent(event: GameEvent): void
-  /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層，按到強化卷軸（needs-target）就打開強化視窗。 */
+  /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層，按到強化卷軸（needs-target）就打開強化視窗，按到變身卷軸（needs-form）就打開形態選單。 */
   onRejected(reason: RejectReason, command: Command): void
 }
 
@@ -47,7 +49,7 @@ function scrollOf(game: Game, command: Command): string | null {
 }
 
 /**
- * DOM 覆蓋層：建角畫面、角色資訊、背包、技能、任務紀錄、選項、商店、倉庫、傳送清單、任務與 NPC 對話框。用 DOM 而不用 Phaser 文字，是因為名稱輸入需要
+ * DOM 覆蓋層：建角畫面、角色資訊、背包、技能、任務紀錄、選項、商店、倉庫、傳送清單、形態選單、任務與 NPC 對話框，以及常駐的同伴列與狀態圖示列。用 DOM 而不用 Phaser 文字，是因為名稱輸入需要
  * 中文輸入法（IME）組字，原生 input 才可靠；覆蓋層只攔自己範圍內的點擊，其餘穿透到畫布。
  */
 export function mountOverlay(game: Game, store: SaveStore, unreadable?: UnreadableSave): Overlay {
@@ -56,13 +58,15 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   document.body.append(root)
   trackViewFrame(root)
   mountCompanionBar(root, game)
+  mountStatusBar(root, game)
 
   const reset = createResetWindow(root, game)
   const enhance = createEnhanceWindow(root, game)
+  const forms = createFormWindow(root, game)
   const toggles: Readonly<Record<string, () => void>> = {
     [characterWindowCode]: createCharacterWindow(root, game).toggle,
     [optionsWindowCode]: createOptionsWindow(root, game, store).toggle,
-    [inventoryWindowCode]: createInventoryWindow(root, game, reset.open, enhance.open).toggle,
+    [inventoryWindowCode]: createInventoryWindow(root, game, reset.open, enhance.open, forms.open).toggle,
     [skillWindowCode]: createSkillWindow(root, game).toggle,
     [questLogWindowCode]: createQuestLogWindow(root, game).toggle,
   }
@@ -91,6 +95,10 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
       if (reason === 'needs-target') {
         const scrollId = scrollOf(game, command)
         if (scrollId !== null) enhance.open(scrollId)
+      }
+      if (reason === 'needs-form') {
+        const scrollId = scrollOf(game, command)
+        if (scrollId !== null) forms.open(scrollId)
       }
     },
   }

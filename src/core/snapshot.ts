@@ -3,6 +3,7 @@ import { characterSnapshot, type CharacterSnapshot } from './character'
 import { companionSlotsOf, type CompanionSlots } from './companion-slots'
 import { companionSnapshots, type CompanionSnapshot } from './companion-snapshot'
 import { freezeDeep } from './events'
+import { activeForm, playerWeapon } from './form-gear'
 import { formSnapshot, type FormSnapshot } from './form-snapshot'
 import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
 import { inventorySnapshot, type InventorySnapshot } from './inventory'
@@ -140,12 +141,12 @@ export function buildSnapshot(s: Session): Snapshot {
     storage: storageSnapshot(s.storage, s.gear),
     storageInfo: Object.freeze({ used: slotsUsed(s.storage), limit: storageRules.slotLimit, withdrawFee: storageRules.withdrawFee }),
     skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),
-    classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources).map(entry => freezeDeep(entry)) : []),
+    classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources, { weaponTypeId: playerWeapon(s).typeId, form: activeForm(s) }).map(entry => freezeDeep(entry)) : []),
     buffs: buffSnapshots(s.buffs, s.timeMs),
     statuses: statusSnapshots(s.playerStatus, s.timeMs),
     form: formSnapshot(s),
     shield: strengthOf(s.playerStatus, 'shield'),
-    hotbar: hotbarSnapshot(s.hotbar, s.skills, s.cooldowns, s.timeMs, s.inventory.pack, s.items),
+    hotbar: hotbarSnapshot(s.hotbar, s.skills, s.cooldowns, s.timeMs, s.inventory.pack, s.items, activeForm(s)),
     casualMode: s.casualMode,
     muted: s.muted,
     rates: Object.freeze({ ...s.rates }),
