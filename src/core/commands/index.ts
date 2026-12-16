@@ -1,6 +1,7 @@
 import type { Session } from '../session'
 import { runCharacterCommand } from './character'
 import { runCompanionCommand } from './companions'
+import { runFormCommand } from './forms'
 import { runGearCommand } from './gear'
 import { hire } from '../hiring'
 import { runHotbarCommand } from './hotbar'
@@ -40,6 +41,8 @@ export function executeCommand(s: Session, command: Command): CommandResult {
       return runPriestCommand(s, command)
     case 'companion-command':
       return runCompanionCommand(s, command)
+    case 'end-form':
+      return runFormCommand(s, command)
     case 'teleport':
       return teleport(s, command)
     case 'hire':

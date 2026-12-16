@@ -2,7 +2,8 @@ import { satietyRules } from '../data/satiety'
 import { growthRules, useEssence, type CharacterState } from './character'
 import { checkSkillUse, hpCostOf, type CastRejection, type SkillRejection } from './skills'
 import { checkUse, consumeItem, restore } from './consumables'
-import { weaponProfile } from './equipment'
+import { activeForm, playerWeapon, skillBlockedByForm } from './form-gear'
+import { checkTransform, startForm } from './forms'
 import { checkFire, lacksRequiredWeapon, resolveFire, skillPlan, type FirePlan } from './firing'
 import { itemRef } from './items'
 import { checkLearn } from './learning'
@@ -25,12 +26,12 @@ import { returnToSettlement } from './travel'
 import type { CommandResult } from './commands/types'
 import type { MonsterState } from './monsters'
 
-/** 用掉一個消耗品並套用效果；用藥不算戰鬥。 */
-export function useItem(s: Session, state: CharacterState, itemId: string): CommandResult {
+/** 用掉一個消耗品並套用效果；用藥不算戰鬥。formId 只有變身卷軸用：要進入的形態（沒帶回 needs-target、選不到回 form-unavailable，卷軸都不消耗）。 */
+export function useItem(s: Session, state: CharacterState, itemId: string, formId?: string): CommandResult {
   const used = consumeItem(s.inventory, s.items, itemId)
   if (!used.ok) return used
   const { item, use } = used
-  const refused = checkUse(item, use, state) ?? (use.kind === 'learn-skill' ? checkLearn(classOf(s, state), state.level, s.learned, use.skillId) : null)
+  const refused = checkUse(item, use, state) ?? (use.kind === 'learn-skill' ? checkLearn(classOf(s, state), state.level, s.learned, use.skillId) : null) ?? (use.kind === 'transform' ? checkTransform(s, state, use, formId) : null)
   if (refused) return { ok: false, reason: refused }
   if (use.kind === 'open-teleport') {
     emit(s, { type: 'teleport-list-opened' })
@@ -52,14 +53,17 @@ export function useItem(s: Session, state: CharacterState, itemId: string): Comm
     emit(s, { type: 'skill-learned', skillId: use.skillId, name: s.skills[use.skillId]?.name ?? use.skillId })
     emit(s, { type: 'save-due' })
   }
+  if (use.kind === 'transform' && formId !== undefined) s.character = startForm(s, s.character, formId, use.durationMs)
   return { ok: true }
 }
 
-/** 被控制什麼技能都不能用；被沉默只擋法術（技藝照常）；施法動作還沒結束也不能再放。 */
-function checkCasting(s: Session, skill: SkillDef): CastRejection | null {
+/** 被控制什麼技能都不能用；被沉默只擋法術（技藝照常）；形態封鎖的職業技能放不出來；施法動作還沒結束也不能再放。 */
+function checkCasting(s: Session, skillId: string, skill: SkillDef): CastRejection | null {
   if (blocksActing(s.load)) return 'overloaded'
   if (isControlled(s.playerStatus)) return 'controlled'
   if (skill.spell && hasStatus(s.playerStatus, 'silence')) return 'silenced'
+  const form = activeForm(s)
+  if (form && skillBlockedByForm(form.def.skillRule, skillId, skill)) return 'form-blocked'
   return s.timeMs < s.castEndsAt ? 'casting' : null
 }
 
@@ -76,13 +80,14 @@ export type CastResult = { readonly ok: true } | { readonly ok: false; readonly 
  * 通過才扣 MP 與 HP（HP 直接扣，不走受擊結算）、開始冷卻與施法動作並生效。
  * 已選了目標但在射程外：走得到射程內有視線的格子就先不扣任何東西、記下技能，由追擊（pursue）走過去再施放；走不到才拒絕 out-of-range。
  * 對怪物的攻擊（重擊、攻擊法術、對敵人的狀態）出手後解除隱身；條件加成（突襲）在解除之前讀。
+ * 形態封鎖的職業技能在扣資源之前就拒絕（form-blocked）；進入形態的技能不受封鎖，已有形態時直接取代。
  * 友方技能（beneficiary）先解出受益者，指定的同伴不存在就拒絕；號令與喚歸先看有沒有同伴（見 checkCompanionSkill）；這些拒絕都發生在扣 MP 之前。
  */
 export function castSkill(s: Session, state: CharacterState, skillId: string, skill: SkillDef, ally?: AllyChoice): CastResult {
   const { effect } = skill
   if (effect.kind === 'passive') return { ok: false, reason: 'passive-skill' }
   const hpCost = hpCostOf(skill, playerStats(s, state).hpMax)
-  const blocked = checkCasting(s, skill) ?? checkSkillUse(skill, { mp: state.mp, hp: state.hp, hpCost }, s.cooldowns[skillId] ?? 0, s.timeMs)
+  const blocked = checkCasting(s, skillId, skill) ?? checkSkillUse(skill, { mp: state.mp, hp: state.hp, hpCost }, s.cooldowns[skillId] ?? 0, s.timeMs)
   if (blocked) return { ok: false, reason: blocked }
   const crowded = effect.kind === 'summon' ? checkSummon(s, skillId, effect) : null
   if (crowded) return { ok: false, reason: crowded }
@@ -133,6 +138,8 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
     castRally(s, skillId, skill, effect, monster)
   } else if (effect.kind === 'recall') {
     carryCompanions(s)
+  } else if (effect.kind === 'enter-form') {
+    s.character = startForm(s, paid, effect.formId, effect.durationMs)
   }
   if (aimed) breakStealth(s)
   return { ok: true }
@@ -140,7 +147,7 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
 
 /** 不需要瞄準的技能的出手檢查：要求的武器類型（增益也可以要求），位移另外看目標。 */
 function checkUnaimed(s: Session, skill: SkillDef, target: MonsterState | undefined): 'weapon-mismatch' | 'no-target-in-range' | null {
-  if (lacksRequiredWeapon(skill.requiresWeapon, weaponProfile(s.inventory, s.gear).typeId)) return 'weapon-mismatch'
+  if (lacksRequiredWeapon(skill.requiresWeapon, playerWeapon(s).typeId)) return 'weapon-mismatch'
   return skill.effect.kind === 'dash' ? checkDash(s, skill, target) : null
 }
 
@@ -151,7 +158,7 @@ function checkUnaimed(s: Session, skill: SkillDef, target: MonsterState | undefi
 function startApproach(s: Session, skillId: string, plan: FirePlan, target: MonsterState): CastResult {
   if (!canApproach(s.pathfinder, s.player.position, tileOf(target.position), reachTile(s.map, target.position, plan.range))) return { ok: false, reason: 'out-of-range' }
   const waiting = s.pendingSkill === null ? undefined : s.skills[s.pendingSkill]
-  const approachRange = waiting ? skillPlan(s, waiting).range : weaponProfile(s.inventory, s.gear).range
+  const approachRange = waiting ? skillPlan(s, waiting).range : playerWeapon(s).range
   s.pendingSkill = skillId
   if (plan.range !== approachRange) s.player = { ...s.player, route: [], chaseGoal: null }
   return { ok: true }

@@ -139,9 +139,13 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'buff-ended':
       return plain(`${event.name}的效果結束了`)
     case 'status-applied':
+      if (event.status === 'form') return null
       return plain(`${actorName(event.target, monsterName)}${event.target.kind === 'player' ? '受到' : '陷入'}${statusLabels[event.status]}，持續 ${event.durationMs / 1000} 秒`)
     case 'status-ended':
+      if (event.status === 'form') return null
       return plain(`${actorName(event.target, monsterName)}的${statusLabels[event.status]}結束了`)
+    case 'form-changed':
+      return plain(event.name === null ? '你的形態解除了' : `你變身成${event.name}`)
     case 'shield-absorbed':
       return plain(`護盾吸收了 ${event.amount} 點傷害，還剩 ${event.remaining} 點`)
     case 'counter-struck':

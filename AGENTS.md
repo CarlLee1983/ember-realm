@@ -26,6 +26,14 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
   - 號令（`rally`）與喚歸（`recall`）兩種核心效果（`companion-skills.ts`，目前只有測試資料；沒同伴回 `no-companions`，號令沒鎖定目標回 `no-target-in-range`、目標在安全區回 `target-not-attackable`，都不扣 MP）。
   - 可堆疊狀態與速度通道（供後續片使用）：`StatusEffect.maxStacks` 讓同種狀態每次施放加一層到上限（強度 = 單層 × 層數，時間刷新；快照帶 `stacks`）；`speed.ts` 把出手間隔與移動速度的加減成數相加後夾在 `speedRules`（-50%..+100%），玩家攻擊間隔、走路速度與怪物減速都走它，所以怪物減速超過 50 也只算兩倍間隔。玩家自己的減速仍在 `session.ts bonusesFor` 先乘後減（既有測試釘住）。
   - 測試：`taunt.test.ts`、`allies.test.ts`、`companion-power.test.ts`、`speed.test.ts`，共用輔助在 `test-allies.ts`（`createAllyGame`、`castOn`）。
+- 形態與變身卷軸（切片 D，`src/data/forms.ts` 形態表與階表，`createGame` 的 `forms`、`formRules` 選項缺省用正式資料，`Game.forms`、`Game.formRules` 給畫面）：
+  - 形態是掛在玩家身上的狀態（`StatusKind` 加 `'form'`、`StatusEntry.formId`），同時只有一個：`forms.ts startForm` 新的取代舊的並重算時間、`stopForm` 解除、時間到由 `tickPlayer` 走 `formExpired`；除了既有的 `status-applied`／`status-ended`，另發 `form-changed`（解除時 formId 為 null）與 `save-due`，快照多 `form`；最大 HP 變小時目前 HP 夾回新上限。形態的剩餘時間要存檔，存檔欄位由存檔版本 8 那一片補（目前不存）。
+  - 數值併入 `session.ts bonusesFor`，在增益、被動與減速之後：攻擊百分比與增益的 `meleeDamagePercent` 同一池相加（`buffedBonuses` 的 `formAttackPercent`，近戰與遠程傷害各以含裝備的傷害算），防禦、最大 HP、命中（近戰與遠程）、迴避是固定值，攻速與移動速度是速度通道的百分點、直接加在減速之後（形態 +30 遇減速 50 合計 −20，再夾在 `speedRules`）。形態效率只看形態自己的階，不隨角色等級縮放。
+  - 武器類別限制在 `form-gear.ts wornGear`：手上武器的傷害類別不在形態的 `weaponClasses` 就把武器那一格當空（武器加成不算、出手方式視為徒手、防具照算，身上與背包不動）；所有「手上武器」的判斷走 `playerWeapon(s)`，不要在核心直接呼叫 `weaponProfile(s.inventory, …)`。
+  - 技能集規則 `skillRule`：`block`（道具形態：職業技能被拒 `form-blocked`、扣資源之前就拒，消耗品照常）、`keep`（職業覺醒形態）、`replace`（快捷欄第 n 格改放 `skillIds[n]`、沒列的格子被封鎖，存檔的快捷欄不動，解除就還原；`commands/hotbar.ts`）；技能效果 `enter-form` 不受封鎖、已有形態時直接取代。
+  - 變身卷軸是道具效果 `transform`（階與持續時間，10 分鐘遊戲時間、不隨倍率縮放）：`use-item` 帶 `formId`；沒帶回 `needs-form`，選不到（階高過卷軸、角色等級低於 `formRules.tierMinLevels` 該階、沒有變身階的覺醒形態、資料表沒有）回 `form-unavailable`，卷軸都不消耗。可選形態清單是純函式 `selectableForms`（畫面不自己判斷階與等級）。指令 `end-form` 手動解除（不退還卷軸，沒形態回 `no-form`）；死亡解除（`travel.ts die`），換地圖與進安全區不解除。開局 `checkFormData`（`form-check.ts`）檢查階表、形態欄位、替換技能、進入形態的技能與卷軸引用。
+  - 正式資料：形態八個（階 1 到 4 各一個偏攻擊、一個偏機動，公式寫在 `forms.ts`，偏機動的可用武器類別含遠程）借用現有怪物圖塊；卷軸階 1 爐火鎮商人賣、階 2 與 3 由鏽蝕荒原的廢墟傀儡與灰沼的沼骨獸掉（優良）、階 4 由熄燈大祭司掉（稀有；等級任務獎勵留給任務片）。職業覺醒形態（沒有變身階、`keep`）的資料由刃舞者那一片補。
+  - 測試：`forms.test.ts`、`form-skills.test.ts`、`forms-content.test.ts`（正式資料：公式、階表、卷軸來源分層、選單），共用輔助在 `test-forms.ts`（`createFormGame`、`transform`）。
 - `src/render/`：Phaser 場景，只負責輸入、畫面與音效；透過核心入口操作遊戲，不直接改數值。例外：「值得特別提示」的掉寶（訊息欄、浮動文字、音效、地上標籤）只由 `src/render/notable.ts` 判定（稀有以上；史詩另用更醒目的訊息 `★★【史詩掉寶】…★★` 與 `epic-drop` 音效）。畫面可以 import 核心匯出的「不改狀態的純函式」（如 `deriveStats`、`checkCreation`、`nextThreshold`）做預覽與按鈕狀態；狀態變更只能經 `createGame` 的 `dispatch`。
 - `src/persistence/`：localStorage 存取（注入 `StorageLike`，Vitest 用記憶體版）與自動存檔（收到核心的 `save-due` 事件、每 30 秒寫入）。不 import `phaser`。
 - `src/data/`：資料定義（地圖、之後的道具、怪物、掉寶表等），與規則程式分離。

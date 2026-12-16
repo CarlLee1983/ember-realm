@@ -39,6 +39,7 @@ export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
  * 增加屬性點（餘燼精華：受每個角色的使用上限約束，見 growthRules.essenceLimit）、
  * 強化裝備（強化卷軸：沒有直接的效果，要用 enhance 指令指定目標；blaze 是熾燃卷軸，成功時一次加 1 到 3 階），
  * 學會一個技能（技能書：職業、最低學習等級與是否已學過的檢查見 src/core/learning.ts），
+ * 進入一個形態（變身卷軸：要帶形態 id，見 GLOSSARY「變身卷軸」），
  * 或開啟傳送清單（限時傳送道具：不消耗、不改狀態，只通知畫面開視窗，真正的傳送是指令 `teleport`）。
  */
 export type ItemUse =
@@ -51,6 +52,8 @@ export type ItemUse =
   | { readonly kind: 'enhance'; readonly enhanceClass: EnhanceClass; readonly blaze?: true }
   | { readonly kind: 'learn-skill'; readonly skillId: string }
   | { readonly kind: 'open-teleport' }
+  /** 變身卷軸：使用時要帶形態 id，只能選變身階不高於 tier、角色等級達標的形態（見 src/core/forms.ts）；持續 durationMs（不隨倍率縮放）。 */
+  | { readonly kind: 'transform'; readonly tier: number; readonly durationMs: number }
 
 export interface AmmoDef {
   readonly category: AmmoCategory
@@ -199,6 +202,11 @@ export const items: Items = {
   'armor-enhance-scroll': { name: '防具強化卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 100, use: { kind: 'enhance', enhanceClass: 'armor' } },
   'blaze-weapon-scroll': { name: '熾燃武器卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 400, use: { kind: 'enhance', enhanceClass: 'weapon', blaze: true } },
   'blaze-armor-scroll': { name: '熾燃防具卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 300, use: { kind: 'enhance', enhanceClass: 'armor', blaze: true } },
+  // 變身卷軸（階 1 商店賣、階 2 與 3 由對應練功區的怪物掉、階 4 由最後一區的首領掉）：每張持續 10 分鐘遊戲時間，可選形態見 src/data/forms.ts。
+  'transform-scroll-1': { name: '一階變身卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 150, use: { kind: 'transform', tier: 1, durationMs: 600_000 } },
+  'transform-scroll-2': { name: '二階變身卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 300, use: { kind: 'transform', tier: 2, durationMs: 600_000 } },
+  'transform-scroll-3': { name: '三階變身卷軸', kind: 'consumable', rarity: 'uncommon', weight: 0.1, price: 600, use: { kind: 'transform', tier: 3, durationMs: 600_000 } },
+  'transform-scroll-4': { name: '四階變身卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 1200, use: { kind: 'transform', tier: 4, durationMs: 600_000 } },
   // 技能書與技能一對一，用掉就永久學會；各職業的最低學習等級寫在職業資料的技能清單。
   'book-battle-fervor': { name: '技能書：戰意燃燒', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'battle-fervor' } },
   'book-draw-flame': { name: '技能書：引火', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 160, use: { kind: 'learn-skill', skillId: 'draw-flame' } },

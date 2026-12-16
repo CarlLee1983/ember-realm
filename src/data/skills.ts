@@ -156,6 +156,15 @@ export interface RecallEffect {
 }
 
 /**
+ * 進入形態（見 GLOSSARY「形態」）：持續 durationMs（不隨倍率縮放）；不受道具形態的「封鎖」約束，已有形態時直接取代（職業覺醒用）。
+ */
+export interface EnterFormEffect {
+  readonly kind: 'enter-form'
+  readonly formId: string
+  readonly durationMs: number
+}
+
+/**
  * 目標形狀（見 GLOSSARY「目標形狀」）；長度、寬度、半徑都以格計，距離用切比雪夫距離。
  * 單體與直線、以目標為中心的圓要先選定目標；以自身為中心的圓不需要。
  * maxTargets 是單次最多影響幾隻，超過時留下離中心近的（等距再依怪物 id 由小到大）。
@@ -209,7 +218,7 @@ export interface SkillDef {
    * （形狀沿用 shape，單次人數上限是 shape.maxTargets，玩家最先算）；指定同伴編號時只對那一隻，指定自己時只對自己。
    */
   readonly beneficiary?: 'ally'
-  readonly effect: StrikeEffect | MagicDamageEffect | HealEffect | MpRestoreEffect | StealthEffect | DashEffect | PassiveEffect | BuffEffect | StatusEffect | ShieldEffect | SummonEffect | RallyEffect | RecallEffect
+  readonly effect: StrikeEffect | MagicDamageEffect | HealEffect | MpRestoreEffect | StealthEffect | DashEffect | PassiveEffect | BuffEffect | StatusEffect | ShieldEffect | SummonEffect | RallyEffect | RecallEffect | EnterFormEffect
 }
 
 export type Skills = Readonly<Record<string, SkillDef>>

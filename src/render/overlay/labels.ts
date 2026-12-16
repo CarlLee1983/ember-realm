@@ -125,6 +125,10 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'quest-not-active': '這個任務不在進行中',
   'objective-unmet': '任務目標還沒達成',
   'load-full': '負重已滿，領不了獎勵：先丟棄或賣掉一些東西，任務會保留',
+  'needs-form': '變身卷軸要先選一個形態才能使用',
+  'form-unavailable': '選不到這個形態：它的階數高過卷軸，或你的等級還不夠；卷軸沒有消耗',
+  'form-blocked': '你在形態之中，職業技能被封鎖：先解除形態（藥水與卷軸照常可用）',
+  'no-form': '你身上沒有形態可以解除',
 }
 
 /** 狀態效果的名稱；訊息欄與狀態圖示列共用。 */
@@ -139,6 +143,7 @@ export const statusLabels: Readonly<Record<StatusKind, string>> = {
   taunt: '嘲諷',
   shield: '護盾',
   stealth: '隱身',
+  form: '形態',
 }
 
 /** 招募官視窗每列不能雇用時寫的原因（列上只有短句，指令被拒的完整說明在 rejectMessages）。 */

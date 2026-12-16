@@ -35,8 +35,8 @@ export interface BuffSnapshot {
  */
 export type FireRejection = 'weapon-mismatch' | 'no-ammo' | 'no-target-in-range' | 'no-line-of-sight'
 
-/** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）；casting：施法動作還沒結束。 */
-export type CastRejection = 'controlled' | 'silenced' | 'casting' | 'overloaded'
+/** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）；casting：施法動作還沒結束；form-blocked：目前的形態封鎖了這個技能（見 src/data/forms.ts）。 */
+export type CastRejection = 'controlled' | 'silenced' | 'casting' | 'overloaded' | 'form-blocked'
 
 /**
  * out-of-range：目標在射程外，而且走不到射程內看得到的格子（走得到就改成走過去再施放）；companion-slots-full：召喚要佔的名額不夠，整筆拒絕；
@@ -87,9 +87,10 @@ export function buffedAttributes(attributes: Attributes, buffs: readonly ActiveB
 /**
  * 裝備加成再加上增益；近戰傷害的百分比以含裝備的近戰傷害計算，無條件捨去。
  * attributes 是已含臨時屬性的屬性（見 buffedAttributes）。
+ * formAttackPercent 是形態的攻擊百分比：與增益的百分比同池相加（避免互相相乘），近戰傷害與遠程傷害各自以含裝備的傷害計算。
  */
-export function buffedBonuses(equipment: Partial<DerivedStats>, buffs: readonly ActiveBuff[], attributes: Attributes, level: number, classDef: ClassDef): Partial<DerivedStats> {
-  if (buffs.length === 0) return equipment
+export function buffedBonuses(equipment: Partial<DerivedStats>, buffs: readonly ActiveBuff[], attributes: Attributes, level: number, classDef: ClassDef, formAttackPercent = 0): Partial<DerivedStats> {
+  if (buffs.length === 0 && formAttackPercent === 0) return equipment
   const base = deriveStats(attributes, level, classDef, equipment)
   const totals: Partial<Record<DerivedStatKey, number>> = { ...equipment }
   for (const { effect } of buffs) {
@@ -98,6 +99,7 @@ export function buffedBonuses(equipment: Partial<DerivedStats>, buffs: readonly 
       if (value !== undefined) totals[key] = (totals[key] ?? 0) + value
     }
   }
-  const percent = sumOf(buffs.map(({ effect }) => effect.meleeDamagePercent ?? 0))
-  return { ...totals, meleeDamage: (totals.meleeDamage ?? 0) + Math.floor((base.meleeDamage * percent) / 100) }
+  const percent = sumOf(buffs.map(({ effect }) => effect.meleeDamagePercent ?? 0)) + formAttackPercent
+  const ranged = formAttackPercent === 0 ? {} : { rangedDamage: (totals.rangedDamage ?? 0) + Math.floor((base.rangedDamage * formAttackPercent) / 100) }
+  return { ...totals, ...ranged, meleeDamage: (totals.meleeDamage ?? 0) + Math.floor((base.meleeDamage * percent) / 100) }
 }

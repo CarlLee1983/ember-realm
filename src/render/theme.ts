@@ -58,6 +58,7 @@ export const statusColors: Readonly<Record<StatusKind, number>> = {
   taunt: 0x7a3030,
   shield: 0x2a6a78,
   stealth: 0x4a4a5a,
+  form: 0x3a5a8a,
 }
 
 /** 浮動文字與頭上名稱的顏色。 */

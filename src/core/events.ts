@@ -156,11 +156,13 @@ export type GameEvent =
   | { readonly type: 'status-applied'; readonly target: Actor; readonly status: StatusKind; readonly durationMs: number }
   /** 目標身上的狀態結束了：時間到、護盾吸收完，或睡眠被傷害叫醒。 */
   | { readonly type: 'status-ended'; readonly target: Actor; readonly status: StatusKind }
+  /** 形態變了（進入、取代、解除；之後一定接 save-due）：formId 是目前的形態 id、name 是它的名稱，解除時兩者都是 null。畫面據此換外觀。 */
+  | { readonly type: 'form-changed'; readonly formId: string | null; readonly name: string | null }
   /** 玩家的護盾吸收了一次攻擊的一部分或全部傷害；remaining 是護盾還剩多少。 */
   | { readonly type: 'shield-absorbed'; readonly amount: number; readonly remaining: number }
   /** 玩家迴避了近戰攻擊並對那隻怪物還擊；damage 是反擊造成的傷害（怪物被打死時另有 killed）。 */
   | { readonly type: 'counter-struck'; readonly monsterId: number; readonly damage: number }
-  /** 該存檔了（升級、交易、回城、傳送、道具到期、任務變化、死亡、使用餘燼精華、學會技能、重置屬性、強化、切換休閒模式、調整倍率、切換靜音）；外層收到就寫入存檔。 */
+  /** 該存檔了（升級、交易、回城、傳送、道具到期、任務變化、死亡、使用餘燼精華、學會技能、重置屬性、強化、切換休閒模式、調整倍率、切換靜音、形態變更）；外層收到就寫入存檔。 */
   | { readonly type: 'save-due' }
 
 /** 事件發出時就整個凍結，外部拿到後改不到核心。 */

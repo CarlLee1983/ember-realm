@@ -159,6 +159,10 @@
 | `public/art/items/armor-enhance-scroll.png` | `item/scroll/scroll-blue.png` | 原封複製，只改檔名 |
 | `public/art/items/blaze-weapon-scroll.png` | `item/scroll/scroll-yellow.png` | 原封複製，只改檔名 |
 | `public/art/items/blaze-armor-scroll.png` | `item/scroll/scroll-cyan.png` | 原封複製，只改檔名 |
+| `public/art/items/transform-scroll-1.png` | `item/scroll/scroll-green.png` | 原封複製，只改檔名 |
+| `public/art/items/transform-scroll-2.png` | `item/scroll/scroll-brown.png` | 原封複製，只改檔名 |
+| `public/art/items/transform-scroll-3.png` | `item/scroll/scroll-grey.png` | 原封複製，只改檔名 |
+| `public/art/items/transform-scroll-4.png` | `item/scroll/scroll_old.png` | 原封複製，只改檔名 |
 | `public/art/items/shell-greatsword.png` | `item/weapon/two_handed_sword.png` | 原封複製，只改檔名 |
 | `public/art/items/carapace-mace.png` | `item/weapon/mace_1_new.png` | 原封複製，只改檔名 |
 | `public/art/items/brood-maul.png` | `item/weapon/morningstar_1_new.png` | 原封複製，只改檔名 |

@@ -1,6 +1,6 @@
 import type { CharacterState } from './character'
 import { meleeStats } from './combat'
-import { weaponProfile } from './equipment'
+import { playerWeapon } from './form-gear'
 import { settleHit, type HitDefender, type HitResult, type IncomingHit } from './hit'
 import { activePassives, learnedPassives } from './passives'
 import { emit, playerStats, type Session } from './session'
@@ -10,7 +10,7 @@ import { strengthOf, withShield } from './status'
 /** 玩家受擊時的狀態：目前 HP、近戰數值（迴避、防禦與反擊用）、減傷、護盾、手上武器，以及生效中的增益帶來的反應效果（機率加上條件成立的被動加成，上限 1）。 */
 function playerDefender(s: Session, state: CharacterState): HitDefender {
   const stats = playerStats(s, state)
-  const weaponType = weaponProfile(s.inventory, s.gear).typeId
+  const weaponType = playerWeapon(s).typeId
   const { reactionChanceBonus } = activePassives(learnedPassives(s.skills, s.learned), { hp: state.hp, hpMax: stats.hpMax, weaponType })
   return {
     hp: state.hp,

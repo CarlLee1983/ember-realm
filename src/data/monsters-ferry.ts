@@ -116,6 +116,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 110_000,
     loot: {
       entries: [
+        { itemId: 'transform-scroll-2' },
         { itemId: 'ruin-core', ratio: 1.2 },
         { itemId: 'rustfang-saber', ratio: 0.8 },
         { itemId: 'corroded-claymore', ratio: 0.8 },

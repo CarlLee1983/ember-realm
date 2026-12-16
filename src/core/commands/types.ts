@@ -2,6 +2,7 @@ import type { AllocationRejection, Attributes, CreationRejection, ResetRejection
 import type { CompanionOrder, CompanionRejection } from '../companions'
 import type { ConsumeRejection, UseRejection } from '../consumables'
 import type { EnhanceTarget } from '../enhance'
+import type { FormRejection } from '../forms'
 import type { EnhanceRejection } from '../enhancement'
 import type { HireCommand, HireRejection } from '../hiring'
 import type { HotbarEntry, HotbarRejection } from '../hotbar'
@@ -53,8 +54,10 @@ export type Command =
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
   /** 使用快捷欄第 slot 格的技能或消耗品；ally 只給友方技能（治療、增益、護盾）用：同伴編號、'self'（只對自己），沒給走預設對象（見 resolveAllies）。 */
   | { readonly type: 'use-hotbar'; readonly slot: number; readonly ally?: number | 'self' }
-  /** 使用背包裡的一個消耗品（背包視窗的「使用」）；與快捷欄走同一套規則。 */
-  | { readonly type: 'use-item'; readonly itemId: string }
+  /** 使用背包裡的一個消耗品（背包視窗的「使用」）；與快捷欄走同一套規則。變身卷軸要帶 formId（要進入的形態；沒帶回 needs-form、選不到回 form-unavailable，卷軸都不消耗）。 */
+  | { readonly type: 'use-item'; readonly itemId: string; readonly formId?: string }
+  /** 手動解除目前的形態（不退還卷軸）；身上沒有形態回 no-form。 */
+  | { readonly type: 'end-form' }
   /** 用掉背包裡的一張回城卷軸，立刻回到城鎮。 */
   | { readonly type: 'return-to-settlement' }
   /** 開關休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。存檔層級的設定。 */
@@ -87,6 +90,7 @@ export type RejectReason =
   | RatesRejection
   | CompanionRejection
   | HireRejection
+  | FormRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 

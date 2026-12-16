@@ -5,6 +5,7 @@ import { damaged } from './monsters'
 import { emit, enterCombat, replaceMonster, type Session } from './session'
 import { wakeMonster } from './status-effects'
 import { dueDamage, expire } from './status'
+import { formExpired } from './forms'
 import { die } from './travel'
 
 /** 怪物這一步的狀態結算：持續傷害先扣（打死照常給經驗與掉寶、睡眠被叫醒），再處理到期的狀態。 */
@@ -33,7 +34,7 @@ function tickPlayer(s: Session, state: CharacterState): CharacterState {
   const expired = expire(s.playerStatus, s.timeMs)
   s.playerStatus = expired.state
   for (const status of expired.ended) emit(s, { type: 'status-ended', target: { kind: 'player' }, status })
-  return current
+  return expired.ended.includes('form') ? formExpired(s, current) : current
 }
 
 /** 每個步長開頭的狀態結算：怪物與玩家身上的持續傷害與到期；回傳玩家結算後的狀態。 */

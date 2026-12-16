@@ -3,7 +3,7 @@ import { grantExperience, levelCap, pointsForReaching, type CharacterState, type
 import { meleeStats, rollAttack, type CombatStats } from './combat'
 import type { DamageClass } from '../data/weapons'
 import { applyHit, resolveIncoming } from './defense'
-import { weaponProfile } from './equipment'
+import { playerWeapon } from './form-gear'
 import { activePassives, learnedPassives, type ActivePassives } from './passives'
 import { dropLoot } from './ground-items'
 import { attacked, damaged, freeTileNear, provoke, seesThroughStealthOf, spawnMonster, speedFactor, type MonsterState } from './monsters'
@@ -62,7 +62,7 @@ export function offenseStats(damageClass: DamageClass, stats: DerivedStats): Com
 
 /** 現在手上武器的傷害類別對應的出手數值。 */
 export function playerOffense(s: Session, state: CharacterState): CombatStats {
-  return offenseStats(weaponProfile(s.inventory, s.gear).damageClass, playerStats(s, state))
+  return offenseStats(playerWeapon(s).damageClass, playerStats(s, state))
 }
 
 /** 一次出手的附帶：遠程武器（事件據此帶 ranged 標記）、彈藥命中後依機率附帶的狀態、耗血重擊加在傷害上的固定值。 */
@@ -82,7 +82,7 @@ export function damageMonster(s: Session, state: CharacterState, monster: Monste
 function offensePassives(s: Session, state: CharacterState): ActivePassives {
   const passives = learnedPassives(s.skills, s.learned)
   if (passives.length === 0) return noPassives
-  return activePassives(passives, { hp: state.hp, hpMax: playerStats(s, state).hpMax, weaponType: weaponProfile(s.inventory, s.gear).typeId })
+  return activePassives(passives, { hp: state.hp, hpMax: playerStats(s, state).hpMax, weaponType: playerWeapon(s).typeId })
 }
 
 /**

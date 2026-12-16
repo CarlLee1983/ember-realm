@@ -4,7 +4,8 @@ import type { WeaponTypes } from '../data/weapons'
 import type { SkillDef, Skills, TargetShape } from '../data/skills'
 import type { CharacterState } from './character'
 import { affectedMonsters } from './area'
-import { weaponProfile, type WeaponProfile } from './equipment'
+import type { WeaponProfile } from './equipment'
+import { playerWeapon } from './form-gear'
 import { hitMonster, playerOffense } from './fight'
 import { itemInfo, itemRef } from './items'
 import { inRange } from './movement'
@@ -45,12 +46,12 @@ function ammoCostOf(weapon: WeaponProfile, declared: number | undefined, fallbac
 }
 
 export function basicAttackPlan(s: Session): FirePlan {
-  const weapon = weaponProfile(s.inventory, s.gear)
+  const weapon = playerWeapon(s)
   return { weapon, range: weapon.range, shape: single, requiresWeapon: undefined, ammoCost: ammoCostOf(weapon, undefined, 1), shots: 1 }
 }
 
 export function skillPlan(s: Session, skill: SkillDef): FirePlan {
-  const weapon = weaponProfile(s.inventory, s.gear)
+  const weapon = playerWeapon(s)
   const shots = skill.effect.kind === 'strike' ? (skill.effect.shots ?? 1) : 1
   return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost, skill.effect.kind === 'strike' ? shots : 0), shots }
 }

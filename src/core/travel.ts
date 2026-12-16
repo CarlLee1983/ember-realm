@@ -8,6 +8,7 @@ import { addRecord } from './recovery'
 import { tierRule } from './reputation'
 import { monstersOnEntry } from './bosses'
 import { carryCompanions, dismissOnOwnerDeath } from './companions'
+import { stopForm } from './forms'
 import { calm } from './monsters'
 import { noStatus } from './status'
 import { portalAt, tileOf, type Tile } from './map'
@@ -66,6 +67,7 @@ export function die(s: Session, state: CharacterState): CharacterState {
   const recorded = settled.expLost > 0 ? addRecord(settled.state, s.deathRules.recovery, state.level, settled.expLost) : null
   const death = { ...settled, state: recorded?.state ?? settled.state }
   s.inventory = death.inventory
+  stopForm(s, state)
   s.playerStatus = noStatus
   s.buffs = []
   dismissOnOwnerDeath(s)

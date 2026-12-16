@@ -36,6 +36,13 @@ describe('世界階段新事件的訊息欄文字', () => {
     expect(describeEvent({ type: 'attack', attacker: { kind: 'monster', id: 4 }, target: { kind: 'companion', id: 1 }, hit: false, damage: 0 }, nameOf)?.text).toBe('熔鐵巨像的攻擊沒有命中同伴')
   })
 
+  it('形態：變身與解除各一句，形態的狀態施加與結束事件不重複報', () => {
+    expect(describeEvent({ type: 'form-changed', formId: 'ember-claw', name: '燼爪形' }, nameOf)?.text).toBe('你變身成燼爪形')
+    expect(describeEvent({ type: 'form-changed', formId: null, name: null }, nameOf)?.text).toBe('你的形態解除了')
+    expect(describeEvent({ type: 'status-applied', target: { kind: 'player' }, status: 'form', durationMs: 600_000 }, nameOf)).toBeNull()
+    expect(describeEvent({ type: 'status-ended', target: { kind: 'player' }, status: 'form' }, nameOf)).toBeNull()
+  })
+
   it('開啟傳送清單與存檔事件不進訊息欄', () => {
     expect(describeEvent({ type: 'teleport-list-opened' }, nameOf)).toBeNull()
   })

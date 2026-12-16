@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import { monsterArt } from '../data/art'
+import { formRules, forms } from '../data/forms'
+import { items } from '../data/items'
+import { monsterKinds } from '../data/monsters'
+import { world } from '../data/world'
+import { trainingZones } from '../data/zones'
+import { selectableForms } from './form-gear'
+
+/**
+ * 形態與變身卷軸的正式資料（見 GLOSSARY「形態」「變身卷軸」）：階 1 到 4 各兩個形態（偏攻擊與偏機動），公式與來源分層守住；
+ * 沒有孤兒卷軸（每個卷軸都拿得到）與每個形態都有美術。數值是初始建議，由平衡測試與試玩調整。
+ */
+const scrolls = Object.entries(items).flatMap(([id, item]) => (item.use?.kind === 'transform' ? [{ id, item, use: item.use }] : []))
+const shopIds = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : [])))
+const droppersOf = (itemId: string) => Object.entries(monsterKinds).filter(([, kind]) => kind.loot?.entries.some(entry => entry.itemId === itemId)).map(([id]) => id)
+const byTier = (tier: number) => Object.entries(forms).filter(([, form]) => form.tier === tier)
+
+describe('形態資料（正式）', () => {
+  it('變身階 1 到 4 對應最低角色等級 1、15、27、41，每階兩個形態：一個偏攻擊、一個偏機動', () => {
+    expect(formRules.tierMinLevels).toEqual([1, 15, 27, 41])
+    for (const tier of [1, 2, 3, 4]) {
+      const [striker, runner] = byTier(tier).map(([, form]) => form.modifiers)
+      expect(byTier(tier)).toHaveLength(2)
+      expect(striker, `階 ${tier} 偏攻擊`).toEqual({ attackPercent: 6 + 4 * tier, attackSpeed: 10 + 5 * tier })
+      expect(runner, `階 ${tier} 偏機動`).toEqual({ defense: 2 + 2 * tier, hpMax: 20 + 20 * tier, moveSpeed: 15 + 5 * tier, dodge: 3 + 2 * tier })
+    }
+  })
+
+  it('每階至少一個形態的可用武器類別含遠程；道具形態一律封鎖職業技能；名稱不重複', () => {
+    for (const tier of [1, 2, 3, 4]) expect(byTier(tier).some(([, form]) => form.weaponClasses.includes('ranged')), `階 ${tier}`).toBe(true)
+    expect(Object.values(forms).filter(form => form.skillRule.kind !== 'block')).toEqual([])
+    const names = Object.values(forms).map(form => form.name)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('每個形態都有美術（借用現有的怪物圖塊）', () => {
+    expect(Object.values(forms).filter(form => !(form.art in monsterArt)).map(form => form.name)).toEqual([])
+  })
+
+  it('卷軸選單：階不高於卷軸、等級達標的形態，依資料表的順序', () => {
+    const ids = (tier: number, level: number) => selectableForms(forms, formRules, tier, level).map(form => form.id)
+
+    expect(ids(4, 1)).toEqual(['ember-claw', 'ash-moth'])
+    expect(ids(1, 99)).toEqual(['ember-claw', 'ash-moth'])
+    expect(ids(2, 14)).toEqual(['ember-claw', 'ash-moth'])
+    expect(ids(2, 15)).toEqual(['ember-claw', 'ash-moth', 'scorch-fang', 'cinder-crow'])
+    expect(ids(4, 41)).toEqual(Object.keys(forms))
+  })
+})
+
+describe('變身卷軸（正式）', () => {
+  it('階 1 到 4 各一種卷軸，持續 10 分鐘遊戲時間，價格隨階上升', () => {
+    expect(scrolls.map(({ use }) => use.tier)).toEqual([1, 2, 3, 4])
+    expect(scrolls.map(({ use }) => use.durationMs)).toEqual([600_000, 600_000, 600_000, 600_000])
+    const prices = scrolls.map(({ item }) => item.price)
+    expect(prices).toEqual([...prices].sort((a, b) => a - b))
+  })
+
+  it('來源分層：階 1 商店賣、階 2 與 3 由對應練功區的一般怪掉（普通與優良）、階 4 只由首領掉（稀有）；沒有孤兒卷軸', () => {
+    const zoneOf = (kind: string) => trainingZones.find(zone => [...zone.shallow, ...zone.deep].includes(kind))
+    const bossOf = (kind: string) => trainingZones.find(zone => zone.boss === kind)
+    const [one, two, three, four] = scrolls.map(({ id }) => id)
+
+    expect(shopIds).toContain(one)
+    expect(droppersOf(one ?? '')).toEqual([])
+    for (const [id, tier] of [[two, 2], [three, 3]] as const) {
+      const droppers = droppersOf(id ?? '')
+      expect(droppers.length, id).toBeGreaterThan(0)
+      for (const kind of droppers) {
+        const zone = zoneOf(kind)
+        expect(zone, kind).toBeDefined()
+        expect(zone?.levels.to, kind).toBeGreaterThanOrEqual(formRules.tierMinLevels[tier - 1] ?? 0)
+        expect(['common', 'uncommon']).toContain(items[id ?? '']?.rarity)
+      }
+      expect(shopIds).not.toContain(id)
+    }
+    const bosses = droppersOf(four ?? '')
+    expect(bosses.length).toBeGreaterThan(0)
+    expect(bosses.filter(kind => !bossOf(kind))).toEqual([])
+    expect(items[four ?? '']?.rarity).toBe('rare')
+    expect(shopIds).not.toContain(four)
+    for (const id of scrolls.map(entry => entry.id)) expect(shopIds.includes(id) || droppersOf(id).length > 0, id).toBe(true)
+  })
+})

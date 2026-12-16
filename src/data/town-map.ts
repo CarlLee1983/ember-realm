@@ -81,6 +81,7 @@ export const townMap = parseMap(
           { itemId: 'book-lull', price: 230 },
           { itemId: 'book-envenom', price: 150 },
           { itemId: 'book-shadow-step', price: 220 },
+          { itemId: 'transform-scroll-1', price: 150 },
         ],
       },
       { id: 'priest', role: 'priest', name: '祭司', at: { x: 14, y: 6 } },

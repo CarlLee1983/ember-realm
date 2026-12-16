@@ -3,6 +3,7 @@ import { characterSnapshot, type CharacterSnapshot } from './character'
 import { companionSlotsOf, type CompanionSlots } from './companion-slots'
 import { companionSnapshots, type CompanionSnapshot } from './companion-snapshot'
 import { freezeDeep } from './events'
+import { formSnapshot, type FormSnapshot } from './form-snapshot'
 import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
 import { inventorySnapshot, type InventorySnapshot } from './inventory'
 import { classSkillSnapshots, learnInfo, type ClassSkillSnapshot } from './learning'
@@ -72,6 +73,8 @@ export interface Snapshot {
   readonly buffs: readonly BuffSnapshot[]
   /** 玩家身上的狀態（含護盾）：種類、強度與剩餘時間；狀態不存檔。 */
   readonly statuses: readonly StatusSnapshot[]
+  /** 目前的形態（外觀、修正、技能集規則與剩餘時間）；沒有形態為 null。形態的剩餘時間會存檔。 */
+  readonly form: FormSnapshot | null
   /** 護盾目前還能吸收多少傷害；沒有護盾為 0（畫面疊在血條上）。 */
   readonly shield: number
   /** 快捷欄各格（固定格數，空格為 null），道具格帶背包裡的數量。 */
@@ -139,6 +142,7 @@ export function buildSnapshot(s: Session): Snapshot {
     classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources).map(entry => freezeDeep(entry)) : []),
     buffs: buffSnapshots(s.buffs, s.timeMs),
     statuses: statusSnapshots(s.playerStatus, s.timeMs),
+    form: formSnapshot(s),
     shield: strengthOf(s.playerStatus, 'shield'),
     hotbar: hotbarSnapshot(s.hotbar, s.skills, s.cooldowns, s.timeMs, s.inventory.pack, s.items),
     casualMode: s.casualMode,

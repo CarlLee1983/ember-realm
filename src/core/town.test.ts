@@ -146,6 +146,7 @@ describe('世界資料', () => {
       { name: '技能書：睡眠', price: 230 },
       { name: '技能書：附毒', price: 150 },
       { name: '技能書：迅影', price: 220 },
+      { name: '一階變身卷軸', price: 150 },
     ])
     expect(game.snapshot().npcs.find(npc => npc.id === 'guard')?.line).toContain('地城')
   })

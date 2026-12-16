@@ -14,6 +14,8 @@ export interface StatusEntry {
   readonly endsAt: number
   /** 持續傷害下一次結算的時間；其他狀態為 0。 */
   readonly nextTickAt: number
+  /** 形態的 id；只有形態狀態（kind 為 'form'）帶。 */
+  readonly formId?: string
 }
 
 /** 玩家或怪物身上的全部狀態；狀態與冷卻、增益一樣不存檔。protectedUntil 之前不吃控制類狀態。 */

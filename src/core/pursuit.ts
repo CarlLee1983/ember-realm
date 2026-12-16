@@ -1,6 +1,6 @@
 import { castSkill } from './abilities'
 import type { CharacterState } from './character'
-import { weaponProfile } from './equipment'
+import { playerWeapon } from './form-gear'
 import { playerAttack, skillPlan } from './firing'
 import { tileOf } from './map'
 import type { MonsterState } from './monsters'
@@ -26,7 +26,7 @@ function castPending(s: Session, state: CharacterState, skillId: string): Charac
 export function pursue(s: Session, state: CharacterState, monster: MonsterState, distance: () => number): CharacterState {
   const pending = s.pendingSkill
   const skill = pending === null ? undefined : s.skills[pending]
-  const { range } = skill ? skillPlan(s, skill) : weaponProfile(s.inventory, s.gear)
+  const { range } = skill ? skillPlan(s, skill) : playerWeapon(s)
   const melee = range <= 1
   if (melee ? canStrike(s.map, s.player, monster.position) : canFire(s.map, s.player, monster.position, range)) {
     if (pending !== null) return castPending(s, state, pending)
