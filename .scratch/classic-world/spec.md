@@ -1,6 +1,6 @@
 # 世界系統：據點與傳送、等級任務、首領計時與範圍施法、八個練功區與地圖
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 
