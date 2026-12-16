@@ -686,7 +686,7 @@ export const keepMonsterKinds: MonsterKinds = {
   'dimlight-highpriest': {
     name: '熄燈大祭司',
     behaviour: 'passive',
-    maxHp: 12500,
+    maxHp: 13500,
     attack: 125,
     defense: 12,
     hit: 64,
