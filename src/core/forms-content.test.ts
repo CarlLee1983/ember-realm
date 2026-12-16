@@ -29,9 +29,14 @@ describe('形態資料（正式）', () => {
 
   it('每階至少一個形態的可用武器類別含遠程；道具形態一律封鎖職業技能；名稱不重複', () => {
     for (const tier of [1, 2, 3, 4]) expect(byTier(tier).some(([, form]) => form.weaponClasses.includes('ranged')), `階 ${tier}`).toBe(true)
-    expect(Object.values(forms).filter(form => form.skillRule.kind !== 'block')).toEqual([])
+    expect(Object.values(forms).filter(form => form.tier !== undefined && form.skillRule.kind !== 'block')).toEqual([])
     const names = Object.values(forms).map(form => form.name)
     expect(new Set(names).size).toBe(names.length)
+  })
+
+  it('職業覺醒形態舞燼形：沒有變身階、保留職業技能、只給近戰武器加成，數值是攻擊 +15%、攻速 +25、移動速度 +15、迴避 +10，不出現在卷軸選單', () => {
+    expect(forms['ember-dance']).toEqual({ name: '舞燼形', art: 'glare-bat', modifiers: { attackPercent: 15, attackSpeed: 25, moveSpeed: 15, dodge: 10 }, weaponClasses: ['melee'], skillRule: { kind: 'keep' } })
+    expect(selectableForms(forms, formRules, 4, 99).map(form => form.id)).not.toContain('ember-dance')
   })
 
   it('每個形態都有美術（借用現有的怪物圖塊）', () => {
@@ -45,7 +50,7 @@ describe('形態資料（正式）', () => {
     expect(ids(1, 99)).toEqual(['ember-claw', 'ash-moth'])
     expect(ids(2, 14)).toEqual(['ember-claw', 'ash-moth'])
     expect(ids(2, 15)).toEqual(['ember-claw', 'ash-moth', 'scorch-fang', 'cinder-crow'])
-    expect(ids(4, 41)).toEqual(Object.keys(forms))
+    expect(ids(4, 41)).toEqual(Object.entries(forms).filter(([, form]) => form.tier !== undefined).map(([id]) => id))
   })
 })
 

@@ -28,4 +28,5 @@ export const weaponTypes: WeaponTypes = {
   bow: { name: '弓', grip: 'two-handed', damageClass: 'ranged', range: 8, intervalMs: 1000, ammo: 'arrow' },
   staff: { name: '法杖', grip: 'one-handed', damageClass: 'melee', range: 1, intervalMs: 1000 },
   'dual-daggers': { name: '雙短刃', grip: 'two-handed', damageClass: 'melee', range: 1, intervalMs: 800 },
+  'whirl-blade': { name: '迴旋刃', grip: 'one-handed', damageClass: 'melee', range: 1, intervalMs: 850 },
 }

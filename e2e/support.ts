@@ -25,6 +25,7 @@ export const pointPlans: Readonly<Record<string, PointPlan>> = {
   ashhunter: [['力量', 2], ['敏捷', 4], ['體質', 2], ['智力', 2], ['精神', 2]],
   flamespeaker: [['敏捷', 2], ['體質', 2], ['智力', 6], ['精神', 6]],
   smokewalker: [['力量', 4], ['敏捷', 4], ['體質', 2], ['智力', 2], ['精神', 2]],
+  bladedancer: [['力量', 5], ['敏捷', 4], ['體質', 5]],
 }
 
 /** 建角第一步：填名稱、按下一步；停在選職業。 */

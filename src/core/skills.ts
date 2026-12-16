@@ -31,12 +31,12 @@ export interface BuffSnapshot {
 
 /**
  * 出手檢查（src/core/firing.ts）的拒絕原因：weapon-mismatch 手上武器不是技能要求的類型、no-ammo 沒有或不夠彈藥、
- * no-target-in-range 沒有目標或目標超出射程、no-line-of-sight 視線被擋。
+ * no-target-in-range 沒有目標或目標超出射程、no-line-of-sight 視線被擋、dash-blocked 位移要有落腳處（needsRoom）而第一步就被擋住。
  */
-export type FireRejection = 'weapon-mismatch' | 'no-ammo' | 'no-target-in-range' | 'no-line-of-sight'
+export type FireRejection = 'weapon-mismatch' | 'no-ammo' | 'no-target-in-range' | 'no-line-of-sight' | 'dash-blocked'
 
-/** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）；casting：施法動作還沒結束；form-blocked：目前的形態封鎖了這個技能（見 src/data/forms.ts）。 */
-export type CastRejection = 'controlled' | 'silenced' | 'casting' | 'overloaded' | 'form-blocked'
+/** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）；casting：施法動作還沒結束；form-blocked：目前的形態封鎖了這個技能（見 src/data/forms.ts）；combo-insufficient：連擊層數不夠技能要求的（見 comboRules）。 */
+export type CastRejection = 'controlled' | 'silenced' | 'casting' | 'overloaded' | 'form-blocked' | 'combo-insufficient'
 
 /**
  * out-of-range：目標在射程外，而且走不到射程內看得到的格子（走得到就改成走過去再施放）；companion-slots-full：召喚要佔的名額不夠，整筆拒絕；

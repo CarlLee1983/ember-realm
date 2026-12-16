@@ -95,4 +95,18 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
     drinkBelow: { hp: 0.5 },
     rest: { hpBelow: 0.65, hpUntil: 0.95 },
   },
+  bladedancer: {
+    creation: { str: 5, dex: 4, con: 5, int: 0, spi: 0 },
+    pointRotation: ['str', 'con', 'dex', 'con'],
+    weaponTypes: ['whirl-blade'],
+    damage: { stat: 'meleeDamage' },
+    skillRules: [
+      { skillId: 'swift-cut' },
+      { skillId: 'whirl-slash' },
+      { skillId: 'triple-edge' },
+    ],
+    potions: { hp: 5, mp: 0 },
+    drinkBelow: { hp: 0.5 },
+    rest: { hpBelow: 0.65, hpUntil: 0.95 },
+  },
 }

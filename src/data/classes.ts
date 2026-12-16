@@ -52,8 +52,8 @@ export interface ClassDef {
 export type Classes = Readonly<Record<string, ClassDef>>
 
 /**
- * 職業資料；鍵是角色狀態與存檔引用的職業 id。四個職業的基礎屬性總和都是 40，建角點數補足差距（總和落在 50 到 58，見 classes-content.test.ts）；
- * HP／MP 數值依定位：守爐衛 HP 最高、MP 最低，焰語者 HP 最低、MP 最高，獵燼者居中，煙行者 HP 偏高、MP 偏低。
+ * 職業資料；鍵是角色狀態與存檔引用的職業 id。五個職業的基礎屬性總和都是 40，建角點數補足差距（總和落在 50 到 58，見 classes-content.test.ts）；
+ * HP／MP 數值依定位：守爐衛 HP 最高、MP 最低，焰語者 HP 最低、MP 最高，獵燼者居中，煙行者 HP 偏高、MP 偏低，刃舞者 HP 中低、MP 中等。
  */
 export const classes: Classes = {
   warden: {
@@ -230,6 +230,52 @@ export const classes: Classes = {
       hotbar: [
         { kind: 'skill', skillId: 'smoke-veil' },
         { kind: 'skill', skillId: 'ambush' },
+        null,
+        { kind: 'item', itemId: 'hp-potion' },
+        { kind: 'item', itemId: 'mp-potion' },
+        { kind: 'item', itemId: 'return-scroll' },
+        null,
+        null,
+      ],
+    },
+  },
+  bladedancer: {
+    name: '刃舞者',
+    role: '連擊近戰',
+    tags: ['近戰', '連擊', '引爆'],
+    summary: '以迴旋刃快打的近戰舞者，連續出手疊起連擊與烙痕，再用終幕舞一次引爆；節奏不能斷，斷了層數就歸零。',
+    base: { meleeDamage: 14, meleeHit: 19, rangedDamage: 10, rangedHit: 11, dodge: 12, defense: 4, hpMax: 92, hpRegen: 4, magicDamage: 0, mpMax: 46, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 58 },
+    hitPerLevel: 1,
+    attributes: { str: 11, dex: 10, con: 9, int: 5, spi: 5 },
+    creation: { points: 14, cap: 16, capOverrides: { str: 18, dex: 18 } },
+    hpGrowth: [[0, 8], [14, 10], [22, 12], [30, 14]],
+    mpGrowth: [[0, 4], [14, 5], [22, 6], [30, 7]],
+    weaponTypes: ['whirl-blade', 'one-handed-blade'],
+    armorMaterials: ['light', 'medium'],
+    skills: [
+      { skillId: 'swift-cut', minLevel: 1, starter: true },
+      { skillId: 'whirl-slash', minLevel: 1, starter: true },
+      { skillId: 'triple-edge', minLevel: 6 },
+      { skillId: 'phantom-step', minLevel: 10 },
+      { skillId: 'opening', minLevel: 18 },
+      { skillId: 'dance-flow', minLevel: 22 },
+      { skillId: 'blade-frenzy', minLevel: 26 },
+      { skillId: 'ember-dance-awakening', minLevel: 28 },
+      { skillId: 'finale', minLevel: 41 },
+    ],
+    starterKit: {
+      gold: 0,
+      items: [
+        { itemId: 'hp-potion', quantity: 4 },
+        { itemId: 'hearth-cake', quantity: 3 },
+        { itemId: 'mp-potion', quantity: 1 },
+        { itemId: 'return-scroll', quantity: 1 },
+        { itemId: 'ember-waymark', quantity: 1 },
+      ],
+      equipped: ['ash-whirlblade', 'leather-vest'],
+      hotbar: [
+        { kind: 'skill', skillId: 'swift-cut' },
+        { kind: 'skill', skillId: 'whirl-slash' },
         null,
         { kind: 'item', itemId: 'hp-potion' },
         { kind: 'item', itemId: 'mp-potion' },

@@ -24,11 +24,11 @@ test.describe('建角畫面', () => {
     await expect(page.getByRole('button', { name: '下一步' })).toBeEnabled()
   })
 
-  test('第二步列出四個職業（名稱加定位），詳情隨選擇更新：基礎屬性、HP／MP 成長、可用武器與防具、起手技能、簡介與標籤', async ({ page }) => {
+  test('第二步列出五個職業（名稱加定位），詳情隨選擇更新：基礎屬性、HP／MP 成長、可用武器與防具、起手技能、簡介與標籤', async ({ page }) => {
     await submitName(page, '艾倫')
 
     await expect(page.getByRole('heading', { name: '建立角色：選職業' })).toBeVisible()
-    await expect(page.locator('[data-testid^="class-"].class-choice')).toHaveText(['守爐衛重裝近戰', '獵燼者遠程射手', '焰語者法術與控場', '煙行者隱身突襲'])
+    await expect(page.locator('[data-testid^="class-"].class-choice')).toHaveText(['守爐衛重裝近戰', '獵燼者遠程射手', '焰語者法術與控場', '煙行者隱身突襲', '刃舞者連擊近戰'])
     await expect(page.getByTestId('class-warden')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('class-detail')).toContainText('力量 10　敏捷 8　體質 10　智力 6　精神 6')
     await expect(page.getByTestId('class-detail')).toContainText('可用武器單手刃、雙手刃、鈍器')

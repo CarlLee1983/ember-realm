@@ -1,12 +1,13 @@
 import { ammoRules } from '../data/combat'
 import type { OnHitStatus } from '../data/status'
 import type { WeaponTypes } from '../data/weapons'
-import type { SkillDef, Skills, TargetShape } from '../data/skills'
+import type { MarkGain, SkillDef, Skills, StrikeEffect, TargetShape } from '../data/skills'
 import type { CharacterState } from './character'
 import { affectedMonsters } from './area'
 import type { WeaponProfile } from './equipment'
 import { playerWeapon } from './form-gear'
 import { hitMonster, playerOffense } from './fight'
+import { consume } from './marks'
 import { itemInfo, itemRef } from './items'
 import { inRange } from './movement'
 import { breakStealth } from './status-effects'
@@ -25,7 +26,7 @@ export interface FirePlan {
   readonly requiresWeapon: readonly string[] | undefined
   /** 出手要扣的彈藥支數；0 是不吃彈藥。 */
   readonly ammoCost: number
-  /** 連射的支數（每支各自判命中與傷害）；一般出手是 1。 */
+  /** 輪數：連射的支數乘連打的下數（每一輪各自判命中與傷害）；一般出手是 1。 */
   readonly shots: number
 }
 
@@ -36,6 +37,10 @@ export interface StrikeBoost {
   readonly flatDamage?: number
   /** 技能自己帶的命中附帶狀態；沒給就用彈藥的。 */
   readonly onHit?: OnHitStatus
+  /** 命中後掛上的標記（烙痕、減防）。 */
+  readonly marks?: readonly MarkGain[]
+  /** 引爆：每個目標出手前先消耗掉全部該狀態，傷害倍數加每層的 perStackMultiplier（已乘過條件加成）。 */
+  readonly detonate?: NonNullable<StrikeEffect['detonate']>
 }
 
 const single: TargetShape = { kind: 'single' }
@@ -52,8 +57,9 @@ export function basicAttackPlan(s: Session): FirePlan {
 
 export function skillPlan(s: Session, skill: SkillDef): FirePlan {
   const weapon = playerWeapon(s)
-  const shots = skill.effect.kind === 'strike' ? (skill.effect.shots ?? 1) : 1
-  return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost, skill.effect.kind === 'strike' ? shots : 0), shots }
+  const arrows = skill.effect.kind === 'strike' ? (skill.effect.shots ?? 1) : 1
+  const shots = skill.effect.kind === 'strike' ? arrows * (skill.effect.hits ?? 1) : 1
+  return { weapon, range: skill.range ?? weapon.range, shape: skill.shape ?? single, requiresWeapon: skill.requiresWeapon, ammoCost: ammoCostOf(weapon, skill.ammoCost, skill.effect.kind === 'strike' ? arrows : 0), shots }
 }
 
 /** 技能要求的武器類型，手上的武器不符（徒手不符）；沒有要求就符合。 */
@@ -88,6 +94,7 @@ export function checkFireData(skills: Skills, weaponTypes: WeaponTypes): void {
     if (skill.range !== undefined && !positiveInteger(skill.range)) throw new Error(`技能的射程要是正整數：${id}`)
     if (skill.ammoCost !== undefined && !positiveInteger(skill.ammoCost)) throw new Error(`技能的彈藥消耗要是正整數：${id}`)
     if (skill.effect.kind === 'strike' && skill.effect.shots !== undefined && !positiveInteger(skill.effect.shots)) throw new Error(`技能的連射支數要是正整數：${id}`)
+    if (skill.effect.kind === 'strike' && skill.effect.hits !== undefined && !positiveInteger(skill.effect.hits)) throw new Error(`技能的連打下數要是正整數：${id}`)
     const { shape } = skill
     if (shape && shape.kind !== 'single' && !positiveInteger(shape.maxTargets)) throw new Error(`技能的單次最大目標數要是正整數：${id}`)
     if (shape?.kind === 'line' && !(positiveInteger(shape.length) && shape.width > 0)) throw new Error(`直線技能的長度要是正整數、寬度要大於 0：${id}`)
@@ -131,12 +138,14 @@ function ammoOnHit(s: Session, plan: FirePlan): OnHitStatus | undefined {
 export function resolveFire(s: Session, state: CharacterState, plan: FirePlan, target: MonsterState | undefined, boost: StrikeBoost): CharacterState {
   const offense = playerOffense(s, state)
   const attacker = { ...offense, attack: offense.attack + ammoDamage(s, plan), hit: offense.hit + boost.hitBonus }
-  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: boost.onHit ?? ammoOnHit(s, plan), flatDamage: boost.flatDamage }
+  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: boost.onHit ?? ammoOnHit(s, plan), flatDamage: boost.flatDamage, marks: boost.marks }
   let current = state
   for (let arrow = 0; arrow < plan.shots; arrow += 1) {
     for (const { id } of targetsOf(s, plan, target)) {
-      const monster = s.monsters.find(other => other.id === id)
-      if (monster) current = hitMonster(s, current, monster, attacker, boost.damageMultiplier, shot)
+      const found = s.monsters.find(other => other.id === id)
+      if (!found) continue
+      const { stacks, monster } = boost.detonate ? consume(s, found, boost.detonate.status) : { stacks: 0, monster: found }
+      current = hitMonster(s, current, monster, attacker, boost.damageMultiplier + stacks * (boost.detonate?.perStackMultiplier ?? 0), shot)
     }
   }
   spendAmmo(s, plan)

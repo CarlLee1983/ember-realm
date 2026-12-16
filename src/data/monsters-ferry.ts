@@ -26,6 +26,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 90_000,
     loot: {
       entries: [
+        { itemId: 'batwing-whirl', ratio: 0.5 },
         { itemId: 'rust-scale', ratio: 1.2 },
         { itemId: 'rust-claw-shard', ratio: 0.2 },
         { itemId: 'rustfang-saber', ratio: 0.8 },
@@ -70,6 +71,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 90_000,
     loot: {
       entries: [
+        { itemId: 'batwing-whirl', ratio: 0.5 },
         { itemId: 'rust-scale', ratio: 1.2 },
         { itemId: 'rust-claw-shard', ratio: 0.2 },
         { itemId: 'rustfang-saber', ratio: 0.8 },
@@ -116,6 +118,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 110_000,
     loot: {
       entries: [
+        { itemId: 'batwing-whirl', ratio: 0.5 },
         { itemId: 'transform-scroll-2' },
         { itemId: 'ruin-core', ratio: 1.2 },
         { itemId: 'rustfang-saber', ratio: 0.8 },
@@ -218,6 +221,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 110_000,
     loot: {
       entries: [
+        { itemId: 'shard-whirl', ratio: 1 },
         { itemId: 'cinder-grit', ratio: 1.2 },
         { itemId: 'cinder-saber', ratio: 1.9 },
         { itemId: 'vein-greataxe', ratio: 1.9 },
@@ -260,6 +264,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 105_000,
     loot: {
       entries: [
+        { itemId: 'shard-whirl', ratio: 1 },
         { itemId: 'cinder-grit', ratio: 1.2 },
         { itemId: 'cinder-saber', ratio: 1.9 },
         { itemId: 'vein-greataxe', ratio: 1.9 },
@@ -304,6 +309,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 120_000,
     loot: {
       entries: [
+        { itemId: 'shard-whirl', ratio: 1 },
         { itemId: 'vein-crystal', ratio: 1.2 },
         { itemId: 'cinder-saber', ratio: 1.9 },
         { itemId: 'vein-greataxe', ratio: 1.9 },
@@ -320,6 +326,7 @@ export const ferryMonsterKinds: MonsterKinds = {
         { itemId: 'book-hush', ratio: 0.5 },
         { itemId: 'book-twin-fang', ratio: 0.5 },
         { itemId: 'book-desperation', ratio: 0.5 },
+        { itemId: 'book-dance-flow', ratio: 0.5 },
         { itemId: 'superior-hp-potion', ratio: 1.8 },
         { itemId: 'superior-mp-potion', ratio: 1.2 },
         { itemId: 'clinging-arrow', ratio: 1.2, quantity: 10 },
@@ -356,6 +363,7 @@ export const ferryMonsterKinds: MonsterKinds = {
     respawnMs: 115_000,
     loot: {
       entries: [
+        { itemId: 'shard-whirl', ratio: 1 },
         { itemId: 'vein-crystal', ratio: 1.2 },
         { itemId: 'cinder-saber', ratio: 1.9 },
         { itemId: 'vein-greataxe', ratio: 1.9 },
@@ -372,6 +380,7 @@ export const ferryMonsterKinds: MonsterKinds = {
         { itemId: 'book-hearth-quake', ratio: 0.5 },
         { itemId: 'book-pierce-shot', ratio: 0.5 },
         { itemId: 'book-ward-of-ash', ratio: 0.5 },
+        { itemId: 'book-blade-frenzy', ratio: 0.5 },
         { itemId: 'superior-hp-potion', ratio: 1.8 },
         { itemId: 'superior-mp-potion', ratio: 1.2 },
         { itemId: 'clinging-arrow', ratio: 1.2, quantity: 10 },

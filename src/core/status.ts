@@ -1,3 +1,4 @@
+import type { StatusBonus } from '../data/skills'
 import { controlStatuses, magicResistReductionCap, magicResistReductions, statusRules, type StatusKind } from '../data/status'
 import { stepValue } from './stats'
 
@@ -53,6 +54,19 @@ export function strengthOf(state: StatusState, kind: StatusKind): number {
   return entry ? entry.strength * entry.stacks : 0
 }
 
+/** 層數；沒有這個狀態為 0。 */
+export function stacksOf(state: StatusState, kind: StatusKind): number {
+  return state.entries.find(entry => entry.kind === kind)?.stacks ?? 0
+}
+
+/**
+ * 條件加成的傷害倍率（見 StatusBonus）：身上有這個狀態（形態要是指定的那個）就是 multiplier 加 perStack 乘層數，沒有就是 1。
+ */
+export function bonusMultiplier(state: StatusState, bonus: StatusBonus | undefined): number {
+  const entry = bonus && state.entries.find(other => other.kind === bonus.status && (bonus.formId === undefined || other.formId === bonus.formId))
+  return bonus && entry ? bonus.multiplier + (bonus.perStack ?? 0) * entry.stacks : 1
+}
+
 export function hasStatus(state: StatusState, kind: StatusKind): boolean {
   return state.entries.some(entry => entry.kind === kind)
 }
@@ -68,16 +82,16 @@ export function slowPercent(state: StatusState): number {
 }
 
 /**
- * 掛上狀態：同種已存在就刷新結束時間並取較強的強度；沒給 maxStacks 的不疊層，給了的層數加一（到 maxStacks 為止）、持續時間照樣刷新。
+ * 掛上狀態：同種已存在就刷新結束時間並取較強的強度；沒給 maxStacks 的不疊層，給了的層數加 stackGain（預設一層，到 maxStacks 為止）、持續時間照樣刷新。
  * 控制類在保護時間內掛不上去，回傳 null。
  */
-export function inflict(state: StatusState, kind: StatusKind, strength: number, durationMs: number, now: number, maxStacks?: number): StatusState | null {
+export function inflict(state: StatusState, kind: StatusKind, strength: number, durationMs: number, now: number, maxStacks?: number, stackGain = 1): StatusState | null {
   if (isControl(kind) && now < state.protectedUntil) return null
   const current = state.entries.find(entry => entry.kind === kind)
   const entry: StatusEntry = {
     kind,
     strength: Math.max(strength, current?.strength ?? 0),
-    stacks: maxStacks === undefined ? 1 : Math.min(maxStacks, (current?.stacks ?? 0) + 1),
+    stacks: maxStacks === undefined ? 1 : Math.min(maxStacks, (current?.stacks ?? 0) + stackGain),
     endsAt: now + durationMs,
     nextTickAt: kind === 'dot' ? (current?.nextTickAt ?? now + statusRules.dotIntervalMs) : 0,
   }

@@ -17,6 +17,10 @@ export interface ActivePassives {
   readonly damagePercent: number
   readonly onHit: readonly OnHitStatus[]
   readonly doubleDamageChances: readonly number[]
+  /** 連擊窗口多幾毫秒（連舞）。 */
+  readonly comboWindowMs: number
+  /** 連擊層數上限多幾層（連舞）。 */
+  readonly comboMaxStacks: number
 }
 
 /** 已學會的被動技能效果，依學會的順序。 */
@@ -52,5 +56,7 @@ export function activePassives(passives: readonly PassiveEffect[], context: Pass
     damagePercent: holding.reduce((total, passive) => total + (passive.damagePercent ?? 0), 0),
     onHit: holding.flatMap(passive => (passive.onHit ? [passive.onHit] : [])),
     doubleDamageChances: holding.flatMap(passive => (passive.doubleDamageChance === undefined ? [] : [passive.doubleDamageChance])),
+    comboWindowMs: holding.reduce((total, passive) => total + (passive.comboWindowMs ?? 0), 0),
+    comboMaxStacks: holding.reduce((total, passive) => total + (passive.comboMaxStacks ?? 0), 0),
   }
 }

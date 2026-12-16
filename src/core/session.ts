@@ -16,6 +16,7 @@ import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
 import { checkEnhancementData } from './enhancement'
 import { checkGearData, equipmentBonuses, weaponProfile, type GearRules } from './equipment'
 import { checkFireData } from './firing'
+import { comboSpeedBonus } from './combo'
 import { checkCompanionData, checkHireData } from './companion-check'
 import { forms as defaultForms, formRules as defaultFormRules, type FormRules, type Forms } from '../data/forms'
 import { checkFormData } from './form-check'
@@ -332,7 +333,9 @@ export function attributesOf(s: Session, state: CharacterState): Attributes {
  */
 export function bonusesFor(s: Session, state: CharacterState, held: InventoryState): Partial<DerivedStats> {
   const form = activeForm(s)
-  const bonuses = unformedBonuses(s, state, wornGear(s, held), form?.def.modifiers.attackPercent ?? 0)
+  const unformed = unformedBonuses(s, state, wornGear(s, held), form?.def.modifiers.attackPercent ?? 0)
+  const combo = comboSpeedBonus(s.playerStatus)
+  const bonuses = combo === 0 ? unformed : { ...unformed, attackSpeed: (unformed.attackSpeed ?? 0) + combo }
   return form ? withFormModifiers(bonuses, form.def.modifiers) : bonuses
 }
 

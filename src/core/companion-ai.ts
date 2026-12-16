@@ -1,5 +1,6 @@
 import { rollAttack } from './combat'
 import { damageMonster } from './fight'
+import { brandedDamage, defenderOf } from './marks'
 import { inSafeZone, tileOf, type Tile } from './map'
 import type { MonsterState } from './monsters'
 import { emit, replaceMonster, type Session } from './session'
@@ -88,10 +89,11 @@ function follow(s: Session, companion: CompanionState): CompanionState {
 /** 出手一次：與怪物同一組命中與傷害公式（亂數先命中、再傷害浮動），打倒時經驗、掉寶、聲望與任務擊殺都算給玩家；打中的怪物記下是誰打的。 */
 function strike(s: Session, state: CharacterState, companion: CompanionState, monster: MonsterState): CharacterState {
   const ranged = (companion.kindData.range ?? 1) > 1
-  const roll = rollAttack(s.random, effectiveStats(s, companion), monster.kindData)
+  const roll = rollAttack(s.random, effectiveStats(s, companion), defenderOf(monster))
+  const damage = brandedDamage(monster, roll.damage)
   replaceCompanion(s, { ...companion, nextAttackAt: s.timeMs + companion.kindData.attackIntervalMs })
-  emit(s, { type: 'attack', attacker: { kind: 'companion', id: companion.id }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage: roll.damage, ...(ranged ? { ranged: true as const } : {}) })
-  const result = damageMonster(s, state, monster, roll.damage)
+  emit(s, { type: 'attack', attacker: { kind: 'companion', id: companion.id }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage, ...(ranged ? { ranged: true as const } : {}) })
+  const result = damageMonster(s, state, monster, damage)
   if (result.monster) replaceMonster(s, { ...result.monster, hitBy: companion.id })
   return result.state
 }

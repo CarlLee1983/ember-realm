@@ -14,12 +14,12 @@ import { zoneMonsters } from './zones'
 import { entryChance } from './loot'
 
 /**
- * 四個職業的內容資料（ADR 0004 的原創命名規則、點數、技能表與來源、起始配備）：直接檢查正式資料。每區每職業的可用裝備由 zones-content.test.ts 的目標裝備覆蓋規則檢查。
+ * 五個職業的內容資料（ADR 0004 的原創命名規則、點數、技能表與來源、起始配備）：直接檢查正式資料。每區每職業的可用裝備由 zones-content.test.ts 的目標裝備覆蓋規則檢查。
  * 技能書、掉寶表與商店之間的一致性（每個非起手技能有書、書拿得到、沒有孤兒書）在 content.test.ts。
  */
 
 const lineageClassNames = ['王族', '騎士', '妖精', '魔法師', '黑暗妖精', '龍騎士', '幻術士', '戰士', '劍士', '盜賊', '黃金槍騎', '閃光聖騎']
-const themeCharacters = ['爐', '燼', '焰', '煙', '燈']
+const themeCharacters = ['爐', '燼', '焰', '煙', '燈', '刃']
 const classList = Object.entries(classes)
 
 const shopIds = new Set(Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : []))))
@@ -33,16 +33,17 @@ const questBookIds = new Set(quests.flatMap(quest => quest.rewards.map(reward =>
 const bookOf = (skillId: string) => Object.entries(items).find(([, item]) => item.use?.kind === 'learn-skill' && item.use.skillId === skillId)?.[0]
 
 describe('職業資料', () => {
-  it('四個職業：守爐衛、獵燼者、焰語者、煙行者', () => {
+  it('五個職業：守爐衛、獵燼者、焰語者、煙行者、刃舞者', () => {
     expect(classList.map(([id, classDef]) => [id, classDef.name])).toEqual([
       ['warden', '守爐衛'],
       ['ashhunter', '獵燼者'],
       ['flamespeaker', '焰語者'],
       ['smokewalker', '煙行者'],
+      ['bladedancer', '刃舞者'],
     ])
   })
 
-  it('名稱不得是（或含有）天堂的職業名，三個字且帶爐、燼、焰、煙、燈其中一字', () => {
+  it('名稱不得是（或含有）天堂的職業名，三個字且帶爐、燼、焰、煙、燈、刃其中一字', () => {
     for (const [id, { name }] of classList) {
       expect(lineageClassNames.filter(word => name.includes(word)), id).toEqual([])
       expect([...name], id).toHaveLength(3)
@@ -56,6 +57,7 @@ describe('職業資料', () => {
       ashhunter: ['遠程', '箭矢', '控場'],
       flamespeaker: ['法術', '範圍', '控場'],
       smokewalker: ['近戰', '隱身', '耗血'],
+      bladedancer: ['近戰', '連擊', '引爆'],
     })
     for (const [id, classDef] of classList) {
       expect(classDef.role.length, id).toBeGreaterThan(0)
@@ -72,8 +74,8 @@ describe('職業資料', () => {
     }
   })
 
-  it('建角點數與建角上限：守爐衛 12、獵燼者 12、焰語者 16（最多）、煙行者 14', () => {
-    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.creation.points]))).toEqual({ warden: 12, ashhunter: 12, flamespeaker: 16, smokewalker: 14 })
+  it('建角點數與建角上限：守爐衛 12、獵燼者 12、焰語者 16（最多）、煙行者 14、刃舞者 14', () => {
+    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.creation.points]))).toEqual({ warden: 12, ashhunter: 12, flamespeaker: 16, smokewalker: 14, bladedancer: 14 })
     expect(classes.ashhunter?.creation.capOverrides.dex).toBeGreaterThan(classes.ashhunter?.creation.cap ?? 0)
     expect(classes.flamespeaker?.creation.capOverrides).toMatchObject({ int: 20, spi: 20 })
   })
@@ -97,43 +99,45 @@ describe('職業資料', () => {
     expect(mp('smokewalker').growth).toBeLessThanOrEqual(mp('ashhunter').growth)
   })
 
-  it('武器類型與防具材質：守爐衛三種近戰武器加輕中重，獵燼者弓與單手刃（輕中），焰語者法杖與單手刃（只穿輕），煙行者雙短刃與單手刃（輕中）', () => {
+  it('武器類型與防具材質：守爐衛三種近戰武器加輕中重，獵燼者弓與單手刃（輕中），焰語者法杖與單手刃（只穿輕），煙行者雙短刃與單手刃（輕中），刃舞者迴旋刃與單手刃（輕中）', () => {
     expect(Object.fromEntries(classList.map(([id, classDef]) => [id, [classDef.weaponTypes, classDef.armorMaterials]]))).toEqual({
       warden: [['one-handed-blade', 'two-handed-blade', 'blunt'], ['light', 'medium', 'heavy']],
       ashhunter: [['bow', 'one-handed-blade'], ['light', 'medium']],
       flamespeaker: [['staff', 'one-handed-blade'], ['light']],
       smokewalker: [['dual-daggers', 'one-handed-blade'], ['light', 'medium']],
+      bladedancer: [['whirl-blade', 'one-handed-blade'], ['light', 'medium']],
     })
     for (const [id, classDef] of classList) for (const type of classDef.weaponTypes) expect(weaponTypes[type], id + ' ' + type).toBeDefined()
   })
 })
 
 describe('職業的技能表', () => {
-  it('技能數量：守爐衛 8、獵燼者 8、焰語者 10、煙行者 8；每職業恰好兩個起手技能，引用的技能都存在', () => {
-    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.skills.length]))).toEqual({ warden: 8, ashhunter: 8, flamespeaker: 10, smokewalker: 8 })
+  it('技能數量：守爐衛 8、獵燼者 8、焰語者 10、煙行者 8、刃舞者 9；每職業恰好兩個起手技能，引用的技能都存在', () => {
+    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.skills.length]))).toEqual({ warden: 8, ashhunter: 8, flamespeaker: 10, smokewalker: 8, bladedancer: 9 })
     for (const [id, classDef] of classList) {
       expect(classDef.skills.filter(entry => entry.starter), id).toHaveLength(2)
       for (const { skillId } of classDef.skills) expect(skills[skillId], id + ' ' + skillId).toBeDefined()
     }
   })
 
-  it('起手技能：守爐衛烈焰重擊與灰燼護體，獵燼者精準射擊與滯燼箭，焰語者火矢與癒光，煙行者煙遁與突襲', () => {
+  it('起手技能：守爐衛烈焰重擊與灰燼護體，獵燼者精準射擊與滯燼箭，焰語者火矢與癒光，煙行者煙遁與突襲，刃舞者迅刃與迴旋斬', () => {
     const starters = (id: string) => (classes[id]?.skills ?? []).filter(entry => entry.starter).map(entry => skills[entry.skillId]?.name)
 
     expect(starters('warden')).toEqual(['烈焰重擊', '灰燼護體'])
     expect(starters('ashhunter')).toEqual(['精準射擊', '滯燼箭'])
     expect(starters('flamespeaker')).toEqual(['火矢', '癒光'])
     expect(starters('smokewalker')).toEqual(['煙遁', '突襲'])
+    expect(starters('bladedancer')).toEqual(['迅刃', '迴旋斬'])
   })
 
-  it('學習等級：起手 1 級、入門書（商店賣）5 到 12 級、中階書（掉落）16 到 35 級、招牌書（等級任務獎勵）35 到 46 級', () => {
+  it('學習等級：起手 1 級、入門書（商店賣）5 到 12 級、中階書（掉落）16 到 35 級、招牌書（等級任務獎勵）28 到 46 級', () => {
     for (const [id, classDef] of classList) {
       for (const { skillId, minLevel, starter } of classDef.skills) {
         const bookId = bookOf(skillId)
         if (starter) {
           expect(minLevel, id + ' ' + skillId).toBe(1)
         } else if (bookId && questBookIds.has(bookId)) {
-          expect(minLevel, id + ' ' + skillId).toBeGreaterThanOrEqual(35)
+          expect(minLevel, id + ' ' + skillId).toBeGreaterThanOrEqual(28)
           expect(minLevel, id + ' ' + skillId).toBeLessThanOrEqual(46)
         } else if (bookId && shopIds.has(bookId)) {
           expect(minLevel, id + ' ' + skillId).toBeGreaterThanOrEqual(5)
@@ -146,8 +150,8 @@ describe('職業的技能表', () => {
     }
   })
 
-  it('招牌技能書只由等級任務給：四本都是任務獎勵、稀有，商店不賣、怪物不掉', () => {
-    const signature = ['book-riposte-stance', 'book-arrow-rain', 'book-ember-fall', 'book-blood-strike']
+  it('招牌技能書只由等級任務給：六本都是任務獎勵、稀有，商店不賣、怪物不掉', () => {
+    const signature = ['book-riposte-stance', 'book-arrow-rain', 'book-ember-fall', 'book-blood-strike', 'book-ember-dance-awakening', 'book-finale']
     for (const id of signature) {
       expect(items[id]?.rarity, id).toBe('rare')
       expect(questBookIds.has(id), id).toBe(true)

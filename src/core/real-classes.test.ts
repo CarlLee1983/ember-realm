@@ -66,8 +66,20 @@ describe('用正式資料建角', () => {
     expect(snapshot.inventory.weaponType).toBe('dual-daggers')
   })
 
-  it('四個職業的存檔都能存回再讀：職業 id、已學技能、穿著與彈藥一樣', () => {
-    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }]] as const) {
+  it('刃舞者：穿著灰燼迴旋刃（單手、迴旋刃類型）與皮背心、起手技能迅刃與迴旋斬、快捷欄第一二格是起手技能', () => {
+    const { game } = create('bladedancer', { str: 5, dex: 4, con: 5 })
+
+    const snapshot = game.snapshot()
+    expect(snapshot.character).toMatchObject({ classId: 'bladedancer', className: '刃舞者', attributes: { str: 16, dex: 14, con: 14, int: 5, spi: 5 } })
+    expect(snapshot.skills.map(skill => skill.id)).toEqual(['swift-cut', 'whirl-slash'])
+    expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['ash-whirlblade'])
+    expect(snapshot.inventory.equipment.body.map(item => item?.id)).toEqual(['leather-vest'])
+    expect(snapshot.inventory.weaponType).toBe('whirl-blade')
+    expect(snapshot.hotbar.slice(0, 2).map(slot => (slot?.kind === 'skill' ? slot.skill.id : null))).toEqual(['swift-cut', 'whirl-slash'])
+  })
+
+  it('五個職業的存檔都能存回再讀：職業 id、已學技能、穿著與彈藥一樣', () => {
+    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }], ['bladedancer', { str: 7, dex: 7 }]] as const) {
       const { game } = create(classId, points)
       const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
       expect(save, classId).not.toBeNull()
@@ -83,8 +95,8 @@ describe('用正式資料建角', () => {
     }
   })
 
-  it('四個職業的新角色都有一個限時傳送道具，整段 6 遊戲小時；玩了 10 秒存出再讀入，剩餘時間跟著少 10 秒', () => {
-    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }]] as const) {
+  it('五個職業的新角色都有一個限時傳送道具，整段 6 遊戲小時；玩了 10 秒存出再讀入，剩餘時間跟著少 10 秒', () => {
+    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }], ['bladedancer', { str: 7, dex: 7 }]] as const) {
       const { game } = create(classId, points)
       const waymark = (target: typeof game) => target.snapshot().inventory.pack.find(({ item }) => item.id === 'ember-waymark')
       expect(waymark(game), classId).toMatchObject({ quantity: 1, remainingMs: 21_600_000 })

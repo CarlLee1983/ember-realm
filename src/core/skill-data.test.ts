@@ -50,6 +50,34 @@ describe('開局的技能資料檢查：不合就丟例外', () => {
   })
 })
 
+describe('開局的技能資料檢查：連擊、標記、連打與引爆', () => {
+  const strike = { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } as const
+  const brand = { status: 'brand', strength: 5, durationMs: 8000, maxStacks: 5 } as const
+
+  it('連打下數、連擊加層與要求層數、條件加成的每層加成與形態指定要合理', () => {
+    expect(withSkill({ ...base, effect: { ...strike, hits: 3, marks: [brand], detonate: { status: 'brand', perStackMultiplier: 0.4 } } })).not.toThrow()
+    expect(withSkill({ ...base, effect: { ...strike, hits: 0 } })).toThrow('連打下數')
+    expect(withSkill({ ...base, comboGain: 0, effect: strike })).toThrow('連擊加層')
+    expect(withSkill({ ...base, requiresCombo: 1.5, effect: strike })).toThrow('要求的連擊層數')
+    expect(withSkill({ ...base, statusBonus: { status: 'combo', multiplier: 1, perStack: 0 }, effect: strike })).toThrow('每層加成')
+    expect(withSkill({ ...base, statusBonus: { status: 'stealth', multiplier: 2, formId: 'x' }, effect: strike })).toThrow('只有形態狀態')
+  })
+
+  it('標記的持續時間、層數與上限要是正整數、強度不能是負的；引爆每層的倍數要大於 0', () => {
+    expect(withSkill({ ...base, effect: { ...strike, marks: [{ ...brand, durationMs: 0 }] } })).toThrow('標記的持續時間')
+    expect(withSkill({ ...base, effect: { ...strike, marks: [{ ...brand, stacks: 0 }] } })).toThrow('標記的層數')
+    expect(withSkill({ ...base, effect: { ...strike, marks: [{ ...brand, strength: -1 }] } })).toThrow('標記的強度')
+    expect(withSkill({ ...base, effect: { ...strike, detonate: { status: 'brand', perStackMultiplier: 0 } } })).toThrow('引爆每層')
+  })
+
+  it('連舞的窗口與上限要是正整數', () => {
+    const passive = { ...base, mpCost: 0, cooldownMs: 0 }
+    expect(withSkill({ ...passive, effect: { kind: 'passive', comboWindowMs: 2000, comboMaxStacks: 1 } })).not.toThrow()
+    expect(withSkill({ ...passive, effect: { kind: 'passive', comboWindowMs: 0 } })).toThrow('連擊窗口')
+    expect(withSkill({ ...passive, effect: { kind: 'passive', comboMaxStacks: 0 } })).toThrow('連擊層數上限')
+  })
+})
+
 describe('開局的怪物資料檢查：遠程與法術', () => {
   const spell = (skill: Partial<SkillDef>, chance = 1, cooldownMs = 1000) => ({ skill: { ...base, effect: { kind: 'magic-damage' as const, power: 10 }, range: 5, ...skill }, chance, cooldownMs })
 

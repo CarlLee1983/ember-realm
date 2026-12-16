@@ -2,6 +2,7 @@ import { levelCap } from '../core/character'
 import type { Actor, GameEvent } from '../core/events'
 import { enhancedName } from '../core/items'
 import type { Loot } from '../core/loot'
+import type { StatusKind } from '../core/status'
 import { loadMessages, rarityLabels } from './item-labels'
 import { deathGradeLabels, rejectMessages, reputationLabels, statusLabels } from './overlay/labels'
 import { epicDrop, notableDrop, notableExpiry } from './notable'
@@ -12,6 +13,9 @@ export interface Message {
   readonly text: string
   readonly color: string
 }
+
+/** 太頻繁或有專屬畫面的狀態不進訊息欄：形態有形態變更事件，連擊與烙痕每次出手都會變。 */
+const quietStatuses: readonly StatusKind[] = ['form', 'combo', 'brand']
 
 const plain = (text: string): Message => ({ text, color: textColors.body })
 
@@ -139,10 +143,10 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'buff-ended':
       return plain(`${event.name}的效果結束了`)
     case 'status-applied':
-      if (event.status === 'form') return null
+      if (quietStatuses.includes(event.status)) return null
       return plain(`${actorName(event.target, monsterName)}${event.target.kind === 'player' ? '受到' : '陷入'}${statusLabels[event.status]}，持續 ${event.durationMs / 1000} 秒`)
     case 'status-ended':
-      if (event.status === 'form') return null
+      if (quietStatuses.includes(event.status)) return null
       return plain(`${actorName(event.target, monsterName)}的${statusLabels[event.status]}結束了`)
     case 'form-changed':
       return plain(event.name === null ? '你的形態解除了' : `你變身成${event.name}`)

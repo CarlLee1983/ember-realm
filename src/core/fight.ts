@@ -1,3 +1,4 @@
+import type { MarkGain } from '../data/skills'
 import type { OnHitStatus } from '../data/status'
 import { grantExperience, levelCap, pointsForReaching, type CharacterState, type DerivedStats } from './character'
 import { meleeStats, rollAttack, type CombatStats } from './combat'
@@ -10,6 +11,7 @@ import { attacked, damaged, freeTileNear, provoke, seesThroughStealthOf, spawnMo
 import { startBossTimer } from './bosses'
 import { applyOnCompanion, resolveOnCompanion } from './companion-defense'
 import type { CompanionState } from './companions'
+import { applyMarks, brandedDamage, defenderOf } from './marks'
 import { monsterTurn } from './monster-ai'
 import { aimOf, chooseTarget } from './monster-target'
 import { continueCast, monsterCast } from './monster-spells'
@@ -23,7 +25,7 @@ import { hasStatus, isControlled } from './status'
 import { distancePerStep, STEP_MS } from './timing'
 import { die } from './travel'
 
-const noPassives: ActivePassives = { reactionChanceBonus: 0, damagePercent: 0, onHit: [], doubleDamageChances: [] }
+const noPassives: ActivePassives = { reactionChanceBonus: 0, damagePercent: 0, onHit: [], doubleDamageChances: [], comboWindowMs: 0, comboMaxStacks: 0 }
 
 /** 擊殺的聲望加減（與擊殺經驗同一個歸屬判定；不受倍率影響）；數值確實改變才發事件。 */
 function gainReputation(s: Session, state: CharacterState, amount: number): CharacterState {
@@ -65,11 +67,12 @@ export function playerOffense(s: Session, state: CharacterState): CombatStats {
   return offenseStats(playerWeapon(s).damageClass, playerStats(s, state))
 }
 
-/** 一次出手的附帶：遠程武器（事件據此帶 ranged 標記）、彈藥命中後依機率附帶的狀態、耗血重擊加在傷害上的固定值。 */
+/** 一次出手的附帶：遠程武器（事件據此帶 ranged 標記）、彈藥命中後依機率附帶的狀態、耗血重擊加在傷害上的固定值、命中後必掛的標記（烙痕、減防）。 */
 export interface Shot {
   readonly ranged?: boolean
   readonly onHit?: OnHitStatus
   readonly flatDamage?: number
+  readonly marks?: readonly MarkGain[]
 }
 
 /** 怪物受到一次傷害：被激怒、睡眠被叫醒；打倒時結算經驗與掉寶。回傳結算後的玩家狀態，與還活著的怪物（打倒了為 null，呼叫端負責放回場上）。 */
@@ -88,22 +91,24 @@ function offensePassives(s: Session, state: CharacterState): ActivePassives {
 /**
  * 玩家對怪物出一次物理手（普攻或技能）：算命中與傷害，傷害乘 damageMultiplier、加耗血傷害；怪物被激怒，打倒時結算。
  * 亂數順序：命中、傷害浮動，命中後才取被動的附毒機率（免疫的不取）與雙倍傷害機率（沒有被動就不取），
- * 打中而且沒死時，彈藥的附帶狀態再依機率生效。亡命的傷害加成在雙倍之前算。
+ * 打中而且沒死時，彈藥的附帶狀態再依機率生效，標記（不取亂數）最後掛上。亡命與烙痕的傷害加成在雙倍之前算，減防算在怪物的防禦上。
  */
 export function hitMonster(s: Session, state: CharacterState, monster: MonsterState, attacker: CombatStats, damageMultiplier = 1, shot: Shot = {}): CharacterState {
   enterCombat(s)
   const passives = offensePassives(s, state)
-  const roll = rollAttack(s.random, attacker, monster.kindData)
+  const roll = rollAttack(s.random, attacker, defenderOf(monster))
   const poisons = roll.hit ? passives.onHit.filter(onHit => statusLands(s, monster, onHit.status, onHit.chance * 100)) : []
   const doubled = roll.hit && passives.doubleDamageChances.map(chance => s.random() < chance).includes(true)
   const struck = roll.hit ? Math.round(roll.damage * damageMultiplier) + (shot.flatDamage ?? 0) : 0
   const boosted = Math.round((struck * (100 + passives.damagePercent)) / 100)
-  const damage = doubled ? boosted * 2 : boosted
+  const branded = brandedDamage(monster, boosted)
+  const damage = doubled ? branded * 2 : branded
   emit(s, { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage, ...(shot.ranged ? { ranged: true as const } : {}) })
   const result = damageMonster(s, state, monster, damage)
   if (!result.monster) return result.state
   const afflicted = poisons.reduce((current, onHit) => inflictOnMonster(s, current, onHit.status, onHit.strength ?? 0, onHit.durationMs), result.monster)
-  replaceMonster(s, roll.hit && shot.onHit ? applyOnHit(s, afflicted, shot.onHit) : afflicted)
+  const marked = roll.hit && shot.onHit ? applyOnHit(s, afflicted, shot.onHit) : afflicted
+  replaceMonster(s, roll.hit && shot.marks ? applyMarks(s, marked, shot.marks) : marked)
   return result.state
 }
 

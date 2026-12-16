@@ -55,6 +55,7 @@ const both = ['melee', 'ranged'] as const
  * 變身卷軸的形態：階 1 到 4，每階兩個（偏攻擊與偏機動）；偏機動的可用武器類別含遠程，讓遠程職業每階都有形態可選。道具形態一律封鎖職業技能。
  * 偏攻擊的公式：攻擊 +(6 + 4 × 階)%、攻速 +(10 + 5 × 階)；偏機動的公式：防禦 +(2 + 2 × 階)、最大 HP +(20 + 20 × 階)、移動速度 +(15 + 5 × 階)、迴避 +(3 + 2 × 階)。
  * 數值是初始建議，由平衡測試與試玩調整（forms-content.test.ts 守住公式）。
+ * 職業覺醒形態（舞燼形）沒有變身階、保留職業技能，只由職業技能進入，不出現在卷軸的選單。
  */
 export const forms: Forms = {
   'ember-claw': { name: '燼爪形', tier: 1, art: 'ash-wolf', modifiers: { attackPercent: 10, attackSpeed: 15 }, weaponClasses: combat, skillRule: { kind: 'block' } },
@@ -65,4 +66,5 @@ export const forms: Forms = {
   'ember-gazelle': { name: '焦羚形', tier: 3, art: 'scorch-gazelle', modifiers: { defense: 8, hpMax: 80, moveSpeed: 30, dodge: 9 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'cinder-titan': { name: '燼巨形', tier: 4, art: 'cinder-giant', modifiers: { attackPercent: 22, attackSpeed: 30 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'gale-vulture': { name: '風鷲形', tier: 4, art: 'canyon-vulture', modifiers: { defense: 10, hpMax: 100, moveSpeed: 35, dodge: 11 }, weaponClasses: both, skillRule: { kind: 'block' } },
+  'ember-dance': { name: '舞燼形', art: 'glare-bat', modifiers: { attackPercent: 15, attackSpeed: 25, moveSpeed: 15, dodge: 10 }, weaponClasses: combat, skillRule: { kind: 'keep' } },
 }

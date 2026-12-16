@@ -10,6 +10,21 @@ export interface StrikeEffect {
   readonly onHit?: OnHitStatus
   /** 連射的支數：每支各自判命中與傷害（亂數一支一組），怪物先死剩下的不射；耗箭預設等於支數。沒給就是一次出手。 */
   readonly shots?: number
+  /** 連續打幾下：同一次施放對同一批目標連打 hits 輪，每一下各自判命中與傷害（亂數一下一組）；沒給就是一下。和 shots 相乘，但只有 shots 耗彈藥。 */
+  readonly hits?: number
+  /** 命中而且怪物沒死時依序掛在它身上的標記（烙痕、減防）；沒有亂數、也不吃抗性，只有怪物資料的免疫清單擋得掉。 */
+  readonly marks?: readonly MarkGain[]
+  /** 引爆：出手前先把每個目標身上的這個狀態全部消耗掉，傷害倍數再加每層 perStackMultiplier（落空也照樣消耗）；引爆這一下不吃烙痕的增傷。 */
+  readonly detonate?: { readonly status: HarmfulStatus; readonly perStackMultiplier: number }
+}
+
+/** 標記：status 掛 stacks 層（沒給是 1），單層強度 strength（烙痕是增傷的百分點、減防是減少防禦的百分比），到 maxStacks 為止（沒給就不疊）。 */
+export interface MarkGain {
+  readonly status: HarmfulStatus
+  readonly stacks?: number
+  readonly durationMs: number
+  readonly maxStacks?: number
+  readonly strength?: number
 }
 
 /**
@@ -43,10 +58,14 @@ export interface StealthEffect {
   readonly onBreak?: BuffEffect
 }
 
-/** 位移：朝已鎖定的目標衝最多 distance 格，路上遇到不能走或被占的格子就停在前一格；不穿牆、不解除隱身。 */
+/**
+ * 位移：朝已鎖定的目標衝最多 distance 格，路上遇到不能走或被占的格子就停在前一格；不穿牆、不解除隱身。
+ * needsRoom：目標不在身邊（切比雪夫距離大於 1）而第一步就被擋住、一格都動不了時拒絕（dash-blocked），不扣 MP；目標已相鄰照常施放。
+ */
 export interface DashEffect {
   readonly kind: 'dash'
   readonly distance: number
+  readonly needsRoom?: true
 }
 
 /** 被動效果的條件：全部成立才生效；沒給的條件不限。 */
@@ -71,6 +90,10 @@ export interface PassiveEffect {
   readonly onHit?: OnHitStatus
   /** 命中時造成雙倍傷害的機率，0 到 1。 */
   readonly doubleDamageChance?: number
+  /** 連擊窗口多幾毫秒（連舞）。 */
+  readonly comboWindowMs?: number
+  /** 連擊層數上限多幾層（連舞）。 */
+  readonly comboMaxStacks?: number
 }
 
 /**
@@ -182,10 +205,15 @@ export interface HpCost {
   readonly maxHpPercent?: number
 }
 
-/** 條件加成：施放者身上有這個狀態時，這一擊的傷害乘 multiplier（先讀加成，再由出手解除該狀態）。 */
+/**
+ * 條件加成：施放者身上有這個狀態時，這一擊的傷害乘 multiplier 再加 perStack 乘層數（先讀加成，再由出手解除該狀態）。
+ * formId 只給形態狀態用：要正在這個形態（覺醒）才算。
+ */
 export interface StatusBonus {
   readonly status: StatusKind
   readonly multiplier: number
+  readonly perStack?: number
+  readonly formId?: string
 }
 
 export interface SkillDef {
@@ -202,6 +230,10 @@ export interface SkillDef {
   /** 施法動作時間（毫秒）：施放後這段時間內不能再出手（普攻與其他技能），不會被打斷；與普通攻擊共用下次出手時間。 */
   readonly castMs?: number
   readonly statusBonus?: StatusBonus
+  /** 成功施放後連擊層數加幾層（見 comboRules）。 */
+  readonly comboGain?: number
+  /** 要先有這麼多層連擊才放得出來（combo-insufficient），不消耗層數。 */
+  readonly requiresCombo?: number
   /** 射程（格）；沒給就用手上武器的射程（徒手與近戰為 1）。 */
   readonly range?: number
   /** 目標形狀；沒給就是單體。 */
@@ -224,7 +256,7 @@ export interface SkillDef {
 export type Skills = Readonly<Record<string, SkillDef>>
 
 /**
- * 四個職業的技能；鍵是快捷欄與存檔引用的 id。哪個職業幾級學得會、怎麼取得，見職業資料的技能清單與技能書（src/data/items.ts）。
+ * 各職業的技能；鍵是快捷欄與存檔引用的 id。哪個職業幾級學得會、怎麼取得，見職業資料的技能清單與技能書（src/data/items.ts）。
  * 數值是初始建議，由平衡測試與試玩調整。
  */
 export const skills: Skills = {
@@ -527,5 +559,82 @@ export const skills: Skills = {
     hpCost: { maxHpPercent: 15 },
     hpDamageRatio: 2,
     effect: { kind: 'strike', damageMultiplier: 1.5, hitBonus: 30 },
+  },
+  'swift-cut': {
+    name: '迅刃',
+    description: '對目標快速斬一刀，傷害 1.1 倍，命中時加 1 層烙痕、連擊 +1 層；身上每層連擊讓這一斬再 +6% 傷害',
+    mpCost: 4,
+    cooldownMs: 2000,
+    statusBonus: { status: 'combo', multiplier: 1, perStack: 0.06 },
+    comboGain: 1,
+    effect: { kind: 'strike', damageMultiplier: 1.1, hitBonus: 10, marks: [{ status: 'brand', strength: 5, durationMs: 8000, maxStacks: 5 }] },
+  },
+  'whirl-slash': {
+    name: '迴旋斬',
+    description: '以自己為中心旋斬周圍 1 格內最多 4 隻怪物，傷害 0.8 倍，命中的各加 1 層烙痕，整次連擊 +1 層；每層連擊再 +6% 傷害',
+    mpCost: 8,
+    cooldownMs: 5000,
+    shape: { kind: 'self-circle', radius: 1, maxTargets: 4 },
+    statusBonus: { status: 'combo', multiplier: 1, perStack: 0.06 },
+    comboGain: 1,
+    effect: { kind: 'strike', damageMultiplier: 0.8, hitBonus: 10, marks: [{ status: 'brand', strength: 5, durationMs: 8000, maxStacks: 5 }] },
+  },
+  'triple-edge': {
+    name: '三連刃',
+    description: '對目標連斬三下，每下傷害 0.7 倍，各自判命中；每一下命中加 1 層烙痕，整次連擊 +3 層；每層連擊再 +6% 傷害',
+    mpCost: 10,
+    cooldownMs: 8000,
+    statusBonus: { status: 'combo', multiplier: 1, perStack: 0.06 },
+    comboGain: 3,
+    effect: { kind: 'strike', damageMultiplier: 0.7, hitBonus: 10, hits: 3, marks: [{ status: 'brand', strength: 5, durationMs: 8000, maxStacks: 5 }] },
+  },
+  'phantom-step': {
+    name: '步影',
+    description: '朝已鎖定的目標衝最多 6 格、停在牠身邊，不造成傷害，連擊 +1 層；路上被擋得一步都動不了就放不出來，不扣 MP',
+    mpCost: 6,
+    cooldownMs: 8000,
+    range: 6,
+    comboGain: 1,
+    effect: { kind: 'dash', distance: 6, needsRoom: true },
+  },
+  opening: {
+    name: '破綻',
+    description: '對目標點出破綻，傷害 0.5 倍，加 2 層烙痕並讓牠防禦降低 20%、持續 6 秒，連擊 +1 層；每層連擊再 +6% 傷害',
+    mpCost: 12,
+    cooldownMs: 15_000,
+    statusBonus: { status: 'combo', multiplier: 1, perStack: 0.06 },
+    comboGain: 1,
+    effect: { kind: 'strike', damageMultiplier: 0.5, hitBonus: 20, marks: [{ status: 'brand', strength: 5, stacks: 2, durationMs: 8000, maxStacks: 5 }, { status: 'defense-down', strength: 20, durationMs: 6000 }] },
+  },
+  'dance-flow': {
+    name: '連舞',
+    description: '被動：連擊的窗口多 2 秒、層數上限多 1 層',
+    mpCost: 0,
+    cooldownMs: 0,
+    effect: { kind: 'passive', comboWindowMs: 2000, comboMaxStacks: 1 },
+  },
+  'blade-frenzy': {
+    name: '刃舞狂熱',
+    description: '20 秒內攻擊速度 +20、迴避 +10',
+    mpCost: 20,
+    cooldownMs: 60_000,
+    effect: { kind: 'buff', durationMs: 20_000, bonuses: { attackSpeed: 20, dodge: 10 } },
+  },
+  'ember-dance-awakening': {
+    name: '舞燼覺醒',
+    description: '進入舞燼形態 40 秒：攻擊 +15%、攻擊速度 +25、移動速度 +15、迴避 +10，職業技能照常可用；已有形態時直接取代',
+    mpCost: 30,
+    cooldownMs: 240_000,
+    effect: { kind: 'enter-form', formId: 'ember-dance', durationMs: 40_000 },
+  },
+  finale: {
+    name: '終幕舞',
+    description: '引爆目標身上全部烙痕：傷害 1.5 倍，每層烙痕再 +0.4 倍；要手持迴旋刃、身上至少 3 層連擊，不加也不耗連擊；舞燼形態中傷害再乘 1.3',
+    mpCost: 25,
+    cooldownMs: 20_000,
+    requiresWeapon: ['whirl-blade'],
+    requiresCombo: 3,
+    statusBonus: { status: 'form', formId: 'ember-dance', multiplier: 1.3 },
+    effect: { kind: 'strike', damageMultiplier: 1.5, hitBonus: 20, detonate: { status: 'brand', perStackMultiplier: 0.4 } },
   },
 }

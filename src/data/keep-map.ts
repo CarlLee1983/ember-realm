@@ -72,6 +72,7 @@ export const keepMap = parseMap(
           { itemId: 'bastion-crossbow', price: 1700 },
           { itemId: 'bastion-staff', price: 1700 },
           { itemId: 'bastion-daggers', price: 1600 },
+          { itemId: 'bastion-whirlblade', price: 1600 },
           { itemId: 'bastion-helm', price: 800 },
           { itemId: 'steel-gauntlets', price: 330 },
           { itemId: 'steel-greaves', price: 400 },

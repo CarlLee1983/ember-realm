@@ -1,11 +1,11 @@
 import type { Breakpoints } from './character'
 
 /** 能施加在目標身上的狀態（見 GLOSSARY「狀態效果」）；順序即畫面顯示順序。 */
-export const harmfulStatuses = ['stun', 'bind', 'freeze', 'slow', 'silence', 'sleep', 'dot', 'taunt'] as const
+export const harmfulStatuses = ['stun', 'bind', 'freeze', 'slow', 'silence', 'sleep', 'dot', 'taunt', 'brand', 'defense-down'] as const
 export type HarmfulStatus = (typeof harmfulStatuses)[number]
 
-/** 狀態種類：負面狀態加上護盾（吸收量放在強度上，吸收完就移除）、隱身（只掛在玩家身上，見 stealthRules）與形態（只掛在玩家身上，見 src/data/forms.ts）。 */
-export type StatusKind = HarmfulStatus | 'shield' | 'stealth' | 'form'
+/** 狀態種類：負面狀態加上護盾（吸收量放在強度上，吸收完就移除）、隱身（只掛在玩家身上，見 stealthRules）、形態（只掛在玩家身上，見 src/data/forms.ts）與連擊層數（只掛在玩家身上，見 comboRules）。 */
+export type StatusKind = HarmfulStatus | 'shield' | 'stealth' | 'form' | 'combo'
 
 /** 命中後依機率附帶的狀態（重擊、彈藥與被動技能共用）；機率當基礎成功率，和狀態技能走同一條公式：扣魔法抗性減免與該狀態的抗性，夾在上下限之間；免疫的怪物不取亂數。 */
 export interface OnHitStatus {
@@ -43,6 +43,16 @@ export const statusRules = {
 export const speedRules = {
   minPercent: -50,
   maxPercent: 100,
+} as const
+
+/**
+ * 連擊層數規則（見 GLOSSARY「連擊層數」）：連擊技成功施放加層並把窗口刷新成 windowMs，窗口內沒再出手就歸零；層數上限 maxStacks；
+ * 每層讓攻擊速度加 attackSpeedPerStack 個百分點（走速度通道）。連舞這類被動可以加長窗口、提高上限。
+ */
+export const comboRules = {
+  windowMs: 4000,
+  maxStacks: 5,
+  attackSpeedPerStack: 3,
 } as const
 
 /** 隱身規則：玩家隱身時，看不穿隱身的主動怪只有這個距離（格，切比雪夫）以內才看得到、才不放棄追擊。 */

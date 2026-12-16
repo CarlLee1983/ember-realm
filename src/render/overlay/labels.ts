@@ -129,6 +129,8 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'form-unavailable': '選不到這個形態：它的階數高過卷軸，或你的等級還不夠；卷軸沒有消耗',
   'form-blocked': '你在形態之中，職業技能被封鎖：先解除形態（藥水與卷軸照常可用）',
   'no-form': '你身上沒有形態可以解除',
+  'combo-insufficient': '連擊層數不夠：先用連擊技累積層數再放這個技能',
+  'dash-blocked': '位移被擋住了：路上沒有落腳處，換個位置再試',
 }
 
 /** 狀態效果的名稱；訊息欄與狀態圖示列共用。 */
@@ -144,6 +146,9 @@ export const statusLabels: Readonly<Record<StatusKind, string>> = {
   shield: '護盾',
   stealth: '隱身',
   form: '形態',
+  combo: '連擊',
+  brand: '烙痕',
+  'defense-down': '減防',
 }
 
 /** 招募官視窗每列不能雇用時寫的原因（列上只有短句，指令被拒的完整說明在 rejectMessages）。 */

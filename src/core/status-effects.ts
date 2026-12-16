@@ -23,16 +23,16 @@ export function applyOnHit(s: Session, monster: MonsterState, onHit: OnHitStatus
 }
 
 /** 怪物身上掛上狀態並發出事件；被控制保護擋下就原樣回傳。呼叫端負責把回傳的怪物放回場上。 */
-export function inflictOnMonster(s: Session, monster: MonsterState, kind: HarmfulStatus, strength: number, durationMs: number, maxStacks?: number): MonsterState {
-  const status = inflict(monster.status, kind, strength, durationMs, s.timeMs, maxStacks)
+export function inflictOnMonster(s: Session, monster: MonsterState, kind: HarmfulStatus, strength: number, durationMs: number, maxStacks?: number, stackGain?: number): MonsterState {
+  const status = inflict(monster.status, kind, strength, durationMs, s.timeMs, maxStacks, stackGain)
   if (!status) return monster
   emit(s, { type: 'status-applied', target: monsterActor(monster), status: kind, durationMs })
   return { ...monster, status }
 }
 
 /** 玩家身上掛上狀態（含護盾）並發出事件；被控制保護擋下回傳 false。 */
-export function inflictOnPlayer(s: Session, kind: StatusKind, strength: number, durationMs: number, maxStacks?: number): boolean {
-  const status = inflict(s.playerStatus, kind, strength, durationMs, s.timeMs, maxStacks)
+export function inflictOnPlayer(s: Session, kind: StatusKind, strength: number, durationMs: number, maxStacks?: number, stackGain?: number): boolean {
+  const status = inflict(s.playerStatus, kind, strength, durationMs, s.timeMs, maxStacks, stackGain)
   if (!status) return false
   s.playerStatus = status
   emit(s, { type: 'status-applied', target: playerActor, status: kind, durationMs })

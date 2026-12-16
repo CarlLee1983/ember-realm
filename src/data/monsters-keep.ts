@@ -27,6 +27,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 100000,
     loot: {
       entries: [
+        { itemId: 'marsh-whirl', ratio: 0.8 },
         { itemId: 'marsh-hide', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
         { itemId: 'mire-greatsword', ratio: 1.5 },
@@ -70,6 +71,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 110000,
     loot: {
       entries: [
+        { itemId: 'marsh-whirl', ratio: 0.8 },
         { itemId: 'rot-fiber', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
         { itemId: 'mire-greatsword', ratio: 1.5 },
@@ -114,6 +116,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 120000,
     loot: {
       entries: [
+        { itemId: 'marsh-whirl', ratio: 0.8 },
         { itemId: 'bog-marrow', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
         { itemId: 'mire-greatsword', ratio: 1.5 },
@@ -226,6 +229,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 100000,
     loot: {
       entries: [
+        { itemId: 'gale-whirl', ratio: 1.5 },
         { itemId: 'vulture-feather', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -268,6 +272,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 105000,
     loot: {
       entries: [
+        { itemId: 'gale-whirl', ratio: 1.5 },
         { itemId: 'scorch-horn', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -312,6 +317,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 125000,
     loot: {
       entries: [
+        { itemId: 'gale-whirl', ratio: 1.5 },
         { itemId: 'windstone-core', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -361,6 +367,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 115000,
     loot: {
       entries: [
+        { itemId: 'gale-whirl', ratio: 1.5 },
         { itemId: 'windstone-core', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -492,6 +499,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 110000,
     loot: {
       entries: [
+        { itemId: 'wickblade-whirl', ratio: 1.9 },
         { itemId: 'lamp-wick-ash', ratio: 1.2 },
         { itemId: 'dead-wick', ratio: 0.25 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
@@ -547,6 +555,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 110000,
     loot: {
       entries: [
+        { itemId: 'wickblade-whirl', ratio: 1.9 },
         { itemId: 'sanctum-wax', ratio: 1.2 },
         { itemId: 'dead-wick', ratio: 0.25 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
@@ -592,6 +601,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 120000,
     loot: {
       entries: [
+        { itemId: 'wickblade-whirl', ratio: 1.9 },
         { itemId: 'sanctum-wax', ratio: 1.2 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
         { itemId: 'lamplord-greatsword', ratio: 1.9 },
@@ -636,6 +646,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 125000,
     loot: {
       entries: [
+        { itemId: 'wickblade-whirl', ratio: 1.9 },
         { itemId: 'cinder-heart', ratio: 1.2 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
         { itemId: 'lamplord-greatsword', ratio: 1.9 },

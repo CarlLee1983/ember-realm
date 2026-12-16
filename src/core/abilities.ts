@@ -10,6 +10,7 @@ import { checkLearn } from './learning'
 import { classOf, emit, playerStats, type Session } from './session'
 import { blocksActing } from './encumbrance'
 import { castDash, checkDash } from './dash'
+import { checkCombo, gainCombo } from './combo'
 import { canApproach, reachTile } from './movement'
 import { tileOf } from './map'
 import { castHeal, castMagicDamage, castMpRestore, castStealth } from './skill-effects'
@@ -20,7 +21,7 @@ import { castRally, checkCompanionSkill } from './companion-skills'
 import { carryCompanions } from './companions'
 import { breakStealth, startBuff } from './status-effects'
 import { castShield, castStatus } from './status-skills'
-import { isControlled, hasStatus } from './status'
+import { bonusMultiplier, isControlled, hasStatus } from './status'
 import type { SkillDef } from './skills'
 import { returnToSettlement } from './travel'
 import type { CommandResult } from './commands/types'
@@ -87,7 +88,7 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
   const { effect } = skill
   if (effect.kind === 'passive') return { ok: false, reason: 'passive-skill' }
   const hpCost = hpCostOf(skill, playerStats(s, state).hpMax)
-  const blocked = checkCasting(s, skillId, skill) ?? checkSkillUse(skill, { mp: state.mp, hp: state.hp, hpCost }, s.cooldowns[skillId] ?? 0, s.timeMs)
+  const blocked = checkCasting(s, skillId, skill) ?? checkCombo(s, skill) ?? checkSkillUse(skill, { mp: state.mp, hp: state.hp, hpCost }, s.cooldowns[skillId] ?? 0, s.timeMs)
   if (blocked) return { ok: false, reason: blocked }
   const crowded = effect.kind === 'summon' ? checkSummon(s, skillId, effect) : null
   if (crowded) return { ok: false, reason: crowded }
@@ -109,13 +110,14 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
     s.nextAttackAt = Math.max(s.nextAttackAt, s.castEndsAt)
   }
   emit(s, { type: 'skill-used', skillId, name: skill.name })
-  const bonus = skill.statusBonus && hasStatus(s.playerStatus, skill.statusBonus.status) ? skill.statusBonus.multiplier : 1
+  const bonus = bonusMultiplier(s.playerStatus, skill.statusBonus)
   const flatDamage = Math.round(hpCost * (skill.hpDamageRatio ?? 0))
   s.character = paid
   if (allied?.ok && (effect.kind === 'heal' || effect.kind === 'buff' || effect.kind === 'shield')) {
     s.character = castOnAllies(s, paid, skillId, skill, effect, allied.allies)
   } else if (effect.kind === 'strike' && plan) {
-    s.character = resolveFire(s, paid, plan, monster, { hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage, onHit: effect.onHit })
+    const detonate = effect.detonate && { status: effect.detonate.status, perStackMultiplier: effect.detonate.perStackMultiplier * bonus }
+    s.character = resolveFire(s, paid, plan, monster, { hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage, onHit: effect.onHit, marks: effect.marks, detonate })
   } else if (effect.kind === 'magic-damage' && plan) {
     s.character = castMagicDamage(s, paid, plan, monster, effect.power, bonus, flatDamage)
   } else if (effect.kind === 'status') {
@@ -141,14 +143,15 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
   } else if (effect.kind === 'enter-form') {
     s.character = startForm(s, paid, effect.formId, effect.durationMs)
   }
+  gainCombo(s, s.character ?? paid, skill)
   if (aimed) breakStealth(s)
   return { ok: true }
 }
 
 /** 不需要瞄準的技能的出手檢查：要求的武器類型（增益也可以要求），位移另外看目標。 */
-function checkUnaimed(s: Session, skill: SkillDef, target: MonsterState | undefined): 'weapon-mismatch' | 'no-target-in-range' | null {
+function checkUnaimed(s: Session, skill: SkillDef, target: MonsterState | undefined): 'weapon-mismatch' | 'no-target-in-range' | 'dash-blocked' | null {
   if (lacksRequiredWeapon(skill.requiresWeapon, playerWeapon(s).typeId)) return 'weapon-mismatch'
-  return skill.effect.kind === 'dash' ? checkDash(s, skill, target) : null
+  return skill.effect.kind === 'dash' ? checkDash(s, skill, skill.effect, target) : null
 }
 
 /**
