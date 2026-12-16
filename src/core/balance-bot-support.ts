@@ -2,10 +2,13 @@ import type { ClassDef } from '../data/classes'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import type { BotStrategy } from '../data/balance-strategies'
+import type { QuestDef } from '../data/quests'
 import { world } from '../data/world'
+import type { TrainingZone } from '../data/zones'
 import type { DerivedStats } from './character'
 import type { Snapshot } from './game'
 import type { ItemInfo } from './items'
+import { zoneMonsters } from './zones'
 
 /** 平衡模擬腳本的純函式輔助（與 balance-bot.ts 同屬非遊戲規則，不計覆蓋率）。 */
 
@@ -29,6 +32,13 @@ export const canKill = (monster: { readonly kind: string; readonly maxHp: number
   const { stat, bonus = 0, ignoresDefense } = strategy.damage
   const damage = derived[stat] + bonus - (ignoresDefense ? 0 : kind.defense)
   return monster.maxHp / Math.max(1, damage) <= KILL_WITHIN_MS / 1000
+}
+
+/** 等級任務的目標在這一區：擊殺型看目標怪物是不是這區的一般怪，收集型看任務道具是不是這區一般怪的掉寶。 */
+export const questTargetsZone = (quest: QuestDef, zone: Pick<TrainingZone, 'shallow' | 'deep'>) => {
+  const { objective } = quest
+  const kinds = zoneMonsters(zone)
+  return objective.kind === 'kill' ? kinds.includes(objective.monster) : kinds.some(kind => monsterKinds[kind]?.loot?.entries.some(entry => entry.itemId === objective.itemId))
 }
 
 /** 該種類怪物所在的地圖。 */

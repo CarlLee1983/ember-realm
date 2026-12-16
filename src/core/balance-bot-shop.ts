@@ -14,6 +14,8 @@ export interface ShopContext {
   readonly send: (command: Command) => boolean
   readonly strategy: BotStrategy
   readonly gear: GearPolicy
+  /** 為傭兵契約留下的金幣：強化花錢時不動這一筆（沒有要雇傭兵為 0）。 */
+  readonly reserve: () => number
 }
 
 /** 回城補到的食物份數（挑戰首領時乘補給倍數）。 */
@@ -21,18 +23,31 @@ export const FOOD_TARGET = 3
 
 type StockEntry = { readonly item: ItemInfo; readonly price: number }
 
+/** 學會一本背包裡的技能書，技能放到快捷欄第一個空格。 */
+function learnBook({ game, send }: ShopContext, itemId: string, skillId: string) {
+  if (!send({ type: 'use-item', itemId })) return
+  const empty = game.snapshot().hotbar.findIndex(slot => slot === null)
+  if (empty >= 0) send({ type: 'set-hotbar', slot: empty, entry: { kind: 'skill', skillId } })
+}
+
 /** 典型玩家把用不完的錢花在技能書上：等級夠、商人有賣的技能書買下來學會，放到快捷欄第一個空格。 */
-function learnAffordableBooks({ game, send }: ShopContext, stock: readonly StockEntry[], goldNow: () => number) {
-  for (const skill of game.snapshot().classSkills) {
+function learnAffordableBooks(ctx: ShopContext, stock: readonly StockEntry[], goldNow: () => number) {
+  for (const skill of ctx.game.snapshot().classSkills) {
     if (skill.status !== 'learnable') continue
     const entry = stock.find(candidate => {
       const use = items[candidate.item.id]?.use
       return use?.kind === 'learn-skill' && use.skillId === skill.id
     })
     if (!entry || goldNow() < entry.price) continue
-    if (!send({ type: 'buy', itemId: entry.item.id }) || !send({ type: 'use-item', itemId: entry.item.id })) continue
-    const empty = game.snapshot().hotbar.findIndex(slot => slot === null)
-    if (empty >= 0) send({ type: 'set-hotbar', slot: empty, entry: { kind: 'skill', skillId: skill.id } })
+    if (ctx.send({ type: 'buy', itemId: entry.item.id })) learnBook(ctx, entry.item.id, skill.id)
+  }
+}
+
+/** 任務獎勵的技能書已經在背包裡：能學的就學。 */
+export function learnPackBooks(ctx: ShopContext) {
+  for (const { item } of ctx.game.snapshot().inventory.pack) {
+    const use = items[item.id]?.use
+    if (use?.kind === 'learn-skill' && ctx.game.snapshot().classSkills.some(skill => skill.id === use.skillId && skill.status === 'learnable')) learnBook(ctx, item.id, use.skillId)
   }
 }
 
@@ -42,7 +57,7 @@ const enhanceRules = { items, slots: equipmentSlots, enhancement: enhancementDat
  * 補給都買完之後，剩下的金幣（補給預算之外）拿去買普通強化卷軸，強化身上的必要欄位裝備（武器、身體、頭、手、腳依序）：
  * 只在安全線以內（核心匯出的強化預覽判定），不賭過線、不用熾燃卷軸。背包裡撿到的普通卷軸先用掉再買。
  */
-function enhanceWorn({ game, send, gear }: ShopContext, stock: readonly StockEntry[], goldNow: () => number) {
+function enhanceWorn({ game, send, gear, reserve }: ShopContext, stock: readonly StockEntry[], goldNow: () => number) {
   for (const slot of gear.slots) {
     for (;;) {
       const worn = gear.wornIn(game.snapshot(), slot)
@@ -56,7 +71,7 @@ function enhanceWorn({ game, send, gear }: ShopContext, stock: readonly StockEnt
       const preview = previewEnhance(enhanceRules, { itemId: worn.id, enhancement: worn.enhancement }, entry.item.id)
       if (!preview.ok || !preview.safe) break
       const missing = packCount(game.snapshot(), entry.item.id) === 0
-      if (missing && (goldNow() < entry.price || !send({ type: 'buy', itemId: entry.item.id }))) break
+      if (missing && (goldNow() - reserve() < entry.price || !send({ type: 'buy', itemId: entry.item.id }))) break
       if (!send({ type: 'enhance', scrollId: entry.item.id, target: { kind: 'slot', slot } })) break
     }
   }

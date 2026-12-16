@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { rateRules } from '../data/rates'
+import { runBalanceBot } from './balance-bot'
+import { zoneFixture } from './balance-fixture'
+
+/**
+ * 機器人在據點裡的行為（ticket 30）：接並完成目前練功區有目標的等級任務、用傳送師與限時傳送道具回區所屬的據點、雇傭兵、上界組穿變身卷軸。
+ * 都是格子模式（進場夾具、釘住練功區）的短跑，只驗「做得到」；窗口斷言在 balance-suite.ts。
+ */
+const MINUTE = 60_000
+const run = (classId: string, zone: string, minutes: number, extra: { readonly assist?: true; readonly save?: ReturnType<typeof zoneFixture> } = {}) =>
+  runBalanceBot({ classId, rates: rateRules.defaults, seed: 1, limitMs: minutes * MINUTE, maxDeaths: 30, cell: { zone, ...extra } })
+
+describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
+  it('收集型任務：守爐衛在鏽蝕荒原接任務、收齊碎片回報；限時傳送道具還沒到期，免費傳送回渡口', () => {
+    const result = run('warden', 'rust-waste', 60)
+    expect(result.teleports).toEqual({ charm: 1, teleporter: 0, gold: 0 })
+    expect(result.questsDone.map(entry => entry.questId)).toEqual(['warden-rust-seal'])
+    expect(result.questsDone[0]?.atMs).toBeGreaterThan(0)
+  }, 180_000)
+
+  it('擊殺型任務：刃舞者在灰沼接任務、殺滿三十隻回報；限時傳送道具到期了，付傳送師的費用', () => {
+    const result = run('bladedancer', 'grey-marsh', 45)
+    expect(result.teleports).toEqual({ charm: 0, teleporter: 1, gold: 2000 })
+    expect(result.questsDone.map(entry => entry.questId)).toEqual(['bladedancer-marsh-dance'])
+    expect(result.killsByKind['bog-bone-beast']).toBeGreaterThanOrEqual(30)
+  }, 180_000)
+
+  it('第一個據點的區不必傳送', () => {
+    expect(run('warden', 'near-field', 3).teleports).toEqual({ charm: 0, teleporter: 0, gold: 0 })
+  }, 60_000)
+
+  it('策略要雇傭兵：到渡口招募官雇階級適合的近戰傭兵，之後不重複雇', () => {
+    const save = zoneFixture('lampbearer', 'dead-mine')
+    const result = run('lampbearer', 'dead-mine', 10, { save: { ...save, inventory: { ...save.inventory, gold: 6000 } } })
+    expect(result.hires).toEqual([{ entryId: 'ferry-spear', gold: expect.any(Number), atMs: expect.any(Number) }])
+    expect(result.skillsUsed['rally-command']).toBeGreaterThan(0)
+  }, 120_000)
+
+  it('上界組：夾具多帶變身卷軸，機器人持續穿卷軸', () => {
+    const result = run('warden', 'near-field', 15, { assist: true })
+    expect(result.scrollsUsed).toBeGreaterThan(0)
+  }, 120_000)
+})

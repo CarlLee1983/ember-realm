@@ -16,13 +16,17 @@ export function ruleApplies(rule: SkillRule, snap: Snapshot, monsterMaxHp: numbe
     (rule.targetMaxHpAtLeast === undefined || monsterMaxHp >= rule.targetMaxHpAtLeast) &&
     (rule.hpBelow === undefined || hpRatio < rule.hpBelow) &&
     (rule.unlessBuffed === undefined || !snap.buffs.some(buff => buff.skillId === rule.skillId)) &&
-    (rule.unlessStatus === undefined || !snap.statuses.some(status => status.kind === rule.unlessStatus))
+    (rule.unlessStatus === undefined || !snap.statuses.some(status => status.kind === rule.unlessStatus)) &&
+    (rule.comboAtLeast === undefined || (snap.statuses.find(status => status.kind === 'combo')?.stacks ?? 0) >= rule.comboAtLeast) &&
+    (rule.needsCompanion === undefined || snap.companions.length > 0) &&
+    (rule.unlessCompanion === undefined || snap.companions.length === 0)
   )
 }
 
-/** 撿東西的口袋：金幣、缺的藥水、普通強化卷軸、比身上好（或還穿不上）的必要欄位裝備。 */
-export function isWantedLoot(gear: ReturnType<typeof createGearPolicy>, ground: Snapshot['groundItems'][number], snap: Snapshot, hpStocked: boolean, mpStocked: boolean): boolean {
+/** 撿東西的口袋：金幣、進行中的收集任務要的道具、缺的藥水、普通強化卷軸、比身上好（或還穿不上）的必要欄位裝備。questItem 是進行中的收集任務要的道具 id（沒有為 null）。 */
+export function isWantedLoot(gear: ReturnType<typeof createGearPolicy>, ground: Snapshot['groundItems'][number], snap: Snapshot, hpStocked: boolean, mpStocked: boolean, questItem: string | null): boolean {
   if (ground.loot.kind === 'gold') return true
+  if (ground.loot.itemId === questItem) return true
   const item = items[ground.loot.itemId]
   if (item?.kind === 'consumable') {
     const scroll = item.use?.kind === 'enhance' && item.use.blaze !== true && packCount(snap, ground.loot.itemId) < SCROLL_CARRY
