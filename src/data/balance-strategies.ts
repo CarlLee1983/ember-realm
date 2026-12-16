@@ -1,4 +1,5 @@
 import type { AttributeKey, Attributes, DerivedStatKey } from './character'
+import type { HireStance } from './mercenaries'
 import type { StatusKind } from './status'
 
 /** 出手優先序的一項：技能 id 加觸發條件；條件都成立才試著出手，沒學會、冷卻中、MP 不夠由核心拒絕。 */
@@ -12,6 +13,12 @@ export interface SkillRule {
   readonly unlessBuffed?: true
   /** 自己身上已有這種狀態（如隱身）時不重複施放。 */
   readonly unlessStatus?: StatusKind
+  /** 自己身上的連擊至少這麼多層才用（終幕舞）。 */
+  readonly comboAtLeast?: number
+  /** 身邊至少有一名同伴才用（號令）。 */
+  readonly needsCompanion?: true
+  /** 身邊沒有任何同伴才用（燈靈：重施只刷新時限，白耗 MP）。 */
+  readonly unlessCompanion?: true
 }
 
 /** 典型玩家（src/core/balance-bot.ts）的職業策略：機器人只有一套流程，職業差異全寫在這一筆。 */
@@ -34,11 +41,15 @@ export interface BotStrategy {
   readonly drinkBelow: { readonly hp: number; readonly mp?: number }
   /** 休息門檻：HP（或 MP）比例低於 Below 就開始休息，回到 Until 才停；MP 沒給就不看 MP。 */
   readonly rest: { readonly hpBelow: number; readonly hpUntil: number; readonly mpBelow?: number; readonly mpUntil?: number }
+  /** 回據點補給時到招募官雇一名這個定位的傭兵（階級由招募官名單與目前等級決定：買得起的最高階）；沒給就不雇。 */
+  readonly hire?: { readonly stance: HireStance }
 }
 
 /**
  * 每個職業一筆（鍵是職業 id）；數值依平衡模擬實測調整。這一輪的操作範圍（規格「balance-bot」）：
- * 守爐衛只用基礎近戰加起手技能；獵燼者用弓與起手技能、沒箭回城補給；焰語者攻擊法術加 MP 休息；煙行者先隱身突襲、低血喝藥。
+ * 守爐衛只用基礎近戰加起手技能（不用引火）；獵燼者用弓與起手技能、沒箭回城補給；焰語者攻擊法術加 MP 休息（不用召喚）；煙行者先隱身突襲、低血喝藥；
+ * 刃舞者用起手技能與三連刃、連擊夠了才終幕舞（不用覺醒與狂熱）；執燈者（基準）雇一名近戰傭兵、用起手與入門技能加號令。
+ * 變身與傭兵的上界量測不在基準策略內（機器人的 assist 選項）。
  */
 export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
   warden: {
@@ -102,11 +113,14 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
     damage: { stat: 'meleeDamage' },
     skillRules: [
       { skillId: 'lamp-ward', targetMaxHpAtLeast: 100, hpBelow: 0.7, unlessBuffed: true },
+      { skillId: 'lamp-valor', targetMaxHpAtLeast: 100, unlessBuffed: true },
+      { skillId: 'rally-command', needsCompanion: true },
       { skillId: 'lamp-mend', hpBelow: 0.5 },
     ],
     potions: { hp: 6, mp: 0 },
     drinkBelow: { hp: 0.4 },
     rest: { hpBelow: 0.5, hpUntil: 0.9 },
+    hire: { stance: 'melee' },
   },
   bladedancer: {
     creation: { str: 5, dex: 4, con: 5, int: 0, spi: 0 },
@@ -117,9 +131,30 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
       { skillId: 'swift-cut' },
       { skillId: 'whirl-slash' },
       { skillId: 'triple-edge' },
+      { skillId: 'finale', comboAtLeast: 3 },
     ],
     potions: { hp: 5, mp: 0 },
     drinkBelow: { hp: 0.5 },
     rest: { hpBelow: 0.65, hpUntil: 0.95 },
+  },
+}
+
+/**
+ * 下界策略（與基準分開量，鍵是職業 id）：執燈者不雇傭兵、只靠起手技能與燈靈（從已學燈靈的夾具跑，確認高倍率單機不會把職業卡在金幣上）。
+ */
+export const balanceLowerBounds: Readonly<Record<string, BotStrategy>> = {
+  lampbearer: {
+    creation: { str: 4, dex: 0, con: 4, int: 4, spi: 3 },
+    pointRotation: ['str', 'con', 'int', 'con'],
+    weaponTypes: ['lamp-staff'],
+    damage: { stat: 'meleeDamage' },
+    skillRules: [
+      { skillId: 'lamp-wisp', unlessCompanion: true },
+      { skillId: 'lamp-ward', targetMaxHpAtLeast: 100, hpBelow: 0.7, unlessBuffed: true },
+      { skillId: 'lamp-mend', hpBelow: 0.5 },
+    ],
+    potions: { hp: 6, mp: 3 },
+    drinkBelow: { hp: 0.4, mp: 0.1 },
+    rest: { hpBelow: 0.5, hpUntil: 0.9, mpBelow: 0.2, mpUntil: 0.8 },
   },
 }
