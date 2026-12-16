@@ -543,10 +543,10 @@ export const skills: Skills = {
   },
   'twin-fang': {
     name: '雙持',
-    description: '被動：只在手持雙短刃時，命中有兩成機率造成雙倍傷害',
+    description: '被動：只在手持雙短刃時，命中有 12% 機率造成雙倍傷害',
     mpCost: 0,
     cooldownMs: 0,
-    effect: { kind: 'passive', when: { weaponTypes: ['dual-daggers'] }, doubleDamageChance: 0.2 },
+    effect: { kind: 'passive', when: { weaponTypes: ['dual-daggers'] }, doubleDamageChance: 0.12 },
   },
   desperation: {
     name: '亡命',

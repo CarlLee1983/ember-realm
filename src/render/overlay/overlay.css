@@ -478,18 +478,23 @@
 }
 
 #overlay .companion-bar {
+  display: flex;
+  flex-direction: column;
   position: absolute;
   top: calc(var(--view-top, 0px) + 16px);
   left: calc(var(--view-left, 0px) + 16px);
   box-sizing: border-box;
   width: 300px;
-  max-height: calc(var(--view-height, 100vh) / 2);
-  overflow: auto;
+  max-height: calc(var(--view-height, 100vh) * 0.6);
   padding: 6px 10px 8px;
   font-size: 12px;
   background: var(--ember-bg);
   border: 2px solid var(--ember-border);
   pointer-events: auto;
+}
+
+#overlay .companion-list {
+  overflow: auto;
 }
 
 #overlay .companion-bar header {
@@ -512,6 +517,13 @@
   gap: 3px;
   padding: 4px 0;
   border-top: 1px solid var(--ember-block-border);
+}
+
+#overlay .companion-all {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
 }
 
 #overlay .companion-line {

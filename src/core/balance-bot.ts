@@ -1,5 +1,6 @@
 import { balanceLowerBounds, balanceStrategies } from '../data/balance-strategies'
 import { items } from '../data/items'
+import { sellPrice } from './shop'
 import { world } from '../data/world'
 import { settlementsOf, zoneMonsters } from './zones'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
@@ -47,16 +48,19 @@ const FOOD_RESTOCK_BELOW = 0.5
 /** 打首領時，這個距離（格）內還在打自己的別的怪要先清掉。 */
 const ADD_RADIUS = 5
 
-export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosses: challengeBosses, zoneLimit, cell, maxDeaths }: BotOptions): BotRun {
+export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosses: challengeBosses, zoneLimit, cell, maxDeaths, onEvent }: BotOptions): BotRun {
   const cellZone = cell && trainingZones.find(zone => zone.id === cell.zone)
   if (cell && (!cellZone || challengeBosses)) throw new Error('格子模式要有這個練功區、也不能同時挑戰首領：' + cell.zone)
   const scoped = cellZone ? [cellZone] : trainingZones.slice(0, zoneLimit ?? trainingZones.length)
-  const strategy = (cell?.lowerBound ? balanceLowerBounds[classId] : balanceStrategies[classId])
+  const base = cell?.lowerBound ? balanceLowerBounds[classId] : balanceStrategies[classId]
+  const strategy = cell?.assist && base?.assist ? { ...base, ...base.assist } : base
   const start = cell && strategy ? (cell.save ?? zoneFixture(classId, cell.zone, { strategy, assist: cell.assist === true })) : undefined
   const game: Game = createBalanceGame(mulberry32(seed), start)
   const classDef = game.classes[classId]
   if (!classDef || !strategy) throw new Error('職業資料或策略表沒有典型玩家的職業：' + classId)
   const gear = createGearPolicy(classDef, strategy)
+  const ammo = strategy.ammo
+  const restockCost = ammo ? (items[ammo.itemId]?.price ?? 0) * ammo.lowAt : 0
   if (!start) game.dispatch({ type: 'create-character', classId, name: '艾倫', points: strategy.creation })
   game.dispatch({ type: 'set-rates', ...rates })
   game.drainEvents()
@@ -111,7 +115,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const homeMapOf = (snap: Snapshot) => settlementsOf(world).find(settlement => settlement.id === snap.boundSettlement)?.mapId ?? world.start
   const send = (command: Parameters<Game['dispatch']>[0]) => game.dispatch(command).ok
   const shopContext = { game, send, strategy, gear, reserve: () => town.hireReserve(game.snapshot()) }
-  const town = createTownActions({ game, send, hireStance: cell?.assist ? (strategy.hire?.stance ?? 'melee') : strategy.hire?.stance, assist: cell?.assist === true, afterReport: () => learnPackBooks(shopContext) })
+  const town = createTownActions({ game, send, hireStance: cell?.assist ? (strategy.hire?.stance ?? 'melee') : strategy.hire?.stance, assist: cell?.assist ? (strategy.assist?.prefer ?? 'moveSpeed') : undefined, afterReport: () => learnPackBooks(shopContext) })
 
   /**
    * 現在要練的區：等級到了下緣，而且前一區的必要欄位都穿上了該區的目標裝備（沒穿齊的玩家留在前一區刷到穿齊為止，典型玩家「先換裝再深入」的習慣）；
@@ -166,7 +170,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const rested = (hpRatio: number, mpRatio: number) => hpRatio >= strategy.rest.hpUntil && (strategy.rest.mpUntil === undefined || mpRatio >= strategy.rest.mpUntil)
   const needsRest = (hpRatio: number, mpRatio: number) => hpRatio < strategy.rest.hpBelow || (strategy.rest.mpBelow !== undefined && mpRatio < strategy.rest.mpBelow)
 
-  const wantedLoot = (ground: Snapshot['groundItems'][number], snap: Snapshot, hpStocked: boolean, mpStocked: boolean) => isWantedLoot(gear, ground, snap, hpStocked, mpStocked, town.questItem(snap))
+  const wantedLoot = (ground: Snapshot['groundItems'][number], snap: Snapshot, hpStocked: boolean, mpStocked: boolean) => {
+    // 雇用前也撿賣價足以支付回城卷軸的稀有武器，交給商人賣掉換契約金。
+    if (cell?.assist && ground.loot.kind === 'item' && !snap.companions.some(companion => companion.hireId !== null)) {
+      const item = items[ground.loot.itemId]
+      if (item?.kind === 'weapon' && item.rarity === 'rare' && sellPrice(item) >= (items['return-scroll']?.price ?? Infinity)) return true
+    }
+    return isWantedLoot(gear, ground, snap, hpStocked, mpStocked, town.questItem(snap))
+  }
 
   function act() {
     const snap = game.snapshot()
@@ -181,6 +192,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const food = smallestFood(snap)
     if (food !== null && c.satiety < satietyRules.lowBelow + foodSatiety(food)) send({ type: 'use-item', itemId: food })
     const here = { x: snap.player.x, y: snap.player.y }
+    const canRestockArrows = ammo !== undefined && !inSettlement(snap.mapId) && snap.inventory.gold >= restockCost
+    const arrows = canRestockArrows ? arrowCount(snap, strategy) : 0
+    // 弓手沒箭就只剩徒手，站著挨打只會死：不管身邊有沒有怪，先回據點補箭（有回城卷軸就用）。
+    if (canRestockArrows && arrows === 0) {
+      if (snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) send({ type: 'return-to-settlement' })
+      else if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, homeMapOf(snap)) })
+      return
+    }
     const nearest = <T extends Tile>(list: readonly T[]) => [...list].sort((a, b) => distance(a, here) - distance(b, here))[0]
     const boss = bossZone()
     // 打首領時身邊有別的怪在打自己，先清掉（典型玩家不會背著一群怪打首領）。
@@ -237,9 +256,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     }
     if (resting && rested(hpRatio, mpRatio)) resting = false
     if (!resting && needsRest(hpRatio, mpRatio)) resting = true
-    const ammo = strategy.ammo
-    const arrowPrice = ammo ? (items[ammo.itemId]?.price ?? 0) : 0
-    const outOfArrows = ammo !== undefined && arrowCount(snap, strategy) < ammo.lowAt && snap.inventory.gold >= arrowPrice * ammo.lowAt
+    const lowOnArrows = canRestockArrows && arrows < ammo.lowAt
     const noPotions = potionCount(snap, 'hp') === 0 && snap.inventory.gold >= 90
     const noFood = foodCount(snap) === 0 && c.satiety < c.satietyMax * FOOD_RESTOCK_BELOW && snap.inventory.gold >= 8
     // 下一個要穿的那件不算雜物；核心拒絕過（等級未到）的當雜物，回城賣掉。
@@ -249,7 +266,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     // 挑戰首領時不為了背包重量回城，只在補給用完或剛換區時回城。
     const bagTrip = bossZone() === undefined && ((snap.inventory.load !== 'normal' && junkWeight > 0) || snap.inventory.load === 'overloaded' || snap.inventory.load === 'full' || bagFull || junkWeight / snap.inventory.capacity >= BAG_TRIP_AT)
     const questReady = boss === undefined && town.questReady(snap, peek())
-    if (bagTrip || noPotions || noFood || outOfArrows || bossRestock || questReady) {
+    if (bagTrip || noPotions || noFood || lowOnArrows || bossRestock || questReady) {
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, homeMapOf(snap)) })
       return
     }
@@ -268,11 +285,19 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       return
     }
     const zone = huntZone(snap, c.level)
+    // 先變身再用下一步的實際傷害選怪，否則普攻太弱的角色連第一個目標都選不到。
+    if (cell?.assist && town.assistStep(snap)) return
     const huntable = snap.monsters.filter(monster => monster.mode === 'idle' && !monster.tame && zoneMonsters(zone).includes(monster.kind) && canKill(monster, strategy, c.derived))
     const questKind = town.questPrey(snap)
     const preferred = huntable.filter(monster => monster.kind === questKind)
     const prey = nearest(preferred.length > 0 ? preferred : huntable)
     if (prey) send({ type: 'attack', monsterId: prey.id })
+    else if (cell?.assist && snap.player.destination === null) {
+      // 據點就在隔壁時，趁沒有獵物回城賣貨、補藥或補箭。離得遠就等例行補給。
+      const nearby = world.maps[snap.mapId]?.portals.some(portal => portal.to === homeMapOf(snap))
+      const restock = junkWeight > 0 || !hpStocked || !mpStocked || (ammo && arrowCount(snap, strategy) < ammo.target * 0.9)
+      if (nearby && restock && snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) send({ type: 'return-to-settlement' })
+    }
   }
 
   const measured = () => scoped.every(zone => zoneLevelMs[zone.id] !== undefined && zoneGearMs[zone.id] !== undefined)
@@ -319,6 +344,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     income.ms += DECISION_MS
     let geared = false
     for (const event of game.drainEvents()) {
+      onEvent?.(event, game.snapshot())
       const boss = bossZone()
       if (event.type === 'level-up') {
         level = event.newLevel

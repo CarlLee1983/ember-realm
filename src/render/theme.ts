@@ -138,7 +138,7 @@ export const hudLayout = {
   page: { x: 424, y: panelLayout.top + 12 },
   /** 箭數的小數字：右對齊在快捷欄區塊的標題列。 */
   ammo: { x: 640, y: panelLayout.top + 12 },
-  messages: { x: 664, y: panelLayout.top + 28, lineHeight: 13, lines: 5, wrapWidth: 280 },
+  messages: { x: 664, y: panelLayout.top + 27, lineHeight: 12, lines: 5, wrapWidth: 280 },
   /** 快捷欄的格子：從 x 起往右排，每格 width × height；圖示 32×32 靠左上留 1 px 邊、數字鍵標在左上、數量在右下。 */
   hotbar: { x: 372, y: panelLayout.top + 28, slotWidth: 34, slotHeight: 50, iconOffset: { x: 1, y: 16 }, keyFontSize: '9px', countFontSize: '10px', dimColor: '#6f6652' },
   font: { ...panelLayout.labelFont, fontSize: '11px' },

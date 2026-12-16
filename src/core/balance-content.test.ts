@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { balanceLowerBounds, balanceStrategies, type BotStrategy } from '../data/balance-strategies'
 import { balanceTargets } from '../data/balance-targets'
-import { pendingCalibration } from '../data/balance-pending'
 import { classes } from '../data/classes'
 import { equipmentSlots } from '../data/equipment'
 import { hireEntries } from '../data/mercenaries'
@@ -21,7 +20,7 @@ import { settlementsOf } from './zones'
 
 /**
  * 平衡回歸的資料與夾具檢查（ticket 30）：不跑模擬，只看資料一致——每個職業有策略、策略引用的技能與道具存在、
- * 每個「職業 × 練功區」都組得出夾具存檔並通過 parseSave、存出再讀入、平衡目標與待校準清單自洽、每個職業都有三個測試檔。
+ * 每個「職業 × 練功區」都組得出夾具存檔並通過 parseSave、存出再讀入、平衡目標自洽、每個職業都有三個測試檔。
  */
 const classIds = Object.keys(classes)
 const requiredSlots = equipmentSlots.filter(slot => slot.required).map(slot => slot.id)
@@ -45,6 +44,16 @@ describe('balance-bot 的職業策略', () => {
       if (strategy.ammo) expect(items[strategy.ammo.itemId]?.kind, id + kind).toBe('ammo')
       if (strategy.hire) expect(Object.values(hireEntries).some(entry => entry.stance === strategy.hire?.stance), id + kind).toBe(true)
     }
+  })
+
+  it('上界組用職業允許的武器，焰語者封技後改用單手刃普攻', () => {
+    for (const [id, strategy] of Object.entries(balanceStrategies)) {
+      const weapons = strategy.assist?.weaponTypes ?? strategy.weaponTypes
+      expect(weapons.length, id).toBeGreaterThan(0)
+      for (const weapon of weapons) expect(classes[id]?.weaponTypes, id).toContain(weapon)
+    }
+    expect(balanceStrategies.flamespeaker?.weaponTypes).toEqual(['staff'])
+    expect(balanceStrategies.flamespeaker?.assist).toEqual({ weaponTypes: ['one-handed-blade'], damage: { stat: 'meleeDamage' }, prefer: 'attackPercent' })
   })
 
   it('執燈者基準雇一名近戰傭兵並用號令，下界不雇、靠燈靈；刃舞者的終幕舞要連擊夠了才放', () => {
@@ -134,16 +143,5 @@ describe('平衡目標與測試檔', () => {
     const chain = names(import.meta.glob('./balance-chain-*.slow.test.ts'), /balance-chain-(.+)\.slow\.test\.ts$/)
     for (const files of [cells, full]) expect([...files].sort()).toEqual([...classIds].sort())
     for (const id of classIds) expect(chain, id).toContain(id)
-  })
-
-  it('待校準清單的每一筆都對得到職業、練功區與指標，沒有重複', () => {
-    const zoneIds = trainingZones.map(zone => zone.id)
-    const valid = new Set<string>([
-      ...classIds.flatMap(id => [id + ':chain', ...zoneIds.flatMap(zone => ['level', 'gear', 'assist'].map(metric => id + ':' + zone + ':' + metric))]),
-      ...Object.keys(balanceLowerBounds).flatMap(id => zoneIds.map(zone => id + ':' + zone + ':lower')),
-      ...Object.entries(balanceStrategies).flatMap(([id, strategy]) => Object.entries(hireEntries).filter(([, entry]) => entry.stance === strategy.hire?.stance).map(([entryId]) => id + ':hire:' + entryId)),
-    ])
-    for (const key of pendingCalibration) expect(valid.has(key), key).toBe(true)
-    expect(new Set(pendingCalibration).size).toBe(pendingCalibration.length)
   })
 })

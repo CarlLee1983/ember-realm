@@ -40,7 +40,7 @@ const mercenary = (base: Pick<CompanionKind, 'name' | 'maxHp' | 'attack' | 'defe
 })
 
 /**
- * 傭兵的同伴種類：數值是初始建議（價格與強度由 ticket 30 的平衡測試標定），強度目標是同階適用練功區普通怪的 HP 一點五倍、
+ * 傭兵的同伴種類：強度目標是同階適用練功區普通怪的 HP 一點五倍、
  * 攻擊八成（近戰）或六成（遠程，射程 5）；階級的強度寫死在種類裡，所以成長係數全是 0。圖借用現有的怪物圖。
  */
 export const mercenaryKinds: CompanionKinds = {
@@ -56,7 +56,7 @@ const minute = 60_000
 
 /**
  * 三階、每階近戰與遠程各一，各自在一個據點的招募官賣（名單在地圖資料）：入口約 1、15、27 級，最低等級 5、18、30，契約 30、40、50 分鐘。
- * 價格是暫定值（約該階適用練功區契約時限內金幣收入的一成多），由 ticket 30 標定。
+ * 近戰與遠程都按同階適用練功區的收入定價。平衡測試用執燈者基準策略的每分鐘收入換算，檢查契約價格佔該時限收入的 10% 到 20%。
  */
 export const hireEntries: HireEntries = {
   'hearth-blade': { kind: 'merc-hearth-blade', stance: 'melee', tier: 1, minLevel: 5, price: 4600, durationMs: 30 * minute },

@@ -31,6 +31,8 @@ export interface BotStrategy {
   readonly weaponTypes: readonly string[]
   /** 估「打不打得動」用的輸出：衍生數值 stat（扣怪物防禦，魔法不扣）加上固定的 bonus（主力法術的威力）。 */
   readonly damage: { readonly stat: DerivedStatKey; readonly bonus?: number; readonly ignoresDefense?: true }
+  /** 上界組預設優先機動、沿用原裝備；封技後要改用別種武器時，同步改用普攻估算輸出。 */
+  readonly assist?: Pick<BotStrategy, 'weaponTypes' | 'damage'> & { readonly prefer: 'attackPercent' | 'moveSpeed' }
   /** 出手優先序：每個決策步由上而下全部試一遍。 */
   readonly skillRules: readonly SkillRule[]
   /** 補給清單：回城補到的藥水數量（HP 藥水、MP 藥水）。 */
@@ -76,7 +78,7 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
       { skillId: 'cinder-arrow', targetMaxHpAtLeast: 100 },
     ],
     potions: { hp: 4, mp: 0 },
-    ammo: { itemId: 'ash-arrow', target: 200, lowAt: 50 },
+    ammo: { itemId: 'ash-arrow', target: 350, lowAt: 50 },
     drinkBelow: { hp: 0.4 },
     rest: { hpBelow: 0.65, hpUntil: 0.95 },
   },
@@ -84,6 +86,7 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
     creation: { str: 0, dex: 0, con: 4, int: 8, spi: 4 },
     pointRotation: ['int', 'con', 'spi', 'int'],
     weaponTypes: ['staff'],
+    assist: { weaponTypes: ['one-handed-blade'], damage: { stat: 'meleeDamage' }, prefer: 'attackPercent' },
     damage: { stat: 'magicDamage', bonus: 14, ignoresDefense: true },
     skillRules: [
       { skillId: 'firebolt' },

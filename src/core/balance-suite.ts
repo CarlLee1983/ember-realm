@@ -3,7 +3,6 @@ import { balanceLowerBounds, balanceStrategies } from '../data/balance-strategie
 import { balanceTargets } from '../data/balance-targets'
 import { classes } from '../data/classes'
 import { hireEntries } from '../data/mercenaries'
-import { pendingCalibration } from '../data/balance-pending'
 import { rateRules } from '../data/rates'
 import { world } from '../data/world'
 import { trainingZones, type TrainingZone } from '../data/zones'
@@ -13,8 +12,7 @@ import { runBalanceBot, type BotRun } from './balance-bot'
  * 平衡回歸的共用函式（與 balance-bot*.ts 同屬非遊戲規則，不計覆蓋率；ticket 30）：依職業與練功區資料生成測試，
  * 每個職業一個測試檔（balance-cells-<職業>.test.ts 在 npm test、balance-full-<職業>.slow.test.ts 是每格 10 種子的完整組、balance-chain-<職業>.slow.test.ts 是整程），
  * 新增職業或練功區只補資料。窗口、上限與種子數都讀 src/data/balance-targets.ts，窗口斷言只有 expectWindow 一份實作。
- * 環境變數：BALANCE_REPORT=1 印職業 × 區的平均耗時、死亡與回據點次數表（只給人看）；
- * BALANCE_STRICT=1 讓 src/data/balance-pending.ts 列的待校準格子也照一般斷言跑（校準時用）。
+ * 環境變數：BALANCE_REPORT=1 印職業 × 區的平均耗時、死亡與回據點次數表（只給人看）。
  */
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> }
 
@@ -53,14 +51,15 @@ type Metric = 'level' | 'gear'
 const metricKey = { level: 'levelSegmentMs', gear: 'targetGearMs' } as const
 const metricName = { level: '練過等級段', gear: '湊齊目標裝備' } as const
 
-/** 待校準的格子（見 balance-pending.ts）用 it.fails：照實跑真正的窗口斷言，現在紅就算過、哪天變綠反而會報錯逼人把它從清單拿掉；BALANCE_STRICT=1 時一律當一般斷言。 */
-function check(key: string, name: string, body: () => void, timeout = CELL_TIMEOUT_MS) {
-  const pending = pendingCalibration.includes(key) && process.env.BALANCE_STRICT !== '1'
-  return (pending ? it.fails : it)(pending ? name + '（待校準）' : name, body, timeout)
-}
-
 const settlementOfEntry = (entryId: string) =>
   Object.values(world.maps).find(map => map.npcs.some(npc => npc.role === 'recruiter' && npc.offers.includes(entryId)))?.settlement?.id
+
+/** 在練到等級段終點前就能於本區據點雇用的契約。近野外到 5 級就結束，尚無適用契約。 */
+const contracts = Object.entries(hireEntries).map(([entryId, entry]) => {
+  const settlement = settlementOfEntry(entryId)
+  const zones = trainingZones.filter(zone => zone.settlement === settlement && zone.levels.to > entry.minLevel)
+  return { entryId, entry, zones }
+})
 
 /** 一個職業的格子模式：每個練功區各自從進場夾具起跑、釘在該區，每格 count 個種子。full 時另有上界組（輔助全開）。 */
 export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
@@ -69,7 +68,7 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
   if (!classDef || !strategy) throw new Error('職業資料或策略表沒有這個職業：' + classId)
   const seeds = seedsOf(mode === 'full' ? seedCounts.full : seedCounts.cell)
   const runCell = (zone: TrainingZone, seed: number, options: { readonly assist?: true; readonly lowerBound?: true } = {}) =>
-    runBalanceBot({ classId, rates: rateRules.defaults, seed, limitMs: seedCapMs, maxDeaths: MAX_DEATHS, cell: { zone: zone.id, ...options } })
+    runBalanceBot({ classId, rates: rateRules.defaults, seed, limitMs: seedCapMs, maxDeaths: MAX_DEATHS, untilLevel: options.assist ? zone.levels.to : undefined, cell: { zone: zone.id, ...options } })
   const cellOf = new Map(trainingZones.map(zone => [zone.id, lazy(() => seeds.map(seed => runCell(zone, seed)))] as const))
   const baseline = (zone: TrainingZone) => cellOf.get(zone.id)?.() ?? []
 
@@ -86,9 +85,9 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
   describe('平衡回歸（格子模式）：' + classDef.name + ' × 練功區，每格 ' + seeds.length + ' 個種子', () => {
     for (const zone of trainingZones) {
       for (const metric of ['level', 'gear'] as const) {
-        check(classId + ':' + zone.id + ':' + metric, zone.name + '（' + zone.levels.from + ' 到 ' + zone.levels.to + ' 級）：' + metricName[metric] + '約 1 到 1.5 小時、單一種子不超過上限', () => {
+        it(zone.name + '（' + zone.levels.from + ' 到 ' + zone.levels.to + ' 級）：' + metricName[metric] + '約 1 到 1.5 小時、單一種子不超過上限', () => {
           expectWindow(baseline(zone).map(run => timeOf(run, zone.id, metricKey[metric])), classDef.name + ' ' + zone.name + ' ' + metricName[metric])
-        })
+        }, CELL_TIMEOUT_MS)
       }
     }
 
@@ -99,43 +98,50 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
       expect(again.zones).toEqual(first?.zones)
     }, CELL_TIMEOUT_MS)
 
-    const hire = strategy.hire
-    if (hire) {
-      for (const [entryId, entry] of Object.entries(hireEntries).filter(([, other]) => other.stance === hire.stance)) {
-        const settlement = settlementOfEntry(entryId)
-        const zones = trainingZones.filter(zone => zone.settlement === settlement && zone.levels.to > entry.minLevel)
-        if (zones.length === 0) continue
-        check(classId + ':hire:' + entryId, '傭兵契約「' + entryId + '」的價格佔契約時限內該階適用練功區金幣收入的一成多（10% 到 20%）', () => {
+    // 同一批執燈者基準收入同時計算近戰與遠程契約，不另跑一份模擬。
+    if (strategy.hire) {
+      for (const { entryId, entry, zones } of contracts) {
+        it('傭兵契約「' + entryId + '」的價格佔契約時限內該階適用練功區金幣收入的一成多（10% 到 20%）', () => {
+          expect(zones.length, entryId + ' 適用練功區').toBeGreaterThan(0)
           const incomes = zones.flatMap(zone => baseline(zone).map(run => run.zoneIncome[zone.id] ?? { gold: 0, ms: 1 }))
           const goldPerMinute = incomes.reduce((sum, income) => sum + income.gold, 0) / (incomes.reduce((sum, income) => sum + income.ms, 0) / 60_000)
           const share = entry.price / (goldPerMinute * (entry.durationMs / 60_000))
           expect(share, entryId + ' 價格佔收入比').toBeGreaterThanOrEqual(balanceTargets.hirePriceShare.min)
           expect(share, entryId + ' 價格佔收入比').toBeLessThanOrEqual(balanceTargets.hirePriceShare.max)
-        })
+        }, CELL_TIMEOUT_MS)
       }
     }
 
     const lowerBound = balanceLowerBounds[classId]
     if (lowerBound) {
       for (const zone of trainingZones) {
-        check(classId + ':' + zone.id + ':lower', zone.name + '：下界策略（不雇傭兵、靠起手技能與燈靈）也練完這一區的等級段、沒有卡住', () => {
+        it(zone.name + '：下界策略（不雇傭兵、靠起手技能與燈靈）也練完這一區的等級段、沒有卡住', () => {
           const run = runCell(zone, 1, { lowerBound: true })
           expect(timeOf(run, zone.id, 'levelSegmentMs'), classDef.name + ' ' + zone.name + ' 下界').toBeLessThanOrEqual(seedCapMs)
-        })
+        }, CELL_TIMEOUT_MS)
       }
     }
 
     if (mode === 'full') {
       const { min, max } = balanceTargets.assistReduction
       for (const zone of trainingZones) {
-        check(classId + ':' + zone.id + ':assist', zone.name + '：上界組（變身卷軸加傭兵）練過等級段相對基準縮短 ' + min * 100 + '% 到 ' + max * 100 + '%、不比基準慢', () => {
+        it(zone.name + '：上界組（變身卷軸加傭兵）練過等級段相對基準縮短 ' + min * 100 + '% 到 ' + max * 100 + '%、不比基準慢', () => {
           const base = timeOf(baseline(zone)[0] ?? runCell(zone, 1), zone.id, 'levelSegmentMs')
-          const assisted = timeOf(runCell(zone, 1, { assist: true }), zone.id, 'levelSegmentMs')
+          // 上界組到達目標等級就停，避免把之後刷裝備才使用的卷軸或契約算進來。
+          const run = runCell(zone, 1, { assist: true })
+          expect(run.scrollsUsed, '練等期間使用變身卷軸').toBeGreaterThan(0)
+          const available = contracts.filter(contract => contract.zones.includes(zone))
+          if (available.length > 0) {
+            const stance = strategy.hire?.stance ?? 'melee'
+            const eligible = available.filter(contract => contract.entry.stance === stance).map(contract => contract.entryId)
+            expect(run.hires.some(hire => eligible.includes(hire.entryId)), '練等期間雇用本區傭兵：' + eligible.join('、')).toBe(true)
+          }
+          const assisted = timeOf(run, zone.id, 'levelSegmentMs')
           expect(assisted, '上界組不比基準慢').toBeLessThanOrEqual(base)
           const reduction = 1 - assisted / base
           expect(reduction, '縮短幅度').toBeGreaterThanOrEqual(min)
           expect(reduction, '縮短幅度').toBeLessThanOrEqual(max)
-        })
+        }, CELL_TIMEOUT_MS)
       }
     }
   })
@@ -152,12 +158,12 @@ export function defineChainSuite(classId: string) {
   const run = lazy(() => runBalanceBot({ classId, rates: rateRules.defaults, seed: 1, limitMs: totalMax * seedCapFactor }))
 
   describe('平衡回歸（整程模式）：' + classDef.name + ' 從 1 級走完全部練功區', () => {
-    check(classId + ':chain', '每區兩項都在單一種子上限內，練到 ' + (last?.levels.to ?? 0) + ' 級的總時間落在各區窗口加總內（' + totalMin / HOUR + ' 到 ' + totalMax / HOUR + ' 小時）', () => {
+    it('每區兩項都在單一種子上限內，練到 ' + (last?.levels.to ?? 0) + ' 級的總時間落在各區窗口加總內（' + totalMin / HOUR + ' 到 ' + totalMax / HOUR + ' 小時）', () => {
       for (const zone of trainingZones) for (const metric of ['level', 'gear'] as const) expectWindow([timeOf(run(), zone.id, metricKey[metric])], classDef.name + ' ' + zone.name + ' ' + metricName[metric], { mean: false })
       const total = run().reachedMs[last?.levels.to ?? 0] ?? Number.POSITIVE_INFINITY
       expect(total, '總時間').toBeGreaterThan(totalMin)
       expect(total, '總時間').toBeLessThan(totalMax)
-    })
+    }, CELL_TIMEOUT_MS)
 
     it('策略裡沒有條件限制的出手項都出過手；吃箭矢的職業會回城補給', () => {
       for (const rule of strategy.skillRules) {

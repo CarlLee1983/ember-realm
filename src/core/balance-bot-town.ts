@@ -16,8 +16,8 @@ export interface TownDeps {
   readonly send: (command: Command) => boolean
   /** 要雇的傭兵定位；沒給就不雇。 */
   readonly hireStance: HireStance | undefined
-  /** 上界組：用變身卷軸。 */
-  readonly assist: boolean
+  /** 上界組使用變身卷軸時優先的修正；基準組不變身。 */
+  readonly assist: 'attackPercent' | 'moveSpeed' | undefined
   /** 任務回報成功之後（獎勵的技能書要學）。 */
   readonly afterReport: () => void
 }
@@ -109,16 +109,17 @@ export function createTownActions({ game, send, hireStance, assist, afterReport 
     return true
   }
 
-  /** 上界組：沒有形態就穿一張變身卷軸，選這一階裡手上武器的傷害類別用得了的形態（偏攻擊的優先）。 */
+  /** 上界組：沒有形態就穿一張變身卷軸，選這一階裡手上武器的傷害類別用得了的形態（原本靠法術的優先補普攻，其他職業優先機動）。 */
   function assistStep(snap: Snapshot): boolean {
-    const scroll = assist && snap.form === null ? snap.inventory.pack.find(entry => items[entry.item.id]?.use?.kind === 'transform') : undefined
+    if (!assist || snap.form !== null) return false
+    const scroll = snap.inventory.pack.find(entry => items[entry.item.id]?.use?.kind === 'transform')
     const use = scroll && items[scroll.item.id]?.use
     if (!scroll || use?.kind !== 'transform' || !snap.character) return false
     const weaponType = snap.inventory.equipment[weaponSlotId]?.[0]?.weaponType
     const weaponClass = weaponType === undefined ? 'melee' : (game.weaponTypes[weaponType]?.damageClass ?? 'melee')
     const usable = Object.entries(game.forms).filter(([, form]) => form.tier === use.tier && snap.character !== null && snap.character.level >= (game.formRules.tierMinLevels[use.tier - 1] ?? Infinity))
     const fitting = usable.filter(([, form]) => form.weaponClasses.includes(weaponClass))
-    const [formId] = [...(fitting.length > 0 ? fitting : usable)].sort(([, a], [, b]) => (b.modifiers.attackPercent ?? 0) - (a.modifiers.attackPercent ?? 0))[0] ?? []
+    const [formId] = [...(fitting.length > 0 ? fitting : usable)].sort(([, a], [, b]) => (b.modifiers[assist] ?? 0) - (a.modifiers[assist] ?? 0))[0] ?? []
     return formId !== undefined && send({ type: 'use-item', itemId: scroll.item.id, formId })
   }
 

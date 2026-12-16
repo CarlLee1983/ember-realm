@@ -1,3 +1,5 @@
+import type { GameEvent } from './events'
+import type { Snapshot } from './game'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
 
@@ -77,6 +79,8 @@ export interface BotCell {
 }
 
 export interface BotOptions {
+  /** 依序觀察每個決策步的核心事件，快照為該步結束時的狀態。 */
+  readonly onEvent?: (event: GameEvent, snap: Snapshot) => void
   /** 典型玩家的職業 id；策略取自 balanceStrategies。 */
   readonly classId: string
   readonly rates: Rates

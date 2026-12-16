@@ -1,6 +1,6 @@
 # 同伴與增益：同伴實體、傭兵、變身、刃舞者與執燈者
 
-Status: ready-for-agent
+Status: done
 
 來源：wayfinder 地圖 `.scratch/classic-systems/map.md` 的同伴與增益階段（ticket 15、24、25、26，並讀 10、12、14、31 的相關部分，銜接 06、09、19），ADR 0002、0003、0004；建立在成長階段 spec（存檔版本 2）、職業階段 spec（3）、裝備階段 spec（4），以及死亡（5）、經濟（6）、世界（7）三個階段之上。
 

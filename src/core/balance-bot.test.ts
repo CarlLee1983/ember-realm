@@ -42,3 +42,33 @@ describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
     expect(result.scrollsUsed).toBeGreaterThan(0)
   }, 120_000)
 })
+
+it('獵燼者被追擊時射完最後一支箭，能活著回城補箭再繼續狩獵', () => {
+  const save = zoneFixture('ashhunter', 'dim-temple')
+  // 從灰燼祭司身旁起跑，回城路上就會被盯上，一支箭打不倒牠。
+  const sequence: string[] = []
+  const result = runBalanceBot({
+    classId: 'ashhunter',
+    rates: rateRules.defaults,
+    seed: 1,
+    limitMs: 2 * MINUTE,
+    cell: {
+      zone: 'dim-temple',
+      save: {
+        ...save,
+        player: { mapId: 'temple', x: 14, y: 15 },
+        inventory: { ...save.inventory, ammo: { itemId: 'ash-arrow', quantity: 1 } },
+      },
+    },
+    onEvent(event, snap) {
+      if (event.type === 'ammo-spent') {
+        const pursued = snap.monsters.some(monster => monster.id === snap.player.target && monster.mode === 'aggro')
+        sequence.push(event.remaining === 0 && pursued ? '追擊中射完最後一箭' : '射箭')
+      } else if (event.type === 'returned-to-settlement') sequence.push('回城')
+      else if (event.type === 'transaction' && event.action === 'buy' && event.itemId === 'ash-arrow') sequence.push('買箭')
+    },
+  })
+  expect(sequence.slice(0, 4)).toEqual(['追擊中射完最後一箭', '回城', '買箭', '射箭'])
+  expect(result.deaths).toBe(0)
+  expect(result.kills).toBeGreaterThan(0)
+}, 60_000)

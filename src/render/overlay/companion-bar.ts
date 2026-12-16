@@ -110,7 +110,7 @@ export function mountCompanionBar(root: HTMLElement, game: Game): void {
       { class: 'companion-bar', 'aria-label': '同伴列', 'data-testid': 'companion-bar' },
       el('header', {}, el('h2', {}, '同伴'), el('span', { class: 'companion-slots', 'data-testid': 'companion-slots' }, `名額 ${companionSlots.used} / ${companionSlots.total}`)),
       ...(companions.length >= 2 ? [el('div', { class: 'companion-row companion-all', 'data-testid': 'companion-all' }, el('span', { class: 'companion-name' }, '全部'), commandButtons('all', '全部', null, picking === 'all'))] : []),
-      ...rows.map(({ element }) => element),
+      el('div', { class: 'companion-list' }, ...rows.map(({ element }) => element)),
       el('p', { class: 'message', role: 'status', 'data-testid': 'companion-message' }, hintOf(message)),
     )
   }

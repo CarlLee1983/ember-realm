@@ -32,7 +32,7 @@ async function nearestMonster(page: Page) {
 
 test.describe('同伴列', () => {
   test('沒有同伴時整個不顯示；在招募官雇用傭兵後出現，標頭顯示名額、列上有名稱、HP 條與剩餘分鐘', async ({ page }) => {
-    await loadSave(page, wardenSave({ character: { ...wardenSave().character, level: 5, highestLevel: 5 }, inventory: { gold: 1500, pack: [], ...noGear } }))
+    await loadSave(page, wardenSave({ character: { ...wardenSave().character, level: 5, highestLevel: 5 }, inventory: { gold: 4600, pack: [], ...noGear } }))
     await expect(bar(page)).toHaveCount(0)
 
     await clickNpc(page, 'recruiter')
@@ -84,6 +84,54 @@ test.describe('同伴列', () => {
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('canvas')!).cursor)).not.toBe('crosshair')
   })
 
+  test('從「全部」列下令攻擊，傭兵和燈靈都鎖定點選的怪物，玩家維持未鎖定', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await loadSave(page, { ...lampSave, player: fieldSave.player })
+    await page.keyboard.press('Digit1')
+    await expect(rowOf(page, '燈靈')).toBeVisible()
+    const clippedHeight = () => bar(page).evaluate(panel =>
+      Math.max(...Array.from(panel.children, child => child.scrollHeight - child.clientHeight), panel.scrollHeight - panel.clientHeight),
+    )
+    expect(await clippedHeight(), '兩名同伴的指令都不需捲動').toBe(0)
+    const monster = await nearestMonster(page)
+
+    await page.getByTestId('companion-all').getByRole('button', { name: '攻擊全部' }).click()
+    await expect(page.getByTestId('companion-message')).toHaveText('點選要攻擊的怪物（Esc 取消）')
+    expect(await clippedHeight(), '點選提示與全部指令都不需捲動').toBe(0)
+    await clickTile(page, monster)
+
+    const after = await snapshotOf(page)
+    expect(after.companions).toMatchObject([
+      { mode: 'attack', target: monster.id },
+      { mode: 'attack', target: monster.id },
+    ])
+    expect(after.player.target).toBeNull()
+  })
+
+  test('長隊伍可以捲到最後一名同伴，從全部或最後一列下令都看得到點選提示', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await loadSave(page, wardenSave({
+      character: { ...wardenSave().character, classId: 'flamespeaker', level: 26, highestLevel: 26, mp: 100, attributes: { str: 5, dex: 9, con: 8, int: 17, spi: 17 } },
+      learnedSkills: ['firebolt', 'mend', 'call-ash-thralls'],
+      hotbar: [{ kind: 'skill', skillId: 'call-ash-thralls' }, ...Array.from({ length: 15 }, () => null)],
+    }))
+    await page.keyboard.press('Digit1')
+    const rows = page.getByTestId('companion-row')
+    await expect(rows).toHaveCount(3)
+    const panel = (await bar(page).boundingBox())!
+    const last = rows.last().getByRole('button', { name: /攻擊/ })
+    const lastBox = (await last.boundingBox())!
+    expect(lastBox.y + lastBox.height).toBeGreaterThan(panel.y + panel.height)
+    for (const button of [page.getByRole('button', { name: '攻擊全部' }), last]) {
+      await button.click()
+      const hint = page.getByTestId('companion-message')
+      await expect(hint).toHaveText('點選要攻擊的怪物（Esc 取消）')
+      const box = (await hint.boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(panel.y + panel.height)
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('玩家已鎖定怪物時，攻擊直接下令，不進點選模式', async ({ page }) => {
     await loadSave(page, fieldSave)
     const monster = await nearestMonster(page)
@@ -120,6 +168,7 @@ test.describe('同伴列', () => {
   })
 
   test('兩個以上同伴多一列「全部」，名額即時更新；對全部下令、解散全部要確認；增益與護盾圖示顯示在血條旁', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
     await loadSave(page, lampSave)
     await expect(page.getByTestId('companion-slots')).toHaveText('名額 1 / 3')
     await expect(page.getByTestId('companion-all')).toHaveCount(0)
@@ -140,6 +189,13 @@ test.describe('同伴列', () => {
     await page.keyboard.press('Digit3')
     await expect.poll(async () => (await snapshotOf(page)).companions.some(companion => companion.shield > 0)).toBe(true)
     await expect(page.getByTestId('companion-shield').first()).toHaveText(/^護盾 [1-9]\d*$/)
+
+    await page.keyboard.press('KeyK')
+    const skills = page.getByRole('dialog', { name: '技能' })
+    await expect(skills).toBeVisible()
+    const panel = (await bar(page).boundingBox())!
+    expect((await skills.boundingBox())!.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+    await page.keyboard.press('KeyK')
 
     await all.getByRole('button', { name: '解散全部' }).click()
     const confirm = page.getByRole('dialog', { name: '確認解散全部' })

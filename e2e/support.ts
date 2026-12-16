@@ -103,7 +103,7 @@ export async function useBaseRates(page: Page) {
 
 /**
  * 重新載入成一個野外入口（11, 1）的守爐衛：1 級、離升級還差 10 點經驗、經驗倍率 20，
- * 打倒一隻灰燼甲蟲（0.8 × 20 = 16 點）就升到 2 級、剩 6 點；1 到 2 級要 1,500 點，從零開始打太久。
+ * 打倒一隻灰燼甲蟲（0.7 × 20 = 14 點）就升到 2 級、剩 4 點；1 到 2 級要 1,500 點，從零開始打太久。
  */
 export async function startNearLevelUp(page: Page) {
   const save = {

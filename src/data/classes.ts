@@ -105,7 +105,7 @@ export const classes: Classes = {
     role: '遠程射手',
     tags: ['遠程', '箭矢', '控場'],
     summary: '在灰燼野地用弓追獵，靠敏捷拉開距離，一箭一箭把獵物磨倒；箭要自己補，沒箭就只是拿著弓的人。',
-    base: { meleeDamage: 12, meleeHit: 17, rangedDamage: 22, rangedHit: 19, dodge: 12, defense: 4, hpMax: 95, hpRegen: 4, magicDamage: 0, mpMax: 44, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 90 },
+    base: { meleeDamage: 12, meleeHit: 17, rangedDamage: 20, rangedHit: 19, dodge: 12, defense: 4, hpMax: 95, hpRegen: 4, magicDamage: 0, mpMax: 44, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 90 },
     hitPerLevel: 1,
     attributes: { str: 7, dex: 12, con: 8, int: 6, spi: 7 },
     creation: { points: 12, cap: 16, capOverrides: { dex: 18 } },

@@ -8,8 +8,8 @@ import { trainingZones } from '../data/zones'
 import { selectableForms } from './form-gear'
 
 /**
- * 形態與變身卷軸的正式資料（見 GLOSSARY「形態」「變身卷軸」）：階 1 到 4 各兩個形態（偏攻擊與偏機動），公式與來源分層守住；
- * 沒有孤兒卷軸（每個卷軸都拿得到）與每個形態都有美術。數值是初始建議，由平衡測試與試玩調整。
+ * 形態與變身卷軸的正式資料（見 GLOSSARY「形態」「變身卷軸」）：階 1 到 4 各兩個形態（偏攻擊與偏機動），修正與來源分層守住；
+ * 沒有孤兒卷軸（每個卷軸都拿得到）與每個形態都有美術。
  */
 const scrolls = Object.entries(items).flatMap(([id, item]) => (item.use?.kind === 'transform' ? [{ id, item, use: item.use }] : []))
 const shopIds = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : [])))
@@ -19,11 +19,37 @@ const byTier = (tier: number) => Object.entries(forms).filter(([, form]) => form
 describe('形態資料（正式）', () => {
   it('變身階 1 到 4 對應最低角色等級 1、15、27、41，每階兩個形態：一個偏攻擊、一個偏機動', () => {
     expect(formRules.tierMinLevels).toEqual([1, 15, 27, 41])
+    expect([1, 2, 3, 4].map(tier => byTier(tier).map(([, form]) => form.modifiers))).toEqual([
+      [
+        { attackPercent: 80, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 },
+        { defense: 4, hpMax: 40, moveSpeed: 40, dodge: 5, attackPercent: 18, attackSpeed: 15, hit: 5 },
+      ],
+      [
+        { attackPercent: 50, attackSpeed: 30, hit: 10, defense: 15 },
+        { defense: 6, hpMax: 60, moveSpeed: 25, dodge: 7, attackPercent: 15, attackSpeed: 10 },
+      ],
+      [
+        { attackPercent: 50, attackSpeed: 30, hit: 12, defense: 18 },
+        { defense: 8, hpMax: 80, moveSpeed: 30, dodge: 9, attackPercent: 15, attackSpeed: 10 },
+      ],
+      [
+        { attackPercent: 70, attackSpeed: 40, hit: 14, defense: 25 },
+        { defense: 10, hpMax: 100, moveSpeed: 35, dodge: 11, attackPercent: 16, attackSpeed: 20 },
+      ],
+    ])
+  })
+
+  it('同階偏攻擊的傷害與攻速較高、偏機動的移速較高；升階時兩種形態的防禦都會提高', () => {
+    let previous = [-Infinity, -Infinity]
     for (const tier of [1, 2, 3, 4]) {
-      const [striker, runner] = byTier(tier).map(([, form]) => form.modifiers)
-      expect(byTier(tier)).toHaveLength(2)
-      expect(striker, `階 ${tier} 偏攻擊`).toEqual({ attackPercent: 6 + 4 * tier, attackSpeed: 10 + 5 * tier })
-      expect(runner, `階 ${tier} 偏機動`).toEqual({ defense: 2 + 2 * tier, hpMax: 20 + 20 * tier, moveSpeed: 15 + 5 * tier, dodge: 3 + 2 * tier })
+      const pair = byTier(tier).map(([, form]) => form.modifiers)
+      const [striker, runner] = pair
+      expect(striker.attackPercent).toBeGreaterThan(runner.attackPercent ?? 0)
+      expect(striker.attackSpeed).toBeGreaterThan(runner.attackSpeed ?? 0)
+      expect(runner.moveSpeed).toBeGreaterThan(striker.moveSpeed ?? 0)
+      const defenses = pair.map(modifiers => modifiers.defense ?? 0)
+      defenses.forEach((value, index) => expect(value).toBeGreaterThan(previous[index]))
+      previous = defenses
     }
   })
 

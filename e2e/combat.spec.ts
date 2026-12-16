@@ -63,7 +63,7 @@ test('角色資訊視窗開著時隨戰鬥即時更新；30 級以前升級不�
 
   await defeatNearestMonster(page)
   await expect(page.getByTestId('info-level')).toHaveText('2')
-  await expect(page.getByTestId('info-exp')).toHaveText('6')
+  await expect(page.getByTestId('info-exp')).toHaveText('4')
   await expect(page.getByTestId('info-hp')).toHaveText('120 / 120')
   await expect(page.getByTestId('remaining')).toHaveText('0')
   await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)

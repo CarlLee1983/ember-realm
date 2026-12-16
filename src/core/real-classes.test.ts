@@ -44,7 +44,7 @@ describe('用正式資料建角', () => {
     expect(snapshot.inventory.weaponType).toBe('bow')
     expect(snapshot.inventory.ammo).toMatchObject({ item: { id: 'ash-arrow' }, quantity: 100 })
     expect(snapshot.inventory.pack.map(({ item }) => item.id)).toEqual(['hp-potion', 'hearth-cake', 'mp-potion', 'return-scroll', 'ember-waymark'])
-    expect(snapshot.character?.derived).toMatchObject({ rangedDamage: 28, rangedHit: 25 })
+    expect(snapshot.character?.derived).toMatchObject({ rangedDamage: 26, rangedHit: 25 })
   })
 
   it('焰語者：穿著餘燼法杖、點數 16、智力與精神可加到 20，起手技能火矢與癒光，MP 最多', () => {
