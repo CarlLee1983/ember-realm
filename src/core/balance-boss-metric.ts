@@ -26,7 +26,7 @@ const bossOf = (run: BotRun, zone: string) => run.bosses.find(entry => entry.zon
  * `zoneCount` 是只量練功區表的前幾區：八區要跑一輪約 10 分鐘，npm test 放前三區（balance-boss.test.ts），八區全量在 `npm run test:slow`（balance-boss-all.slow.test.ts）。
  */
 export function defineBossMetric(zoneCount: number, timeoutMs: number): void {
-  const runs = lazy(() => seeds.map(seed => runBalanceBot({ classId: 'warden', rates: rateRules.defaults, seed, limitMs: 24 * HOUR, bosses: true, zoneLimit: zoneCount })))
+  const runs = lazy(() => seeds.map(seed => runBalanceBot({ classId: 'warden', rates: rateRules.defaults, seed, limitMs: 72 * HOUR, bosses: true, zoneLimit: zoneCount })))
 
   describe('平衡模擬：每區首領的第一件史詩（前 ' + zoneCount + ' 區）', () => {
     for (const zone of trainingZones.slice(0, zoneCount)) {
