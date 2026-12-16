@@ -129,7 +129,9 @@ export function isValidQuantity(quantity: number): boolean {
 
 /** 穿在身上的每件裝備實例（不含彈藥欄）。 */
 export function wornInstances(inventory: InventoryState): ItemInstance[] {
-  return Object.values(inventory.equipment).flatMap(cells => cells.flatMap(cell => (cell === null ? [] : [cell])))
+  const worn: ItemInstance[] = []
+  for (const cells of Object.values(inventory.equipment)) for (const cell of cells) if (cell !== null) worn.push(cell)
+  return worn
 }
 
 /** 從背包拿走 quantity 個這種實例（賣出、存倉庫）；只穿在身上、背包裡沒有的裝備要先卸下，綁定的道具不能賣也不能存。 */
@@ -174,9 +176,10 @@ export function roundWeight(weight: number): number {
 
 /** 背包、身上裝備與彈藥欄的總重量（金幣沒有重量）。 */
 export function totalWeight(inventory: InventoryState, items: Items): number {
-  const packed = inventory.pack.reduce((total, { itemId, quantity }) => total + (itemInfo(items, itemId)?.weight ?? 0) * quantity, 0)
-  const worn = equippedInfos(inventory, items).reduce((total, info) => total + info.weight, 0)
-  const arrows = inventory.ammo ? (itemInfo(items, inventory.ammo.itemId)?.weight ?? 0) * inventory.ammo.quantity : 0
+  const weightOf = (itemId: string) => items[itemId]?.weight ?? 0
+  const packed = inventory.pack.reduce((total, { itemId, quantity }) => total + weightOf(itemId) * quantity, 0)
+  const worn = wornInstances(inventory).reduce((total, { itemId }) => total + weightOf(itemId), 0)
+  const arrows = inventory.ammo ? weightOf(inventory.ammo.itemId) * inventory.ammo.quantity : 0
   return roundWeight(packed + worn + arrows)
 }
 

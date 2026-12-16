@@ -72,9 +72,10 @@ export function step(s: Session) {
   respawnDue(s)
   respawnBossesDue(s)
   const here = s.mapId
-  for (const { id } of s.monsters) {
+  for (const [index, { id }] of s.monsters.entries()) {
     if (s.mapId !== here) break
-    const monster = s.monsters.find(other => other.id === id)
+    const hinted = s.monsters[index]
+    const monster = hinted?.id === id ? hinted : s.monsters.find(other => other.id === id)
     if (monster) state = monsterAct(s, state, monster)
   }
   s.character = regen(s, state)

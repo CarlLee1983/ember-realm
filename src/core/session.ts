@@ -311,7 +311,9 @@ export function enterCombat(s: Session) {
 }
 
 export function replaceMonster(s: Session, updated: MonsterState) {
-  s.monsters = s.monsters.map(monster => (monster.id === updated.id ? updated : monster))
+  const index = s.monsters.findIndex(monster => monster.id === updated.id)
+  if (index < 0 || s.monsters[index] === updated) return
+  s.monsters = [...s.monsters.slice(0, index), updated, ...s.monsters.slice(index + 1)]
 }
 
 /** 職業 id 對到的職業資料；呼叫端已確認 id 在資料表裡（建角檢查、存檔解析），不在就是程式錯誤。 */
@@ -364,8 +366,30 @@ export function statsWith(s: Session, state: CharacterState, held: InventoryStat
   return deriveStats(attributesOf(s, state), state.level, classOf(s, state), bonusesFor(s, state, held))
 }
 
+interface StatsMemo {
+  readonly attributes: Attributes
+  readonly classId: string
+  readonly level: number
+  readonly hp: number
+  readonly equipment: InventoryState['equipment']
+  readonly buffs: Session['buffs']
+  readonly status: Session['playerStatus']
+  readonly learned: Session['learned']
+  readonly stats: DerivedStats
+}
+
+const statsMemos = new WeakMap<Session, StatsMemo>()
+
+/**
+ * 玩家目前的衍生數值。核心每一步會呼叫幾十次，而輸入（角色、背包、增益、狀態、已學技能）都是整份替換、不原地改，
+ * 所以以角色的屬性參照、職業、等級、HP（被動的條件會看 HP）加上身上裝備（背包的限時道具每步都會換新物件，不影響數值）、增益、狀態、已學技能的參照為鍵，快取最近一次的結果；任何一項換了就重算，不需要另外的失效點。
+ */
 export function playerStats(s: Session, state: CharacterState): DerivedStats {
-  return statsWith(s, state, s.inventory)
+  const memo = statsMemos.get(s)
+  if (memo && memo.attributes === state.attributes && memo.classId === state.classId && memo.level === state.level && memo.hp === state.hp && memo.equipment === s.inventory.equipment && memo.buffs === s.buffs && memo.status === s.playerStatus && memo.learned === s.learned) return memo.stats
+  const stats = statsWith(s, state, s.inventory)
+  statsMemos.set(s, { attributes: state.attributes, classId: state.classId, level: state.level, hp: state.hp, equipment: s.inventory.equipment, buffs: s.buffs, status: s.playerStatus, learned: s.learned, stats })
+  return stats
 }
 
 function currentLoad(s: Session): LoadBand {
