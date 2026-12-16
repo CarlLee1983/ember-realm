@@ -28,7 +28,7 @@ const exclusiveIndex = new Map(
 
 /**
  * 穿戴順位：目標裝備排第 n 區的 2n + 1、專屬裝備排它節點那一區的 2n（同區目標裝備一出現就換掉專屬裝備，專屬裝備勝過前一區的目標裝備）、其餘 -1。
- * 專屬裝備只影響穿什麼，「湊齊目標裝備」的判定（slotCovered）仍只認目標裝備。
+ * 專屬裝備的順位比同區目標裝備低一階，所以它只算湊齊前一區的目標裝備（slotCovered 用同一個順位，免得穿著專屬裝備的欄位被當成沒湊齊、機器人退回前一區刷）。
  */
 export const wearRankOf = (itemId: string) => {
   const target = zoneIndexOf.get(itemId)
@@ -46,8 +46,7 @@ export function createGearPolicy(classDef: ClassDef, strategy: BotStrategy) {
     .map(slot => slot.id)
     .sort((a, b) => (enhanceOrder.indexOf(a) + 1 || enhanceOrder.length + 1) - (enhanceOrder.indexOf(b) + 1 || enhanceOrder.length + 1))
   const usable = (item: Pick<ItemInfo, 'weaponType' | 'armorMaterial'>) => usableBy(classDef, strategy, item)
-  const rankOf = (itemId: string) => zoneIndexOf.get(itemId) ?? -1
-  const wornIn = (snap: Snapshot, slot: string) => snap.inventory.equipment[slot]?.[0] ?? null
+    const wornIn = (snap: Snapshot, slot: string) => snap.inventory.equipment[slot]?.[0] ?? null
 
   const better = (item: ItemInfo, worn: ItemInfo | null) => {
     const rank = wearRankOf(item.id)
@@ -80,12 +79,12 @@ export function createGearPolicy(classDef: ClassDef, strategy: BotStrategy) {
     const next = slot === null ? null : bestCarried(snap, slot)
     return wanted(item, snap) && (next === null || better(item, next))
   }
-  /** 第 zoneIndex 區在這個欄位上已經穿著該區（或更深一區）的目標裝備；這個職業在這欄沒有目標可穿則視為完成（內容測試保證不會發生）。 */
+  /** 第 zoneIndex 區在這個欄位上已經穿著該區（或更深一區）的目標裝備，或順位不低於它的裝備（節點在下一區的專屬裝備勝過這一區的目標裝備，所以算數）；這個職業在這欄沒有目標可穿則視為完成（內容測試保證不會發生）。 */
   const slotCovered = (zoneIndex: number, slot: string, snap: Snapshot) => {
     const zone = trainingZones[zoneIndex]
     const candidates = (zone === undefined ? [] : targetsOf(zone)).filter(id => items[id]?.slot === slot && usable(items[id] ?? {}))
     const worn = wornIn(snap, slot)
-    return candidates.length === 0 || (worn !== null && rankOf(worn.id) >= zoneIndex)
+    return candidates.length === 0 || (worn !== null && wearRankOf(worn.id) >= zoneIndex * 2 + 1)
   }
   const zoneDone = (zoneIndex: number, snap: Snapshot) => slots.every(slot => slotCovered(zoneIndex, slot, snap))
 

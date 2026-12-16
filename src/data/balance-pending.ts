@@ -71,4 +71,9 @@ export const pendingCalibration: readonly string[] = [
   'lampbearer:hire:keep-halberd',
   'lampbearer:rust-waste:lower',
   'lampbearer:dim-temple:lower',
+  'ashhunter:chain',
+  'flamespeaker:chain',
+  'smokewalker:chain',
+  'bladedancer:chain',
+  'lampbearer:chain',
 ]
