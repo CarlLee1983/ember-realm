@@ -210,6 +210,12 @@ test('丟棄強化過的裝備先彈確認：取消不丟，確認後掉在腳�
   expect((await snapshotOf(page)).groundItems).toEqual([])
 
   await inventory.getByRole('button', { name: '丟棄+6 生鏽短劍' }).click()
+  await expect(confirm).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(confirm).toHaveCount(0)
+  expect((await snapshotOf(page)).groundItems).toEqual([])
+
+  await inventory.getByRole('button', { name: '丟棄+6 生鏽短劍' }).click()
   await confirm.getByRole('button', { name: '確認丟棄' }).click()
 
   await expect(confirm).toHaveCount(0)

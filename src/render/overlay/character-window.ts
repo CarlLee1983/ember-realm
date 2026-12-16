@@ -5,6 +5,7 @@ import { createAllocator } from './allocator'
 import { button, el } from './dom'
 import { loadLabels, loadSummary } from '../item-labels'
 import { rejectMessages, reputationLabels } from './labels'
+import { claimSlot, slotClass } from './window-slots'
 import { reputationColors, textColors } from '../theme'
 
 export interface CharacterWindow {
@@ -48,6 +49,7 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
     if (!character) return
     close()
     panel = build(character, inventory, preview)
+    claimSlot(root, 'right', close)
     root.append(panel.element)
     frame = requestAnimationFrame(sync)
   }
@@ -111,7 +113,7 @@ export function createCharacterWindow(root: HTMLElement, game: Game): CharacterW
 
     const element = el(
       'section',
-      { class: 'window character-window', role: 'dialog', 'aria-label': '角色資訊' },
+      { class: `window character-window ${slotClass('right')}`, role: 'dialog', 'aria-label': '角色資訊' },
       el('header', {}, el('h2', {}, '角色資訊'), button('×', '關閉', close)),
       info,
       allocator.element,

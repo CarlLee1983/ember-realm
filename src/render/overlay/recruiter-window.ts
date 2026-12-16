@@ -25,7 +25,7 @@ function offerRow(offer: HireOffer, run: (id: string) => void): HTMLElement {
 }
 
 /**
- * 招募官視窗（最小版：版面與左右槽位留給介面片）：頂端是目前的傭兵與剩餘分鐘，下面每個條目一列，
+ * 招募官視窗（左槽的服務視窗）：頂端是目前的傭兵與剩餘分鐘，下面每個條目一列，
  * 同種的按鈕是「續約」，不能雇用的列停用並寫原因；成交與拒絕都走核心的 hire 指令。
  */
 export function createRecruiterWindow(root: HTMLElement, game: Game): ServiceWindow {

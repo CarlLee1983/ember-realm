@@ -10,6 +10,7 @@ import { equipmentDoll } from './equipment-doll'
 import { hotbarAssign } from './hotbar-assign'
 import { itemName, itemTags, packKey } from './item-parts'
 import { learnStatusLabels, rejectMessages, statLabels } from './labels'
+import { claimSlot, slotClass } from './window-slots'
 
 export interface InventoryWindow {
   toggle(): void
@@ -95,7 +96,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     if (!character) return null
     return el(
       'section',
-      { class: 'window inventory-window', role: 'dialog', 'aria-label': '背包' },
+      { class: `window inventory-window ${slotClass('right')}`, role: 'dialog', 'aria-label': '背包' },
       el('header', {}, el('h2', {}, '背包'), button('×', '關閉', close)),
       el(
         'dl',
@@ -134,6 +135,7 @@ export function createInventoryWindow(root: HTMLElement, game: Game, openReset: 
     const next = build()
     if (!next) return
     panel = next
+    claimSlot(root, 'right', close)
     root.append(panel)
     const { character, inventory } = game.snapshot()
     shown = JSON.stringify([{ ...inventory, pack: packKey(inventory.pack) }, character?.level, character?.derived, message])

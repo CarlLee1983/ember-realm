@@ -180,6 +180,8 @@ export const domTheme = {
   '--ember-gain': '#7fd47a',
   '--ember-loss': '#e0836b',
   '--ember-gold': goldColor,
+  '--ember-hp-fill': css(palette.hpFill),
+  '--ember-shield': css(palette.shieldFill),
   ...Object.fromEntries(Object.entries(rarityColors).map(([rarity, color]) => [`--ember-rarity-${rarity}`, color])),
 } as const
 

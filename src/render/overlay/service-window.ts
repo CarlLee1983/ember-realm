@@ -34,17 +34,21 @@ export function createServiceWindow(root: HTMLElement, game: Game, view: Service
     message = result.ok ? '' : rejectMessages[result.reason]
   }
 
-  const live = createLiveWindow(root, {
-    key: () => {
-      const now = current()
-      return now && view.key(now.snapshot, now.npc, message)
+  const live = createLiveWindow(
+    root,
+    {
+      key: () => {
+        const now = current()
+        return now && view.key(now.snapshot, now.npc, message)
+      },
+      build: close => {
+        const now = current()
+        if (!now) throw new Error('NPC 不在旁邊時不該重建視窗')
+        return view.build(now.snapshot, now.npc, message, run, close)
+      },
     },
-    build: close => {
-      const now = current()
-      if (!now) throw new Error('NPC 不在旁邊時不該重建視窗')
-      return view.build(now.snapshot, now.npc, message, run, close)
-    },
-  })
+    'left',
+  )
 
   return {
     open(id) {

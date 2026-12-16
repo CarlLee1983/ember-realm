@@ -46,7 +46,8 @@ test('負重過半：背包與角色視窗顯示比例與狀態，自然回復�
   await expect.poll(async () => (await snapshotOf(page)).timeMs, { timeout: 15_000 }).toBeGreaterThan(before + 6000)
   expect((await snapshotOf(page)).character?.hp).toBe(50)
 
-  await page.keyboard.press('KeyC')
+  // 角色與背包同屬右槽，開背包就取代角色視窗。
+  await page.keyboard.press('KeyI')
   for (let i = 0; i < 10; i++) await inventory.getByRole('button', { name: '丟棄灰燼甲殼' }).click()
   await expect(page.getByTestId('inventory-weight')).toHaveText('40 / 90（44.4%）')
   await expect(page.getByTestId('inventory-load')).toHaveText('正常')

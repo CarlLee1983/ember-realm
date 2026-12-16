@@ -4,6 +4,7 @@ import type { NpcRole } from '../../core/map'
 import type { SaveStore } from '../../persistence/save-store'
 import { domTheme } from '../theme'
 import { createCharacterWindow } from './character-window'
+import { mountCompanionBar } from './companion-bar'
 import { createDialogueWindow } from './dialogue-window'
 import { createEnhanceWindow } from './enhance-window'
 import { createInventoryWindow } from './inventory-window'
@@ -18,6 +19,7 @@ import { createSkillWindow } from './skill-window'
 import type { ServiceWindow } from './service-window'
 import { createShopWindow } from './shop-window'
 import { createStorageWindow } from './storage-window'
+import { trackViewFrame } from './view-frame'
 import { createCharmTeleportWindow, createTeleporterWindow } from './teleport-window'
 import './overlay.css'
 import { el } from './dom'
@@ -52,6 +54,8 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   const root = el('div', { id: 'overlay' })
   for (const [name, value] of Object.entries(domTheme)) root.style.setProperty(name, value)
   document.body.append(root)
+  trackViewFrame(root)
+  mountCompanionBar(root, game)
 
   const reset = createResetWindow(root, game)
   const enhance = createEnhanceWindow(root, game)
@@ -79,16 +83,8 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   return {
     onEvent(event) {
       enhance.onEvent(event)
-      if (event.type === 'teleport-list-opened') {
-        for (const service of Object.values(services)) service.close()
-        charm.open()
-      }
-      if (event.type !== 'npc-interacted') return
-      charm.close()
-      for (const [role, service] of Object.entries(services)) {
-        if (role === event.role) service.open(event.npcId)
-        else service.close()
-      }
+      if (event.type === 'teleport-list-opened') charm.open()
+      if (event.type === 'npc-interacted') services[event.role].open(event.npcId)
     },
     onRejected(reason, command) {
       if (reason === 'needs-allocation') reset.open()

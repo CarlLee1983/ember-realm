@@ -68,22 +68,26 @@ export interface CharmTeleportWindow {
 /** 限時傳送道具開出的視窗：標題顯示剩餘分鐘，不必靠近傳送師；傳送成功或道具到期就關閉。 */
 export function createCharmTeleportWindow(root: HTMLElement, game: Game): CharmTeleportWindow {
   let message = ''
-  const live = createLiveWindow(root, {
-    key: () => {
-      const snapshot = game.snapshot()
-      const left = charmMinutes(snapshot)
-      return left === null ? null : JSON.stringify([snapshot.settlements, snapshot.inventory.gold, left, message])
+  const live = createLiveWindow(
+    root,
+    {
+      key: () => {
+        const snapshot = game.snapshot()
+        const left = charmMinutes(snapshot)
+        return left === null ? null : JSON.stringify([snapshot.settlements, snapshot.inventory.gold, left, message])
+      },
+      build: close => {
+        const snapshot = game.snapshot()
+        const go = (settlementId: string) => {
+          const result = game.dispatch({ type: 'teleport', settlementId, source: 'charm' })
+          if (result.ok) close()
+          else message = rejectMessages[result.reason]
+        }
+        return teleportBody(snapshot, 'charm', message, windowHeader(`傳送（限時傳送道具剩 ${charmMinutes(snapshot) ?? 0} 分鐘）`, close), go)
+      },
     },
-    build: close => {
-      const snapshot = game.snapshot()
-      const go = (settlementId: string) => {
-        const result = game.dispatch({ type: 'teleport', settlementId, source: 'charm' })
-        if (result.ok) close()
-        else message = rejectMessages[result.reason]
-      }
-      return teleportBody(snapshot, 'charm', message, windowHeader(`傳送（限時傳送道具剩 ${charmMinutes(snapshot) ?? 0} 分鐘）`, close), go)
-    },
-  })
+    'left',
+  )
   return {
     open() {
       message = ''

@@ -131,15 +131,19 @@ export function createEnhanceWindow(root: HTMLElement, game: Game): EnhanceWindo
     )
   }
 
-  const live = createLiveWindow(root, {
-    key: () => {
-      const info = scrollInfo()
-      if (!info || !game.snapshot().character) return null
-      const list = candidates()
-      return JSON.stringify([info.quantity, list.map(({ key, item, count, preview }) => [key, item.enhancement, count, preview]), chosen(list)?.key, message])
+  const live = createLiveWindow(
+    root,
+    {
+      key: () => {
+        const info = scrollInfo()
+        if (!info || !game.snapshot().character) return null
+        const list = candidates()
+        return JSON.stringify([info.quantity, list.map(({ key, item, count, preview }) => [key, item.enhancement, count, preview]), chosen(list)?.key, message])
+      },
+      build,
     },
-    build,
-  })
+    'left',
+  )
 
   return {
     open(id) {

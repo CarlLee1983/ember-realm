@@ -8,12 +8,21 @@ export interface ConfirmOptions {
 }
 
 /**
- * 不可逆操作前的確認彈出層，沿用建角畫面的遮罩樣式：按取消只關掉，按確認才執行 onConfirm。
+ * 不可逆操作前的統一確認元件，沿用建角畫面的遮罩樣式：按取消或 Esc 只關掉，按確認才執行 onConfirm。
  * 同時只開一個，已經開著時重複呼叫不會疊上第二層。
  */
 export function confirmDialog(root: HTMLElement, { label, text, onConfirm }: ConfirmOptions): void {
   if (root.querySelector('.confirm-scrim')) return
-  const close = () => scrim.remove()
+  const close = () => {
+    window.removeEventListener('keydown', cancelOnEscape, true)
+    scrim.remove()
+  }
+  // 捕獲階段攔下 Esc：確認開著時，Esc 只關確認，不再傳給同伴點選模式等其他 Esc 處理。
+  const cancelOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.stopImmediatePropagation()
+    close()
+  }
   const section = el(
     'section',
     { class: 'window confirm-window', role: 'dialog', 'aria-modal': 'true', 'aria-label': label },
@@ -30,5 +39,6 @@ export function confirmDialog(root: HTMLElement, { label, text, onConfirm }: Con
     ),
   )
   const scrim = el('div', { class: 'scrim confirm-scrim' }, section)
+  window.addEventListener('keydown', cancelOnEscape, true)
   root.append(scrim)
 }

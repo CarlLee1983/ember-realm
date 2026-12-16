@@ -32,6 +32,30 @@ test('招募官視窗列出兩個條目與價格；雇用刀手後扣金幣、�
   expect(companions.map(({ name, hireId, remainingMs }) => ({ name, hireId, remainingMs }))).toEqual([{ name: '爐邊刀手', hireId: 'hearth-blade', remainingMs: expect.any(Number) }])
 })
 
+test('續約：已雇用的傭兵剩餘時間重設為整份契約、HP 不補，扣一次價格；視窗只顯示分鐘', async ({ page }) => {
+  await loadSave(page, wardenSave({ ...save, companions: [{ kind: 'merc-hearth-blade', power: 1, hp: 50, remainingMs: 5 * 60_000 }] }))
+  await clickNpc(page, 'recruiter')
+  const window = page.getByRole('dialog', { name: '招募官' })
+  await expect(window.getByTestId('recruiter-current')).toHaveText('爐邊刀手（剩 5 分鐘）')
+
+  await window.getByRole('button', { name: '續約爐邊刀手' }).click()
+
+  await expect(window.getByTestId('recruiter-gold')).toHaveText('800')
+  await expect(window.getByTestId('recruiter-current')).toHaveText('爐邊刀手（剩 30 分鐘）')
+  const { companions } = await snapshotOf(page)
+  expect(companions.map(({ hp }) => hp)).toEqual([50])
+})
+
+test('等級不足的條目停用並寫原因（最低 5 級）', async ({ page }) => {
+  await loadSave(page, wardenSave({ ...save, character: { ...save.character, level: 1, highestLevel: 1 } }))
+  await clickNpc(page, 'recruiter')
+  const window = page.getByRole('dialog', { name: '招募官' })
+
+  await expect(window.getByRole('button', { name: '雇用爐邊刀手' })).toBeDisabled()
+  await expect(window.getByTestId('hire-offer').nth(0).getByTestId('hire-blocked')).toHaveText('等級不足')
+  await expect(window.getByTestId('hire-offer').nth(1).getByTestId('hire-blocked')).toHaveText('等級不足')
+})
+
 test('金幣不足的條目停用並寫原因', async ({ page }) => {
   await loadSave(page, wardenSave({ ...save, inventory: { gold: 750, pack: [], ...noGear } }))
   await clickNpc(page, 'recruiter')

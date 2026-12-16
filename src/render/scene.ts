@@ -8,6 +8,7 @@ import { ActorSprite, type Pose } from './actor-sprite'
 import { ammoDisplay } from './ammo-display'
 import { artPaths, loadArt, missingArt } from './art'
 import { BossLine } from './boss-line'
+import { companionTargeting } from './companion-targeting'
 import { bindMuteKey } from './audio/mute-key'
 import { CastWarning } from './cast-warning'
 import { SoundPlayer, type AudioReport } from './audio/sound-player'
@@ -129,6 +130,14 @@ export class WorldScene extends Phaser.Scene {
       const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
       const covered = (depth: number) => this.isBuildingInFront(world, depth)
       const monsterId = this.monsters.monsterAt(world, covered)
+      const picking = companionTargeting.pending()
+      if (picking !== null) {
+        if (monsterId === null) return
+        companionTargeting.cancel()
+        const result = this.sim.dispatch({ type: 'companion-command', companionId: picking, order: { kind: 'attack', monsterId } })
+        if (!result.ok) this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })
+        return
+      }
       if (monsterId !== null) {
         const result = this.sim.dispatch({ type: 'attack', monsterId })
         if (!result.ok) this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })

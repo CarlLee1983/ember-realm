@@ -85,11 +85,25 @@
   width: 460px;
 }
 
-#overlay .character-window {
+#overlay .slot-left,
+#overlay .slot-right {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  max-height: calc(100vh - 32px);
+  top: calc(var(--view-top, 0px) + 16px);
+  max-height: calc(var(--view-height, 100vh) - 32px);
+}
+
+#overlay .slot-left {
+  left: calc(var(--view-left, 0px) + 16px);
+  top: calc(var(--view-top, 0px) + 16px + var(--companion-bar-height, 0px));
+  max-height: calc(var(--view-height, 100vh) - 32px - var(--companion-bar-height, 0px));
+}
+
+#overlay .slot-right {
+  right: calc(var(--view-right, 0px) + 16px);
+}
+
+#overlay .character-window {
+  width: 340px;
 }
 
 #overlay h2 {
@@ -194,19 +208,11 @@
 }
 
 #overlay .service-window {
-  position: absolute;
-  top: 16px;
-  left: 16px;
   width: 420px;
-  max-height: calc(100vh - 32px);
 }
 
 #overlay .dialogue-window {
-  position: absolute;
-  top: 16px;
-  left: 50%;
   width: 360px;
-  transform: translateX(-50%);
 }
 
 #overlay .dialogue-window .line {
@@ -216,14 +222,6 @@
 
 #overlay .price {
   color: var(--ember-gold);
-}
-
-#overlay .options-window,
-#overlay .skill-window,
-#overlay .quest-log-window {
-  position: absolute;
-  top: 16px;
-  left: 16px;
 }
 
 #overlay .skill-window .item-name {
@@ -277,11 +275,7 @@
 }
 
 #overlay .inventory-window {
-  position: absolute;
-  top: 16px;
-  right: 372px;
   width: 400px;
-  max-height: calc(100vh - 32px);
 }
 
 #overlay .equipment-doll {
@@ -414,11 +408,7 @@
 }
 
 #overlay .enhance-window {
-  position: absolute;
-  top: 16px;
-  left: 16px;
   width: 440px;
-  max-height: calc(100vh - 32px);
 }
 
 #overlay .enhance-window .scroll-info,
@@ -485,4 +475,115 @@
 
 #overlay .requirement {
   color: var(--ember-warning);
+}
+
+#overlay .companion-bar {
+  position: absolute;
+  top: calc(var(--view-top, 0px) + 16px);
+  left: calc(var(--view-left, 0px) + 16px);
+  box-sizing: border-box;
+  width: 300px;
+  max-height: calc(var(--view-height, 100vh) / 2);
+  overflow: auto;
+  padding: 6px 10px 8px;
+  font-size: 12px;
+  background: var(--ember-bg);
+  border: 2px solid var(--ember-border);
+  pointer-events: auto;
+}
+
+#overlay .companion-bar header {
+  margin-bottom: 4px;
+}
+
+#overlay .companion-bar h2 {
+  margin: 0;
+  font-size: 1em;
+}
+
+#overlay .companion-slots,
+#overlay .companion-minutes {
+  color: var(--ember-muted);
+}
+
+#overlay .companion-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0;
+  border-top: 1px solid var(--ember-block-border);
+}
+
+#overlay .companion-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#overlay .companion-line .icon {
+  width: 24px;
+  height: 24px;
+  margin-right: 0;
+}
+
+#overlay .companion-name {
+  flex: 1;
+  min-width: 0;
+}
+
+#overlay .hp-bar {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
+}
+
+#overlay .hp-fill {
+  height: 100%;
+  background: var(--ember-hp-fill);
+}
+
+#overlay .hp-text {
+  position: absolute;
+  inset: 0;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+#overlay .chip {
+  padding: 0 4px;
+  font-size: 11px;
+  border: 1px solid var(--ember-gain);
+}
+
+#overlay .chip.shield {
+  color: var(--ember-shield);
+  border-color: var(--ember-shield);
+}
+
+#overlay .companion-commands {
+  display: flex;
+  gap: 4px;
+}
+
+#overlay .companion-commands button {
+  flex: 1;
+  padding: 1px 4px;
+  font-size: 12px;
+}
+
+#overlay .companion-commands button[aria-pressed='true'] {
+  border-color: var(--ember-label);
+  color: var(--ember-label);
+}
+
+#overlay .companion-bar .message {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+}
+
+body.picking-companion-target canvas {
+  cursor: crosshair;
 }

@@ -4,6 +4,7 @@ import { button, el } from './dom'
 import { hotbarAssign } from './hotbar-assign'
 import { skillName } from './item-parts'
 import { learnStatusLabels, skillSourceLabels } from './labels'
+import { claimSlot, slotClass } from './window-slots'
 
 export interface SkillWindow {
   toggle(): void
@@ -67,7 +68,7 @@ export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
     const passives = classSkills.filter(skill => skill.passive)
     return el(
       'section',
-      { class: 'window skill-window', role: 'dialog', 'aria-label': '技能' },
+      { class: `window skill-window ${slotClass('left')}`, role: 'dialog', 'aria-label': '技能' },
       el('header', {}, el('h2', {}, '技能'), button('×', '關閉', close)),
       el('p', { class: 'message', role: 'status' }, message),
       el('h3', {}, '已學技能'),
@@ -97,6 +98,7 @@ export function createSkillWindow(root: HTMLElement, game: Game): SkillWindow {
     toggle() {
       if (panel) return close()
       message = ''
+      claimSlot(root, 'left', close)
       panel = build()
       shown = keyOf()
       root.append(panel)
