@@ -77,13 +77,14 @@ interface NpcBase {
   readonly at: Tile
 }
 
-/** 城鎮 NPC：商人賣東西、倉庫管理員存取道具、祭司辦理經驗復原與贖罪、傳送師收金幣把玩家送到到訪過的據點、任務 NPC 發放與收回等級任務、守衛只給一句指引。 */
+/** 城鎮 NPC：商人賣東西、倉庫管理員存取道具、祭司辦理經驗復原與贖罪、傳送師收金幣把玩家送到到訪過的據點、任務 NPC 發放與收回等級任務、招募官賣傭兵契約（offers 是它賣的雇用條目 id）、守衛只給一句指引。 */
 export type NpcDef =
   | (NpcBase & { readonly role: 'merchant'; readonly stock: readonly StockEntry[] })
   | (NpcBase & { readonly role: 'storekeeper' })
   | (NpcBase & { readonly role: 'priest' })
   | (NpcBase & { readonly role: 'teleporter' })
   | (NpcBase & { readonly role: 'quest-giver' })
+  | (NpcBase & { readonly role: 'recruiter'; readonly offers: readonly string[] })
   | (NpcBase & { readonly role: 'guard'; readonly line: string; readonly infamousLine?: string })
 
 export type NpcRole = NpcDef['role']

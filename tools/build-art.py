@@ -352,6 +352,7 @@ DOLLS = {
     "actors/teleporter": ["base/elf_male", "boots/short_brown", "body/robe_purple", "head/hood_black_2"],
     "actors/quest-giver": ["base/human_male", "boots/short_brown", "body/robe_brown", "hair/short_white", "beard/long_white", "hand_right/quarterstaff_1"],
     "actors/guard": ["base/human_male", "legs/metal_gray", "boots/middle_gray", "body/half_plate", "head/helm_plume", "hand_right/spear", "hand_left/shield_kite_1"],
+    "actors/recruiter": ["base/human_male", "legs/pants_brown", "boots/middle_brown", "body/leather_armor", "cloak/red", "head/cap_black_1", "hand_right/axe_short"],
 }
 
 

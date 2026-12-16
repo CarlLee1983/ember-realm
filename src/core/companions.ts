@@ -37,6 +37,8 @@ export interface CompanionState extends Mover {
   readonly kindData: CompanionKind
   /** 召喚它的技能 id；同一個技能的同伴還活著時重施只刷新時限。 */
   readonly skillId: string | null
+  /** 雇用它的條目 id（傭兵，契約時限就是 `expiresAt`）；召喚物為 null。 */
+  readonly hireId: string | null
   readonly stats: CompanionStats
   readonly hp: number
   readonly mode: CompanionMode
@@ -61,6 +63,8 @@ export interface SpawnRequest {
   readonly power: number
   readonly skillId: string | null
   readonly expiresAt: number | null
+  /** 雇用傳條目 id，召喚不給。 */
+  readonly hireId?: string | null
 }
 
 export function companionKindOf(s: Session, id: string): CompanionKind {
@@ -81,6 +85,11 @@ export function replaceCompanion(s: Session, updated: CompanionState) {
 
 export function removeCompanion(s: Session, id: number) {
   s.companions = s.companions.filter(companion => companion.id !== id)
+}
+
+/** 傭兵的契約結束（解散、到期、死亡）要跟著存檔，接在結束的事件之後；召喚物不存檔。 */
+export function saveIfHired(s: Session, { hireId }: CompanionState) {
+  if (hireId !== null) emit(s, { type: 'save-due' })
 }
 
 export const companionRef = ({ id, kind, kindData }: CompanionState) => ({ companionId: id, kind, name: kindData.name })
@@ -109,7 +118,7 @@ export function settleNear(s: Session, companion: CompanionState): CompanionStat
 }
 
 /** 生成一隻同伴（召喚與雇用共用的入口，只認種類加強度）：放在玩家旁最近的空格，沒有就待生成。名額由呼叫端先檢查。 */
-export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt }: SpawnRequest): CompanionState {
+export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt, hireId = null }: SpawnRequest): CompanionState {
   const kindData = companionKindOf(s, kind)
   const stats = statsOf(kindData, power)
   const id = s.nextCompanionId
@@ -119,6 +128,7 @@ export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt }: 
     kind,
     kindData,
     skillId,
+    hireId,
     stats,
     hp: stats.maxHp,
     position: { x: s.player.position.x, y: s.player.position.y },
@@ -150,6 +160,7 @@ export function carryCompanions(s: Session) {
 export function dismissCompanion(s: Session, companion: CompanionState, reason: 'command' | 'owner-died') {
   removeCompanion(s, companion.id)
   emit(s, { type: 'companion-dismissed', ...companionRef(companion), reason })
+  saveIfHired(s, companion)
 }
 
 /** 玩家死亡：種類資料設定為解散的（召喚物）都解散，其餘（雇用的傭兵）保留。 */

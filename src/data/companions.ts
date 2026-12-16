@@ -1,3 +1,5 @@
+import { mercenaryKinds } from './mercenaries'
+
 /** 玩家死亡時同伴的處置：dismiss 解散（召喚物），keep 保留並在重生點出現（雇用的傭兵）。 */
 export type OwnerDeathPolicy = 'dismiss' | 'keep'
 
@@ -83,7 +85,7 @@ export const companionSlotRules: CompanionSlotRules = {
 }
 
 /**
- * 召喚物的同伴種類；數值都是初始建議（以施放者等級為強度），由平衡測試與試玩調整。強度目標：燼焰靈約同區普通怪 HP 五成、攻擊四成，
+ * 同伴種類：召喚物加上傭兵（`mercenaryKinds`）；召喚物的數值都是初始建議（以施放者等級為強度），由平衡測試與試玩調整。強度目標：燼焰靈約同區普通怪 HP 五成、攻擊四成，
  * 灰燼僕從每隻約 HP 四成、攻擊三成，爐心幽魂約 HP 兩倍、攻擊一點二倍。
  */
 export const companionKinds: CompanionKinds = {
@@ -135,4 +137,5 @@ export const companionKinds: CompanionKinds = {
     onOwnerDeath: 'dismiss',
     growth: { hp: 14, attack: 1.8, defense: 0.6, hit: 0.7, dodge: 0.3 },
   },
+  ...mercenaryKinds,
 }

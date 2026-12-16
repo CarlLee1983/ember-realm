@@ -9,6 +9,8 @@ export interface CompanionSnapshot {
   readonly id: number
   readonly kind: string
   readonly name: string
+  /** 雇用它的條目 id（傭兵）；召喚物為 null。 */
+  readonly hireId: string | null
   /** 美術借用的怪物種類 id。 */
   readonly art: string
   /** 待生成（附近沒有空格）時是玩家生成當下的位置，畫面不畫。 */
@@ -35,6 +37,7 @@ const snapshotOf = (s: Session, companion: CompanionState): CompanionSnapshot =>
     id: companion.id,
     kind: companion.kind,
     name: companion.kindData.name,
+    hireId: companion.hireId,
     art: companion.kindData.art,
     x: companion.position.x,
     y: companion.position.y,

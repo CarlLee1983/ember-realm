@@ -5,7 +5,7 @@ import type { MonsterState } from './monsters'
 import { emit, replaceMonster, type Session } from './session'
 import { canFire, canStrike, chaseInRange, reachTile, walk } from './movement'
 import { distancePerStep } from './timing'
-import { companionRef, occupiedTiles, removeCompanion, replaceCompanion, settleNear, type CompanionState } from './companions'
+import { companionRef, occupiedTiles, removeCompanion, replaceCompanion, saveIfHired, settleNear, type CompanionState } from './companions'
 import { effectiveStats } from './companion-stats'
 import { expire } from './status'
 import type { CharacterState } from './character'
@@ -117,6 +117,7 @@ function act(s: Session, state: CharacterState, companion: CompanionState): Char
   if (companion.expiresAt !== null && s.timeMs >= companion.expiresAt) {
     removeCompanion(s, companion.id)
     emit(s, { type: 'companion-expired', ...companionRef(companion) })
+    saveIfHired(s, companion)
     return state
   }
   if (!companion.placed) {

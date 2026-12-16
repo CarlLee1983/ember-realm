@@ -88,7 +88,7 @@ describe('世界資料', () => {
     expect(waters.every(seen => seen)).toBe(true)
   })
 
-  it('城鎮整張都是安全區、沒有怪物；五位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
+  it('城鎮整張都是安全區、沒有怪物；六位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
     const game = newGame()
     const town = world.maps.town
 
@@ -103,6 +103,7 @@ describe('世界資料', () => {
       { id: 'priest', role: 'priest', name: '祭司' },
       { id: 'teleporter', role: 'teleporter', name: '傳送師' },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員' },
+      { id: 'recruiter', role: 'recruiter', name: '招募官' },
       { id: 'guard', role: 'guard', name: '守衛' },
     ])
     expect(game.snapshot().npcs[0]?.stock.map(({ item, price }) => ({ name: item.name, price }))).toEqual([

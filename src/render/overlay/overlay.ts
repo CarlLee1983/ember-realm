@@ -10,6 +10,7 @@ import { createInventoryWindow } from './inventory-window'
 import { mountCreateScreen, type UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
 import { createPriestWindow } from './priest-window'
+import { createRecruiterWindow } from './recruiter-window'
 import { createQuestLogWindow } from './quest-log-window'
 import { createQuestWindow } from './quest-window'
 import { createResetWindow } from './reset-window'
@@ -71,6 +72,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
     priest: createPriestWindow(root, game),
     guard: createDialogueWindow(root, game),
     teleporter: createTeleporterWindow(root, game),
+    recruiter: createRecruiterWindow(root, game),
     'quest-giver': createQuestWindow(root, game),
   }
   const charm = createCharmTeleportWindow(root, game)

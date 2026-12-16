@@ -3,6 +3,7 @@ import type { CompanionOrder, CompanionRejection } from '../companions'
 import type { ConsumeRejection, UseRejection } from '../consumables'
 import type { EnhanceTarget } from '../enhance'
 import type { EnhanceRejection } from '../enhancement'
+import type { HireCommand, HireRejection } from '../hiring'
 import type { HotbarEntry, HotbarRejection } from '../hotbar'
 import type { LearnRejection } from '../learning'
 import type { EquipRejection } from '../equipment'
@@ -46,6 +47,8 @@ export type Command =
   | QuestCommand
   /** 下同伴指令：對單一同伴（編號）或全部（'all'）切換模式（跟隨、待命、攻擊指定的怪）或解散；規則與拒絕原因見 runCompanionCommand。 */
   | { readonly type: 'companion-command'; readonly companionId: number | 'all'; readonly order: CompanionOrder }
+  /** 站在招募官旁，付金幣雇用它名單上的一名傭兵（同種已雇用就是續約）；規則與拒絕原因見 hire。 */
+  | HireCommand
   /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
   /** 使用快捷欄第 slot 格的技能或消耗品；ally 只給友方技能（治療、增益、護盾）用：同伴編號、'self'（只對自己），沒給走預設對象（見 resolveAllies）。 */
@@ -83,6 +86,7 @@ export type RejectReason =
   | EnhanceRejection
   | RatesRejection
   | CompanionRejection
+  | HireRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 

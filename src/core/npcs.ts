@@ -1,4 +1,5 @@
 import { freezeDeep } from './events'
+import type { HireOffer } from './hiring'
 import { itemInfo, type ItemInfo, type Items } from './items'
 import { withinReach } from './movement'
 import type { GameMap, NpcDef, NpcRole, Point } from './map'
@@ -23,6 +24,8 @@ export interface NpcSnapshot {
   readonly sellFactor: number
   /** 祭司的贖罪：現價、步長與是否能贖（聲望已在平凡上緣或以上不能）；其他 NPC 為 null。 */
   readonly atone: AtoneOffer | null
+  /** 招募官的雇用清單（價格含聲望調整、不能雇用的原因）；其他 NPC 為空。 */
+  readonly hires: readonly HireOffer[]
 }
 
 export interface AtoneOffer {
@@ -55,7 +58,7 @@ export function checkNpcStock(map: GameMap, items: Items): void {
   }
 }
 
-export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point, standing: Standing, rules: ReputationRules): NpcSnapshot {
+export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point, standing: Standing, rules: ReputationRules, hires: readonly HireOffer[] = []): NpcSnapshot {
   const prices = priceFactors(rules, standing.reputation)
   const stock = npc.role === 'merchant' ? npc.stock.flatMap(entry => {
     const item = itemInfo(items, entry.itemId)
@@ -72,5 +75,6 @@ export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: P
     stock,
     sellFactor: npc.role === 'merchant' ? prices.sell : 1,
     atone: npc.role === 'priest' ? atoneOffer(rules, standing) : null,
+    hires,
   })
 }

@@ -1,5 +1,7 @@
 import type { CompanionKinds, CompanionRules, CompanionSlotRules } from '../data/companions'
+import type { HireEntries, HireRules } from '../data/mercenaries'
 import type { Skills } from '../data/skills'
+import type { World } from './world'
 
 const positiveInteger = (value: number) => Number.isInteger(value) && value >= 1
 
@@ -30,5 +32,33 @@ export function checkCompanionData({ kinds, rules, slotRules, skills }: Companio
     if (effect.kind !== 'summon') continue
     if (!kinds[effect.companionKind]) throw new Error(`召喚技能引用了未知的同伴種類：${id} → ${effect.companionKind}`)
     if (!positiveInteger(effect.count) || !positiveInteger(effect.durationMs)) throw new Error(`召喚的數量與時限要是正整數：${id}`)
+  }
+}
+
+interface HireData {
+  readonly kinds: CompanionKinds
+  readonly entries: HireEntries
+  readonly rules: HireRules
+  readonly world: World
+}
+
+/** 開局檢查傭兵資料：條目引用的種類存在且一對一、玩家死亡時保留、定位與射程相符、數字是正整數，招募官的名單引用的條目存在；不合就丟例外。 */
+export function checkHireData({ kinds, entries, rules, world }: HireData): void {
+  if (!positiveInteger(rules.limit)) throw new Error('傭兵的同時上限要是正整數')
+  const used = new Set<string>()
+  for (const [id, { kind, stance, tier, minLevel, price, durationMs }] of Object.entries(entries)) {
+    const data = kinds[kind]
+    if (!data) throw new Error(`雇用條目引用了未知的同伴種類：${id} → ${kind}`)
+    if (used.has(kind)) throw new Error(`兩個雇用條目引用了同一個同伴種類：${kind}`)
+    used.add(kind)
+    if (data.onOwnerDeath !== 'keep') throw new Error(`雇用條目的同伴種類玩家死亡時要保留：${id}`)
+    if ((stance === 'ranged') !== ((data.range ?? 1) > 1)) throw new Error(`雇用條目的定位與同伴射程不符：${id}`)
+    if (![tier, minLevel, price, durationMs].every(positiveInteger)) throw new Error(`雇用條目的價格、時限、最低等級與階級要是正整數：${id}`)
+  }
+  for (const map of Object.values(world.maps)) {
+    for (const npc of map.npcs) {
+      if (npc.role !== 'recruiter') continue
+      for (const entryId of npc.offers) if (!entries[entryId]) throw new Error(`招募官 ${npc.id} 的名單引用了不存在的雇用條目：${entryId}`)
+    }
   }
 }

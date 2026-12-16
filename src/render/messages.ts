@@ -122,6 +122,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain('你向目標衝刺')
     case 'companion-spawned':
       return plain(`${event.name}出現在你身旁`)
+    case 'hired':
+      return plain(event.renewed ? `你花 ${event.gold} 金幣替${event.name}續約` : `你花 ${event.gold} 金幣雇用了${event.name}`)
     case 'companion-died':
       return plain(`${event.name}倒下了`)
     case 'companion-dismissed':

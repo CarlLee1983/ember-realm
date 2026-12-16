@@ -27,7 +27,7 @@ test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面�
   await enterTown(page)
   const town = await snapshotOf(page)
   expect(town).toMatchObject({ mapId: 'town', monsters: [] })
-  expect(town.npcs).toHaveLength(5)
+  expect(town.npcs).toHaveLength(6)
 
   await walkThroughPortal(page, townGate, 'field')
 
@@ -41,7 +41,7 @@ test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面�
 
   const back = await snapshotOf(page)
   expect(back).toMatchObject({ monsters: [], player: { x: 11, y: 18 } })
-  expect(back.npcs).toHaveLength(5)
+  expect(back.npcs).toHaveLength(6)
   expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入城鎮')
 })
 
@@ -94,7 +94,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     await walkThroughPortal(page, { x: 11, y: 39 }, 'ferry')
     const ferry = await snapshotOf(page)
     expect(ferry.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(ferry.npcs.map(npc => npc.role))).toEqual(new Set(['merchant', 'storekeeper', 'teleporter', 'priest', 'quest-giver', 'guard']))
+    expect(new Set(ferry.npcs.map(npc => npc.role))).toEqual(new Set(['merchant', 'storekeeper', 'teleporter', 'priest', 'recruiter', 'quest-giver', 'guard']))
     expect(ferry.monsters).toEqual([])
     expect(ferry.settlements.map(({ id, visited, here }) => ({ id, visited, here }))).toEqual([
       { id: 'ember-hearth', visited: true, here: false },

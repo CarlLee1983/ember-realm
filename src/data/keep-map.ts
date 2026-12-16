@@ -82,6 +82,7 @@ export const keepMap = parseMap(
         ],
       },
       { id: 'keep-storekeeper', role: 'storekeeper', name: '堡壘倉管', at: { x: 17, y: 7 } },
+      { id: 'keep-recruiter', role: 'recruiter', name: '堡壘招募官', at: { x: 17, y: 10 }, offers: ['keep-halberd', 'keep-marksman'] },
       { id: 'keep-marshal', role: 'quest-giver', name: '堡衛長', at: { x: 10, y: 14 } },
       { id: 'keep-teleporter', role: 'teleporter', name: '堡壘傳送師', at: { x: 17, y: 14 } },
       { id: 'keep-priest', role: 'priest', name: '堡壘祭司', at: { x: 10, y: 19 } },

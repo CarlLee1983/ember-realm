@@ -54,6 +54,7 @@
 | `public/art/actors/teleporter.png` | `player/` 圖層：base/elf_male.png、boots/short_brown.png、body/robe_purple.png、head/hood_black_2.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/quest-giver.png` | `player/` 圖層：base/human_male.png、boots/short_brown.png、body/robe_brown.png、hair/short_white.png、beard/long_white.png、hand_right/quarterstaff_1.png | 角色：圖層疊成一張（衍生）|
 | `public/art/actors/guard.png` | `player/` 圖層：base/human_male.png、legs/metal_gray.png、boots/middle_gray.png、body/half_plate.png、head/helm_plume.png、hand_right/spear.png、hand_left/shield_kite_1.png | 角色：圖層疊成一張（衍生）|
+| `public/art/actors/recruiter.png` | `player/` 圖層：base/human_male.png、legs/pants_brown.png、boots/middle_brown.png、body/leather_armor.png、cloak/red.png、head/cap_black_1.png、hand_right/axe_short.png | 角色：圖層疊成一張（衍生）|
 | `public/art/monsters/ash-beetle.png` | `monster/animals/giant_beetle.png` | 原封複製，只改檔名 |
 | `public/art/monsters/ash-fawn.png` | `monster/animals/sheep.png` | 原封複製，只改檔名（溫馴生物，找不到合適的鹿圖，暫代用羊）|
 | `public/art/monsters/scorch-gazelle.png` | `monster/animals/yak_new.png` | 原封複製，只改檔名（溫馴生物，找不到合適的羚羊圖，暫代用犛牛）|

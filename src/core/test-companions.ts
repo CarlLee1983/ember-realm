@@ -1,4 +1,5 @@
 import type { CompanionKind, CompanionKinds, CompanionRules, CompanionSlotRules } from '../data/companions'
+import type { HireEntries, HireRules } from '../data/mercenaries'
 import type { Skills } from '../data/skills'
 import type { Game } from './game'
 import type { GameMap } from './map'
@@ -27,9 +28,21 @@ export const testCompanionKinds: CompanionKinds = {
   brute: { ...base, name: '壯衛', maxHp: 58, slots: 2 },
   hireling: { ...base, name: '傭衛', maxHp: 38, onOwnerDeath: 'keep' },
   snail: { ...base, name: '蝸衛', maxHp: 38, moveSpeed: 1 },
+  sellsword: { ...base, name: '傭劍', maxHp: 38, onOwnerDeath: 'keep' },
+  bowhand: { ...base, name: '傭弓', maxHp: 28, range: 4, onOwnerDeath: 'keep' },
+  veteran: { ...base, name: '老兵', maxHp: 88, onOwnerDeath: 'keep' },
 } satisfies Record<string, CompanionKind>
 
 export const testCompanionRules: CompanionRules = { followDistance: 2, teleportDistance: 8, spawnSearchRadius: 3, regenIntervalMs: 5000, regenPercent: 5 }
+
+export const testHireRules: HireRules = { limit: 1 }
+
+/** 傭劍 100 金幣 60 秒（1 級可雇）、傭弓 150 金幣 90 秒（遠程）、老兵 400 金幣 120 秒（5 級才能雇）。 */
+export const testHireEntries: HireEntries = {
+  blade: { kind: 'sellsword', stance: 'melee', tier: 1, minLevel: 1, price: 100, durationMs: 60_000 },
+  bow: { kind: 'bowhand', stance: 'ranged', tier: 1, minLevel: 1, price: 150, durationMs: 90_000 },
+  veteran: { kind: 'veteran', stance: 'melee', tier: 2, minLevel: 5, price: 400, durationMs: 120_000 },
+}
 
 /** 1 級 2 格、10 級 3 格、20 級 5 格，硬上限 6。 */
 export const testSlotRules: CompanionSlotRules = {
@@ -69,6 +82,8 @@ export function createCompanionGame(place: GameMap | World, options: TestGameOpt
     companionKinds: testCompanionKinds,
     companionRules: testCompanionRules,
     companionSlotRules: testSlotRules,
+    hireEntries: testHireEntries,
+    hireRules: testHireRules,
     ...options,
     skills: { ...testSkills, ...summonSkills, ...options.skills },
     learned: [...Object.keys(summonSkills), ...statusSkillIds, ...(options.learned ?? [])],

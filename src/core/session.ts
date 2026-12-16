@@ -16,7 +16,8 @@ import { emptyHotbar, restoreHotbar, type Hotbar } from './hotbar'
 import { checkEnhancementData } from './enhancement'
 import { checkGearData, equipmentBonuses, weaponProfile, type GearRules } from './equipment'
 import { checkFireData } from './firing'
-import { checkCompanionData } from './companion-check'
+import { checkCompanionData, checkHireData } from './companion-check'
+import { hireEntries as defaultHireEntries, hireRules as defaultHireRules, type HireEntries, type HireRules } from '../data/mercenaries'
 import type { CompanionState } from './companions'
 import { checkStatusData } from './status-data'
 import { emptyInventory, restoreInventory, totalWeight, type InventoryState } from './inventory'
@@ -78,6 +79,9 @@ export interface GameOptions {
   readonly companionRules?: CompanionRules
   /** 名額表與硬上限；預設正式資料。 */
   readonly companionSlotRules?: CompanionSlotRules
+  /** 傭兵的雇用條目與規則；招募官的名單、雇用指令都以它為準。預設正式資料，測試注入小表。 */
+  readonly hireEntries?: HireEntries
+  readonly hireRules?: HireRules
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
 }
@@ -112,6 +116,8 @@ export interface Session {
   readonly companionKinds: CompanionKinds
   readonly companionRules: CompanionRules
   readonly companionSlotRules: CompanionSlotRules
+  readonly hireEntries: HireEntries
+  readonly hireRules: HireRules
   /** 等級任務表。 */
   readonly quests: Quests
   /** 每個技能的書從哪裡拿得到（開局依世界與怪物資料算好）。 */
@@ -174,7 +180,7 @@ export interface Session {
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, quests = [], settlementRoles = [], companionKinds = defaultCompanionKinds, companionRules = defaultCompanionRules, companionSlotRules = defaultCompanionSlotRules, save }: GameOptions): Session {
+export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, quests = [], settlementRoles = [], companionKinds = defaultCompanionKinds, companionRules = defaultCompanionRules, companionSlotRules = defaultCompanionSlotRules, hireEntries = defaultHireEntries, hireRules = defaultHireRules, save }: GameOptions): Session {
   checkWorld(world, monsterKinds, deathRules, settlementRoles)
   const gear = { items, slots: equipmentSlots, weaponTypes, enhancement }
   checkGearData(gear, classes)
@@ -191,6 +197,7 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   checkSkillData(castable, weaponTypes)
   checkMonsterData(monsterKinds)
   checkCompanionData({ kinds: companionKinds, rules: companionRules, slotRules: companionSlotRules, skills: castable })
+  checkHireData({ kinds: companionKinds, entries: hireEntries, rules: hireRules, world })
   const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }), companion: new Pathfinder(other) }]))
   const opening = openingPlace(world, save?.player)
   const map = mapOf(world, opening.mapId)
@@ -211,6 +218,8 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     companionKinds,
     companionRules,
     companionSlotRules,
+    hireEntries,
+    hireRules,
     quests,
     skillSources: skillSources(items, world, monsterKinds, quests),
     finders,

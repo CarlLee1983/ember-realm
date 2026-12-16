@@ -26,6 +26,8 @@ describe('世界階段新事件的訊息欄文字', () => {
 
   it('同伴事件：出現、倒下、解散（指令或玩家死亡）與時限到；同伴與怪物互打用「同伴」稱呼', () => {
     expect(describeEvent({ type: 'companion-spawned', companionId: 1, kind: 'guard', name: '燼焰靈', x: 1, y: 0 }, nameOf)?.text).toBe('燼焰靈出現在你身旁')
+    expect(describeEvent({ type: 'hired', entryId: 'hearth-blade', kind: 'merc-hearth-blade', name: '爐邊刀手', gold: 700, renewed: false }, nameOf)?.text).toBe('你花 700 金幣雇用了爐邊刀手')
+    expect(describeEvent({ type: 'hired', entryId: 'hearth-blade', kind: 'merc-hearth-blade', name: '爐邊刀手', gold: 700, renewed: true }, nameOf)?.text).toBe('你花 700 金幣替爐邊刀手續約')
     expect(describeEvent({ type: 'companion-died', companionId: 1, kind: 'guard', name: '燼焰靈' }, nameOf)?.text).toBe('燼焰靈倒下了')
     expect(describeEvent({ type: 'companion-dismissed', companionId: 1, kind: 'guard', name: '燼焰靈', reason: 'command' }, nameOf)?.text).toBe('你解散了燼焰靈')
     expect(describeEvent({ type: 'companion-dismissed', companionId: 1, kind: 'guard', name: '燼焰靈', reason: 'owner-died' }, nameOf)?.text).toBe('你倒下了，燼焰靈消散了')

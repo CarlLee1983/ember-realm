@@ -1,5 +1,5 @@
 import { emit, type Session } from './session'
-import { companionRef, removeCompanion, replaceCompanion, type CompanionState } from './companions'
+import { companionRef, removeCompanion, replaceCompanion, saveIfHired, type CompanionState } from './companions'
 import { damageReductionOf, effectiveStats } from './companion-stats'
 import { settleHit, type HitDefender, type HitResult, type IncomingHit } from './hit'
 import { strengthOf, withShield } from './status'
@@ -22,6 +22,7 @@ export function applyOnCompanion(s: Session, companion: CompanionState, result: 
   if (hp === 0) {
     removeCompanion(s, companion.id)
     emit(s, { type: 'companion-died', ...companionRef(companion) })
+    saveIfHired(s, companion)
     return
   }
   replaceCompanion(s, { ...companion, hp, status: result.absorbed > 0 ? withShield(companion.status, result.shield) : companion.status })

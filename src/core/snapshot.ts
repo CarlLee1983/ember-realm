@@ -10,6 +10,7 @@ import { groundItemSnapshot, savedGroundItems, type GroundItemSnapshot } from '.
 import type { DeathGrade } from '../data/death'
 import { tileOf, type Point, type Tile } from './map'
 import { monsterSnapshot, type MonsterSnapshot } from './monsters'
+import { hireOffersOf } from './hiring'
 import { npcSnapshot, type NpcSnapshot } from './npcs'
 import { questSnapshots, savedQuests, type QuestSnapshot } from './quest-state'
 import type { Rates } from './rates'
@@ -131,7 +132,7 @@ export function buildSnapshot(s: Session): Snapshot {
       character && (held => statsWith(s, character, held)),
       character && (itemId => learnInfo(s.items, s.skills, classOf(s, character), character.level, s.learned, itemId)),
     ),
-    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, { highestLevel: character?.highestLevel ?? 0, reputation: character?.reputation ?? 0 }, s.reputationRules))),
+    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, { highestLevel: character?.highestLevel ?? 0, reputation: character?.reputation ?? 0 }, s.reputationRules, npc.role === 'recruiter' ? hireOffersOf(s, npc.offers) : []))),
     storage: storageSnapshot(s.storage, s.gear),
     storageInfo: Object.freeze({ used: slotsUsed(s.storage), limit: storageRules.slotLimit, withdrawFee: storageRules.withdrawFee }),
     skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),

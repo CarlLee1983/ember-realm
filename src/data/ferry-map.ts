@@ -87,6 +87,7 @@ export const ferryMap = parseMap(
         ],
       },
       { id: 'ferry-storekeeper', role: 'storekeeper', name: '碼頭倉管', at: { x: 14, y: 6 } },
+      { id: 'ferry-recruiter', role: 'recruiter', name: '渡口招募官', at: { x: 14, y: 10 }, offers: ['ferry-spear', 'ferry-crossbow'] },
       { id: 'ferry-boatman', role: 'quest-giver', name: '老船工', at: { x: 8, y: 10 } },
       { id: 'ferry-teleporter', role: 'teleporter', name: '渡口傳送師', at: { x: 9, y: 18 } },
       { id: 'ferry-priest', role: 'priest', name: '渡口祭司', at: { x: 14, y: 18 } },

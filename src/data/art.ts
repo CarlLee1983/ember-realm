@@ -41,6 +41,7 @@ export const npcArt = {
   teleporter: 'actors/teleporter',
   'quest-giver': 'actors/quest-giver',
   guard: 'actors/guard',
+  recruiter: 'actors/recruiter',
 } as const satisfies Readonly<Record<NpcRole, string>>
 
 /** 畫面放大倍數：沒列的種類是 1；首領的圖放大，讓人一眼認得出來（見 GLOSSARY「首領」）。 */

@@ -5,7 +5,9 @@ import type { ReputationTier } from '../../data/reputation'
 import type { ArmorMaterial, EnhanceClass } from '../../data/equipment'
 import type { BonusKey } from '../../data/items'
 import { rateRules } from '../../data/rates'
+import type { HireRejection } from '../../core/hiring'
 import type { LearnStatus, SkillSource } from '../../core/learning'
+import type { HireStance } from '../../data/mercenaries'
 import type { SaveRejection } from '../../core/save'
 import type { StatusKind } from '../../core/status'
 
@@ -107,7 +109,8 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'out-of-range': '走不到能出手的位置：目標太遠或被地形隔開',
   controlled: '你被控制住了，現在什麼都做不了',
   silenced: '你被沉默了，不能施放法術（技藝還能用）',
-  'companion-slots-full': '同伴名額不足：先解散一些同伴再召喚',
+  'companion-slots-full': '同伴名額不足：先解散一些同伴再召喚或雇用',
+  'other-mercenary': '你已經雇用了另一名傭兵：先解散他才能雇用別人',
   'companion-not-found': '找不到這隻同伴',
   'no-companions': '你身邊沒有同伴',
   'target-not-attackable': '那隻怪物不存在，或已進入安全區，不能下令攻擊',
@@ -137,6 +140,16 @@ export const statusLabels: Readonly<Record<StatusKind, string>> = {
   shield: '護盾',
   stealth: '隱身',
 }
+
+/** 招募官視窗每列不能雇用時寫的原因（列上只有短句，指令被拒的完整說明在 rejectMessages）。 */
+export const hireBlockedLabels: Readonly<Record<HireRejection, string>> = {
+  'level-too-low': '等級不足',
+  'other-mercenary': '已有其他傭兵：先解散',
+  'companion-slots-full': '名額不足',
+  'insufficient-gold': '金幣不足',
+}
+
+export const hireStanceLabels: Readonly<Record<HireStance, string>> = { melee: '近戰', ranged: '遠程' }
 
 /** 技能視窗與背包裡技能書旁的學習狀態。 */
 export const learnStatusLabels: Readonly<Record<LearnStatus, string>> = {

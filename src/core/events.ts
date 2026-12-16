@@ -144,6 +144,8 @@ export type GameEvent =
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
   /** 同伴出現在 (x, y)：召喚或雇用成功後找到空格時、換地圖後補位時（待生成的同伴現身）才發。 */
   | { readonly type: 'companion-spawned'; readonly companionId: number; readonly kind: string; readonly name: string; readonly x: number; readonly y: number }
+  /** 雇用成交（接著是 companion-spawned 與 save-due；續約沒有生成）：gold 是實際付的價錢（含聲望調整），renewed 表示續約。 */
+  | { readonly type: 'hired'; readonly entryId: string; readonly kind: string; readonly name: string; readonly gold: number; readonly renewed: boolean }
   /** 同伴 HP 歸零被移除（不掉寶、不給經驗）。 */
   | { readonly type: 'companion-died'; readonly companionId: number; readonly kind: string; readonly name: string }
   /** 同伴被解散：reason 是玩家下指令（command）或玩家死亡（owner-died，只有種類資料設定為死亡解散的）。 */
