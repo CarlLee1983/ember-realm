@@ -128,6 +128,19 @@ export interface ShieldEffect {
 }
 
 /**
+ * 召喚（見 GLOSSARY「同伴」「名額」）：生成 count 隻同伴（種類 id 見 src/data/companions.ts），時限 durationMs（不隨倍率縮放）；
+ * 強度（同伴種類的成長係數乘上它）由 power 指定來源，目前只有施放者等級。名額不足整筆拒絕且不扣 MP；
+ * 同一技能的同伴還活著時重施，只刷新它們的時限（仍耗 MP）。
+ */
+export interface SummonEffect {
+  readonly kind: 'summon'
+  readonly companionKind: string
+  readonly count: number
+  readonly durationMs: number
+  readonly power: 'caster-level'
+}
+
+/**
  * 目標形狀（見 GLOSSARY「目標形狀」）；長度、寬度、半徑都以格計，距離用切比雪夫距離。
  * 單體與直線、以目標為中心的圓要先選定目標；以自身為中心的圓不需要。
  * maxTargets 是單次最多影響幾隻，超過時留下離中心近的（等距再依怪物 id 由小到大）。
@@ -175,7 +188,7 @@ export interface SkillDef {
   readonly ammoCost?: number
   /** 法術：沉默會擋住它；沒給就是技藝，沉默擋不住。 */
   readonly spell?: boolean
-  readonly effect: StrikeEffect | MagicDamageEffect | HealEffect | MpRestoreEffect | StealthEffect | DashEffect | PassiveEffect | BuffEffect | StatusEffect | ShieldEffect
+  readonly effect: StrikeEffect | MagicDamageEffect | HealEffect | MpRestoreEffect | StealthEffect | DashEffect | PassiveEffect | BuffEffect | StatusEffect | ShieldEffect | SummonEffect
 }
 
 export type Skills = Readonly<Record<string, SkillDef>>

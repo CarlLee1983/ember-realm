@@ -1,5 +1,6 @@
 import type { Session } from '../session'
 import { runCharacterCommand } from './character'
+import { runCompanionCommand } from './companions'
 import { runGearCommand } from './gear'
 import { runHotbarCommand } from './hotbar'
 import { runPriestCommand } from './priest'
@@ -36,6 +37,8 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'restore-experience':
     case 'atone':
       return runPriestCommand(s, command)
+    case 'companion-command':
+      return runCompanionCommand(s, command)
     case 'teleport':
       return teleport(s, command)
     case 'accept-quest':

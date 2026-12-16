@@ -1,4 +1,5 @@
 import type { AllocationRejection, Attributes, CreationRejection, ResetRejection } from '../character'
+import type { CompanionOrder, CompanionRejection } from '../companions'
 import type { ConsumeRejection, UseRejection } from '../consumables'
 import type { EnhanceTarget } from '../enhance'
 import type { EnhanceRejection } from '../enhancement'
@@ -43,6 +44,8 @@ export type Command =
   | TeleportCommand
   /** 等級任務：站在任務 NPC 旁接取或回報（回報領獎勵），放棄不必靠近；規則與拒絕原因見 runQuestCommand。 */
   | QuestCommand
+  /** 下同伴指令：對單一同伴（編號）或全部（'all'）切換模式（跟隨、待命、攻擊指定的怪）或解散；規則與拒絕原因見 runCompanionCommand。 */
+  | { readonly type: 'companion-command'; readonly companionId: number | 'all'; readonly order: CompanionOrder }
   /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
   /** 使用快捷欄第 slot 格的技能或消耗品。 */
@@ -79,6 +82,7 @@ export type RejectReason =
   | EquipRejection
   | EnhanceRejection
   | RatesRejection
+  | CompanionRejection
 
 export type CommandResult = { readonly ok: true } | { readonly ok: false; readonly reason: RejectReason }
 

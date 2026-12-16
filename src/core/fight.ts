@@ -8,7 +8,10 @@ import { activePassives, learnedPassives, type ActivePassives } from './passives
 import { dropLoot } from './ground-items'
 import { attacked, damaged, freeTileNear, provoke, seesThroughStealthOf, spawnMonster, speedFactor, type MonsterState } from './monsters'
 import { startBossTimer } from './bosses'
+import { applyOnCompanion, resolveOnCompanion } from './companion-defense'
+import type { CompanionState } from './companions'
 import { monsterTurn } from './monster-ai'
+import { aimOf, chooseTarget } from './monster-target'
 import { continueCast, monsterCast } from './monster-spells'
 import { tileOf } from './map'
 import { adjustReputation } from './reputation'
@@ -115,6 +118,15 @@ function counterStrike(s: Session, state: CharacterState, monsterId: number, dam
   return state
 }
 
+/** 怪物打同伴：與打玩家同一個受擊結算（命中、迴避、防禦、護盾），事件的對象是同伴；不算玩家的戰鬥。 */
+function monsterAttackCompanion(s: Session, monster: MonsterState, companion: CompanionState) {
+  replaceMonster(s, attacked(monster, s.timeMs))
+  const ranged = (monster.kindData.range ?? 1) > 1
+  const result = resolveOnCompanion(s, companion, { kind: 'physical', attacker: monster.kindData, melee: !ranged })
+  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'companion', id: companion.id }, hit: result.hit, damage: result.damage, ...(ranged ? { ranged: true as const } : {}) })
+  applyOnCompanion(s, companion, result)
+}
+
 /** 怪物的普通攻擊：近戰貼身，遠程（kindData.range 大於 1）從射程邊緣出手；遠程不觸發反應效果（反擊只對近戰），事件帶 ranged。 */
 function monsterAttack(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
   replaceMonster(s, attacked(monster, s.timeMs))
@@ -130,18 +142,25 @@ function monsterAttack(s: Session, state: CharacterState, monster: MonsterState)
 /**
  * 怪物的一步：無法行動就原地不動、出手計時跟著暫停；減速的怪物移動與出手間隔都變慢。
  * 前搖中的怪物只等結算或取消（見 continueCast）；追擊中出手時間到了，會施法的怪先看法術（見 monsterCast），沒有施法才打普通攻擊或移動。無法行動也取消前搖。
+ * 追擊的對象是玩家或同伴（見 chooseTarget）；隱身只對以玩家為對象的追擊有用。
  */
-export function monsterAct(s: Session, state: CharacterState, monster: MonsterState): CharacterState {
-  if (isControlled(monster.status)) {
-    replaceMonster(s, { ...monster, casting: null, nextAttackAt: monster.nextAttackAt + STEP_MS })
+export function monsterAct(s: Session, state: CharacterState, current: MonsterState): CharacterState {
+  if (isControlled(current.status)) {
+    replaceMonster(s, { ...current, casting: null, nextAttackAt: current.nextAttackAt + STEP_MS })
     return state
   }
+  const monster = chooseTarget(s, current)
+  const aim = aimOf(s, monster)
   const speed = speedFactor(monster)
-  const playerHidden = hasStatus(s.playerStatus, 'stealth') && !seesThroughStealthOf(monster.kindData)
-  const turn = monsterTurn(monster, { map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
+  const playerHidden = aim.companion === null && hasStatus(s.playerStatus, 'stealth') && !seesThroughStealthOf(monster.kindData)
+  const turn = monsterTurn(monster, { map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, target: aim.point, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
   if (monster.casting) return continueCast(s, state, monster, monster.casting, turn.monster)
-  const cast = monster.kindData.spells ? monsterCast(s, state, turn.monster, turn.attack) : null
+  const cast = monster.kindData.spells ? monsterCast(s, state, turn.monster, turn.attack, aim.point) : null
   if (cast) return cast
+  if (turn.attack && aim.companion) {
+    monsterAttackCompanion(s, turn.monster, aim.companion)
+    return state
+  }
   if (turn.attack) return monsterAttack(s, state, turn.monster)
   replaceMonster(s, turn.monster)
   return state

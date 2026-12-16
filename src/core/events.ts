@@ -9,7 +9,7 @@ import type { StatusKind } from './status'
 import type { SkillRejection } from './skills'
 
 /** 事件裡指稱戰鬥雙方的方式。 */
-export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number }
+export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number } | { readonly kind: 'companion'; readonly id: number }
 
 export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
 
@@ -142,6 +142,14 @@ export type GameEvent =
   | { readonly type: 'boss-killed'; readonly monsterId: number; readonly kind: string; readonly spawnId: string; readonly respawnMs: number }
   /** 被擊殺的怪物重生了（首領計時到期在場時也是）；monsterId 與它被擊殺前相同。 */
   | { readonly type: 'monster-respawned'; readonly monsterId: number }
+  /** 同伴出現在 (x, y)：召喚或雇用成功後找到空格時、換地圖後補位時（待生成的同伴現身）才發。 */
+  | { readonly type: 'companion-spawned'; readonly companionId: number; readonly kind: string; readonly name: string; readonly x: number; readonly y: number }
+  /** 同伴 HP 歸零被移除（不掉寶、不給經驗）。 */
+  | { readonly type: 'companion-died'; readonly companionId: number; readonly kind: string; readonly name: string }
+  /** 同伴被解散：reason 是玩家下指令（command）或玩家死亡（owner-died，只有種類資料設定為死亡解散的）。 */
+  | { readonly type: 'companion-dismissed'; readonly companionId: number; readonly kind: string; readonly name: string; readonly reason: 'command' | 'owner-died' }
+  /** 同伴的時限到了被移除。 */
+  | { readonly type: 'companion-expired'; readonly companionId: number; readonly kind: string; readonly name: string }
   /** 目標身上掛上了狀態（已有同種狀態時是刷新）；被控制保護擋下或抵抗成功時不發。durationMs 是這次的持續時間。 */
   | { readonly type: 'status-applied'; readonly target: Actor; readonly status: StatusKind; readonly durationMs: number }
   /** 目標身上的狀態結束了：時間到、護盾吸收完，或睡眠被傷害叫醒。 */

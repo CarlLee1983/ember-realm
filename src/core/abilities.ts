@@ -12,6 +12,7 @@ import { castDash, checkDash } from './dash'
 import { canApproach, reachTile } from './movement'
 import { tileOf } from './map'
 import { castHeal, castMagicDamage, castMpRestore, castStealth } from './skill-effects'
+import { castSummon, checkSummon } from './summon'
 import { breakStealth, startBuff } from './status-effects'
 import { castShield, castStatus } from './status-skills'
 import { isControlled, hasStatus } from './status'
@@ -78,6 +79,8 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
   const hpCost = hpCostOf(skill, playerStats(s, state).hpMax)
   const blocked = checkCasting(s, skill) ?? checkSkillUse(skill, { mp: state.mp, hp: state.hp, hpCost }, s.cooldowns[skillId] ?? 0, s.timeMs)
   if (blocked) return { ok: false, reason: blocked }
+  const crowded = effect.kind === 'summon' ? checkSummon(s, skillId, effect) : null
+  if (crowded) return { ok: false, reason: crowded }
   const aimed = effect.kind === 'strike' || effect.kind === 'magic-damage' || (effect.kind === 'status' && effect.target === 'enemy')
   const monster = s.monsters.find(other => other.id === s.target)
   const plan = aimed ? skillPlan(s, skill) : null
@@ -113,6 +116,8 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
     s.character = castStealth(s, paid, effect, skillId)
   } else if (effect.kind === 'dash' && monster) {
     castDash(s, effect, monster)
+  } else if (effect.kind === 'summon') {
+    castSummon(s, paid, skillId, effect)
   }
   if (aimed) breakStealth(s)
   return { ok: true }

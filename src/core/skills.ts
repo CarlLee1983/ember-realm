@@ -38,8 +38,8 @@ export type FireRejection = 'weapon-mismatch' | 'no-ammo' | 'no-target-in-range'
 /** controlled：被暈眩、束縛、冰凍或睡眠，什麼技能都不能用；silenced：被沉默，法術不能用（技藝照常）；casting：施法動作還沒結束。 */
 export type CastRejection = 'controlled' | 'silenced' | 'casting' | 'overloaded'
 
-/** out-of-range：目標在射程外，而且走不到射程內看得到的格子（走得到就改成走過去再施放）。 */
-export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | 'not-enough-hp' | 'passive-skill' | 'out-of-range' | CastRejection | FireRejection
+/** out-of-range：目標在射程外，而且走不到射程內看得到的格子（走得到就改成走過去再施放）；companion-slots-full：召喚要佔的名額不夠，整筆拒絕。 */
+export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | 'not-enough-hp' | 'passive-skill' | 'out-of-range' | 'companion-slots-full' | CastRejection | FireRejection
 
 /** 一次施放要付的資源檢查需要的數字：現有 MP、HP 與這個技能要耗的 HP。 */
 export interface SkillBudget {

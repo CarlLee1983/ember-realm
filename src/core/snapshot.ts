@@ -1,5 +1,7 @@
 import { bossSnapshots, savedBossTimers, type BossSnapshot } from './bosses'
 import { characterSnapshot, type CharacterSnapshot } from './character'
+import { companionSlotsOf, type CompanionSlots } from './companion-slots'
+import { companionSnapshots, type CompanionSnapshot } from './companion-snapshot'
 import { freezeDeep } from './events'
 import { hotbarSnapshot, type HotbarSlotSnapshot } from './hotbar'
 import { inventorySnapshot, type InventorySnapshot } from './inventory'
@@ -46,6 +48,10 @@ export interface Snapshot {
     readonly interactTarget: string | null
   }
   readonly monsters: readonly MonsterSnapshot[]
+  /** 同伴（編號由小到大，含待生成的）；召喚物與傭兵同一份清單。 */
+  readonly companions: readonly CompanionSnapshot[]
+  /** 同伴名額：已用格數與總額（等級、職業與統御加成、硬上限），畫面預覽與按鈕狀態用。 */
+  readonly companionSlots: CompanionSlots
   /** 世界裡每個首領生成點的狀態（可出現或計時中，計時中帶剩餘毫秒）；畫面只顯示目前地圖的。 */
   readonly bosses: readonly BossSnapshot[]
   /** 玩家職業的每個等級任務（依任務表的順序）：狀態、目標與進度、任務 NPC 與獎勵；NPC 對話與任務紀錄視窗依它出現按鈕，畫面不自己判定規則。建角前為空。 */
@@ -114,6 +120,8 @@ export function buildSnapshot(s: Session): Snapshot {
     character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character), reputationTier(s.reputationRules, character.reputation)),
     player: Object.freeze({ x: s.player.position.x, y: s.player.position.y, destination: destination(s), target: s.target, pickupTarget: s.pickupTarget, interactTarget: s.interactTarget }),
     monsters: Object.freeze(s.monsters.map(monster => monsterSnapshot(monster, s.timeMs))),
+    companions: companionSnapshots(s),
+    companionSlots: Object.freeze(companionSlotsOf(s)),
     bosses: bossSnapshots(s),
     quests: questSnapshots(s),
     groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),

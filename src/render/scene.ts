@@ -253,7 +253,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private positionOf(actor: Actor, snapshot: Snapshot): Point | null {
-    return actor.kind === 'player' ? snapshot.player : this.monsters.positionOf(actor.id)
+    if (actor.kind === 'player') return snapshot.player
+    if (actor.kind === 'companion') return snapshot.companions.find(companion => companion.id === actor.id) ?? null
+    return this.monsters.positionOf(actor.id)
   }
 
   /** 遠程武器與法術的出手：從出手的一方飛到被打的格子 to；近戰沒有飛行物。 */
@@ -276,7 +278,7 @@ export class WorldScene extends Phaser.Scene {
   private swing(attacker: Actor, target: Point) {
     const toward = project(target)
     if (attacker.kind === 'player') this.player.attackToward(this.now, toward)
-    else this.monsters.attackToward(attacker.id, toward, this.now)
+    else if (attacker.kind === 'monster') this.monsters.attackToward(attacker.id, toward, this.now)
   }
 
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */

@@ -9,6 +9,7 @@ import { weaponTypes } from '../data/weapons'
 import type { Attributes } from './character'
 import type { Items } from '../data/items'
 import type { ReactionEffect, SkillDef, Skills } from '../data/skills'
+import type { CompanionKinds, CompanionRules, CompanionSlotRules } from '../data/companions'
 import type { StarterKit } from '../data/starter-kit'
 import type { BossMonsterKind, BossTraits, MonsterKinds, OrdinaryMonsterKind } from '../data/monsters'
 import type { GameEvent } from './events'
@@ -302,6 +303,10 @@ export interface TestGameOptions {
   readonly settlementRoles?: readonly NpcRole[]
   /** 強化資料；預設是正式資料。 */
   readonly enhancement?: EnhancementData
+  /** 同伴種類、行為規則與名額表；預設是正式資料，測試注入小表。 */
+  readonly companionKinds?: CompanionKinds
+  readonly companionRules?: CompanionRules
+  readonly companionSlotRules?: CompanionSlotRules
   /** 快捷欄配置（createGameWithInventory 用）；預設是全空。 */
   readonly hotbar?: SaveData['hotbar']
   /** 倍率（createGameWithCharacter 起用）；預設全 1，讓測試用基礎數值斷言。 */
@@ -312,8 +317,8 @@ export interface TestGameOptions {
 
 /** 測試用的遊戲資料：沒給的用小型測試資料；預設固定種子、沒有怪物種類資料。 */
 function gameOptionsOf(place: GameMap | World, options: TestGameOptions): GameOptions {
-  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData, deathRules, reputationRules, quests, settlementRoles } = options
-  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}), ...(reputationRules ? { reputationRules } : {}), ...(quests ? { quests } : {}), ...(settlementRoles ? { settlementRoles } : {}) }
+  const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData, deathRules, reputationRules, quests, settlementRoles, companionKinds, companionRules, companionSlotRules } = options
+  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}), ...(reputationRules ? { reputationRules } : {}), ...(quests ? { quests } : {}), ...(settlementRoles ? { settlementRoles } : {}), ...(companionKinds ? { companionKinds } : {}), ...(companionRules ? { companionRules } : {}), ...(companionSlotRules ? { companionSlotRules } : {}) }
 }
 
 /** 讀檔會丟掉職業技能清單以外的技能，所以測試用 learned 額外學會的技能要先併進建角職業的清單（最低學習等級 1）。 */

@@ -7,6 +7,7 @@ import { satietyAfterRespawn } from './satiety'
 import { addRecord } from './recovery'
 import { tierRule } from './reputation'
 import { monstersOnEntry } from './bosses'
+import { carryCompanions, dismissOnOwnerDeath } from './companions'
 import { calm } from './monsters'
 import { noStatus } from './status'
 import { portalAt, tileOf, type Tile } from './map'
@@ -24,16 +25,18 @@ function placePlayer(s: Session, at: Tile) {
   s.interactTarget = null
 }
 
-/** 換到另一張地圖：怪物只存在於目前的地圖，進場時依生成點重新生成，之前排隊的重生一併作廢（首領的計時不作廢，見 bosses.ts）；地上的道具各留在自己的地圖。 */
+/** 換到另一張地圖：怪物只存在於目前的地圖，進場時依生成點重新生成，之前排隊的重生一併作廢（首領的計時不作廢，見 bosses.ts）；地上的道具各留在自己的地圖；同伴全部一起帶過來。 */
 function enterMap(s: Session, id: MapId, arrival: Tile) {
   s.mapId = id
   s.map = mapOf(s.world, id)
-  const { player, monster } = findersOf(s, id)
+  const { player, monster, companion } = findersOf(s, id)
   s.pathfinder = player
   s.monsterPathfinder = monster
+  s.companionPathfinder = companion
   placePlayer(s, arrival)
   s.monsters = monstersOnEntry(s)
   s.respawns = []
+  carryCompanions(s)
   emit(s, { type: 'map-changed', mapId: id, name: s.map.name })
   discoverSettlement(s)
   syncZone(s)
@@ -48,6 +51,7 @@ function moveToSettlement(s: Session) {
   }
   placePlayer(s, s.map.spawn)
   s.monsters = s.monsters.map(calm)
+  carryCompanions(s)
   syncZone(s)
 }
 
@@ -64,6 +68,7 @@ export function die(s: Session, state: CharacterState): CharacterState {
   s.inventory = death.inventory
   s.playerStatus = noStatus
   s.buffs = []
+  dismissOnOwnerDeath(s)
   const { dropped } = death
   if (dropped) placeLoot(s, itemLoot(dropped, 1), at, s.deathRules.gearLifetimeMs)
   emit(s, {

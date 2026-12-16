@@ -33,6 +33,11 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
         return plain(hit ? `你攻擊${name}，造成 ${damage} 點傷害` : `你的攻擊沒有命中${name}`)
       }
       const name = actorName(attacker, monsterName)
+      if (target.kind === 'companion' || attacker.kind === 'companion') {
+        const who = actorName(target, monsterName)
+        if (magic) return plain(`${name}的法術擊中${who}，造成 ${damage} 點傷害`)
+        return plain(hit ? `${name}攻擊${who}，造成 ${damage} 點傷害` : `${name}的攻擊沒有命中${who}`)
+      }
       if (magic) return plain(`${name}的法術擊中你，造成 ${damage} 點傷害`)
       return plain(hit ? `${name}攻擊你，造成 ${damage} 點傷害` : `${name}的攻擊沒有命中你`)
     }
@@ -115,6 +120,14 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`你回復了 ${[...(event.hp > 0 ? [`${event.hp} 點 HP`] : []), ...(event.mp > 0 ? [`${event.mp} 點 MP`] : [])].join('、') || '0 點'}`)
     case 'dashed':
       return plain('你向目標衝刺')
+    case 'companion-spawned':
+      return plain(`${event.name}出現在你身旁`)
+    case 'companion-died':
+      return plain(`${event.name}倒下了`)
+    case 'companion-dismissed':
+      return plain(event.reason === 'command' ? `你解散了${event.name}` : `你倒下了，${event.name}消散了`)
+    case 'companion-expired':
+      return plain(`${event.name}的時限到了，消失了`)
     case 'monster-spell-started':
       return plain(`${monsterName(event.monsterId)}開始施放${event.name}，快離開範圍`)
     case 'monster-spell':
@@ -182,5 +195,6 @@ function transactionText({ action, name, enhancement, quantity, gold }: Extract<
 }
 
 function actorName(actor: Actor, monsterName: (id: number) => string): string {
-  return actor.kind === 'player' ? '你' : monsterName(actor.id)
+  if (actor.kind === 'player') return '你'
+  return actor.kind === 'companion' ? '同伴' : monsterName(actor.id)
 }

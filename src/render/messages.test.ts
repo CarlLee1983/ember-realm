@@ -24,6 +24,16 @@ describe('世界階段新事件的訊息欄文字', () => {
     expect(describeEvent({ type: 'monster-spell', monsterId: 4, name: '熔鐵崩震', center, targets: [] }, nameOf)?.text).toBe('熔鐵巨像施放了熔鐵崩震')
   })
 
+  it('同伴事件：出現、倒下、解散（指令或玩家死亡）與時限到；同伴與怪物互打用「同伴」稱呼', () => {
+    expect(describeEvent({ type: 'companion-spawned', companionId: 1, kind: 'guard', name: '燼焰靈', x: 1, y: 0 }, nameOf)?.text).toBe('燼焰靈出現在你身旁')
+    expect(describeEvent({ type: 'companion-died', companionId: 1, kind: 'guard', name: '燼焰靈' }, nameOf)?.text).toBe('燼焰靈倒下了')
+    expect(describeEvent({ type: 'companion-dismissed', companionId: 1, kind: 'guard', name: '燼焰靈', reason: 'command' }, nameOf)?.text).toBe('你解散了燼焰靈')
+    expect(describeEvent({ type: 'companion-dismissed', companionId: 1, kind: 'guard', name: '燼焰靈', reason: 'owner-died' }, nameOf)?.text).toBe('你倒下了，燼焰靈消散了')
+    expect(describeEvent({ type: 'companion-expired', companionId: 1, kind: 'guard', name: '燼焰靈' }, nameOf)?.text).toBe('燼焰靈的時限到了，消失了')
+    expect(describeEvent({ type: 'attack', attacker: { kind: 'companion', id: 1 }, target: { kind: 'monster', id: 4 }, hit: true, damage: 7 }, nameOf)?.text).toBe('同伴攻擊熔鐵巨像，造成 7 點傷害')
+    expect(describeEvent({ type: 'attack', attacker: { kind: 'monster', id: 4 }, target: { kind: 'companion', id: 1 }, hit: false, damage: 0 }, nameOf)?.text).toBe('熔鐵巨像的攻擊沒有命中同伴')
+  })
+
   it('開啟傳送清單與存檔事件不進訊息欄', () => {
     expect(describeEvent({ type: 'teleport-list-opened' }, nameOf)).toBeNull()
   })

@@ -7,6 +7,7 @@ export function cueFor(event: GameEvent): SoundCue | null {
   switch (event.type) {
     case 'attack':
       if (!event.hit) return null
+      if (event.target.kind === 'companion') return null
       return event.target.kind === 'player' ? 'hurt' : 'hit'
     case 'level-up':
       return 'level-up'

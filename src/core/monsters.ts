@@ -38,6 +38,10 @@ export interface MonsterState extends Mover {
   readonly spellReadyAt: readonly number[]
   /** 正在前搖的法術；沒有為 null。前搖期間怪物原地不動，被控制、被沉默（法術）或放棄追擊就取消。 */
   readonly casting: Casting | null
+  /** 追擊中攻擊的對象：同伴編號，null 是玩家（見 monster-target.ts）；放棄追擊或解除鎖定就回到 null。 */
+  readonly target: number | null
+  /** 最近一次打到它的同伴編號；怪物下一次行動時依「同伴是否比玩家更近」決定要不要轉向，用過就清掉。 */
+  readonly hitBy: number | null
   /** 身上的狀態；不存檔，重生就乾淨。 */
   readonly status: StatusState
 }
@@ -114,6 +118,8 @@ function buildMonster(kinds: MonsterKinds, id: number, kind: string, home: Tile,
     nextAttackAt: 0,
     spellReadyAt: [],
     casting: null,
+    target: null,
+    hitBy: null,
     status: noStatus,
   }
 }
@@ -123,19 +129,30 @@ export function spawnMonsters(map: GameMap, kinds: MonsterKinds): MonsterState[]
   return map.monsterSpawns.map((_, index) => spawnMonster(map, kinds, index))
 }
 
-/** 離 home 最近的空格（含 home 本身）：可通行、不在安全區、沒有 NPC、不在 occupied 裡；半徑內都沒有就是 null。 */
-export function freeTileNear(map: GameMap, home: Tile, occupied: readonly Tile[]): Tile | null {
-  const radius = monsterRules.respawnSearchRadius
+interface FreeTileOptions {
+  /** 搜尋半徑（格）；預設是怪物重生的半徑。 */
+  readonly radius?: number
+  /** 安全區內的格子也算空格（同伴可以站在安全區）；預設不算。 */
+  readonly safeZone?: boolean
+}
+
+/** home 周圍的空格（含 home 本身），由近到遠、一樣近依 y、x 排序：可通行、沒有 NPC、不在 occupied 裡，預設也不在安全區。 */
+export function freeTilesNear(map: GameMap, home: Tile, occupied: readonly Tile[], { radius = monsterRules.respawnSearchRadius, safeZone = false }: FreeTileOptions = {}): Tile[] {
   const candidates: Tile[] = []
   for (let y = home.y - radius; y <= home.y + radius; y++) {
     for (let x = home.x - radius; x <= home.x + radius; x++) {
       const tile = { x, y }
-      const blocked = !isWalkable(map, tile) || inSafeZone(map, tile) || map.npcs.some(npc => npc.at.x === x && npc.at.y === y)
+      const blocked = !isWalkable(map, tile) || (!safeZone && inSafeZone(map, tile)) || map.npcs.some(npc => npc.at.x === x && npc.at.y === y)
       if (!blocked && !occupied.some(other => other.x === x && other.y === y)) candidates.push(tile)
     }
   }
   const away = (tile: Tile) => (tile.x - home.x) ** 2 + (tile.y - home.y) ** 2
-  return candidates.sort((a, b) => away(a) - away(b) || a.y - b.y || a.x - b.x)[0] ?? null
+  return candidates.sort((a, b) => away(a) - away(b) || a.y - b.y || a.x - b.x)
+}
+
+/** 離 home 最近的空格（含 home 本身）；半徑內都沒有就是 null。 */
+export function freeTileNear(map: GameMap, home: Tile, occupied: readonly Tile[]): Tile | null {
+  return freeTilesNear(map, home, occupied)[0] ?? null
 }
 
 /** 被攻擊：idle 的怪鎖定玩家，並從此刻起算自己的出手間隔；已在追擊或正在回家的不變。 */
@@ -145,12 +162,12 @@ export function provoke(monster: MonsterState, timeMs: number): MonsterState {
 
 /** 解除鎖定，停在原地。 */
 export function calm(monster: MonsterState): MonsterState {
-  return { ...monster, mode: 'idle', route: [], chaseGoal: null }
+  return { ...monster, mode: 'idle', route: [], chaseGoal: null, target: null, hitBy: null }
 }
 
 /** 放棄追擊：走回生成點，路上不理會玩家。 */
 export function giveUp(monster: MonsterState): MonsterState {
-  return { ...monster, mode: 'returning', route: [], chaseGoal: null }
+  return { ...monster, mode: 'returning', route: [], chaseGoal: null, target: null, hitBy: null }
 }
 
 export function damaged(monster: MonsterState, amount: number): MonsterState {

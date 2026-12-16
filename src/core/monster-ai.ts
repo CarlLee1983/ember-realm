@@ -11,6 +11,8 @@ interface Surroundings {
   /** 怪物用的尋路（不穿過安全區）。 */
   readonly pathfinder: Pathfinder
   readonly player: Point
+  /** 追擊的對象位置：玩家，或怪物鎖定的同伴（見 monster-target.ts）；閒置時的偵測只看玩家。 */
+  readonly target: Point
   readonly timeMs: number
   /** 以速度（格／秒）走一個步長的距離。 */
   readonly stepDistance: (speed: number) => number
@@ -31,7 +33,7 @@ const distanceBetween = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
  * 或玩家隱身而且拉開了距離就放棄；放棄後走回生成點、補滿 HP。
  * 近戰怪走到相鄰；遠程怪（kindData.range 大於 1）走到射程內而且看得到的第一格就停下，在射程邊緣出手。
  */
-export function monsterTurn(monster: MonsterState, { map, pathfinder, player, timeMs, stepDistance, playerHidden }: Surroundings): MonsterTurn {
+export function monsterTurn(monster: MonsterState, { map, pathfinder, player, target, timeMs, stepDistance, playerHidden }: Surroundings): MonsterTurn {
   const { kindData, mode } = monster
   const stay = (next: MonsterState): MonsterTurn => ({ monster: next, attack: false })
   const playerSafe = inSafeZone(map, player)
@@ -44,11 +46,12 @@ export function monsterTurn(monster: MonsterState, { map, pathfinder, player, ti
     const walking = { ...monster, ...travel(pathfinder, monster, monster.home, stepDistance(kindData.moveSpeed)) }
     return stay(walking.route.length > 0 ? walking : { ...calm(walking), hp: kindData.maxHp })
   }
-  if (playerSafe || distanceBetween(monster.position, monster.home) > leashRangeOf(kindData) || (playerHidden && !seenHidden)) return stay(giveUp(monster))
+  const targetSeen = chebyshev(monster.position, target) <= stealthRules.detectRange
+  if (inSafeZone(map, target) || distanceBetween(monster.position, monster.home) > leashRangeOf(kindData) || (playerHidden && !targetSeen)) return stay(giveUp(monster))
   const range = kindData.range ?? 1
-  if (range <= 1 ? canStrike(map, monster, player) : canFire(map, monster, player, range)) return { monster, attack: timeMs >= monster.nextAttackAt }
+  if (range <= 1 ? canStrike(map, monster, target) : canFire(map, monster, target, range)) return { monster, attack: timeMs >= monster.nextAttackAt }
   const step = stepDistance(kindData.moveSpeed)
-  if (range <= 1) return stay({ ...monster, ...chase(pathfinder, monster, tileOf(player), step) })
-  const approach = chaseInRange(pathfinder, monster, tileOf(player), step, tile => canSee(map, tile, player, range))
-  return stay({ ...monster, ...(approach.reachable ? approach.mover : chase(pathfinder, monster, tileOf(player), step)) })
+  if (range <= 1) return stay({ ...monster, ...chase(pathfinder, monster, tileOf(target), step) })
+  const approach = chaseInRange(pathfinder, monster, tileOf(target), step, tile => canSee(map, tile, target, range))
+  return stay({ ...monster, ...(approach.reachable ? approach.mover : chase(pathfinder, monster, tileOf(target), step)) })
 }

@@ -45,6 +45,8 @@ export interface ClassDef {
   readonly skills: readonly ClassSkill[]
   /** 建角時才發的起始配備與預設快捷欄；快捷欄的技能格只能放起手技能。 */
   readonly starterKit: StarterKit
+  /** 同伴名額的職業加成（見 GLOSSARY「名額」）；沒給是 0。 */
+  readonly companionSlotBonus?: number
 }
 
 export type Classes = Readonly<Record<string, ClassDef>>
@@ -156,6 +158,7 @@ export const classes: Classes = {
     mpGrowth: [[0, 5], [14, 7], [22, 9], [30, 11]],
     weaponTypes: ['staff', 'one-handed-blade'],
     armorMaterials: ['light'],
+    companionSlotBonus: 3,
     skills: [
       { skillId: 'firebolt', minLevel: 1, starter: true },
       { skillId: 'mend', minLevel: 1, starter: true },
