@@ -1,24 +1,57 @@
 import { expect, type Page } from '@playwright/test'
+import { hotbarSize } from '../src/data/hotbar'
+import { saveVersion } from '../src/core/save'
 
-/** 存檔裡全空的快捷欄（8 格）。 */
-export const emptyHotbar = Array.from({ length: 8 }, () => null)
+/** 存檔裡全空的快捷欄（兩頁共 16 格）。 */
+export const emptyHotbar = Array.from({ length: hotbarSize }, () => null)
+
+/** 守爐衛建角時就學會的技能；存檔 fixture 的 learnedSkills 用它。 */
+export const starterSkills = ['flame-strike', 'ash-ward']
 
 export async function openGame(page: Page) {
   await page.goto('/')
   await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
 }
 
-export async function addPoints(page: Page, attribute: '力量' | '敏捷' | '體質' | '智力', count: number) {
+export async function addPoints(page: Page, attribute: '力量' | '敏捷' | '體質' | '智力' | '精神', count: number) {
   const plus = page.getByRole('button', { name: `增加${attribute}` })
   for (let i = 0; i < count; i++) await plus.click()
 }
 
-/** 建出力 14、敏 10、體 12、智 8 的角色並確認。 */
-export async function createCharacter(page: Page, name = '艾倫') {
+type PointPlan = readonly (readonly ['力量' | '敏捷' | '體質' | '智力' | '精神', number])[]
+
+/** 各職業建角時把點數分完的配法；守爐衛配成力 14、敏 10、體 12、智 8、精 8，既有的存檔與數值斷言都沿用這組。 */
+export const pointPlans: Readonly<Record<string, PointPlan>> = {
+  warden: [['力量', 4], ['敏捷', 2], ['體質', 2], ['智力', 2], ['精神', 2]],
+  ashhunter: [['力量', 2], ['敏捷', 4], ['體質', 2], ['智力', 2], ['精神', 2]],
+  flamespeaker: [['敏捷', 2], ['體質', 2], ['智力', 6], ['精神', 6]],
+  smokewalker: [['力量', 4], ['敏捷', 4], ['體質', 2], ['智力', 2], ['精神', 2]],
+  bladedancer: [['力量', 5], ['敏捷', 4], ['體質', 5]],
+  lampbearer: [['力量', 3], ['敏捷', 2], ['體質', 3], ['智力', 4], ['精神', 3]],
+}
+
+/** 建角第一步：填名稱、按下一步；停在選職業。 */
+export async function submitName(page: Page, name: string) {
   await page.getByLabel('名稱').fill(name)
-  await addPoints(page, '力量', 6)
-  await addPoints(page, '敏捷', 2)
-  await addPoints(page, '體質', 4)
+  await page.getByRole('button', { name: '下一步' }).click()
+}
+
+/** 建角第二步：選職業、按下一步；停在配點。 */
+export async function chooseClass(page: Page, classId: string) {
+  await page.getByTestId(`class-${classId}`).click()
+  await page.getByRole('button', { name: '下一步' }).click()
+}
+
+/** 走完建角的前兩步（名稱、職業），停在配點畫面。 */
+export async function reachPoints(page: Page, classId = 'warden', name = '艾倫') {
+  await submitName(page, name)
+  await chooseClass(page, classId)
+}
+
+/** 建出指定職業的角色並確認（預設守爐衛）。 */
+export async function createCharacter(page: Page, name = '艾倫', classId = 'warden') {
+  await reachPoints(page, classId, name)
+  for (const [attribute, count] of pointPlans[classId] ?? []) await addPoints(page, attribute, count)
   await page.getByRole('button', { name: '確認' }).click()
   await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
 }
@@ -53,7 +86,13 @@ export async function walkThroughPortal(page: Page, portal: { x: number; y: numb
   await expect.poll(() => page.evaluate(() => window.__ember!.drawnMapId())).toBe(mapId)
 }
 
-/** 在選項視窗按「全部設為 1」再關上視窗：新遊戲的倍率預設是 5／5／3，要斷言基礎數值的測試先呼叫它。 */
+/** 在選項視窗按「全部設為 1」再關上視窗：新遊戲的倍率預設是 10／10／3，要斷言基礎數值的測試先呼叫它。 */
+/** 沒穿任何裝備、彈藥欄是空的；存檔 fixture 的 inventory 用 `{ gold, pack, ...noGear }`。 */
+export const noGear = {
+  equipment: { weapon: [null], offhand: [null], head: [null], body: [null], hands: [null], feet: [null], cloak: [null], necklace: [null], ring: [null, null] },
+  ammo: null,
+}
+
 export async function useBaseRates(page: Page) {
   await page.keyboard.press('KeyO')
   const options = page.getByRole('dialog', { name: '選項' })
@@ -62,15 +101,94 @@ export async function useBaseRates(page: Page) {
   await expect(options).toBeHidden()
 }
 
-/** 把經驗倍率調到 rate（選項視窗下拉的選項之一）再關上視窗；甲蟲 1 倍只給 6 點，要升級的測試用它加速。 */
-export async function useExpRate(page: Page, rate: 20) {
-  await page.keyboard.press('KeyO')
-  const options = page.getByRole('dialog', { name: '選項' })
-  await options.getByLabel('經驗倍率').selectOption({ value: String(rate) })
-  await expect.poll(async () => (await snapshotOf(page)).rates.exp).toBe(rate)
-  await page.keyboard.press('KeyO')
-  await expect(options).toBeHidden()
+/**
+ * 重新載入成一個野外入口（11, 1）的守爐衛：1 級、離升級還差 10 點經驗、經驗倍率 20，
+ * 打倒一隻灰燼甲蟲（0.7 × 20 = 14 點）就升到 2 級、剩 4 點；1 到 2 級要 1,500 點，從零開始打太久。
+ */
+export async function startNearLevelUp(page: Page) {
+  const save = {
+    version: saveVersion,
+    savedAt: '2026-12-01T08:00:00.000Z',
+    character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 1490, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+    player: { mapId: 'field', x: 11, y: 1 },
+    inventory: { gold: 0, pack: [], ...noGear },
+    storage: [],
+    learnedSkills: starterSkills,
+    hotbar: emptyHotbar,
+    companions: [],
+    form: null,
+    groundItems: [],
+    visitedSettlements: ['ember-hearth'],
+    bossRespawns: {},
+    quests: {},
+    casualMode: false,
+    muted: false,
+    rates: { exp: 20, gold: 1, drop: 1 },
+  }
+  // 先等兩個畫面幀：前一步（例如改倍率）排定的存檔在下一幀才寫，晚於這裡寫入就會把存檔 fixture 蓋掉。
+  await page.evaluate(
+    text =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            localStorage.setItem('ember-realm:save', text)
+            resolve()
+          }),
+        )
+      }),
+    JSON.stringify(save),
+  )
+  await page.reload()
+  await openGame(page)
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
+
+/** 守爐衛的存檔 fixture：1 級、空背包、沒穿裝備、倍率全 1、站在城鎮出生點；overrides 逐欄覆蓋（`character`、`inventory` 等整個換掉）。 */
+export function wardenSave(overrides: Readonly<Record<string, unknown>> = {}) {
+  return {
+    version: saveVersion,
+    savedAt: '2026-12-01T08:00:00.000Z',
+    character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+    player: { mapId: 'town', x: 11, y: 9 },
+    inventory: { gold: 0, pack: [], ...noGear },
+    storage: [],
+    learnedSkills: starterSkills,
+    hotbar: emptyHotbar,
+    companions: [],
+    form: null,
+    groundItems: [],
+    visitedSettlements: ['ember-hearth'],
+    bossRespawns: {},
+    quests: {},
+    casualMode: false,
+    muted: false,
+    rates: { exp: 1, gold: 1, drop: 1 },
+    ...overrides,
+  }
+}
+
+/**
+ * 把存檔寫進 localStorage 再重新載入成這個存檔的遊戲，等場景跑過幾幀（鏡頭就位，點擊座標換算才準）。
+ * scenario 是 `src/dev-scenarios.ts` 的 E2E 情境名稱（網址 ?scenario=<名稱>）；不給就用正式世界。
+ */
+export async function loadSave(page: Page, save: object, scenario?: string) {
+  const url = scenario === undefined ? '/' : `/?scenario=${scenario}`
+  await page.goto(url)
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), ['ember-realm:save', JSON.stringify(save)] as const)
+  await page.reload()
+  await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+}
+
+/** 點 NPC 所在的格子（NPC 站著不動，位置取自核心快照），角色會走過去互動。 */
+export async function clickNpc(page: Page, id: string) {
+  const npc = (await snapshotOf(page)).npcs.find(other => other.id === id)
+  if (!npc) throw new Error(`這張地圖沒有 NPC ${id}`)
+  await clickTile(page, npc)
+}
+
+/** 訊息欄目前所有訊息。 */
+export const messagesOf = (page: Page) => page.evaluate(() => window.__ember!.messages())
 
 /** 建角後從城鎮出生點走出南邊城門，進入野外。 */
 export async function enterField(page: Page) {

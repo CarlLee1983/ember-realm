@@ -1,8 +1,10 @@
-import { experienceCurve } from '../data/character'
-import { deathRules } from '../data/death'
-import { expToNextLevel, type CharacterState } from './character'
+import type { DeathGrade, DeathRules } from '../data/death'
+import type { CharacterState } from './character'
+import { expToNextLevel, levelAt, totalExperience } from './experience'
+import { instanceInfo } from './enhancement'
+import type { GearRules } from './equipment'
 import type { InventoryState } from './inventory'
-import { equipmentSlots, itemInfo, type ItemInfo, type Items } from './items'
+import type { ItemInfo } from './items'
 import type { Random } from './random'
 
 export interface DeathOutcome {
@@ -12,24 +14,8 @@ export interface DeathOutcome {
   readonly inventory: InventoryState
   /** 實際扣掉的經驗：經驗不足扣、已在底線（1 級、或休閒模式的該級起點）時比應扣的少。 */
   readonly expLost: number
-  /** 掉在地上的那件裝備；沒掉為 null。 */
+  /** 掉在地上的那件裝備實例（帶強化階）；沒掉為 null。 */
   readonly dropped: ItemInfo | null
-}
-
-/** 累計經驗：到這個等級所需的總和加上這一級已有的經驗。 */
-function totalExperience(level: number, exp: number): number {
-  return experienceCurve.slice(0, level - 1).reduce((sum, cost) => sum + cost, 0) + exp
-}
-
-/** 累計經驗對應的等級與該級內的經驗。 */
-function levelAt(total: number): { readonly level: number; readonly exp: number } {
-  let level = 1
-  let exp = total
-  for (let cost = expToNextLevel(level); cost !== null && exp >= cost; cost = expToNextLevel(level)) {
-    exp -= cost
-    level += 1
-  }
-  return { level, exp }
 }
 
 /** 懲罰的基準：目前等級升下一級所需的經驗；已在上限就沿用最後一段。 */
@@ -37,31 +23,46 @@ function levelCost(level: number): number {
   return expToNextLevel(level) ?? expToNextLevel(level - 1) ?? 0
 }
 
-function dropGear(inventory: InventoryState, items: Items, random: Random): Pick<DeathOutcome, 'inventory' | 'dropped'> {
+function dropGear(inventory: InventoryState, gear: GearRules, chanceLimit: number, random: Random): Pick<DeathOutcome, 'inventory' | 'dropped'> {
   // 兩個亂數固定都取，序列不隨有沒有穿裝備而變。
   const chance = random()
   const pick = random()
-  const worn = equipmentSlots.flatMap(slot => {
-    const id = inventory.equipment[slot]
-    const info = id ? itemInfo(items, id) : null
-    return info ? [{ slot, info }] : []
-  })
-  const chosen = chance < deathRules.gearDropChance ? worn[Math.floor(pick * worn.length)] : undefined
+  // 抽選涵蓋所有欄位的每一格（戒指兩格各算一件）；彈藥欄不參與，免得一次死亡就掉整疊箭。
+  const worn = Object.entries(inventory.equipment).flatMap(([slot, cells]) =>
+    cells.flatMap((cell, index) => {
+      const info = cell && instanceInfo(gear, cell)
+      return info ? [{ slot, index, info }] : []
+    }),
+  )
+  const chosen = chance < chanceLimit ? worn[Math.floor(pick * worn.length)] : undefined
   if (!chosen) return { inventory, dropped: null }
-  const bare = { ...inventory, equipment: { ...inventory.equipment, [chosen.slot]: null } }
-  return { inventory: bare, dropped: chosen.info }
+  const cells = (inventory.equipment[chosen.slot] ?? []).map((id, index) => (index === chosen.index ? null : id))
+  return { inventory: { ...inventory, equipment: { ...inventory.equipment, [chosen.slot]: cells } }, dropped: chosen.info }
+}
+
+/** 一次死亡的計算條件：死亡地點的分級、規則表、是否休閒模式與亂數來源。 */
+export interface DeathContext {
+  readonly grade: DeathGrade
+  readonly rules: DeathRules
+  /** 聲望級對掉裝機率的倍率；不影響經驗損失。 */
+  readonly reputationDropFactor: number
+  readonly casual: boolean
+  readonly random: Random
 }
 
 /**
- * 死亡懲罰（見 GLOSSARY）：扣目前等級所需經驗的一定比例，不夠扣就降級（屬性與未分配點數不動）；
- * 另以低機率讓一件身上裝備掉落。休閒模式只扣到該級起點為止，不降級、不掉裝備，也不取亂數。
+ * 死亡懲罰（見 GLOSSARY）：扣目前等級所需經驗的 `基準比例 × 分級倍率`，不夠扣就降級（屬性與未分配點數不動）；
+ * 另以 `min(1, 基準機率 × 分級倍率 × 聲望級倍率)` 的機率讓一件身上裝備掉落。低等級豁免時倍率視為 0，但亂數照取以維持序列。
+ * 休閒模式只扣到該級起點為止，不降級、不掉裝備，也不取亂數。
  */
-export function applyDeath(state: CharacterState, inventory: InventoryState, items: Items, casual: boolean, random: Random): DeathOutcome {
+export function applyDeath(state: CharacterState, inventory: InventoryState, gear: GearRules, { grade, rules, reputationDropFactor, casual, random }: DeathContext): DeathOutcome {
+  const exempt = state.level <= rules.exemptLevel
+  const { expLoss, gearDrop } = exempt ? { expLoss: 0, gearDrop: 0 } : rules.grades[grade]
   const before = totalExperience(state.level, state.exp)
   const floor = casual ? totalExperience(state.level, 0) : 0
-  const after = levelAt(Math.max(floor, before - Math.floor(levelCost(state.level) * deathRules.expLossFraction)))
+  const after = levelAt(Math.max(floor, before - Math.floor(levelCost(state.level) * rules.expLossFraction * expLoss)))
   const lost = { ...state, ...after }
   const expLost = before - totalExperience(after.level, after.exp)
   if (casual) return { state: lost, inventory, expLost, dropped: null }
-  return { state: lost, expLost, ...dropGear(inventory, items, random) }
+  return { state: lost, expLost, ...dropGear(inventory, gear, Math.min(1, rules.gearDropChance * gearDrop * reputationDropFactor), random) }
 }

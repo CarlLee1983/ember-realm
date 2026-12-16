@@ -1,3 +1,5 @@
+import type { PriceTable } from '../data/prices'
+
 /** 整數格座標。 */
 export type Tile = { readonly x: number; readonly y: number }
 
@@ -8,7 +10,7 @@ export function tileOf(point: Point): Tile {
   return { x: Math.round(point.x), y: Math.round(point.y) }
 }
 
-export type Terrain = 'grass' | 'road' | 'water' | 'building' | 'stone'
+export type Terrain = 'grass' | 'road' | 'water' | 'building' | 'stone' | 'ash' | 'rubble' | 'ruin' | 'pit' | 'mud' | 'cliff' | 'vein'
 
 export const walkable: Readonly<Record<Terrain, boolean>> = {
   grass: true,
@@ -16,10 +18,40 @@ export const walkable: Readonly<Record<Terrain, boolean>> = {
   water: false,
   building: false,
   stone: true,
+  ash: true,
+  rubble: true,
+  ruin: false,
+  pit: false,
+  mud: true,
+  cliff: false,
+  vein: false,
+}
+
+/** 擋視線（見 GLOSSARY）：與可通行分開，水面與深坑可走不了卻看得穿，建築與廢牆兩者皆擋；遠程攻擊與範圍技能的視線檢查只看這張表。 */
+export const blocksSight: Readonly<Record<Terrain, boolean>> = {
+  grass: false,
+  road: false,
+  water: false,
+  building: true,
+  stone: false,
+  ash: false,
+  rubble: false,
+  ruin: true,
+  pit: false,
+  mud: false,
+  cliff: true,
+  vein: false,
 }
 
 /** 怪物生成點：種類 id（對應 src/data/monsters.ts）與所在格。 */
 export interface MonsterSpawn {
+  readonly kind: string
+  readonly at: Tile
+}
+
+/** 首領生成點（見 GLOSSARY「首領生成點」）：id 在整個世界唯一且穩定（存檔的重生計時以它為鍵），種類要有 boss 欄位，單隻、固定格子、不遊蕩。 */
+export interface BossSpawn {
+  readonly id: string
   readonly kind: string
   readonly at: Tile
 }
@@ -35,7 +67,8 @@ export interface Rect {
 /** 商店的一項商品：道具 id 與購買價（賣出價另依道具基準價折算，見 shopRules）。 */
 export interface StockEntry {
   readonly itemId: string
-  readonly price: number
+  /** 固定購買價，或依最高等級查的階梯價表（見 stockPrice）。 */
+  readonly price: number | PriceTable
 }
 
 interface NpcBase {
@@ -44,11 +77,15 @@ interface NpcBase {
   readonly at: Tile
 }
 
-/** 城鎮 NPC：商人賣東西、倉庫管理員存取道具、守衛只給一句指引。 */
+/** 城鎮 NPC：商人賣東西、倉庫管理員存取道具、祭司辦理經驗復原與贖罪、傳送師收金幣把玩家送到到訪過的據點、任務 NPC 發放與收回等級任務、招募官賣傭兵契約（offers 是它賣的雇用條目 id）、守衛只給一句指引。 */
 export type NpcDef =
   | (NpcBase & { readonly role: 'merchant'; readonly stock: readonly StockEntry[] })
   | (NpcBase & { readonly role: 'storekeeper' })
-  | (NpcBase & { readonly role: 'guard'; readonly line: string })
+  | (NpcBase & { readonly role: 'priest' })
+  | (NpcBase & { readonly role: 'teleporter' })
+  | (NpcBase & { readonly role: 'quest-giver' })
+  | (NpcBase & { readonly role: 'recruiter'; readonly offers: readonly string[] })
+  | (NpcBase & { readonly role: 'guard'; readonly line: string; readonly infamousLine?: string })
 
 export type NpcRole = NpcDef['role']
 
@@ -61,15 +98,27 @@ export interface Portal {
   readonly arrival: Tile
 }
 
+/** 據點（見 GLOSSARY）：id 在世界裡唯一，name 是顯示名稱；據點的重生點就是所在地圖的出生點。 */
+export interface Settlement {
+  readonly id: string
+  readonly name: string
+  /** 向傳送師傳送「到這個據點」的費用（金幣，非負整數）；按預設金幣倍率平衡，是金幣出口之一（ADR 0004）。 */
+  readonly teleportFee: number
+}
+
 export interface GameMap {
   /** 進入場景時訊息欄顯示的名稱。 */
   readonly name: string
+  /** 有這個欄位的地圖是據點：整張是安全區、沒有怪物；回城與死亡重生落在據點地圖的出生點。非據點地圖綁定哪個據點只由區表決定（見 src/core/zones.ts）。 */
+  readonly settlement?: Settlement
   readonly width: number
   readonly height: number
   readonly terrain: readonly (readonly Terrain[])[]
   /** 玩家出生與重生的位置。 */
   readonly spawn: Tile
   readonly monsterSpawns: readonly MonsterSpawn[]
+  /** 首領生成點，與一般生成點分開；首領的怪物 id 接在一般生成點之後依這份清單的順序編號。 */
+  readonly bossSpawns: readonly BossSpawn[]
   /** 安全區（城鎮）：怪物不會進入，自然回復較快。 */
   readonly safeZone: readonly Rect[]
   /** NPC 站的格子不能通行。 */
@@ -80,9 +129,11 @@ export interface GameMap {
 /** 地圖上除了地形與怪物之外的設定：名稱、城鎮的安全區與 NPC、場景切換點。 */
 export interface MapLayout {
   readonly name?: string
+  readonly settlement?: Settlement
   readonly safeZone?: readonly Rect[]
   readonly npcs?: readonly NpcDef[]
   readonly portals?: readonly Portal[]
+  readonly bossSpawns?: readonly BossSpawn[]
 }
 
 const glyphs: Readonly<Record<string, Terrain>> = {
@@ -91,15 +142,27 @@ const glyphs: Readonly<Record<string, Terrain>> = {
   '~': 'water',
   '#': 'building',
   ',': 'stone',
+  ':': 'ash',
+  ';': 'rubble',
+  '%': 'ruin',
+  O: 'pit',
+  '-': 'mud',
+  '^': 'cliff',
+  '*': 'vein',
+}
+
+/** 這個點所在的格子在矩形內。 */
+export function inRect(rect: Rect, point: Point): boolean {
+  const { x, y } = tileOf(point)
+  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
 }
 
 export function inSafeZone(map: GameMap, point: Point): boolean {
-  const { x, y } = tileOf(point)
-  return map.safeZone.some(zone => x >= zone.x && x < zone.x + zone.width && y >= zone.y && y < zone.y + zone.height)
+  return map.safeZone.some(zone => inRect(zone, point))
 }
 
-/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內都視為地圖資料錯誤。 */
-export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', safeZone = [], npcs = [], portals = [] }: MapLayout = {}): GameMap {
+/** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地、: 灰燼地、; 碎石、% 廢牆（不可通行、擋視線）、O 深坑（不可通行、不擋視線）、- 泥沼（可通行）、^ 斷崖（不可通行、擋視線）、* 餘燼脈（不可通行、不擋視線）。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內、據點地圖沒有整張圈進安全區（所以也不能放怪物）都視為地圖資料錯誤。 */
+export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', settlement, safeZone = [], npcs = [], portals = [], bossSpawns = [] }: MapLayout = {}): GameMap {
   const terrain = rows.map(row =>
     [...row].map(glyph => {
       const kind = glyphs[glyph]
@@ -107,18 +170,26 @@ export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: re
       return kind
     }),
   )
-  const map = { name, width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, safeZone, npcs, portals }
+  const map: GameMap = { name, ...(settlement ? { settlement } : {}), width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, bossSpawns, safeZone, npcs, portals }
   for (const npc of npcs) {
     if (!isWalkable(map, npc.at)) throw new Error(`NPC ${npc.id} 站在不可通行的格子`)
     if (npcs.some(other => other !== npc && other.id === npc.id)) throw new Error(`NPC id 重複：${npc.id}`)
   }
   for (const portal of portals) if (!isWalkable(map, portal.at)) throw new Error(`場景切換點在不可通行的格子：(${portal.at.x}, ${portal.at.y})`)
   for (const { kind, at } of monsterSpawns) if (inSafeZone(map, at)) throw new Error(`怪物 ${kind} 生成在安全區內`)
+  for (const { id, at } of bossSpawns) if (inSafeZone(map, at)) throw new Error(`首領生成點 ${id} 在安全區內`)
+  if (settlement && !terrain.every((line, y) => line.every((_, x) => inSafeZone(map, { x, y })))) throw new Error(`據點 ${settlement.id} 的地圖必須整張都是安全區`)
   return map
 }
 
 export function terrainAt(map: GameMap, tile: Tile): Terrain | undefined {
   return map.terrain[tile.y]?.[tile.x]
+}
+
+/** 這一格擋視線；地圖外視為擋住。 */
+export function blocksSightAt(map: GameMap, tile: Tile): boolean {
+  const terrain = terrainAt(map, tile)
+  return terrain === undefined || blocksSight[terrain]
 }
 
 /** 地形可通行（不計 NPC 站的格子）。 */

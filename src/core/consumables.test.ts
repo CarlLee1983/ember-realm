@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
-import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions } from './test-support'
+import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions, noGear } from './test-support'
 
 const map = parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 8, y: 0 } }])
-const bare = { weapon: null, armor: null }
-const pack = (...entries: [string, number][]) => ({ gold: 0, pack: entries.map(([itemId, quantity]) => ({ itemId, quantity })), equipment: bare })
+const bare = noGear
+const pack = (...entries: [string, number][]) => ({ gold: 0, pack: entries.map(([itemId, quantity]) => ({ itemId, quantity })), ...bare })
 
 function withPotions(entries: [string, number][], options: TestGameOptions = {}) {
   return createGameWithInventory(map, pack(...entries), { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), ...options })
@@ -20,7 +20,7 @@ describe('藥水', () => {
     expect(game.snapshot().character).toMatchObject({ hp: 80, mp: 34 })
     expect(game.snapshot().inventory).toMatchObject({ weight: 1, pack: [{ item: { id: 'tonic' }, quantity: 1 }] })
     expect(game.snapshot().hotbar[3]).toMatchObject({ kind: 'item', quantity: 1 })
-    expect(game.drainEvents()).toEqual([{ type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', hp: 30, mp: 0 }])
+    expect(game.drainEvents()).toEqual([{ type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', enhancement: 0, hp: 30, mp: 0, satiety: 0 }])
   })
 
   it('MP 藥水回復 MP；回復量不超過上限，事件記的是實際回復的量', () => {
@@ -31,8 +31,8 @@ describe('藥水', () => {
 
     expect(game.snapshot().character).toMatchObject({ hp: 110, mp: 34 })
     expect(game.drainEvents()).toEqual([
-      { type: 'item-used', itemId: 'elixir', name: '魔藥', rarity: 'common', hp: 0, mp: 9 },
-      { type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', hp: 10, mp: 0 },
+      { type: 'item-used', itemId: 'elixir', name: '魔藥', rarity: 'common', enhancement: 0, hp: 0, mp: 9, satiety: 0 },
+      { type: 'item-used', itemId: 'tonic', name: '傷藥', rarity: 'common', enhancement: 0, hp: 10, mp: 0, satiety: 0 },
     ])
   })
 
@@ -80,7 +80,7 @@ describe('藥水', () => {
   })
 
   it('用掉藥水讓負重換檔時發出 encumbrance-changed', () => {
-    const game = withPotions([['tonic', 46]], { character: { hp: 50 } })
+    const game = withPotions([['tonic', 41]], { character: { hp: 50 } })
     game.drainEvents()
 
     game.dispatch({ type: 'use-item', itemId: 'tonic' })
@@ -98,7 +98,7 @@ describe('回城', () => {
     return game
   }
 
-  it('用卷軸：回到城鎮出生點、清掉路徑與目標，發出 returned-to-town 與 save-due', () => {
+  it('用卷軸：回到城鎮出生點、清掉路徑與目標，發出 returned-to-settlement 與 save-due', () => {
     const game = farFromTown()
     game.dispatch({ type: 'attack', monsterId: 1 })
     expect(game.snapshot().player.x).toBeGreaterThan(5)
@@ -109,8 +109,8 @@ describe('回城', () => {
     expect(game.snapshot().player).toEqual({ x: 0, y: 0, destination: null, target: null, pickupTarget: null, interactTarget: null })
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'scroll' }, quantity: 1 }])
     expect(game.drainEvents()).toEqual([
-      { type: 'item-used', itemId: 'scroll', name: '卷軸', rarity: 'common', hp: 0, mp: 0 },
-      { type: 'returned-to-town' },
+      { type: 'item-used', itemId: 'scroll', name: '卷軸', rarity: 'common', enhancement: 0, hp: 0, mp: 0, satiety: 0 },
+      { type: 'returned-to-settlement' },
       { type: 'save-due' },
     ])
   })
@@ -120,28 +120,28 @@ describe('回城', () => {
     game.dispatch({ type: 'move', to: { x: 9, y: 0 } })
     game.advance(700)
 
-    game.dispatch({ type: 'return-to-town' })
+    game.dispatch({ type: 'return-to-settlement' })
     game.advance(2000)
 
     expect(game.snapshot().player).toMatchObject({ x: 0, y: 0, destination: null })
   })
 
-  it('return-to-town 指令從背包找卷軸，走同一條路；沒有卷軸就被拒、什麼都不變', () => {
+  it('return-to-settlement 指令從背包找卷軸，走同一條路；沒有卷軸就被拒、什麼都不變', () => {
     const game = farFromTown([['tonic', 1]])
     const before = game.snapshot().player
     game.drainEvents()
 
-    expect(game.dispatch({ type: 'return-to-town' })).toEqual({ ok: false, reason: 'item-not-found' })
+    expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: false, reason: 'item-not-found' })
 
     expect(game.snapshot().player).toEqual(before)
     expect(game.drainEvents()).toEqual([])
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'tonic' }, quantity: 1 }])
   })
 
-  it('return-to-town 指令用掉一張卷軸', () => {
+  it('return-to-settlement 指令用掉一張卷軸', () => {
     const game = farFromTown()
 
-    expect(game.dispatch({ type: 'return-to-town' })).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: true })
 
     expect(game.snapshot().player).toMatchObject({ x: 0, y: 0 })
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'scroll' }, quantity: 1 }])
@@ -157,7 +157,7 @@ describe('回城', () => {
 
     game.drainEvents()
 
-    game.dispatch({ type: 'return-to-town' })
+    game.dispatch({ type: 'return-to-settlement' })
 
     expect(game.snapshot().monsters[0]?.mode).toBe('idle')
     expect(collect(game, 3000).filter(event => event.type === 'attack')).toEqual([])

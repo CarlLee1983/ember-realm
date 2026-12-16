@@ -35,6 +35,13 @@ export function itemIcon(itemId: string): string {
   return path
 }
 
+/** 怪物種類 id 的圖示路徑（同伴借用怪物的圖塊）；資料表沒列就丟例外。 */
+export function monsterIcon(kindId: string): string {
+  const path = monsterArt[kindId]
+  if (!path) throw new Error(`怪物沒有美術：${kindId}`)
+  return path
+}
+
 export function skillIcon(skillId: string): string {
   const path = skillArt[skillId]
   if (!path) throw new Error(`技能沒有美術：${skillId}`)

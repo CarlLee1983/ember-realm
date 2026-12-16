@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
-import { artSizes, terrainArt } from '../data/art'
+import { artSizes, blockFloors, terrainArt } from '../data/art'
 import { variantFor } from './art'
 import { depthOf, project, TILE } from './iso'
 import { palette, panelDepth, panelLayout, textColors } from './theme'
@@ -50,7 +50,7 @@ export class MapLayer {
     return object
   }
 
-  /** 地面整張烤進一個畫布紋理，之後只畫一張圖；建築格底下也鋪草，方塊之間不會露出背景。 */
+  /** 地面整張烤進一個畫布紋理，之後只畫一張圖；建築與廢牆格底下也鋪地面（草或灰燼），方塊之間不會露出背景。 */
   private drawGround() {
     const { map, scene } = this
     const key = `ground-${groundCounter++}`
@@ -62,7 +62,7 @@ export class MapLayer {
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         const terrain = terrainAt(map, { x, y }) ?? 'grass'
-        const path = variantFor(terrainArt[terrain === 'building' ? 'grass' : terrain], { x, y })
+        const path = variantFor(terrainArt[blockFloors[terrain] ?? terrain], { x, y })
         const at = project({ x, y })
         canvas.draw(at.x - TILE.width / 2 - left, at.y - TILE.height / 2 - top, scene.textures.get(path).getSourceImage() as HTMLImageElement, false)
       }
@@ -76,10 +76,11 @@ export class MapLayer {
     const { block } = artSizes
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
-        if (terrainAt(map, { x, y }) !== 'building') continue
+        const terrain = terrainAt(map, { x, y })
+        if (terrain === undefined || blockFloors[terrain] === undefined) continue
         this.buildings.push({ x, y })
         const at = project({ x, y })
-        this.track(this.scene.add.image(at.x, at.y, variantFor(terrainArt.building, { x, y })).setOrigin(0.5, block.baseCenterY / block.height).setDepth(depthOf({ x, y })))
+        this.track(this.scene.add.image(at.x, at.y, variantFor(terrainArt[terrain], { x, y })).setOrigin(0.5, block.baseCenterY / block.height).setDepth(depthOf({ x, y })))
       }
     }
   }

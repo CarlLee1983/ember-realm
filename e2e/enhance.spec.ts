@@ -1,0 +1,225 @@
+import { expect, test, type Page } from '@playwright/test'
+import { saveVersion } from '../src/core/save'
+import { clickTile, emptyHotbar, noGear, openGame, snapshotOf, starterSkills } from './support'
+
+const storageKey = 'ember-realm:save'
+
+/**
+ * 站在城鎮出生點的 3 級劍士：背包有 3 張武器強化卷軸、1 張熾燃武器卷軸、一把 +5 與一把 +6 的生鏽短劍（武器安全線 +6：
+ * +5 → +6 安全，+6 → +7 成功率 45%）、一把沒強化的生鏽短劍，身上武器欄是已到上限（+10）的蛾翼短刃、身體欄是皮背心。
+ */
+const save = {
+  version: saveVersion,
+  savedAt: '2026-12-01T08:00:00.000Z',
+  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+  player: { mapId: 'town', x: 11, y: 9 },
+  inventory: {
+    gold: 12,
+    pack: [
+      { itemId: 'weapon-enhance-scroll', quantity: 3 },
+      { itemId: 'blaze-weapon-scroll', quantity: 1 },
+      { itemId: 'rusty-sword', enhancement: 5, quantity: 1 },
+      { itemId: 'rusty-sword', enhancement: 6, quantity: 1 },
+      { itemId: 'rusty-sword', quantity: 1 },
+    ],
+    equipment: { ...noGear.equipment, weapon: [{ itemId: 'veil-fang', enhancement: 10 }], body: [{ itemId: 'leather-vest', enhancement: 0 }] },
+    ammo: null,
+  },
+  storage: [],
+  learnedSkills: starterSkills,
+  hotbar: emptyHotbar,
+  companions: [],
+  form: null,
+  groundItems: [],
+  visitedSettlements: ['ember-hearth'],
+  bossRespawns: {},
+  quests: {},
+  casualMode: false,
+  muted: false,
+  rates: { exp: 1, gold: 1, drop: 1 },
+}
+
+async function load(page: Page, data: unknown = save) {
+  await page.goto('/')
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(data)] as const)
+  await page.reload()
+  await openGame(page)
+  // 場景跑過幾幀之後鏡頭才就位，點擊座標換算才準。
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+}
+
+const messagesOf = (page: Page) => page.evaluate(() => window.__ember!.messages())
+const floatsOf = (page: Page) => page.evaluate(() => window.__ember!.hud().floats)
+const scrollCount = async (page: Page, id: string) => (await snapshotOf(page)).inventory.pack.find(entry => entry.item.id === id)?.quantity ?? 0
+const swordLevels = async (page: Page) =>
+  (await snapshotOf(page)).inventory.pack
+    .filter(entry => entry.item.id === 'rusty-sword')
+    .map(entry => entry.item.enhancement)
+    .sort()
+
+/** 背包視窗按「使用」武器強化卷軸，打開強化視窗。 */
+async function openEnhanceFromInventory(page: Page) {
+  await page.keyboard.press('KeyI')
+  await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: '使用武器強化卷軸' }).click()
+  const window = page.getByRole('dialog', { name: '強化', exact: true })
+  await expect(window).toBeVisible()
+  return window
+}
+
+test('背包使用強化卷軸不消耗，改開強化視窗：列出身上與背包可強化的武器，到上限的灰顯寫原因，安全的標安全', async ({ page }) => {
+  await load(page)
+
+  const window = await openEnhanceFromInventory(page)
+
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(3)
+  await expect(window).toContainText('強化：武器強化卷軸')
+  await expect(window).toContainText('可強化武器：安全線 +6，過線失敗會毀損')
+  await expect(window.getByTestId('enhance-scrolls')).toHaveText('3')
+  const rows = window.getByTestId('enhance-target')
+  await expect(rows).toHaveText([
+    /\+10 蛾翼短刃.*這件裝備已經強化到上限.*身上（武器）/,
+    /\+5 生鏽短劍.*→ \+6.*成功率 100%（安全）.*背包/,
+    /\+6 生鏽短劍.*→ \+7.*成功率 45%.*背包/,
+    /生鏽短劍.*→ \+1.*成功率 100%（安全）.*背包/,
+  ])
+  await expect(rows.nth(0)).toHaveClass(/disabled/)
+  await expect(rows.nth(0).getByRole('button')).toBeDisabled()
+  await expect(rows.nth(1)).toHaveAttribute('data-selected', 'true')
+  expect(await messagesOf(page)).toEqual([])
+})
+
+test('安全線內單擊「強化」就生效：不彈確認，結果出現在視窗訊息行、訊息欄與角色身上的浮動文字，名稱顯示 +N，視窗保持開啟', async ({ page }) => {
+  await load(page)
+  const window = await openEnhanceFromInventory(page)
+
+  await window.getByRole('button', { name: '強化', exact: true }).click()
+
+  await expect(window.getByTestId('enhance-message')).toHaveText('強化成功！+5 生鏽短劍 → +6')
+  await expect(page.getByRole('dialog', { name: '確認強化' })).toHaveCount(0)
+  expect(await messagesOf(page)).toContain('強化成功！+5 生鏽短劍 → +6')
+  await expect.poll(() => floatsOf(page)).toContain('強化成功 +6')
+  expect(await swordLevels(page)).toEqual([0, 6, 6])
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(2)
+  await expect(window.getByTestId('enhance-scrolls')).toHaveText('2')
+  await expect(window).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '背包' }).getByTestId('pack-item').filter({ hasText: '+6 生鏽短劍' })).toHaveCount(2)
+  // 剛強化好的那件仍被選著，可以接著再強化（+6 → +7 過線，要彈確認）。
+  await expect(window.locator('[data-testid="enhance-target"][data-selected="true"]')).toHaveText(/\+6 生鏽短劍.*→ \+7.*成功率 45%/)
+})
+
+test('過線的嘗試先彈確認，寫明成功率與失敗會毀損；取消不消耗卷軸，確認後結果出現在視窗與訊息欄', async ({ page }) => {
+  await load(page)
+  const window = await openEnhanceFromInventory(page)
+  await window.getByRole('button', { name: '選擇+6 生鏽短劍', exact: true }).click()
+  await expect(window.locator('[data-testid="enhance-target"][data-selected="true"]')).toHaveText(/\+6 生鏽短劍/)
+  const confirm = page.getByRole('dialog', { name: '確認強化' })
+
+  await window.getByRole('button', { name: '強化', exact: true }).click()
+
+  await expect(confirm).toBeVisible()
+  await expect(confirm).toContainText('+6 生鏽短劍 → +7：成功率 45%，失敗會毀損')
+  await confirm.getByRole('button', { name: '取消' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(3)
+  expect(await swordLevels(page)).toEqual([0, 5, 6])
+  expect(await messagesOf(page)).toEqual([])
+
+  await window.getByRole('button', { name: '強化', exact: true }).click()
+  await confirm.getByRole('button', { name: '確認強化' }).click()
+
+  await expect(confirm).toHaveCount(0)
+  await expect(window.getByTestId('enhance-message')).toHaveText(/^強化成功！\+6 生鏽短劍 → \+7$|^強化失敗，\+6 生鏽短劍毀損了$/)
+  const shown = await window.getByTestId('enhance-message').textContent()
+  expect((await messagesOf(page)).at(-1)).toBe(shown)
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(2)
+  // 結果與快照一致：成功就多一把 +7，毀損就少一把 +6。
+  expect(await swordLevels(page)).toEqual(shown?.startsWith('強化成功') ? [0, 5, 7] : [0, 5])
+  await expect.poll(() => floatsOf(page)).toContain(shown?.startsWith('強化成功') ? '強化成功 +7' : '毀損！')
+})
+
+test('卷軸用完，強化視窗跟著關閉；快捷欄上的卷軸按數字鍵也是開視窗，不直接消耗', async ({ page }) => {
+  const one = { ...save, inventory: { ...save.inventory, pack: [{ itemId: 'weapon-enhance-scroll', quantity: 1 }, { itemId: 'rusty-sword', enhancement: 2, quantity: 1 }] }, hotbar: [{ kind: 'item', itemId: 'weapon-enhance-scroll' }, ...emptyHotbar.slice(1)] }
+  await load(page, one)
+  const window = page.getByRole('dialog', { name: '強化', exact: true })
+
+  await page.keyboard.press('Digit1')
+
+  await expect(window).toBeVisible()
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(1)
+  expect((await messagesOf(page)).at(-1)).toBe('強化卷軸要選一件裝備才能使用：請在強化視窗選目標')
+
+  await window.getByRole('button', { name: '強化', exact: true }).click()
+
+  await expect(window).toHaveCount(0)
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(0)
+  expect(await swordLevels(page)).toEqual([3])
+  expect((await messagesOf(page)).at(-1)).toBe('強化成功！+2 生鏽短劍 → +3')
+})
+
+/** 點商人所在的格子（NPC 站著不動，位置取自核心快照）。 */
+async function openShop(page: Page) {
+  const npc = (await snapshotOf(page)).npcs.find(other => other.id === 'merchant')
+  if (!npc) throw new Error('城鎮沒有商人')
+  await clickTile(page, npc)
+  const shop = page.getByRole('dialog', { name: '商店' })
+  await expect(shop).toBeVisible()
+  return shop
+}
+
+test('賣出強化過的裝備先彈確認（取消不賣）；沒強化的照舊單擊就賣', async ({ page }) => {
+  await load(page)
+  const shop = await openShop(page)
+  const confirm = page.getByRole('dialog', { name: '確認賣出' })
+  const gold = async () => (await snapshotOf(page)).inventory.gold
+
+  await shop.getByRole('button', { name: '賣出+6 生鏽短劍' }).click()
+
+  await expect(confirm).toBeVisible()
+  await expect(confirm).toContainText('+6 生鏽短劍 已經強化過')
+  await confirm.getByRole('button', { name: '取消' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(await gold()).toBe(12)
+  expect(await swordLevels(page)).toEqual([0, 5, 6])
+
+  await shop.getByRole('button', { name: '賣出+6 生鏽短劍' }).click()
+  await confirm.getByRole('button', { name: '確認賣出' }).click()
+
+  await expect(confirm).toHaveCount(0)
+  expect(await swordLevels(page)).toEqual([0, 5])
+  expect(await gold()).toBeGreaterThan(12)
+  const afterEnhanced = await gold()
+  await expect.poll(async () => (await messagesOf(page)).at(-1)).toBe(`你賣掉了 +6 生鏽短劍，得到 ${afterEnhanced - 12} 金幣`)
+
+  await shop.getByRole('button', { name: '賣出生鏽短劍', exact: true }).click()
+
+  await expect(confirm).toHaveCount(0)
+  expect(await swordLevels(page)).toEqual([5])
+  expect(await gold()).toBeGreaterThan(afterEnhanced)
+})
+
+test('丟棄強化過的裝備先彈確認：取消不丟，確認後掉在腳下仍是原來的階', async ({ page }) => {
+  await load(page)
+  await page.keyboard.press('KeyI')
+  const inventory = page.getByRole('dialog', { name: '背包' })
+  const confirm = page.getByRole('dialog', { name: '確認丟棄' })
+
+  await inventory.getByRole('button', { name: '丟棄+6 生鏽短劍' }).click()
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: '取消' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect((await snapshotOf(page)).groundItems).toEqual([])
+
+  await inventory.getByRole('button', { name: '丟棄+6 生鏽短劍' }).click()
+  await expect(confirm).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(confirm).toHaveCount(0)
+  expect((await snapshotOf(page)).groundItems).toEqual([])
+
+  await inventory.getByRole('button', { name: '丟棄+6 生鏽短劍' }).click()
+  await confirm.getByRole('button', { name: '確認丟棄' }).click()
+
+  await expect(confirm).toHaveCount(0)
+  const { groundItems } = await snapshotOf(page)
+  expect(groundItems.map(item => item.loot)).toEqual([{ kind: 'item', itemId: 'rusty-sword', name: '生鏽短劍', rarity: 'common', enhancement: 6, quantity: 1 }])
+  expect(await swordLevels(page)).toEqual([0, 5])
+})

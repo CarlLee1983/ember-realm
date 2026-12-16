@@ -1,8 +1,8 @@
 import { parseMap } from '../core/map'
 
 /**
- * 野外：北邊（y 0–7）靠近城鎮，只有被動怪；往南依序是更多被動怪、主動野狼（y ≈ 29–38）、主動野豬（y ≈ 43–50），
- * 最南端的大路盡頭是通往地城的場景切換點。玩家從城鎮進來落在 (11, 1) 與 (12, 1)。
+ * 野外：北邊（y 0–7）靠近城鎮，只有被動怪；往南依序是更多被動怪、主動野狼與遠程的灼喉蜥（y ≈ 29–40）、主動野豬（y ≈ 43–50），
+ * 最南端的大路盡頭是通往地城的場景切換點；近野外與野外深處各有一隻被動的首領守在區域最深處。玩家從城鎮進來落在 (11, 1) 與 (12, 1)。
  */
 export const fieldMap = parseMap(
   [
@@ -75,22 +75,34 @@ export const fieldMap = parseMap(
     { kind: 'ember-moth', at: { x: 9, y: 14 } },
     { kind: 'ember-moth', at: { x: 19, y: 13 } },
     { kind: 'ember-moth', at: { x: 13, y: 18 } },
-    { kind: 'ember-moth', at: { x: 4, y: 21 } },
-    { kind: 'ember-moth', at: { x: 21, y: 23 } },
-    { kind: 'ash-beetle', at: { x: 9, y: 21 } },
+    { kind: 'scorch-mantis', at: { x: 4, y: 21 } },
+    { kind: 'scorch-mantis', at: { x: 21, y: 23 } },
+    { kind: 'scorch-mantis', at: { x: 9, y: 21 } },
     { kind: 'ash-wolf', at: { x: 5, y: 29 } },
     { kind: 'ash-wolf', at: { x: 17, y: 30 } },
-    { kind: 'ash-wolf', at: { x: 9, y: 34 } },
+    { kind: 'ember-crow', at: { x: 9, y: 34 } },
     { kind: 'ash-wolf', at: { x: 20, y: 34 } },
-    { kind: 'ash-wolf', at: { x: 12, y: 38 } },
+    { kind: 'ember-crow', at: { x: 12, y: 38 } },
+    { kind: 'cinder-spitter', at: { x: 15, y: 33 } },
+    { kind: 'cinder-spitter', at: { x: 6, y: 38 } },
     { kind: 'cinder-boar', at: { x: 5, y: 43 } },
     { kind: 'cinder-boar', at: { x: 14, y: 43 } },
     { kind: 'cinder-boar', at: { x: 20, y: 46 } },
     { kind: 'cinder-boar', at: { x: 10, y: 48 } },
     { kind: 'cinder-boar', at: { x: 4, y: 50 } },
+    // 溫馴生物：近野外與野外深處各一種、各兩個生成點，地城沒有。
+    { kind: 'ash-fawn', at: { x: 21, y: 19 } },
+    { kind: 'ash-fawn', at: { x: 2, y: 24 } },
+    { kind: 'scorch-gazelle', at: { x: 9, y: 31 } },
+    { kind: 'scorch-gazelle', at: { x: 3, y: 46 } },
   ],
   {
     name: '野外',
+    // 首領各守所屬練功區的最深處（近野外在南緣空地、野外深處在大路盡頭東側），被動、單隻（見 src/data/zones.ts）。
+    bossSpawns: [
+      { id: 'near-field-boss', kind: 'ash-broodmother', at: { x: 22, y: 26 } },
+      { id: 'deep-field-boss', kind: 'ash-packlord', at: { x: 20, y: 50 } },
+    ],
     portals: [
       { at: { x: 11, y: 0 }, to: 'town', arrival: { x: 11, y: 18 } },
       { at: { x: 12, y: 0 }, to: 'town', arrival: { x: 12, y: 18 } },

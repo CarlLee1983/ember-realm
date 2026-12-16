@@ -29,11 +29,81 @@
   pointer-events: auto;
 }
 
-#overlay .character-window {
+#overlay .create-window {
+  width: 520px;
+}
+
+#overlay .class-picker {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+#overlay .class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 140px;
+}
+
+#overlay .class-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+#overlay .class-choice[aria-pressed='true'] {
+  border-color: var(--ember-label);
+  color: var(--ember-label);
+}
+
+#overlay .class-info {
+  flex: 1;
+  min-width: 0;
+}
+
+#overlay .class-detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+}
+
+#overlay .class-detail dd {
+  margin: 0;
+}
+
+#overlay .class-tags,
+#overlay .class-summary {
+  margin: 0 0 8px;
+  color: var(--ember-muted);
+}
+
+#overlay .reset-window {
+  width: 460px;
+}
+
+#overlay .slot-left,
+#overlay .slot-right {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  max-height: calc(100vh - 32px);
+  top: calc(var(--view-top, 0px) + 16px);
+  max-height: calc(var(--view-height, 100vh) - 32px - 26px * var(--view-scale, 1));
+}
+
+#overlay .slot-left {
+  left: calc(var(--view-left, 0px) + 16px);
+  top: calc(var(--view-top, 0px) + 16px + var(--companion-bar-height, 0px));
+  max-height: calc(var(--view-height, 100vh) - 32px - 26px * var(--view-scale, 1) - var(--companion-bar-height, 0px));
+}
+
+#overlay .slot-right {
+  right: calc(var(--view-right, 0px) + 16px);
+}
+
+#overlay .character-window {
+  width: 340px;
 }
 
 #overlay h2 {
@@ -78,9 +148,16 @@
 
 #overlay ul.attributes li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 3px 0;
+}
+
+#overlay .hint {
+  flex-basis: 100%;
+  font-size: 0.85em;
+  color: var(--ember-muted);
 }
 
 #overlay .label {
@@ -131,19 +208,11 @@
 }
 
 #overlay .service-window {
-  position: absolute;
-  top: 16px;
-  left: 16px;
   width: 420px;
-  max-height: calc(100vh - 32px);
 }
 
 #overlay .dialogue-window {
-  position: absolute;
-  top: 16px;
-  left: 50%;
   width: 360px;
-  transform: translateX(-50%);
 }
 
 #overlay .dialogue-window .line {
@@ -155,17 +224,14 @@
   color: var(--ember-gold);
 }
 
-#overlay .options-window,
-#overlay .skill-window {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-}
-
 #overlay .skill-window .item-name {
   flex: none;
   min-width: 5em;
   white-space: nowrap;
+}
+
+#overlay .skill-window .locked {
+  opacity: 0.55;
 }
 
 #overlay select {
@@ -209,11 +275,47 @@
 }
 
 #overlay .inventory-window {
-  position: absolute;
-  top: 16px;
-  right: 372px;
   width: 400px;
-  max-height: calc(100vh - 32px);
+}
+
+#overlay .equipment-doll {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+#overlay .doll-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 4px 6px;
+  font-size: 0.9em;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
+}
+
+#overlay .doll-slot.occupied {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+#overlay .doll-slot .item-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  word-break: break-all;
+}
+
+#overlay .doll-slot button {
+  align-self: flex-start;
+}
+
+#overlay .occupied {
+  color: var(--ember-muted);
 }
 
 #overlay h3 {
@@ -237,6 +339,7 @@
 }
 
 #overlay .slot,
+#overlay .where,
 #overlay .kind,
 #overlay .weight,
 #overlay .empty {
@@ -289,4 +392,301 @@
   margin-right: 6px;
   vertical-align: middle;
   image-rendering: pixelated;
+}
+
+#overlay .confirm-window {
+  width: 380px;
+}
+
+#overlay .confirm-text {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+
+#overlay .confirm-window .actions {
+  gap: 8px;
+}
+
+#overlay .enhance-window {
+  width: 440px;
+}
+
+#overlay .enhance-window .scroll-info,
+#overlay .enhance-window .scroll-count {
+  margin: 0 0 6px;
+  color: var(--ember-muted);
+}
+
+#overlay .enhance-window li.disabled,
+#overlay .teleport-window li.disabled {
+  opacity: 0.55;
+}
+
+#overlay .warn {
+  color: var(--ember-warning);
+}
+
+#overlay .note,
+#overlay .tag {
+  font-size: 0.85em;
+  color: var(--ember-muted);
+}
+
+#overlay .tag.quest {
+  color: var(--ember-label);
+}
+
+#overlay .quest-entry {
+  margin-bottom: 12px;
+}
+
+#overlay .quest-entry h3 {
+  margin: 0 0 4px;
+}
+
+#overlay .quest-entry p {
+  margin: 0 0 4px;
+}
+
+#overlay .enhance-window .rate.safe {
+  color: var(--ember-gain);
+}
+
+#overlay .enhance-window .rate.risky,
+#overlay .enhance-window .reason {
+  color: var(--ember-warning);
+}
+
+#overlay .enhance-window li[data-selected='true'] {
+  background: var(--ember-block-bg);
+  outline: 1px solid var(--ember-label);
+}
+
+#overlay .detail,
+#overlay .requirement {
+  font-size: 0.85em;
+  color: var(--ember-muted);
+}
+
+#overlay ul.items .detail,
+#overlay ul.items .requirement {
+  flex-basis: 100%;
+}
+
+#overlay .requirement {
+  color: var(--ember-warning);
+}
+
+#overlay .companion-bar {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  top: calc(var(--view-top, 0px) + 16px);
+  left: calc(var(--view-left, 0px) + 16px);
+  box-sizing: border-box;
+  width: 300px;
+  max-height: calc(var(--view-height, 100vh) * 0.6);
+  padding: 6px 10px 8px;
+  font-size: 12px;
+  background: var(--ember-bg);
+  border: 2px solid var(--ember-border);
+  pointer-events: auto;
+}
+
+#overlay .companion-list {
+  overflow: auto;
+}
+
+#overlay .companion-bar header {
+  margin-bottom: 4px;
+}
+
+#overlay .companion-bar h2 {
+  margin: 0;
+  font-size: 1em;
+}
+
+#overlay .companion-slots,
+#overlay .companion-minutes {
+  color: var(--ember-muted);
+}
+
+#overlay .companion-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0;
+  border-top: 1px solid var(--ember-block-border);
+}
+
+#overlay .companion-all {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+#overlay .companion-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#overlay .companion-line .icon {
+  width: 24px;
+  height: 24px;
+  margin-right: 0;
+}
+
+#overlay .companion-name {
+  flex: 1;
+  min-width: 0;
+}
+
+#overlay .hp-bar {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  background: var(--ember-block-bg);
+  border: 1px solid var(--ember-block-border);
+}
+
+#overlay .hp-fill {
+  height: 100%;
+  background: var(--ember-hp-fill);
+}
+
+#overlay .hp-text {
+  position: absolute;
+  inset: 0;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+#overlay .chip {
+  padding: 0 4px;
+  font-size: 11px;
+  border: 1px solid var(--ember-gain);
+}
+
+#overlay .chip.shield {
+  color: var(--ember-shield);
+  border-color: var(--ember-shield);
+}
+
+#overlay .companion-commands {
+  display: flex;
+  gap: 4px;
+}
+
+#overlay .companion-commands button {
+  flex: 1;
+  padding: 1px 4px;
+  font-size: 12px;
+}
+
+#overlay .companion-commands button[aria-pressed='true'] {
+  border-color: var(--ember-label);
+  color: var(--ember-label);
+}
+
+#overlay .companion-bar .message {
+  min-height: 1.4em;
+  margin: 4px 0 0;
+}
+
+body.picking-companion-target canvas {
+  cursor: crosshair;
+}
+
+/* 狀態圖示列：底部面板上緣左側，內部解析度 960 的尺寸再依 --view-scale 縮放；視窗的最大高度留出這一列。 */
+#overlay .status-bar {
+  position: absolute;
+  left: calc(var(--view-left, 0px) + 8px * var(--view-scale, 1));
+  top: calc(var(--view-top, 0px) + var(--view-height, 100vh) - 26px * var(--view-scale, 1));
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+  transform: scale(var(--view-scale, 1));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+#overlay .status-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 3px 0 1px;
+  font: inherit;
+  font-size: 10px;
+  color: var(--ember-text);
+  background: var(--ember-block-bg);
+  border: 2px solid var(--ember-border);
+  pointer-events: auto;
+}
+
+#overlay .status-chip.negative {
+  border-color: var(--ember-loss);
+}
+
+#overlay .status-chip.positive {
+  border-color: var(--ember-gain);
+}
+
+#overlay .status-chip.form {
+  border-color: #5aa7ff;
+  cursor: pointer;
+}
+
+#overlay .status-chip .icon,
+#overlay .status-glyph {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  image-rendering: pixelated;
+}
+
+#overlay .status-glyph {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ember-label);
+}
+
+#overlay .status-stacks {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  min-width: 9px;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 11px;
+  text-align: center;
+  background: var(--ember-bg);
+  border: 1px solid var(--ember-label);
+  border-radius: 6px;
+}
+
+#overlay .status-more {
+  align-self: center;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--ember-muted);
+}
+
+#overlay .form-window .items .modifiers {
+  color: var(--ember-gain);
+}
+
+#overlay .skill-window .reason {
+  color: var(--ember-warning);
+}
+
+#overlay [hidden] {
+  display: none !important;
 }

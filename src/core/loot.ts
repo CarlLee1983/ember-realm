@@ -1,5 +1,6 @@
-import type { LootTable } from '../data/loot'
-import { lootRules } from '../data/loot'
+import type { LootEntry, LootTable } from '../data/loot'
+import { lootRules, rarityRules } from '../data/loot'
+import { legalEnhancement, type EnhancementRules } from './enhancement'
 import { itemInfo, itemRef, type ItemInfo, type ItemRef, type Items } from './items'
 import { isWalkable, type Tile } from './map'
 import type { Random } from './random'
@@ -12,7 +13,7 @@ export type ItemLoot = ItemRef & { readonly kind: 'item'; readonly quantity: num
 export type GoldLoot = { readonly kind: 'gold'; readonly amount: number }
 export type Loot = ItemLoot | GoldLoot
 
-export function itemLoot(info: ItemInfo, quantity: number): ItemLoot {
+export function itemLoot(info: Pick<ItemInfo, 'id' | 'name' | 'rarity' | 'enhancement'>, quantity: number): ItemLoot {
   return { kind: 'item', ...itemRef(info), quantity }
 }
 
@@ -31,22 +32,35 @@ export type LootRates = Pick<Rates, 'drop' | 'gold'>
 
 const baseRates: LootRates = { drop: 1, gold: 1 }
 
+const noQuestItems: ReadonlySet<string> = new Set()
+
+/** 掉寶條目在 1 倍掉寶倍率下的機率：道具稀有度的基準機率乘條目比例，封頂於 1；道具不在資料表為 0。 */
+export function entryChance(items: Items, { itemId, ratio = 1 }: LootEntry): number {
+  const item = items[itemId]
+  return item ? Math.min(1, rarityRules[item.rarity].baseChance * ratio) : 0
+}
+
 export function checkLootTable(table: LootTable, items: Items, kind: string) {
-  for (const { itemId } of table.entries) {
-    if (!items[itemId]) throw new Error(`掉寶表引用了未知的道具：${kind} → ${itemId}`)
+  for (const { itemId, ratio = 1 } of table.entries) {
+    const item = items[itemId]
+    if (!item) throw new Error(`掉寶表引用了未知的道具：${kind} → ${itemId}`)
+    if (!(ratio > 0) || !Number.isFinite(ratio)) throw new Error(`掉寶表的比例必須是正數：${kind} → ${itemId}`)
+    if (item.rarity === 'epic' && table.boss !== true) throw new Error(`史詩道具只能放在首領的掉寶表：${kind} → ${itemId}`)
   }
 }
 
 /**
  * 依掉寶表抽一次：先依條目順序各取一個亂數，再取金幣的機率與數量兩個亂數（金幣沒掉也照取數量），
- * 讓亂數序列只取決於掉寶表，與抽中與否無關。
+ * 讓亂數序列只取決於掉寶表，與抽中與否無關。任務道具的條目有「任務條件」：道具 id 不在 openQuestItems（進行中、還沒收集夠的任務目標）裡就整條略過、不取亂數，
+ * 在條件內時機率和其他條目一樣是 min(1, 基礎 × 掉寶倍率)。
  */
-export function rollLoot(table: LootTable, items: Items, random: Random, rates: LootRates = baseRates): readonly Loot[] {
+export function rollLoot(table: LootTable, items: Items, random: Random, rates: LootRates = baseRates, openQuestItems: ReadonlySet<string> = noQuestItems): readonly Loot[] {
   const chanceOf = (base: number) => Math.min(1, base * rates.drop)
   const drops: Loot[] = []
-  for (const { itemId, chance } of table.entries) {
-    const info = itemInfo(items, itemId)
-    if (random() < chanceOf(chance) && info) drops.push(itemLoot(info, 1))
+  for (const entry of table.entries) {
+    if (items[entry.itemId]?.quest && !openQuestItems.has(entry.itemId)) continue
+    const info = itemInfo(items, entry.itemId)
+    if (random() < chanceOf(entryChance(items, entry)) && info) drops.push(itemLoot(info, entry.quantity ?? 1))
   }
   const { gold } = table
   if (gold) {
@@ -68,20 +82,20 @@ export function savedGroundItems(ground: readonly GroundItem[], timeMs: number):
     x: tile.x,
     y: tile.y,
     remainingMs: expiresAt - timeMs,
-    loot: loot.kind === 'gold' ? { kind: 'gold', amount: loot.amount } : { kind: 'item', itemId: loot.itemId, quantity: loot.quantity },
+    loot: loot.kind === 'gold' ? { kind: 'gold', amount: loot.amount } : { kind: 'item', itemId: loot.itemId, enhancement: loot.enhancement, quantity: loot.quantity },
   }))
 }
 
 /**
- * 從存檔還原，編號從 1 起依序給。道具 id 不在資料表、地圖不在世界裡、那格走不到的（存檔來自別的版本）直接丟掉，
+ * 從存檔還原，編號從 1 起依序給。道具 id 不在資料表、地圖不在世界裡、那格走不到的（存檔來自別的版本）直接丟掉，強化階夾回合法值，
  * 與背包的還原一樣不讓遊戲開不起來。
  */
-export function restoreGroundItems(saved: SaveData['groundItems'], items: Items, world: World, timeMs: number): readonly GroundItem[] {
+export function restoreGroundItems(saved: SaveData['groundItems'], rules: EnhancementRules, world: World, timeMs: number): readonly GroundItem[] {
   const restored: GroundItem[] = []
   for (const { mapId, x, y, remainingMs, loot } of saved) {
     const map = world.maps[mapId]
-    const info = loot.kind === 'item' ? itemInfo(items, loot.itemId) : null
-    const known: Loot | null = loot.kind === 'gold' ? loot : info && itemLoot(info, loot.quantity)
+    const info = loot.kind === 'item' ? itemInfo(rules.items, loot.itemId) : null
+    const known: Loot | null = loot.kind === 'gold' ? loot : info && itemLoot({ ...info, enhancement: legalEnhancement(rules, loot) }, loot.quantity)
     if (!map || !known || !isWalkable(map, { x, y })) continue
     restored.push(placeOnGround(restored.length + 1, mapId, known, { x, y }, timeMs, remainingMs))
   }

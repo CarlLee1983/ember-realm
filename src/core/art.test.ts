@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { goldArt, itemArt, monsterArt, npcArt, playerArt, skillArt, terrainArt } from '../data/art'
+import { companionKinds } from '../data/companions'
+import { forms } from '../data/forms'
+import { goldArt, itemArt, monsterArt, monsterScale, npcArt, playerArt, skillArt, terrainArt } from '../data/art'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
@@ -29,8 +31,20 @@ describe('美術資料表', () => {
     expect([...files].filter(path => !listed.includes(path))).toEqual([])
   })
 
+  it('每個同伴種類（召喚物與傭兵）與每個形態借用的外觀都是有圖的怪物種類', () => {
+    const borrowed = [...Object.entries(companionKinds).map(([id, kind]) => [`同伴 ${id}`, kind.art]), ...Object.entries(forms).map(([id, form]) => [`形態 ${id}`, form.art])]
+
+    expect(borrowed.filter(([, art]) => !(art! in monsterArt))).toEqual([])  })
+
   it('各種怪物用不同的圖，一眼分得出來；每個道具用不同的圖示', () => {
     expect(new Set(Object.values(monsterArt)).size).toBe(Object.keys(monsterKinds).length)
     expect(new Set(Object.values(itemArt)).size).toBe(Object.keys(items).length)
+  })
+
+  it('放大倍數只列在有圖的怪物上，正好是每一隻首領種類放大成 2 倍', () => {
+    expect(Object.keys(monsterScale).filter(kind => !(kind in monsterArt))).toEqual([])
+    const bosses = Object.entries(monsterKinds).filter(([, kind]) => kind.boss !== undefined).map(([id]) => id)
+    expect(Object.keys(monsterScale).sort()).toEqual(bosses.sort())
+    for (const kind of bosses) expect(monsterScale[kind], kind).toBe(2)
   })
 })

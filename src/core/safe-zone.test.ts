@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { STEP_MS } from './game'
 import { parseMap } from './map'
-import { createGameWithInventory, monsterKind, scriptedRandom } from './test-support'
+import { createGameWithInventory, monsterKind, scriptedRandom, noGear } from './test-support'
 
-const bare = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
+const bare = { gold: 0, pack: [], ...noGear }
 const row = '..........'
 /** x 0–3 是安全區；怪物在 (6, 0)。 */
 const zone = [{ x: 0, y: 0, width: 4, height: 1 }]

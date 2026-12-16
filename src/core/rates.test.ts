@@ -3,8 +3,9 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSaveText, serializeSave } from './save'
-import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills } from './test-support'
+import { collectUntil, createGameWithCharacter, createTestGame, monsterKind, scriptedRandom, singleMapWorld, testItems, testSkills, saveGear, testClasses, gearData } from './test-support'
 import type { LootTable } from '../data/loot'
+import { rateRules } from '../data/rates'
 import type { GameEvent } from './events'
 
 const savedAt = new Date('2026-12-14T03:04:05.000Z')
@@ -22,8 +23,19 @@ function kill(rates: { exp?: number; gold?: number; drop?: number }, loot: LootT
 }
 
 describe('倍率預設與指令', () => {
-  it('新遊戲預設經驗 5、金幣 5、掉寶 3', () => {
-    expect(createTestGame(line, { monsterKinds }).snapshot().rates).toEqual({ exp: 5, gold: 5, drop: 3 })
+  it('新遊戲預設經驗 10、金幣 10、掉寶 3（ADR 0004）', () => {
+    expect(createTestGame(line, { monsterKinds }).snapshot().rates).toEqual({ exp: 10, gold: 10, drop: 3 })
+  })
+
+  it('倍率資料：範圍 1 到 50，下拉段數 1、2、3、5、10、20、50 都在範圍內、遞增，含最小值、最大值與三個預設值', () => {
+    const { min, max, steps, defaults } = rateRules
+
+    expect([min, max]).toEqual([1, 50])
+    expect(steps).toEqual([1, 2, 3, 5, 10, 20, 50])
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps)
+    for (const step of steps) expect(step).toBeGreaterThanOrEqual(min)
+    for (const step of steps) expect(step).toBeLessThanOrEqual(max)
+    expect(steps).toEqual(expect.arrayContaining([min, max, defaults.exp, defaults.gold, defaults.drop]))
   })
 
   it('set-rates 只改給了的項目，立即生效並發出 save-due', () => {
@@ -44,15 +56,15 @@ describe('倍率預設與指令', () => {
     expect(game.drainEvents()).toEqual([])
   })
 
-  it('範圍是 1 到 20（含頭尾）：超出、非有限數字整筆拒絕，其他項也不套用', () => {
+  it('範圍是 1 到 50（含頭尾）：接受 50，51、0 與非有限數字整筆拒絕，其他項也不套用', () => {
     const game = createGameWithCharacter(line, { monsterKinds, rates: { exp: 2, gold: 3, drop: 4 } })
 
-    expect(game.dispatch({ type: 'set-rates', exp: 1, gold: 20 })).toEqual({ ok: true })
-    for (const bad of [0.99, 20.01, 0, -1, Number.NaN, Infinity]) {
+    expect(game.dispatch({ type: 'set-rates', exp: 1, gold: 50 })).toEqual({ ok: true })
+    for (const bad of [0.99, 50.01, 51, 0, -1, Number.NaN, Infinity]) {
       expect(game.dispatch({ type: 'set-rates', drop: 5, exp: bad }), String(bad)).toEqual({ ok: false, reason: 'invalid-rate' })
     }
 
-    expect(game.snapshot().rates).toEqual({ exp: 1, gold: 20, drop: 4 })
+    expect(game.snapshot().rates).toEqual({ exp: 1, gold: 50, drop: 4 })
   })
 
   it('建角前不能調整', () => {
@@ -105,17 +117,18 @@ describe('金幣倍率', () => {
 })
 
 describe('掉寶倍率', () => {
-  const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', quantity: 1 }
-  const swordAt = (chance: number): LootTable => ({ entries: [{ itemId: 'sword', chance }] })
+  const sword = { kind: 'item', itemId: 'sword', name: '短劍', rarity: 'common', enhancement: 0, quantity: 1 }
+  /** 普通的基準機率 0.3（rarityRules）乘 ratio 就是條目機率。 */
+  const swordAt = (ratio: number): LootTable => ({ entries: [{ itemId: 'sword', ratio }] })
 
-  it('機率乘倍率：0.1 的條目在 3 倍時等同 0.3', () => {
-    expect(lootOf(kill({ drop: 3 }, swordAt(0.1), [0.29]))).toEqual([sword])
-    expect(lootOf(kill({ drop: 3 }, swordAt(0.1), [0.31]))).toEqual([])
-    expect(lootOf(kill({ drop: 1 }, swordAt(0.1), [0.29]))).toEqual([])
+  it('機率乘倍率：比例 1/3 的普通條目（機率 0.1）在 3 倍時等同 0.3', () => {
+    expect(lootOf(kill({ drop: 3 }, swordAt(1 / 3), [0.29]))).toEqual([sword])
+    expect(lootOf(kill({ drop: 3 }, swordAt(1 / 3), [0.31]))).toEqual([])
+    expect(lootOf(kill({ drop: 1 }, swordAt(1 / 3), [0.29]))).toEqual([])
   })
 
-  it('封頂於必定掉落：0.4 的條目在 3 倍時，亂數再大也掉', () => {
-    expect(lootOf(kill({ drop: 3 }, swordAt(0.4), [0.9999]))).toEqual([sword])
+  it('封頂於必定掉落：機率 0.42 的條目在 3 倍時，亂數再大也掉', () => {
+    expect(lootOf(kill({ drop: 3 }, swordAt(1.4), [0.9999]))).toEqual([sword])
   })
 
   it('金幣的掉落機率也乘掉寶倍率', () => {
@@ -132,12 +145,21 @@ describe('倍率存檔', () => {
     game.dispatch({ type: 'set-rates', exp: 12, gold: 2, drop: 9.5 })
 
     const saved = game.save(savedAt)
-    const parsed = parseSaveText(serializeSave(saved ?? ({} as never)))
+    const parsed = parseSaveText(serializeSave(saved ?? ({} as never)), testClasses, saveGear)
     if (!parsed.ok) throw new Error('存檔應該能讀回')
-    const loaded = createGame({ world: singleMapWorld(line), random: mulberry32(1), monsterKinds, items: testItems, skills: testSkills, save: parsed.save })
+    const loaded = createGame({ world: singleMapWorld(line), random: mulberry32(1), monsterKinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
 
     expect(saved?.rates).toEqual({ exp: 12, gold: 2, drop: 9.5 })
     expect(loaded.snapshot().rates).toEqual({ exp: 12, gold: 2, drop: 9.5 })
+  })
+
+  it('倍率在範圍內但不在下拉段數裡（例如 30）的存檔照樣能讀，存檔含 50 可讀', () => {
+    const save = createGameWithCharacter(line, { monsterKinds }).save(savedAt)
+    if (!save) throw new Error('已建角的遊戲應該能存檔')
+
+    const parsed = parseSaveText(JSON.stringify({ ...save, rates: { exp: 30, gold: 50, drop: 1 } }), testClasses, saveGear)
+
+    expect(parsed).toMatchObject({ ok: true, save: { rates: { exp: 30, gold: 50, drop: 1 } } })
   })
 
   it('存檔缺倍率或倍率超出範圍就被拒絕', () => {
@@ -145,8 +167,8 @@ describe('倍率存檔', () => {
     if (!save) throw new Error('已建角的遊戲應該能存檔')
     const { rates: _omitted, ...withoutRates } = save
 
-    expect(parseSaveText(JSON.stringify(withoutRates))).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates' })
-    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, gold: 21 } }))).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.gold' })
-    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, exp: 0.5 } }))).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.exp' })
+    expect(parseSaveText(JSON.stringify(withoutRates), testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates' })
+    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, gold: 51 } }), testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.gold' })
+    expect(parseSaveText(JSON.stringify({ ...save, rates: { ...save.rates, exp: 0.5 } }), testClasses, saveGear)).toEqual({ ok: false, reason: 'invalid-structure', detail: 'rates.exp' })
   })
 })

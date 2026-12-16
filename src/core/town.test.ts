@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import { classes } from '../data/classes'
+import { enhancementData } from '../data/enhancement'
+import { equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
-import { starterKit } from '../data/starter-kit'
+import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
+import { trainingZones } from '../data/zones'
 import { createGame, type Game } from './game'
 import { inSafeZone, isWalkable, type GameMap, type Tile } from './map'
 import { mulberry32 } from './random'
+import { lineOfSight } from './sight'
 import { collectUntil } from './test-support'
 
-const points = { str: 6, dex: 2, con: 4, int: 0 }
-const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills })
+const points = { str: 6, dex: 2, con: 4, int: 0, spi: 0 }
+const newGame = () => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData })
 
 /** 地形上走得到：從 from 以四向相鄰一格格擴張，看能不能到 to（不依賴尋路內部）。 */
 function reachable(map: GameMap, from: Tile, to: Tile): boolean {
@@ -30,20 +35,27 @@ function reachable(map: GameMap, from: Tile, to: Tile): boolean {
 
 /** 建好角色（倍率調成 1：這裡驗證的是資料本身的基礎數值），從城鎮出生點走到南邊城門，進入野外（落在 (11, 1)）。 */
 function enterField(game: Game) {
-  game.dispatch({ type: 'create-character', name: '艾倫', points })
+  game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points })
   game.dispatch({ type: 'set-rates', exp: 1, gold: 1, drop: 1 })
   game.dispatch({ type: 'move', to: { x: 11, y: 19 } })
   collectUntil(game, events => events.some(event => event.type === 'map-changed'))
 }
 
 describe('世界資料', () => {
-  it('三張地圖：城鎮、野外、地城；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('十張地圖：城鎮、野外、地城、餘燼渡、鏽蝕荒原、熄火礦坑、灰冠堡、灰沼、焦風峽谷、熄燈聖殿；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
       ['town', '城鎮', 2],
       ['field', '野外', 4],
-      ['dungeon', '地城', 2],
+      ['dungeon', '地城', 4],
+      ['ferry', '餘燼渡', 4],
+      ['wastes', '鏽蝕荒原', 4],
+      ['mine', '熄火礦坑', 4],
+      ['keep', '灰冠堡', 4],
+      ['marsh', '灰沼', 4],
+      ['canyon', '焦風峽谷', 4],
+      ['temple', '熄燈聖殿', 2],
     ])
     for (const map of Object.values(world.maps)) {
       for (const portal of map.portals) {
@@ -53,7 +65,30 @@ describe('世界資料', () => {
     }
   })
 
-  it('城鎮整張都是安全區、沒有怪物；三位 NPC 各司其職，商人賣藥水、回城卷軸與入門裝備', () => {
+  it('建築擋視線、水面不擋：隔著一格建築看不到對面，隔著一格水面看得到', () => {
+    /** 每一段橫向連續的該地形，兩端都是可走的格子時，從左端到右端看不看得到。 */
+    const across = (map: GameMap, terrain: 'building' | 'water') => {
+      const seen: boolean[] = []
+      map.terrain.forEach((row, y) =>
+        row.forEach((kind, x) => {
+          if (kind === terrain || row[x + 1] !== terrain) return
+          let end = x + 1
+          while (row[end] === terrain) end += 1
+          if (isWalkable(map, { x, y }) && isWalkable(map, { x: end, y })) seen.push(lineOfSight(map, { x, y }, { x: end, y }))
+        }),
+      )
+      return seen
+    }
+    const buildings = Object.values(world.maps).flatMap(map => across(map, 'building'))
+    const waters = Object.values(world.maps).flatMap(map => across(map, 'water'))
+
+    expect(buildings.length).toBeGreaterThan(0)
+    expect(buildings.every(seen => !seen)).toBe(true)
+    expect(waters.length).toBeGreaterThan(0)
+    expect(waters.every(seen => seen)).toBe(true)
+  })
+
+  it('城鎮整張都是安全區、沒有怪物；六位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
     const game = newGame()
     const town = world.maps.town
 
@@ -65,19 +100,63 @@ describe('世界資料', () => {
     expect((world.maps.dungeon).safeZone).toEqual([])
     expect(game.snapshot().npcs.map(({ id, role, name }) => ({ id, role, name }))).toEqual([
       { id: 'merchant', role: 'merchant', name: '商人' },
+      { id: 'priest', role: 'priest', name: '祭司' },
+      { id: 'teleporter', role: 'teleporter', name: '傳送師' },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員' },
+      { id: 'recruiter', role: 'recruiter', name: '招募官' },
       { id: 'guard', role: 'guard', name: '守衛' },
     ])
     expect(game.snapshot().npcs[0]?.stock.map(({ item, price }) => ({ name: item.name, price }))).toEqual([
       { name: 'HP 藥水', price: 30 },
       { name: '強效 HP 藥水', price: 90 },
       { name: 'MP 藥水', price: 30 },
+      { name: '強效 MP 藥水', price: 90 },
       { name: '回城卷軸', price: 60 },
+      { name: '爐邊麵餅', price: 8 },
+      { name: '煙燻肉乾', price: 20 },
+      { name: '武器強化卷軸', price: 500 },
+      { name: '防具強化卷軸', price: 350 },
+      { name: '屬性重置道具', price: 3400 },
       { name: '生鏽短劍', price: 45 },
       { name: '鍛鐵長劍', price: 220 },
       { name: '皮背心', price: 50 },
+      { name: '灰燼短弓', price: 150 },
+      { name: '餘燼法杖', price: 170 },
+      { name: '煙燼雙刃', price: 190 },
+      { name: '灰燼迴旋刃', price: 190 },
+      { name: '灰燼燈杖', price: 190 },
+      { name: '木製圓盾', price: 50 },
+      { name: '鐵鑄鳶盾', price: 200 },
+      { name: '皮帽', price: 40 },
+      { name: '鐵頂盔', price: 140 },
+      { name: '布手套', price: 35 },
+      { name: '鎖環護手', price: 130 },
+      { name: '皮靴', price: 75 },
+      { name: '鐵脛甲', price: 170 },
+      { name: '灰燼披風', price: 75 },
+      { name: '餘燼斗篷', price: 180 },
+      { name: '骨雕護符', price: 100 },
+      { name: '餘燼墜飾', price: 220 },
+      { name: '銅戒指', price: 60 },
+      { name: '灰燼印戒', price: 250 },
+      { name: '灰燼箭', price: 2 },
+      { name: '技能書：戰意燃燒', price: 150 },
+      { name: '技能書：引火', price: 240 },
+      { name: '技能書：燼目', price: 150 },
+      { name: '技能書：燼步', price: 220 },
+      { name: '技能書：火球', price: 200 },
+      { name: '技能書：睡眠', price: 230 },
+      { name: '技能書：附毒', price: 150 },
+      { name: '技能書：迅影', price: 220 },
+      { name: '技能書：三連刃', price: 220 },
+      { name: '技能書：步影', price: 240 },
+      { name: '技能書：燈戰意', price: 150 },
+      { name: '技能書：號令', price: 220 },
+      { name: '技能書：喚歸', price: 240 },
+      { name: '技能書：喚燼焰靈', price: 200 },
+      { name: '一階變身卷軸', price: 150 },
     ])
-    expect(game.snapshot().npcs[2]?.line).toContain('地城')
+    expect(game.snapshot().npcs.find(npc => npc.id === 'guard')?.line).toContain('地城')
   })
 
   it('新角色從城鎮出生點走得到野外；野外走得到地城', () => {
@@ -93,16 +172,20 @@ describe('世界資料', () => {
     expect(dungeon.portals.every(portal => reachable(dungeon, dungeon.spawn, portal.at))).toBe(true)
   })
 
-  it('5 到 6 種怪物：野外入口附近是被動的甲蟲與飛蛾，往深處是主動的野狼與野豬，地城是更強的主動小鬼與石像，一路掉寶更好', () => {
-    const kindsOf = (map: GameMap) => [...new Set(map.monsterSpawns.map(spawn => spawn.kind))]
+  it('每區有淺處與深處的一般怪：野外入口附近是被動的甲蟲與飛蛾、深一點是焦殼螳，往深處是主動的野狼、餘燼鴉、遠程的灼喉蜥與野豬，地城是更強的主動蝙蝠、小鬼與石像，一路掉寶更好；每區另有一隻被動的首領（溫馴生物不計）', () => {
+    const bosses = trainingZones.map(zone => zone.boss)
+    const kindsOf = (map: GameMap) => [...new Set(map.monsterSpawns.map(spawn => spawn.kind))].filter(kind => !bosses.includes(kind) && !monsterKinds[kind]?.tame)
     const field = world.maps.field
     const dungeon = world.maps.dungeon
     const behaviours = (kinds: readonly string[]) => kinds.map(kind => monsterKinds[kind]?.behaviour)
 
-    expect(kindsOf(field)).toEqual(['ash-beetle', 'ember-moth', 'ash-wolf', 'cinder-boar'])
-    expect(behaviours(kindsOf(field))).toEqual(['passive', 'passive', 'aggressive', 'aggressive'])
-    expect(kindsOf(dungeon)).toEqual(['magma-imp', 'slag-golem'])
-    expect(behaviours(kindsOf(dungeon))).toEqual(['aggressive', 'aggressive'])
+    expect(kindsOf(field)).toEqual(['ash-beetle', 'ember-moth', 'scorch-mantis', 'ash-wolf', 'ember-crow', 'cinder-spitter', 'cinder-boar'])
+    expect(behaviours(kindsOf(field))).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
+    expect(kindsOf(dungeon)).toEqual(['slag-bat', 'magma-imp', 'slag-golem'])
+    expect(behaviours(kindsOf(dungeon))).toEqual(['aggressive', 'aggressive', 'aggressive'])
+    expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(bosses.map(() => 'passive'))
+    expect(field.bossSpawns.map(spawn => spawn.kind)).toEqual(['ash-broodmother', 'ash-packlord'])
+    expect(dungeon.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
     const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))
     expect(Math.min(...kindsOf(dungeon).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
     // 入口附近（離城門落腳點 10 格內）沒有主動怪，主動怪的視野也碰不到落腳點。
@@ -120,13 +203,13 @@ describe('世界資料', () => {
 
     const dropped = collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000).flatMap(event => (event.type === 'loot-dropped' ? [event.loot] : []))
 
-    expect(dropped).toContainEqual({ kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', quantity: 1 })
+    expect(dropped).toContainEqual({ kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', enhancement: 0, quantity: 1 })
     const gold = dropped.find(loot => loot.kind === 'gold')
     expect(gold?.kind === 'gold' && gold.amount).toBeGreaterThanOrEqual(2)
     expect(gold?.kind === 'gold' && gold.amount).toBeLessThanOrEqual(6)
   })
 
-  it('剛建角的劍士在 1 倍下打倒一隻甲蟲得 6 點經驗；預設倍率（經驗 5 倍）下連打約 10 隻甲蟲（含重生的）就升到 2 級', () => {
+  it('剛建角的守爐衛在 1 倍下打倒一隻甲蟲得 1 點經驗（0.7 四捨五入）；經驗倍率調到預設的 10 後每隻甲蟲得 7 點，升 2 級要 1,500 點所以還在 1 級', () => {
     const game = newGame()
     enterField(game)
     expect(game.snapshot().monsters.slice(0, 2).map(({ kind, hp, mode }) => ({ kind, hp, mode }))).toEqual([
@@ -135,33 +218,41 @@ describe('世界資料', () => {
     ])
     game.dispatch({ type: 'attack', monsterId: 1 })
     collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
-    expect(game.snapshot().character).toMatchObject({ level: 1, exp: 6, unspentPoints: 0 })
+    expect(game.snapshot().character).toMatchObject({ level: 1, exp: 1, unspentPoints: 0 })
 
-    game.dispatch({ type: 'set-rates', exp: 5 })
-    for (const monsterId of [2, 3, 4, 5, 1, 2, 3, 4, 5, 1]) {
+    game.dispatch({ type: 'set-rates', exp: 10 })
+    for (const monsterId of [2, 3]) {
       game.dispatch({ type: 'attack', monsterId })
       collectUntil(game, events => events.some(event => event.type === 'killed'), 60_000)
     }
 
-    expect(game.snapshot().character).toMatchObject({ level: 2, unspentPoints: 1 })
+    expect(game.snapshot().character).toMatchObject({ level: 1, exp: 15, unspentPoints: 0 })
   })
 
-  it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1，快捷欄 1 到 6 格依序是三個技能與三種消耗品', () => {
-    const game = createGame({ world, random: mulberry32(1), monsterKinds, items, skills, starterKit })
+  it('新遊戲的倍率預設是經驗 10、金幣 10、掉寶 3，建角時職業是守爐衛', () => {
+    const game = newGame()
+    game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points })
 
-    game.dispatch({ type: 'create-character', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0 } })
+    expect(game.snapshot().rates).toEqual({ exp: 10, gold: 10, drop: 3 })
+    expect(game.snapshot().character).toMatchObject({ classId: 'warden', className: '守爐衛' })
+  })
 
-    const { inventory, hotbar } = game.snapshot()
-    expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['mp-potion', 1], ['return-scroll', 1]])
+  it('起始配備與技能資料有效：新角色帶 HP 藥水 2、MP 藥水 1、回城卷軸 1、限時傳送道具 1，學會烈焰重擊與灰燼護體，快捷欄 1 到 5 格依序是兩個技能與三種消耗品', () => {
+    const game = newGame()
+
+    game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points: { str: 6, dex: 2, con: 4, int: 0, spi: 0 } })
+
+    const { inventory, hotbar, skills: learned } = game.snapshot()
+    expect(learned.map(skill => skill.id)).toEqual(['flame-strike', 'ash-ward'])
+    expect(inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['hp-potion', 2], ['hearth-cake', 3], ['mp-potion', 1], ['return-scroll', 1], ['ember-waymark', 1]])
     expect(hotbar.map(slot => (slot?.kind === 'skill' ? slot.skill.id : slot?.kind === 'item' ? slot.item.id : null))).toEqual([
       'flame-strike',
-      'battle-fervor',
       'ash-ward',
+      null,
       'hp-potion',
       'mp-potion',
       'return-scroll',
-      null,
-      null,
+      ...Array.from({ length: 10 }, () => null),
     ])
   })
 })

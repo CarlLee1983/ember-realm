@@ -4,6 +4,7 @@ import type { SaveStore } from '../../persistence/save-store'
 import { button, el } from './dom'
 import { createImportField } from './import-field'
 import { createRatesField } from './rates-field'
+import { claimSlot, slotClass } from './window-slots'
 
 export interface OptionsWindow {
   toggle(): void
@@ -69,20 +70,24 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
       muted.checked = game.snapshot().muted
     })
 
+    const legacyText = store.legacyText()
+    const exportLegacy = legacyText === null ? [] : [button('匯出舊版存檔', '匯出舊版存檔', () => download('ember-realm-legacy.json', legacyText))]
+
     refresh()
     timer = window.setInterval(refresh, refreshMs)
     panel = el(
       'section',
-      { class: 'window options-window', role: 'dialog', 'aria-label': '選項' },
+      { class: `window options-window ${slotClass('left')}`, role: 'dialog', 'aria-label': '選項' },
       el('header', {}, el('h2', {}, '選項'), button('×', '關閉', close)),
       el('dl', { class: 'info' }, el('dt', {}, '最後存檔'), lastSaved),
       createRatesField(game, message),
       el('label', { class: 'toggle-field' }, casual, '休閒模式：死亡只扣經驗，不降級、不掉裝備'),
       el('label', { class: 'toggle-field' }, muted, '靜音：關閉音效與背景音樂（快捷鍵 M）'),
       message,
-      el('div', { class: 'actions' }, exportSave),
+      el('div', { class: 'actions' }, exportSave, ...exportLegacy),
       createImportField(store, message),
     )
+    claimSlot(root, 'left', close)
     root.append(panel)
   }
 

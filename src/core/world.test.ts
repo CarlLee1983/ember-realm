@@ -2,29 +2,31 @@ import { describe, expect, it } from 'vitest'
 import { createGame } from './game'
 import { parseMap, type Portal } from './map'
 import { mulberry32 } from './random'
-import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills } from './test-support'
+import { asSettlement, testZone } from './test-worlds'
+import { collectUntil, createGameWithCharacter, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, testItems, testSkills, testClasses, gearData, noGear, bossKind } from './test-support'
 import type { World } from './world'
 
-const bare = { gold: 0, pack: [], equipment: { weapon: null, armor: null } }
+const bare = { gold: 0, pack: [], ...noGear }
 const row = (length: number) => '.'.repeat(length)
 
-/** 甲：x 0–7，(7, 0) 通往乙的 (1, 0)，木樁在 (2, 0)；乙：x 0–7，(0, 0) 通往甲的 (6, 0)，木樁在 (5, 0)。城鎮是甲。 */
+/** 甲：x 0–7，(7, 0) 通往乙的 (1, 0)，木樁在 (2, 0)；乙：x 0–11，(0, 0) 通往甲的 (6, 0)，木樁在 (5, 0)、首領在 (11, 0)。城鎮是甲。 */
 function twoMaps(overrides: { readonly aPortal?: Partial<Portal>; readonly bMonster?: 'dummy' | 'brute' } = {}): World {
   const a = parseMap([row(8)], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 2, y: 0 } }], {
     name: '甲',
     portals: [{ at: { x: 7, y: 0 }, to: 'b', arrival: { x: 1, y: 0 }, ...overrides.aPortal }],
   })
-  const b = parseMap([row(8)], { x: 1, y: 0 }, [{ kind: overrides.bMonster ?? 'dummy', at: { x: 5, y: 0 } }], {
+  const b = parseMap([row(12)], { x: 1, y: 0 }, [{ kind: overrides.bMonster ?? 'dummy', at: { x: 5, y: 0 } }], {
     name: '乙',
+    bossSpawns: [{ id: 'b-boss', kind: 'boss', at: { x: 11, y: 0 } }],
     portals: [{ at: { x: 0, y: 0 }, to: 'a', arrival: { x: 6, y: 0 } }],
   })
-  return { maps: { a, b }, start: 'a', town: 'a' }
+  return { maps: { a: asSettlement(a), b }, start: 'a', zones: [testZone('b', 'home', { shallow: [overrides.bMonster ?? 'dummy'] })] }
 }
 
 const dummy = monsterKind()
 /** 乙地圖的主動怪：離乙的落腳點 4 格，一擊就能打死劍士。 */
 const brute = monsterKind({ name: '凶獸', behaviour: 'aggressive', sightRange: 5, attack: 500, attackIntervalMs: 1000, maxHp: 1000 })
-const kinds = { dummy, brute }
+const kinds = { dummy, brute, boss: bossKind() }
 
 function goToB(game: ReturnType<typeof createTestGame>) {
   game.dispatch({ type: 'move', to: { x: 7, y: 0 } })
@@ -87,7 +89,7 @@ describe('怪物只存在於目前的地圖', () => {
 
     game.dispatch({ type: 'move', to: { x: 7, y: 0 } })
     collectUntil(game, found => found.some(event => event.type === 'map-changed'))
-    expect(game.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }])
+    expect(game.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }, { id: 2, x: 11 }])
 
     game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
     collectUntil(game, found => found.some(event => event.type === 'map-changed'))
@@ -96,7 +98,7 @@ describe('怪物只存在於目前的地圖', () => {
 })
 
 describe('地上的道具', () => {
-  const pack = { gold: 0, pack: [{ itemId: 'shell', quantity: 2 }], equipment: { weapon: null, armor: null } }
+  const pack = { gold: 0, pack: [{ itemId: 'shell', quantity: 2 }], ...noGear }
 
   it('留在掉落的那張地圖：換場景後快照看不到，回來還在，仍會依自己的計時消失', () => {
     const game = createGameWithInventory(twoMaps(), pack, { monsterKinds: kinds })
@@ -126,21 +128,21 @@ describe('地上的道具', () => {
     game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
     const events = collectUntil(game, found => found.some(event => event.type === 'map-changed'))
     expect(game.snapshot().groundItems).toEqual([])
-    expect(events).toContainEqual({ type: 'item-expired', groundItemId: id, loot: { kind: 'item', itemId: 'shell', name: '甲殼', rarity: 'common', quantity: 1 } })
+    expect(events).toContainEqual({ type: 'item-expired', groundItemId: id, loot: { kind: 'item', itemId: 'shell', name: '甲殼', rarity: 'common', enhancement: 0, quantity: 1 } })
   })
 })
 
 describe('回城與死亡', () => {
-  it('在乙使用回城卷軸：回到城鎮那張地圖的出生點，發出 map-changed 與 returned-to-town', () => {
+  it('在乙使用回城卷軸：回到乙綁定的據點（甲）的出生點，發出 map-changed 與 returned-to-settlement', () => {
     const game = createGameWithInventory(twoMaps(), { ...bare, pack: [{ itemId: 'scroll', quantity: 1 }] }, { monsterKinds: kinds })
     goToB(game)
     game.drainEvents()
 
-    expect(game.dispatch({ type: 'return-to-town' })).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'return-to-settlement' })).toEqual({ ok: true })
 
-    expect(game.drainEvents().filter(event => event.type === 'map-changed' || event.type === 'returned-to-town')).toEqual([
+    expect(game.drainEvents().filter(event => event.type === 'map-changed' || event.type === 'returned-to-settlement')).toEqual([
       { type: 'map-changed', mapId: 'a', name: '甲' },
-      { type: 'returned-to-town' },
+      { type: 'returned-to-settlement' },
     ])
     expect(game.snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })
   })
@@ -168,10 +170,10 @@ describe('存檔裡的地圖', () => {
     if (!save) throw new Error('已建角的遊戲應該能存檔')
     expect(save.player).toEqual({ mapId: 'b', x: 4, y: 0 })
 
-    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, save })
+    const loaded = createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save })
 
     expect(loaded.snapshot()).toMatchObject({ mapId: 'b', player: { x: 4, y: 0 } })
-    expect(loaded.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }])
+    expect(loaded.snapshot().monsters.map(({ id, x }) => ({ id, x }))).toEqual([{ id: 1, x: 5 }, { id: 2, x: 11 }])
     expect(loaded.save(new Date('2026-12-14T00:00:00.000Z'))).toEqual(save)
   })
 
@@ -179,7 +181,7 @@ describe('存檔裡的地圖', () => {
     const world = twoMaps()
     const save = createGameWithCharacter(world, { monsterKinds: kinds }).save(new Date('2026-12-14T00:00:00.000Z'))
     if (!save) throw new Error('已建角的遊戲應該能存檔')
-    const load = (player: { mapId: string; x: number; y: number }) => createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, save: { ...save, player } })
+    const load = (player: { mapId: string; x: number; y: number }) => createGame({ world, random: mulberry32(1), monsterKinds: kinds, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: { ...save, player } })
 
     expect(load({ mapId: 'gone', x: 3, y: 0 }).snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })
     expect(load({ mapId: 'b', x: 30, y: 0 }).snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })
@@ -195,10 +197,10 @@ describe('世界資料檢查', () => {
     expect(build(twoMaps({ aPortal: { arrival: { x: 0, y: 0 } } }))).toThrow('落腳點本身是場景切換點')
   })
 
-  it('起點或城鎮不在世界裡、任何一張地圖的生成點引用未知怪物種類，都建立失敗', () => {
+  it('起點不在世界裡、任何一張地圖的生成點引用未知怪物種類，都建立失敗', () => {
     const { maps } = twoMaps()
-    expect(build({ maps, start: 'a', town: 'nowhere' })).toThrow('世界沒有這張地圖：nowhere')
-    expect(() => createTestGame(twoMaps({ bMonster: 'brute' }), { monsterKinds: { dummy } })).toThrow('未知的怪物種類：brute')
+    expect(build({ maps, start: 'nowhere', zones: [] })).toThrow('世界沒有這張地圖：nowhere')
+    expect(() => createTestGame(twoMaps({ bMonster: 'brute' }), { monsterKinds: { dummy, boss: bossKind() } })).toThrow('未知的怪物種類：brute')
   })
 
   it('切換點不能放在走不過去的格子上', () => {

@@ -42,6 +42,11 @@ export class Pathfinder {
     return route
   }
 
+  /** from 走得到 to（同一格也算）。 */
+  reaches(from: Tile, to: Tile): boolean {
+    return this.find(from, to) !== null
+  }
+
   /** 目的地不可達時，改走到離它最近、且走得到的格子；一樣近的格子取路程最短的。 */
   findNearest(from: Tile, target: Tile): Tile[] {
     const direct = this.find(from, target)

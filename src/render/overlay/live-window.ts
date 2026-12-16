@@ -1,4 +1,5 @@
 import { button, el } from './dom'
+import { claimSlot, slotClass, type SlotName } from './window-slots'
 
 export interface LiveWindowView {
   /** 目前畫面內容的指紋；回傳 null 代表視窗該關了（NPC 不在旁邊了）。指紋變了才重建。 */
@@ -10,10 +11,11 @@ export interface LiveWindowView {
 export interface LiveWindow {
   open(): void
   close(): void
+  isOpen(): boolean
 }
 
-/** 跟著核心快照即時更新的視窗：內容變了才重建（避免按鈕在點擊中途消失），條件不成立就自己關掉。 */
-export function createLiveWindow(root: HTMLElement, view: LiveWindowView): LiveWindow {
+/** 跟著核心快照即時更新的視窗：內容變了才重建（避免按鈕在點擊中途消失），條件不成立就自己關掉；打開時佔用 slot 槽位，取代同槽的視窗。 */
+export function createLiveWindow(root: HTMLElement, view: LiveWindowView, slot: SlotName): LiveWindow {
   let panel: HTMLElement | null = null
   let shown = ''
   let frame = 0
@@ -29,6 +31,7 @@ export function createLiveWindow(root: HTMLElement, view: LiveWindowView): LiveW
     if (key === null) return close()
     if (panel && key !== shown) {
       const next = view.build(close)
+      next.classList.add(slotClass(slot))
       panel.replaceWith(next)
       panel = next
       shown = key
@@ -40,13 +43,15 @@ export function createLiveWindow(root: HTMLElement, view: LiveWindowView): LiveW
     close()
     const key = view.key()
     if (key === null) return
+    claimSlot(root, slot, close)
     panel = view.build(close)
+    panel.classList.add(slotClass(slot))
     shown = key
     root.append(panel)
     frame = requestAnimationFrame(sync)
   }
 
-  return { open, close }
+  return { open, close, isOpen: () => panel !== null }
 }
 
 /** 視窗標題列：標題與關閉鈕。 */

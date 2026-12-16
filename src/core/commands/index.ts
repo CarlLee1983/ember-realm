@@ -1,7 +1,13 @@
 import type { Session } from '../session'
 import { runCharacterCommand } from './character'
+import { runCompanionCommand } from './companions'
+import { runFormCommand } from './forms'
 import { runGearCommand } from './gear'
+import { hire } from '../hiring'
 import { runHotbarCommand } from './hotbar'
+import { runPriestCommand } from './priest'
+import { runQuestCommand } from '../quests'
+import { teleport } from '../teleport'
 import { runSettingsCommand } from './settings'
 import { runTargetingCommand } from './targeting'
 import type { Command, CommandResult } from './types'
@@ -19,6 +25,7 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'equip':
     case 'unequip':
     case 'drop':
+    case 'enhance':
     case 'buy':
     case 'sell':
     case 'deposit':
@@ -27,14 +34,30 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'set-hotbar':
     case 'use-hotbar':
     case 'use-item':
-    case 'return-to-town':
+    case 'return-to-settlement':
       return runHotbarCommand(s, command)
+    case 'restore-experience':
+    case 'atone':
+      return runPriestCommand(s, command)
+    case 'companion-command':
+      return runCompanionCommand(s, command)
+    case 'end-form':
+      return runFormCommand(s, command)
+    case 'teleport':
+      return teleport(s, command)
+    case 'hire':
+      return hire(s, command)
+    case 'accept-quest':
+    case 'report-quest':
+    case 'abandon-quest':
+      return runQuestCommand(s, command)
     case 'set-casual-mode':
     case 'set-muted':
     case 'set-rates':
       return runSettingsCommand(s, command)
     case 'create-character':
     case 'allocate-points':
+    case 'reset-attributes':
       return runCharacterCommand(s, command)
   }
 }

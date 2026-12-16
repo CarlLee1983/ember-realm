@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { parseMap } from './map'
-import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions } from './test-support'
+import { collect, createGameWithInventory, monsterKind, scriptedRandom, type TestGameOptions, noGear } from './test-support'
 
 const map = parseMap(['..........'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }, { kind: 'dummy', at: { x: 6, y: 0 } }])
-const bare = { weapon: null, armor: null }
+const bare = noGear
 
 /** 技能放在第 1、2、3 格（smash、rally、guard）；0 號怪在隔壁，1 號怪在 6 格外。 */
 function fighter(options: TestGameOptions = {}) {
-  const game = createGameWithInventory(map, { gold: 0, pack: [], equipment: bare }, { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), ...options })
+  const game = createGameWithInventory(map, { gold: 0, pack: [], ...bare }, { monsterKinds: { dummy: monsterKind() }, random: scriptedRandom(0.5, 0.5), learned: ['guard'], ...options })
   game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'smash' } })
   game.dispatch({ type: 'set-hotbar', slot: 1, entry: { kind: 'skill', skillId: 'rally' } })
   game.dispatch({ type: 'set-hotbar', slot: 2, entry: { kind: 'skill', skillId: 'guard' } })
@@ -60,16 +60,29 @@ describe('重擊', () => {
     expect(game.snapshot().player.target).toBeNull()
   })
 
-  it('沒有目標、目標離得太遠都被拒，MP 與冷卻不變', () => {
+  it('沒有目標被拒，MP 與冷卻不變', () => {
     const game = fighter()
 
-    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-target-in-range' })
-    game.dispatch({ type: 'attack', monsterId: 2 })
     expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: false, reason: 'no-target-in-range' })
 
     expect(game.snapshot().character).toMatchObject({ mp: 34 })
     expect(game.snapshot().skills[0]).toMatchObject({ cooldownRemainingMs: 0 })
     expect(game.drainEvents()).toEqual([])
+  })
+
+  it('目標離得太遠：接受指令，MP 與冷卻先不動，走到相鄰才出手並扣 MP', () => {
+    const game = fighter()
+    game.dispatch({ type: 'attack', monsterId: 2 })
+
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
+
+    expect(game.snapshot().character).toMatchObject({ mp: 34 })
+    expect(game.snapshot().skills[0]).toMatchObject({ cooldownRemainingMs: 0 })
+    expect(game.drainEvents()).toEqual([])
+    const events = collect(game, 5000)
+    expect(events.find(event => event.type === 'skill-used')).toEqual({ type: 'skill-used', skillId: 'smash', name: '重擊' })
+    expect(game.snapshot().player).toMatchObject({ x: 5, y: 0 })
+    expect(game.snapshot().character).toMatchObject({ mp: 26 })
   })
 
   it('冷卻中被拒、MP 不扣；冷卻走完就能再用', () => {
@@ -117,14 +130,14 @@ describe('增益', () => {
       { type: 'skill-used', skillId: 'rally', name: '激勵' },
       { type: 'buff-started', skillId: 'rally', name: '激勵', durationMs: 3000 },
     ])
-    expect(game.snapshot().character).toMatchObject({ mp: 24, derived: { attack: 22 } })
+    expect(game.snapshot().character).toMatchObject({ mp: 24, derived: { meleeDamage: 22 } })
     expect(game.snapshot().buffs).toEqual([{ skillId: 'rally', name: '激勵', remainingMs: 3000 }])
 
     expect(collect(game, 2990)).toEqual([])
     expect(game.snapshot().buffs).toEqual([{ skillId: 'rally', name: '激勵', remainingMs: 10 }])
     expect(collect(game, 10)).toEqual([{ type: 'buff-ended', skillId: 'rally', name: '激勵' }])
     expect(game.snapshot().buffs).toEqual([])
-    expect(game.snapshot().character?.derived.attack).toBe(15)
+    expect(game.snapshot().character?.derived.meleeDamage).toBe(15)
   })
 
   it('增益生效時普攻打得更痛，結束後恢復', () => {
@@ -158,7 +171,7 @@ describe('增益', () => {
     game.dispatch({ type: 'use-hotbar', slot: 1 })
     game.dispatch({ type: 'use-hotbar', slot: 2 })
 
-    expect(game.snapshot().character?.derived).toMatchObject({ attack: 22, defense: 11 })
+    expect(game.snapshot().character?.derived).toMatchObject({ meleeDamage: 22, defense: 11 })
     expect(game.snapshot().buffs.map(buff => buff.skillId)).toEqual(['rally', 'guard'])
   })
 
@@ -172,11 +185,11 @@ describe('增益', () => {
   })
 
   it('增益時背包的穿戴比較也算進增益', () => {
-    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'sword', quantity: 1 }], equipment: bare }, { monsterKinds: { dummy: monsterKind() } })
+    const game = createGameWithInventory(map, { gold: 0, pack: [{ itemId: 'sword', quantity: 1 }], ...bare }, { monsterKinds: { dummy: monsterKind() } })
     game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'rally' } })
     game.dispatch({ type: 'use-hotbar', slot: 0 })
 
-    expect(game.snapshot().inventory.pack[0]?.statsIfEquipped).toMatchObject({ attack: 28 })
+    expect(game.snapshot().inventory.pack[0]?.statsIfEquipped).toMatchObject({ meleeDamage: 28 })
   })
 
   it('增益本身不算戰鬥：自然回復照常等待', () => {

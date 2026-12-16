@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { describeEvent } from './messages'
+
+const nameOf = (id: number) => (id === 4 ? '熔鐵巨像' : '怪物')
+
+describe('世界階段新事件的訊息欄文字', () => {
+  it('首領被擊殺：說明幾分鐘後再現', () => {
+    expect(describeEvent({ type: 'boss-killed', monsterId: 4, kind: 'forge-colossus', spawnId: 'dungeon-boss', respawnMs: 600_000 }, nameOf)?.text).toBe('熔鐵巨像被擊倒了，10 分鐘後再現')
+  })
+
+  it('任務進度：沒達成時只報數量，達成時提示回報', () => {
+    expect(describeEvent({ type: 'quest-progress', questId: 'q', name: '清掃甲蟲', current: 1, required: 2, done: false }, nameOf)?.text).toBe('任務「清掃甲蟲」進度 1／2')
+    expect(describeEvent({ type: 'quest-progress', questId: 'q', name: '清掃甲蟲', current: 2, required: 2, done: true }, nameOf)?.text).toBe('任務「清掃甲蟲」目標達成（2／2），回去回報吧')
+  })
+
+  it('傳送：傳送師收費，限時傳送道具免費', () => {
+    expect(describeEvent({ type: 'teleported', fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 600, source: 'teleporter' }, nameOf)?.text).toBe('你被傳送到餘燼渡，花費 600 金幣')
+    expect(describeEvent({ type: 'teleported', fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 0, source: 'charm' }, nameOf)?.text).toBe('你被傳送到餘燼渡')
+  })
+
+  it('怪物範圍施法：開始前搖時提醒離開範圍，結算時報施放', () => {
+    const center = { x: 1, y: 1 }
+    expect(describeEvent({ type: 'monster-spell-started', monsterId: 4, name: '熔鐵崩震', castMs: 2000, shape: { kind: 'self-circle', radius: 3, maxTargets: 4 }, center, tiles: [center] }, nameOf)?.text).toBe('熔鐵巨像開始施放熔鐵崩震，快離開範圍')
+    expect(describeEvent({ type: 'monster-spell', monsterId: 4, name: '熔鐵崩震', center, targets: [] }, nameOf)?.text).toBe('熔鐵巨像施放了熔鐵崩震')
+  })
+
+  it('同伴事件：出現、倒下、解散（指令或玩家死亡）與時限到；同伴與怪物互打用「同伴」稱呼', () => {
+    expect(describeEvent({ type: 'companion-spawned', companionId: 1, kind: 'guard', name: '燼焰靈', x: 1, y: 0 }, nameOf)?.text).toBe('燼焰靈出現在你身旁')
+    expect(describeEvent({ type: 'hired', entryId: 'hearth-blade', kind: 'merc-hearth-blade', name: '爐邊刀手', gold: 700, renewed: false }, nameOf)?.text).toBe('你花 700 金幣雇用了爐邊刀手')
+    expect(describeEvent({ type: 'hired', entryId: 'hearth-blade', kind: 'merc-hearth-blade', name: '爐邊刀手', gold: 700, renewed: true }, nameOf)?.text).toBe('你花 700 金幣替爐邊刀手續約')
+    expect(describeEvent({ type: 'companion-died', companionId: 1, kind: 'guard', name: '燼焰靈' }, nameOf)?.text).toBe('燼焰靈倒下了')
+    expect(describeEvent({ type: 'companion-dismissed', companionId: 1, kind: 'guard', name: '燼焰靈', reason: 'command' }, nameOf)?.text).toBe('你解散了燼焰靈')
+    expect(describeEvent({ type: 'companion-dismissed', companionId: 1, kind: 'guard', name: '燼焰靈', reason: 'owner-died' }, nameOf)?.text).toBe('你倒下了，燼焰靈消散了')
+    expect(describeEvent({ type: 'companion-expired', companionId: 1, kind: 'guard', name: '燼焰靈' }, nameOf)?.text).toBe('燼焰靈的時限到了，消失了')
+    expect(describeEvent({ type: 'attack', attacker: { kind: 'companion', id: 1 }, target: { kind: 'monster', id: 4 }, hit: true, damage: 7 }, nameOf)?.text).toBe('同伴攻擊熔鐵巨像，造成 7 點傷害')
+    expect(describeEvent({ type: 'attack', attacker: { kind: 'monster', id: 4 }, target: { kind: 'companion', id: 1 }, hit: false, damage: 0 }, nameOf)?.text).toBe('熔鐵巨像的攻擊沒有命中同伴')
+  })
+
+  it('形態：變身與解除各一句，形態的狀態施加與結束事件不重複報', () => {
+    expect(describeEvent({ type: 'form-changed', formId: 'ember-claw', name: '燼爪形' }, nameOf)?.text).toBe('你變身成燼爪形')
+    expect(describeEvent({ type: 'form-changed', formId: null, name: null }, nameOf)?.text).toBe('你的形態解除了')
+    expect(describeEvent({ type: 'status-applied', target: { kind: 'player' }, status: 'form', durationMs: 600_000 }, nameOf)).toBeNull()
+    expect(describeEvent({ type: 'status-ended', target: { kind: 'player' }, status: 'form' }, nameOf)).toBeNull()
+  })
+
+  it('開啟傳送清單與存檔事件不進訊息欄', () => {
+    expect(describeEvent({ type: 'teleport-list-opened' }, nameOf)).toBeNull()
+  })
+})

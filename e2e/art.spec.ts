@@ -1,21 +1,29 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickTile, enterField, openGame, snapshotOf } from './support'
+import { saveVersion } from '../src/core/save'
+import { clickTile, emptyHotbar, enterField, openGame, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:save'
 
-/** 三張地圖各自一個站位；背包、快捷欄與腳邊的掉落物都帶齊，截圖才看得到各種圖。 */
+/** 十張地圖各自一個站位；背包、快捷欄與腳邊的掉落物都帶齊，截圖才看得到各種圖。 */
 const scenes = [
   { name: 'town', at: { x: 11, y: 9 } },
   { name: 'field', at: { x: 11, y: 8 } },
   { name: 'dungeon', at: { x: 11, y: 4 } },
+  { name: 'ferry', at: { x: 11, y: 5 } },
+  { name: 'wastes', at: { x: 12, y: 2 } },
+  { name: 'mine', at: { x: 12, y: 6 } },
+  { name: 'keep', at: { x: 13, y: 5 } },
+  { name: 'marsh', at: { x: 11, y: 4 } },
+  { name: 'canyon', at: { x: 11, y: 4 } },
+  { name: 'temple', at: { x: 11, y: 4 } },
 ] as const
 
 function saveAt(mapId: string, at: { x: number; y: number }) {
   const ground = (dx: number, dy: number, loot: object) => ({ mapId, x: at.x + dx, y: at.y + dy, remainingMs: 120_000, loot })
   return {
-    version: 1,
+    version: saveVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
-    character: { name: '阿水', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8 } },
+    character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
     player: { mapId, ...at },
     inventory: {
       gold: 120,
@@ -23,15 +31,21 @@ function saveAt(mapId: string, at: { x: number; y: number }) {
         { itemId: 'hp-potion', quantity: 3 },
         { itemId: 'ash-shell', quantity: 2 },
       ],
-      equipment: { weapon: null, armor: null },
+      ...noGear,
     },
     storage: [],
-    hotbar: [{ kind: 'skill', skillId: 'flame-strike' }, { kind: 'skill', skillId: 'ash-ward' }, { kind: 'item', itemId: 'hp-potion' }, null, null, null, null, null],
+    learnedSkills: starterSkills,
+    hotbar: [{ kind: 'skill', skillId: 'flame-strike' }, { kind: 'skill', skillId: 'ash-ward' }, { kind: 'item', itemId: 'hp-potion' }, ...emptyHotbar.slice(3)],
+    companions: [],
+    form: null,
     groundItems: [
       ground(2, 0, { kind: 'gold', amount: 7 }),
       ground(0, 2, { kind: 'item', itemId: 'iron-sword', quantity: 1 }),
       ground(-2, 0, { kind: 'item', itemId: 'magma-axe', quantity: 1 }),
     ],
+    visitedSettlements: ['ember-hearth'],
+    bossRespawns: {},
+    quests: {},
     casualMode: false,
     muted: false,
     rates: { exp: 1, gold: 1, drop: 1 },
@@ -94,8 +108,8 @@ test('視窗裡的道具與技能圖示是真的圖檔（32×32），不是破�
   await page.keyboard.press('KeyI')
   await page.keyboard.press('KeyK')
   const skills = page.getByRole('dialog', { name: '技能' })
-  await expect(skills.locator('img.icon')).toHaveCount(3)
-  await expect.poll(() => skills.locator('img.icon').evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([32, 32, 32])
+  await expect(skills.locator('img.icon')).toHaveCount(8)
+  await expect.poll(() => skills.locator('img.icon').evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual(Array.from({ length: 8 }, () => 32))
 })
 
 /** 每一幀記錄玩家與怪物的姿勢，直到想看的都出現過（或逾時）；姿勢只撐幾百毫秒，輪詢一次一次看會漏掉。 */

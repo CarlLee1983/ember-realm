@@ -7,6 +7,16 @@ export function isNotableLoot(loot: Loot): loot is ItemLoot {
   return loot.kind === 'item' && isNotable(loot.rarity)
 }
 
+/** 史詩層級：值得提示之中最高的一層，訊息與音效比稀有更強。判定同樣只在這個檔案。 */
+export function isEpicLoot(loot: Loot): loot is ItemLoot {
+  return loot.kind === 'item' && loot.rarity === 'epic'
+}
+
+/** 掉在地上的史詩道具；不是這種事件就回傳 null。 */
+export function epicDrop(event: GameEvent): ItemLoot | null {
+  return event.type === 'loot-dropped' && isEpicLoot(event.loot) ? event.loot : null
+}
+
 /** 掉在地上的值得提示的道具；不是這種事件就回傳 null。 */
 export function notableDrop(event: GameEvent): ItemLoot | null {
   return event.type === 'loot-dropped' && isNotableLoot(event.loot) ? event.loot : null
