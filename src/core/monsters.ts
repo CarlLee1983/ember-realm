@@ -2,6 +2,7 @@ import { monsterRules, type MonsterKind, type MonsterKinds } from '../data/monst
 import type { HarmfulStatus } from '../data/status'
 import { inSafeZone, isWalkable, type GameMap, type Point, type Tile } from './map'
 import type { Mover } from './movement'
+import { scaledInterval, speedMultiplier } from './speed'
 import { noStatus, slowPercent, statusSnapshots, type StatusSnapshot, type StatusState } from './status'
 
 /** 被動怪平時 idle，被攻擊後 aggro（鎖定玩家追擊並反擊）；放棄追擊後 returning（走回生成點，不理會玩家）。 */
@@ -174,14 +175,14 @@ export function damaged(monster: MonsterState, amount: number): MonsterState {
   return { ...monster, hp: monster.hp - amount }
 }
 
-/** 移動與攻擊的速度比例（1 是原速）：減速拉長移動與攻擊間隔。 */
+/** 移動與攻擊的速度比例（1 是原速）：減速是速度通道上的負值，拉長移動與攻擊間隔。 */
 export function speedFactor(monster: MonsterState): number {
-  return (100 - slowPercent(monster.status)) / 100
+  return speedMultiplier(-slowPercent(monster.status))
 }
 
 /** 出手後排下一次出手的時間；減速時間隔變長。 */
 export function attacked(monster: MonsterState, timeMs: number): MonsterState {
-  return { ...monster, nextAttackAt: timeMs + Math.round(monster.kindData.attackIntervalMs / speedFactor(monster)) }
+  return { ...monster, nextAttackAt: timeMs + scaledInterval(monster.kindData.attackIntervalMs, -slowPercent(monster.status)) }
 }
 
 function castingSnapshot(monster: MonsterState, now: number): CastingSnapshot | null {

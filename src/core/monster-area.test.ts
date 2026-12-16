@@ -219,7 +219,7 @@ describe('怪物的範圍技能與前搖', () => {
     const events = untilCast(game)
 
     expect(events.find(isCast)).toMatchObject({ name: '震懾', targets: [{ target: { kind: 'player' }, damage: 0 }] })
-    expect(game.snapshot().statuses).toEqual([{ kind: 'stun', strength: 0, remainingMs: 2000 }])
+    expect(game.snapshot().statuses).toEqual([{ kind: 'stun', strength: 0, stacks: 1, remainingMs: 2000 }])
   })
 })
 

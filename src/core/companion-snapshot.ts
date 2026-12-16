@@ -1,4 +1,7 @@
+import { effectiveStats } from './companion-stats'
 import { freezeDeep } from './events'
+import { buffSnapshots, type BuffSnapshot } from './skills'
+import { strengthOf } from './status'
 import type { CompanionMode, CompanionState } from './companions'
 import type { Session } from './session'
 
@@ -21,9 +24,13 @@ export interface CompanionSnapshot {
   readonly remainingMs: number | null
   /** 佔用的名額格數。 */
   readonly slots: number
+  /** 身上的增益與剩餘時間（圖示用）。 */
+  readonly buffs: readonly BuffSnapshot[]
+  /** 護盾還能吸收多少；沒有為 0。 */
+  readonly shield: number
 }
 
-const snapshotOf = (companion: CompanionState, now: number): CompanionSnapshot =>
+const snapshotOf = (s: Session, companion: CompanionState): CompanionSnapshot =>
   freezeDeep({
     id: companion.id,
     kind: companion.kind,
@@ -32,14 +39,16 @@ const snapshotOf = (companion: CompanionState, now: number): CompanionSnapshot =
     x: companion.position.x,
     y: companion.position.y,
     hp: companion.hp,
-    maxHp: companion.stats.maxHp,
+    maxHp: effectiveStats(s, companion).maxHp,
     mode: companion.mode,
     target: companion.target,
     pending: !companion.placed,
-    remainingMs: companion.expiresAt === null ? null : companion.expiresAt - now,
+    remainingMs: companion.expiresAt === null ? null : companion.expiresAt - s.timeMs,
     slots: companion.kindData.slots,
+    buffs: buffSnapshots(companion.buffs, s.timeMs),
+    shield: strengthOf(companion.status, 'shield'),
   })
 
 export function companionSnapshots(s: Session): readonly CompanionSnapshot[] {
-  return Object.freeze(s.companions.map(companion => snapshotOf(companion, s.timeMs)))
+  return Object.freeze(s.companions.map(companion => snapshotOf(s, companion)))
 }

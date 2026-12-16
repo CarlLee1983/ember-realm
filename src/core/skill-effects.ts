@@ -28,11 +28,15 @@ export function castMagicDamage(s: Session, state: CharacterState, plan: FirePla
   return current
 }
 
-/** 治療自己：回復量 = 基礎量 + 智力階梯的魔法傷害加成（不含裝備），不吃魔法抗性，補到上限為止。 */
+/** 治療量：基礎量 + 智力階梯的魔法傷害加成（不含裝備），不吃魔法抗性；治療自己與友方範圍的每個對象共用。 */
+export function healAmount(s: Session, state: CharacterState, effect: HealEffect): number {
+  return effect.amount + deriveStats(attributesOf(s, state), state.level, classOf(s, state)).magicDamage
+}
+
+/** 治療自己：回復量見 healAmount，補到上限為止。 */
 export function castHeal(s: Session, state: CharacterState, effect: HealEffect): CharacterState {
   const { hpMax } = playerStats(s, state)
-  const intelligence = deriveStats(attributesOf(s, state), state.level, classOf(s, state)).magicDamage
-  const hp = Math.min(hpMax, state.hp + effect.amount + intelligence)
+  const hp = Math.min(hpMax, state.hp + healAmount(s, state, effect))
   emit(s, { type: 'recovered', hp: hp - state.hp, mp: 0 })
   return { ...state, hp }
 }

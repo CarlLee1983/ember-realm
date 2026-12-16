@@ -43,6 +43,9 @@ export function checkSkillData(skills: Skills, weaponTypes: WeaponTypes): void {
     if ((effect.kind === 'heal' || effect.kind === 'mp-restore') && !(effect.amount > 0)) throw new Error(`回復量要大於 0：${id}`)
     if (effect.kind === 'stealth' && !(positiveInteger(effect.durationMs) && (effect.onBreak === undefined || positiveInteger(effect.onBreak.durationMs)))) throw new Error(`隱身的持續時間要是正整數（毫秒）：${id}`)
     if (effect.kind === 'dash' && !positiveInteger(effect.distance)) throw new Error(`位移的距離要是正整數：${id}`)
+    if (skill.beneficiary !== undefined && effect.kind !== 'heal' && effect.kind !== 'buff' && effect.kind !== 'shield') throw new Error(`友方技能只能是治療、增益或護盾：${id}`)
+    if (effect.kind === 'rally' && effect.buff && !positiveInteger(effect.buff.durationMs)) throw new Error(`號令的增益持續時間要是正整數（毫秒）：${id}`)
+    if (effect.kind === 'status' && effect.maxStacks !== undefined && !positiveInteger(effect.maxStacks)) throw new Error(`狀態的最大層數要是正整數：${id}`)
     checkPassive(id, skill, weaponTypes)
   }
 }

@@ -74,6 +74,7 @@ export const townMap = parseMap(
           { itemId: 'ash-signet', price: 250 },
           { itemId: 'ash-arrow', price: 2 },
           { itemId: 'book-battle-fervor', price: 150 },
+          { itemId: 'book-draw-flame', price: 240 },
           { itemId: 'book-ember-sight', price: 150 },
           { itemId: 'book-ash-stride', price: 220 },
           { itemId: 'book-fireball', price: 200 },

@@ -7,7 +7,7 @@ import { parseMap, type NpcDef } from './map'
 import { mulberry32 } from './random'
 import { collectUntil, createGameWithInventory, gearData, noGear, singleMapWorld, testClasses, testItems, testSkills, wearing, type InventoryFixture } from './test-support'
 
-const baseStats = { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 90 }
+const baseStats = { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 90 }
 
 const merchant: NpcDef = { id: 'shop', role: 'merchant', name: '商人', at: { x: 3, y: 0 }, stock: [{ itemId: 'potion', price: 5 }] }
 const keeper: NpcDef = { id: 'vault', role: 'storekeeper', name: '倉庫管理員', at: { x: 9, y: 0 } }

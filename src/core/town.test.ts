@@ -138,6 +138,7 @@ describe('世界資料', () => {
       { name: '灰燼印戒', price: 250 },
       { name: '灰燼箭', price: 2 },
       { name: '技能書：戰意燃燒', price: 150 },
+      { name: '技能書：引火', price: 240 },
       { name: '技能書：燼目', price: 150 },
       { name: '技能書：燼步', price: 220 },
       { name: '技能書：火球', price: 200 },

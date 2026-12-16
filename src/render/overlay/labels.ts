@@ -33,6 +33,7 @@ export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
   attackSpeed: '攻擊速度',
   moveSpeed: '移動速度',
   damageReduction: '傷害減免',
+  companionPowerPct: '同伴強化',
   carryCapacity: '負重上限',
 }
 
@@ -108,6 +109,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   silenced: '你被沉默了，不能施放法術（技藝還能用）',
   'companion-slots-full': '同伴名額不足：先解散一些同伴再召喚',
   'companion-not-found': '找不到這隻同伴',
+  'no-companions': '你身邊沒有同伴',
   'target-not-attackable': '那隻怪物不存在，或已進入安全區，不能下令攻擊',
   'settlement-not-found': '沒有這個據點',
   'settlement-unvisited': '還沒到過那個據點：先走到那裡，傳送師才送得過去',
@@ -131,6 +133,7 @@ export const statusLabels: Readonly<Record<StatusKind, string>> = {
   silence: '沉默',
   sleep: '睡眠',
   dot: '持續傷害',
+  taunt: '嘲諷',
   shield: '護盾',
   stealth: '隱身',
 }

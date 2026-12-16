@@ -116,6 +116,8 @@ export interface StatusEffect {
   readonly strength?: number
   /** 基礎成功率（百分點，0 到 100）。 */
   readonly successPercent: number
+  /** 可堆疊：同種再施加時層數加一（到這個數為止）並刷新持續時間；強度 = 層數乘單層強度。沒給就維持「重複施放只刷新、取較強者」。 */
+  readonly maxStacks?: number
 }
 
 /** 護盾：施放者自己得到一層限時吸收量（固定值加最大 HP 的比例）；不疊加，重施取較大者。 */
@@ -138,6 +140,19 @@ export interface SummonEffect {
   readonly count: number
   readonly durationMs: number
   readonly power: 'caster-level'
+}
+
+/**
+ * 號令（見 GLOSSARY「同伴」）：需要已鎖定的目標；全部同伴立即改為攻擊它，buff 給了就同時加在每隻同伴身上。沒有同伴時被拒（no-companions），不扣 MP。
+ */
+export interface RallyEffect {
+  readonly kind: 'rally'
+  readonly buff?: BuffEffect
+}
+
+/** 喚歸：全部同伴立刻出現在玩家旁（與換地圖時同一套找空格規則）。沒有同伴時被拒（no-companions），不扣 MP。 */
+export interface RecallEffect {
+  readonly kind: 'recall'
 }
 
 /**
@@ -188,7 +203,13 @@ export interface SkillDef {
   readonly ammoCost?: number
   /** 法術：沉默會擋住它；沒給就是技藝，沉默擋不住。 */
   readonly spell?: boolean
-  readonly effect: StrikeEffect | MagicDamageEffect | HealEffect | MpRestoreEffect | StealthEffect | DashEffect | PassiveEffect | BuffEffect | StatusEffect | ShieldEffect | SummonEffect
+  /**
+   * 受益者（見 GLOSSARY「友方範圍」）：ally 表示治療、增益、護盾的對象是玩家與同伴，不是只有自己；沒給維持原樣。
+   * 沒指定對象時：沒有 shape 就是血量比例最低的同伴（同比例取編號小者、沒有同伴就是自己），有 shape 就是以施放者（或預設對象）為中心的友方範圍
+   * （形狀沿用 shape，單次人數上限是 shape.maxTargets，玩家最先算）；指定同伴編號時只對那一隻，指定自己時只對自己。
+   */
+  readonly beneficiary?: 'ally'
+  readonly effect: StrikeEffect | MagicDamageEffect | HealEffect | MpRestoreEffect | StealthEffect | DashEffect | PassiveEffect | BuffEffect | StatusEffect | ShieldEffect | SummonEffect | RallyEffect | RecallEffect
 }
 
 export type Skills = Readonly<Record<string, SkillDef>>
@@ -218,6 +239,14 @@ export const skills: Skills = {
     mpCost: 10,
     cooldownMs: 30_000,
     effect: { kind: 'buff', durationMs: 20_000, bonuses: { defense: 6 } },
+  },
+  'draw-flame': {
+    name: '引火',
+    description: '以自己為中心引來周圍 3 格內最多 8 隻怪物的注意，6 秒內牠們只盯著你；技藝，沉默擋不住',
+    mpCost: 15,
+    cooldownMs: 12_000,
+    shape: { kind: 'self-circle', radius: 3, maxTargets: 8 },
+    effect: { kind: 'status', status: 'taunt', target: 'enemy', durationMs: 6000, successPercent: 90 },
   },
   'hearth-quake': {
     name: '爐震',
@@ -332,11 +361,12 @@ export const skills: Skills = {
   },
   mend: {
     name: '癒光',
-    description: '治療自己，回復 30 點 HP 加上智力帶來的魔法傷害加成',
+    description: '治療自己或同伴，回復 30 點 HP 加上智力帶來的魔法傷害加成',
     mpCost: 8,
     cooldownMs: 2000,
     tier: 1,
     spell: true,
+    beneficiary: 'ally',
     castMs: 1000,
     effect: { kind: 'heal', amount: 30 },
   },
@@ -376,11 +406,12 @@ export const skills: Skills = {
   },
   'ward-of-ash': {
     name: '魔抗屏障',
-    description: '60 秒內魔法抗性 +6',
+    description: '60 秒內魔法抗性 +6，可施放在同伴身上',
     mpCost: 20,
     cooldownMs: 30_000,
     tier: 3,
     spell: true,
+    beneficiary: 'ally',
     castMs: 600,
     effect: { kind: 'buff', durationMs: 60_000, bonuses: { magicResist: 6 } },
   },

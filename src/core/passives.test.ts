@@ -115,7 +115,7 @@ describe('被動：命中時依機率施加狀態（附毒式）', () => {
     const events = strike(game)
 
     expect(events).toContainEqual({ type: 'status-applied', target: { kind: 'monster', id: 1 }, status: 'dot', durationMs: 3000 })
-    expect(game.snapshot().monsters[0]?.statuses).toEqual([{ kind: 'dot', strength: 5, remainingMs: expect.any(Number) }])
+    expect(game.snapshot().monsters[0]?.statuses).toEqual([{ kind: 'dot', strength: 5, stacks: 1, remainingMs: expect.any(Number) }])
     expect(calls.count).toBe(3)
   })
 

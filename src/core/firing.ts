@@ -11,6 +11,7 @@ import { inRange } from './movement'
 import { breakStealth } from './status-effects'
 import { emit, playerStats, type Session } from './session'
 import { lineOfSight } from './sight'
+import { scaledInterval } from './speed'
 import type { FireRejection } from './skills'
 import type { MonsterState } from './monsters'
 
@@ -150,7 +151,7 @@ export function playerAttack(s: Session, state: CharacterState, monster: Monster
     emit(s, { type: 'attack-stopped', reason: refused })
     return state
   }
-  s.nextAttackAt = s.timeMs + Math.round((plan.weapon.intervalMs * 100) / playerStats(s, state).attackSpeed)
+  s.nextAttackAt = s.timeMs + scaledInterval(plan.weapon.intervalMs, playerStats(s, state).attackSpeed - 100)
   const result = resolveFire(s, state, plan, monster, { hitBonus: 0, damageMultiplier: 1 })
   breakStealth(s)
   return result

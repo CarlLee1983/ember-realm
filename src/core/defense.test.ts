@@ -86,7 +86,7 @@ describe('護盾', () => {
 
     expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'ward', name: '護壁' }, { type: 'status-applied', target: { kind: 'player' }, status: 'shield', durationMs: 5000 }])
     expect(game.snapshot().shield).toBe(21)
-    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 21, remainingMs: 5000 }])
+    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 21, stacks: 1, remainingMs: 5000 }])
   })
 
   it('在減傷之後、扣 HP 之前吸收：先吸收再扣 HP，吸收完護盾移除', () => {
@@ -123,10 +123,10 @@ describe('護盾', () => {
 
     game.advance(1000)
     use(game, 'aegis')
-    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 30, remainingMs: 5000 }])
+    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 30, stacks: 1, remainingMs: 5000 }])
 
     use(game, 'sliver')
-    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 30, remainingMs: 2000 }])
+    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 30, stacks: 1, remainingMs: 2000 }])
   })
 
   it('持續時間到了就消失，發出狀態結束事件', () => {

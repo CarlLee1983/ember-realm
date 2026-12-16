@@ -119,9 +119,9 @@ test.describe('建角畫面', () => {
     await expect(page.getByTestId('remaining')).toHaveText('7')
   })
 
-  test('敏捷、體質、智力、精神的預覽：衍生數值列出十六項', async ({ page }) => {
+  test('敏捷、體質、智力、精神的預覽：衍生數值列出十七項', async ({ page }) => {
     await reachPoints(page)
-    await expect(page.locator('[data-testid^="stat-"]')).toHaveCount(16)
+    await expect(page.locator('[data-testid^="stat-"]')).toHaveCount(17)
 
     await addPoints(page, '敏捷', 8)
 
@@ -192,7 +192,7 @@ test.describe('建角畫面', () => {
       reputationTier: 'neutral',
       recoveryRecords: [],
       nextRecordId: 1,
-      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, carryCapacity: 90 },
+      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 90 },
       essenceLimit: 5,
       reset: {
         base: { str: 10, dex: 8, con: 10, int: 6, spi: 6 },
@@ -239,7 +239,7 @@ test.describe('角色資訊視窗', () => {
     await expect(page.getByTestId('info-essence')).toHaveText('0 / 5')
     await expect(characterWindow.getByText('餘燼精華 已用／上限')).toBeVisible()
     await expect(characterWindow.getByText('未分配點數')).toBeVisible()
-    await expect(characterWindow.locator('[data-testid^="stat-"]')).toHaveCount(16)
+    await expect(characterWindow.locator('[data-testid^="stat-"]')).toHaveCount(17)
     await expect(page.getByTestId('attribute-str')).toHaveText('14')
     await expect(page.getByTestId('attribute-dex')).toHaveText('10')
     await expect(page.getByTestId('attribute-con')).toHaveText('12')

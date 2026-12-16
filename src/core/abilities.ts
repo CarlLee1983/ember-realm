@@ -13,6 +13,10 @@ import { canApproach, reachTile } from './movement'
 import { tileOf } from './map'
 import { castHeal, castMagicDamage, castMpRestore, castStealth } from './skill-effects'
 import { castSummon, checkSummon } from './summon'
+import { resolveAllies, type AllyChoice } from './allies'
+import { castOnAllies } from './ally-effects'
+import { castRally, checkCompanionSkill } from './companion-skills'
+import { carryCompanions } from './companions'
 import { breakStealth, startBuff } from './status-effects'
 import { castShield, castStatus } from './status-skills'
 import { isControlled, hasStatus } from './status'
@@ -59,10 +63,10 @@ function checkCasting(s: Session, skill: SkillDef): CastRejection | null {
   return s.timeMs < s.castEndsAt ? 'casting' : null
 }
 
-/** 施放技能；沒有這個技能回 unknown-skill，其餘見 castSkill。 */
-export function useSkill(s: Session, state: CharacterState, skillId: string): CommandResult {
+/** 施放技能；沒有這個技能回 unknown-skill，其餘見 castSkill。ally 是友方技能指定的對象（見 resolveAllies）。 */
+export function useSkill(s: Session, state: CharacterState, skillId: string, ally?: AllyChoice): CommandResult {
   const skill = s.skills[skillId]
-  return skill ? castSkill(s, state, skillId, skill) : { ok: false, reason: 'unknown-skill' }
+  return skill ? castSkill(s, state, skillId, skill, ally) : { ok: false, reason: 'unknown-skill' }
 }
 
 export type CastResult = { readonly ok: true } | { readonly ok: false; readonly reason: SkillRejection }
@@ -72,8 +76,9 @@ export type CastResult = { readonly ok: true } | { readonly ok: false; readonly 
  * 通過才扣 MP 與 HP（HP 直接扣，不走受擊結算）、開始冷卻與施法動作並生效。
  * 已選了目標但在射程外：走得到射程內有視線的格子就先不扣任何東西、記下技能，由追擊（pursue）走過去再施放；走不到才拒絕 out-of-range。
  * 對怪物的攻擊（重擊、攻擊法術、對敵人的狀態）出手後解除隱身；條件加成（突襲）在解除之前讀。
+ * 友方技能（beneficiary）先解出受益者，指定的同伴不存在就拒絕；號令與喚歸先看有沒有同伴（見 checkCompanionSkill）；這些拒絕都發生在扣 MP 之前。
  */
-export function castSkill(s: Session, state: CharacterState, skillId: string, skill: SkillDef): CastResult {
+export function castSkill(s: Session, state: CharacterState, skillId: string, skill: SkillDef, ally?: AllyChoice): CastResult {
   const { effect } = skill
   if (effect.kind === 'passive') return { ok: false, reason: 'passive-skill' }
   const hpCost = hpCostOf(skill, playerStats(s, state).hpMax)
@@ -83,6 +88,10 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
   if (crowded) return { ok: false, reason: crowded }
   const aimed = effect.kind === 'strike' || effect.kind === 'magic-damage' || (effect.kind === 'status' && effect.target === 'enemy')
   const monster = s.monsters.find(other => other.id === s.target)
+  const lacking = checkCompanionSkill(s, skill, monster)
+  if (lacking) return { ok: false, reason: lacking }
+  const allied = skill.beneficiary === 'ally' && (effect.kind === 'heal' || effect.kind === 'buff' || effect.kind === 'shield') ? resolveAllies(s, skill, ally) : null
+  if (allied && !allied.ok) return { ok: false, reason: allied.reason }
   const plan = aimed ? skillPlan(s, skill) : null
   const unfit = plan ? checkFire(s, plan, monster) : checkUnaimed(s, skill, monster)
   if (unfit === 'no-target-in-range' && plan && monster) return startApproach(s, skillId, plan, monster)
@@ -98,7 +107,9 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
   const bonus = skill.statusBonus && hasStatus(s.playerStatus, skill.statusBonus.status) ? skill.statusBonus.multiplier : 1
   const flatDamage = Math.round(hpCost * (skill.hpDamageRatio ?? 0))
   s.character = paid
-  if (effect.kind === 'strike' && plan) {
+  if (allied?.ok && (effect.kind === 'heal' || effect.kind === 'buff' || effect.kind === 'shield')) {
+    s.character = castOnAllies(s, paid, skillId, skill, effect, allied.allies)
+  } else if (effect.kind === 'strike' && plan) {
     s.character = resolveFire(s, paid, plan, monster, { hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage, onHit: effect.onHit })
   } else if (effect.kind === 'magic-damage' && plan) {
     s.character = castMagicDamage(s, paid, plan, monster, effect.power, bonus, flatDamage)
@@ -118,6 +129,10 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
     castDash(s, effect, monster)
   } else if (effect.kind === 'summon') {
     castSummon(s, paid, skillId, effect)
+  } else if (effect.kind === 'rally' && monster) {
+    castRally(s, skillId, skill, effect, monster)
+  } else if (effect.kind === 'recall') {
+    carryCompanions(s)
   }
   if (aimed) breakStealth(s)
   return { ok: true }

@@ -42,6 +42,9 @@ export const wardenPoints = { str: 6, dex: 2, con: 4, int: 0, spi: 0 } as const
 /** 測試職業的起始配備：什麼都不給、快捷欄全空；要測起始配備的測試自己換一份職業資料。 */
 export const noStarterKit: StarterKit = { gold: 0, items: [], hotbar: Array.from({ length: 8 }, () => null) }
 
+/** 測試職業的基礎衍生數值（守爐衛與遊俠相同）。 */
+const testBase = { meleeDamage: 14, meleeHit: 19, rangedDamage: 10, rangedHit: 10, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 60 } as const
+
 /**
  * 測試用的小型職業表：守爐衛 1 級、屬性 14／10／12／8／8 時近戰傷害 15、近戰命中 21、迴避 10、防禦 6、HP 110、HP 回復 6、
  * MP 34、MP 回復 4、負重 90；每級 HP +10、MP +3（體質、精神到 14 以上為 +12、+4）；建角上限 16，精神只能加到 10。
@@ -52,24 +55,7 @@ export const testClasses: Classes = {
     role: '重裝近戰',
     tags: ['近戰'],
     summary: '測試用的守爐衛',
-    base: {
-      meleeDamage: 14,
-      meleeHit: 19,
-      rangedDamage: 10,
-      rangedHit: 10,
-      dodge: 10,
-      defense: 5,
-      hpMax: 110,
-      hpRegen: 5,
-      magicDamage: 0,
-      mpMax: 34,
-      mpRegen: 4,
-      magicResist: 0,
-      attackSpeed: 100,
-      moveSpeed: 100,
-      damageReduction: 0,
-      carryCapacity: 60,
-    },
+    base: testBase,
     hitPerLevel: 1,
     attributes: { str: 8, dex: 8, con: 8, int: 8, spi: 8 },
     creation: { points: 12, cap: 16, capOverrides: { str: 18, spi: 10 } },
@@ -90,24 +76,7 @@ export const testClasses: Classes = {
     role: '輕裝',
     tags: ['雙刃'],
     summary: '測試用的遊俠',
-    base: {
-      meleeDamage: 14,
-      meleeHit: 19,
-      rangedDamage: 10,
-      rangedHit: 10,
-      dodge: 10,
-      defense: 5,
-      hpMax: 110,
-      hpRegen: 5,
-      magicDamage: 0,
-      mpMax: 34,
-      mpRegen: 4,
-      magicResist: 0,
-      attackSpeed: 100,
-      moveSpeed: 100,
-      damageReduction: 0,
-      carryCapacity: 60,
-    },
+    base: testBase,
     hitPerLevel: 1,
     attributes: { str: 8, dex: 8, con: 8, int: 8, spi: 8 },
     creation: { points: 12, cap: 16, capOverrides: {} },

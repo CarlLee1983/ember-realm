@@ -109,8 +109,8 @@ describe('職業資料', () => {
 })
 
 describe('職業的技能表', () => {
-  it('技能數量：守爐衛 7、獵燼者 8、焰語者 10、煙行者 8；每職業恰好兩個起手技能，引用的技能都存在', () => {
-    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.skills.length]))).toEqual({ warden: 7, ashhunter: 8, flamespeaker: 10, smokewalker: 8 })
+  it('技能數量：守爐衛 8、獵燼者 8、焰語者 10、煙行者 8；每職業恰好兩個起手技能，引用的技能都存在', () => {
+    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.skills.length]))).toEqual({ warden: 8, ashhunter: 8, flamespeaker: 10, smokewalker: 8 })
     for (const [id, classDef] of classList) {
       expect(classDef.skills.filter(entry => entry.starter), id).toHaveLength(2)
       for (const { skillId } of classDef.skills) expect(skills[skillId], id + ' ' + skillId).toBeDefined()
@@ -174,10 +174,14 @@ describe('職業的技能表', () => {
     }
   })
 
-  it('沒有召喚與引火（嘲諷）：這兩類留到同伴階段', () => {
-    const names = Object.values(skills).map(skill => skill.name)
+  it('引火（嘲諷）只有守爐衛有：商店賣書、學習等級 12、自身圓、技藝（沉默擋不住）；召喚術留到後續切片', () => {
+    const taunters = Object.entries(skills).filter(([, skill]) => skill.effect.kind === 'status' && skill.effect.status === 'taunt')
 
-    expect(names.filter(name => name.includes('召喚') || name.includes('引火'))).toEqual([])
+    expect(taunters.map(([id, skill]) => [id, skill.name, skill.spell === true])).toEqual([['draw-flame', '引火', false]])
+    expect(classes.warden?.skills.find(entry => entry.skillId === 'draw-flame')).toEqual({ skillId: 'draw-flame', minLevel: 12 })
+    expect(shopIds.has(bookOf('draw-flame') ?? '')).toBe(true)
+    expect(Object.entries(classes).filter(([, classDef]) => classDef.skills.some(entry => entry.skillId === 'draw-flame')).map(([id]) => id)).toEqual(['warden'])
+    expect(Object.values(skills).filter(skill => skill.effect.kind === 'summon')).toEqual([])
   })
 })
 

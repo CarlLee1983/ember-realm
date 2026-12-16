@@ -17,7 +17,7 @@ describe('同伴生成與時限', () => {
       { type: 'skill-used', skillId: 'conjure', name: '召護衛' },
       { type: 'companion-spawned', companionId: 1, kind: 'guard', name: '護衛', x: 1, y: 0 },
     ])
-    expect(game.snapshot().companions).toEqual([{ id: 1, kind: 'guard', name: '護衛', art: 'ash-beetle', x: 1, y: 0, hp: 40, maxHp: 40, mode: 'follow', target: null, pending: false, remainingMs: 60_000, slots: 1 }])
+    expect(game.snapshot().companions).toEqual([{ id: 1, kind: 'guard', name: '護衛', art: 'ash-beetle', x: 1, y: 0, hp: 40, maxHp: 40, mode: 'follow', target: null, pending: false, remainingMs: 60_000, slots: 1, buffs: [], shield: 0 }])
   })
 
   it('旁邊沒有空格就待生成：時限照常遞減，空格一出現就現身', () => {

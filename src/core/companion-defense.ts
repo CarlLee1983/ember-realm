@@ -1,16 +1,18 @@
 import { emit, type Session } from './session'
 import { companionRef, removeCompanion, replaceCompanion, type CompanionState } from './companions'
+import { damageReductionOf, effectiveStats } from './companion-stats'
 import { settleHit, type HitDefender, type HitResult, type IncomingHit } from './hit'
 import { strengthOf, withShield } from './status'
 
-/** 同伴受擊時的狀態：近戰數值（迴避與防禦）、護盾；沒有反應效果，也沒有百分比減傷。 */
-function companionDefender({ hp, stats, status }: CompanionState): HitDefender {
-  return { hp, hpMax: stats.maxHp, stats: { attack: stats.attack, defense: stats.defense, hit: stats.hit, dodge: stats.dodge }, damageReduction: 0, shield: strengthOf(status, 'shield'), weaponType: null, reactions: [] }
+/** 同伴受擊時的狀態：近戰數值（迴避與防禦，含增益）、增益給的百分比減傷、護盾；沒有反應效果。 */
+function companionDefender(s: Session, companion: CompanionState): HitDefender {
+  const { maxHp, attack, defense, hit, dodge } = effectiveStats(s, companion)
+  return { hp: companion.hp, hpMax: maxHp, stats: { attack, defense, hit, dodge }, damageReduction: damageReductionOf(companion), shield: strengthOf(companion.status, 'shield'), weaponType: null, reactions: [] }
 }
 
 /** 同伴受到一次攻擊的結算（消耗亂數）；與玩家同一個受擊函式，只算結果，不改狀態。 */
 export function resolveOnCompanion(s: Session, companion: CompanionState, incoming: IncomingHit): HitResult {
-  return settleHit(s.random, incoming, companionDefender(companion))
+  return settleHit(s.random, incoming, companionDefender(s, companion))
 }
 
 /** 套用結算結果：護盾剩餘量，再扣 HP；HP 歸零就移除並發 companion-died（不掉寶、不給經驗）。 */

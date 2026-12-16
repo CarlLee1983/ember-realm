@@ -6,8 +6,10 @@ export { type HarmfulStatus, type StatusKind } from '../data/status'
 /** 一個生效中的狀態；護盾的強度是還剩多少吸收量。 */
 export interface StatusEntry {
   readonly kind: StatusKind
-  /** 減速的百分比、持續傷害每次的傷害、護盾剩餘吸收量；其他狀態為 0。 */
+  /** 減速的百分比、持續傷害每次的傷害、護盾剩餘吸收量；其他狀態為 0。可堆疊的狀態是單層的強度（總強度 = 層數乘它）。 */
   readonly strength: number
+  /** 層數：只有施加時資料給了 maxStacks 的狀態會疊，其餘恆為 1。 */
+  readonly stacks: number
   /** 結束的模擬時間（毫秒）。 */
   readonly endsAt: number
   /** 持續傷害下一次結算的時間；其他狀態為 0。 */
@@ -22,7 +24,9 @@ export interface StatusState {
 
 export interface StatusSnapshot {
   readonly kind: StatusKind
+  /** 總強度（層數乘單層強度）。 */
   readonly strength: number
+  readonly stacks: number
   readonly remainingMs: number
 }
 
@@ -41,8 +45,10 @@ export function successChance(basePercent: number, magicResist: number, statusRe
   return Math.min(statusRules.successMax, Math.max(statusRules.successMin, percent)) / 100
 }
 
+/** 總強度：單層強度乘層數（不可堆疊的狀態層數為 1）；沒有這個狀態為 0。 */
 export function strengthOf(state: StatusState, kind: StatusKind): number {
-  return state.entries.find(entry => entry.kind === kind)?.strength ?? 0
+  const entry = state.entries.find(other => other.kind === kind)
+  return entry ? entry.strength * entry.stacks : 0
 }
 
 export function hasStatus(state: StatusState, kind: StatusKind): boolean {
@@ -60,15 +66,16 @@ export function slowPercent(state: StatusState): number {
 }
 
 /**
- * 掛上狀態：同種已存在就刷新結束時間並取較強的強度（不疊層）。
+ * 掛上狀態：同種已存在就刷新結束時間並取較強的強度；沒給 maxStacks 的不疊層，給了的層數加一（到 maxStacks 為止）、持續時間照樣刷新。
  * 控制類在保護時間內掛不上去，回傳 null。
  */
-export function inflict(state: StatusState, kind: StatusKind, strength: number, durationMs: number, now: number): StatusState | null {
+export function inflict(state: StatusState, kind: StatusKind, strength: number, durationMs: number, now: number, maxStacks?: number): StatusState | null {
   if (isControl(kind) && now < state.protectedUntil) return null
   const current = state.entries.find(entry => entry.kind === kind)
   const entry: StatusEntry = {
     kind,
     strength: Math.max(strength, current?.strength ?? 0),
+    stacks: maxStacks === undefined ? 1 : Math.min(maxStacks, (current?.stacks ?? 0) + 1),
     endsAt: now + durationMs,
     nextTickAt: kind === 'dot' ? (current?.nextTickAt ?? now + statusRules.dotIntervalMs) : 0,
   }
@@ -103,7 +110,7 @@ export function dueDamage(state: StatusState, now: number): { readonly state: St
     if (entry.kind !== 'dot') return entry
     let nextTickAt = entry.nextTickAt
     while (now >= nextTickAt && nextTickAt <= entry.endsAt) {
-      damage += entry.strength
+      damage += entry.strength * entry.stacks
       nextTickAt += statusRules.dotIntervalMs
     }
     return nextTickAt === entry.nextTickAt ? entry : { ...entry, nextTickAt }
@@ -112,5 +119,5 @@ export function dueDamage(state: StatusState, now: number): { readonly state: St
 }
 
 export function statusSnapshots(state: StatusState, now: number): readonly StatusSnapshot[] {
-  return Object.freeze(state.entries.map(({ kind, strength, endsAt }) => Object.freeze({ kind, strength, remainingMs: endsAt - now })))
+  return Object.freeze(state.entries.map(({ kind, strength, stacks, endsAt }) => Object.freeze({ kind, strength: strength * stacks, stacks, remainingMs: endsAt - now })))
 }

@@ -141,13 +141,15 @@ test('技能視窗分已學與未學：未學的灰顯，列出最低學習等�
 
   await expect(skills.getByTestId('skill-item')).toHaveText([/烈焰重擊/, /灰燼護體/])
   const locked = skills.getByTestId('locked-skill-item')
-  await expect(locked).toHaveCount(4)
+  await expect(locked).toHaveCount(5)
   await expect(locked.first()).toContainText('戰意燃燒')
   await expect(locked.first()).toContainText('最低 5 級')
   await expect(locked.first()).toContainText('等級不足')
   await expect(locked.first()).toContainText('技能書：商人販售')
-  await expect(locked.nth(1)).toContainText('爐震')
-  await expect(locked.nth(1)).toContainText('技能書：怪物掉落')
+  await expect(locked.nth(1)).toContainText('引火')
+  await expect(locked.nth(1)).toContainText('技能書：商人販售')
+  await expect(locked.nth(2)).toContainText('爐震')
+  await expect(locked.nth(2)).toContainText('技能書：怪物掉落')
   await expect(locked.getByRole('button')).toHaveCount(0)
   // 被動技能另列一區：沒學會的同樣灰顯、列出最低等級與來源，也沒有設到快捷欄的按鈕。
   const passives = skills.getByTestId('locked-passive-item')
@@ -170,7 +172,7 @@ test('學會被動技能後出現在被動區：說明俱在、沒有設到快�
   await expect(skills.getByTestId('passive-item').getByRole('button')).toHaveCount(0)
   await expect(skills.getByTestId('locked-passive-item')).toHaveCount(0)
   await expect(skills.getByTestId('skill-item')).toHaveText([/烈焰重擊/, /灰燼護體/])
-  await expect(skills.getByTestId('locked-skill-item')).toHaveCount(4)
+  await expect(skills.getByTestId('locked-skill-item')).toHaveCount(5)
 })
 
 test('技能書等級不足：背包顯示「等級不足」，按使用被拒、書還在', async ({ page }) => {
@@ -205,7 +207,7 @@ test('等級夠了用技能書學會戰意燃燒：訊息欄提示、書消耗�
   await page.keyboard.press('KeyK')
   const skills = page.getByRole('dialog', { name: '技能' })
   await expect(skills.getByTestId('skill-item')).toHaveText([/烈焰重擊/, /灰燼護體/, /戰意燃燒/])
-  await expect(skills.getByTestId('locked-skill-item')).toHaveText([/爐震/, /爐壁/, /回燼反擊/])
+  await expect(skills.getByTestId('locked-skill-item')).toHaveText([/引火/, /爐震/, /爐壁/, /回燼反擊/])
   await expect(skills.getByTestId('locked-passive-item')).toHaveText([/殘燼不熄/])
   await skills.getByLabel('戰意燃燒要設到的快捷欄格').selectOption({ value: '2' })
   await skills.getByRole('button', { name: '把戰意燃燒設到快捷欄' }).click()

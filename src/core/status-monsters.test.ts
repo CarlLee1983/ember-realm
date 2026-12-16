@@ -44,7 +44,7 @@ describe('施加狀態', () => {
     expect(cast(game, 'stun')).toEqual({ ok: true })
 
     expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'stun', name: '暈擊' }, applied('stun', 3000)])
-    expect(statusesOf(game)).toEqual([{ kind: 'stun', strength: 0, remainingMs: 3000 }])
+    expect(statusesOf(game)).toEqual([{ kind: 'stun', strength: 0, stacks: 1, remainingMs: 3000 }])
     expect(game.snapshot().monsters[0]?.mode).toBe('aggro')
   })
 
@@ -54,7 +54,7 @@ describe('施加狀態', () => {
     game.drainEvents()
 
     game.advance(2990)
-    expect(statusesOf(game)).toEqual([{ kind: 'stun', strength: 0, remainingMs: 10 }])
+    expect(statusesOf(game)).toEqual([{ kind: 'stun', strength: 0, stacks: 1, remainingMs: 10 }])
     game.advance(10)
 
     expect(statusesOf(game)).toEqual([])
@@ -101,11 +101,11 @@ describe('施加狀態', () => {
     game.advance(1000)
 
     cast(game, 'frost')
-    expect(statusesOf(game)).toEqual([{ kind: 'slow', strength: 60, remainingMs: 3000 }])
+    expect(statusesOf(game)).toEqual([{ kind: 'slow', strength: 60, stacks: 1, remainingMs: 3000 }])
 
     game.advance(1000)
     cast(game, 'chill')
-    expect(statusesOf(game)).toEqual([{ kind: 'slow', strength: 60, remainingMs: 4000 }])
+    expect(statusesOf(game)).toEqual([{ kind: 'slow', strength: 60, stacks: 1, remainingMs: 4000 }])
 
     cast(game, 'venom')
     expect(statusesOf(game)?.map(status => status.kind)).toEqual(['slow', 'dot'])
@@ -307,7 +307,7 @@ describe('特殊箭的附帶減速', () => {
     const events = collect(game, STEP_MS)
 
     expect(events.filter(event => event.type === 'status-applied')).toEqual([applied('slow', 3000)])
-    expect(statusesOf(game)).toEqual([{ kind: 'slow', strength: 30, remainingMs: 3000 }])
+    expect(statusesOf(game)).toEqual([{ kind: 'slow', strength: 30, stacks: 1, remainingMs: 3000 }])
     expect(calls.count).toBe(3)
   })
 

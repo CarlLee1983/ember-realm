@@ -3,6 +3,8 @@ import { emit, type Session } from './session'
 import { tileOf, type Tile } from './map'
 import { freeTilesNear } from './monsters'
 import type { Mover } from './movement'
+import type { ActiveBuff } from './skills'
+import { effectiveStats } from './companion-stats'
 import { noStatus, type StatusState } from './status'
 
 /** 跟隨（預設）、攻擊指定的怪、定點待命。 */
@@ -49,6 +51,8 @@ export interface CompanionState extends Mover {
   readonly regenAt: number
   /** 身上的護盾；同伴不吃控制與持續傷害，所以這裡只會有護盾。 */
   readonly status: StatusState
+  /** 身上的增益（友方技能與號令給的，不隨倍率縮放、不存檔）；同一個技能重施只留新的。 */
+  readonly buffs: readonly ActiveBuff[]
 }
 
 export interface SpawnRequest {
@@ -110,7 +114,7 @@ export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt }: 
   const stats = statsOf(kindData, power)
   const id = s.nextCompanionId
   s.nextCompanionId += 1
-  const pending: CompanionState = {
+  const bare: CompanionState = {
     id,
     kind,
     kindData,
@@ -127,7 +131,9 @@ export function spawnCompanion(s: Session, { kind, power, skillId, expiresAt }: 
     placed: false,
     regenAt: s.timeMs + s.companionRules.regenIntervalMs,
     status: noStatus,
+    buffs: [],
   }
+  const pending = { ...bare, hp: effectiveStats(s, bare).maxHp }
   const settled = settleNear(s, pending)
   s.companions = [...s.companions, settled]
   return settled

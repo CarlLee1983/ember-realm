@@ -128,6 +128,7 @@
 | `public/art/items/book-envenom.png` | `item/book/dark_green_new.png` | 原封複製，只改檔名 |
 | `public/art/items/book-shadow-step.png` | `item/book/dark_gray_new.png` | 原封複製，只改檔名 |
 | `public/art/items/book-hearth-quake.png` | `item/book/tan_new.png` | 原封複製，只改檔名 |
+| `public/art/items/book-draw-flame.png` | `item/book/pink.png` | 原封複製，只改檔名 |
 | `public/art/items/book-hearth-wall.png` | `item/book/dark_brown_new.png` | 原封複製，只改檔名 |
 | `public/art/items/book-undying-ember.png` | `item/book/light_brown_new.png` | 原封複製，只改檔名 |
 | `public/art/items/book-multishot.png` | `item/book/turquoise_new.png` | 原封複製，只改檔名 |
@@ -186,6 +187,7 @@
 | `public/art/skills/battle-fervor.png` | `gui/spells/enchantment/berserker_rage_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/ash-ward.png` | `gui/spells/earth/stoneskin_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/hearth-quake.png` | `gui/spells/earth/shatter_new.png` | 原封複製，只改檔名 |
+| `public/art/skills/draw-flame.png` | `gui/spells/enchantment/corona.png` | 原封複製，只改檔名 |
 | `public/art/skills/hearth-wall.png` | `gui/spells/ice/condensation_shield_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/undying-ember.png` | `gui/spells/necromancy/deaths_door_new.png` | 原封複製，只改檔名 |
 | `public/art/skills/riposte-stance.png` | `gui/spells/enchantment/sure_blade_new.png` | 原封複製，只改檔名 |

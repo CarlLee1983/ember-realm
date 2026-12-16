@@ -22,6 +22,14 @@ describe('開局的技能資料檢查：不合就丟例外', () => {
     expect(withSkill({ ...base, effect: { kind: 'stealth', durationMs: 0 } })).toThrow('隱身的持續時間')
   })
 
+  it('友方技能只能是治療、增益、護盾；號令的增益時間與狀態的最大層數要是正整數', () => {
+    expect(withSkill({ ...base, beneficiary: 'ally', effect: { kind: 'strike', damageMultiplier: 1, hitBonus: 0 } })).toThrow('友方技能只能是')
+    expect(withSkill({ ...base, beneficiary: 'ally' })).not.toThrow()
+    expect(withSkill({ ...base, effect: { kind: 'rally', buff: { kind: 'buff', durationMs: 0 } } })).toThrow('號令的增益持續時間')
+    expect(withSkill({ ...base, effect: { kind: 'status', status: 'slow', target: 'enemy', durationMs: 1000, strength: 10, successPercent: 100, maxStacks: 0 } })).toThrow('最大層數')
+    expect(withSkill({ ...base, effect: { kind: 'status', status: 'slow', target: 'enemy', durationMs: 1000, strength: 10, successPercent: 100, maxStacks: 3 } })).not.toThrow()
+  })
+
   it('耗 HP、耗血傷害係數、施法時間、條件加成、技能階的數字要合理', () => {
     expect(withSkill({ ...base, hpCost: { amount: 0 } })).toThrow('耗 HP')
     expect(withSkill({ ...base, hpCost: { maxHpPercent: 120 } })).toThrow('耗 HP')

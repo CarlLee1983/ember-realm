@@ -1,7 +1,7 @@
 import type { Breakpoints } from './character'
 
 /** 能施加在目標身上的狀態（見 GLOSSARY「狀態效果」）；順序即畫面顯示順序。 */
-export const harmfulStatuses = ['stun', 'bind', 'freeze', 'slow', 'silence', 'sleep', 'dot'] as const
+export const harmfulStatuses = ['stun', 'bind', 'freeze', 'slow', 'silence', 'sleep', 'dot', 'taunt'] as const
 export type HarmfulStatus = (typeof harmfulStatuses)[number]
 
 /** 狀態種類：負面狀態加上護盾（吸收量放在強度上，吸收完就移除）與隱身（只掛在玩家身上，見 stealthRules）。 */
@@ -34,6 +34,15 @@ export const statusRules = {
   successMax: 95,
   /** 減速強度（拉長移動與攻擊間隔的百分比）上限，讓速度不會降到 0。 */
   slowMaxPercent: 80,
+} as const
+
+/**
+ * 速度通道（見 GLOSSARY「速度通道」）：速度修正、減速狀態與（之後的）連擊層數都是同一條加法通道上的百分比（加速為正、減速為負），
+ * 出手或移動間隔 = 基準間隔 ÷ (1 + 總和)，總和夾在這兩個值之間。
+ */
+export const speedRules = {
+  minPercent: -50,
+  maxPercent: 100,
 } as const
 
 /** 隱身規則：玩家隱身時，看不穿隱身的主動怪只有這個距離（格，切比雪夫）以內才看得到、才不放棄追擊。 */

@@ -43,6 +43,7 @@ export const monsterStatusTints: Readonly<Partial<Record<StatusKind, number>>> =
   slow: 0xc8a0ff,
   silence: 0xffd29a,
   dot: 0x9aff9a,
+  taunt: 0xff9a9a,
 }
 
 /** 狀態圖示列各狀態的底色：控制類偏橘、其他負面偏紅、護盾與隱身各一色。 */
@@ -54,6 +55,7 @@ export const statusColors: Readonly<Record<StatusKind, number>> = {
   slow: 0x7a3030,
   silence: 0x7a3030,
   dot: 0x7a3030,
+  taunt: 0x7a3030,
   shield: 0x2a6a78,
   stealth: 0x4a4a5a,
 }

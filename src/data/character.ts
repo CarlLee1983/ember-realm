@@ -20,6 +20,7 @@ export const derivedStatKeys = [
   'attackSpeed',
   'moveSpeed',
   'damageReduction',
+  'companionPowerPct',
   'carryCapacity',
 ] as const
 export type DerivedStatKey = (typeof derivedStatKeys)[number]

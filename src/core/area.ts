@@ -16,8 +16,8 @@ export function centerOf(shape: TargetShape, caster: Point, aim: Point): Tile {
   return tileOf(shape.kind === 'target-circle' || shape.kind === 'single' ? aim : caster)
 }
 
-/** 這個點在形狀裡：單體只有 aim 那一格；直線從施放者朝 aim 延伸。 */
-function contains(shape: TargetShape, caster: Point, aim: Point, point: Point): boolean {
+/** 這個點在形狀裡：單體只有 aim 那一格；直線從施放者朝 aim 延伸。怪物的範圍選取與友方範圍（見 allies.ts）共用。 */
+export function inShape(shape: TargetShape, caster: Point, aim: Point, point: Point): boolean {
   switch (shape.kind) {
     case 'single':
       return chebyshev(aim, point) === 0
@@ -38,7 +38,7 @@ export function membersOf(map: GameMap, candidates: readonly AreaMonster[], cast
   const center = centerOf(shape, caster, aim)
   const limit = shape.kind === 'single' ? 1 : shape.maxTargets
   return candidates
-    .filter(candidate => !inSafeZone(map, candidate) && contains(shape, caster, aim, candidate))
+    .filter(candidate => !inSafeZone(map, candidate) && inShape(shape, caster, aim, candidate))
     .map(candidate => ({ id: candidate.id, distance: chebyshev(center, candidate) }))
     .sort((a, b) => a.distance - b.distance || a.id - b.id)
     .slice(0, limit)
@@ -64,7 +64,7 @@ export function areaTiles(map: GameMap, shape: TargetShape, caster: Point, aim: 
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       const tile = { x, y }
-      if (!inSafeZone(map, tile) && contains(shape, caster, aim, tile)) tiles.push(tile)
+      if (!inSafeZone(map, tile) && inShape(shape, caster, aim, tile)) tiles.push(tile)
     }
   }
   return tiles

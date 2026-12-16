@@ -6,6 +6,8 @@ import { emit, replaceMonster, type Session } from './session'
 import { canFire, canStrike, chaseInRange, reachTile, walk } from './movement'
 import { distancePerStep } from './timing'
 import { companionRef, occupiedTiles, removeCompanion, replaceCompanion, settleNear, type CompanionState } from './companions'
+import { effectiveStats } from './companion-stats'
+import { expire } from './status'
 import type { CharacterState } from './character'
 import { chebyshev } from './sight'
 
@@ -47,13 +49,26 @@ function pickTarget(s: Session, companion: CompanionState): MonsterState | undef
   return followTarget(s, companion)
 }
 
-/** 在安全區內每隔一段時間回復最大 HP 的一個百分比；不在安全區就重新計時。 */
+/** 到期的增益與護盾移除（護盾到期發 status-ended）。 */
+function lapsed(s: Session, companion: CompanionState): CompanionState {
+  const buffs = companion.buffs.filter(buff => s.timeMs < buff.endsAt)
+  const shield = expire(companion.status, s.timeMs)
+  for (const status of shield.ended) emit(s, { type: 'status-ended', target: { kind: 'companion', id: companion.id }, status })
+  return buffs.length === companion.buffs.length && shield.ended.length === 0 ? companion : { ...companion, buffs, status: shield.state }
+}
+
+/**
+ * 在安全區內每隔一段時間回復最大 HP 的一個百分比；不在安全區就重新計時。最大 HP 是含同伴強化的實際值，
+ * 目前 HP 超過它（強化降低、載入）就夾回。
+ */
 function recovered(s: Session, companion: CompanionState): CompanionState {
   const { regenIntervalMs, regenPercent } = s.companionRules
-  if (!inSafeZone(s.map, companion.position)) return { ...companion, regenAt: s.timeMs + regenIntervalMs }
-  if (s.timeMs < companion.regenAt) return companion
-  const heal = Math.max(1, Math.floor((companion.stats.maxHp * regenPercent) / 100))
-  return { ...companion, hp: Math.min(companion.stats.maxHp, companion.hp + heal), regenAt: s.timeMs + regenIntervalMs }
+  const { maxHp } = effectiveStats(s, companion)
+  const clamped = companion.hp > maxHp ? { ...companion, hp: maxHp } : companion
+  if (!inSafeZone(s.map, companion.position)) return { ...clamped, regenAt: s.timeMs + regenIntervalMs }
+  if (s.timeMs < companion.regenAt) return clamped
+  const heal = Math.max(1, Math.floor((maxHp * regenPercent) / 100))
+  return { ...clamped, hp: Math.min(maxHp, clamped.hp + heal), regenAt: s.timeMs + regenIntervalMs }
 }
 
 const stepOf = (companion: CompanionState) => distancePerStep(companion.kindData.moveSpeed)
@@ -73,7 +88,7 @@ function follow(s: Session, companion: CompanionState): CompanionState {
 /** 出手一次：與怪物同一組命中與傷害公式（亂數先命中、再傷害浮動），打倒時經驗、掉寶、聲望與任務擊殺都算給玩家；打中的怪物記下是誰打的。 */
 function strike(s: Session, state: CharacterState, companion: CompanionState, monster: MonsterState): CharacterState {
   const ranged = (companion.kindData.range ?? 1) > 1
-  const roll = rollAttack(s.random, companion.stats, monster.kindData)
+  const roll = rollAttack(s.random, effectiveStats(s, companion), monster.kindData)
   replaceCompanion(s, { ...companion, nextAttackAt: s.timeMs + companion.kindData.attackIntervalMs })
   emit(s, { type: 'attack', attacker: { kind: 'companion', id: companion.id }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage: roll.damage, ...(ranged ? { ranged: true as const } : {}) })
   const result = damageMonster(s, state, monster, roll.damage)
@@ -108,7 +123,7 @@ function act(s: Session, state: CharacterState, companion: CompanionState): Char
     replaceCompanion(s, settleNear(s, companion))
     return state
   }
-  const rested = recovered(s, companion)
+  const rested = recovered(s, lapsed(s, companion))
   const monster = pickTarget(s, rested)
   const current: CompanionState = { ...rested, target: monster?.id ?? null, mode: rested.mode === 'attack' && !monster ? 'follow' : rested.mode }
   if (!monster) {

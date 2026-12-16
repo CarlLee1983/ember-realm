@@ -201,6 +201,7 @@ export const items: Items = {
   'blaze-armor-scroll': { name: '熾燃防具卷軸', kind: 'consumable', rarity: 'rare', weight: 0.1, price: 300, use: { kind: 'enhance', enhanceClass: 'armor', blaze: true } },
   // 技能書與技能一對一，用掉就永久學會；各職業的最低學習等級寫在職業資料的技能清單。
   'book-battle-fervor': { name: '技能書：戰意燃燒', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'battle-fervor' } },
+  'book-draw-flame': { name: '技能書：引火', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 160, use: { kind: 'learn-skill', skillId: 'draw-flame' } },
   'book-ember-sight': { name: '技能書：燼目', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 100, use: { kind: 'learn-skill', skillId: 'ember-sight' } },
   'book-ash-stride': { name: '技能書：燼步', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'ash-stride' } },
   'book-fireball': { name: '技能書：火球', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 140, use: { kind: 'learn-skill', skillId: 'fireball' } },

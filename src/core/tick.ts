@@ -15,6 +15,7 @@ import { isControlled } from './status'
 import { tickStatuses } from './status-tick'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
 import { syncZone } from './places'
+import { speedMultiplier } from './speed'
 import { expireTimedItems } from './timed-items'
 import { takePortal } from './travel'
 
@@ -29,7 +30,7 @@ function expireRecords(s: Session, state: CharacterState): CharacterState {
 function playerAct(s: Session, state: CharacterState): CharacterState {
   if (isControlled(s.playerStatus)) return state
   const monster = s.monsters.find(other => other.id === s.target)
-  const distance = () => distancePerStep((WALK_SPEED * playerStats(s, state).moveSpeed) / 100)
+  const distance = () => distancePerStep(WALK_SPEED * speedMultiplier(playerStats(s, state).moveSpeed - 100))
   const wanted = s.ground.find(item => item.id === s.pickupTarget)
   if (!monster && wanted) {
     if (canStrike(s.map, s.player, wanted.tile)) pickUp(s, wanted, state)

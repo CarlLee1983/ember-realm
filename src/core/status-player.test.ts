@@ -29,7 +29,7 @@ describe('玩家被控制', () => {
     expect(use(game, 'jinx')).toEqual({ ok: true })
 
     expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'jinx', name: '咒縛' }, onPlayer('stun', 2000)])
-    expect(game.snapshot().statuses).toEqual([{ kind: 'stun', strength: 0, remainingMs: 2000 }])
+    expect(game.snapshot().statuses).toEqual([{ kind: 'stun', strength: 0, stacks: 1, remainingMs: 2000 }])
     game.dispatch({ type: 'attack', monsterId: 1 })
     expect(use(game, 'smash')).toEqual({ ok: false, reason: 'controlled' })
     expect(use(game, 'ward')).toEqual({ ok: false, reason: 'controlled' })
@@ -214,7 +214,7 @@ describe('快照', () => {
       monsterStatus.remainingMs = 1
     }).toThrow(TypeError)
     game.advance(10)
-    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 21, remainingMs: 4490 }])
-    expect(game.snapshot().monsters[0]?.statuses).toEqual([{ kind: 'slow', strength: 50, remainingMs: 3490 }])
+    expect(game.snapshot().statuses).toEqual([{ kind: 'shield', strength: 21, stacks: 1, remainingMs: 4490 }])
+    expect(game.snapshot().monsters[0]?.statuses).toEqual([{ kind: 'slow', strength: 50, stacks: 1, remainingMs: 3490 }])
   })
 })
