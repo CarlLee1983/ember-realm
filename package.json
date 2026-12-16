@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:slow": "vitest run --config vite.slow.config.ts",
+    "test:balance-chain": "vitest run --config vite.slow.config.ts src/core/balance-chain src/core/balance-classes",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test"
   },

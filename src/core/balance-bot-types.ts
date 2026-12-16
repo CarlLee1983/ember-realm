@@ -1,0 +1,63 @@
+import type { Rates } from './rates'
+
+/** 一個練功區的兩項量測（遊戲毫秒，起點是第一次打這一區的怪）；null 表示到時限還沒完成。 */
+export interface ZoneTimes {
+  readonly zone: string
+  /** 升到這一區上界等級。 */
+  readonly levelSegmentMs: number | null
+  /** 必要欄位都穿上這一區的目標裝備。 */
+  readonly targetGearMs: number | null
+}
+
+/** 指標二：一個練功區的首領挑戰（遊戲毫秒，起點是到達首領所在地圖）；epicMs 為 null 表示到時限還沒掉出史詩。 */
+export interface BossTimes {
+  readonly zone: string
+  readonly epicMs: number | null
+  readonly kills: number
+  readonly deaths: number
+}
+
+export interface BotRun {
+  /** 到達各等級的遊戲毫秒；索引是等級，1 級為 0。 */
+  readonly reachedMs: readonly number[]
+  readonly zones: readonly ZoneTimes[]
+  /** 沒有給 bosses 時為空。 */
+  readonly bosses: readonly BossTimes[]
+  readonly kills: number
+  /** 主流程（量兩項時間）裡的死亡次數；首領挑戰裡的死亡在 bosses。 */
+  readonly deaths: number
+  /** 主流程各練功區裡的死亡次數（區 id 為鍵）。 */
+  readonly deathsByZone: Readonly<Record<string, number>>
+  /** 回祭司復原經驗的次數與花掉的金幣。 */
+  readonly restoredCount: number
+  readonly recoverySpent: number
+  /** 各練功區在區內打怪賺到的金幣（撿金幣加賣東西）與待在這一區的遊戲毫秒，用來算每分鐘收入。 */
+  readonly zoneIncome: Readonly<Record<string, { readonly gold: number; readonly ms: number }>>
+  /** 練到各等級當下的聲望；索引是等級。 */
+  readonly reputationAtLevel: readonly number[]
+  readonly townTrips: number
+  /** 第一次走進各據點地圖的遊戲毫秒（地圖 id 為鍵；起點據點為 0）：限時傳送道具期限內要走到第二據點的回歸測試用。 */
+  readonly settlementArrivalMs: Readonly<Record<string, number>>
+  readonly potionsUsed: number
+  /** 強化嘗試成功與毀損的次數（機器人只在安全線以內用普通卷軸強化，毀損不會發生）。 */
+  readonly enhanced: number
+  readonly destroyed: number
+  readonly killsByKind: Readonly<Record<string, number>>
+  /** 各技能 id 出手成功的次數（職業策略的出手優先序有沒有真的派上用場）。 */
+  readonly skillsUsed: Readonly<Record<string, number>>
+}
+
+export interface BotOptions {
+  /** 典型玩家的職業 id；策略取自 balanceStrategies。 */
+  readonly classId: string
+  readonly rates: Rates
+  readonly seed: number
+  /** 超過這個遊戲時間還沒量完就放棄。 */
+  readonly limitMs: number
+  /** 給了就練到這個等級為止（職業「能跑」的檢查）；沒給就量完每一區的兩項時間。 */
+  readonly untilLevel?: number
+  /** 量完兩項時間後，再逐區挑戰首領量指標二。 */
+  readonly bosses?: true
+  /** 只量練功區表的前幾區（兩項時間與首領都只算這幾區，後面的區不練）：首領史詩的指標跑八區太慢，npm test 只放前三區。 */
+  readonly zoneLimit?: number
+}

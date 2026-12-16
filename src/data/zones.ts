@@ -5,7 +5,7 @@ import type { Rect } from '../core/map'
  * 練功區（見 GLOSSARY「練功區」「目標裝備」「首領」）：等級段、所屬據點、地圖、區內怪物與首領，是等級段、據點綁定、死亡分級的單一來源
  * （核心經 World.zones 讀它，見 src/core/zones.ts；內容測試與 balance-bot 直接讀這份表）。
  * 目標裝備不另存清單：由掉寶表推導（只在該區怪物與首領的掉寶表出現、稀有度為稀有或史詩的裝備，推導函式見 src/core/target-gear.ts）。
- * 預設倍率下每區練過等級段、湊齊目標裝備各約 1 到 1.5 小時（src/core/balance.test.ts）。
+ * 預設倍率下每區練過等級段、湊齊目標裝備各約 1 到 1.5 小時（src/core/balance-chain.slow.test.ts）。
  */
 
 /** 區佔用的地圖；兩個區共用一張地圖時各自帶互不重疊的區域矩形，不共用的地圖不寫矩形，整張屬於該區。 */

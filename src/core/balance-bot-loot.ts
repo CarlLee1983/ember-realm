@@ -1,0 +1,34 @@
+import type { SkillRule } from '../data/balance-strategies'
+import { items } from '../data/items'
+import { foodCount, foodSatiety, packCount, restores } from './balance-bot-support'
+import type { createGearPolicy } from './balance-bot-gear'
+import type { Snapshot } from './game'
+import { itemInfo } from './items'
+
+/** 撿到的普通強化卷軸最多帶這麼多張（強化只到安全線，多的只是占重量）。 */
+const SCROLL_CARRY = 6
+/** 背包最多撿到幾份食物。 */
+const FOOD_CARRY = 6
+
+/** 出手優先序的這一項現在該不該試（條件都成立；能不能放由核心判定）。 */
+export function ruleApplies(rule: SkillRule, snap: Snapshot, monsterMaxHp: number, hpRatio: number): boolean {
+  return (
+    (rule.targetMaxHpAtLeast === undefined || monsterMaxHp >= rule.targetMaxHpAtLeast) &&
+    (rule.hpBelow === undefined || hpRatio < rule.hpBelow) &&
+    (rule.unlessBuffed === undefined || !snap.buffs.some(buff => buff.skillId === rule.skillId)) &&
+    (rule.unlessStatus === undefined || !snap.statuses.some(status => status.kind === rule.unlessStatus))
+  )
+}
+
+/** 撿東西的口袋：金幣、缺的藥水、普通強化卷軸、比身上好（或還穿不上）的必要欄位裝備。 */
+export function isWantedLoot(gear: ReturnType<typeof createGearPolicy>, ground: Snapshot['groundItems'][number], snap: Snapshot, hpStocked: boolean, mpStocked: boolean): boolean {
+  if (ground.loot.kind === 'gold') return true
+  const item = items[ground.loot.itemId]
+  if (item?.kind === 'consumable') {
+    const scroll = item.use?.kind === 'enhance' && item.use.blaze !== true && packCount(snap, ground.loot.itemId) < SCROLL_CARRY
+    return scroll || (foodSatiety(ground.loot.itemId) > 0 && foodCount(snap) < FOOD_CARRY) || (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
+  }
+  if (item?.kind !== 'weapon' && item?.kind !== 'armor') return false
+  const info = itemInfo(items, ground.loot.itemId)
+  return info !== null && gear.worthPicking(info, snap)
+}

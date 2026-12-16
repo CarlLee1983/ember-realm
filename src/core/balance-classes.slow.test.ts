@@ -22,7 +22,7 @@ const runOf = (classId: string) => {
 
 /**
  * 多職業的平衡模擬（規格「balance-bot」）：同一套流程、職業差異全在 src/data/balance-strategies.ts。
- * 守爐衛的按區窗口在 balance.test.ts，這裡不重複；職業乘練功區的完整回歸留給同伴階段。
+ * 守爐衛的按區窗口在 balance-chain.slow.test.ts，這裡不重複；職業乘練功區的完整回歸留給同伴階段。
  */
 describe('平衡模擬：每個職業在預設倍率下從 1 級練到 15 級', () => {
   for (const [classId, classDef] of Object.entries(classes)) {

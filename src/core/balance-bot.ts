@@ -1,4 +1,4 @@
-import { balanceStrategies, type SkillRule } from '../data/balance-strategies'
+import { balanceStrategies } from '../data/balance-strategies'
 import { classes } from '../data/classes'
 import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
@@ -11,13 +11,16 @@ import { world } from '../data/world'
 import { settlementsOf, zoneMonsters } from './zones'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
 import { createGearPolicy, targetsOf } from './balance-bot-gear'
+import { isWantedLoot, ruleApplies } from './balance-bot-loot'
 import { shopTrip } from './balance-bot-shop'
 import { satietyRules } from '../data/satiety'
 import { arrowCount, bestPotion, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, packCount, potionCount, restores, type Tile } from './balance-bot-support'
 import { createGame, type Game, type Snapshot } from './game'
 import { itemInfo } from './items'
 import { mulberry32 } from './random'
-import type { Rates } from './rates'
+import type { BotOptions, BotRun } from './balance-bot-types'
+
+export type { BossTimes, BotOptions, BotRun, ZoneTimes } from './balance-bot-types'
 
 /**
  * 平衡模擬用的「典型玩家」：只透過核心入口（dispatch、advance、snapshot、drainEvents）玩，
@@ -38,77 +41,12 @@ const DECISION_MS = 250
 const ESCAPE_HP = 0.25
 const BAG_TRIP_AT = 0.4
 const PICKUP_RADIUS = 10
-/** 撿到的普通強化卷軸最多帶這麼多張（強化只到安全線，多的只是占重量）。 */
-const SCROLL_CARRY = 6
 /** 挑戰首領前備的藥水是平常補給的幾倍（長時間的硬仗要多帶藥）。 */
 const BOSS_SUPPLY_FACTOR = 3
-/** 補給清單的食物份數、背包最多撿到幾份、低於這個飽食度比例又沒食物就回城。 */
-const FOOD_CARRY = 6
+/** 低於這個飽食度比例又沒食物就回城。 */
 const FOOD_RESTOCK_BELOW = 0.5
 /** 打首領時，這個距離（格）內還在打自己的別的怪要先清掉。 */
 const ADD_RADIUS = 5
-
-/** 一個練功區的兩項量測（遊戲毫秒，起點是第一次打這一區的怪）；null 表示到時限還沒完成。 */
-export interface ZoneTimes {
-  readonly zone: string
-  /** 升到這一區上界等級。 */
-  readonly levelSegmentMs: number | null
-  /** 必要欄位都穿上這一區的目標裝備。 */
-  readonly targetGearMs: number | null
-}
-
-/** 指標二：一個練功區的首領挑戰（遊戲毫秒，起點是到達首領所在地圖）；epicMs 為 null 表示到時限還沒掉出史詩。 */
-export interface BossTimes {
-  readonly zone: string
-  readonly epicMs: number | null
-  readonly kills: number
-  readonly deaths: number
-}
-
-export interface BotRun {
-  /** 到達各等級的遊戲毫秒；索引是等級，1 級為 0。 */
-  readonly reachedMs: readonly number[]
-  readonly zones: readonly ZoneTimes[]
-  /** 沒有給 bosses 時為空。 */
-  readonly bosses: readonly BossTimes[]
-  readonly kills: number
-  /** 主流程（量兩項時間）裡的死亡次數；首領挑戰裡的死亡在 bosses。 */
-  readonly deaths: number
-  /** 主流程各練功區裡的死亡次數（區 id 為鍵）。 */
-  readonly deathsByZone: Readonly<Record<string, number>>
-  /** 回祭司復原經驗的次數與花掉的金幣。 */
-  readonly restoredCount: number
-  readonly recoverySpent: number
-  /** 各練功區在區內打怪賺到的金幣（撿金幣加賣東西）與待在這一區的遊戲毫秒，用來算每分鐘收入。 */
-  readonly zoneIncome: Readonly<Record<string, { readonly gold: number; readonly ms: number }>>
-  /** 練到各等級當下的聲望；索引是等級。 */
-  readonly reputationAtLevel: readonly number[]
-  readonly townTrips: number
-  /** 第一次走進各據點地圖的遊戲毫秒（地圖 id 為鍵；起點據點為 0）：限時傳送道具期限內要走到第二據點的回歸測試用。 */
-  readonly settlementArrivalMs: Readonly<Record<string, number>>
-  readonly potionsUsed: number
-  /** 強化嘗試成功與毀損的次數（機器人只在安全線以內用普通卷軸強化，毀損不會發生）。 */
-  readonly enhanced: number
-  readonly destroyed: number
-  readonly killsByKind: Readonly<Record<string, number>>
-  /** 各技能 id 出手成功的次數（職業策略的出手優先序有沒有真的派上用場）。 */
-  readonly skillsUsed: Readonly<Record<string, number>>
-}
-
-export interface BotOptions {
-  /** 典型玩家的職業 id；策略取自 balanceStrategies。 */
-  readonly classId: string
-  readonly rates: Rates
-  readonly seed: number
-  /** 超過這個遊戲時間還沒量完就放棄。 */
-  readonly limitMs: number
-  /** 給了就練到這個等級為止（職業「能跑」的檢查）；沒給就量完每一區的兩項時間。 */
-  readonly untilLevel?: number
-  /** 量完兩項時間後，再逐區挑戰首領量指標二。 */
-  readonly bosses?: true
-  /** 只量練功區表的前幾區（兩項時間與首領都只算這幾區，後面的區不練）：首領史詩的指標跑八區太慢，npm test 只放前三區。 */
-  readonly zoneLimit?: number
-}
 
 export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosses: challengeBosses, zoneLimit }: BotOptions): BotRun {
   const scoped = trainingZones.slice(0, zoneLimit ?? trainingZones.length)
@@ -185,16 +123,6 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     return boss ? mapOfKind(boss.boss) : (huntZone(snap, playerLevel).maps[0]?.mapId ?? '')
   }
 
-  /** 出手優先序的這一項現在該不該試（條件都成立；能不能放由核心判定）。 */
-  function ruleApplies(rule: SkillRule, snap: Snapshot, monsterMaxHp: number, hpRatio: number): boolean {
-    return (
-      (rule.targetMaxHpAtLeast === undefined || monsterMaxHp >= rule.targetMaxHpAtLeast) &&
-      (rule.hpBelow === undefined || hpRatio < rule.hpBelow) &&
-      (rule.unlessBuffed === undefined || !snap.buffs.some(buff => buff.skillId === rule.skillId)) &&
-      (rule.unlessStatus === undefined || !snap.statuses.some(status => status.kind === rule.unlessStatus))
-    )
-  }
-
   function fight(snap: Snapshot) {
     const c = snap.character
     if (!c) return
@@ -221,18 +149,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const rested = (hpRatio: number, mpRatio: number) => hpRatio >= strategy.rest.hpUntil && (strategy.rest.mpUntil === undefined || mpRatio >= strategy.rest.mpUntil)
   const needsRest = (hpRatio: number, mpRatio: number) => hpRatio < strategy.rest.hpBelow || (strategy.rest.mpBelow !== undefined && mpRatio < strategy.rest.mpBelow)
 
-  /** 撿東西的口袋：金幣、缺的藥水、普通強化卷軸、比身上好（或還穿不上）的必要欄位裝備。 */
-  const wantedLoot = (ground: Snapshot['groundItems'][number], snap: Snapshot, hpStocked: boolean, mpStocked: boolean) => {
-    if (ground.loot.kind === 'gold') return true
-    const item = items[ground.loot.itemId]
-    if (item?.kind === 'consumable') {
-      const scroll = item.use?.kind === 'enhance' && item.use.blaze !== true && packCount(snap, ground.loot.itemId) < SCROLL_CARRY
-      return scroll || (foodSatiety(ground.loot.itemId) > 0 && foodCount(snap) < FOOD_CARRY) || (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
-    }
-    if (item?.kind !== 'weapon' && item?.kind !== 'armor') return false
-    const info = itemInfo(items, ground.loot.itemId)
-    return info !== null && gear.worthPicking(info, snap)
-  }
+  const wantedLoot = (ground: Snapshot['groundItems'][number], snap: Snapshot, hpStocked: boolean, mpStocked: boolean) => isWantedLoot(gear, ground, snap, hpStocked, mpStocked)
 
   function act() {
     const snap = game.snapshot()
