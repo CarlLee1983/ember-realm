@@ -19,6 +19,8 @@ const create = (classId: string, points: Partial<Record<'str' | 'dex' | 'con' | 
   return { game, result }
 }
 
+const classPoints = [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }], ['bladedancer', { str: 7, dex: 7 }], ['lampbearer', { int: 7, spi: 8 }]] as const
+
 describe('用正式資料建角', () => {
   it('守爐衛：徒手、起手技能烈焰重擊與灰燼護體、快捷欄與藥水、衍生數值', () => {
     const { game, result } = create('warden', { str: 4, dex: 2, con: 2, int: 2, spi: 2 })
@@ -78,8 +80,22 @@ describe('用正式資料建角', () => {
     expect(snapshot.hotbar.slice(0, 2).map(slot => (slot?.kind === 'skill' ? slot.skill.id : null))).toEqual(['swift-cut', 'whirl-slash'])
   })
 
-  it('五個職業的存檔都能存回再讀：職業 id、已學技能、穿著與彈藥一樣', () => {
-    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }], ['bladedancer', { str: 7, dex: 7 }]] as const) {
+  it('執燈者：穿著灰燼燈杖（單手、燈杖類型）與皮背心、起手技能燈火庇護與燈火回春、治癒加成 2、名額 2 格（基本 1 加職業 1）', () => {
+    const { game } = create('lampbearer', { str: 3, dex: 2, con: 3, int: 4, spi: 3 })
+
+    const snapshot = game.snapshot()
+    expect(snapshot.character).toMatchObject({ classId: 'lampbearer', className: '執燈者', attributes: { str: 10, dex: 8, con: 11, int: 13, spi: 13 }, hp: 84, mp: 58 })
+    expect(snapshot.skills.map(skill => skill.id)).toEqual(['lamp-ward', 'lamp-mend'])
+    expect(snapshot.inventory.equipment.weapon.map(item => item?.id)).toEqual(['ash-lampstaff'])
+    expect(snapshot.inventory.equipment.body.map(item => item?.id)).toEqual(['leather-vest'])
+    expect(snapshot.inventory.weaponType).toBe('lamp-staff')
+    expect(snapshot.character?.derived).toMatchObject({ healBonus: 2, companionPowerPct: 0 })
+    expect(snapshot.companionSlots).toEqual({ used: 0, total: 2 })
+    expect(snapshot.hotbar.slice(0, 2).map(slot => (slot?.kind === 'skill' ? slot.skill.id : null))).toEqual(['lamp-ward', 'lamp-mend'])
+  })
+
+  it('六個職業的存檔都能存回再讀：職業 id、已學技能、穿著與彈藥一樣', () => {
+    for (const [classId, points] of classPoints) {
       const { game } = create(classId, points)
       const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
       expect(save, classId).not.toBeNull()
@@ -95,8 +111,8 @@ describe('用正式資料建角', () => {
     }
   })
 
-  it('五個職業的新角色都有一個限時傳送道具，整段 6 遊戲小時；玩了 10 秒存出再讀入，剩餘時間跟著少 10 秒', () => {
-    for (const [classId, points] of [['warden', { str: 6, con: 6 }], ['ashhunter', { dex: 6, con: 6 }], ['flamespeaker', { int: 8, spi: 8 }], ['smokewalker', { str: 7, dex: 7 }], ['bladedancer', { str: 7, dex: 7 }]] as const) {
+  it('六個職業的新角色都有一個限時傳送道具，整段 6 遊戲小時；玩了 10 秒存出再讀入，剩餘時間跟著少 10 秒', () => {
+    for (const [classId, points] of classPoints) {
       const { game } = create(classId, points)
       const waymark = (target: typeof game) => target.snapshot().inventory.pack.find(({ item }) => item.id === 'ember-waymark')
       expect(waymark(game), classId).toMatchObject({ quantity: 1, remainingMs: 21_600_000 })

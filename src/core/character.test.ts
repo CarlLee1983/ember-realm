@@ -34,7 +34,7 @@ describe('建角與屬性', () => {
       reputationTier: 'neutral',
       recoveryRecords: [],
       nextRecordId: 1,
-      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 90 },
+      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 90 },
       essenceLimit: 5,
       reset: {
         base: { str: 8, dex: 8, con: 8, int: 8, spi: 8 },
@@ -52,22 +52,22 @@ describe('建角與屬性', () => {
     [
       '偏力量：力量 18 跨過三個近戰門檻',
       { str: 10, dex: 0, con: 2, int: 0, spi: 0 },
-      { meleeDamage: 17, meleeHit: 23, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 110 },
+      { meleeDamage: 17, meleeHit: 23, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 110 },
     ],
     [
       '偏敏捷：敏捷 16 的遠程傷害、遠程命中與迴避',
       { str: 0, dex: 8, con: 4, int: 0, spi: 0 },
-      { meleeDamage: 14, meleeHit: 20, rangedDamage: 12, rangedHit: 13, dodge: 13, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 60 },
+      { meleeDamage: 14, meleeHit: 20, rangedDamage: 12, rangedHit: 13, dodge: 13, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 60 },
     ],
     [
       '偏體質：體質 16 的防禦與回 HP',
       { str: 0, dex: 4, con: 8, int: 0, spi: 0 },
-      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 11, defense: 7, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 60 },
+      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 11, defense: 7, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 60 },
     ],
     [
       '偏智力：智力 16 的魔法傷害',
       { str: 0, dex: 0, con: 2, int: 8, spi: 2 },
-      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 3, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 60 },
+      { meleeDamage: 14, meleeHit: 20, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 3, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 60 },
     ],
   ])('%s：衍生數值', (_label, points, derived) => {
     const game = createTestGame(map)

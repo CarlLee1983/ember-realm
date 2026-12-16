@@ -36,6 +36,7 @@ export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
   moveSpeed: '移動速度',
   damageReduction: '傷害減免',
   companionPowerPct: '同伴強化',
+  healBonus: '治癒加成',
   carryCapacity: '負重上限',
 }
 

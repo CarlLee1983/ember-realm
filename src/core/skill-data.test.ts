@@ -111,3 +111,21 @@ describe('開局的怪物資料檢查：遠程與法術', () => {
     expect(withMonster({ spells: [spell({ effect: stun })] })).toThrow('成功率')
   })
 })
+
+describe('開局的技能資料檢查：持續回復與名額被動', () => {
+  const buff = { kind: 'buff', durationMs: 5000 } as const
+  const passive = { ...base, mpCost: 0, cooldownMs: 0 }
+
+  it('增益的持續回復要在 0 到 100 之間（不含 0），號令附帶的增益也一樣', () => {
+    expect(withSkill({ ...base, effect: { ...buff, regenPercent: 2 } })).not.toThrow()
+    expect(withSkill({ ...base, effect: { ...buff, regenPercent: 0 } })).toThrow('持續回復')
+    expect(withSkill({ ...base, effect: { ...buff, regenPercent: 120 } })).toThrow('持續回復')
+    expect(withSkill({ ...base, effect: { kind: 'rally', buff: { ...buff, regenPercent: -1 } } })).toThrow('持續回復')
+  })
+
+  it('被動給的名額要是正整數、不帶條件', () => {
+    expect(withSkill({ ...passive, effect: { kind: 'passive', companionSlots: 1 } })).not.toThrow()
+    expect(withSkill({ ...passive, effect: { kind: 'passive', companionSlots: 0 } })).toThrow('被動給的名額')
+    expect(withSkill({ ...passive, effect: { kind: 'passive', companionSlots: 1, when: { hpBelow: 0.5 } } })).toThrow('被動給的名額')
+  })
+})

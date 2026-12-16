@@ -1,5 +1,5 @@
 import type { MonsterKinds } from '../data/monsters'
-import type { SkillDef, Skills, StrikeEffect } from '../data/skills'
+import type { BuffEffect, SkillDef, Skills, StrikeEffect } from '../data/skills'
 import type { WeaponTypes } from '../data/weapons'
 
 const positiveInteger = (value: number) => Number.isInteger(value) && value >= 1
@@ -36,6 +36,10 @@ function checkStrike(id: string, effect: StrikeEffect) {
   if (effect.detonate && !(effect.detonate.perStackMultiplier > 0)) throw new Error(`引爆每層的傷害倍數要大於 0：${id}`)
 }
 
+function checkBuff(id: string, buff: BuffEffect) {
+  if (buff.regenPercent !== undefined && !(buff.regenPercent > 0 && buff.regenPercent <= 100)) throw new Error(`增益的持續回復要在 0 到 100 之間（不含 0）：${id}`)
+}
+
 function checkPassive(id: string, skill: SkillDef, weaponTypes: WeaponTypes) {
   const { effect } = skill
   if (effect.kind !== 'passive') return
@@ -48,6 +52,7 @@ function checkPassive(id: string, skill: SkillDef, weaponTypes: WeaponTypes) {
   if (effect.doubleDamageChance !== undefined && !probability(effect.doubleDamageChance)) throw new Error(`被動的雙倍傷害機率要在 0 到 1 之間（不含 0）：${id}`)
   if (effect.comboWindowMs !== undefined && !positiveInteger(effect.comboWindowMs)) throw new Error(`被動加長的連擊窗口要是正整數（毫秒）：${id}`)
   if (effect.comboMaxStacks !== undefined && !positiveInteger(effect.comboMaxStacks)) throw new Error(`被動提高的連擊層數上限要是正整數：${id}`)
+  if (effect.companionSlots !== undefined && !(positiveInteger(effect.companionSlots) && when === undefined)) throw new Error(`被動給的名額要是正整數、而且不帶條件：${id}`)
 }
 
 /** 開局檢查技能資料的新欄位：技能階、耗 HP、施法時間、條件加成，以及魔法、治療、回魔、隱身、位移與被動的數字；不合就丟例外。 */
@@ -61,6 +66,8 @@ export function checkSkillData(skills: Skills, weaponTypes: WeaponTypes): void {
     if (effect.kind === 'dash' && !positiveInteger(effect.distance)) throw new Error(`位移的距離要是正整數：${id}`)
     if (skill.beneficiary !== undefined && effect.kind !== 'heal' && effect.kind !== 'buff' && effect.kind !== 'shield') throw new Error(`友方技能只能是治療、增益或護盾：${id}`)
     if (effect.kind === 'rally' && effect.buff && !positiveInteger(effect.buff.durationMs)) throw new Error(`號令的增益持續時間要是正整數（毫秒）：${id}`)
+    if (effect.kind === 'buff') checkBuff(id, effect)
+    if (effect.kind === 'rally' && effect.buff) checkBuff(id, effect.buff)
     if (effect.kind === 'status' && effect.maxStacks !== undefined && !positiveInteger(effect.maxStacks)) throw new Error(`狀態的最大層數要是正整數：${id}`)
     if (effect.kind === 'strike') checkStrike(id, effect)
     checkPassive(id, skill, weaponTypes)

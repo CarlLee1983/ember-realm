@@ -1,4 +1,5 @@
 import type { CompanionSlotRules } from '../data/companions'
+import { learnedPassives } from './passives'
 import { classOf, type Session } from './session'
 
 /** 角色等級到 level 時的名額總額：基本名額依等級查表，加上職業與統御的加成（bonus），夾在硬上限以內。畫面預覽與核心共用。 */
@@ -17,8 +18,11 @@ export interface CompanionSlots {
   readonly total: number
 }
 
-/** 目前的名額：總額看角色等級與職業加成，建角前是 0。 */
+/** 學會的被動給的名額（統御）；不看條件。 */
+const passiveSlots = (s: Session): number => learnedPassives(s.skills, s.learned).reduce((total, passive) => total + (passive.companionSlots ?? 0), 0)
+
+/** 目前的名額：總額看角色等級、職業加成與學會的被動（統御），建角前是 0。 */
 export function companionSlotsOf(s: Session): CompanionSlots {
   const { character } = s
-  return { used: companionSlotsUsed(s.companions), total: character ? companionSlotTotal(s.companionSlotRules, character.level, classOf(s, character).companionSlotBonus ?? 0) : 0 }
+  return { used: companionSlotsUsed(s.companions), total: character ? companionSlotTotal(s.companionSlotRules, character.level, (classOf(s, character).companionSlotBonus ?? 0) + passiveSlots(s)) : 0 }
 }

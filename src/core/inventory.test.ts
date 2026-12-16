@@ -4,7 +4,7 @@ import { STEP_MS, type Game } from './game'
 import { collectUntil, createGameWithInventory, createTestGame, monsterKind, scriptedRandom, wearing } from './test-support'
 
 const row = '..........'
-const baseStats = { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 90 }
+const baseStats = { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 90 }
 const entry = (itemId: string, quantity = 1) => ({ itemId, quantity })
 const packOf = (game: Game) => game.snapshot().inventory.pack.map(({ item, quantity }) => ({ id: item.id, quantity }))
 const wornOf = (game: Game) => ({ weapon: game.snapshot().inventory.equipment.weapon?.[0]?.id ?? null, body: game.snapshot().inventory.equipment.body?.[0]?.id ?? null })

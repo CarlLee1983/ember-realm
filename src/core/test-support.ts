@@ -45,7 +45,7 @@ export const wardenPoints = { str: 6, dex: 2, con: 4, int: 0, spi: 0 } as const
 export const noStarterKit: StarterKit = { gold: 0, items: [], hotbar: Array.from({ length: 8 }, () => null) }
 
 /** 測試職業的基礎衍生數值（守爐衛與遊俠相同）。 */
-const testBase = { meleeDamage: 14, meleeHit: 19, rangedDamage: 10, rangedHit: 10, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 60 } as const
+const testBase = { meleeDamage: 14, meleeHit: 19, rangedDamage: 10, rangedHit: 10, dodge: 10, defense: 5, hpMax: 110, hpRegen: 5, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 60 } as const
 
 /**
  * 測試用的小型職業表：守爐衛 1 級、屬性 14／10／12／8／8 時近戰傷害 15、近戰命中 21、迴避 10、防禦 6、HP 110、HP 回復 6、

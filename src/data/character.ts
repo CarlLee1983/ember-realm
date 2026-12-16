@@ -21,6 +21,7 @@ export const derivedStatKeys = [
   'moveSpeed',
   'damageReduction',
   'companionPowerPct',
+  'healBonus',
   'carryCapacity',
 ] as const
 export type DerivedStatKey = (typeof derivedStatKeys)[number]

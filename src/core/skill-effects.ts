@@ -28,9 +28,9 @@ export function castMagicDamage(s: Session, state: CharacterState, plan: FirePla
   return current
 }
 
-/** 治療量：基礎量 + 智力階梯的魔法傷害加成（不含裝備），不吃魔法抗性；治療自己與友方範圍的每個對象共用。 */
+/** 治療量：基礎量 + 智力階梯的魔法傷害加成（不含裝備）+ 裝備與增益的治癒加成（healBonus，燈杖給），不吃魔法抗性；治療自己與友方範圍的每個對象共用。 */
 export function healAmount(s: Session, state: CharacterState, effect: HealEffect): number {
-  return effect.amount + deriveStats(attributesOf(s, state), state.level, classOf(s, state)).magicDamage
+  return effect.amount + deriveStats(attributesOf(s, state), state.level, classOf(s, state)).magicDamage + playerStats(s, state).healBonus
 }
 
 /** 治療自己：回復量見 healAmount，補到上限為止。 */

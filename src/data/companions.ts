@@ -86,7 +86,7 @@ export const companionSlotRules: CompanionSlotRules = {
 
 /**
  * 同伴種類：召喚物加上傭兵（`mercenaryKinds`）；召喚物的數值都是初始建議（以施放者等級為強度），由平衡測試與試玩調整。強度目標：燼焰靈約同區普通怪 HP 五成、攻擊四成，
- * 灰燼僕從每隻約 HP 四成、攻擊三成，爐心幽魂約 HP 兩倍、攻擊一點二倍。
+ * 灰燼僕從每隻約 HP 四成、攻擊三成，爐心幽魂約 HP 兩倍、攻擊一點二倍；燈靈（執燈者）是射程 4 的弱遠程同伴，比燼焰靈脆、攻擊更低。
  */
 export const companionKinds: CompanionKinds = {
   'cinder-wisp': {
@@ -136,6 +136,23 @@ export const companionKinds: CompanionKinds = {
     slots: 2,
     onOwnerDeath: 'dismiss',
     growth: { hp: 14, attack: 1.8, defense: 0.6, hit: 0.7, dodge: 0.3 },
+  },
+  'lamp-wisp': {
+    name: '燈靈',
+    maxHp: 14,
+    attack: 3,
+    defense: 1,
+    hit: 20,
+    dodge: 6,
+    attackIntervalMs: 1800,
+    moveSpeed: 3.5,
+    sightRange: 8,
+    leashRange: 12,
+    range: 4,
+    art: 'slag-bat',
+    slots: 1,
+    onOwnerDeath: 'dismiss',
+    growth: { hp: 3, attack: 0.6, defense: 0.2, hit: 0.5, dodge: 0.2 },
   },
   ...mercenaryKinds,
 }

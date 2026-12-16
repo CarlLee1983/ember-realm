@@ -36,7 +36,7 @@ export interface MagicDamageEffect {
   readonly power: number
 }
 
-/** 治療自己：回復量 = amount + 智力階梯的魔法傷害加成，不吃魔法抗性、不吃裝備的魔法傷害。 */
+/** 治療：回復量 = amount + 智力階梯的魔法傷害加成 + 裝備的治癒加成（healBonus），不吃魔法抗性、不吃裝備的魔法傷害。 */
 export interface HealEffect {
   readonly kind: 'heal'
   readonly amount: number
@@ -94,6 +94,8 @@ export interface PassiveEffect {
   readonly comboWindowMs?: number
   /** 連擊層數上限多幾層（連舞）。 */
   readonly comboMaxStacks?: number
+  /** 同伴名額多幾格（統御）；不看條件，學會就算（見 companionSlotsOf）。 */
+  readonly companionSlots?: number
 }
 
 /**
@@ -124,6 +126,8 @@ export interface BuffEffect {
   readonly bonuses?: Partial<Record<DerivedStatKey, number>>
   /** 臨時屬性點：加在屬性上再查斷點表，不受屬性硬上限約束、不存檔、不影響配點與重置。 */
   readonly attributes?: Partial<Record<AttributeKey, number>>
+  /** 持續回復：增益期間每過一整秒回復最大 HP 的這個百分比（無條件捨去、至少 1），戰鬥中也照回，玩家與同伴都吃；同伴的最大 HP 含同伴強化。 */
+  readonly regenPercent?: number
   /** 生效期間的反應效果（例如反擊姿態）。 */
   readonly reaction?: ReactionEffect
 }
@@ -636,5 +640,120 @@ export const skills: Skills = {
     requiresCombo: 3,
     statusBonus: { status: 'form', formId: 'ember-dance', multiplier: 1.3 },
     effect: { kind: 'strike', damageMultiplier: 1.5, hitBonus: 20, detonate: { status: 'brand', perStackMultiplier: 0.4 } },
+  },
+  'lamp-ward': {
+    name: '燈火庇護',
+    description: '以自己為中心，30 秒內替 3 格內最多 5 位友方（你與同伴）防禦 +4、傷害減免 +8%',
+    mpCost: 14,
+    cooldownMs: 20_000,
+    spell: true,
+    beneficiary: 'ally',
+    shape: { kind: 'self-circle', radius: 3, maxTargets: 5 },
+    effect: { kind: 'buff', durationMs: 30_000, bonuses: { defense: 4, damageReduction: 8 } },
+  },
+  'lamp-mend': {
+    name: '燈火回春',
+    description: '治療自己或同伴，回復 28 點 HP 加上智力與燈杖的治癒加成；沒指定時治療血量比例最低的同伴',
+    mpCost: 8,
+    cooldownMs: 1500,
+    spell: true,
+    beneficiary: 'ally',
+    effect: { kind: 'heal', amount: 28 },
+  },
+  'lamp-valor': {
+    name: '燈戰意',
+    description: '以自己為中心，30 秒內替 3 格內最多 5 位友方攻擊 +10%、命中 +8',
+    mpCost: 12,
+    cooldownMs: 20_000,
+    spell: true,
+    beneficiary: 'ally',
+    shape: { kind: 'self-circle', radius: 3, maxTargets: 5 },
+    effect: { kind: 'buff', durationMs: 30_000, meleeDamagePercent: 10, bonuses: { meleeHit: 8, rangedHit: 8 } },
+  },
+  'rally-command': {
+    name: '號令',
+    description: '全部同伴立刻改打你鎖定的目標，10 秒內攻擊 +15%；沒有同伴或沒有目標時放不出來，不扣 MP',
+    mpCost: 10,
+    cooldownMs: 15_000,
+    effect: { kind: 'rally', buff: { kind: 'buff', durationMs: 10_000, meleeDamagePercent: 15 } },
+  },
+  'recall-companions': {
+    name: '喚歸',
+    description: '全部同伴立刻出現在你身旁；沒有同伴時放不出來，不扣 MP',
+    mpCost: 8,
+    cooldownMs: 20_000,
+    effect: { kind: 'recall' },
+  },
+  'lamp-wisp': {
+    name: '燈靈',
+    description: '點起一盞燈靈，一隻射程 4 的弱小遠程同伴，3 分鐘；強度只看你的等級，吃同伴強化，重施只刷新時限',
+    mpCost: 20,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'summon', companionKind: 'lamp-wisp', count: 1, durationMs: 180_000, power: 'caster-level' },
+  },
+  'mass-mend': {
+    name: '群癒',
+    description: '以自己為中心，替 3 格內最多 5 位友方各回復 22 點 HP 加上智力與燈杖的治癒加成',
+    mpCost: 26,
+    cooldownMs: 10_000,
+    spell: true,
+    beneficiary: 'ally',
+    shape: { kind: 'self-circle', radius: 3, maxTargets: 5 },
+    effect: { kind: 'heal', amount: 22 },
+  },
+  'ember-aegis': {
+    name: '護燼',
+    description: '20 秒內替友方加一層護盾，吸收 30 點加最大 HP 的 10%；帶同伴編號只護那一隻，沒帶時護 3 格內最多 5 位友方',
+    mpCost: 22,
+    cooldownMs: 20_000,
+    spell: true,
+    beneficiary: 'ally',
+    shape: { kind: 'self-circle', radius: 3, maxTargets: 5 },
+    effect: { kind: 'shield', durationMs: 20_000, amount: 30, maxHpPercent: 10 },
+  },
+  dominion: {
+    name: '統御',
+    description: '被動：所有同伴的最大 HP 與傷害 +20%，同伴名額多 1 格',
+    mpCost: 0,
+    cooldownMs: 0,
+    effect: { kind: 'passive', bonuses: { companionPowerPct: 20 }, companionSlots: 1 },
+  },
+  'all-lamps': {
+    name: '眾燈齊明',
+    description: '40 秒內替 5 格內最多 8 位友方攻擊 +20%、傷害減免 +15%，每秒回復 2% 最大 HP',
+    mpCost: 60,
+    cooldownMs: 180_000,
+    spell: true,
+    beneficiary: 'ally',
+    shape: { kind: 'self-circle', radius: 5, maxTargets: 8 },
+    effect: { kind: 'buff', durationMs: 40_000, meleeDamagePercent: 20, bonuses: { damageReduction: 15 }, regenPercent: 2 },
+  },
+  'call-cinder-wisp': {
+    name: '喚燼焰靈',
+    description: '喚出一隻燼焰靈，貼身近戰的弱小同伴，3 分鐘；強度只看你的等級，重施只刷新時限',
+    mpCost: 22,
+    cooldownMs: 3000,
+    tier: 2,
+    spell: true,
+    effect: { kind: 'summon', companionKind: 'cinder-wisp', count: 1, durationMs: 180_000, power: 'caster-level' },
+  },
+  'call-ash-thralls': {
+    name: '喚灰燼僕從',
+    description: '一次喚出三隻灰燼僕從，各佔 1 格（名額不夠整筆放不出來），2 分鐘；強度只看你的等級',
+    mpCost: 45,
+    cooldownMs: 30_000,
+    tier: 4,
+    spell: true,
+    effect: { kind: 'summon', companionKind: 'ash-thrall', count: 3, durationMs: 120_000, power: 'caster-level' },
+  },
+  'call-forge-wraith': {
+    name: '喚爐心幽魂',
+    description: '喚出一隻爐心幽魂，佔 2 格的強力近戰同伴，4 分鐘；強度只看你的等級，冷卻很長',
+    mpCost: 90,
+    cooldownMs: 120_000,
+    tier: 5,
+    spell: true,
+    effect: { kind: 'summon', companionKind: 'forge-wraith', count: 1, durationMs: 240_000, power: 'caster-level' },
   },
 }

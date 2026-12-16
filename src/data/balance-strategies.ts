@@ -95,6 +95,19 @@ export const balanceStrategies: Readonly<Record<string, BotStrategy>> = {
     drinkBelow: { hp: 0.5 },
     rest: { hpBelow: 0.65, hpUntil: 0.95 },
   },
+  lampbearer: {
+    creation: { str: 4, dex: 0, con: 4, int: 4, spi: 3 },
+    pointRotation: ['str', 'con', 'int', 'con'],
+    weaponTypes: ['lamp-staff'],
+    damage: { stat: 'meleeDamage' },
+    skillRules: [
+      { skillId: 'lamp-ward', targetMaxHpAtLeast: 100, hpBelow: 0.7, unlessBuffed: true },
+      { skillId: 'lamp-mend', hpBelow: 0.5 },
+    ],
+    potions: { hp: 6, mp: 0 },
+    drinkBelow: { hp: 0.4 },
+    rest: { hpBelow: 0.5, hpUntil: 0.9 },
+  },
   bladedancer: {
     creation: { str: 5, dex: 4, con: 5, int: 0, spi: 0 },
     pointRotation: ['str', 'con', 'dex', 'con'],

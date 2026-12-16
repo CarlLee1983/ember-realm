@@ -28,6 +28,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'marsh-whirl', ratio: 0.8 },
+        { itemId: 'marsh-lampstaff', ratio: 0.8 },
         { itemId: 'marsh-hide', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
         { itemId: 'mire-greatsword', ratio: 1.5 },
@@ -72,6 +73,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'marsh-whirl', ratio: 0.8 },
+        { itemId: 'marsh-lampstaff', ratio: 0.8 },
         { itemId: 'rot-fiber', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
         { itemId: 'mire-greatsword', ratio: 1.5 },
@@ -117,6 +119,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'marsh-whirl', ratio: 0.8 },
+        { itemId: 'marsh-lampstaff', ratio: 0.8 },
         { itemId: 'bog-marrow', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
         { itemId: 'mire-greatsword', ratio: 1.5 },
@@ -135,6 +138,7 @@ export const keepMonsterKinds: MonsterKinds = {
         { itemId: 'book-blood-for-mana', ratio: 0.5 },
         { itemId: 'book-hearth-wall', ratio: 0.5 },
         { itemId: 'book-undying-ember', ratio: 0.5 },
+        { itemId: 'book-dominion', ratio: 0.5 },
         { itemId: 'superior-hp-potion', ratio: 1.8 },
         { itemId: 'superior-mp-potion', ratio: 1.2 },
         { itemId: 'clinging-arrow', ratio: 1.2, quantity: 10 },
@@ -230,6 +234,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'gale-whirl', ratio: 1.5 },
+        { itemId: 'gale-lampstaff', ratio: 1.5 },
         { itemId: 'vulture-feather', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -273,6 +278,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'gale-whirl', ratio: 1.5 },
+        { itemId: 'gale-lampstaff', ratio: 1.5 },
         { itemId: 'scorch-horn', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -318,6 +324,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'gale-whirl', ratio: 1.5 },
+        { itemId: 'gale-lampstaff', ratio: 1.5 },
         { itemId: 'windstone-core', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -368,6 +375,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'gale-whirl', ratio: 1.5 },
+        { itemId: 'gale-lampstaff', ratio: 1.5 },
         { itemId: 'windstone-core', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
         { itemId: 'windcut-claymore', ratio: 1.9 },
@@ -500,6 +508,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'wickblade-whirl', ratio: 1.9 },
+        { itemId: 'vigil-lampstaff', ratio: 1.9 },
         { itemId: 'lamp-wick-ash', ratio: 1.2 },
         { itemId: 'dead-wick', ratio: 0.25 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
@@ -556,6 +565,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'wickblade-whirl', ratio: 1.9 },
+        { itemId: 'vigil-lampstaff', ratio: 1.9 },
         { itemId: 'sanctum-wax', ratio: 1.2 },
         { itemId: 'dead-wick', ratio: 0.25 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
@@ -602,6 +612,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'wickblade-whirl', ratio: 1.9 },
+        { itemId: 'vigil-lampstaff', ratio: 1.9 },
         { itemId: 'sanctum-wax', ratio: 1.2 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
         { itemId: 'lamplord-greatsword', ratio: 1.9 },
@@ -647,6 +658,7 @@ export const keepMonsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'wickblade-whirl', ratio: 1.9 },
+        { itemId: 'vigil-lampstaff', ratio: 1.9 },
         { itemId: 'cinder-heart', ratio: 1.2 },
         { itemId: 'dimlight-katana', ratio: 1.9 },
         { itemId: 'lamplord-greatsword', ratio: 1.9 },

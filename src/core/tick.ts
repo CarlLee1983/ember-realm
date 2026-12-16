@@ -1,6 +1,7 @@
 import { regenRules } from '../data/combat'
 import { regenerate, type CharacterState } from './character'
 import { expireBuffs } from './abilities'
+import { regenFromBuffs } from './buff-regen'
 import { respawnBossesDue } from './bosses'
 import { companionsAct } from './companion-ai'
 import { monsterAct, respawnDue } from './fight'
@@ -60,14 +61,14 @@ function regen(s: Session, state: CharacterState): CharacterState {
   return regenerate(state, playerStats(s, state), inSafeZone(s.map, s.player.position) ? regenRules.safeZoneMultiplier : 1)
 }
 
-/** 推進一個固定步長：先結算狀態（持續傷害、到期），玩家動，同伴依編號行動，再重生、怪物依序行動、自然回復、過場景切換點。 */
+/** 推進一個固定步長：先結算狀態（持續傷害、到期），玩家動，同伴依編號行動，增益的持續回復（每整秒），再重生、怪物依序行動、自然回復、過場景切換點。 */
 export function step(s: Session) {
   s.timeMs += STEP_MS
   expireBuffs(s)
   expireGround(s)
   if (!s.character) return
   expireTimedItems(s)
-  let state = companionsAct(s, playerAct(s, tickStatuses(s, expireRecords(s, tickSatiety(s, s.character, STEP_MS)))))
+  let state = regenFromBuffs(s, companionsAct(s, playerAct(s, tickStatuses(s, expireRecords(s, tickSatiety(s, s.character, STEP_MS))))))
   respawnDue(s)
   respawnBossesDue(s)
   const here = s.mapId

@@ -157,6 +157,7 @@ export const monsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'moth-whirl', ratio: 0.5 },
+        { itemId: 'moth-lampstaff', ratio: 0.5 },
         { itemId: 'moth-dust', ratio: 3 },
         { itemId: 'rusty-sword', ratio: 0.34 },
         { itemId: 'veil-fang', ratio: 0.8 },
@@ -192,6 +193,7 @@ export const monsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'moth-whirl', ratio: 0.5 },
+        { itemId: 'moth-lampstaff', ratio: 0.5 },
         { itemId: 'ash-shell', ratio: 3 },
         { itemId: 'rusty-sword', ratio: 0.34 },
         { itemId: 'leather-vest', ratio: 0.34 },
@@ -359,6 +361,7 @@ export const monsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'fang-whirl', ratio: 0.5 },
+        { itemId: 'fang-lampstaff', ratio: 0.5 },
         { itemId: 'boar-tusk', ratio: 2.7 },
         { itemId: 'iron-sword', ratio: 0.8 },
         { itemId: 'scale-armor', ratio: 0.8 },
@@ -377,6 +380,7 @@ export const monsterKinds: MonsterKinds = {
         { itemId: 'book-multishot', ratio: 0.5 },
         { itemId: 'book-ember-surge', ratio: 0.5 },
         { itemId: 'book-opening', ratio: 0.5 },
+        { itemId: 'book-lamp-wisp', ratio: 0.5 },
         { itemId: 'mp-potion', ratio: 0.34 },
         { itemId: 'hardened-arrow', ratio: 1.6, quantity: 15 },
         { itemId: 'weapon-enhance-scroll', ratio: 0.6 },
@@ -499,6 +503,7 @@ export const monsterKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'slag-whirl', ratio: 0.5 },
+        { itemId: 'slag-lampstaff', ratio: 0.5 },
         { itemId: 'golem-core', ratio: 2.4 },
         { itemId: 'magma-axe', ratio: 1 },
         { itemId: 'slag-mail', ratio: 1 },

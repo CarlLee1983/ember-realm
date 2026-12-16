@@ -75,10 +75,10 @@ test('按快捷欄數字鍵使用重置道具也開彈出層；分配完按確�
   })
 })
 
-test('重置彈出層比照建角畫面：十七項衍生數值隨分配預覽，每項屬性標出距下一個門檻還差幾點', async ({ page }) => {
+test('重置彈出層比照建角畫面：十八項衍生數值隨分配預覽，每項屬性標出距下一個門檻還差幾點', async ({ page }) => {
   await startVeteran(page)
   await page.keyboard.press('Digit1')
-  await expect(resetDialog(page).locator('[data-testid^="reset-stat-"]')).toHaveCount(17)
+  await expect(resetDialog(page).locator('[data-testid^="reset-stat-"]')).toHaveCount(18)
   await expect(page.getByTestId('reset-stat-meleeDamage')).toHaveText('14')
   await expect(page.getByTestId('reset-stat-hpMax')).toHaveText('410')
   await expect(page.getByTestId('reset-threshold-str')).toHaveText('再 2 點：負重上限')

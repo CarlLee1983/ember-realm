@@ -124,6 +124,7 @@ describe('世界資料', () => {
       { name: '餘燼法杖', price: 170 },
       { name: '煙燼雙刃', price: 190 },
       { name: '灰燼迴旋刃', price: 190 },
+      { name: '灰燼燈杖', price: 190 },
       { name: '木製圓盾', price: 50 },
       { name: '鐵鑄鳶盾', price: 200 },
       { name: '皮帽', price: 40 },
@@ -149,6 +150,10 @@ describe('世界資料', () => {
       { name: '技能書：迅影', price: 220 },
       { name: '技能書：三連刃', price: 220 },
       { name: '技能書：步影', price: 240 },
+      { name: '技能書：燈戰意', price: 150 },
+      { name: '技能書：號令', price: 220 },
+      { name: '技能書：喚歸', price: 240 },
+      { name: '技能書：喚燼焰靈', price: 200 },
       { name: '一階變身卷軸', price: 150 },
     ])
     expect(game.snapshot().npcs.find(npc => npc.id === 'guard')?.line).toContain('地城')

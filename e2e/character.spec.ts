@@ -24,11 +24,11 @@ test.describe('建角畫面', () => {
     await expect(page.getByRole('button', { name: '下一步' })).toBeEnabled()
   })
 
-  test('第二步列出五個職業（名稱加定位），詳情隨選擇更新：基礎屬性、HP／MP 成長、可用武器與防具、起手技能、簡介與標籤', async ({ page }) => {
+  test('第二步列出六個職業（名稱加定位），詳情隨選擇更新：基礎屬性、HP／MP 成長、可用武器與防具、起手技能、簡介與標籤', async ({ page }) => {
     await submitName(page, '艾倫')
 
     await expect(page.getByRole('heading', { name: '建立角色：選職業' })).toBeVisible()
-    await expect(page.locator('[data-testid^="class-"].class-choice')).toHaveText(['守爐衛重裝近戰', '獵燼者遠程射手', '焰語者法術與控場', '煙行者隱身突襲', '刃舞者連擊近戰'])
+    await expect(page.locator('[data-testid^="class-"].class-choice')).toHaveText(['守爐衛重裝近戰', '獵燼者遠程射手', '焰語者法術與控場', '煙行者隱身突襲', '刃舞者連擊近戰', '執燈者領袖輔助'])
     await expect(page.getByTestId('class-warden')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('class-detail')).toContainText('力量 10　敏捷 8　體質 10　智力 6　精神 6')
     await expect(page.getByTestId('class-detail')).toContainText('可用武器單手刃、雙手刃、鈍器')
@@ -119,9 +119,9 @@ test.describe('建角畫面', () => {
     await expect(page.getByTestId('remaining')).toHaveText('7')
   })
 
-  test('敏捷、體質、智力、精神的預覽：衍生數值列出十七項', async ({ page }) => {
+  test('敏捷、體質、智力、精神的預覽：衍生數值列出十八項', async ({ page }) => {
     await reachPoints(page)
-    await expect(page.locator('[data-testid^="stat-"]')).toHaveCount(17)
+    await expect(page.locator('[data-testid^="stat-"]')).toHaveCount(18)
 
     await addPoints(page, '敏捷', 8)
 
@@ -192,7 +192,7 @@ test.describe('建角畫面', () => {
       reputationTier: 'neutral',
       recoveryRecords: [],
       nextRecordId: 1,
-      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, carryCapacity: 90 },
+      derived: { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 90 },
       essenceLimit: 5,
       reset: {
         base: { str: 10, dex: 8, con: 10, int: 6, spi: 6 },
@@ -239,7 +239,7 @@ test.describe('角色資訊視窗', () => {
     await expect(page.getByTestId('info-essence')).toHaveText('0 / 5')
     await expect(characterWindow.getByText('餘燼精華 已用／上限')).toBeVisible()
     await expect(characterWindow.getByText('未分配點數')).toBeVisible()
-    await expect(characterWindow.locator('[data-testid^="stat-"]')).toHaveCount(17)
+    await expect(characterWindow.locator('[data-testid^="stat-"]')).toHaveCount(18)
     await expect(page.getByTestId('attribute-str')).toHaveText('14')
     await expect(page.getByTestId('attribute-dex')).toHaveText('10')
     await expect(page.getByTestId('attribute-con')).toHaveText('12')

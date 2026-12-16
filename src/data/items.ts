@@ -30,6 +30,7 @@ export const bonusKeys = [
   'attackSpeed',
   'moveSpeed',
   'damageReduction',
+  'healBonus',
 ] as const
 export type BonusKey = (typeof bonusKeys)[number]
 export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
@@ -386,4 +387,30 @@ export const items: Items = {
   'ashhunter-wind-cloak': { name: '灰羽風行披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 9000, minLevel: 41, classRestriction: ['ashhunter'], bonuses: { defense: 6, dodge: 4 } },
   'smokewalker-cinder-cloak': { name: '煙行者的燼影披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 9000, minLevel: 41, classRestriction: ['smokewalker'], bonuses: { defense: 6, dodge: 5, moveSpeed: 10 } },
   'bladedancer-ember-cloak': { name: '刃舞者的燼舞披風', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'rare', weight: 2, price: 9000, minLevel: 41, classRestriction: ['bladedancer'], bonuses: { defense: 6, dodge: 5, attackSpeed: 10 } },
+  // 執燈者的燈杖（燈杖武器類型，帶回魔與治癒加成）：三家商店的入門款、各練功區的目標裝備與 15 級任務的專屬款。
+  'ash-lampstaff': { name: '灰燼燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'uncommon', weight: 3, price: 150, bonuses: { weaponAttack: 2, mpRegen: 1, healBonus: 2 } },
+  'steel-lampstaff': { name: '精鋼燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'uncommon', weight: 3, price: 320, bonuses: { weaponAttack: 5, mpRegen: 2, healBonus: 4 } },
+  'bastion-lampstaff': { name: '堡壘燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'uncommon', weight: 3, price: 1600, bonuses: { weaponAttack: 8, mpRegen: 3, healBonus: 7 } },
+  'moth-lampstaff': { name: '蛾翼燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 3, price: 75, minLevel: 4, bonuses: { weaponAttack: 3, mpRegen: 1, healBonus: 3 } },
+  'fang-lampstaff': { name: '狼牙燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 3, price: 140, minLevel: 8, bonuses: { weaponAttack: 5, mpRegen: 2, healBonus: 4 } },
+  'slag-lampstaff': { name: '熔渣燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 320, minLevel: 14, bonuses: { weaponAttack: 8, mpRegen: 2, healBonus: 5 } },
+  'batwing-lampstaff': { name: '蝠翼燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 720, minLevel: 20, bonuses: { weaponAttack: 11, mpRegen: 3, healBonus: 7 } },
+  'shard-lampstaff': { name: '碎晶燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 1650, minLevel: 26, bonuses: { weaponAttack: 14, mpRegen: 3, healBonus: 9 } },
+  'marsh-lampstaff': { name: '沼影燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 3000, minLevel: 33, bonuses: { weaponAttack: 18, mpRegen: 4, healBonus: 11 } },
+  'gale-lampstaff': { name: '疾風燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 6400, minLevel: 40, bonuses: { weaponAttack: 22, mpRegen: 5, healBonus: 13 } },
+  'vigil-lampstaff': { name: '守夜燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 12500, minLevel: 48, bonuses: { weaponAttack: 26, mpRegen: 6, healBonus: 16 } },
+  'lampbearer-lampstaff': { name: '執燈者的引燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 3, price: 600, minLevel: 15, classRestriction: ['lampbearer'], bonuses: { weaponAttack: 10, mpRegen: 3, healBonus: 8 } },
+  'lampbearer-lanternrobe': { name: '執燈者的長明袍', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'rare', weight: 4, price: 4800, minLevel: 27, classRestriction: ['lampbearer'], bonuses: { defense: 22, magicResist: 4, mpRegen: 3 } },
+  'lampbearer-wick-pendant': { name: '執燈者的長明墜', kind: 'armor', slot: 'necklace', rarity: 'rare', weight: 1, price: 9000, minLevel: 41, classRestriction: ['lampbearer'], bonuses: { defense: 4, mpRegen: 3, healBonus: 6 } },
+  'book-lamp-valor': { name: '技能書：燈戰意', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'lamp-valor' } },
+  'book-rally-command': { name: '技能書：號令', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 160, use: { kind: 'learn-skill', skillId: 'rally-command' } },
+  'book-recall-companions': { name: '技能書：喚歸', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 170, use: { kind: 'learn-skill', skillId: 'recall-companions' } },
+  'book-call-cinder-wisp': { name: '技能書：喚燼焰靈', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 170, use: { kind: 'learn-skill', skillId: 'call-cinder-wisp' } },
+  'book-lamp-wisp': { name: '技能書：燈靈', kind: 'consumable', rarity: 'rare', weight: 1, price: 300, use: { kind: 'learn-skill', skillId: 'lamp-wisp' } },
+  'book-mass-mend': { name: '技能書：群癒', kind: 'consumable', rarity: 'rare', weight: 1, price: 330, use: { kind: 'learn-skill', skillId: 'mass-mend' } },
+  'book-ember-aegis': { name: '技能書：護燼', kind: 'consumable', rarity: 'rare', weight: 1, price: 350, use: { kind: 'learn-skill', skillId: 'ember-aegis' } },
+  'book-dominion': { name: '技能書：統御', kind: 'consumable', rarity: 'rare', weight: 1, price: 400, use: { kind: 'learn-skill', skillId: 'dominion' } },
+  'book-call-ash-thralls': { name: '技能書：喚灰燼僕從', kind: 'consumable', rarity: 'rare', weight: 1, price: 360, use: { kind: 'learn-skill', skillId: 'call-ash-thralls' } },
+  'book-all-lamps': { name: '技能書：眾燈齊明', kind: 'consumable', rarity: 'rare', weight: 1, price: 900, use: { kind: 'learn-skill', skillId: 'all-lamps' } },
+  'book-call-forge-wraith': { name: '技能書：喚爐心幽魂', kind: 'consumable', rarity: 'rare', weight: 1, price: 850, use: { kind: 'learn-skill', skillId: 'call-forge-wraith' } },
 }
