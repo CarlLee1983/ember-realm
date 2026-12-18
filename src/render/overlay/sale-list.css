@@ -1,0 +1,187 @@
+#overlay .trade-shop .sale-list {
+  container: sales / inline-size;
+  background: #f1e3c6;
+  color: #35220f;
+}
+#overlay .sale-list .sale-row:not([hidden]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  border-bottom:1px solid #8b693c6b;
+  padding:2px 6px 2px 2px;
+  background:linear-gradient(90deg,#eedab6,#fff6dc66);
+}
+#overlay .sale-list .sale-row:nth-child(even) { background:#ad82481a; }
+#overlay .sale-list .sale-row[data-selected=true] {
+  background:linear-gradient(100deg,#bacac7,#e1e8dd);
+  box-shadow:inset 4px 0 #305975;
+}
+html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-row button[data-testid=sell-item] {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  text-align:left;
+  align-items:center;
+  gap:8px;
+  min-height:54px;
+  padding:4px 6px;
+  border:none;
+  box-shadow:none;
+  background:transparent;
+  color:#2c1b0b;
+}
+#overlay .trade-shop .sale-list .sale-row button .icon {
+  width:40px;
+  height:40px;
+  outline:1px solid #966d32;
+  background:#332318;
+  box-shadow:inset 0 0 0 1px #d6a55a;
+}
+#overlay .sale-row .sale-label { display:block; font-size:16px; font-weight:600; overflow-wrap:anywhere; }
+#overlay .sale-row .sale-held { white-space:nowrap; font-size:14px; color:#493218; }
+#overlay .sale-row .sale-price { font-size:14px; color:#775022; }
+#overlay .sale-row[data-selected=true] .sale-price { color:#24455c; }
+#overlay .sale-row .sale-stepper {
+  display:grid;
+  grid-template-columns:28px 48px 28px 38px 28px;
+  align-items:center;
+  gap:3px;
+}
+html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button {
+  display:block;
+  padding:0;
+  height:30px;
+  border:1px solid #6b421f;
+  box-shadow:inset 0 0 0 1px #bc925d;
+  background:linear-gradient(#714e31,#3d2b1a);
+  color:#ffdf9b;
+  font-size:15px;
+  font-weight:600;
+}
+html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button:disabled {
+  background:#d6c8af;
+  border-color:#ae9575;
+  color:#685540;
+  box-shadow:none;
+}
+#overlay .sale-row .sale-stepper :is(input,.sale-value) {
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  height:30px;
+  padding:0;
+  appearance:textfield;
+  font:600 15px/28px system-ui,sans-serif;
+  text-align:center;
+  color:#33200d;
+  border:1px solid #896336;
+  background:#fff6df;
+  box-shadow:inset 0 1px 4px #45200d40;
+}
+#overlay .sale-row .sale-stepper input::-webkit-inner-spin-button { appearance:none; }
+@container sales (max-width:404px) {
+  #overlay .sale-row .sale-stepper { grid-template-columns:26px 43px 26px 26px; gap:2px; }
+  html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button.sale-ten { display:none; }
+  #overlay .trade-shop .sale-list .sale-row button .icon { width:34px; height:34px; }
+  #overlay .sale-row .sale-label { font-size:15px; }
+  #overlay .sale-row .sale-price { font-size:13px; }
+}
+
+/* 預覽、賣單和清單各自捲動，避免勾選時把下一次點擊的目標推走。 */
+html:root #overlay .window.trade-shop.sale-open {
+  display:grid;
+  container-type:size;
+  grid-template-columns:minmax(0,55%) minmax(0,1fr);
+  grid-template-rows:auto auto auto minmax(90px,1fr) auto;
+  column-gap:8px;
+}
+html:root #overlay .window.trade-shop.sale-open > :is(header,.shop-nav,.trade-foot) { grid-column:1/-1; }
+html:root #overlay .window.trade-shop.sale-open .sale-preview {
+  grid-column:2;
+  grid-row:3/5;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+html:root #overlay .window.trade-shop.sale-open > .trade-foot {
+  grid-row:5;
+  display:grid;
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+  gap:2px 8px;
+  border:0;
+  padding:4px 0 0;
+}
+html:root #overlay .window.trade-shop.sale-open .sale-receipt {
+  display:flex;
+  flex-direction:column;
+  grid-row:1/4;
+  height:114px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  font-size:14px;
+  gap:3px;
+}
+html:root #overlay .window.trade-shop.sale-open .sale-receipt button {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex:none;
+}
+/* 預覽跟隨最近一次指向或聚焦。鍵盤切列後，游標停留的舊列不能再亮起。 */
+html[data-style="2"] #overlay .window.trade-shop .sale-list button[data-testid=sell-item]:enabled:hover:not(:focus-visible) {
+  background:transparent;
+  outline:none;
+}
+html #overlay .window.trade-shop .sale-list button[data-testid=sell-item]:focus-visible {
+  outline:2px dashed #18545c;
+  outline-offset:-3px;
+}
+#overlay .sale-list .sale-row[data-inspected=true] {
+  outline:2px solid #873c1d;
+  outline-offset:-2px;
+}
+#overlay .sale-row[data-inspected=true] button[data-testid=sell-item]::after {
+  content:'預覽';
+  grid-area:1/1;
+  align-self:end;
+  text-align:center;
+  font:600 12px/1.25 system-ui,sans-serif;
+  color:#fff5d8;
+  background:#873c1d;
+  pointer-events:none;
+}
+#overlay .sale-row[data-inspected=true] button[data-testid=sell-item] .icon { grid-area:1/1; }
+#overlay .sale-preview .sale-unit { margin-block:3px; font-weight:600; }
+#overlay .sale-preview .sale-usage { margin-top:6px; padding-top:6px; border-top:1px solid #98764f; }
+#overlay .sale-open .sale-list .trade-empty { color:#634722; }
+@container sales (max-width:310px) {
+  #overlay .sale-list .sale-row:not([hidden]) { grid-template-columns:1fr; padding:2px 3px 4px; }
+  #overlay .sale-row .sale-stepper { justify-content:center; }
+}
+@container (max-width:560px) {
+  html:root #overlay .window.trade-shop.sale-open .sale-tools { grid-column:1/-1; }
+  html:root #overlay .window.trade-shop.sale-open .sale-preview { grid-row:4; }
+  html:root #overlay .window.trade-shop.sale-open > .trade-foot { grid-template-columns:minmax(0,1fr); }
+  html:root #overlay .window.trade-shop.sale-open .sale-receipt { display:none; }
+  html:root #overlay .window.trade-shop.sale-open .trade-action {
+    display:flex;
+    margin:0;
+  }
+  #overlay .sale-open .trade-note { flex:1; }
+}
+@container (max-height:465px) {
+  html:root #overlay .window.trade-shop.sale-open > .trade-foot { padding-top:2px; gap:1px 5px; }
+  html:root #overlay .window.trade-shop.sale-open .sale-receipt { height:90px; }
+  html:root #overlay .window.trade-shop.sale-open .trade-action { margin:0; gap:1px 4px; }
+  html:root #overlay .window.trade-shop.sale-open :is(.trade-meta,.trade-summary) { min-height:18px; font-size:13px; }
+  html:root #overlay .window.trade-shop.sale-open .trade-note { line-height:1.2; font-size:13px; }
+  html:root #overlay .window.trade-shop.sale-open .trade-submit { margin-right:5px; min-width:76px; }
+  #overlay .sale-preview .sale-unit { margin-block:0; }
+}
+@media (max-height:560px) {
+  #overlay .window.sale-open .sale-list .sale-row:not([hidden]) { padding-block:1px; }
+  html[data-ui=b] #overlay .window.sale-open.trade-shop .sale-list .sale-row button[data-testid=sell-item] {
+    min-height:42px;
+    padding-block:1px;
+    line-height:1.15;
+  }
+  #overlay .trade-shop.sale-open .sale-list .sale-row button .icon { width:32px; height:32px; }
+}

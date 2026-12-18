@@ -112,6 +112,9 @@ export function chase(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance
   if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance)
   const full = planRoute(pathfinder, mover.position, goal)
   const last = full.at(-1)
-  const route = last?.x === goal.x && last.y === goal.y ? full.slice(0, -1) : full
+  // 已踏入目標格時，最後一步是回到所在格的格心，刪掉就無法站定出手。
+  const from = tileOf(mover.position)
+  const entersGoal = (from.x !== goal.x || from.y !== goal.y) && last?.x === goal.x && last.y === goal.y
+  const route = entersGoal ? full.slice(0, -1) : full
   return walk({ ...mover, route, chaseGoal: goal }, distance)
 }

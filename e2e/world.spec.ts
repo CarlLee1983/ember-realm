@@ -1,8 +1,20 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, openGame, snapshotOf, townGate, walkThroughPortal, noGear, starterSkills } from './support'
+import { worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
+import { world } from '../src/data/world'
 
-const storageKey = 'ember-realm:save'
+/** 戶外共用一張實體地圖，只統計玩家所在區域的 NPC 與怪物。 */
+async function inRegion(page: Page) {
+  const snapshot = await snapshotOf(page)
+  const { mapId, player, monsters, npcs } = snapshot
+  const { width, height } = world.maps[mapId]
+  const origin = await worldPoint(page, mapId, { x: 0, y: 0 })
+  const local = <T extends { x: number; y: number }>(point: T) => ({ ...point, x: point.x - origin.x, y: point.y - origin.y })
+  const inside = ({ x, y }: { x: number; y: number }) => x >= 0 && x < width && y >= 0 && y < height
+  return { ...snapshot, player: local(player), monsters: monsters.map(local).filter(inside), npcs: npcs.map(local).filter(inside) }
+}
+
+const storageKey = 'ember-realm:adventure'
 
 /** 站在野外南端、離地城入口一步的 1 級劍士；最近的主動怪離這裡 6 格以上，視野碰不到。 */
 const nearDungeonSave = {
@@ -25,39 +37,54 @@ const nearDungeonSave = {
   rates: { exp: 1, gold: 1, drop: 1 },
 }
 
-test('從城鎮走出城門進入野外：快照的地圖換成野外、畫面重畫、怪物換成野外的、訊息欄提示；再走回北端的切換點回到城鎮', async ({ page }) => {
+test('從城鎮走出城門進入野外：在共用世界切換區域、顯示野外怪物、訊息欄提示；再走回北端的切換點回到城鎮', async ({ page }) => {
   await enterTown(page)
-  const town = await snapshotOf(page)
+  const town = await inRegion(page)
   expect(town).toMatchObject({ mapId: 'town', monsters: [] })
-  expect(town.npcs).toHaveLength(6)
+  expect(town.npcs).toHaveLength(8)
 
   await walkThroughPortal(page, townGate, 'field')
 
-  const field = await snapshotOf(page)
+  const field = await inRegion(page)
   expect(field.player).toMatchObject({ x: 11, y: 1, destination: null, target: null })
   expect(field.npcs).toEqual([])
   expect(field.monsters.slice(0, 5).map(monster => monster.kind)).toEqual(Array.from({ length: 5 }, () => 'ash-beetle'))
-  expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入野外', '進入近野外（1 到 5 級）'])
+  expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入近野外（1 到 5 級）', '進入近野外　·　一般區'])
 
   await walkThroughPortal(page, fieldNorthGate, 'town')
 
-  const back = await snapshotOf(page)
+  const back = await inRegion(page)
   expect(back).toMatchObject({ monsters: [], player: { x: 11, y: 18 } })
-  expect(back.npcs).toHaveLength(6)
-  expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入城鎮')
+  expect(back.npcs).toHaveLength(8)
+  expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('進入爐火鎮　·　安全區')
 })
 
-test('野外的怪物被打倒後，過了重生時間在原處回來（同一個 id、滿 HP）', async ({ page }) => {
-  test.setTimeout(120_000)
+test('野外的怪物被打倒後，過了重生時間在出生點回來（同一個 id、滿 HP）', async ({ page }) => {
+  test.setTimeout(160_000)
+  await page.clock.install()
   await enterField(page)
-  const first = (await snapshotOf(page)).monsters[0]
-  if (!first) throw new Error('場上沒有怪物')
-  const { id, x, y } = first
+  const id = 1
+  const home = await worldPoint(page, 'field', { x: 7, y: 3 })
+  // 等甲蟲離開出生點，再固定畫面點擊牠當下的位置。
+  await page.waitForFunction(({ id, home }) => {
+    const beetle = window.__ember!.snapshot().monsters.find(m => m.id === id)
+    return beetle && Math.hypot(beetle.x - home.x, beetle.y - home.y) > 0.5
+  }, { id, home })
+  await page.clock.pauseAt(new Date(Date.now() + 1000))
+  const first = (await snapshotOf(page)).monsters.find(m => m.id === id)
+  if (!first) throw new Error('場上沒有甲蟲')
+  expect(first).toMatchObject({ kind: 'ash-beetle', mode: 'idle' })
+  expect(first).not.toMatchObject(home)
 
   await clickTile(page, first)
+  await page.clock.resume()
+  await expect.poll(async () => (await snapshotOf(page)).player.target).toBe(id)
   await expect.poll(async () => (await snapshotOf(page)).monsters.some(monster => monster.id === id), { timeout: 30_000 }).toBe(false)
 
-  await expect.poll(async () => (await snapshotOf(page)).monsters.find(monster => monster.id === id), { timeout: 60_000 }).toMatchObject({ x, y, hp: 30, mode: 'idle' })
+  // 追擊可能讓玩家站上出生點。先讓出，再取重生的第一幀，避免把下一段巡邏當成重生位置。
+  await walkTo(page, await worldPoint(page, 'field', { x: 11, y: 1 }))
+  const respawned = await page.waitForFunction(id => window.__ember!.snapshot().monsters.find(m => m.id === id), id, { timeout: 115_000 })
+  expect(await respawned.jsonValue()).toMatchObject({ id, ...home, kind: 'ash-beetle', hp: 30, maxHp: 30, mode: 'idle' })
 })
 
 test.describe('地城入口', () => {
@@ -65,19 +92,24 @@ test.describe('地城入口', () => {
     await page.goto('/')
     await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(nearDungeonSave)] as const)
     await page.reload()
-    await openGame(page)
+    await enterSelectedCharacter(page)
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   })
 
-  test('走進野外最南端的切換點到達地城：一般怪物都是主動怪、最南端有被動的首領，腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
+  test('走進野外最南端的切換點到達地城：區分主動怪與被動獵物、最南端有被動的首領，腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)
     expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat', 'slag-golem', 'forge-colossus']))
-    expect(dungeon.monsters.filter(monster => monster.kind !== 'forge-colossus').every(monster => monster.behaviour === 'aggressive')).toBe(true)
+    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat', 'slag-golem', 'forge-colossus', 'hunt-clay-shell', 'hunt-thorn-marten',
+      'anvil-back', 'bellows-tick', 'chain-rat', 'chain-warden', 'grate-lurker', 'kiln-wasp', 'lock-jaw', 'riveter', 'salt-mummy', 'slag-seer', 'tallow-shade', 'tile-slime',
+    ]))
+    const aggressive = new Set(['magma-imp', 'slag-bat', 'slag-golem', 'riveter', 'anvil-back'])
+    for (const monster of dungeon.monsters) {
+      expect(monster.behaviour, monster.kind).toBe(aggressive.has(monster.kind) ? 'aggressive' : 'passive')
+    }
     expect(dungeon.monsters.find(monster => monster.kind === 'forge-colossus')).toMatchObject({ x: 21, y: 31, behaviour: 'passive', boss: true })
-    expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入地城', '進入地城（10 到 15 級）'])
+    expect((await page.evaluate(() => window.__ember!.messages())).slice(-3)).toEqual(['進入地城', '進入地城（10 到 15 級）', '進入地城　·　危險區'])
   })
 })
 
@@ -86,7 +118,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     await page.goto('/')
     await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify({ ...nearDungeonSave, player })] as const)
     await page.reload()
-    await openGame(page)
+    await enterSelectedCharacter(page)
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   }
 
@@ -94,7 +126,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     await startAt(page, { mapId: 'dungeon', x: 11, y: 38 })
 
     await walkThroughPortal(page, { x: 11, y: 39 }, 'ferry')
-    const ferry = await snapshotOf(page)
+    const ferry = await inRegion(page)
     expect(ferry.player).toMatchObject({ x: 11, y: 1 })
     expect(new Set(ferry.npcs.map(npc => npc.role))).toEqual(new Set(['merchant', 'storekeeper', 'teleporter', 'priest', 'recruiter', 'quest-giver', 'guard']))
     expect(ferry.monsters).toEqual([])
@@ -110,9 +142,11 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     await startAt(page, { mapId: 'ferry', x: 11, y: 22 })
 
     await walkThroughPortal(page, { x: 11, y: 23 }, 'wastes')
-    const wastes = await snapshotOf(page)
+    const wastes = await inRegion(page)
     expect(wastes.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(wastes.monsters.map(monster => monster.kind))).toEqual(new Set(['rust-claw', 'soot-bat', 'rust-jerboa', 'ruin-golem', 'rust-crown-lord']))
+    expect(new Set(wastes.monsters.map(monster => monster.kind))).toEqual(new Set(['rust-claw', 'soot-bat', 'rust-jerboa', 'ruin-golem', 'rust-crown-lord', 'hunt-scorch-fang', 'hunt-cinder-crow', 'hunt-moss-tapir', 'hunt-kite-rider',
+      'cactus-hen', 'dust-djinn', 'glass-scorpion', 'jar-hermit', 'mirage-witch', 'oxide-ram', 'sand-ray', 'scrap-scout', 'tin-scarab', 'wheel-reaver', 'wire-hound',
+    ]))
     expect(wastes.monsters.find(monster => monster.kind === 'rust-crown-lord')).toMatchObject({ x: 3, y: 50, behaviour: 'passive', boss: true })
   })
 })

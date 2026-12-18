@@ -1,0 +1,172 @@
+import type { MonsterKinds, MonsterSpell, OrdinaryMonsterKind } from './monsters'
+
+type Hex = 'slow' | 'sleep' | 'bind' | 'dot' | 'silence'
+type Tactic = 'guard' | 'swift' | 'brawl' | 'shot' | 'reach' | 'sniper' | 'ambush' | 'volley' | 'cast' | Hex
+const hexes = { slow: '減速', sleep: '睡眠', bind: '束縛', dot: '持續傷害', silence: '沉默' }
+
+function tactics(base: OrdinaryMonsterKind, tactic: Tactic, skillName: string): Partial<OrdinaryMonsterKind> {
+  const ranged = (range: number) => ({ range, attackIntervalMs: base.attackIntervalMs + 200 })
+  const spell = (skill: MonsterSpell['skill']): MonsterSpell[] => [{ chance: 0.35, cooldownMs: 7200, skill }]
+  const cast = { mpCost: 0, cooldownMs: 0, castMs: 1000, range: 4 }
+  switch (tactic) {
+    case 'guard': return { defense: base.defense + 1, statusImmune: ['sleep'], moveSpeed: 2 }
+    case 'swift': return { moveSpeed: base.moveSpeed + 1, dodge: base.dodge + 3 }
+    case 'brawl': return { hit: base.hit + 3, statusResist: { stun: 20 } }
+    case 'shot': return ranged(3)
+    case 'reach': return { range: 2, statusResist: { bind: 35 } }
+    case 'sniper': return { ...ranged(5), hit: base.hit + 5 }
+    case 'ambush': return { moveSpeed: base.moveSpeed + 1, seesThroughStealth: true, statusResist: { slow: 25 } }
+    case 'volley': return {
+      ...ranged(3),
+      spells: spell({ ...cast, name: skillName, description: '重擊目標與周圍一格的敵人', shape: { kind: 'target-circle', radius: 1, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1.1, hitBonus: 5 } }),
+    }
+    case 'cast': return {
+      ...ranged(4),
+      spells: spell({ ...cast, name: skillName, description: '瞄準腳下的格子造成魔法傷害', spell: true, effect: { kind: 'magic-damage', power: Math.round(base.attack * 1.2) } }),
+    }
+    default: return {
+      spells: spell({
+        ...cast, name: skillName, description: '使目標陷入' + hexes[tactic], spell: tactic !== 'dot' && tactic !== 'bind',
+        effect: { kind: 'status', status: tactic, target: 'enemy', successPercent: 65,
+          durationMs: tactic === 'dot' || tactic === 'slow' ? 3000 : 1500,
+          strength: tactic === 'slow' ? 20 : tactic === 'dot' ? Math.ceil(base.attack / 6) : undefined },
+      }),
+    }
+  }
+}
+
+// 獵場增密後，依原型調整一般怪的經驗與重生。近野外保留 1 倍經驗四捨五入後至少 1 點。
+function huntingRewards(template: string, base: OrdinaryMonsterKind): Partial<OrdinaryMonsterKind> {
+  switch (template) {
+    case 'ash-beetle': case 'ember-moth': return { exp: 0.5, respawnMs: 100_000 }
+    case 'scorch-mantis': return { exp: 0.7, respawnMs: 100_000 }
+    case 'ash-wolf': case 'ember-crow': case 'cinder-spitter': case 'cinder-boar':
+      return { exp: base.exp * 0.7, respawnMs: 80_000 }
+    case 'magma-imp': case 'slag-bat': return { exp: base.exp * 0.7, respawnMs: 100_000 }
+    case 'slag-golem': return { exp: 46, respawnMs: 100_000 }
+    case 'mine-worm': case 'glare-bat': case 'vein-colossus': case 'ember-miner':
+      return { exp: base.exp * 0.7 }
+    case 'canyon-vulture': case 'scorch-goat': return { exp: base.exp * 0.6 }
+    case 'wind-eroded-soldier': case 'gale-warlock': return { exp: base.exp * 0.75 }
+    case 'lamp-golem': case 'ash-priest': case 'dimlight-knight': case 'cinder-giant':
+      return { exp: base.exp * 0.84 }
+    default: return {}
+  }
+}
+
+// 任務道具與變身卷軸仍由原本的指定種類掉落。
+export function wildlife(kinds: MonsterKinds): MonsterKinds {
+  function species(name: string, template: string, sightRange: number, tactic: Tactic, skillName = ''): OrdinaryMonsterKind {
+    const base = kinds[template]
+    if (!base || base.boss || base.tame || !base.loot) throw new Error(name + ' 需要同區的一般怪資料')
+    const entries = base.loot.entries.filter(({ itemId }) => itemId !== 'rust-claw-shard' && itemId !== 'dead-wick' && !itemId.startsWith('transform-scroll-'))
+    // 地城淺處的施法者（獸脂燭魂）掉燈杖，其他新怪掉雙刃。深處保有較高掉率。
+    if (template === 'magma-imp' || template === 'slag-bat') {
+      entries.push({ itemId: tactic === 'cast' ? 'slag-lampstaff' : 'slag-knives', ratio: 0.5 }, { itemId: 'slag-whirl', ratio: 0.7 })
+    }
+    return {
+      ...base, name, behaviour: sightRange ? 'aggressive' : 'passive', sightRange,
+      loot: { ...base.loot, entries },
+      range: 1, spells: undefined, statusImmune: undefined, statusResist: undefined, seesThroughStealth: undefined,
+      ...tactics(base, tactic, skillName),
+      ...huntingRewards(template, base),
+    }
+  }
+
+  return {
+    // 近野外
+    'dewcap': species('露珠菇', 'ash-beetle', 0, 'guard'),
+    'burr-mouse': species('刺果鼠', 'ember-moth', 0, 'swift'),
+    'leaf-skipper': species('剪葉蝗', 'ash-beetle', 0, 'swift'),
+    'wax-snail': species('蜜殼蝸牛', 'ember-moth', 0, 'guard'),
+    'turnip-sprite': species('蘿根精', 'ash-beetle', 0, 'brawl'),
+    'reed-finch': species('蘆箭雀', 'ember-moth', 0, 'shot'),
+    'dusk-gecko': species('晚霞壁虎', 'ash-beetle', 0, 'swift'),
+    'pollen-puff': species('花粉絨球', 'ember-moth', 0, 'slow', '緩粉'),
+    'moss-badger': species('苔背獾', 'scorch-mantis', 0, 'brawl'),
+    'thorn-buck': species('荊角鹿', 'scorch-mantis', 0, 'swift'),
+    'shell-pangolin': species('栗甲穿山獸', 'scorch-mantis', 0, 'guard'),
+    // 野外深處
+    'web-spinner': species('織網蛛', 'ash-wolf', 0, 'bind', '蛛網'),
+    'nut-slinger': species('松實投手', 'ember-crow', 0, 'shot'),
+    'ghost-orchid': species('幽蘭妖', 'cinder-spitter', 0, 'sleep', '蘭香'),
+    'fork-adder': species('岔尾蝰', 'ash-wolf', 0, 'dot', '蛇毒'),
+    'ink-owl': species('墨羽梟', 'ember-crow', 0, 'silence', '鴞鳴'),
+    'shaggy-fern': species('蕨毛怪', 'cinder-spitter', 0, 'guard'),
+    'moon-lynx': species('月斑猞猁', 'cinder-boar', 3, 'ambush'),
+    'root-sentry': species('盤根衛', 'cinder-boar', 0, 'bind', '根牢'),
+    'quill-ape': species('針鬃猿', 'cinder-boar', 0, 'volley', '針鬃猿散擊'),
+    'veil-hunter': species('霧披獵手', 'cinder-boar', 0, 'sniper'),
+    // 地城
+    'chain-rat': species('鏈尾鼠', 'magma-imp', 0, 'swift'),
+    'tile-slime': { ...species('釉磚泥怪', 'slag-bat', 0, 'slow', '釉泥'), magicResist: 2 },
+    'bellows-tick': species('風箱蜱', 'magma-imp', 0, 'dot', '吸血'),
+    'tallow-shade': species('獸脂燭魂', 'slag-bat', 0, 'cast', '冷燭'),
+    'lock-jaw': species('鎖齒獸', 'magma-imp', 0, 'guard'),
+    'grate-lurker': { ...species('柵下潛伏者', 'slag-bat', 0, 'reach'), magicResist: 2 },
+    'kiln-wasp': species('窯蜂', 'magma-imp', 0, 'shot'),
+    'salt-mummy': species('鹽封屍', 'slag-bat', 0, 'silence', '鹽封'),
+    'riveter': species('鉚釘射手', 'slag-golem', 3, 'sniper'),
+    'anvil-back': species('砧背獸', 'slag-golem', 3, 'guard'),
+    'chain-warden': species('鎖獄衛', 'slag-golem', 0, 'bind', '獄鏈'),
+    'slag-seer': species('渣晶先知', 'slag-golem', 0, 'cast', '碎晶'),
+    // 鏽蝕荒原
+    'tin-scarab': { ...species('錫翅金龜', 'rust-claw', 0, 'guard'), defense: 17, magicResist: 10 },
+    'sand-ray': species('砂鰩', 'soot-bat', 0, 'swift'),
+    'cactus-hen': species('仙掌雉', 'rust-claw', 0, 'volley', '仙掌雉散擊'),
+    'jar-hermit': { ...species('陶罐寄居蟹', 'soot-bat', 0, 'guard'), magicResist: 10 },
+    'dust-djinn': species('塵旋靈', 'rust-claw', 0, 'cast', '砂暴'),
+    'wire-hound': species('線鬃犬', 'soot-bat', 3, 'ambush'),
+    'glass-scorpion': { ...species('玻砂蠍', 'rust-claw', 0, 'dot', '尾針'), defense: 16, magicResist: 10 },
+    'scrap-scout': species('拾荒斥候', 'ruin-golem', 0, 'sniper'),
+    'wheel-reaver': species('輪鋸劫匪', 'ruin-golem', 3, 'reach'),
+    'oxide-ram': species('銅綠撞羊', 'ruin-golem', 0, 'guard'),
+    'mirage-witch': species('蜃影女巫', 'ruin-golem', 0, 'sleep', '蜃夢'),
+    // 熄火礦坑
+    'quartz-mole': species('晶爪鼴', 'mine-worm', 3, 'swift'),
+    'coal-centipede': species('煤節蜈蚣', 'glare-bat', 3, 'dot', '螯毒'),
+    'canary-ghost': species('礦雀亡魂', 'mine-worm', 3, 'silence', '悲鳴'),
+    'ore-bloom': species('礦脈花', 'glare-bat', 3, 'shot'),
+    'brine-newt': species('鹵水蠑螈', 'mine-worm', 0, 'slow', '鹵霧'),
+    'rail-haunt': species('軌道幽車', 'glare-bat', 0, 'bind', '鬼手'),
+    'pit-weaver': species('坑道縫蛛', 'mine-worm', 0, 'bind', '縫絲'),
+    'blind-driller': species('盲眼鑽工', 'vein-colossus', 3, 'reach'),
+    'pyrite-knight': species('愚金衛士', 'ember-miner', 3, 'guard'),
+    'shaft-mourner': species('礦井哭女', 'vein-colossus', 0, 'cast', '井哭'),
+    'lodestone-maw': species('磁石巨口', 'ember-miner', 0, 'volley', '磁石巨口散擊'),
+    // 灰沼
+    'mudskipper': { ...species('泥跳魚', 'marsh-frog', 3, 'swift'), magicResist: 8 },
+    'lotus-leech': species('蓮瓣蛭', 'rot-vine', 3, 'dot', '蛭毒'),
+    'raft-crab': { ...species('浮萍蟹', 'marsh-frog', 3, 'guard'), magicResist: 8 },
+    'sedge-archer': species('莎草弓手', 'rot-vine', 3, 'sniper'),
+    'bog-lantern': species('沼燈水母', 'marsh-frog', 0, 'cast', '沼光'),
+    'spore-stilt': species('孢囊長腳菌', 'rot-vine', 0, 'sleep', '眠孢'),
+    'peat-python': species('泥炭蟒', 'marsh-frog', 0, 'bind', '蟒纏'),
+    'water-strider': { ...species('鐮足水黽', 'bog-bone-beast', 3, 'ambush'), magicResist: 12 },
+    'eel-knave': species('鰻首刀客', 'bog-bone-beast', 3, 'reach'),
+    'willow-wraith': species('垂柳怨靈', 'bog-bone-beast', 0, 'slow', '垂枝'),
+    'shell-croc': { ...species('甲棘鱷', 'bog-bone-beast', 0, 'guard'), magicResist: 12 },
+    // 焦風峽谷
+    'sail-lizard': species('帆背蜥', 'canyon-vulture', 0, 'swift'),
+    'flute-kite': species('笛尾鳶', 'scorch-goat', 3, 'silence', '笛音'),
+    'shale-roller': { ...species('頁岩滾獸', 'canyon-vulture', 3, 'guard'), magicResist: 20 },
+    'wind-sylph': species('風鈴精', 'scorch-goat', 3, 'slow', '亂風'),
+    'cliff-slinger': species('崖居索手', 'canyon-vulture', 0, 'sniper'),
+    'storm-manta': species('雷雲魟', 'wind-eroded-soldier', 3, 'cast', '驚雷'),
+    'razor-ibis': species('刃喙䴉', 'gale-warlock', 3, 'ambush'),
+    'basalt-ogre': species('玄岩巨漢', 'wind-eroded-soldier', 0, 'guard'),
+    'gorge-lancer': species('峽口槍騎', 'gale-warlock', 3, 'reach'),
+    // 熄燈聖殿
+    'wax-acolyte': species('蠟面侍僧', 'lamp-golem', 0, 'slow', '凝蠟'),
+    'psalm-moth': species('詠歌蛾', 'ash-priest', 0, 'sleep', '安魂'),
+    'mirror-wisp': species('鏡中靈', 'lamp-golem', 0, 'cast', '鏡光'),
+    'pearl-serpent': species('經珠蛇', 'ash-priest', 0, 'dot', '珠毒'),
+    'choir-skull': species('合唱顱', 'lamp-golem', 0, 'silence', '合唱'),
+    'marble-hound': { ...species('雪石獒', 'ash-priest', 3, 'ambush'), magicResist: 18 },
+    'shroud-dancer': species('殮衣舞者', 'dimlight-knight', 3, 'swift'),
+    'relic-thief': species('竊聖匿刃', 'cinder-giant', 3, 'ambush'),
+    'bell-titan': species('覆鐘力士', 'dimlight-knight', 0, 'guard'),
+    'eclipse-scribe': species('蝕月書吏', 'cinder-giant', 0, 'cast', '月蝕'),
+    'altar-griffin': species('玉壇獅鷲', 'dimlight-knight', 0, 'volley', '玉壇獅鷲散擊'),
+  }
+}

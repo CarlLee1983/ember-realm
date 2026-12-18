@@ -1,5 +1,7 @@
+import type { ImpactEvent } from './hit-reactions'
 import { executeCommand, type Command, type CommandResult } from './commands'
-import type { GameEvent } from './events'
+import { previewEquipment, type EquipmentPreview } from './gear-preview'
+import { isTravel, type GameEvent } from './events'
 import { createSession, reportLoad, type GameOptions } from './session'
 import { buildSave, buildSnapshot, type Snapshot } from './snapshot'
 import type { SaveData } from './save'
@@ -15,6 +17,7 @@ import type { World } from './world'
 
 export { STEP_MS, WALK_SPEED } from './timing'
 export type { Command, CommandResult, RejectReason } from './commands'
+export type { EquipmentPreview } from './gear-preview'
 export type { GameOptions } from './session'
 export type { Snapshot } from './snapshot'
 
@@ -34,8 +37,14 @@ export interface Game {
   /** 強化規則要查的資料（道具、欄位、強化資料）；畫面把它交給純函式 `previewEnhance`，成功率與安全線不自己算。 */
   readonly enhancementRules: EnhancementRules
   dispatch(command: Command): CommandResult
+  /** 原事件接觸目標時呼叫一次。回傳這次硬直的毫秒數，0 代表未觸發。 */
+  receiveImpact?(event: ImpactEvent): number
   advance(ms: number): void
   snapshot(): Snapshot
+  /** 未買入的 +0 商品，依目前角色與預設裝備格試算。 */
+  previewEquipment(itemId: string): EquipmentPreview | null
+  /** 地圖已傳送但繪圖端還沒收到事件時，不要把舊畫面點擊套在新地圖上。 */
+  hasPendingTravel(): boolean
   /** 取走自上次呼叫後發生的事件（凍結陣列）並清空。 */
   drainEvents(): readonly GameEvent[]
   /** 目前可存的狀態；savedAt 由呼叫端給（核心不讀時鐘）。建角前沒有東西可存，回傳 null。 */
@@ -59,6 +68,7 @@ export function createGame(options: GameOptions): Game {
       reportLoad(session)
       return result
     },
+    receiveImpact: event => session.hitReactions?.receive(session, event) ?? 0,
     advance(ms) {
       pending += ms
       while (pending >= STEP_MS) {
@@ -67,6 +77,8 @@ export function createGame(options: GameOptions): Game {
       }
     },
     snapshot: () => buildSnapshot(session),
+    previewEquipment: itemId => previewEquipment(session, itemId),
+    hasPendingTravel: () => session.events.some(isTravel),
     drainEvents() {
       const drained = Object.freeze(session.events)
       session.events = []

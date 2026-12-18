@@ -1,3 +1,7 @@
+import { patrolExclusions } from './monster-patrol'
+import { HitReactions } from './hit-reactions'
+import type { HearthMark } from './hearth-ring'
+import { defaultGender } from '../data/appearance'
 import { characterRules } from '../data/character'
 import { deathRules as defaultDeathRules, type DeathRules } from '../data/death'
 import { reputationRules as defaultReputationRules, type ReputationRules } from '../data/reputation'
@@ -28,7 +32,7 @@ import { emptyInventory, restoreInventory, totalWeight, type InventoryState } fr
 import type { Items } from './items'
 import { checkLootTable, restoreGroundItems, type GroundItem } from './loot'
 import type { GameMap, NpcRole } from './map'
-import { monstersOnEntry, restoreBossTimers } from './bosses'
+import { monstersOnEntry, restoreRespawnTimers } from './bosses'
 import type { MonsterState } from './monsters'
 import type { Mover } from './movement'
 import { checkLearningData, restoreLearned, skillSources, type SkillSource } from './learning'
@@ -39,10 +43,12 @@ import { restoreCompanions, restoreForm } from './save-companions'
 import type { QuestLog } from './quests'
 import { restoreRecords } from './recovery'
 import { giveStarterKit } from './starter-kit'
+import { physicalMap, spaceOf } from './overland'
 import { Pathfinder } from './pathfinding'
 import type { Random } from './random'
 import { defaultRates, type Rates } from './rates'
 import type { SaveData } from './save'
+import { restoreHireEffects, restoreResumeEffects } from './resume-effects'
 import { buffedAttributes, buffedBonuses, type ActiveBuff, type Skills } from './skills'
 import { learnedPassives, passiveBonuses } from './passives'
 import { checkMonsterData, checkSkillData, monsterSpellSkills } from './skill-data'
@@ -53,6 +59,9 @@ import { checkWorld } from './world-check'
 import { firstSettlement, openingPlace, settlementsOf, zoneAt } from './zones'
 
 export interface GameOptions {
+  readonly idlePatrol?: boolean
+  readonly hitReactions?: boolean
+  readonly autoCollectLoot?: boolean
   readonly world: World
   /** 核心唯一的亂數來源；遊戲用時間種子，測試用固定種子。 */
   readonly random: Random
@@ -92,6 +101,8 @@ export interface GameOptions {
   readonly formRules?: FormRules
   /** 已通過 parseSave 驗證的存檔；沒有就是新遊戲。怪物不在存檔裡，一律依地圖重新生成。 */
   readonly save?: SaveData
+  /** 從現有角色名單建角時帶入已驗證的共用倉庫。讀檔時以存檔內的倉庫為準。 */
+  readonly sharedStorage?: SaveData['storage']
 }
 
 /** 被擊殺的怪物排隊等重生；id 就是它的生成點序號 + 1。 */
@@ -103,7 +114,7 @@ interface PendingRespawn {
 interface MapFinders {
   readonly player: Pathfinder
   readonly monster: Pathfinder
-  /** 同伴用：和玩家一樣可穿過安全區、擋在 NPC 與不可走地形，另開一組。 */
+  /** 同伴用：與玩家共用同步尋路器，允許穿過安全區。 */
   readonly companion: Pathfinder
 }
 
@@ -112,6 +123,9 @@ interface MapFinders {
  * 各模組（fight、travel、abilities、tick、commands）都是對這個物件操作的函式，各管一塊規則。
  */
 export interface Session {
+  readonly patrolExclusions: ReturnType<typeof patrolExclusions> | null
+  hitReactions: HitReactions | null
+  readonly autoCollectLoot: boolean
   readonly world: World
   readonly random: Random
   readonly monsterKinds: MonsterKinds
@@ -132,9 +146,10 @@ export interface Session {
   readonly quests: Quests
   /** 每個技能的書從哪裡拿得到（開局依世界與怪物資料算好）。 */
   readonly skillSources: Readonly<Record<string, readonly SkillSource[]>>
-  /** 每張地圖各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
+  /** 每個物理空間各一組尋路；怪物的路徑不穿過安全區（城鎮）。 */
   readonly finders: ReadonlyMap<MapId, MapFinders>
   mapId: MapId
+  hearthMark?: HearthMark
   map: GameMap
   /** 玩家目前所在的練功區 id（據點地圖與不在任何區為 null）；跨區時用它判斷要不要發「區進入」。 */
   zoneId: string | null
@@ -149,11 +164,14 @@ export interface Session {
   player: Mover
   character: CharacterState | null
   target: number | null
-  /** 對遠處目標下的技能：走到它的射程內有視線的第一格再施放（見 castSkill）；換行動目標就清掉，不存檔。 */
-  pendingSkill: string | null
+  /** 玩家目前追擊路徑所用的射程。換招、換武器後即使目標沒換格也要重新尋路。 */
+  pursuitRange: number | null
+  /** 等到射程內或受擊硬直結束後再驗證施放（見 castSkill）；換行動目標就清掉，不存檔。 */
+  pendingSkill: { readonly skillId: string; readonly waitFor: 'range' | 'recovery' } | null
   pickupTarget: number | null
   interactTarget: string | null
   inventory: InventoryState
+  trackedRecipeId?: string
   storage: Storage
   hotbar: Hotbar
   /** 已學會的技能 id，依學會的順序；降級與重置屬性都不影響。 */
@@ -161,7 +179,7 @@ export interface Session {
   /** 技能冷卻結束的模擬時間；沒有記錄就是可以用。 */
   cooldowns: Readonly<Record<string, number>>
   buffs: readonly ActiveBuff[]
-  /** 玩家身上的狀態與護盾；死亡時清掉。只有形態存檔（見 save-companions.ts），其餘不存。 */
+  /** 玩家身上的狀態與護盾；死亡時清掉。續玩保留形態、護盾、隱身與連擊。 */
   playerStatus: StatusState
   casualMode: boolean
   muted: boolean
@@ -170,9 +188,9 @@ export interface Session {
   nextGroundId: number
   /** 普通攻擊與施法共用的下次出手時間（模擬毫秒）。 */
   nextAttackAt: number
-  /** 施法動作結束的時間；之前不能再施放技能（castMs），不存檔。 */
+  /** 施法動作結束的時間；之前不能再施放技能（castMs）。 */
   castEndsAt: number
-  /** 身上的隱身是哪個技能施放的（解除時觸發它的 onBreak）；沒有隱身時沒有意義，不存檔。 */
+  /** 身上的隱身是哪個技能施放的（解除時觸發它的 onBreak）；沒有隱身時沒有意義。 */
   stealthSource: string | null
   nextRegenAt: number
   /** 飽食度下降的累積時間（遊戲毫秒）；不存檔，載入從 0 起算。 */
@@ -183,14 +201,14 @@ export interface Session {
   companions: readonly CompanionState[]
   nextCompanionId: number
   respawns: readonly PendingRespawn[]
-  /** 計時中的首領：首領生成點 id 對遊戲時鐘上的重生時間點；沒有紀錄（或時間點已過）的首領進場就是滿血新首領。存檔存剩餘毫秒。 */
-  bossRespawnAt: Readonly<Record<string, number>>
+  /** 首領和指定獵物用穩定的生成點 id 跨區保留重生時間。存檔存剩餘毫秒。 */
+  respawnAt: Readonly<Record<string, number>>
   /** 上一次對外報告的負重狀態；讀檔當下的狀態是起點，不發事件。 */
   load: LoadBand
 }
 
 /** 開局驗證資料表的一致性，再依存檔（或新遊戲）造出初始狀態。 */
-export function createSession({ world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, quests = [], settlementRoles = [], companionKinds = defaultCompanionKinds, companionRules = defaultCompanionRules, companionSlotRules = defaultCompanionSlotRules, hireEntries = defaultHireEntries, hireRules = defaultHireRules, forms = defaultForms, formRules = defaultFormRules, save }: GameOptions): Session {
+export function createSession({ idlePatrol = false, hitReactions = false, autoCollectLoot = false, world, random, monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement, deathRules = defaultDeathRules, reputationRules = defaultReputationRules, quests = [], settlementRoles = [], companionKinds = defaultCompanionKinds, companionRules = defaultCompanionRules, companionSlotRules = defaultCompanionSlotRules, hireEntries = defaultHireEntries, hireRules = defaultHireRules, forms = defaultForms, formRules = defaultFormRules, save, sharedStorage }: GameOptions): Session {
   checkWorld(world, monsterKinds, deathRules, settlementRoles)
   const gear = { items, slots: equipmentSlots, weaponTypes, enhancement }
   checkGearData(gear, classes)
@@ -209,14 +227,24 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
   checkCompanionData({ kinds: companionKinds, rules: companionRules, slotRules: companionSlotRules, skills: castable })
   checkHireData({ kinds: companionKinds, entries: hireEntries, rules: hireRules, world })
   checkFormData({ forms, rules: formRules, skills: castable, items })
-  const finders = new Map(Object.entries(world.maps).map(([id, other]) => [id, { player: new Pathfinder(other), monster: new Pathfinder(other, { avoidSafeZone: true }), companion: new Pathfinder(other) }]))
+  const finders = new Map<string, MapFinders>()
+  for (const id of Object.keys(world.maps)) {
+    const space = spaceOf(world, id)
+    if (finders.has(space)) continue
+    const terrain = physicalMap(world, id)
+    const player = new Pathfinder(terrain, { avoidPortals: Boolean(world.overland) })
+    finders.set(space, { player, monster: new Pathfinder(terrain, { avoidSafeZone: true }), companion: player })
+  }
   const opening = openingPlace(world, save?.player)
-  const map = mapOf(world, opening.mapId)
-  const found = finders.get(opening.mapId)
+  const map = physicalMap(world, opening.mapId)
+  const found = finders.get(spaceOf(world, opening.mapId))
   if (!found) throw new Error(`世界沒有這張地圖：${opening.mapId}`)
   const ground = save ? restoreGroundItems(save.groundItems, gear, world, 0) : []
   const learned = save ? restoreLearned(save.learnedSkills, skills, classes[save.character.classId]) : []
   const session: Session = {
+    patrolExclusions: idlePatrol ? patrolExclusions(world) : null,
+    hitReactions: hitReactions ? new HitReactions() : null,
+    autoCollectLoot,
     world,
     random,
     monsterKinds,
@@ -246,13 +274,14 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     companionPathfinder: found.companion,
     timeMs: 0,
     player: { position: opening.at, route: [], chaseGoal: null },
-    character: save ? { ...save.character, attributes: { ...save.character.attributes }, recoveryRecords: restoreRecords(save.character.recoveryRecords, deathRules.recovery) } : null,
+    character: save ? { ...save.character, gender: save.character.gender ?? defaultGender(save.character.classId), attributes: { ...save.character.attributes }, recoveryRecords: restoreRecords(save.character.recoveryRecords, deathRules.recovery) } : null,
     target: null,
+    pursuitRange: null,
     pendingSkill: null,
     pickupTarget: null,
     interactTarget: null,
     inventory: save ? restoreInventory(save.inventory, gear) : emptyInventory(equipmentSlots),
-    storage: save ? restoreStorage(save.storage, gear) : [],
+    storage: restoreStorage(save?.storage ?? sharedStorage ?? [], gear),
     hotbar: save ? restoreHotbar(save.hotbar, skills, items, learned) : emptyHotbar,
     learned,
     cooldowns: {},
@@ -273,13 +302,16 @@ export function createSession({ world, random, monsterKinds, items, skills, clas
     companions: [],
     nextCompanionId: 1,
     respawns: [],
-    bossRespawnAt: save ? restoreBossTimers(save.bossRespawns, world, monsterKinds) : {},
+    respawnAt: save ? restoreRespawnTimers(save.bossRespawns, world, monsterKinds) : {},
     load: 'normal',
   }
-  session.monsters = monstersOnEntry(session)
+  session.monsters = monstersOnEntry(session, opening.at)
   if (save) {
+    const { resumeEffects } = save
     restoreForm(session, save.form)
+    if (resumeEffects !== undefined) restoreResumeEffects(session, resumeEffects)
     restoreCompanions(session, save.companions)
+    if (resumeEffects !== undefined) restoreHireEffects(session, resumeEffects)
   }
   if (session.character) session.character = clampVitals(session.character, playerStats(session, session.character))
   session.load = currentLoad(session)
@@ -296,12 +328,13 @@ function restoreVisited(world: World, mapId: MapId, saved: readonly string[] | u
 }
 
 export function findersOf(s: Session, id: MapId): MapFinders {
-  const found = s.finders.get(id)
+  const found = s.finders.get(spaceOf(s.world, id))
   if (!found) throw new Error(`世界沒有這張地圖：${id}`)
   return found
 }
 
-export function emit(s: Session, event: GameEvent) {
+export function emit(s: Session, event: GameEvent, absorbed = 0) {
+  if (s.hitReactions && (event.type === 'attack' || event.type === 'counter-struck')) s.hitReactions.register(event, absorbed)
   s.events.push(freezeDeep(event))
 }
 
@@ -393,7 +426,7 @@ export function playerStats(s: Session, state: CharacterState): DerivedStats {
 }
 
 function currentLoad(s: Session): LoadBand {
-  return s.character ? loadBand(totalWeight(s.inventory, s.items), playerStats(s, s.character).carryCapacity) : 'normal'
+  return s.character ? loadBand(totalWeight(s.inventory, s.items), playerStats(s, s.character).carryCapacity, classOf(s, s.character).expeditionCarry) : 'normal'
 }
 
 /** 重量或上限變動後呼叫：負重狀態換檔就發一次事件。 */

@@ -1,0 +1,115 @@
+/* 2 • 染色皮革封面、紅褐墨水、手札內頁。沿用相同的資料和視窗結構。 */
+html[data-ui=b][data-style="2"] #overlay{
+  --paper:repeating-linear-gradient(120deg,#55351503 0 1px,transparent 1px 3px),radial-gradient(ellipse at 38% 25%,#f8efd6,#ebd9b7 72%,#d5bd92);
+  --paper-edge:#a28b60;
+  --ink:#302219;--faded:#644b36;--seal:#742e26;--teal:#165642;
+  --iron:repeating-linear-gradient(18deg,transparent 0 3px,#f2ca8106 3px 4px),linear-gradient(96deg,#592f26,#372122 45%,#48281e);
+  --plating:linear-gradient(160deg,#68392c,#43251e);
+  --trim:inset 0 0 0 2px #3a2418,inset 0 0 0 3px #9e7b4c,0 5px 12px #1008009c;
+  --gleam:#ffdfa1;
+}
+html[data-style="2"] #overlay .realm-controls{font-family:var(--serif)}
+html[data-style="2"] #overlay .realm-panel{gap:12px;border-top-color:#deb373}
+html[data-style="2"] #overlay .realm-panel .identity{padding:0 8px}
+html[data-style="2"] #overlay .realm-panel .char-line b{font-size:20px}
+html[data-style="2"] #overlay .realm-events{background:var(--paper);border:1px solid #c9a06a;box-shadow:inset 0 0 0 2px #d8c5a5,inset 0 0 0 3px #ac8c5e;color:var(--ink);text-shadow:none;padding:6px 16px;line-height:1.5}
+html[data-style="2"] #overlay .realm-events .log-title{color:var(--seal);font-weight:bold;letter-spacing:2px}
+html[data-style="2"] #overlay .realm-events .combat-log{font:14px/1.5 "Songti TC","PMingLiU",serif;scrollbar-color:#8c6444 transparent}
+html[data-style="2"] #overlay .realm-events .combat-log>div[style]{color:var(--seal)!important}
+html[data-style="2"] #overlay .realm-nav{gap:2px}
+html[data-style="2"] #overlay .realm-nav button{background:#ead9b9;color:var(--ink);text-shadow:none;box-shadow:inset 0 0 0 1px #f8ebd1;border:1px solid var(--paper-edge)}
+html[data-style="2"] #overlay .realm-nav svg{width:clamp(22px,calc(24px * var(--view-scale)),36px);color:var(--seal);filter:none}
+html[data-style="2"] #overlay .realm-nav svg path{stroke-width:1.2;fill-opacity:.25}
+html[data-style="2"] #overlay .realm-nav span{font-weight:700;font-size:16px}
+html[data-style="2"] #overlay .realm-nav kbd{color:var(--faded)}
+html[data-style="2"] #overlay .realm-nav button:is([aria-pressed=true],:hover){color:#fff4d7;background:var(--seal);box-shadow:inset 0 0 0 1px #ad7960}
+html[data-style="2"] #overlay .realm-nav button:is([aria-pressed=true],:hover) :is(svg,kbd){color:#fbe1b6}
+html[data-style="2"] #overlay .shortcut-grid{gap:2px}
+html[data-style="2"] #overlay .shortcut-grid button{border-color:#a9875d;box-shadow:none;background:#241919}
+html[data-style="2"] #overlay .shortcut-grid button:is(:hover,.over){border-color:#ffe5aa;background:#714022}
+html[data-style="2"] #overlay .shortcut-tabs button[aria-pressed=true]{background:var(--seal);box-shadow:inset 0 0 0 1px #ac7857}
+html[data-ui=b][data-style="2"] #overlay .window{
+  --ember-muted:var(--faded);--ember-label:var(--seal);--ember-block-bg:#f5ead2;--ember-block-border:#b59972;
+  color:var(--ink);font:16px/1.35 var(--serif);font-variant-numeric:tabular-nums;
+  text-shadow:none;background:var(--paper);border:1px solid #b58a50;outline:3px solid #502c22;
+  box-shadow:inset 0 0 0 2px #ebd7ac,inset 0 0 0 3px #9e794d,0 6px 20px #12080099;
+  scrollbar-color:#956943 #decbab;
+}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)){background:var(--paper);border-color:#a8875c;--ember-muted:var(--faded);--ember-label:var(--seal);--ember-block-bg:#f7edd6;--ember-block-border:#b69261}
+html[data-ui=b][data-style="2"] #overlay .window header,
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) header{
+  background:var(--iron);color:#f4e2c1;text-shadow:0 1px #1e0d05;border-color:var(--paper-edge)
+}
+html[data-ui=b][data-style="2"] #overlay .forge-trade header{padding:4px 8px;margin:-4px -7px 8px}
+html[data-style="2"] #overlay .window header h2{font:700 20px/1.2 var(--serif);color:#fee5b6;letter-spacing:3px}
+html[data-style="2"] #overlay .window :is(.fb-grid,.fb-tabs,.fb-actions,.fb-title,.fb-preview,.fb-status,.book-body,.book-list,.book-tabs,.book-actions,.book-banner,.book-note,.book-title,.book-detail,.trade-list,.trade-meta,.trade-balances,.trade-summary,.trade-foot){
+  background:transparent;color:var(--ink);border-color:var(--paper-edge);box-shadow:none
+}
+html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs){background:#d7c19c;border-bottom:1px solid var(--paper-edge);padding-inline:8px;gap:4px}
+html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs) button{background:transparent;border:0;color:var(--faded);box-shadow:none;text-shadow:none;font-family:var(--serif);font-weight:700}
+html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs) button[aria-pressed=true]{color:var(--seal);box-shadow:inset 0 -3px var(--seal);background:#f3e6ca}
+html[data-style="2"] #overlay .window :is(.fb-grid,.book-list,.trade-list){background:#d4bc95;box-shadow:inset 0 2px 4px #4f311333;scrollbar-color:#8b6541 #d9c7a5}
+html[data-style="2"] #overlay .forge-bag .fb-grid{padding:8px;gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-style="2"] #overlay .forge-bag .fb-grid .fb-tile{background:#c5ac85;border:1px dashed #98754e;color:#573e2d;text-shadow:none;box-shadow:none}
+html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile{background:#edddbf;border:1px solid #97774e;box-shadow:inset 0 0 0 2px #f6ead2}
+html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile img{width:34px;height:34px;filter:drop-shadow(0 1px 1px #4a241555)}
+html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile[aria-pressed=true]{background:#fff4d8;border:2px solid var(--seal);box-shadow:inset 0 0 0 2px #f1b77d}
+html[data-style="2"] #overlay .forge-bag .fb-grid .fb-tile b{background:var(--seal);color:white;padding:0 4px;font-size:12px;text-shadow:none}
+html[data-style="2"] #overlay .forge-bag .fb-preview{padding:8px 16px 4px;background:var(--paper)}
+html[data-style="2"] #overlay .forge-bag .fb-title strong{font-size:20px}
+html[data-style="2"] #overlay .forge-bag .fb-lines,html[data-style="2"] #overlay .forge-bag .fb-wearing{color:var(--faded)}
+html[data-style="2"] #overlay .forge-bag :is(.gain,.fb-comparison),html[data-style="2"] #overlay .forge-trade .trade-note{color:var(--teal);font-weight:700}
+html[data-style="2"] #overlay .forge-bag .fb-status{padding-inline:16px;background:#e0cba8}
+html[data-style="2"] #overlay .window :is(.loss,.trade-warning,.book-warning,.message,.fb-status.loss,.trade-note.trade-warning){color:#88241b;font-weight:700}
+html[data-style="2"] #overlay .window :is(.fb-actions,.book-actions,.trade-action){border-color:var(--paper-edge);gap:8px}
+html[data-style="2"] #overlay .window :is(button,select,input){background:#f4e6c9;border-color:#805e3f;color:var(--ink);box-shadow:none;color-scheme:light;text-shadow:none}
+html[data-style="2"] #overlay .window :is(.fb-primary,.trade-submit,.book-actions button,header button){background:var(--seal);color:#fff5da;border-color:#60361b;text-shadow:none;box-shadow:inset 0 0 0 1px #ad6a4b}
+html[data-style="2"] #overlay .window button:enabled:hover{filter:none;outline:2px solid #af6436;outline-offset:-2px}
+html[data-style="2"] #overlay .window :is(button,input,select):focus-visible{outline:3px solid #2a767d;outline-offset:-3px}
+html[data-style="2"] #overlay .window :is(.book-body dl,.book-banner,.book-detail,.trade-summary){background:#f7eed7;color:var(--ink);box-shadow:none}
+html[data-style="2"] #overlay .window .book-banner :is(span,strong,small,div),html[data-style="2"] #overlay .window :is(.book-body dt,.book-body dd,.book-detail p,.book-detail small,.book-detail .item-name,.book-body .hint,.trade-kind,.trade-rate,.trade-list .item-name,.trade-balances strong,.trade-count strong,.trade-meta strong){color:var(--ink);border-color:var(--paper-edge)}
+html[data-style="2"] #overlay .window :is(.trade-list,.book-list) button{background:#f3e5c5;color:var(--ink);border-color:#b29770;text-shadow:none;box-shadow:none}
+html[data-style="2"] #overlay .window :is(.trade-list,.book-list) button[aria-pressed=true]:enabled{background:#fff1d3;border-color:#894b35;box-shadow:inset 4px 0 var(--seal)}
+html[data-style="2"] #overlay .window .trade-list .icon{background:#f5e6c7}
+html[data-style="2"] #overlay .window :is(.item-name,.rarity-common,.trade-prompt,.trade-meta,.trade-count,.trade-empty,.book-list span){color:var(--ink)}
+html[data-style="2"] #overlay .window .rarity-uncommon{color:#22522c}
+html[data-style="2"] #overlay .window .rarity-rare{color:#174e84}
+html[data-style="2"] #overlay .window .rarity-epic{color:#65398b}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(h3,.remaining,.label,.hint,.note,.empty,.scroll-info,.scroll-count,.price,.where,.info,.stats dd,.stats dt,.item-name,.toggle-field,.actions .label){color:var(--ink)}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(dl,.atone,.commission,.items li,.quest,fieldset){background:#f7ecd2;color:var(--ink);border-color:#a68457}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(.requirement,.reason,.message,.risky){color:#8d2a21}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(.safe,.gain,.next,.rate.safe){color:#1c5c35}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) [data-testid=atone-reputation]{color:var(--ink)!important}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) button:enabled{background:var(--seal);color:#fff2d7;box-shadow:inset 0 0 0 1px #9e6c4c}
+html[data-style="2"] #overlay .forge-entry{background:radial-gradient(ellipse,#4d3428,#160e0e);font-family:var(--serif)}
+html[data-style="2"] #overlay .forge-entry form{background:var(--iron);border-color:#bb8b57}
+html[data-style="2"] #overlay .forge-entry .ledger{background:var(--paper);color:var(--ink)}
+html[data-style="2"] #overlay .forge-entry :is(.traits,.roster) :is(h3,.remaining,.remaining span,.hint,.value,.label,dt,dd){color:var(--ink)}
+html[data-style="2"] #overlay .forge-entry .traits .stats{background:#f6ebd3;border-color:#b79a6b}
+html[data-style="2"] #overlay .forge-entry .attributes li{border-color:#bd9c73}
+html[data-style="2"] #overlay .forge-entry article{background:radial-gradient(ellipse at 50% 20%,#934e31,#2b1716 82%);color:#fff4d8;box-shadow:inset 0 0 24px #17090788}
+html[data-style="2"] #overlay .forge-entry button{background:#513027;color:#fff1ce;border-color:#8e6444}
+html[data-style="2"] #overlay .forge-entry .roster button[aria-pressed=true]{background:#792f24;box-shadow:inset 4px 0 #eeb975}
+html[data-style="2"] #overlay .forge-entry .traits button:disabled{background:#d7bf98;color:#755942}
+html[data-style="2"] #overlay .forge-entry h2{font-family:var(--serif);letter-spacing:8px;color:#ffeac4}
+html[data-style="2"] #overlay .forge-entry button[type=submit]:enabled{background:#913b24;border-color:#efba71;box-shadow:inset 0 0 0 2px #4a2718}
+@media(max-width:1130px),(max-height:630px){
+  html[data-style="2"] #overlay .realm-nav span{font-size:14px}
+  html[data-style="2"] #overlay .realm-panel .char-line b{font-size:16px}
+  html[data-style="2"] #overlay .realm-panel{gap:4px}
+  html[data-style="2"] #overlay .realm-events{padding:4px 8px}
+  html[data-style="2"] #overlay .realm-panel .identity{padding:0 4px}
+}
+html[data-style="2"] #overlay .forge-bag [data-testid=item-next-step]{color:var(--faded)}
+html[data-style="2"] #overlay .forge-entry :is(.traits,.roster) h3{text-shadow:none}
+html[data-style="2"] #overlay .book-summary dd[style]{color:var(--ink)!important}
+html[data-style="2"] #overlay .window [data-testid=info-reputation]{color:#3f2a20!important}
+html[data-style="2"] #overlay .form-window .compare-lines.modifiers{color:var(--teal)}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-book,.forge-bag,.forge-trade,.forge-gear)) button:disabled,
+html[data-ui=b][data-style="2"] #overlay .forge-trade button:disabled,
+html[data-ui=b][data-style="2"] #overlay .forge-entry .traits button:disabled{opacity:1;color:#5d4933;border:1px dashed #956c4a;background:#d7c4a5;box-shadow:none}
+html[data-ui=b][data-style="2"] #overlay .forge-entry button[type=submit]:disabled{background:#503c32;color:#d9c3ac}
+/* 褐色標頭的負重警示需要淺色字，與內頁的紅墨警示分開。 */
+html[data-ui=b] #overlay .window.forge-bag header [data-testid=inventory-weight].loss{
+  color:#ffd39a;font-weight:700;text-shadow:0 1px #1a0d09
+}

@@ -3,27 +3,33 @@ import type { Command, Game, RejectReason } from '../../core/game'
 import type { NpcRole } from '../../core/map'
 import type { SaveStore } from '../../persistence/save-store'
 import { domTheme } from '../theme'
-import { createCharacterWindow } from './character-window'
 import { mountCompanionBar } from './companion-bar'
+import { mountSmithTracker } from './smith-tracker'
+import { mountHearthRing } from './hearth-ring'
 import { mountStatusBar } from './status-bar'
 import { createDialogueWindow } from './dialogue-window'
 import { createEnhanceWindow } from './enhance-window'
 import { createFormWindow } from './form-window'
-import { createInventoryWindow } from './inventory-window'
-import { mountCreateScreen, type UnreadableSave } from './create-screen'
+import type { UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
 import { createPriestWindow } from './priest-window'
 import { createRecruiterWindow } from './recruiter-window'
 import { createQuestLogWindow } from './quest-log-window'
 import { createQuestWindow } from './quest-window'
 import { createResetWindow } from './reset-window'
-import { createSkillWindow } from './skill-window'
 import type { ServiceWindow } from './service-window'
-import { createShopWindow } from './shop-window'
-import { createStorageWindow } from './storage-window'
 import { trackViewFrame } from './view-frame'
 import { createCharmTeleportWindow, createTeleporterWindow } from './teleport-window'
 import './overlay.css'
+import { createForgeCharacter, createForgeSkills } from './forge-book'
+import { createForgeShop, createForgeStorage } from './forge-trade'
+import { createForgeBag } from './forge-bag'
+import { mountForgeCreate } from './forge-create'
+import { mountControls } from './forge-hud'
+import './forge.css'
+import './journal.css'
+import { createForgeGear } from './forge-gear'
+import './forge-gear.css'
 import { el } from './dom'
 import { onShortcut } from '../shortcut'
 
@@ -34,6 +40,7 @@ const skillWindowCode = 'KeyK'
 const questLogWindowCode = 'KeyJ'
 
 export interface Overlay {
+  creation?: ReturnType<typeof mountForgeCreate>
   /** 場景每讀到一個核心事件就轉給這裡；走到 NPC 旁邊（npc-interacted）會打開對應的視窗，用了限時傳送道具（teleport-list-opened）會打開傳送清單。 */
   onEvent(event: GameEvent): void
   /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層，按到強化卷軸（needs-target）就打開強化視窗，按到變身卷軸（needs-form）就打開形態選單。 */
@@ -59,24 +66,33 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   trackViewFrame(root)
   mountCompanionBar(root, game)
   mountStatusBar(root, game)
+  mountSmithTracker(root, game)
+  mountHearthRing(root, game)
 
   const reset = createResetWindow(root, game)
   const enhance = createEnhanceWindow(root, game)
   const forms = createFormWindow(root, game)
+  let bag: ReturnType<typeof createForgeBag>
+  const gear = createForgeGear(
+    root, game, (slot, index) => bag.showFor(slot, index),
+    (slot, index, source) => bag.followGear(slot, index, source),
+  )
+  bag = createForgeBag(root, game, reset.open, enhance.open, forms.open, gear)
   const toggles: Readonly<Record<string, () => void>> = {
-    [characterWindowCode]: createCharacterWindow(root, game).toggle,
+    KeyE: gear.toggle,
+    [characterWindowCode]: createForgeCharacter(root, game, () => gear.open()).toggle,
     [optionsWindowCode]: createOptionsWindow(root, game, store).toggle,
-    [inventoryWindowCode]: createInventoryWindow(root, game, reset.open, enhance.open, forms.open).toggle,
-    [skillWindowCode]: createSkillWindow(root, game).toggle,
+    [inventoryWindowCode]: bag.toggle,
+    [skillWindowCode]: createForgeSkills(root, game).toggle,
     [questLogWindowCode]: createQuestLogWindow(root, game).toggle,
   }
   onShortcut(code => toggles[code]?.())
 
-  if (!game.snapshot().character) mountCreateScreen(root, game, store, unreadable)
+  const creation = game.snapshot().character ? undefined : mountForgeCreate(root, game, store, unreadable)
 
   const services: Readonly<Record<NpcRole, ServiceWindow>> = {
-    merchant: createShopWindow(root, game),
-    storekeeper: createStorageWindow(root, game),
+    merchant: createForgeShop(root, game),
+    storekeeper: createForgeStorage(root, game),
     priest: createPriestWindow(root, game),
     guard: createDialogueWindow(root, game),
     teleporter: createTeleporterWindow(root, game),
@@ -84,7 +100,8 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
     'quest-giver': createQuestWindow(root, game),
   }
   const charm = createCharmTeleportWindow(root, game)
-  return {
+  const overlay: Overlay = {
+    creation,
     onEvent(event) {
       enhance.onEvent(event)
       if (event.type === 'teleport-list-opened') charm.open()
@@ -102,4 +119,6 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
       }
     },
   }
+  mountControls(root, game, toggles, overlay.onRejected)
+  return overlay
 }

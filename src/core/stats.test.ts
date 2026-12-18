@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { nextThreshold } from './character'
+import { withExpeditionCapacity } from '../adventure'
+import { deriveStats, nextThreshold } from './character'
 import { testClasses } from './test-support'
 
 const warden = testClasses['warden']!
@@ -24,4 +25,17 @@ describe('nextThreshold：屬性距下一個有加成的門檻', () => {
     expect(nextThreshold('str', 34, warden)).toBeNull()
     expect(nextThreshold('str', 35, warden)).toBeNull()
   })
+})
+
+it('試玩配點依力體總和奇偶更新兩項提示，裝備負重另加且不提示超出 35 點的門檻', () => {
+  const trial = withExpeditionCapacity(testClasses).warden!
+  const even = { ...trial.attributes, str: 14, con: 12 }
+  const odd = { ...even, con: 13 }
+  expect(deriveStats(even, 1, trial, { carryCapacity: 9 }).carryCapacity).toBe(605)
+  expect(nextThreshold('str', even, trial)).toEqual({ at: 16, stats: ['meleeDamage', 'meleeHit', 'carryCapacity'] })
+  expect(nextThreshold('str', odd, trial)).toEqual({ at: 15, stats: ['carryCapacity'] })
+  expect(nextThreshold('con', { ...even, str: 15 }, trial)).toEqual({ at: 13, stats: ['carryCapacity'] })
+  expect(nextThreshold('str', { ...even, str: 34 }, trial)).toBeNull()
+  expect(nextThreshold('str', { ...odd, str: 34 }, trial)).toEqual({ at: 35, stats: ['carryCapacity'] })
+  expect(nextThreshold('con', { ...odd, con: 35 }, trial)).toBeNull()
 })

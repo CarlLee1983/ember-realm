@@ -27,9 +27,9 @@ describe('重擊附帶狀態（onHit）', () => {
 
     expect(game.drainEvents().filter(event => event.type !== 'save-due')).toEqual([
       { type: 'skill-used', skillId: 'thump', name: '震擊' },
-      { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 13 },
+      { type: 'attack', skillId: 'thump', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 13 },
       { type: 'status-applied', target: { kind: 'monster', id: 1 }, status: 'stun', durationMs: 2000 },
-      { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 2 }, hit: true, damage: 13 },
+      { type: 'attack', skillId: 'thump', attacker: { kind: 'player' }, target: { kind: 'monster', id: 2 }, hit: true, damage: 13 },
       { type: 'status-applied', target: { kind: 'monster', id: 2 }, status: 'stun', durationMs: 2000 },
     ])
     expect(stunned(game)).toEqual([['stun'], ['stun']])

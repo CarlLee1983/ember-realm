@@ -1,6 +1,10 @@
 import { balanceLowerBounds, balanceStrategies } from '../data/balance-strategies'
 import { items } from '../data/items'
-import { sellPrice } from './shop'
+import { loadBand } from './encumbrance'
+import { roundWeight } from './inventory'
+import { reputationRules } from '../data/reputation'
+import { priceFactors } from './reputation'
+import { adjustedPrice, sellPrice } from './shop'
 import { world } from '../data/world'
 import { settlementsOf, zoneMonsters } from './zones'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
@@ -9,7 +13,7 @@ import { isWantedLoot, ruleApplies } from './balance-bot-loot'
 import { learnPackBooks, shopTrip } from './balance-bot-shop'
 import { createTownActions } from './balance-bot-town'
 import { satietyRules } from '../data/satiety'
-import { arrowCount, bestPotion, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, type Tile } from './balance-bot-support'
+import { KILL_WITHIN_MS, arrowCount, bestPotion, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, type Tile } from './balance-bot-support'
 import { createBalanceGame } from './balance-game'
 import { zoneFixture } from './balance-fixture'
 import { earnedLevelPoints } from './character'
@@ -59,6 +63,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const classDef = game.classes[classId]
   if (!classDef || !strategy) throw new Error('職業資料或策略表沒有典型玩家的職業：' + classId)
   const gear = createGearPolicy(classDef, strategy)
+  const attackSpell = strategy.damage.stat === 'magicDamage' && strategy.potions.mp > 0
+    ? strategy.skillRules.map(rule => game.skills[rule.skillId]).find(skill => skill?.effect.kind === 'magic-damage')
+    : undefined
+  const manaTripCost = (reputation: number) => {
+    const { buy } = priceFactors(reputationRules, reputation)
+    return adjustedPrice(items['return-scroll']?.price ?? Infinity, buy) + adjustedPrice(items['mp-potion']?.price ?? Infinity, buy) * strategy.potions.mp
+  }
+  let dryFight: { map: string; id: number; start: number } | undefined
   const ammo = strategy.ammo
   const restockCost = ammo ? (items[ammo.itemId]?.price ?? 0) * ammo.lowAt : 0
   if (!start) game.dispatch({ type: 'create-character', classId, name: '艾倫', points: strategy.creation })
@@ -147,6 +159,18 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const c = snap.character
     if (!c) return
     const monster = snap.monsters.find(other => other.id === snap.player.target)
+    // 偏重時乾魔才開始計時；同一場戰鬥即使喝藥減重，持續出手仍會阻止自然回魔。
+    // 打了一輪仍有過半血，且自己普攻也無法收尾，才花回城卷軸補給。
+    if (dryFight && (dryFight.map !== snap.mapId || dryFight.id !== monster?.id)) dryFight = undefined
+    if (attackSpell && monster && !bossZone() && !inSettlement(snap.mapId) && (dryFight || snap.inventory.load === 'heavy') &&
+        c.mp < attackSpell.mpCost && potionCount(snap, 'mp') === 0) {
+      dryFight ??= { map: snap.mapId, id: monster.id, start: now }
+      if (now - dryFight.start >= KILL_WITHIN_MS && monster.hp > monster.maxHp - monster.hp && !canKill(monster, { stat: 'meleeDamage' }, c.derived) &&
+          snap.inventory.gold >= manaTripCost(c.reputation) && snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) {
+        send({ type: 'return-to-settlement' })
+        return
+      }
+    } else dryFight = undefined
     const hpRatio = c.hp / c.derived.hpMax
     if (hpRatio < strategy.drinkBelow.hp) {
       const potion = bestPotion(snap, 'hp')
@@ -183,6 +207,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const snap = game.snapshot()
     const c = snap.character
     if (!c) return
+    if (snap.player.target === null) dryFight = undefined
     for (const monster of snap.monsters) kindOf.set(snap.mapId + ':' + monster.id, monster.kind)
     if (c.unspentPoints > 0) {
       send({ type: 'allocate-points', points: { [strategy.pointRotation[pointsSpent % strategy.pointRotation.length] ?? 'str']: 1 } })
@@ -190,7 +215,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       return
     }
     const food = smallestFood(snap)
-    if (food !== null && c.satiety < satietyRules.lowBelow + foodSatiety(food)) send({ type: 'use-item', itemId: food })
+    const ate = food !== null && c.satiety < satietyRules.lowBelow + foodSatiety(food) && send({ type: 'use-item', itemId: food })
     const here = { x: snap.player.x, y: snap.player.y }
     const canRestockArrows = ammo !== undefined && !inSettlement(snap.mapId) && snap.inventory.gold >= restockCost
     const arrows = canRestockArrows ? arrowCount(snap, strategy) : 0
@@ -249,7 +274,9 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (snap.player.pickupTarget !== null) return
     const hpStocked = potionCount(snap, 'hp') >= strategy.potions.hp
     const mpStocked = potionCount(snap, 'mp') >= strategy.potions.mp
-    const loot = nearest(snap.groundItems.filter(item => !refused.has(item.id) && wantedLoot(item, snap, hpStocked, mpStocked) && distance(item, here) <= PICKUP_RADIUS))
+    // 進食會同時改變口糧份數與負重，同一步決定撿取時要看吃完後的背包。
+    const lootSnap = ate && snap.groundItems.length > 0 ? game.snapshot() : snap
+    const loot = nearest(lootSnap.groundItems.filter(item => !refused.has(item.id) && wantedLoot(item, lootSnap, hpStocked, mpStocked) && distance(item, here) <= PICKUP_RADIUS))
     if (loot) {
       send({ type: 'pick-up', groundItemId: loot.id })
       return
@@ -263,8 +290,19 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const junkWeight = snap.inventory.pack
       .filter(entry => entry.item.kind !== 'consumable' && entry.item.kind !== 'ammo' && entry.item.quest !== true)
       .reduce((sum, entry) => sum + entry.item.weight * (entry.quantity - (gear.isKeeper(snap, entry.item) ? 1 : 0)), 0)
+    // 變身與傭兵契約都在計時。還能繼續打且賣光雜物仍會偏重，先留在練功地圖。
+    // 一旦離開就不再延後賣貨，以免回程撿到藥水又折返。
+    const deferSale = snap.inventory.load === 'heavy' && junkWeight > 0 &&
+      snap.form?.skillRule === 'block' && snap.companions.some(companion => companion.hireId !== null) &&
+      !resting && hpStocked && mpStocked && (!ammo || arrowCount(snap, strategy) >= ammo.target) &&
+      snap.mapId === peek().maps[0]?.mapId &&
+      loadBand(roundWeight(snap.inventory.weight - junkWeight), snap.inventory.capacity) === 'heavy'
     // 挑戰首領時不為了背包重量回城，只在補給用完或剛換區時回城。
-    const bagTrip = bossZone() === undefined && ((snap.inventory.load !== 'normal' && junkWeight > 0) || snap.inventory.load === 'overloaded' || snap.inventory.load === 'full' || bagFull || junkWeight / snap.inventory.capacity >= BAG_TRIP_AT)
+    const bagTrip = !boss && (
+      (snap.inventory.load === 'heavy' && junkWeight > 0 && !deferSale) ||
+      snap.inventory.load === 'overloaded' || snap.inventory.load === 'full' || bagFull ||
+      junkWeight / snap.inventory.capacity >= BAG_TRIP_AT
+    )
     const questReady = boss === undefined && town.questReady(snap, peek())
     if (bagTrip || noPotions || noFood || lowOnArrows || bossRestock || questReady) {
       if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, homeMapOf(snap)) })
@@ -287,7 +325,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const zone = huntZone(snap, c.level)
     // 先變身再用下一步的實際傷害選怪，否則普攻太弱的角色連第一個目標都選不到。
     if (cell?.assist && town.assistStep(snap)) return
-    const huntable = snap.monsters.filter(monster => monster.mode === 'idle' && !monster.tame && zoneMonsters(zone).includes(monster.kind) && canKill(monster, strategy, c.derived))
+    const huntable = snap.monsters.filter(monster => monster.mode === 'idle' && !monster.tame && zoneMonsters(zone).includes(monster.kind) && canKill({ kind: monster.kind, hp: monster.maxHp }, strategy.damage, c.derived))
     const questKind = town.questPrey(snap)
     const preferred = huntable.filter(monster => monster.kind === questKind)
     const prey = nearest(preferred.length > 0 ? preferred : huntable)

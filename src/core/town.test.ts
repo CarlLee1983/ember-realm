@@ -42,13 +42,13 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('十張地圖：城鎮、野外、地城、餘燼渡、鏽蝕荒原、熄火礦坑、灰冠堡、灰沼、焦風峽谷、熄燈聖殿；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('十三張地圖含高地與地下支線；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
       ['town', '城鎮', 2],
-      ['field', '野外', 4],
-      ['dungeon', '地城', 4],
+      ['field', '野外', 5],
+      ['dungeon', '地城', 5],
       ['ferry', '餘燼渡', 4],
       ['wastes', '鏽蝕荒原', 4],
       ['mine', '熄火礦坑', 4],
@@ -56,6 +56,9 @@ describe('世界資料', () => {
       ['marsh', '灰沼', 4],
       ['canyon', '焦風峽谷', 4],
       ['temple', '熄燈聖殿', 2],
+      ['highlands', '風鳴高地', 1],
+      ['crypt', '沉鐘墓廊', 2],
+      ['vault', '封印地庫', 1],
     ])
     for (const map of Object.values(world.maps)) {
       for (const portal of map.portals) {
@@ -88,14 +91,14 @@ describe('世界資料', () => {
     expect(waters.every(seen => seen)).toBe(true)
   })
 
-  it('城鎮整張都是安全區、沒有怪物；六位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
+  it('城鎮整張都是安全區、沒有怪物；八位 NPC 各司其職，商人賣藥水、回城卷軸、屬性重置道具（1 級價 3,400）與入門裝備', () => {
     const game = newGame()
     const town = world.maps.town
 
     expect(game.snapshot().mapId).toBe('town')
     expect(game.snapshot().monsters).toEqual([])
     expect(inSafeZone(town, { x: 0, y: 0 })).toBe(true)
-    expect(inSafeZone(town, { x: 23, y: 19 })).toBe(true)
+    expect(inSafeZone(town, { x: 41, y: 19 })).toBe(true)
     expect((world.maps.field).safeZone).toEqual([])
     expect((world.maps.dungeon).safeZone).toEqual([])
     expect(game.snapshot().npcs.map(({ id, role, name }) => ({ id, role, name }))).toEqual([
@@ -105,6 +108,8 @@ describe('世界資料', () => {
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員' },
       { id: 'recruiter', role: 'recruiter', name: '招募官' },
       { id: 'guard', role: 'guard', name: '守衛' },
+      { id: 'hearth-smith', role: 'merchant', name: '鍛刃師' },
+      { id: 'hearth-baker', role: 'merchant', name: '麵餅師' },
     ])
     expect(game.snapshot().npcs[0]?.stock.map(({ item, price }) => ({ name: item.name, price }))).toEqual([
       { name: 'HP 藥水', price: 30 },
@@ -138,6 +143,7 @@ describe('世界資料', () => {
       { name: '骨雕護符', price: 100 },
       { name: '餘燼墜飾', price: 220 },
       { name: '銅戒指', price: 60 },
+      { name: '歸途戒指', price: 120 },
       { name: '灰燼印戒', price: 250 },
       { name: '灰燼箭', price: 2 },
       { name: '技能書：戰意燃燒', price: 150 },
@@ -155,6 +161,28 @@ describe('世界資料', () => {
       { name: '技能書：喚歸', price: 240 },
       { name: '技能書：喚燼焰靈', price: 200 },
       { name: '一階變身卷軸', price: 150 },
+      { name: '綠色藥水', price: 60 },
+      { name: '強效綠色藥水', price: 160 },
+      { name: '勇氣藥水', price: 60 },
+      { name: '藍色藥水', price: 60 },
+      { name: '智慧藥水', price: 60 },
+      { name: '鐵皮藥劑', price: 60 },
+      { name: '鷹眼藥劑', price: 60 },
+      { name: '巨力藥劑', price: 60 },
+      { name: '靈巧藥劑', price: 60 },
+      { name: '風葉餅乾', price: 60 },
+      { name: '影露', price: 60 },
+      { name: '赤焰酒', price: 60 },
+      { name: '星露蜜', price: 60 },
+      { name: '聖燈香膏', price: 60 },
+      { name: '技能書：疾行術', price: 150 },
+      { name: '技能書：巨力術', price: 150 },
+      { name: '技能書：靈巧術', price: 150 },
+      { name: '技能書：岩膚術', price: 150 },
+      { name: '技能書：祝刃術', price: 150 },
+      { name: '技能書：凝神術', price: 150 },
+      { name: '技能書：回春術', price: 150 },
+      { name: '技能書：熾魂術', price: 150 },
     ])
     expect(game.snapshot().npcs.find(npc => npc.id === 'guard')?.line).toContain('地城')
   })
@@ -179,10 +207,14 @@ describe('世界資料', () => {
     const dungeon = world.maps.dungeon
     const behaviours = (kinds: readonly string[]) => kinds.map(kind => monsterKinds[kind]?.behaviour)
 
-    expect(kindsOf(field)).toEqual(['ash-beetle', 'ember-moth', 'scorch-mantis', 'ash-wolf', 'ember-crow', 'cinder-spitter', 'cinder-boar'])
-    expect(behaviours(kindsOf(field))).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
-    expect(kindsOf(dungeon)).toEqual(['slag-bat', 'magma-imp', 'slag-golem'])
-    expect(behaviours(kindsOf(dungeon))).toEqual(['aggressive', 'aggressive', 'aggressive'])
+    const fieldOriginals = ['ash-beetle', 'ember-moth', 'scorch-mantis', 'ash-wolf', 'ember-crow', 'cinder-spitter', 'cinder-boar']
+    const dungeonOriginals = ['slag-bat', 'magma-imp', 'slag-golem']
+    expect(kindsOf(field)).toHaveLength(28)
+    expect(kindsOf(field)).toEqual(expect.arrayContaining(fieldOriginals))
+    expect(behaviours(fieldOriginals)).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
+    expect(kindsOf(dungeon)).toHaveLength(15)
+    expect(kindsOf(dungeon)).toEqual(expect.arrayContaining(dungeonOriginals))
+    expect(behaviours(dungeonOriginals)).toEqual(['aggressive', 'aggressive', 'aggressive'])
     expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(bosses.map(() => 'passive'))
     expect(field.bossSpawns.map(spawn => spawn.kind)).toEqual(['ash-broodmother', 'ash-packlord'])
     expect(dungeon.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])

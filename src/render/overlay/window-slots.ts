@@ -1,6 +1,6 @@
 export type SlotName = 'left' | 'right'
 
-/** 視窗掛在哪個槽位的 CSS 類別；位置寫在 overlay.css（左槽讓出同伴列，右槽貼右緣）。 */
+/** 視窗掛在哪個槽位的 CSS 類別；位置寫在 overlay.css（右槽讓出地圖與指南）。 */
 export const slotClass = (slot: SlotName) => `slot-${slot}`
 
 const holders = new WeakMap<HTMLElement, Map<SlotName, () => void>>()

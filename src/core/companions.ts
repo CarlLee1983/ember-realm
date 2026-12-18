@@ -86,6 +86,7 @@ export function replaceCompanion(s: Session, updated: CompanionState) {
 }
 
 export function removeCompanion(s: Session, id: number) {
+  s.hitReactions?.companions.delete(id)
   s.companions = s.companions.filter(companion => companion.id !== id)
 }
 

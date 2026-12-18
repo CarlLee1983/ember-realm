@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { defeatNearestMonster, enterField, openGame, snapshotOf, useBaseRates } from './support'
+import { enterSelectedCharacter, defeatNearestMonster, enterField, openGame, snapshotOf, startNearLevelUp, useBaseRates } from './support'
 
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 
 /** 不看實際聲音，只看畫面層報告的：各音效播過幾次、音樂是否正在播。 */
 const audioOf = (page: Page) => page.evaluate(() => window.__ember!.audio())
@@ -32,6 +32,23 @@ test('瀏覽器自動播放限制：第一次操作之前不播音樂、主控�
   expect(complaints).toEqual([])
 })
 
+test('擊倒甲蟲後升到 2 級，升級光效和新音效各出現一次', async ({ page }) => {
+  await openGame(page)
+  await startNearLevelUp(page)
+  await waitUntilLoaded(page)
+  expect((await audioOf(page)).cues['level-up'] ?? 0).toBe(0)
+  await defeatNearestMonster(page)
+  await expect.poll(async () => (await audioOf(page)).cues['level-up']).toBe(1)
+  expect((await snapshotOf(page)).character?.level).toBe(2)
+  const effects = await page.evaluate(() => window.__ember!.art().battleFx.recent)
+  expect(effects.filter(key => key.endsWith('level-up'))).toHaveLength(1)
+  const floats = await page.evaluate(() => window.__ember!.hud().floats)
+  expect(floats.filter(label => label === '升級！')).toHaveLength(1)
+  expect((await audioOf(page)).cues.coin).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.__ember!.messages())).toContainEqual(expect.stringMatching(/^金幣 ×\d+ 自動收進背包$/))
+  expect(floats).not.toContainEqual(expect.stringMatching(/^\+\d+$/))
+})
+
 test.describe('音效與靜音', () => {
   test.beforeEach(async ({ page }) => {
     await enterField(page)
@@ -58,7 +75,7 @@ test.describe('音效與靜音', () => {
     expect(await hitsOf(page)).toBe(before)
 
     await page.reload()
-    await openGame(page)
+    await enterSelectedCharacter(page)
     expect((await snapshotOf(page)).muted).toBe(true)
     await expect((await openOptions(page)).getByLabel('靜音')).toBeChecked()
   })

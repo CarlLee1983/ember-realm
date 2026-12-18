@@ -1,7 +1,8 @@
+import { announce } from './overlay/forge-hud'
 import Phaser from 'phaser'
 import { expToNextLevel, type CharacterSnapshot } from '../core/character'
 import type { InventorySnapshot } from '../core/inventory'
-import { loadSummary } from './item-labels'
+import { carryReadout } from './item-labels'
 import type { Message } from './messages'
 import type { DeathGrade } from '../data/death'
 import { deathGradeLabels } from './overlay/labels'
@@ -69,6 +70,7 @@ export class Hud {
 
   addMessage(message: Message) {
     this.log.push(message)
+    announce(message.text, message.color)
     const { messages } = hudLayout
     let y = messages.y
     this.lines.forEach((line, index) => {
@@ -95,7 +97,8 @@ export class Hud {
     this.levelText.setText(`Lv ${level}`)
     this.goldText.setText(`金幣 ${inventory.gold}`)
     this.satietyText.setText(`飽食 ${Math.floor((character.satiety / character.satietyMax) * 100)}%`).setColor(character.satietyLow ? textColors.levelUp : textColors.body)
-    this.loadText.setText(`負重 ${loadSummary(inventory.weight, inventory.capacity)}`).setColor(loadColors[inventory.load])
+    const carry = carryReadout(inventory)
+    this.loadText.setText(`負重 ${carry.percent} · 剩 ${carry.remaining}`).setColor(loadColors[inventory.load])
   }
 
   private visible(): readonly Message[] {

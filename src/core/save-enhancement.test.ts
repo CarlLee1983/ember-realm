@@ -3,7 +3,7 @@ import { createGame } from './game'
 import { parseMap } from './map'
 import { mulberry32 } from './random'
 import { parseSave, parseSaveText, saveVersion, serializeSave, type SaveData } from './save'
-import { createGameWithInventory, gearData, noGear, saveGear, singleMapWorld, testClasses, testItems, testSkills, wearing } from './test-support'
+import { createGameWithInventory, gameOptionsOf, gearData, noGear, saveGear, singleMapWorld, testClasses, testItems, testSkills, wardenPoints, wearing } from './test-support'
 
 const savedAt = new Date('2026-12-14T00:00:00.000Z')
 const map = parseMap(['..........'], { x: 0, y: 0 })
@@ -53,6 +53,21 @@ describe('存檔：道具實例與經驗復原', () => {
     expect(loaded.snapshot().inventory.equipment).toMatchObject({ weapon: [{ id: 'sword', enhancement: 6 }], body: [{ id: 'vest', enhancement: 2 }], ring: [{ id: 'ringA' }, { id: 'ringB' }] })
     expect(loaded.snapshot().character?.derived).toMatchObject({ meleeDamage: 25, defense: 6 + 3 + 2 + 1 })
     expect(loaded.save(savedAt)).toEqual(game.save(savedAt))
+  })
+
+  it('新角色只接續共用倉庫，建角前無存檔，建角後仍保有原來的強化裝備和堆疊', () => {
+    const game = createGame({ ...gameOptionsOf(map, {}), sharedStorage: validSave().storage })
+    expect(game.save(savedAt)).toBeNull()
+    expect(game.dispatch({ type: 'create-character', classId: 'warden', name: '若雨', points: wardenPoints })).toEqual({ ok: true })
+    const saved = game.save(savedAt)
+    if (!saved) throw new Error('已建角的遊戲應該能存檔')
+    expect(saved.inventory).toEqual({ gold: 0, pack: [], ...noGear })
+    expect(saved.storage).toEqual([entry('sword', 4), entry('potion', 0, 2)])
+    const loaded = createGame({ ...gameOptionsOf(map, {}), save: saved, sharedStorage: [] })
+    expect(loaded.snapshot().storage).toMatchObject([
+      { item: { id: 'sword', enhancement: 4 }, quantity: 1 },
+      { item: { id: 'potion', enhancement: 0 }, quantity: 2 },
+    ])
   })
 
   it('背包與倉庫的強化階缺省視為 0', () => {

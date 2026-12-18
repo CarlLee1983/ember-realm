@@ -1,0 +1,461 @@
+import { buffItemHint } from '../buff-text'
+import type { Game, Snapshot } from '../../core/game'
+import { canCarry } from '../../core/encumbrance'
+import { isValidQuantity, roundWeight } from '../../core/inventory'
+import { enhancedName, isStackable, type ItemInfo } from '../../core/items'
+import { purchaseLimit, type SaleLine } from '../../core/shop'
+import { showSale } from './shop-window'
+import { kindLabels, loadSummary } from '../item-labels'
+import { button, el } from './dom'
+import { artIcon, itemName } from './item-parts'
+import { rejectMessages } from './labels'
+import { createLiveWindow } from './live-window'
+import type { ServiceWindow } from './service-window'
+import { isSmith } from '../../data/smith'
+import './forge-trade.css'
+import './vault.css'
+import { tradeKey as key, vaultRows, vaultSearch } from './vault-search'
+import { tradePreview, type RefreshComparison } from './trade-preview'
+import { createSmithWindow } from './smith-window'
+
+type Mode = keyof typeof verbs
+const verbs = { buy: '購買', sell: '賣出', craft: '製作', deposit: '存入', withdraw: '取出' }
+type Row = { item: ItemInfo; quantity: number; price: number }
+
+export function createForgeShop(root: HTMLElement, game: Game): ServiceWindow {
+  return trade(root, game, ['buy', 'sell'])
+}
+
+export function createForgeStorage(root: HTMLElement, game: Game): ServiceWindow {
+  return trade(root, game, ['deposit', 'withdraw'])
+}
+
+function trade(root: HTMLElement, game: Game, modes: Mode[]): ServiceWindow {
+  const vault = modes[0] === 'deposit'
+  const title = vault ? '倉庫' : '商店'
+  let id = ''
+  let mode = modes[0]
+  let revision = 0
+  let saleSession = 0
+  let filterSale = {query:'', category:'全部'}
+  let selected = ''
+  let quantity = 1
+  let notice: string | { receipt: string } = ''
+  const noticeText = () => typeof notice === 'string' ? notice : notice.receipt
+  let scroll = 0
+  let focus = ''
+  const lines = new Map<string, SaleLine>()
+  let query = ''
+  let caret = 0
+  let category = '全部'
+  let previous: HTMLElement | undefined
+  let lastPurchase = { itemId:'', time:-Infinity }
+  let smith = createSmithWindow()
+  const current = () => {
+    const snapshot = game.snapshot()
+    const npc = snapshot.npcs.find(n => n.id === id && n.inReach)
+    return npc && { ...snapshot, npc }
+  }
+
+  let latest: Snapshot | undefined
+  let refreshComparison: RefreshComparison | undefined
+  const live = createLiveWindow(root, {
+    key() {
+      const now = current()
+      if (!now) return null
+      const { npc, inventory, storage, storageInfo } = now
+      latest = now
+      const {character} = now
+      const preview = !vault
+      // 回血會改變背包內的試穿結果。只比對交易用到的物品、數量和限時狀態，另行更新比較。
+      const contents = inventory.pack.map(({item,quantity,remainingMs,learn}) => [item,quantity,remainingMs === null,mode === 'sell' && learn])
+      return JSON.stringify([mode, revision, npc.name, (mode === 'craft' || mode === 'sell') && now.trackedRecipeId,
+        preview && [character?.classId, character?.level, inventory.equipment, inventory.ammo],
+        mode === 'buy' && npc.stock, mode === 'sell' && [npc.sellFactor,character?.essenceUsed], inventory.gold,
+        inventory.weight, inventory.capacity, contents, vault && storage, vault && storageInfo])
+    },
+    refresh() { if (latest) refreshComparison?.(latest) },
+    build(close) {
+      refreshComparison = undefined
+      const now = current()!
+      const { inventory, storage, storageInfo, npc } = now
+      const { gold, weight, capacity, pack } = inventory
+      const { used, limit, withdrawFee } = storageInfo
+      const active = mode
+      const verb = verbs[active]
+      const buying = active === 'buy'
+      const incoming = buying || active === 'withdraw'
+      const panel = el('section', { class: 'window forge-trade slot-left' + (vault ? ' trade-vault' : ' trade-shop'), role: 'dialog', 'aria-label': title })
+      const session = saleSession
+      const rendered = revision
+      const isCurrent = () => panel.isConnected && active === mode && session === saleSession && rendered === revision
+      panel.onkeydown = event => {
+        if (['Tab','Space','Enter','NumpadEnter'].includes(event.code)) {
+          event.stopPropagation()
+          if (event.repeat && event.code !== 'Tab') event.preventDefault()
+        }
+      }
+      if (previous?.contains(document.activeElement)) {
+        const control = document.activeElement as HTMLElement
+        if (active === 'sell' && control.dataset.control === 'sale-search') {
+          focus = 'sale-search'
+          caret = (control as HTMLInputElement).selectionStart ?? filterSale.query.length
+        } else if (!focus) focus = control.dataset.control ?? ''
+      }
+      previous = panel
+      panel.append(el('header', {}, artIcon(vault ? 'illustrations/ui/storage' : 'illustrations/ui/shop'), el('h2', {}, npc.name),
+        ...(active === 'deposit' ? [el('span',{class:'trade-hint'},'雙擊存 1 件')] : []),
+        ...(active === 'sell' ? [el('span',{class:'trade-hint'},'雙擊賣 1 件')] : []), button('關閉', '關閉', close)))
+      const workshop = !vault && isSmith(id)
+      const tabs = el('div', { class: workshop ? 'trade-tabs smith-tabs' : 'trade-tabs' })
+      for (const tab of workshop ? modes.concat('craft') : modes) {
+        const toggle = button(verbs[tab], verbs[tab], () => {
+          if (tab === active || !panel.isConnected || session !== saleSession) return
+          saleSession++
+          filterSale = {query:'', category:'全部'}
+          if (vault) {
+            query = ''
+            category = '全部'
+          }
+          mode = tab
+          selected = notice = ''
+          quantity = 1
+          scroll = 0
+          focus = tab
+        })
+        toggle.dataset.control = tab
+        toggle.setAttribute('aria-pressed', String(active === tab))
+        tabs.append(toggle)
+      }
+      const balances = el('div', { class: 'trade-balances' },
+        el('span', {}, '金幣 ', el('strong', { 'data-testid': vault ? 'storage-gold' : 'shop-gold' }, String(gold))),
+        el('span', {}, '負重 ', el('strong', { 'data-testid': vault ? 'storage-weight' : 'shop-weight' }, vault ? loadSummary(weight, capacity) : weight+' / '+capacity)))
+      if (vault) panel.append(el('div', { class:'vault-nav' }, tabs, balances))
+      else panel.append(el('div',{class:'shop-nav'},tabs,balances))
+      if (vault) panel.append(el('div', { class: 'trade-balances' },
+        el('span', {}, '共用倉庫 ', el('strong', { 'data-testid': 'storage-slots' }, used + ' / ' + limit)),
+        el('span', { 'data-testid': 'storage-fee' }, '存入免費，取出每次 ' + withdrawFee + ' 金幣')))
+
+      if (active === 'craft') {
+        panel.classList.add('smith-open')
+        refreshComparison = smith.show(panel, game, now, focus, isCurrent, control => {
+          focus = control
+          revision++
+        })
+        focus = ''
+        return panel
+      }
+      const list = el('div', { class: 'trade-list', 'aria-label': buying ? '商品' : active === 'withdraw' ? '倉庫' : '背包', role: 'group' })
+      list.addEventListener('scroll', () => { if (list.isConnected) scroll = list.scrollTop })
+      queueMicrotask(() => {
+        if (!panel.isConnected) return
+        list.scrollTop = scroll
+        const target = focus && panel.querySelector<HTMLElement>('[data-control="' + CSS.escape(focus) + '"]')
+        if (target && !root.querySelector('.confirm-scrim')) {
+          target.focus({ preventScroll: true })
+          if (list.contains(target)) {
+            if (target.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom) target.scrollIntoView({block:'nearest'})
+            if (target.getBoundingClientRect().top < list.getBoundingClientRect().top) target.scrollIntoView({block:'nearest'})
+          }
+          if ((focus === 'search' || focus === 'sale-search') && target instanceof HTMLInputElement) target.setSelectionRange(caret,caret)
+        }
+        focus = ''
+      })
+      if (active === 'sell') {
+        const {tools,foot,preview,refreshPreview} = showSale({ root, game, npcId:id, inventory, factor:npc.sellFactor, lines, list, notice: noticeText(),
+          filterSale, isCurrentSale: isCurrent,
+          sameSaleSession: () => session === saleSession && rendered === revision && !!previous?.isConnected,
+          redraw(control, message = '') {
+            focus = control
+            notice = message
+            if (list.isConnected) scroll = list.scrollTop
+            revision++
+          },
+        })
+        panel.classList.add('sale-open')
+        refreshComparison = refreshPreview
+        panel.append(tools,list,preview,foot)
+        return panel
+      }
+      if (buying) {
+        const search = el('input',{type:'search','aria-label':'搜尋商品',placeholder:'搜尋',value:query,'data-control':'search'})
+        const filter = (control:string) => {
+          selected = notice = ''
+          quantity = 1
+          scroll = 0
+          focus = control
+          revision++
+        }
+        function updateQuery() {
+          query = search.value
+          caret = search.selectionStart ?? query.length
+          filter('search')
+        }
+        search.oninput = event => { if (!(event instanceof InputEvent && event.isComposing)) updateQuery() }
+        search.addEventListener('compositionend',updateQuery)
+        const tools = el('div',{class:'trade-tools'})
+        for (const label of ['全部','補給','技能書','裝備']) {
+          const tab = button(label,label,()=>{ category=label; filter(label) })
+          tab.dataset.control = label
+          tab.setAttribute('aria-pressed',String(category===label))
+          tools.append(tab)
+        }
+        tools.append(search)
+        panel.append(tools)
+      }
+      if (vault) {
+        panel.append(vaultSearch(active === 'deposit', category, query, (kind, text, pos) => {
+          if (!panel.isConnected || session !== saleSession) return
+          category = kind
+          query = text
+          caret = pos ?? 0
+          focus = pos === null ? 'category' : 'search'
+          selected = notice = ''
+          quantity = 1
+          scroll = 0
+          revision++
+        }))
+      }
+      const rows: Row[] = buying
+        ? npc.stock.filter(({item}) => {
+          const kind = item.id.startsWith('book-') ? '技能書' : isStackable(item.kind) ? '補給' : '裝備'
+          return (category === '全部' || category === kind) && item.name.toLowerCase().includes(query.trim().toLowerCase())
+        }).map(entry => ({ ...entry, quantity: 1 }))
+        : vaultRows(active === 'withdraw' ? storage : pack, category, query)
+      const row = selected ? rows.find(r => key(r) === selected) : rows.at(0)
+      if (row && key(row) !== selected) {
+        selected = key(row)
+        quantity = 1
+      }
+      const action = active
+      // Keep the row mounted for both clicks. Only deposits allow a shortcut.
+      let details: HTMLElement | undefined
+      let pressed: HTMLButtonElement | undefined
+      let first: {choice:HTMLButtonElement; top:number; submit:HTMLButtonElement} | undefined
+      rows.forEach((r) => {
+        const { item } = r
+        const choice = el('button',{type:'button','aria-label':'選擇'+enhancedName(item)})
+        if (r === row) pressed = choice
+        choice.addEventListener('click', event => {
+          if (!isCurrent() || !choice.isConnected) return
+          const start = first
+          first = undefined
+          if (active === 'deposit' && event.detail > 1) {
+            if (event.detail === 2 && start?.choice === choice && start.top === list.scrollTop &&
+                quantity === 1 && start.submit.isConnected && !start.submit.disabled) {
+              start.submit.click()
+              if (rendered !== revision && current()?.inventory.pack.some(entry => key(entry) === selected)) {
+                focus = 'row-' + selected
+              }
+            }
+            return
+          }
+          selected = key(r)
+          notice = ''
+          quantity = 1
+          scroll = list.scrollTop
+          if (vault) {
+            pressed?.setAttribute('aria-pressed','false')
+            pressed = choice
+            choice.setAttribute('aria-pressed','true')
+            choice.onpointerleave = () => { first = undefined }
+            details?.remove()
+            const submit = showDetails(r)
+            if (active === 'deposit' && event.detail === 1 && submit) first = {choice,top:scroll,submit}
+            return
+          }
+          focus = 'row-' + key(r)
+          revision++
+          // 選品後可立即輸入，不能把已失效的數量欄留到下一幀。
+          live.refreshNow()
+        })
+        if (buying) choice.tabIndex = r === row ? 0 : -1
+        choice.onkeydown = event => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+          event.preventDefault()
+          event.stopPropagation()
+          const target = event.key === 'ArrowUp' ? choice.previousElementSibling : choice.nextElementSibling
+          if (target instanceof HTMLButtonElement) {
+            if (vault) target.focus()
+            target.click()
+          }
+        }
+        choice.title = buffItemHint(item.id)
+        choice.dataset.control = 'row-' + key(r)
+        choice.dataset.testid = (buying ? 'stock' : active) + '-item'
+        choice.setAttribute('aria-pressed', String(r === row))
+        const blocked = !incoming && (item.bound || item.quest)
+        choice.append(itemName(item, r.quantity),
+          el('span', { class: 'trade-kind' }, blocked ? item.quest ? '任務' : '綁定' : kindLabels[item.kind]),
+          el('span', { class: 'trade-rate' }, blocked ? '不可' + verb : vault ? '重 ' + item.weight : r.price + ' 金幣'))
+        list.append(choice)
+      })
+      panel.append(list)
+      showDetails(row)
+      return panel
+
+      function showDetails(row?: Row) {
+        const status = el('div', { class: 'trade-note', role: 'status' }, noticeText())
+        if (!row) {
+          if (rows.length) {
+            details = el('div', { class: 'trade-prompt' }, status, el('span', {}, '請選擇下一件要' + verb + '的道具'))
+            panel.append(details)
+            return
+          }
+          list.append(el('div', { class: 'trade-empty' }, vault && (query || category !== '全部') ? '找不到符合的道具，請調整搜尋或分類。' : buying ? '查無商品，請改用其他名稱或分類' :
+            active === 'withdraw' ? '倉庫是空的，請先從背包存入道具。' : '背包是空的，沒有可' + verb + '的道具。'))
+          panel.append(vault ? el('div', {class:'trade-prompt'}, status) : status)
+          return
+        }
+
+        const { item, price } = row
+        const name = enhancedName(item)
+        const available = row.quantity
+        const held = pack.filter(r => key(r) === key(row)).reduce((sum, r) => sum + r.quantity, 0)
+        const stored = storage.filter(r => key(r) === key(row)).reduce((sum, r) => sum + r.quantity, 0)
+        const max = buying ? purchaseLimit(inventory, price, item.weight) : row.quantity
+        const input = el('input', { type: 'number', 'aria-label': '數量', min: '1', value: String(quantity), step: '1' })
+        function change(n: number) {
+          if (!input.isConnected || !isCurrent()) return
+          first = undefined
+          notice = ''
+          quantity = n
+          input.value = String(n)
+          refresh()
+        }
+        input.oninput = () => {
+          if (!input.isConnected || !isCurrent()) return
+          first = undefined
+          notice = ''
+          quantity = buying && !/^\d+$/.test(input.value) ? NaN : input.valueAsNumber
+          refresh()
+        }
+        const less = button('−', '減少數量', () => change(Math.max(1, (quantity || 1) - 1)))
+        const more = button('+', '增加數量', () => change((quantity || 0) + 1))
+        const ten = button('+10', '增加十件', () => change(Math.min(max, (quantity || 0) + 10)))
+        const all = button(buying ? '最大' : '全部', buying ? '最大數量' : '選取全部數量', () => change(max))
+        const summary = el('div', { class: 'trade-summary' })
+        const amount = el('strong')
+        const submit = el('button', {type:'button', 'aria-label':verb + name}, verb)
+        submit.addEventListener('click', event => {
+          // A new button may receive the second click after redraw. Keyboard and quick-deposit clicks have detail 0.
+          if (vault && event.detail > 1) return
+          const count = quantity
+          const command = { type: action, itemId: item.id, enhancement: item.enhancement, quantity: count }
+          const latest = current()
+          if (!isCurrent() || !submit.isConnected || !latest || submit.disabled) return
+          if (buying) {
+            const listing = latest.npc.stock.find(entry => entry.item.id === item.id)
+            if (latest.inventory.gold !== gold || !listing || key(listing) !== selected || listing.price !== price) {
+              notice = '交易內容已變動，請重新確認'
+              revision++
+              return
+            }
+          }
+          if (vault) {
+            const stock = (incoming ? latest.storage : latest.inventory.pack).filter(entry => key(entry) === key(row))
+            if ((!incoming && stock.some(entry => entry.item.bound || entry.item.quest)) ||
+                stock.reduce((sum,entry) => sum + entry.quantity, 0) !== (incoming ? stored : held)) {
+              notice = (incoming ? '倉庫' : '背包') + '已變動，請重新選擇'
+              revision++
+              return
+            }
+          }
+          // The next animation frame replaces this button, even during a double click.
+          if (buying && lastPurchase.itemId === item.id && performance.now() - lastPurchase.time < 300) return
+          submit.disabled = true
+          const result = game.dispatch(command)
+          if (buying && result.ok) lastPurchase = {itemId:item.id, time:performance.now()}
+          revision++
+          notice = result.ok ? { receipt: '已' + verb + ' ' + name + ' ×' + count } : rejectMessages[result.reason]
+          scroll = list.scrollTop
+          quantity = 1
+          focus = active
+        })
+        submit.className = 'trade-submit'
+        const controls = [less,input,more,ten,all,submit]
+        controls.forEach((control,i) => { control.dataset.control = 'amount-' + i })
+        const hint = buffItemHint(item.id)
+        const equipment = buying && (item.kind === 'weapon' || item.kind === 'armor' || item.kind === 'ammo')
+        if (equipment) {
+          panel.classList.add('gear-shopping')
+          const preview = tradePreview(game, now, item)
+          panel.append(preview.pane)
+          refreshComparison = preview.refresh
+        }
+        const foot = el('div', { class: 'trade-foot' },
+          ...(buying && !equipment ? [el('div', {class:'trade-preview'}, itemName(item), el('span',{},kindLabels[item.kind]))] : []),
+          vault ? el('div', { class:'vault-item' }, itemName(item), el('span', {}, kindLabels[item.kind] + '　單重 ' + item.weight))
+            : el('div', { class: 'trade-meta' }, el('strong', {}, name), el('span', {}, '單價 '+price+'　單重 ' + item.weight + '　背包 ' + held)),
+          ...(hint ? [el('div', { class:'trade-hint' }, hint)] : []),
+          el('div', { class: 'trade-count' }, el('span',{},'數量'), less, input, more, ...(buying ? [ten] : []), all, amount),
+          summary, el('div', { class: 'trade-action' }, status, submit))
+        details = foot
+        panel.append(foot)
+
+        function refresh() {
+          const valid = isValidQuantity(quantity) && Number.isSafeInteger(quantity) && (buying || quantity <= available)
+          const n = valid ? quantity : 0
+          const cost = vault ? active === 'withdraw' ? withdrawFee : 0 : price * n
+          const after = gold - cost
+          const load = roundWeight(weight + (incoming ? 1 : -1) * item.weight * n)
+          const slots = isStackable(item.kind) ? Number(n > 0 && (incoming ? stored === n : !stored)) : n
+          const reason = !incoming && (item.bound || item.quest) ? (item.quest ? '任務道具' : '綁定道具') + '不能' + verb
+            : !valid ? buying ? '請輸入正整數' : '請輸入 1 到 ' + available + ' 的整數'
+            : after < 0 ? '金幣不足，還差 ' + -after
+            : (buying ? n > max : incoming && !canCarry(weight, item.weight * n, capacity)) ? '超出負重上限'
+            : active === 'deposit' && used + slots > limit ? '倉庫格數不足' : ''
+          less.disabled = quantity <= 1
+          more.disabled = ten.disabled = max === 0 || quantity >= max
+          all.disabled = !max || quantity === max
+          submit.disabled = Boolean(reason)
+          amount.textContent = !valid ? '' : active === 'deposit' ? '免費' :
+            (vault ? '手續費 ' : '合計 ') + cost + ' 金幣'
+          // 成交後顯示實際餘額，重新選擇或編輯數量才預覽下一筆交易。
+          const completed = typeof notice !== 'string'
+          const balance = (label: string, current: number, next: number) =>
+            el('span', {}, label + ' ' + current + (completed ? '' : ' → ' + next))
+          const funds = balance('金幣', gold, after)
+          const loadLine = balance('負重', weight, load)
+          status.textContent = !completed && reason ? reason : noticeText()
+          status.classList.toggle('trade-warning', !completed && Boolean(reason))
+          let warning: HTMLElement = status
+          if (completed && reason) {
+            warning = el('strong', {}, reason)
+            funds.replaceChildren('下次' + verb + '　', warning)
+            funds.classList.add('trade-warning')
+          }
+          if (active === 'withdraw' && gold < withdrawFee) warning.dataset.testid = 'storage-broke'
+          if (vault) {
+            const delta = incoming ? n : -n
+            summary.replaceChildren(balance('背包', held, held + delta),
+              balance('倉庫', stored, stored - delta),
+              balance('格數', used, incoming ? used - slots : used + slots),
+              loadLine, funds)
+          } else summary.replaceChildren(funds, loadLine)
+        }
+        refresh()
+        return submit
+      }
+    },
+  }, 'left')
+  return {
+    open(npcId) {
+      saleSession++
+      filterSale = {query:'', category:'全部'}
+      lastPurchase = {itemId:'', time:-Infinity}
+      smith = createSmithWindow()
+      lines.clear()
+      query = ''
+      category = '全部'
+      id = npcId
+      mode = modes[0]
+      selected = notice = ''
+      quantity = 1
+      scroll = 0
+      focus = mode
+      live.open()
+    },
+    close: live.close,
+  }
+}

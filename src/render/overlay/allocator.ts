@@ -55,14 +55,15 @@ export function createAllocator(options: AllocatorOptions): Allocator {
   const stats = createStatList('')
 
   function refresh() {
+    const attributes = mapAttributes(total)
     remainingValue.textContent = String(remaining())
     for (const { key, value, minus, plus, hint } of rows) {
       value.textContent = String(total(key))
-      hint.update(key, total(key))
+      hint.update(key, attributes)
       if (minus) minus.disabled = pending[key] === 0
       if (plus) plus.disabled = remaining() === 0 || total(key) >= capOf(key)
     }
-    stats.update(deriveStats(mapAttributes(total), level, classDef))
+    stats.update(deriveStats(attributes, level, classDef))
   }
 
   const element = el(

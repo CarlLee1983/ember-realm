@@ -62,10 +62,11 @@ export function createResetWindow(root: HTMLElement, game: Game): ResetWindow {
       const essenceLeft = reset.essencePoints - Math.max(0, extraSpent - reset.levelPoints)
       const extraLeft = reset.extraPoints - extraSpent
       const finalOf = (key: AttributeKey) => reset.base[key] + creation[key] + extra[key]
+      const attributes = mapAttributes(finalOf)
       const rejected = checkReset(creation, extra, state, classDef)
       const rows = attributeKeys.map(key => {
         const hint = createThresholdHint(`reset-threshold-${key}`, classDef)
-        hint.update(key, finalOf(key))
+        hint.update(key, attributes)
         return el(
           'li',
           { 'data-testid': `reset-row-${key}` },
@@ -78,7 +79,7 @@ export function createResetWindow(root: HTMLElement, game: Game): ResetWindow {
           hint.element,
         )
       })
-      stats.update(deriveStats(mapAttributes(finalOf), state.level, classDef))
+      stats.update(deriveStats(attributes, state.level, classDef))
       const confirmButton = button('確認重置', '確認重置屬性', confirm)
       confirmButton.disabled = rejected !== null
       section.replaceChildren(

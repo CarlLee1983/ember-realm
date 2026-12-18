@@ -14,6 +14,21 @@ const withLairBosses = (world: World, bossSpawns: World['maps'][string]['bossSpa
 }
 
 describe('世界資料檢查：生成點', () => {
+  it('跨區重生計時鍵不可空白、不可與其他獵物或首領重複', () => {
+    const quarry = (timerId: string) => ({ kind: 'dummy', at: { x: 3, y: 0 }, timerId })
+    for (const id of ['', 'lair-1', 'hunt-a']) {
+      const world = lairWorld({ yard: [quarry('hunt-a')], lair: [quarry(id)] })
+      expect(build(world)).toThrow(`重生計時 id 空白或重複：${id}`)
+    }
+  })
+
+  it('重生計時不能使用繼承鍵或存檔無法表示的間隔', () => {
+    const quarry = (timerId: string) => lairWorld({ lair: [{ kind: 'dummy', at: { x: 3, y: 0 }, timerId }] })
+    expect(build(quarry('constructor'))).toThrow('重生計時 id 不合法')
+    const fractional = { ...kinds, dummy: monsterKind({ respawnMs: 60000.5 }) }
+    expect(build(quarry('hunt-a'), fractional)).toThrow('重生間隔必須是正整數')
+  })
+
   it('合法的世界建得起來：一般怪淺處在入口附近、首領在最遠處，兩張地圖都有生成點', () => {
     expect(build(lairWorld({ lair: [{ kind: 'dummy', at: { x: 3, y: 0 } }], yard: [{ kind: 'dummy', at: { x: 3, y: 0 } }] }))).not.toThrow()
   })

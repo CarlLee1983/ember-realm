@@ -11,7 +11,7 @@ import type { SkillRejection } from './skills'
 /** 事件裡指稱戰鬥雙方的方式。 */
 export type Actor = { readonly kind: 'player' } | { readonly kind: 'monster'; readonly id: number } | { readonly kind: 'companion'; readonly id: number }
 
-export type TransactionAction = 'buy' | 'sell' | 'deposit' | 'withdraw'
+export type TransactionAction = 'craft' | 'buy' | 'sell' | 'deposit' | 'withdraw'
 
 /** 傳送的來源：站在傳送師旁付費，或用限時傳送道具（免費、不必靠近傳送師）。 */
 export type TeleportSource = 'teleporter' | 'charm'
@@ -25,12 +25,17 @@ export type EnhancePlace = { readonly kind: 'pack' } | { readonly kind: 'slot'; 
 /** 自動追擊被中斷的原因：普攻的出手檢查，或走到射程後技能施放被拒（見 SkillRejection）；out-of-range 是要走到的出手位置走不到（隔著走不過去的地形）。 */
 export type AttackStopReason = SkillRejection
 
+/** 這三種成功事件的 at 都記錄傳送完成時的世界格。事後移動不會改變它。 */
+export function isTravel(event: GameEvent): event is Extract<GameEvent, { type: 'returned-to-settlement' | 'returned-to-hunt' | 'teleported' }> {
+  return event.type === 'returned-to-settlement' || event.type === 'returned-to-hunt' || event.type === 'teleported'
+}
+
 /**
  * 自上次讀取後發生的事；miss 時 damage 為 0。ranged 只在遠程出手（遠程武器或怪物的遠程普攻）時帶（true）、
- * magic 只在魔法傷害（玩家的攻擊法術、怪物的法術）時帶（true），畫面據此畫飛行動畫。
+ * magic 只在魔法傷害（玩家的攻擊法術、怪物的法術）時帶（true），畫面據此畫飛行動畫。玩家物理技能的每一擊都帶 skillId，普通攻擊不帶。
  */
 export type GameEvent =
-  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number; readonly ranged?: true; readonly magic?: true }
+  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number; readonly ranged?: true; readonly magic?: true; readonly skillId?: string }
   /** 玩家的自動追擊中斷了，目標已清掉；訊息欄據此提示原因。 */
   | { readonly type: 'attack-stopped'; readonly reason: AttackStopReason }
   /** 出手扣了彈藥（命中與否都扣）；remaining 是彈藥欄剩下的支數。 */
@@ -68,10 +73,11 @@ export type GameEvent =
   | { readonly type: 'atoned'; readonly gold: number; readonly delta: number; readonly value: number; readonly tier: ReputationTier }
   | { readonly type: 'reputation-changed'; readonly delta: number; readonly value: number; readonly tier: ReputationTier; readonly tierChanged: boolean }
   /** 怪物死亡後掉在地上的東西；x、y 是掉落的格子。 */
-  | { readonly type: 'loot-dropped'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }
+  | { readonly type: 'loot-bagged'; readonly loot: Loot; readonly x: number; readonly y: number }
+  | { readonly type: 'loot-dropped'; readonly reason?: 'overweight' | 'gold-cap'; readonly groundItemId: number; readonly loot: Loot; readonly x: number; readonly y: number }
   | { readonly type: 'picked-up'; readonly groundItemId: number; readonly loot: Loot }
   /** 撿起後會超過負重上限；東西留在地上。 */
-  | { readonly type: 'pickup-refused'; readonly groundItemId: number; readonly loot: Loot; readonly reason: 'overweight' }
+  | { readonly type: 'pickup-refused'; readonly groundItemId: number; readonly loot: Loot; readonly reason: 'overweight' | 'gold-cap' }
   /** 飽食度往下越過門檻（一次）；上升越過與載入時已在門檻下都不發。 */
   | { readonly type: 'satiety-low'; readonly satiety: number }
   /** 負重換了一檔；from 是原來的階，load 是換過去的新階。 */
@@ -90,7 +96,7 @@ export type GameEvent =
   | { readonly type: 'enhanced'; readonly item: ItemRef; readonly after: number | null; readonly scroll: ItemRef; readonly blaze: boolean; readonly result: 'success' | 'destroyed'; readonly place: EnhancePlace }
   /** 走到 NPC 旁邊了；畫面依 role 打開商店、倉庫或對話框。 */
   | { readonly type: 'npc-interacted'; readonly npcId: string; readonly role: NpcRole }
-  /** 買賣與倉庫存取成交；gold 是花掉或賺到的金幣（存取為 0）。 */
+  /** 製作、買賣與倉庫存取成交；gold 是工錢、成交金額或手續費。 */
   | (ItemRef & { readonly type: 'transaction'; readonly action: TransactionAction; readonly quantity: number; readonly gold: number })
   /** 使用了技能（扣了 MP、進入冷卻）；效果另有 attack 或 buff-started 事件。 */
   | { readonly type: 'skill-used'; readonly skillId: string; readonly name: string }
@@ -117,9 +123,10 @@ export type GameEvent =
   /** 用道具得到未分配的屬性點（餘燼精華）；points 是這次得到的點數。 */
   | { readonly type: 'points-gained'; readonly source: PointsSource; readonly points: number }
   /** 玩家被傳回所在練功區綁定的據點（回城卷軸）。 */
-  | { readonly type: 'returned-to-settlement' }
+  | { readonly type: 'returned-to-settlement'; readonly at: Tile; readonly source?: 'hearth-ring' }
+  | { readonly type: 'returned-to-hunt'; readonly at: Tile; readonly mapId: string; readonly name: string; readonly x: number; readonly y: number }
   /** 傳送成交（之後一定接 save-due）：fromMapId 是出發的地圖，settlementId 與 name 是目的據點，gold 是傳送費（道具來源為 0）。 */
-  | { readonly type: 'teleported'; readonly fromMapId: string; readonly settlementId: string; readonly name: string; readonly gold: number; readonly source: TeleportSource }
+  | { readonly type: 'teleported'; readonly at: Tile; readonly fromMapId: string; readonly settlementId: string; readonly name: string; readonly gold: number; readonly source: TeleportSource }
   /** 用了限時傳送道具：畫面據此開傳送清單視窗（道具不消耗、狀態不變）。 */
   | { readonly type: 'teleport-list-opened' }
   /** 背包裡的限時道具到期消失（之後一定接 save-due）。 */

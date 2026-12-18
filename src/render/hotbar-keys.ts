@@ -12,6 +12,8 @@ const hotbarKeyCodes = Array.from({ length: hotbarPageSize }, (_, slot) => `Digi
  */
 export function bindHotbarKeys(game: Game, onRejected: (reason: RejectReason) => void) {
   onShortcut((code, event) => {
+    // 經典版由 forge-hud 統一解析，避免換頁時也觸發舊的數字別名。
+    if (document.documentElement.dataset.ui === 'b') return
     if (code === 'Tab' && game.snapshot().character) {
       event.preventDefault()
       hotbarPages.step(event.shiftKey ? -1 : 1)

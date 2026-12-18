@@ -1,0 +1,13 @@
+dialog.bestiary .demo-preview .scene-floor {display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-items:center;padding:6px}
+.demo-preview canvas {height:100%;width:100%;object-fit:contain;min-height:0;min-width:0}
+.demo-preview .demo-note {margin:0 auto 5px;padding:3px 10px;background:#100b07c9;color:#f2d8aa;font-size:13px;text-align:center;line-height:1.4}
+.demo-preview .demo-steps {display:flex;align-items:center;gap:9px;padding-inline:5px}
+.demo-preview .demo-steps i {width:7px;height:7px;border:1px solid #a58551;transform:rotate(45deg);background:#22160c}
+.demo-preview .demo-steps .lit {background:#ffdb8e;box-shadow:0 0 8px #eea743}
+.demo-preview .scene-title {text-align:center;flex-wrap:wrap;line-height:1.25;row-gap:3px}
+@media(max-width:1100px) {
+  dialog.bestiary .demo-preview {gap:5px}
+  .demo-preview .scene-title {font-size:16px;column-gap:7px}
+  .demo-preview .scene-title [role=status] {font-size:13px;padding-left:7px}
+  .demo-preview .demo-note {font-size:12px}
+}

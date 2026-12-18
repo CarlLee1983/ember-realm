@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './support'
+import { enterSelectedCharacter, emptyHotbar, snapshotOf, noGear, starterSkills } from './support'
 
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 
 /** 站在野外入口、有 3 點未分配屬性點的 1 級守爐衛（升級給點要 30 級起，這裡直接用存檔造起始狀態）。 */
 const savedWithPoints = (str: number, unspentPoints: number) => ({
@@ -25,13 +25,14 @@ const savedWithPoints = (str: number, unspentPoints: number) => ({
   rates: { exp: 1, gold: 1, drop: 1 },
 })
 
-async function startWith(page: Parameters<typeof openGame>[0], save: object) {
+async function startWith(page: Page, save: object) {
   await page.goto('/')
   await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(save)] as const)
   await page.reload()
-  await openGame(page)
+  await enterSelectedCharacter(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   await page.keyboard.press('KeyC')
+  await page.getByRole('button', { name: '配點' }).click()
 }
 
 test('有未分配點數時：預覽加點後的衍生數值，確認才生效', async ({ page }) => {

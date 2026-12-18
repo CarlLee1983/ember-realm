@@ -54,7 +54,8 @@ export function wakePlayer(s: Session) {
 
 /** 開始一個增益（同一個技能重施只留新的，時間刷新）並發出事件。 */
 export function startBuff(s: Session, skillId: string, name: string, effect: BuffEffect) {
-  s.buffs = [...s.buffs.filter(buff => buff.skillId !== skillId), { skillId, name, effect, endsAt: s.timeMs + effect.durationMs }]
+  const retained = s.buffs.filter(buff => buff.skillId !== skillId && (effect.group === undefined || buff.effect.group !== effect.group))
+  s.buffs = [...retained, { skillId, name, effect, endsAt: s.timeMs + effect.durationMs }]
   emit(s, { type: 'buff-started', skillId, name, durationMs: effect.durationMs })
 }
 

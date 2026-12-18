@@ -23,7 +23,7 @@ describe('重擊', () => {
 
     expect(game.drainEvents()).toEqual([
       { type: 'skill-used', skillId: 'smash', name: '重擊' },
-      { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 26 },
+      { type: 'attack', skillId: 'smash', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 26 },
     ])
     expect(game.snapshot().monsters[0]?.hp).toBe(14)
     expect(game.snapshot().character).toMatchObject({ mp: 26 })
@@ -36,7 +36,7 @@ describe('重擊', () => {
 
     game.dispatch({ type: 'use-hotbar', slot: 0 })
 
-    expect(game.drainEvents()).toContainEqual({ type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 26 })
+    expect(game.drainEvents()).toContainEqual({ type: 'attack', skillId: 'smash', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 26 })
   })
 
   it('沒打中時傷害為 0；重擊算戰鬥，會讓被動怪反擊', () => {
@@ -45,7 +45,7 @@ describe('重擊', () => {
 
     game.dispatch({ type: 'use-hotbar', slot: 0 })
 
-    expect(game.drainEvents()).toContainEqual({ type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: false, damage: 0 })
+    expect(game.drainEvents()).toContainEqual({ type: 'attack', skillId: 'smash', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: false, damage: 0 })
     expect(game.snapshot().monsters[0]).toMatchObject({ hp: 40, mode: 'aggro' })
   })
 

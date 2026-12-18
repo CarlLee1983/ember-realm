@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
 import { ammoSlotId, armorMaterials, equipmentSlots, offhandSlotId, weaponSlotId } from '../data/equipment'
+import { enhancementData } from '../data/enhancement'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
+import { rateRules } from '../data/rates'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
+import { checkWear } from './equipment'
+import { emptyInventory } from './inventory'
+import { itemInfo } from './items'
+import { entryChance } from './loot'
 import { zoneMonsters } from './zones'
 
 /**
@@ -21,6 +27,26 @@ const zoneDrops = (zoneId: string) => dropIds(zoneMonsters(trainingZones.find(zo
 const itemList = Object.entries(items)
 
 describe('裝備資料', () => {
+  it('焦風之主保留原有戰錘和板甲掉率，另有六職從 41 級起能穿的史詩披風', () => {
+    for (const [id, chance] of [['galelord-hammer', 0.0558], ['galelord-plate', 0.0558], ['galelord-mantle', 0.036]] as const) {
+      const sources = Object.entries(monsterKinds).flatMap(([kind, monster]) =>
+        (monster.loot?.entries ?? []).filter(entry => entry.itemId === id).map(entry => ({ kind, entry })),
+      )
+      expect(sources.map(source => source.kind), id).toEqual(['gale-lord'])
+      const { entry } = sources[0]!
+      expect(entry.quantity ?? 1, id).toBe(1)
+      expect(entryChance(items, entry) * rateRules.defaults.drop, id).toBeCloseTo(chance, 8)
+    }
+    const cloak = itemInfo(items, 'galelord-mantle')!
+    expect(cloak).toMatchObject({ slot: 'cloak', rarity: 'epic', armorMaterial: 'light' })
+    const rules = { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData }
+    const bag = emptyInventory(equipmentSlots)
+    for (const [classId, classDef] of Object.entries(classes)) {
+      expect(checkWear(cloak, bag, rules, { classId, classDef, level: 40 }), classId).toBe('level-too-low')
+      expect(checkWear(cloak, bag, rules, { classId, classDef, level: 41 }), classId).toBeNull()
+    }
+  })
+
   it('結構性欄位都在：武器、副手、彈藥各一格，其餘欄位容量至少 1，戒指兩格，欄位 id 不重複', () => {
     const ids = equipmentSlots.map(slot => slot.id)
 

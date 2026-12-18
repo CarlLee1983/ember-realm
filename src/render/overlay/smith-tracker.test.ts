@@ -1,0 +1,53 @@
+import { expect, it } from 'vitest'
+import { portalAt } from '../../core/map'
+import { Pathfinder } from '../../core/pathfinding'
+import { physicalMap, withOverland } from '../../core/overland'
+import { huntWorld } from '../../data/hunts'
+import { materialSources, workshops } from '../../smith-sources'
+import { recipeOf, recipes } from '../../data/smith'
+import { guideCommand, progress, trackerNavigation } from './smith-tracker'
+
+const world = withOverland(huntWorld)
+it('從鎮上步行至野外，在地格換成連續戶外格，不跨副本', () => {
+  const beetle = materialSources('ash-shell')[0]
+  expect(guideCommand(world,'town',beetle)).toEqual({type:'move',to:{x:beetle.x+2,y:beetle.y+20}})
+  expect(guideCommand(world,'dungeon',beetle)).toBeNull()
+  expect(guideCommand(huntWorld,'town',beetle)).toBeNull()
+})
+it('三地工坊使用原有走近交談指令，地城內不能直接回城', () => {
+  expect(workshops.map(s => s.npcId)).toEqual(['hearth-smith','ferry-chandler','keep-armorer'])
+  for (const shop of workshops) {
+    expect(guideCommand(world,'field',shop)).toEqual({type:'interact',npcId:shop.npcId})
+    expect(guideCommand(world,'crypt',shop)).toBeNull()
+  }
+})
+
+it('單一材料超量不能補足另一項缺口', () => {
+  const recipe = recipeOf('veil-fang')!
+  expect(progress(recipe,[20,1])).toEqual({ gathered:4, required:5 })
+  expect(progress(recipe,[3,2])).toEqual({ gathered:5, required:5 })
+})
+
+it('從爐火鎮能沿路走到所有標示可直達的戶外獵點，途中避開副本入口', () => {
+  const map = physicalMap(world,'town')
+  const finder = new Pathfinder(map,{avoidPortals:true})
+  const materials = new Set(recipes.flatMap(recipe => recipe.materials.map(m => m.itemId)))
+  for (const id of materials) {
+    for (const target of materialSources(id)) {
+      const command = guideCommand(world,'town',target)
+      if (command?.type !== 'move') continue
+      const path = finder.findNearest(map.spawn,command.to)
+      expect(path.at(-1),target.name).toEqual(command.to)
+      expect(path.some(tile => portalAt(map,tile))).toBe(false)
+    }
+  }
+})
+
+it('追蹤展開時保留正反巡覽，收合後放行遊戲換頁與背包快捷鍵', () => {
+  expect(trackerNavigation('Tab',true)).toBe(true)
+  expect(trackerNavigation('Tab',false)).toBe(false)
+  for (const expanded of [false,true]) {
+    for (const code of ['Enter','NumpadEnter','Space']) expect(trackerNavigation(code,expanded)).toBe(true)
+    for (const code of ['Escape','KeyO','KeyI','Digit1']) expect(trackerNavigation(code,expanded)).toBe(false)
+  }
+})

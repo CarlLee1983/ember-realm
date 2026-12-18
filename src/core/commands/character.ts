@@ -15,10 +15,10 @@ export function runCharacterCommand(s: Session, command: CharacterCommand): Comm
     case 'create-character': {
       if (s.character) return { ok: false, reason: 'character-exists' }
       const { classId } = command
-      const reason = checkCreation(command.name, classId, command.points, s.classes)
+      const reason = checkCreation(command.name, classId, command.points, s.classes, command.gender)
       if (reason) return { ok: false, reason }
       const classDef = classById(s, classId)
-      s.character = newCharacter(command.name, command.points, classId, classDef)
+      s.character = newCharacter(command.name, command.points, classId, classDef, command.gender)
       s.inventory = giveStarterKit(s.inventory, s.gear, { classId, classDef, level: characterRules.startingLevel })
       s.learned = starterSkillIds(classDef)
       s.hotbar = restoreHotbar(classDef.starterKit.hotbar, s.skills, s.items, s.learned)

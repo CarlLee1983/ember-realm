@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './support'
+import { enterSelectedCharacter, emptyHotbar, snapshotOf, noGear, starterSkills } from './support'
 
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 
 /** 站在野外入口、背包有餘燼精華且放在快捷欄第 1 格的守爐衛；等級與已用精華數由測試給。 */
 const withEssence = (level: number, essenceUsed: number) => ({
@@ -25,15 +25,15 @@ const withEssence = (level: number, essenceUsed: number) => ({
   rates: { exp: 1, gold: 1, drop: 1 },
 })
 
-async function startWith(page: Parameters<typeof openGame>[0], save: object) {
+async function startWith(page: Page, save: object) {
   await page.goto('/')
   await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(save)] as const)
   await page.reload()
-  await openGame(page)
+  await enterSelectedCharacter(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
 
-const lastMessage = (page: Parameters<typeof openGame>[0]) => page.evaluate(() => window.__ember!.messages().at(-1))
+const lastMessage = (page: Page) => page.evaluate(() => window.__ember!.messages().at(-1))
 
 test('等級不足時按快捷欄使用餘燼精華：訊息欄說明原因，道具不消耗', async ({ page }) => {
   await startWith(page, withEssence(29, 0))
@@ -60,6 +60,7 @@ test('達到等級且未滿上限時使用：未分配點數與已用顆數各�
   await page.keyboard.press('KeyC')
 
   await expect(page.getByTestId('info-essence')).toHaveText('3 / 5')
+  await page.getByRole('button', { name: '配點' }).click()
   await expect(page.getByTestId('remaining')).toHaveText('1')
   expect(await snapshotOf(page)).toMatchObject({ character: { unspentPoints: 1, essenceUsed: 3 }, inventory: { pack: [{ quantity: 1 }] } })
 })

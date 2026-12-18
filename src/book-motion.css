@@ -1,0 +1,31 @@
+dialog.bestiary .motion-open {margin-left:8px;padding:3px 10px;min-height:28px;color:#ffe4a6;font-size:14px}
+dialog.bestiary .motion-open::before {content:'';display:inline-block;margin-right:6px;border:5px solid transparent;border-left:7px solid currentColor;border-right:0}
+dialog.bestiary .motion-open:focus-visible {outline-color:#552608}
+dialog.bestiary > section[inert] {display:none}
+dialog.bestiary > section.motion-preview {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0}
+.motion-preview .scene-title,.motion-preview .motion-controls {display:flex;align-items:center;justify-content:center;gap:12px}
+.motion-preview .scene-title {color:#ffe3a5;font-size:18px}
+.motion-preview [role=status] {font-size:14px;border-left:1px solid #a57744;padding-left:12px;color:#e7cfac}
+.motion-preview .scene-floor {
+  position:relative;container-type:size;overflow:hidden;border:1px solid #88623d;
+  background:radial-gradient(ellipse,#18100a57,#170d08cf),var(--scenery,url('/illustrations/maps/meadow.png')) center/cover;
+  box-shadow:inset 0 0 0 3px #1d120e,inset 0 0 0 4px #bf935958,inset 0 0 70px #120905;
+}
+.motion-preview .village {--scenery:url('/illustrations/maps/town.png')}
+.motion-preview .performer {position:absolute;left:67%;bottom:16%;height:min(59%,42cqw,265px);aspect-ratio:1;transform:translateX(-50%)}
+.motion-preview .ground-shadow {position:absolute;bottom:-2%;left:20%;width:60%;height:10%;background:radial-gradient(ellipse,#070303d1,transparent 70%)}
+.motion-preview .accent {position:absolute;left:-10%;top:40%;width:46%}
+.motion-preview .village .accent {left:0;top:25%;width:23%}
+dialog.bestiary .motion-controls button {padding:6px 20px}
+dialog.bestiary .motion-controls .repeat {color:#ffdf99;border-color:#ba9153}
+.motion-preview .speed-note,.motion-preview .source-note[role=status] {
+  position:absolute;left:50%;transform:translateX(-50%);z-index:1;white-space:nowrap;
+  color:#f9e5be;background:#130e0ac9;padding:3px 10px;font-size:13px;border:0;
+}
+.motion-preview .speed-note {bottom:8px}
+.motion-preview .source-note[role=status] {top:8px;color:#ffcf79}
+.motion-preview .subject {
+  position:absolute;left:50%;top:calc(94 / 96 * 100%);
+  width:calc(160 / 96 * 100%);height:calc(144 / 96 * 100%);filter:drop-shadow(0 2px 2px #1a100aba)
+}
+.motion-preview .contact {left:-20%;top:54%;width:25%}

@@ -1,6 +1,8 @@
 import Phaser from 'phaser'
 import type { GameEvent } from '../../core/events'
 import { audioFiles, audioRules, musicFile, soundCues, type SoundCue } from '../../data/audio'
+import { impactKeys, ImpactMix } from './impacts'
+import type { Profile } from '../../data/impact-profiles'
 import { cueFor } from './cues'
 
 const musicKey = 'music'
@@ -9,7 +11,9 @@ const musicKey = 'music'
 export interface AudioReport {
   readonly cues: Readonly<Partial<Record<SoundCue, number>>>
   readonly musicPlaying: boolean
-  /** 全部音檔都已載入並解碼完成。 */
+  readonly samples: Readonly<Record<string, number>>
+  readonly impactsLoaded: boolean
+  /** 基本音效和音樂都已載入並解碼完成。 */
   readonly loaded: boolean
 }
 
@@ -17,15 +21,17 @@ export interface AudioReport {
 function onFirstInteraction(handler: () => void) {
   const types = ['pointerdown', 'keydown'] as const
   const run = () => {
-    for (const type of types) window.removeEventListener(type, run)
+    for (const type of types) window.removeEventListener(type, run, true)
     handler()
   }
-  for (const type of types) window.addEventListener(type, run)
+  for (const type of types) window.addEventListener(type, run, true)
 }
 
 /** 把核心事件變成音效、並管理背景音樂與靜音；核心不碰音訊，靜音只是核心快照裡的一個旗標。 */
 export class SoundPlayer {
   private readonly sound: Phaser.Sound.BaseSoundManager
+  private readonly mix = new ImpactMix()
+  private readonly samples = new Map<string, number>()
   private muted = false
   private musicWanted = false
   private musicStarted = false
@@ -37,7 +43,11 @@ export class SoundPlayer {
     const base = `${import.meta.env.BASE_URL}audio/`
     for (const cue of soundCues) scene.load.audio(cue, base + audioFiles[cue])
     scene.load.audio(musicKey, base + musicFile)
-    scene.load.once(Phaser.Loader.Events.COMPLETE, () => this.startMusicIfReady())
+    scene.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      this.startMusicIfReady()
+      for (const key of impactKeys) scene.load.audio(key, base + 'strikes/' + key + '.ogg')
+      scene.load.start()
+    })
     scene.load.start()
     onFirstInteraction(() => {
       this.musicWanted = true
@@ -55,12 +65,27 @@ export class SoundPlayer {
   play(event: GameEvent) {
     const cue = cueFor(event)
     if (!cue || this.muted || !this.isLoaded(cue)) return
-    this.sound.play(cue, { volume: audioRules.sfxVolume })
+    if (!this.sound.play(cue, { volume: audioRules.sfxVolume })) return
     this.played.set(cue, (this.played.get(cue) ?? 0) + 1)
+  }
+
+  contact(event: Extract<GameEvent, { type: 'attack' }>, source: Profile, target: Profile) {
+    if (!this.muted) this.mix.queue(event, source, target)
+  }
+
+  flushContacts() {
+    this.mix.flush(key => this.isLoaded(key), (key, volume, rate, cue) => {
+      if (this.muted || !this.sound.play(key, { volume, rate })) return false
+      this.samples.set(key, (this.samples.get(key) ?? 0) + 1)
+      if (cue) this.played.set(cue, (this.played.get(cue) ?? 0) + 1)
+      return true
+    })
   }
 
   report(): AudioReport {
     return {
+      samples: Object.fromEntries(this.samples),
+      impactsLoaded: impactKeys.every(key => this.isLoaded(key)),
       cues: Object.fromEntries(this.played),
       musicPlaying: this.sound.get(musicKey)?.isPlaying ?? false,
       loaded: [...soundCues, musicKey].every(key => this.isLoaded(key)),

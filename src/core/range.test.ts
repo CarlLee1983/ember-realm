@@ -28,7 +28,7 @@ function untilAttack(game: Game) {
   throw new Error('沒有等到出手')
 }
 
-const shot = (id: number, hit: boolean, damage: number) => ({ type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id }, hit, damage, ranged: true })
+const shot = (id: number, hit: boolean, damage: number, skillId?: string) => ({ type: 'attack', ...(skillId ? { skillId } : {}), attacker: { kind: 'player' }, target: { kind: 'monster', id }, hit, damage, ranged: true })
 const spent = (remaining: number, itemId = 'arrow', name = '箭', rarity = 'common') => ({ type: 'ammo-spent', itemId, name, rarity, enhancement: 0, remaining })
 
 describe('弓的普通攻擊', () => {
@@ -158,7 +158,7 @@ describe('技能的出手檢查', () => {
 
     expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
 
-    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'shoot', name: '精射' }, shot(1, true, 20), spent(9)])
+    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'shoot', name: '精射' }, shot(1, true, 20, 'shoot'), spent(9)])
     expect(game.snapshot().character).toMatchObject({ mp: 29 })
   })
 
@@ -210,7 +210,7 @@ describe('技能的出手檢查', () => {
 
     game.dispatch({ type: 'use-hotbar', slot: 1 })
 
-    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'volley', name: '連射' }, shot(1, false, 0), spent(7)])
+    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'volley', name: '連射' }, shot(1, false, 0, 'volley'), spent(7)])
   })
 
   it('彈藥不足事件：剩餘數量剛降到門檻（20）以下那一次才發，之後每次扣箭不重複發', () => {
@@ -227,7 +227,7 @@ describe('技能的出手檢查', () => {
     const bow = archer(map)
     bow.dispatch({ type: 'attack', monsterId: 1 })
     expect(bow.dispatch({ type: 'use-hotbar', slot: 2 })).toEqual({ ok: true })
-    expect(bow.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'smash', name: '重擊' }, shot(1, true, 26), spent(9)])
+    expect(bow.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'smash', name: '重擊' }, shot(1, true, 26, 'smash'), spent(9)])
 
     const sword = createGameWithInventory(map, { gold: 0, pack: [], ...wearing({ weapon: 'sword' }) }, { monsterKinds: { dummy } })
     sword.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'smash' } })
@@ -272,7 +272,7 @@ describe('技能超出射程：走到射程內有視線的第一格再施放', (
     expect(game.snapshot().skills.find(skill => skill.id === 'shoot')).toMatchObject({ cooldownRemainingMs: 0 })
     const { events, player } = untilAttack(game)
 
-    expect(events).toEqual([{ type: 'skill-used', skillId: 'shoot', name: '精射' }, shot(1, true, 20), spent(9)])
+    expect(events).toEqual([{ type: 'skill-used', skillId: 'shoot', name: '精射' }, shot(1, true, 20, 'shoot'), spent(9)])
     expect(player).toMatchObject({ x: 6, y: 0 })
     expect(game.snapshot().character).toMatchObject({ mp: 29 })
   })
@@ -347,7 +347,7 @@ describe('多重射擊：連射多支箭', () => {
 
     expect(game.dispatch({ type: 'use-hotbar', slot: 3 })).toEqual({ ok: true })
 
-    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'multishot', name: '多重射擊' }, shot(1, true, 10), shot(1, false, 0), shot(1, true, 10), spent(7)])
+    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'multishot', name: '多重射擊' }, shot(1, true, 10, 'multishot'), shot(1, false, 0, 'multishot'), shot(1, true, 10, 'multishot'), spent(7)])
     expect(game.snapshot().character).toMatchObject({ mp: 22 })
   })
 
@@ -357,7 +357,7 @@ describe('多重射擊：連射多支箭', () => {
     game.dispatch({ type: 'use-hotbar', slot: 3 })
 
     const events = game.drainEvents()
-    expect(events.filter(event => event.type === 'attack')).toEqual([shot(1, true, 10), shot(1, true, 10)])
+    expect(events.filter(event => event.type === 'attack')).toEqual([shot(1, true, 10, 'multishot'), shot(1, true, 10, 'multishot')])
     expect(events.filter(event => event.type === 'ammo-spent')).toEqual([spent(7)])
   })
 

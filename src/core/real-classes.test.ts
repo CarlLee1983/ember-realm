@@ -1,4 +1,8 @@
+import { adventureClasses, withExpeditionGear } from '../adventure'
+import { parseMap } from './map'
+import { collectUntil, monsterKind, singleMapWorld } from './test-support'
 import { describe, expect, it } from 'vitest'
+import { classArtId, defaultGender, type Gender } from '../data/appearance'
 import { classes } from '../data/classes'
 import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
@@ -13,9 +17,9 @@ import { parseSave } from './save'
 
 /** 用正式的世界與職業資料建角：每個職業的起始配備、起手技能、快捷欄與衍生數值，加上存檔來回。 */
 const newGame = (save?: Parameters<typeof createGame>[0]['save']) => createGame({ world, random: mulberry32(1), monsterKinds, items, skills, classes, weaponTypes, equipmentSlots, enhancement: enhancementData, save })
-const create = (classId: string, points: Partial<Record<'str' | 'dex' | 'con' | 'int' | 'spi', number>>) => {
+const create = (classId: string, points: Partial<Record<'str' | 'dex' | 'con' | 'int' | 'spi', number>>, gender?: Gender) => {
   const game = newGame()
-  const result = game.dispatch({ type: 'create-character', classId, name: '艾倫', points: { str: 0, dex: 0, con: 0, int: 0, spi: 0, ...points } })
+  const result = game.dispatch({ type: 'create-character', classId, gender, name: '艾倫', points: { str: 0, dex: 0, con: 0, int: 0, spi: 0, ...points } })
   return { game, result }
 }
 
@@ -123,4 +127,129 @@ describe('用正式資料建角', () => {
       expect(waymark(newGame(parsed.save)), classId).toMatchObject({ quantity: 1, remainingMs: 21_590_000 })
     }
   })
+})
+
+it('保留六職業原圖，另一性別使用獨立圖組', () => {
+  for (const [id, original, alternate] of [
+    ['warden', 'male', 'female'], ['ashhunter', 'female', 'male'],
+    ['flamespeaker', 'male', 'female'], ['smokewalker', 'male', 'female'],
+    ['bladedancer', 'female', 'male'], ['lampbearer', 'female', 'male'],
+  ] as const) {
+    expect(defaultGender(id)).toBe(original)
+    expect(classArtId(id)).toBe(id)
+    expect(classArtId(id, original)).toBe(id)
+    expect(classArtId(id, alternate)).toBe(id + '-' + alternate)
+  }
+})
+
+it('男女角色共用職業數值、裝備、技能與配點上限', () => {
+  for (const [classId, points] of classPoints) {
+    const male = create(classId, points, 'male').game.snapshot()
+    const female = create(classId, points, 'female').game.snapshot()
+    expect(male.character).toMatchObject({ classId, gender: 'male' })
+    expect(female.character).toEqual({ ...male.character, gender: 'female' })
+    expect(female.inventory).toEqual(male.inventory)
+    expect(female.skills).toEqual(male.skills)
+    expect(create(classId, points).game.snapshot().character?.gender).toBe(defaultGender(classId))
+  }
+  for (const gender of ['male', 'female'] as const) {
+    expect(create('warden', { str: 12 }, gender).result).toEqual({ ok: false, reason: 'attribute-over-cap' })
+  }
+})
+
+it('拒絕無效性別，不會建立角色', () => {
+  const { game, result } = create('warden', { str: 6, con: 6 }, 'invalid' as Gender)
+  expect(result).toEqual({ ok: false, reason: 'invalid-gender' })
+  expect(game.snapshot().character).toBeNull()
+})
+
+it('v8 存檔保留性別，缺欄位時依職業原圖決定外觀', () => {
+  for (const [classId, points] of classPoints) {
+    const alternate = defaultGender(classId) === 'male' ? 'female' : 'male'
+    const { game } = create(classId, points, alternate)
+    const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
+    expect(save?.version).toBe(8)
+    expect(save?.character.gender).toBe(alternate)
+    const parsed = parseSave(save, classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
+    if (!parsed.ok) throw new Error(classId)
+    expect(newGame(parsed.save).snapshot().character).toEqual(game.snapshot().character)
+    delete parsed.save.character.gender
+    expect(newGame(parsed.save).snapshot().character?.gender).toBe(defaultGender(classId))
+  }
+})
+
+describe('正式冒險的起始裝備與補給', () => {
+  const options = { world, monsterKinds, items, skills, classes: adventureClasses, weaponTypes, equipmentSlots, enhancement: enhancementData }
+  const points = { str: 4, dex: 2, con: 2, int: 2, spi: 2 }
+
+  it.each(classPoints)('%s 正式新角補給只給一次，舊檔續玩維持原量', (classId, allocation) => {
+    const game = createGame({ ...options, classes: withExpeditionGear(adventureClasses), random: mulberry32(1) })
+    const points = { str: 0, dex: 0, con: 0, int: 0, spi: 0, ...allocation }
+    expect(game.dispatch({ type: 'create-character', classId, name: '艾倫', points })).toEqual({ ok: true })
+    const { ammo, pack } = game.snapshot().inventory
+    if (classId === 'ashhunter') {
+      expect(ammo).toMatchObject({ item: { id: 'ash-arrow' }, quantity: 500 })
+      expect(pack.some(row => row.item.id === 'ash-arrow')).toBe(false)
+    }
+    const mana = classId === 'flamespeaker' ? 40 : classId === 'lampbearer' ? 2 : 1
+    expect(pack.filter(row => row.item.id === 'mp-potion')).toMatchObject([{ quantity: mana }])
+
+    const now = new Date('2026-12-14T00:00:00Z')
+    const save = create(classId, points).game.save(now)!
+    const resumed = createGame({ ...options, random: mulberry32(1), save })
+    expect(resumed.save(now)?.inventory).toEqual(save.inventory)
+  })
+
+  it.each(['male', 'female'] as const)('%s 新角穿戴一把生鏽短劍，背包沒有第二把', gender => {
+    const game = createGame({ ...options, random: mulberry32(1) })
+    expect(game.dispatch({ type: 'create-character', classId: 'warden', gender, name: '艾倫', points })).toEqual({ ok: true })
+    const { inventory } = game.snapshot()
+    expect(inventory.equipment.weapon).toMatchObject([{ id: 'rusty-sword', enhancement: 0 }])
+    expect(inventory.weaponType).toBe('one-handed-blade')
+    expect(inventory.pack.some(row => row.item.id === 'rusty-sword')).toBe(false)
+  })
+
+  it('重複套用補給保留原武器、戒指，不改寫來源或另發短劍', () => {
+    const equipped = ['iron-sword', 'copper-ring']
+    const warden = { ...classes.warden, starterKit: { ...classes.warden.starterKit, equipped } }
+    const kits = withExpeditionGear(withExpeditionGear({ ...classes, warden }))
+    const game = createGame({ ...options, classes: kits, random: mulberry32(1) })
+    expect(game.dispatch({ type: 'create-character', classId: 'warden', name: '艾倫', points })).toEqual({ ok: true })
+    const { inventory } = game.snapshot()
+    expect(inventory.equipment.weapon).toMatchObject([{ id: 'iron-sword' }])
+    expect(inventory.equipment.ring).toMatchObject([{ id: 'copper-ring' }, { id: 'hearth-ring' }])
+    expect(inventory.pack.some(row => row.item.id === 'rusty-sword')).toBe(false)
+    expect(equipped).toEqual(['iron-sword', 'copper-ring'])
+  })
+
+  it('徒手守爐衛的舊存檔以正式冒險續玩再存檔，裝備和背包不變', () => {
+    const { game } = create('warden', points)
+    const now = new Date('2026-12-14T00:00:00Z')
+    const save = game.save(now)!
+    expect(save.inventory.equipment.weapon).toEqual([null])
+    const parsed = parseSave(JSON.parse(JSON.stringify(save)), adventureClasses, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
+    if (!parsed.ok) throw new Error('舊存檔讀不回來')
+    const resumed = createGame({ ...options, random: mulberry32(1), save: parsed.save })
+    expect(resumed.save(now)?.inventory).toEqual(save.inventory)
+  })
+})
+
+it('六職業依力量與體質決定負重，起始補給及變身卷軸、甲殼、金幣可共存', () => {
+  const map = parseMap(['.....'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
+  const dummy = monsterKind({ maxHp: 1, loot: {
+    entries: [{ itemId: 'transform-scroll-1' }, { itemId: 'ash-shell' }],
+    gold: { min: 5, max: 5, chance: 1 },
+  } })
+  for (const [classId, points] of classPoints) {
+    const capacity = { warden: 632, ashhunter: 590, flamespeaker: 498, smokewalker: 596, bladedancer: 594, lampbearer: 534 }[classId]
+    const game = createGame({ world: singleMapWorld(map), random: () => 0, monsterKinds: { dummy }, items, skills, classes: adventureClasses, weaponTypes, equipmentSlots, enhancement: enhancementData, autoCollectLoot: true })
+    game.dispatch({ type: 'create-character', classId, name: '艾倫', points: { str: 0, dex: 0, con: 0, int: 0, spi: 0, ...points } })
+    expect(game.snapshot().inventory).toMatchObject({ capacity, load: 'normal' })
+    expect(game.snapshot().character?.derived.carryCapacity).toBe(capacity)
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    const events = collectUntil(game, batch => batch.some(e => e.type === 'killed'))
+    expect(events.filter(e => e.type === 'loot-bagged')).toHaveLength(3)
+    expect(game.snapshot().groundItems).toEqual([])
+    expect(game.snapshot().inventory.pack.map(e => e.item.id)).toEqual(expect.arrayContaining(['green-potion', 'transform-scroll-1', 'ash-shell']))
+  }
 })

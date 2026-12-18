@@ -1,0 +1,349 @@
+html[data-ui=b] #overlay [hidden]{display:none!important}
+html[data-ui=b] #overlay :focus-visible{outline:2px solid #fff1aa;outline-offset:-3px}
+html[data-ui=b] #overlay .scrim, #overlay .forge-entry{z-index:40}
+html[data-ui=b] #overlay :is(.slot-left,.slot-right){z-index:4}
+html[data-ui=b] #overlay .window [aria-label="關閉"]{min-width:32px;min-height:32px}
+html[data-ui=b] #overlay button:is(:hover,:focus-visible):enabled{cursor:pointer}
+html[data-ui=b] body,html[data-ui=b]{background:#0c0c0e}
+html[data-ui=b] #overlay{
+  --metal:#977341;--gleam:#efd38e;--amber:#f4b45d;--letter:#f2e7cd;--soft:#d1bfa2;--void:#0e0d0e;--face:#1b1a1b;
+  --serif:"Songti TC","Noto Serif TC","PMingLiU",serif;
+  --plating:linear-gradient(180deg,#484139 0,#302c28 12%,#282624 70%,#1d1917);
+  --iron:repeating-linear-gradient(121deg,transparent 0 3px,#f3ddad03 3px 4px),linear-gradient(146deg,#38342f,#1a1918 40%,#221f1d 70%,#141416);
+  --trim:inset 0 0 0 1px #15100c,inset 0 0 0 2px #665138,inset 0 0 0 4px #191817,0 4px 14px #0009;
+  --inlay:inset 0 2px 6px #000a,0 1px 0 #ffffff0c;
+  font:16px/1.4 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+  color:var(--letter);
+}
+#overlay .realm-controls{--panel:calc(96px * var(--view-scale));color:var(--letter);font-size:14px;line-height:1.35;text-shadow:0 1px 2px black}
+#overlay .realm-controls *{box-sizing:border-box}
+#overlay .realm-controls kbd{font:600 12px/1 ui-monospace,"SFMono-Regular",monospace;letter-spacing:-.5px;color:#e2c28d}
+#overlay .realm-controls button{padding:0;border:1px solid #786044;color:inherit;background:var(--plating);min-width:0;box-shadow:inset 0 1px 0 #fffbde20,inset 0 0 0 1px #0e0d0e,0 1px 1px #070606;position:relative;text-shadow:0 1px 2px black}
+#overlay .realm-controls button:is(:hover,[aria-pressed=true],.over){border-color:#eabf73;color:#ffdea1;background:linear-gradient(#61492b,#422a1c);box-shadow:inset 0 0 0 1px #3e2615,inset 0 0 12px #ffb7513b}
+#overlay .realm-controls button:active{box-shadow:inset 0 3px 8px #000b;filter:brightness(.9)}
+#overlay .premise,#overlay .realm-panel{position:absolute}
+#overlay .premise{
+  top:calc(var(--view-top) + 12px);background:var(--iron);border:1px solid #b89058;box-shadow:var(--trim);z-index:2
+}
+#overlay .realm-console{display:grid;grid-template-rows:auto minmax(0,1fr);gap:3px}
+#overlay .vitals{
+  position:relative;display:grid;align-items:center;
+  grid-template-columns:minmax(0,1fr) clamp(22px,calc(var(--panel) * .24),38px) minmax(0,1fr)
+}
+#overlay .fire-crest{display:flex;position:relative;z-index:1;filter:drop-shadow(0 2px 2px #000c)}
+#overlay .fire-crest img{width:100%;height:clamp(22px,calc(var(--panel) * .24),38px);object-fit:contain;transform:scale(1.24)}
+#overlay .pool{position:relative;display:flex;align-items:center;justify-content:space-between;height:clamp(20px,calc(var(--panel) * .2),32px);border:1px solid #c29d60;padding:0 clamp(5px,1vw,14px);font:600 clamp(14px,calc(var(--panel) * .12),18px)/1 Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fffdf4;text-shadow:0 1px 1px #000,1px 0 2px #000,-1px 0 2px #000;background:linear-gradient(180deg,#ffffff26,transparent 30%,#0002 72%,#0007),linear-gradient(90deg,var(--hue) var(--full),#171516 var(--full));box-shadow:inset 0 0 0 1px #140f0c,0 1px 1px #080605}
+#overlay .pool.red{--hue:#bd3831}
+#overlay .pool.blue{--hue:#2664b6}
+#overlay .ward:not(:empty){position:absolute;bottom:calc(100% + 8px);left:0;padding:0 8px;background:#10161ef2;color:#aff1ff;border:1px solid #84bfd3}
+#overlay .premise{right:calc(var(--view-right) + 16px);display:flex;align-items:center;gap:12px;padding:12px 20px;color:#edcd99}
+#overlay .premise b{font:600 20px var(--serif);letter-spacing:2px}
+#overlay .premise b:before{content:'◆';font-size:12px;vertical-align:middle;color:#d5a256;margin-right:10px}
+#overlay .premise span{color:#fbc68d;border-left:1px solid #79644a;padding-left:12px;font-size:14px}
+#overlay .premise[data-grade=safe] span{color:#a5e2a2}
+#overlay .premise[data-grade=danger] span{color:#ffa491}
+#overlay .realm-panel{
+  z-index:3;left:var(--view-left);right:var(--view-right);top:calc(var(--view-top) + var(--view-height) - 1px);
+  height:calc(var(--panel) + 1px);pointer-events:auto;border:1px solid #b48d52;border-top:2px solid #e0b975;border-bottom:2px solid #604322;
+  background:var(--iron);box-shadow:var(--trim),0 -4px 12px #0009;padding:8px 12px;display:grid;align-items:stretch;
+  grid-template-columns:minmax(200px,20%) minmax(0,1fr) minmax(240px,23%) minmax(288px,25%);gap:8px
+}
+#overlay .realm-panel:after,#overlay .realm-panel:before{content:"";position:absolute;top:-5px;width:7px;height:7px;transform:rotate(45deg);background:#e1b56b;box-shadow:inset 1px 1px #ffeeae,inset -1px -1px #7b4623,0 0 0 1px #201912}
+#overlay .realm-panel:after{right:6px}
+#overlay .realm-panel:before{left:6px}
+#overlay .realm-panel>section,#overlay .realm-panel>nav{min-height:0;min-width:0}
+#overlay .identity{display:flex;flex-direction:column;justify-content:space-evenly;gap:0;padding:0 8px;color:var(--soft)}
+#overlay .identity .char-line,#overlay .metric-line{display:flex;align-items:center;gap:4px;justify-content:space-between;white-space:nowrap}
+#overlay .char-line b{font:700 20px/1.2 var(--serif);color:var(--gleam);overflow:hidden;text-overflow:ellipsis;letter-spacing:1px}
+#overlay .char-line span{color:#f5e7ca}
+#overlay .identity .exp-ribbon{border:1px solid #746045;text-align:center;font:12px/18px system-ui;background:linear-gradient(to right,#516343 var(--full),#100f0f var(--full));color:var(--letter);box-shadow:var(--inlay)}
+#overlay .crowns{color:#f1ca79}
+#overlay .warn{color:#ff9b82;font-weight:bold}
+#overlay .identity>span{font-size:12px}
+#overlay .realm-events{min-height:0;display:flex;flex-direction:column;justify-content:flex-start;background:linear-gradient(115deg,#141414,#100f11);border:1px solid #6b5638;box-shadow:var(--inlay);padding:4px 12px}
+#overlay .log-title{padding:0 0 3px;display:flex;align-items:center;gap:8px;color:#d0b98c;font-size:12px}
+#overlay .log-title:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#6e5631,transparent)}
+#overlay .combat-log{line-height:1.45;overflow:auto;scrollbar-width:thin;scrollbar-color:#806440 #121010;overscroll-behavior:contain}
+#overlay .combat-log>div{overflow-wrap:anywhere}
+#overlay .shortcuts{display:grid;grid-template-columns:36px 1fr;gap:4px}
+#overlay .shortcut-tabs,#overlay .shortcut-grid,#overlay .realm-nav{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;min-height:0}
+#overlay .shortcut-tabs button{font:600 14px/1 Georgia,serif;color:#c8ae82}
+#overlay .shortcut-tabs button[aria-pressed=true]{color:#ffe6ab;border-color:#d1a363;box-shadow:inset 3px 0 #e8ba6f,inset 0 0 12px #a5723466}
+#overlay .shortcut-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#overlay .shortcut-grid button{background:radial-gradient(ellipse at center,#272421,#0a0909);display:flex;justify-content:flex-end;align-items:center;padding-right:4px;border-color:#856944;box-shadow:inset 0 0 0 1px black,0 1px #ffffff10}
+#overlay .shortcut-grid .vacant{border-color:#604f37;background:#141313}
+#overlay .shortcut-grid .vacant kbd{color:#b0a089}
+#overlay .shortcut-grid img{width:clamp(24px,calc(var(--panel) * .31),48px);max-width:75%;height:auto;pointer-events:none}
+#overlay .shortcut-grid .spent img{opacity:.42}
+#overlay .shortcut-grid kbd,#overlay .shortcut-grid span{pointer-events:none;position:absolute;padding:1px;color:#ffedc8;background:#120f0eca}
+#overlay .shortcut-grid kbd{left:2px;top:2px}
+#overlay .shortcut-grid span{bottom:2px;right:2px;font:700 12px/1.15 system-ui;color:white}
+#overlay .realm-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+#overlay .realm-nav button{display:grid;grid-template-columns:auto auto;gap:0 7px;place-content:center;text-align:left;align-items:center}
+#overlay .realm-nav span{font-size:14px;font-weight:550;line-height:1.15;letter-spacing:1px}
+#overlay .realm-nav kbd{margin-top:2px}
+#overlay .realm-nav [data-command=KeyI]{border-color:#bc9556;background:linear-gradient(135deg,#534332,#322419)}
+
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)){
+  background:linear-gradient(115deg,#262421,#161617 52%,#1d1c1b);border:1px solid #cc9f5b;box-shadow:var(--trim);padding:4px 16px 16px;
+  scrollbar-width:thin;scrollbar-color:#8c6c47 #141412;color:var(--letter);
+  --ember-muted:#d2c3ad;--ember-label:#ecc884;--ember-block-bg:#131314;--ember-block-border:#695333;
+}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) header{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(160deg,#403329,#191919);border-bottom:1px solid #82613d;margin:0 -12px 12px;padding:8px 8px 8px 12px;position:sticky;top:-4px;z-index:1
+}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) h2{font:700 20px/1.3 var(--serif);display:flex;align-items:center;color:#f5dcaf;letter-spacing:2px;gap:8px}
+html[data-ui=b] #overlay .window h2 .icon{width:32px;height:32px}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) h3{font:600 16px/1.5 var(--serif);color:#f1d3a4;letter-spacing:1px;margin:12px 0 4px}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) button, html[data-ui=b] #overlay .companion-bar button{
+  background:var(--plating);border:1px solid #8c6a44;color:var(--letter);min-height:32px;box-shadow:inset 0 1px #ffffff17,inset 0 0 0 1px #0f0d0e;
+}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) :is(.actions,.items li)>button:last-child:enabled:not([aria-label*="放棄"]){background:linear-gradient(#925526,#603115);color:#fff1d8;border-color:#d7a76b}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) button:disabled{color:#b4ab9c;border-color:#4e473e;background:#232120}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) :is(button,input,select):enabled:hover{filter:brightness(1.25);border-color:#f7cc86}
+html[data-ui=b] #overlay .window:not(:is(.forge-bag,.forge-trade,.forge-book,.forge-gear)) .message:empty{display:none}
+html[data-ui=b] #overlay :is(.service-window,.dialogue-window,.quest-log-window,.options-window,.form-window){width:410px}
+html[data-ui=b] #overlay :is(.service-window,.form-window,.quest-log-window) ul.items>li{background:#131313;padding:8px;border:1px solid #53432e;margin-bottom:4px;column-gap:8px}
+html[data-ui=b] #overlay .dialogue-window p{padding:4px 4px 12px;line-height:1.8}
+html[data-ui=b] #overlay .dialogue-window p:before{content:'「'}
+html[data-ui=b] #overlay .dialogue-window p:after{content:'」'}
+html[data-ui=b] #overlay .commission{display:flex;flex-wrap:wrap;justify-content:space-between;border-left:3px solid #d5a659;background:#342a21;padding:12px 8px;font-size:14px;gap:4px;color:#f2d49e}
+html[data-ui=b] #overlay .options-window p.hint{margin:0}
+html[data-ui=b] #overlay .companion-bar{border-color:#99724b;background:var(--iron);box-shadow:var(--trim);z-index:3}
+html[data-ui=b] #overlay .companion-bar button{min-height:24px}
+html[data-ui=b] #overlay .scrim{background:rgba(4,4,6,.76)}
+html[data-ui=b] #overlay .window.reset-window{
+  display:grid;width:min(840px,94vw);max-height:calc(100vh - 24px);grid-template-columns:minmax(420px,1.3fr) minmax(290px,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;column-gap:16px;
+}
+html[data-ui=b] #overlay .reset-window :is(header,.remaining,.message,.actions){grid-column:1 / -1}
+html[data-ui=b] #overlay .reset-window .stats{grid-template-columns:repeat(2,max-content 1fr);gap:4px 8px;font-size:14px;align-items:center;overflow:auto;padding:12px}
+html[data-ui=b] #overlay .reset-window .stats dd{text-align:right;font-size:16px;color:#ffddb1}
+html[data-ui=b] #overlay .reset-window ul.attributes{overflow:auto}
+html[data-ui=b] #overlay .reset-window ul.attributes li{border-top:1px solid #493c2c;padding:8px 0;gap:4px}
+html[data-ui=b] #overlay .reset-window ul.attributes li button{min-width:32px}
+html[data-ui=b] #overlay .reset-window .hint{font-size:14px}
+html[data-ui=b] #overlay .reset-window .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+html[data-ui=b] #overlay .reset-window .actions button {min-width:96px;min-height:36px}
+@media(max-height:600px){
+  html[data-ui=b] #overlay .reset-window ul.attributes li{padding:4px 0;gap:0 4px}
+  html[data-ui=b] #overlay .reset-window .message{margin:0}
+}
+@media(max-width:1130px),(max-height:630px){
+  #overlay .realm-panel{grid-template-columns:minmax(174px,19%) minmax(0,1fr) minmax(214px,23%) minmax(230px,25%);padding:6px 8px;gap:4px}
+  #overlay .realm-panel .identity{font-size:12px;padding:0 4px}
+  #overlay .realm-panel .identity b{font-size:16px}
+  #overlay .identity .exp-ribbon{line-height:16px}
+  #overlay .realm-nav button{gap:0 4px}
+  #overlay .realm-nav span{letter-spacing:0}
+  #overlay .shortcuts{grid-template-columns:30px 1fr}
+  #overlay .shortcut-grid button{padding:0}
+  #overlay .realm-events{padding:4px 8px}
+  #overlay .combat-log{line-height:1.3}
+}
+@media(max-width:960px),(max-height:529px){
+  #overlay .identity>span{display:none}
+  #overlay .realm-nav button{grid-template-columns:auto auto;gap:4px}
+  #overlay .realm-panel{grid-template-columns:164px minmax(0,1fr) 200px 218px}
+  #overlay .shortcut-grid img{max-height:100%;object-fit:contain}
+  #overlay .realm-controls kbd{font-size:12px}
+  #overlay .realm-nav kbd{margin:0}
+}
+html[data-ui=b] #overlay .forge-bag .fb-primary:disabled{background:#2e2825;color:#ffd0aa;border-color:#79553a;text-shadow:none;cursor:not-allowed;filter:none}
+html[data-ui=b] #overlay .forge-bag .fb-lines .loss{display:block}
+/* Narrow desktop layouts keep all six actions, the vitals, and both modal exits reachable. */
+html[data-ui=b] #overlay .teleport-window li.disabled,html[data-ui=b] #overlay .enhance-window li.disabled{opacity:1}
+html[data-ui=b] #overlay .forge-trade button:disabled{opacity:1;color:#b7ae9e;border-color:#635b4f;background:#23211e;box-shadow:none}
+html[data-ui=b] #overlay .realm-controls .shortcut-tabs button{display:grid;place-content:center;line-height:1.1}
+html[data-ui=b] #overlay .realm-controls .shortcut-tabs small{font-size:12px;letter-spacing:0;font-family:system-ui;margin-top:3px}
+html[data-ui=b] #overlay .companion-bar button[aria-pressed=true]{background:#744526;border-color:#c49862}
+@media (max-height:630px) and (min-width:901px){
+  #overlay .forge-entry {padding:4px 8px}
+  #overlay .forge-entry form{padding:4px}
+  #overlay .forge-entry h2{height:36px;font-size:20px}
+  #overlay .forge-entry :is(.traits,.roster,article){padding:8px 12px}
+  #overlay .forge-entry article > img{width:144px}
+  #overlay .forge-entry article p{margin:4px 0;line-height:1.4}
+  #overlay .forge-entry .remaining{margin:2px 0}
+  #overlay .forge-entry ul.attributes{margin-bottom:4px}
+  #overlay .forge-entry ul.attributes li{padding:2px 0}
+  #overlay .forge-entry dl.stats{padding:6px;gap:2px 8px;line-height:1.35}
+  #overlay .forge-entry footer{padding:8px 16px}
+}
+@media (max-height:530px){
+  html[data-ui=b] #overlay .realm-controls .shortcut-tabs small{display:none}
+  html[data-ui=b] #overlay .forge-trade.window{padding-block:5px 7px}
+  html[data-ui=b] #overlay .forge-trade header{margin-bottom:2px}
+  html[data-ui=b] #overlay .forge-trade :is(.trade-balances,.trade-meta,.trade-summary){min-height:22px}
+  html[data-ui=b] #overlay .forge-trade .trade-count{margin:2px 0}
+  html[data-ui=b] #overlay .forge-trade .trade-action{margin-top:2px}
+  #overlay .forge-entry .roster{grid-template-rows:28px repeat(6,1fr)}
+  #overlay .forge-entry .roster img{width:28px}
+  #overlay .forge-entry .roster button{padding-block:2px;line-height:1.2}
+  #overlay .forge-entry .traits button{min-height:28px}
+  #overlay .forge-entry .remaining{line-height:1.1}
+  #overlay .forge-entry ul.attributes li{padding:1px 0}
+  #overlay .forge-entry dl.stats{gap:1px 8px;line-height:1.2}
+  #overlay .forge-entry footer{padding:4px 16px}
+  #overlay .forge-entry input,#overlay .forge-entry button[type=submit]{padding-block:4px}
+  #overlay .forge-entry article > img{width:120px}
+  #overlay .forge-entry .skills{padding-top:4px}
+}
+#overlay .forge-entry .class-details{display:grid;align-self:stretch;margin-top:auto;padding:8px 0;gap:2px;border-top:1px solid #e9bf7355;color:#fff0d0;font:14px/20px system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+#overlay .forge-entry .class-details div{display:flex;align-items:baseline;gap:12px}
+#overlay .forge-entry .class-details span{display:block;min-width:68px;color:#e8c28b;white-space:nowrap}
+#overlay .forge-entry .class-details div:first-child span+span{margin-left:12px}
+#overlay .forge-entry .skills{margin-top:0}
+#overlay .forge-entry article>img{width:184px}
+@media(max-height:760px) and (min-width:901px){
+  #overlay .forge-entry article>img{width:160px}
+  #overlay .forge-entry article p{margin:8px 0}
+}
+@media(max-height:630px) and (min-width:901px){
+  #overlay .forge-entry article>img{width:116px}
+  #overlay .forge-entry article p{margin:4px 0}
+  #overlay .forge-entry .class-details{padding:4px 0;gap:0}
+}
+@media(max-height:530px) and (min-width:901px){
+  #overlay .forge-entry article>img{width:88px}
+  #overlay .forge-entry article h3{font-size:20px}
+  #overlay .forge-entry .class-details{font-size:14px;line-height:18px}
+  #overlay .forge-entry article p{font-size:14px;line-height:1.45}
+  #overlay .forge-entry .skills{font-size:12px}
+}
+@media(max-height:640px),(max-width:1130px){
+  html[data-ui=b] #overlay .window.forge-bag{grid-template-rows:36px 24px 36px minmax(0,1fr) 96px 24px 44px}
+  html[data-ui=b] #overlay .forge-bag .fb-tabs{padding-block:2px}
+  html[data-ui=b] #overlay .forge-bag .fb-preview{grid-template-rows:minmax(24px,auto) minmax(0,1fr);padding-block:4px;gap:0}
+  html[data-ui=b] #overlay .forge-bag .fb-actions{padding:4px 8px}
+}
+
+/* The illustrated journal shares its materials with the playable HUD. */
+html[data-ui=b][data-style="2"] body #overlay {
+  --hide:url('/illustrations/ui/grain.png') center/420px;
+  --paper:linear-gradient(#fff4d333,#fff4d333),url('/illustrations/ui/vellum.png') center/cover;
+  --iron:url('/illustrations/ui/wine.png') center/cover;
+  --plating:linear-gradient(#bc762622,#1309025e),var(--hide);
+  --faded:#4a2e19;
+  --seal:#6a2117;
+  --trim:inset 0 0 0 2px #200f05,inset 0 0 0 3px #9b6d39,0 4px 12px #100800b8;
+}
+html[data-ui=b] #overlay .realm-nav img {
+  grid-row:span 2; width:clamp(22px,2.3vw,38px);height:auto;filter:drop-shadow(0 2px 2px #0008)
+}
+html[data-ui=b] #overlay :is(.window,.shortcut-grid,.forge-entry) img.icon{image-rendering:auto;object-fit:contain}
+html[data-ui=b][data-style="2"] #overlay .realm-panel {
+  background:url('/illustrations/ui/plinth.png') center/100% 100%;border:0;box-shadow:0 -6px 10px #170d0a7a
+}
+html[data-ui=b][data-style="2"] #overlay .realm-panel:before,
+html[data-ui=b][data-style="2"] #overlay .realm-panel:after{display:none}
+html[data-ui=b][data-style="2"] #overlay .realm-panel .realm-nav button{
+  color:#fdeac2;background:var(--plating);border-color:#926634;box-shadow:inset 0 0 0 1px #1a0d07,inset 0 0 0 2px #b2865240;text-shadow:0 1px 2px black
+}
+html[data-ui=b][data-style="2"] #overlay .realm-panel .realm-nav button:is(:hover,[aria-pressed=true]){
+  background:var(--iron);border-color:#ffc769
+}
+html[data-ui=b][data-style="2"] #overlay .realm-nav button kbd{color:#f3cd8e}
+html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forge-book,.forge-trade){
+  background:var(--paper);outline:2px solid #2a1709;border:1px solid #dfa453;
+  box-shadow:inset 0 0 0 3px #45240e,inset 0 0 28px #39140199,0 8px 16px #1308049e
+}
+html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid{
+  background:var(--hide);box-shadow:inset 0 1px 8px #130901
+}
+html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid .fb-tile {
+  background:#130a05ad;border:1px solid #714725;box-shadow:inset 0 0 0 2px #0d0704,0 1px 0 #deaa5e70
+}
+html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid button.fb-tile {border-color:#be8848}
+html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid button.fb-tile:is(:hover,[aria-pressed=true]){
+  background:#6c3219;border-color:#ffda83;box-shadow:inset 0 0 0 2px #e6a159,0 0 6px #eb802b91
+}
+html[data-ui=b][data-style="2"] #overlay .forge-gear .fg-cell:not([aria-pressed=true]):not([data-drop=true]){
+  color:#3b210d;background:#8e561329;border-color:#825823;box-shadow:inset 1px 1px 5px #44210455
+}
+html[data-ui=b][data-style="2"] #overlay .forge-gear .fg-cell[data-filled=true]:not([aria-pressed=true]):not([data-drop=true]){
+  background:var(--hide);color:#ffe8be
+}
+html[data-ui=b][data-style="2"] #overlay .forge-gear .fg-cell[aria-pressed=true]:not([data-drop=true]){background:var(--iron)}
+html[data-ui=b][data-style="2"] #overlay .realm-panel .identity {
+  padding-left:clamp(18px,2vw,32px);
+}
+html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forge-book,.forge-trade)::after {
+  content:"";pointer-events:none;position:absolute;inset:0;z-index:3;
+  background:url('/illustrations/ui/parchment.png') center/100% 100%;
+  clip-path:polygon(0 0,7% 0,0 7%,0 93%,7% 100%,93% 100%,100% 93%,100% 7%,93% 0,100% 0,100% 100%,0 100%);
+}
+
+#overlay [data-load=normal]{--load-color:#a9e4bf}
+#overlay [data-load=heavy]{--load-color:#ffce77}
+#overlay [data-load=overloaded]{--load-color:#ffad81}
+#overlay [data-load=full]{--load-color:#ff918b}
+#overlay [data-load]{color:var(--load-color)}
+#overlay .metric-line {font:12px/1.35 system-ui;font-variant-numeric:tabular-nums}
+#overlay .metric-line .exp-ribbon{container:experience / inline-size;flex:1;min-width:0}
+@container experience (width < 182px){#overlay .exp-ribbon span:first-child{display:none}}
+@container experience (width < 73px){#overlay .exp-ribbon span:last-child{display:none}}
+#overlay .metric-line .crowns{display:flex;align-items:center;gap:4px}
+#overlay .metric-line .crowns::before{
+  content:"";width:9px;height:9px;border-radius:50%;border:1px solid #ffe498;
+  background:linear-gradient(135deg,#ffec88,#c98934 52%,#774319 54%,#ffcf66);box-shadow:inset 0 0 0 1px #8b5318;
+}
+#overlay .load-line{text-align:center;font:12px/1.35 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+#overlay .forge-bag [data-testid=inventory-weight]{font:13px/1.3 system-ui;font-variant-numeric:tabular-nums}
+#overlay .forge-bag .fb-carry{
+  display:flex;align-items:center;justify-content:space-between;
+  font:12px/1.25 system-ui;padding:0 10px 3px;
+  background:linear-gradient(90deg,var(--load-color) var(--carried),#574531 var(--carried)) bottom/100% 3px no-repeat,#201b18;
+}
+#overlay .forge-bag .fb-carry span{color:#e6d8bd}
+/* 矮桌面視窗借用畫布兩側留白，保留雙窗與同伴列共用的 960px 寬度。 */
+@media(min-width:960px) and (max-height:539px){
+  #overlay > :is(.slot-left,.slot-right,.companion-bar,.realm-controls,.status-bar){
+    --view-left:calc(50vw - 480px);
+    --view-right:var(--view-left)
+  }
+  html[data-ui=b] #overlay .window.forge-bag{
+    grid-template-rows:36px 24px 32px minmax(36px,1fr) 60px 20px 36px;
+    overflow-y:auto;scrollbar-width:thin
+  }
+  html[data-ui=b] #overlay .window.forge-bag .fb-preview{padding:2px 10px;grid-template-rows:minmax(22px,auto) minmax(0,1fr)}
+  html[data-ui=b] #overlay .window.forge-bag .fb-lines{line-height:16px}
+  html[data-ui=b] #overlay .window.forge-bag .fb-title{font-size:13px;gap:6px}
+  html[data-ui=b] #overlay .window.forge-bag .fb-title>div{column-gap:6px}
+  html[data-ui=b] #overlay .window.forge-bag .fb-title strong{font-size:16px;line-height:18px}
+  html[data-ui=b] #overlay .window.forge-bag .fb-status{padding-block:0}
+}
+
+
+/* 矮畫布把撿取放在訊息旁，保留兩行可捲動的紀錄。 */
+@media(max-height:720px),(max-width:1130px){
+  #overlay .realm-console .realm-events{flex-direction:row-reverse;gap:6px}
+  #overlay .realm-console .combat-log{flex:1;min-width:0}
+  #overlay .realm-console .log-title{flex-direction:column;justify-content:center;gap:0}
+  #overlay .realm-console .log-title:after{display:none}
+}
+
+/* 地圖和指南固定在右上。視窗與同伴的空間由當前畫布決定，縮放不依賴舊的量測值。 */
+html[data-ui=b] #overlay .window.slot-right{max-height:calc(var(--view-height) - 102px)}
+#overlay:has(.slot-left):not(:has(.slot-right)) .companion-bar{
+  left:auto;right:calc(var(--view-right) + 16px);
+  top:calc(var(--view-top) + var(--view-height) - 12px);transform:translateY(-100%);
+}
+html[data-ui=b] #overlay:has(.companion-bar):not(:has(.slot-right)) .trade-shop{
+  max-width:calc(100vw - var(--view-right) - var(--view-left) - 348px)
+}
+/* 同時開兩窗時，保留中間走道給同伴，短列只捲動個別同伴。 */
+#overlay:has(.slot-left):has(.slot-right) .companion-bar{
+  left:calc(var(--view-left) + 442px);top:calc(var(--view-top) + 90px);
+  width:min(300px,calc(100vw - var(--view-right) - var(--view-left) - 870px));
+  max-height:calc(var(--view-height) - 102px);
+  container-type:inline-size;
+}
+#overlay:has(.companion-bar):has(.slot-right) .slot-left{max-width:418px}
+@container (width < 264px){
+  #overlay .companion-bar :is(header,.companion-all,.companion-line){display:flex;flex-wrap:wrap;gap:2px}
+  #overlay .companion-line .icon{display:none}
+  #overlay .companion-line :is(.companion-name,.hp-bar){flex-basis:100%}
+  #overlay .companion-bar .companion-commands{width:100%;display:grid;grid-template-columns:repeat(2,1fr);gap:2px}
+  #overlay .companion-commands button{padding-inline:0}
+}

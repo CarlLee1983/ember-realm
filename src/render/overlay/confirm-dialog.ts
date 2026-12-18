@@ -13,32 +13,47 @@ export interface ConfirmOptions {
  */
 export function confirmDialog(root: HTMLElement, { label, text, onConfirm }: ConfirmOptions): void {
   if (root.querySelector('.confirm-scrim')) return
+  const opener = document.activeElement
   const close = () => {
-    window.removeEventListener('keydown', cancelOnEscape, true)
+    window.removeEventListener('keydown', handleKeys, {capture:true})
     scrim.remove()
+    // Let the HUD release inert first. A new dialog or a caller's own focus takes priority.
+    queueMicrotask(() => {
+      if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus({preventScroll:true})
+      }
+    })
   }
-  // 捕獲階段攔下 Esc：確認開著時，Esc 只關確認，不再傳給同伴點選模式等其他 Esc 處理。
-  const cancelOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return
-    event.stopImmediatePropagation()
+  const handleKeys = (event: KeyboardEvent) => {
+    if (!scrim.isConnected) {
+      window.removeEventListener('keydown', handleKeys, {capture:true})
+      return
+    }
+    if (event.key === 'Escape') {
+      event.stopImmediatePropagation()
+      close()
+    } else if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      const [first,last] = event.shiftKey ? [confirm,cancel] : [cancel,confirm]
+      const next = document.activeElement === first ? last : first
+      next.focus({preventScroll:true})
+    }
+  }
+  const cancel = button('取消', '取消', close)
+  const confirm = button('確認', label, () => {
     close()
-  }
+    onConfirm()
+  })
   const section = el(
     'section',
     { class: 'window confirm-window', role: 'dialog', 'aria-modal': 'true', 'aria-label': label },
     el('header', {}, el('h2', {}, label)),
     el('p', { class: 'confirm-text' }, text),
-    el(
-      'div',
-      { class: 'actions' },
-      button('取消', '取消', close),
-      button('確認', label, () => {
-        close()
-        onConfirm()
-      }),
-    ),
+    el('div', { class: 'actions' }, cancel, confirm),
   )
   const scrim = el('div', { class: 'scrim confirm-scrim' }, section)
-  window.addEventListener('keydown', cancelOnEscape, true)
+  window.addEventListener('keydown', handleKeys, {capture:true})
   root.append(scrim)
+  cancel.focus({preventScroll:true})
 }

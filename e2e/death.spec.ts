@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { clickTile, emptyHotbar, noGear, openGame, snapshotOf, starterSkills } from './support'
+import { enterSelectedCharacter, clickTile, emptyHotbar, noGear, snapshotOf, starterSkills } from './support'
 
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 
 const characterOf = (overrides: Record<string, unknown> = {}) => ({
   name: '阿水',
@@ -46,7 +46,7 @@ async function load(page: Page, data: unknown) {
   await page.goto('/')
   await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(data)] as const)
   await page.reload()
-  await openGame(page)
+  await enterSelectedCharacter(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
 

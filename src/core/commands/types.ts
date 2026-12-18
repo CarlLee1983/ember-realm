@@ -1,3 +1,4 @@
+import type { Gender } from '../../data/appearance'
 import type { AllocationRejection, Attributes, CreationRejection, ResetRejection } from '../character'
 import type { CompanionOrder, CompanionRejection } from '../companions'
 import type { ConsumeRejection, UseRejection } from '../consumables'
@@ -17,16 +18,17 @@ import type { TeleportCommand, TeleportRejection } from '../teleport'
 import type { TownCommand, TownRejection } from '../town-services'
 
 export type Command =
+  | { readonly type: 'hearth-ring'; readonly action: 'home' | 'return' }
   | { readonly type: 'move'; readonly to: Tile }
   | { readonly type: 'attack'; readonly monsterId: number }
   /** 建角：職業 id 對職業資料表（不存在回報 unknown-class），配點的點數與上限讀該職業的資料；建角後沒有換職業的指令。 */
-  | { readonly type: 'create-character'; readonly name: string; readonly classId: string; readonly points: Attributes }
+  | { readonly type: 'create-character'; readonly name: string; readonly classId: string; readonly gender?: Gender; readonly points: Attributes }
   | { readonly type: 'allocate-points'; readonly points: Partial<Attributes> }
   /** 用掉背包裡的一個重置道具並一次生效：creation 是建角池的分配（要分完、受建角上限），extra 是升級池加精華池的分配（可不分完）；屬性 = 職業基礎值 + 兩者。 */
   | { readonly type: 'reset-attributes'; readonly creation: Attributes; readonly extra: Attributes }
   /** 走到地上的道具旁撿起來（與它同格或相鄰）。 */
   | { readonly type: 'pick-up'; readonly groundItemId: number }
-  /** 穿上背包裡的裝備：slot 是欄位 id（要和道具的欄位相符），index 是同欄位的第幾格（戒指 0 或 1，預設 0）；enhancement 指定是哪一階的那件（預設 0，找不到就 item-not-found）；彈藥欄整疊穿上。 */
+  /** 穿上背包裡的裝備：slot 是欄位 id（要和道具的欄位相符），index 是同欄位的第幾格（戒指 0 或 1，省略時優先填空格，滿格時替換第 0 格）；enhancement 指定是哪一階的那件（預設 0，找不到就 item-not-found）；彈藥欄整疊穿上。 */
   | { readonly type: 'equip'; readonly itemId: string; readonly slot: string; readonly index?: number; readonly enhancement?: number }
   /** 卸下一格裝備；彈藥欄整疊卸下。 */
   | { readonly type: 'unequip'; readonly slot: string; readonly index?: number }
@@ -36,7 +38,9 @@ export type Command =
   | { readonly type: 'enhance'; readonly scrollId: string; readonly target: EnhanceTarget }
   /** 走到 NPC 旁邊，到了就發出 npc-interacted。 */
   | { readonly type: 'interact'; readonly npcId: string }
-  /** 買賣與倉庫存取（quantity 預設 1；賣出、存入、領取的 enhancement 指定是哪一階的那件，預設 0）：要站在對應 NPC 旁邊。 */
+  /** 追蹤一件成品所需的材料，不必站在工坊旁；null 取消。 */
+  | { readonly type: 'track-recipe'; readonly recipeId: string | null }
+  /** 製作、買賣與倉庫存取（quantity 預設 1；賣出、存入、領取的 enhancement 指定是哪一階的那件，預設 0）：要站在對應 NPC 旁邊。 */
   | TownCommand
   /** 站在祭司旁邊，付金幣把一筆復原紀錄的損失經驗加回來；紀錄編號取自快照，任意一筆都可以（不必按順序）。 */
   | { readonly type: 'restore-experience'; readonly recordId: number }
@@ -68,6 +72,9 @@ export type Command =
   | { readonly type: 'set-muted'; readonly muted: boolean }
 
 export type RejectReason =
+  | 'ring-required'
+  | 'ring-no-mark'
+  | 'ring-blocked'
   | 'no-character'
   | 'character-exists'
   | 'monster-not-found'

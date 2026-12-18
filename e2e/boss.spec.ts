@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { clickTile, loadSave, messagesOf, snapshotOf, walkThroughPortal, wardenSave } from './support'
+import { worldPoint, clickTile, loadSave, messagesOf, snapshotOf, walkThroughPortal, wardenSave } from './support'
 
 const hud = (page: Parameters<typeof loadSave>[0]) => page.evaluate(() => window.__ember!.hud())
 
@@ -39,7 +39,7 @@ test('在共用的野外跨過近野外與野外深處的邊界：訊息欄顯�
   await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 27 } }))
   expect((await snapshotOf(page)).zone).toMatchObject({ id: 'near-field' })
 
-  await clickTile(page, { x: 11, y: 29 })
+  await clickTile(page, await worldPoint(page, 'field', { x: 11, y: 29 }))
 
   await expect.poll(async () => (await snapshotOf(page)).zone?.id).toBe('deep-field')
   await expect.poll(() => messagesOf(page)).toContain('進入野外深處（5 到 10 級）')

@@ -1,26 +1,86 @@
+import { classArtId } from '../data/appearance'
 import type Phaser from 'phaser'
+import type { Snapshot } from '../core/game'
 import type { Loot } from '../core/loot'
-import { goldArt, itemArt, monsterArt, npcArt, playerArt, skillArt, terrainArt } from '../data/art'
+import { goldArt, itemArt, monsterArt, npcArt, skillArt, terrainArt, terrainMaterials } from '../data/art'
+import { classes } from '../data/classes'
+import { companionKinds } from '../data/companions'
+import { forms } from '../data/forms'
+import { huntForm } from '../data/hunts'
+import { world } from '../data/world'
+import { hitArt } from './melee-fx'
+
+const npcIds = new Set(Object.values(world.maps).flatMap(map => map.npcs.map(npc => npc.id)))
+export const npcTexture = (id: string, role: keyof typeof npcArt) => npcIds.has(id) ? `illustrations/npcs/${id}` : npcArt[role]
+export const monsterTexture = (kind: string) => {
+  const form = huntForm(kind)
+  return form ? formArt(form) : `illustrations/monsters/${kind}`
+}
+export const companionArt = (kind: string) => `illustrations/companions/${kind}`
+const classArt = (id: string) => `illustrations/classes/${id}`
+const actionArt = (id: string) => `illustrations/poses/${id}-action`
+const formArt = (id: string) => `illustrations/forms/${id}`
+const emberBlade = (attacking: boolean, female: boolean) =>
+  'illustrations/poses/' + (attacking ? 'battle' : 'hero') + '-ember' + (female ? '-female' : '')
+
+export function basePlayerTexture({ character, inventory }: Pick<Snapshot, 'character' | 'inventory'>, attacking: boolean) {
+  const id = character?.classId ?? 'warden'
+  if (id === 'warden' && inventory.equipment.weapon?.[0]?.id === 'cinder-blade') return emberBlade(attacking, character?.gender === 'female')
+  const art = classArtId(id, character?.gender)
+  return attacking ? actionArt(art) : classArt(art)
+}
+
+export function playerTexture(snapshot: Snapshot, attacking: boolean) {
+  return snapshot.form ? formArt(snapshot.form.id) : basePlayerTexture(snapshot, attacking)
+}
 
 /** 所有要載入的美術路徑（同時是紋理鍵），由資料表攤平、去重。 */
 export const artPaths: readonly string[] = [
   ...new Set([
     ...Object.values(terrainArt).flat(),
-    playerArt,
+    ...terrainMaterials,
+    ...Object.keys(classes).flatMap(id => [classArtId(id, 'male'), classArtId(id, 'female')])
+      .flatMap(art => [classArt(art), actionArt(art)]),
     ...Object.values(npcArt),
-    ...Object.values(monsterArt),
+    ...Array.from(npcIds, id => `illustrations/npcs/${id}`),
+    ...Object.keys(companionKinds).map(companionArt),
+    ...[false, true].flatMap(female => [emberBlade(false, female), emberBlade(true, female)]),
+    ...Object.keys(forms).map(formArt),
+    ...Object.keys(monsterArt).map(monsterTexture),
     ...Object.values(itemArt),
     goldArt,
+    hitArt,
+    'illustrations/effects/arrow', 'illustrations/effects/bolt', 'illustrations/effects/recall',
+    ...['transform','revert','teleport','level-up','revive','absorb','counter','monster-cast','monster-burst',
+      'summon','dismiss','heal','mana','enhance','shatter','boss-fall','slash-steel','slash-knell'].map(id => 'illustrations/effects/' + id),
+    ...Object.keys(skillArt).map(id => 'illustrations/casts/' + id),
     ...Object.values(skillArt),
   ]),
 ]
 
 /** 美術檔的網址；DOM 視窗的圖示也用它。 */
-export const artUrl = (path: string) => `${import.meta.env.BASE_URL}art/${path}.png`
+export const artUrl = (path: string) => `${import.meta.env.BASE_URL}${path.startsWith('terrain/') ? 'detail/' : path.startsWith('illustrations/') ? '' : 'art/'}${path}.png`
+
+/** 場景和動作預載共用紋理鍵；只替換圖片來源，保留 DOM 的原圖網址。 */
+export function textureUrl(key: string) {
+  if (/^(items|skills|illustrations\/(effects|casts))\//.test(key)) {
+    return import.meta.env.BASE_URL + 'detail/' + key.replace(/^illustrations\//, '') + '.png'
+  }
+  return artUrl(key)
+}
+
+/** 只在高解析版本失敗時回退一次；原圖也失敗時提示玩家重新載入。 */
+export function fallbackTextureUrl(url: string) {
+  const base = import.meta.env.BASE_URL
+  const detail = base + 'detail/'
+  if (!url.startsWith(detail)) return
+  const path = url.slice(detail.length)
+  return base + (/^(terrain|items|skills)\//.test(path) ? 'art/' : 'illustrations/') + path
+}
 
 /** 場景的 preload 呼叫：把所有美術排進載入佇列；場景的 create 要等它們全載完才會執行。 */
 export function loadArt(scene: Phaser.Scene) {
-  for (const path of artPaths) scene.load.image(path, artUrl(path))
+  for (const path of artPaths) scene.load.image(path, textureUrl(path))
 }
 
 /** 給 E2E 觀察：資料表列的美術有哪些沒進紋理管理員。 */
@@ -32,13 +92,6 @@ export function missingArt(scene: Phaser.Scene): readonly string[] {
 export function itemIcon(itemId: string): string {
   const path = itemArt[itemId]
   if (!path) throw new Error(`道具沒有美術：${itemId}`)
-  return path
-}
-
-/** 怪物種類 id 的圖示路徑（同伴借用怪物的圖塊）；資料表沒列就丟例外。 */
-export function monsterIcon(kindId: string): string {
-  const path = monsterArt[kindId]
-  if (!path) throw new Error(`怪物沒有美術：${kindId}`)
   return path
 }
 

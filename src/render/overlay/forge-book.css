@@ -1,0 +1,194 @@
+#overlay .forge-book.window {
+  --book-serif: "Songti TC", "Noto Serif TC", "PMingLiU", serif;
+  width: min(392px, calc(100vw - 32px));
+  height: min(560px, calc(var(--view-height) - 40px));
+  max-height: calc(var(--view-height) - 40px);
+  display: grid;
+  grid-template-rows: 44px 76px 40px minmax(0, 1fr) 52px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 3px;
+  border: 1px solid #c29b60;
+  outline: 2px solid #16120f;
+  background: linear-gradient(115deg, #b28a54, #50351e 16%, #b08953 45%, #48321e 79%, #a47e48);
+  box-shadow: inset 0 0 0 1px #352719, inset 0 0 0 3px #1e1b18, 0 8px 20px #000a;
+  color: #f5e9cd;
+  font: 16px/1.3 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px black;
+  scrollbar-color: #866846 #171513;
+  overscroll-behavior: contain;
+}
+#overlay .forge-book.skill-window {
+  grid-template-rows: 44px 40px minmax(64px, 1fr) minmax(112px, 1fr) 52px 28px;
+}
+#overlay .forge-book > * { background: #181819; min-width: 0; }
+#overlay .forge-book header {
+  align-items: center;
+  padding: 0 8px 0 16px;
+  background: linear-gradient(90deg, #54382155, #19191ac2), linear-gradient(#3a3026, #181717);
+  border-bottom: 1px solid #967448;
+  box-shadow: inset 0 1px #e8b76e30;
+}
+#overlay .forge-book h2 {
+  margin: 0;
+  font: 700 20px var(--book-serif);
+  letter-spacing: 4px;
+  color: #ffe8bd;
+}
+#overlay .forge-book button, #overlay .forge-book select {
+  padding: 0 12px;
+  min-width: 0;
+  color: #ead9ba;
+  background: linear-gradient(#39342e, #201e1d);
+  border: 1px solid #715c42;
+  box-shadow: inset 0 1px #ffffff12, 0 1px 2px #0008;
+  border-radius: 0;
+  font: inherit;
+}
+#overlay .forge-book header button {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+#overlay .forge-book header button::before, #overlay .forge-book header button::after {
+  content: '';
+  position: absolute;
+  inset: 12px 5px;
+  background: #e5c596;
+  transform: rotate(45deg);
+}
+#overlay .forge-book header button::after { transform: rotate(-45deg); }
+#overlay .forge-book .book-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px 12px;
+  background: #1b1918;
+}
+#overlay .forge-book .book-tabs button {
+  flex: 1;
+  color: #c1b39c;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#overlay .forge-book .book-tabs button[aria-pressed=true] {
+  background: linear-gradient(transparent, #82411557);
+  box-shadow: inset 0 -2px #f3ad5e;
+  color: #ffd499;
+}
+#overlay .forge-book .book-body, #overlay .forge-book .book-list, #overlay .forge-book .book-detail {
+  padding: 8px 12px;
+  background: #100f0f;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  box-shadow: inset 0 4px 12px #000c;
+}
+#overlay .forge-book .book-banner {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: radial-gradient(circle at 40px 80%, #5c4225, transparent 32%), #141314;
+  border-bottom: 1px solid #51402c;
+  font-size: 14px;
+  color: #d6bb8b;
+}
+#overlay .forge-book .book-banner img { width: 56px; height: 56px; }
+#overlay .forge-book .book-banner strong {
+  display: block;
+  font: bold 20px/1.15 var(--book-serif);
+  color: #fff2d4;
+  overflow-wrap: anywhere;
+}
+#overlay .forge-book .book-vitals { line-height: 1.7; color: #ffb3a1; }
+#overlay .forge-book .book-vitals div + div { color: #a1ceff; }
+#overlay .forge-book .book-vitals span { display: inline-block; text-align: right; min-width: 80px; color: #fff1d5; }
+#overlay .forge-book dl {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  gap: 0;
+}
+#overlay .forge-book dl.stats { grid-template-columns: auto 1fr auto 1fr; font-size: 14px; }
+#overlay .forge-book dt, #overlay .forge-book dd {
+  padding: 6px 8px;
+  border-bottom: 1px solid #342e26;
+}
+#overlay .forge-book dt { color: #c6b394; }
+#overlay .forge-book dd { text-align: right; }
+#overlay .forge-book .stats dt:nth-child(4n+3) { border-left: 1px solid #342e26; }
+#overlay .forge-book .allocator { font-size: 14px; }
+#overlay .forge-book .allocator p { color: #f0c892; margin: 4px 0 8px; }
+#overlay .forge-book ul.attributes li { gap: 4px; padding: 8px 0; border-top: 1px solid #342e26; }
+#overlay .forge-book .attributes .hint { flex: 1 1 144px; padding-left: 8px; font-size: 14px; color: #c6b394; }
+#overlay .forge-book .attributes button { width: 28px; height: 28px; padding: 0; }
+#overlay .forge-book .book-list button, #overlay .forge-book .book-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #d0bea1;
+  font-size: 14px;
+}
+#overlay .forge-book .book-list button {
+  width: 100%;
+  padding: 6px 8px;
+  background: linear-gradient(90deg, #26231f, #171614);
+  border-color: transparent;
+  margin-bottom: 4px;
+}
+#overlay .forge-book .book-list button[draggable=true] { cursor: grab; }
+#overlay .forge-book .book-list button[aria-pressed=true] {
+  border-color: #ba8d52;
+  background: linear-gradient(90deg, #59391e, #291f15);
+  box-shadow: inset 3px 0 #f3ad5e;
+}
+#overlay .forge-book .item-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  color: #ffebc6;
+  pointer-events: none;
+}
+#overlay .forge-book .book-title .item-name { font: bold 20px var(--book-serif); color: #ffd499; }
+#overlay .forge-book .book-warning { color: #ffab91; }
+#overlay .forge-book .book-detail {
+  padding: 12px 16px;
+  background: #211e1b;
+  border-block: 1px solid #655033;
+  color: #d0bea1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#overlay .forge-book .book-detail p { color: #f5e9cd; font-size: 16px; margin: 8px 0; }
+#overlay .forge-book .book-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  color: #efc487;
+}
+#overlay .forge-book .book-actions select {
+  color-scheme: dark;
+  flex: 1;
+  height: 36px;
+  background: #121212;
+  font-size: 14px;
+}
+#overlay .forge-book .book-actions button {
+  height: 36px;
+  flex-shrink: 0;
+  color: #fff3ce;
+  background: linear-gradient(#8f5226, #512d16);
+  border-color: #bc8747;
+}
+#overlay .forge-book .book-note { font-size: 14px; color: #d6bb8b; padding: 0 12px; }
+#overlay .forge-book button:disabled { opacity: .5; }
+#overlay .forge-book button:enabled:hover { color: #fff6dc; border-color: #d1a963; filter: brightness(1.2); }
+#overlay .forge-book :focus-visible { outline: 2px solid #ffca76; outline-offset: -2px; }

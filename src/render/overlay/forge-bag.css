@@ -1,0 +1,268 @@
+#overlay .forge-bag.window {
+  --fb-gold: #d1a963;
+  --fb-metal: #967448;
+  --fb-ember: #f3ad5e;
+  --fb-ink: #111214;
+  --fb-serif: "Songti TC", "Noto Serif TC", "PMingLiU", serif;
+  box-sizing: border-box;
+  width: min(404px, calc(100vw - 32px));
+  height: min(492px, calc(var(--view-height) - 40px));
+  max-height: calc(var(--view-height) - 40px);
+  display: grid;
+  grid-template-rows: 44px 28px 40px minmax(0, 1fr) 128px 24px 52px;
+  padding: 3px;
+  overflow: hidden;
+  border: 1px solid #c29b60;
+  outline: 2px solid #16120f;
+  background: linear-gradient(115deg, #b28a54, #50351e 16%, #b08953 45%, #48321e 79%, #a47e48);
+  box-shadow: inset 0 0 0 1px #352719, inset 0 0 0 3px #1e1b18, 0 8px 20px #000a;
+  color: #f5e9cd;
+  font: 16px/1.3 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px black;
+  container-type: size;
+}
+#overlay .forge-bag > * {
+  min-width: 0;
+  background: #181819;
+}
+#overlay .forge-bag button,
+#overlay .forge-bag select {
+  padding: 0 12px;
+  color: #ead9ba;
+  background: linear-gradient(#39342e, #201e1d);
+  border: 1px solid #715c42;
+  box-shadow: inset 0 1px #ffffff12, 0 1px 2px #0008;
+  border-radius: 0;
+  font: inherit;
+  cursor: pointer;
+}
+#overlay .forge-bag select {
+  background: #171718;
+  font-size: 14px;
+  padding: 0 4px;
+  color-scheme: dark;
+}
+#overlay .forge-bag header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px 8px;
+  justify-items: center;
+  align-items: center;
+  padding: 0 8px 0 16px;
+  background: linear-gradient(90deg, #54382155, #19191ac2), linear-gradient(#3a3026, #181717);
+  border-bottom: 1px solid var(--fb-metal);
+  box-shadow: inset 0 1px #e8b76e30;
+  color: #decdb0;
+  font-size: 14px;
+}
+#overlay .forge-bag header :is([data-testid='inventory-gold'], [data-testid='inventory-weight']) {
+  line-height: 1.1;
+}
+#overlay .forge-bag h2 {
+  grid-row: 1 / 3;
+  margin: 0;
+  font: 700 20px var(--fb-serif);
+  letter-spacing: 4px;
+  color: #ffe8bd;
+}
+#overlay .forge-bag [data-testid='inventory-gold'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffd583;
+  font-weight: 600;
+}
+#overlay .forge-bag [data-testid='inventory-gold']::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 1px solid #fed383;
+  border-radius: 50%;
+  background: linear-gradient(130deg, #fff7a2, #dfa33c 48%, #9a5617 55%, #ffcf58);
+  box-shadow: inset 0 0 0 2px #976122, 0 1px 2px black;
+}
+#overlay .forge-bag header button {
+  grid-area: 1 / 3 / 3 / 4;
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+#overlay .forge-bag header button::before,
+#overlay .forge-bag header button::after {
+  content: '';
+  position: absolute;
+  inset: 12px 5px;
+  background: #e5c596;
+  transform: rotate(45deg);
+}
+#overlay .forge-bag header button::after { transform: rotate(-45deg); }
+#overlay .forge-bag .fb-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px 12px;
+  background: #1b1918;
+}
+#overlay .forge-bag .fb-count {
+  align-self: center;
+  padding-inline: 8px 12px;
+  color: var(--seal, #ffd499);
+  font-family: var(--serif, var(--fb-serif));
+}
+#overlay .forge-bag .fb-tabs select,
+#overlay .forge-bag .fb-tabs .fb-clear { margin-left: auto; }
+#overlay .forge-bag .fb-tabs button { min-width: 72px; }
+html[data-style="2"] #overlay .window.forge-bag .fb-tabs button {
+  background: #f5e7c9;
+  color: var(--seal);
+  border: 1px solid #98754e;
+  box-shadow: inset 0 0 0 1px #fff3dc;
+}
+html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
+  color: #fff4dc;
+  background: var(--seal);
+  box-shadow: inset 0 0 0 1px #ae7560;
+  filter: none;
+}
+#overlay .forge-bag .fb-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(44px, 1fr);
+  padding: 8px 12px;
+  gap: 4px;
+  background: #100f0e;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #866846 #171513;
+  box-shadow: inset 0 4px 12px #000c;
+}
+#overlay .forge-bag .fb-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: 0;
+  color: #b3a58f;
+  font-size: 12px;
+  border: 1px solid #3a342d;
+  background: radial-gradient(ellipse at bottom, #24211d, #121212);
+  box-shadow: inset 1px 1px 3px #000d, 0 1px #61554655;
+}
+#overlay .forge-bag button.fb-tile {
+  border-color: #63503c;
+  background: radial-gradient(ellipse at bottom, #39332b, #19191b 85%);
+}
+#overlay .forge-bag .fb-tile.rarity-rare { border-color: #506a88; }
+#overlay .forge-bag .fb-tile.rarity-uncommon { border-color: #4d7758; }
+#overlay .forge-bag .fb-tile.rarity-epic { border-color: #8865a1; }
+#overlay .forge-bag .fb-tile[aria-pressed=true] {
+  border-color: #ffda8a;
+  background: radial-gradient(ellipse at bottom, #955325, #352113);
+  box-shadow: inset 0 0 0 2px #ce783c, inset 0 0 12px #f6873c88, 0 0 6px #fc9a4655;
+}
+#overlay .forge-bag .fb-tile img {
+  width: 40px;
+  height: 40px;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #000b);
+}
+#overlay .forge-bag .fb-tile b,
+#overlay .forge-bag .fb-tile small {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  font-size: 14px;
+  color: #fff3d8;
+  text-shadow: 1px 1px #000, -1px -1px #000, 0 0 4px #000;
+  pointer-events: none;
+}
+#overlay .forge-bag .fb-tile small { inset: 0 auto auto 2px; color: #ffdb7d; }
+#overlay .forge-bag .fb-preview {
+  display: grid;
+  grid-template-rows: minmax(28px, auto) minmax(0, 1fr);
+  gap: 4px;
+  border-top: 1px solid var(--fb-metal);
+  background: linear-gradient(120deg, #28231e, #19191a 70%);
+  padding: 8px 16px 4px;
+  font-size: 14px;
+  min-height: 0;
+}
+#overlay .forge-bag .fb-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #cdbb9f;
+}
+#overlay .forge-bag .fb-title strong { font: 700 20px var(--fb-serif); }
+#overlay .forge-bag .fb-title > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+}
+#overlay .forge-bag .fb-title > span { margin-left: auto; white-space: nowrap; }
+#overlay .forge-bag .fb-lines {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  line-height: 20px;
+}
+#overlay .forge-bag .fb-wearing,
+#overlay .forge-bag [data-testid='item-next-step'] { color: #cebea5; }
+#overlay .forge-bag .fb-comparison { display: flex; flex-wrap: wrap; gap: 0 16px; }
+#overlay .forge-bag .gain { color: #a4e79f; }
+#overlay .forge-bag .loss { color: #ffa58a; }
+#overlay .forge-bag .fb-status {
+  padding: 2px 16px;
+  font-size: 14px;
+  background: #171616;
+  color: #e3c493;
+}
+#overlay .forge-bag .fb-status.loss { color: #ffa58a; }
+#overlay .forge-bag .fb-actions {
+  padding: 8px 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  border-top: 1px solid #493b2e;
+  background: linear-gradient(#292520, #171617);
+}
+#overlay .forge-bag .fb-drop {
+  color: #f2ab93;
+  margin-right: auto;
+  border-color: #754c3d;
+  background: #291d19;
+}
+#overlay .forge-bag .fb-primary {
+  min-width: 96px;
+  border-color: #f6bf78;
+  color: #fff2cd;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-shadow: 0 1px 3px #301200;
+  background: linear-gradient(#a96028, #783514 55%, #8e441a);
+  box-shadow: inset 0 0 0 1px #64300e, inset 0 2px #ffdd91, 0 1px 5px black;
+}
+#overlay .forge-bag button:hover { border-color: #f3ad5e; filter: brightness(1.24); }
+#overlay .forge-bag button:active { filter: brightness(.85); }
+#overlay .forge-bag :focus-visible { outline: 2px solid #fff1b7; outline-offset: -3px; }
+/* 依背包內框計算。兩排 44px 加羊皮版格距與留白需 110px，第三排需 160px。 */
+@container (height < 426px) {
+  html[data-ui=b] #overlay .window.forge-bag .fb-grid {
+    padding-block: 3px;
+    row-gap: 4px;
+    grid-auto-rows: minmax(30px, 1fr);
+  }
+}
+@container (height < 476px) {
+  #overlay .forge-bag .fb-extra { display: none; }
+}
+#overlay .forge-bag .fb-tile[draggable=true] { cursor: grab; }
+#overlay .forge-bag .fb-tile[draggable=true]:active { cursor: grabbing; }

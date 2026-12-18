@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { companionKinds } from '../data/companions'
 import { forms } from '../data/forms'
-import { goldArt, itemArt, monsterArt, monsterScale, npcArt, playerArt, skillArt, terrainArt } from '../data/art'
+import { goldArt, itemArt, monsterArt, monsterScale, npcArt, playerArt, skillArt, terrainArt, terrainMaterials } from '../data/art'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
@@ -13,7 +13,7 @@ import { world } from '../data/world'
  */
 
 const files = new Set(Object.keys(import.meta.glob('/public/art/**/*.png')).map(path => path.replace('/public/art/', '').replace('.png', '')))
-const listed = [...Object.values(terrainArt).flat(), playerArt, ...Object.values(npcArt), ...Object.values(monsterArt), ...Object.values(itemArt), goldArt, ...Object.values(skillArt)]
+const listed = [...Object.values(terrainArt).flat(), ...terrainMaterials, playerArt, ...Object.values(npcArt), ...Object.values(monsterArt), ...Object.values(itemArt), goldArt, ...Object.values(skillArt)]
 const npcRoles = new Set(Object.values(world.maps).flatMap(map => map.npcs.map(npc => npc.role)))
 const terrains = new Set(Object.values(world.maps).flatMap(map => map.terrain.flat()))
 
@@ -29,6 +29,13 @@ describe('美術資料表', () => {
   it('表裡列的路徑都有檔案，public/art/ 裡的檔案也都被表列到', () => {
     expect(listed.filter(path => !files.has(path))).toEqual([])
     expect([...files].filter(path => !listed.includes(path))).toEqual([])
+  })
+
+  it('圖鑑示範中的每件道具都有高解析圖和原尺寸備援圖', () => {
+    const detail = import.meta.glob('/public/detail/items/*.png')
+    const standard = import.meta.glob('/public/illustrations/items/*.png')
+    expect(Object.keys(items).filter(id => !(`/public/detail/items/${id}.png` in detail))).toEqual([])
+    expect(Object.keys(items).filter(id => !(`/public/illustrations/items/${id}.png` in standard))).toEqual([])
   })
 
   it('每個同伴種類（召喚物與傭兵）與每個形態借用的外觀都是有圖的怪物種類', () => {

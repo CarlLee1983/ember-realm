@@ -86,7 +86,7 @@ describe('回城卷軸去所在練功區綁定的據點', () => {
 
     expect(inFieldA.snapshot()).toMatchObject({ mapId: 'alpha', player: { x: 2, y: 0 }, boundSettlement: 'alpha' })
     expect(inFieldB.snapshot()).toMatchObject({ mapId: 'beta', player: { x: 2, y: 0 }, boundSettlement: 'beta' })
-    expect(inFieldB.drainEvents().filter(event => event.type === 'map-changed' || event.type === 'returned-to-settlement')).toEqual([{ type: 'map-changed', mapId: 'beta', name: '乙鎮' }, { type: 'returned-to-settlement' }])
+    expect(inFieldB.drainEvents().filter(event => event.type === 'map-changed' || event.type === 'returned-to-settlement')).toEqual([{ type: 'map-changed', mapId: 'beta', name: '乙鎮' }, { type: 'returned-to-settlement', at: { x: 2, y: 0 } }])
   })
 
   it('已經在綁定的據點地圖時，只是回到出生點並解除鎖定，不換地圖', () => {

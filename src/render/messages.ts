@@ -69,7 +69,19 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return event.tierChanged ? plain(`你的聲望變成了${reputationLabels[event.tier]}（${event.value}）`) : null
     case 'recovery-expired':
       return plain('一筆經驗復原紀錄過期了，損失的經驗拿不回來了')
+    case 'loot-bagged': {
+      const rare = notableDrop(event)
+      const badge = rare ? `【${rarityLabels[rare.rarity]}掉寶】` : ''
+      const text = `${badge}${lootText(event.loot)} 自動收進背包`
+      return { text: epicDrop(event) ? `★★${text}★★` : text, color: colorOf(event.loot) }
+    }
+    case 'pickup-refused':
     case 'loot-dropped': {
+      if (event.reason) {
+        const gold = event.reason === 'gold-cap'
+        const text = `${gold ? '金幣將超過上限' : '負重不足'}，${lootText(event.loot)} 留在地上，${gold ? '花用金幣' : '減重'}後點擊拾取`
+        return { text, color: textColors.damageTaken }
+      }
       const epic = epicDrop(event)
       if (epic) return { text: `★★【${rarityLabels[epic.rarity]}掉寶】${enhancedName(epic)}掉在地上了！★★`, color: colorOf(epic) }
       const drop = notableDrop(event)
@@ -87,8 +99,6 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return { text: `你穿上了${enhancedName(event)}`, color: rarityColors[event.rarity] }
     case 'unequipped':
       return { text: `你卸下了${enhancedName(event)}`, color: rarityColors[event.rarity] }
-    case 'pickup-refused':
-      return { text: `負重已滿，撿不起${lootText(event.loot)}`, color: textColors.damageTaken }
     case 'encumbrance-changed':
       return { text: loadMessages[event.load], color: loadColors[event.load] }
     case 'satiety-low':
@@ -162,6 +172,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`獲得 ${event.points} 點屬性點`)
     case 'returned-to-settlement':
       return plain('你回到了城鎮')
+    case 'returned-to-hunt':
+      return plain(`你已返回${event.name}（${event.x}, ${event.y}）`)
     case 'transaction':
       return { text: transactionText(event), color: rarityColors[event.rarity] }
     case 'enhanced':
@@ -193,6 +205,8 @@ function transactionText({ action, name, enhancement, quantity, gold }: Extract<
   const shown = enhancedName({ name, enhancement })
   const item = quantity > 1 ? `${shown} ×${quantity}` : shown
   switch (action) {
+    case 'craft':
+      return `你付了 ${gold} 金幣工錢，製成 ${item}`
     case 'buy':
       return `你花了 ${gold} 金幣買下 ${item}`
     case 'sell':

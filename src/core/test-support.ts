@@ -252,6 +252,7 @@ export const spellSkillIds: readonly string[] = Object.entries(spellTestSkills()
 export const statusSkillIds: readonly string[] = Object.keys(statusTestSkills())
 
 export interface TestGameOptions {
+  readonly hitReactions?: boolean
   readonly random?: Random
   readonly monsterKinds?: MonsterKinds
   readonly items?: Items
@@ -295,7 +296,7 @@ export interface TestGameOptions {
 /** 測試用的遊戲資料：沒給的用小型測試資料；預設固定種子、沒有怪物種類資料。 */
 export function gameOptionsOf(place: GameMap | World, options: TestGameOptions): GameOptions {
   const { random = mulberry32(1), monsterKinds = {}, items = testItems, skills = testSkills, classes = testClasses, enhancement = enhancementData, deathRules, reputationRules, quests, settlementRoles, companionKinds, companionRules, companionSlotRules, hireEntries, hireRules, forms, formRules } = options
-  return { world: worldOf(place), random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}), ...(reputationRules ? { reputationRules } : {}), ...(quests ? { quests } : {}), ...(settlementRoles ? { settlementRoles } : {}), ...(companionKinds ? { companionKinds } : {}), ...(companionRules ? { companionRules } : {}), ...(companionSlotRules ? { companionSlotRules } : {}), ...(hireEntries ? { hireEntries } : {}), ...(hireRules ? { hireRules } : {}), ...(forms ? { forms } : {}), ...(formRules ? { formRules } : {}) }
+  return { world: worldOf(place), hitReactions: options.hitReactions, random, monsterKinds, items, skills, classes: withLearnedSkills(classes, options.classId ?? 'warden', options.learned), ...gearData, enhancement, ...(deathRules ? { deathRules } : {}), ...(reputationRules ? { reputationRules } : {}), ...(quests ? { quests } : {}), ...(settlementRoles ? { settlementRoles } : {}), ...(companionKinds ? { companionKinds } : {}), ...(companionRules ? { companionRules } : {}), ...(companionSlotRules ? { companionSlotRules } : {}), ...(hireEntries ? { hireEntries } : {}), ...(hireRules ? { hireRules } : {}), ...(forms ? { forms } : {}), ...(formRules ? { formRules } : {}) }
 }
 
 /** 讀檔會丟掉職業技能清單以外的技能，所以測試用 learned 額外學會的技能要先併進建角職業的清單（最低學習等級 1）。 */

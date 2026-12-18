@@ -67,7 +67,7 @@ function resolveSpell(s: Session, state: CharacterState, monster: MonsterState, 
   announce(struck.filter(({ result }) => result.hit).map(({ actor, result }) => ({ target: actor, damage: result.damage })))
   let current = state
   for (const { actor, companion, result } of struck) {
-    emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: actor, hit: result.hit, damage: result.damage, ...(effect.kind === 'magic-damage' ? { magic: true as const } : {}) })
+    emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: actor, hit: result.hit, damage: result.damage, ...(effect.kind === 'magic-damage' ? { magic: true as const } : {}) }, result.absorbed)
     if (companion) applyOnCompanion(s, companion, result)
     else current = applyHit(s, current, result)
   }

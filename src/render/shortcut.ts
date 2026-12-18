@@ -4,6 +4,7 @@
  */
 export function onShortcut(handler: (code: string, event: KeyboardEvent) => void) {
   window.addEventListener('keydown', event => {
+    if (event.defaultPrevented || document.querySelector('#enter-world, dialog[open], .confirm-scrim, .scrim, .forge-entry')) return
     if (event.repeat || event.isComposing) return
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return

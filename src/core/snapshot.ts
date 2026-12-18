@@ -1,4 +1,6 @@
-import { bossSnapshots, savedBossTimers, type BossSnapshot } from './bosses'
+import type { HearthMark } from './hearth-ring'
+import { sameSpace, spaceOf, toLocal } from './overland'
+import { bossSnapshots, savedRespawnTimers, type BossSnapshot } from './bosses'
 import { characterSnapshot, type CharacterSnapshot } from './character'
 import { companionSlotsOf, type CompanionSlots } from './companion-slots'
 import { companionSnapshots, type CompanionSnapshot } from './companion-snapshot'
@@ -20,6 +22,7 @@ import { reputationTier } from './reputation'
 import { saveVersion, type SaveData } from './save'
 import { savedCompanions, savedForm } from './save-companions'
 import { attributesOf, bonusesFor, classOf, statsWith, type Session } from './session'
+import { captureResumeEffects } from './resume-effects'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
 import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
 import { storageRules } from '../data/storage'
@@ -29,8 +32,11 @@ import { boundSettlement, deathGradeAt, settlementsOf, zoneAt } from './zones'
 
 export interface Snapshot {
   readonly timeMs: number
-  /** 玩家目前所在的地圖（World.maps 的鍵）；怪物、NPC、地上道具都只列這張地圖的。 */
+  /** 玩家目前所在的區域（World.maps 的鍵）。 */
   readonly mapId: MapId
+  readonly hearthMark?: HearthMark
+  /** 啟用連續戶外時，怪物、NPC、地上道具共享的物理空間。 */
+  readonly spaceId?: string
   /** 玩家目前位置的死亡分級（畫面標示用，不自己判斷安全區矩形）。 */
   readonly deathGrade: DeathGrade
   /** 世界裡的據點（第一個在最前）：visited 是到訪過（傳送清單只列到訪的）、fee 是傳送到那裡的傳送費、here 是玩家站的地圖就是這個據點。 */
@@ -62,6 +68,7 @@ export interface Snapshot {
   readonly quests: readonly QuestSnapshot[]
   readonly groundItems: readonly GroundItemSnapshot[]
   readonly inventory: InventorySnapshot
+  readonly trackedRecipeId?: string
   readonly npcs: readonly NpcSnapshot[]
   /** 倉庫內容；不計入負重。 */
   readonly storage: readonly StorageEntrySnapshot[]
@@ -73,8 +80,9 @@ export interface Snapshot {
   readonly classSkills: readonly ClassSkillSnapshot[]
   /** 生效中的增益與剩餘時間。 */
   readonly buffs: readonly BuffSnapshot[]
-  /** 玩家身上的狀態（含護盾）：種類、強度與剩餘時間；只有形態存檔。 */
+  /** 玩家身上的狀態（含護盾）：種類、強度與剩餘時間。 */
   readonly statuses: readonly StatusSnapshot[]
+  readonly castRemainingMs?: number
   /** 目前的形態（外觀、修正、技能集規則與剩餘時間）；沒有形態為 null。形態的剩餘時間會存檔。 */
   readonly form: FormSnapshot | null
   /** 護盾目前還能吸收多少傷害；沒有護盾為 0（畫面疊在血條上）。 */
@@ -119,6 +127,8 @@ export function buildSnapshot(s: Session): Snapshot {
   return Object.freeze({
     timeMs: s.timeMs,
     mapId: s.mapId,
+    ...(s.hearthMark && { hearthMark: Object.freeze({ ...s.hearthMark }) }),
+    ...(s.world.overland && { spaceId: spaceOf(s.world, s.mapId) }),
     deathGrade: deathGradeAt(s.world, s.mapId, s.player.position),
     settlements: settlementSnapshots(s),
     zone: zoneSnapshot(s),
@@ -130,12 +140,14 @@ export function buildSnapshot(s: Session): Snapshot {
     companionSlots: Object.freeze(companionSlotsOf(s)),
     bosses: bossSnapshots(s),
     quests: questSnapshots(s),
-    groundItems: Object.freeze(s.ground.filter(item => item.mapId === s.mapId).map(groundItemSnapshot)),
+    groundItems: Object.freeze(s.ground.filter(item => sameSpace(s.world, item.mapId, s.mapId)).map(groundItemSnapshot)),
+    ...(s.trackedRecipeId ? { trackedRecipeId: s.trackedRecipeId } : {}),
     inventory: inventorySnapshot(
       s.inventory,
       s.gear,
       character && (held => statsWith(s, character, held)),
       character && (itemId => learnInfo(s.items, s.skills, classOf(s, character), character.level, s.learned, itemId)),
+      character ? classOf(s, character).expeditionCarry : undefined,
     ),
     npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, { highestLevel: character?.highestLevel ?? 0, reputation: character?.reputation ?? 0 }, s.reputationRules, npc.role === 'recruiter' ? hireOffersOf(s, npc.offers) : []))),
     storage: storageSnapshot(s.storage, s.gear),
@@ -144,6 +156,7 @@ export function buildSnapshot(s: Session): Snapshot {
     classSkills: Object.freeze(character ? classSkillSnapshots(classOf(s, character), s.skills, character.level, s.learned, s.skillSources, { weaponTypeId: playerWeapon(s).typeId, form: activeForm(s) }).map(entry => freezeDeep(entry)) : []),
     buffs: buffSnapshots(s.buffs, s.timeMs),
     statuses: statusSnapshots(s.playerStatus, s.timeMs),
+    ...(s.castEndsAt > s.timeMs ? { castRemainingMs: s.castEndsAt - s.timeMs } : {}),
     form: formSnapshot(s),
     shield: strengthOf(s.playerStatus, 'shield'),
     hotbar: hotbarSnapshot(s.hotbar, s.skills, s.cooldowns, s.timeMs, s.inventory.pack, s.items, activeForm(s)),
@@ -166,24 +179,26 @@ function savedInventory({ inventory }: Session): SaveData['inventory'] {
 /** 目前可存的狀態；建角前沒有東西可存，回傳 null。 */
 export function buildSave(s: Session, savedAt: Date): SaveData | null {
   if (!s.character) return null
-  const { x, y } = tileOf(s.player.position)
+  const { character } = s
+  const { x, y } = toLocal(s.world, s.mapId, tileOf(s.player.position))
   return {
     version: saveVersion,
     savedAt: savedAt.toISOString(),
-    character: { ...s.character, attributes: { ...s.character.attributes }, recoveryRecords: s.character.recoveryRecords.map(record => ({ ...record })) },
+    character: { ...character, attributes: { ...character.attributes }, recoveryRecords: character.recoveryRecords.map(record => ({ ...record })) },
     player: { mapId: s.mapId, x, y },
     inventory: savedInventory(s),
     storage: s.storage.map(({ itemId, enhancement, quantity }) => ({ itemId, enhancement, quantity })),
     hotbar: s.hotbar.map(entry => entry && { ...entry }),
     companions: savedCompanions(s),
     form: savedForm(s),
+    resumeEffects: captureResumeEffects(s),
     learnedSkills: [...s.learned],
     casualMode: s.casualMode,
     muted: s.muted,
     rates: { ...s.rates },
-    groundItems: savedGroundItems(s.ground, s.timeMs),
+    groundItems: savedGroundItems(s.world, s.ground, s.timeMs),
     visitedSettlements: [...s.visited],
-    bossRespawns: { ...savedBossTimers(s) },
+    bossRespawns: { ...savedRespawnTimers(s) },
     quests: savedQuests(s.questLog),
   }
 }

@@ -110,7 +110,7 @@ describe('回城', () => {
     expect(game.snapshot().inventory.pack).toMatchObject([{ item: { id: 'scroll' }, quantity: 1 }])
     expect(game.drainEvents()).toEqual([
       { type: 'item-used', itemId: 'scroll', name: '卷軸', rarity: 'common', enhancement: 0, hp: 0, mp: 0, satiety: 0 },
-      { type: 'returned-to-settlement' },
+      { type: 'returned-to-settlement', at: { x: 0, y: 0 } },
       { type: 'save-due' },
     ])
   })

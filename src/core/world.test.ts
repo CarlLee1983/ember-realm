@@ -142,7 +142,7 @@ describe('回城與死亡', () => {
 
     expect(game.drainEvents().filter(event => event.type === 'map-changed' || event.type === 'returned-to-settlement')).toEqual([
       { type: 'map-changed', mapId: 'a', name: '甲' },
-      { type: 'returned-to-settlement' },
+      { type: 'returned-to-settlement', at: { x: 0, y: 0 } },
     ])
     expect(game.snapshot()).toMatchObject({ mapId: 'a', player: { x: 0, y: 0 } })
   })

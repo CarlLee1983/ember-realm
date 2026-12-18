@@ -4,7 +4,7 @@ import { inSafeZone, isWalkable, type Tile } from './map'
 import { chebyshev } from './sight'
 import type { World } from './world'
 import { distancesFrom, entranceTiles, key } from './world-paths'
-import { zoneAt } from './zones'
+import { localZoneAt as zoneAt } from './zones'
 
 /** 地圖上的一個生成點（一般或首領）與它所屬的區（共用地圖用區域矩形判定）。 */
 interface PlacedSpawn {
@@ -37,9 +37,22 @@ function placedSpawns(world: World): readonly PlacedSpawn[] {
 export function checkSpawns(world: World, kinds: MonsterKinds): void {
   const spawns = placedSpawns(world)
   for (const map of Object.values(world.maps)) for (const spawn of map.bossSpawns) if (!kinds[spawn.kind]?.boss) throw new Error(`首領生成點 ${spawn.id} 的種類沒有首領欄位：${spawn.kind}`)
-  const bossIds = Object.values(world.maps).flatMap(map => map.bossSpawns.map(spawn => spawn.id))
-  const repeated = bossIds.find((id, index) => bossIds.indexOf(id) !== index)
-  if (repeated !== undefined) throw new Error(`首領生成點 id 重複：${repeated}`)
+  const timerIds = new Set<string>()
+  function timer(id: string, interval: number | undefined, boss: boolean) {
+    if (Object.hasOwn(Object.prototype, id)) throw new Error(`重生計時 id 不合法：${id}`)
+    if (boss && timerIds.has(id)) throw new Error(`首領生成點 id 重複：${id}`)
+    if (!id || timerIds.has(id)) throw new Error(`重生計時 id 空白或重複：${id}`)
+    if (!interval || !Number.isSafeInteger(interval) || interval < 1) throw new Error(`重生間隔必須是正整數：${id}`)
+    timerIds.add(id)
+  }
+  for (const map of Object.values(world.maps)) {
+    for (const { id, kind } of map.bossSpawns) timer(id, kinds[kind]?.boss?.respawnMs, true)
+  }
+  for (const map of Object.values(world.maps)) {
+    for (const { timerId, kind } of map.monsterSpawns) {
+      if (timerId !== undefined) timer(timerId, kinds[kind]?.respawnMs, false)
+    }
+  }
   for (const spawn of spawns) {
     if (!spawn.boss && kinds[spawn.kind]?.boss) throw new Error(`${spawn.label} 放了首領種類，首領要放在首領生成點`)
     const map = world.maps[spawn.mapId]

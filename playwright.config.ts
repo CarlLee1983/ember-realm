@@ -13,7 +13,8 @@ export default defineConfig({
     viewport: { width: 1920, height: 1080 },
   },
   webServer: {
-    command: `npm run dev -- --port ${port} --strictPort`,
+    // 使用獨立來源與連接埠，開發中的分頁可繼續執行，測試也不會存取其進度。
+    command: `pnpm run dev --port ${port} --strictPort --bypass-lock`,
     url: baseURL,
   },
 })

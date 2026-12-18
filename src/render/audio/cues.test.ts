@@ -24,3 +24,19 @@ describe('值得提示的掉落：稀有與史詩的音效與訊息', () => {
     expect(describeEvent(dropped('common'), () => '')).toBeNull()
   })
 })
+
+describe('傳送音效', () => {
+  it('回城卷與戒指有各自的聲音，戒指往返共用同一聲音', () => {
+    expect(cueFor({ type: 'returned-to-settlement', at: { x: 2, y: 0 } })).toBe('recall')
+    expect(cueFor({ type: 'returned-to-settlement', at: { x: 2, y: 0 }, source: 'hearth-ring' })).toBe('hearth')
+    expect(cueFor({ type: 'returned-to-hunt', at: { x: 5, y: 9 }, mapId: 'wild', name: '野外', x: 1, y: 2 })).toBe('hearth')
+  })
+
+  it('只有傳送師與燼符成交才播據點聲，開清單和發現據點保持安靜', () => {
+    expect(cueFor({ type: 'teleport-list-opened' })).toBeNull()
+    expect(cueFor({ type: 'settlement-discovered', settlementId: 'town', name: '城鎮' })).toBeNull()
+    const trip = { type: 'teleported', at: { x: 2, y: 0 }, fromMapId: 'wild', settlementId: 'town', name: '城鎮' } as const
+    expect(cueFor({ ...trip, source: 'teleporter', gold: 100 })).toBe('waystone')
+    expect(cueFor({ ...trip, source: 'charm', gold: 0 })).toBe('waystone')
+  })
+})

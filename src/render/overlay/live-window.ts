@@ -6,11 +6,15 @@ export interface LiveWindowView {
   key(): string | null
   /** 視窗內容；close 給「關閉」按鈕用。 */
   build(close: () => void): HTMLElement
+  /** 指紋不變時可局部更新，保留正在編輯的欄位。 */
+  refresh?(): void
 }
 
 export interface LiveWindow {
   open(): void
   close(): void
+  /** 在原位更新已開啟的視窗，沿用既有的逐幀排程。 */
+  refreshNow(): void
   isOpen(): boolean
 }
 
@@ -26,17 +30,22 @@ export function createLiveWindow(root: HTMLElement, view: LiveWindowView, slot: 
     panel = null
   }
 
-  function sync() {
+  function refreshNow() {
+    if (!panel) return
     const key = view.key()
     if (key === null) return close()
-    if (panel && key !== shown) {
+    if (key !== shown) {
       const next = view.build(close)
       next.classList.add(slotClass(slot))
       panel.replaceWith(next)
       panel = next
       shown = key
-    }
-    frame = requestAnimationFrame(sync)
+    } else view.refresh?.()
+  }
+
+  function sync() {
+    refreshNow()
+    if (panel) frame = requestAnimationFrame(sync)
   }
 
   function open() {
@@ -51,7 +60,7 @@ export function createLiveWindow(root: HTMLElement, view: LiveWindowView, slot: 
     frame = requestAnimationFrame(sync)
   }
 
-  return { open, close, isOpen: () => panel !== null }
+  return { open, close, refreshNow, isOpen: () => panel !== null }
 }
 
 /** 視窗標題列：標題與關閉鈕。 */

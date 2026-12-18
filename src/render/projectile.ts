@@ -1,22 +1,31 @@
-import Phaser from 'phaser'
 import type { Point } from '../core/map'
-import { palette } from './theme'
+import type { Aim } from './actor-sprite'
+import type { BattleFx, Delay } from './battle-fx'
+import { arrowLength } from './flight-arrow'
+import { hitArt } from './melee-fx'
 
-/** 飛行物的種類：箭（遠程武器）與法術（魔法傷害）。核心只回報「遠程」「魔法」旗標，飛行動畫由畫面自己畫。 */
 export type Flight = 'arrow' | 'spell'
+export const flightMs = 190
 
-const flightMs = 220
+/** 起點與終點傳入胸口座標。拉弓格的手比胸口高 13px，朝敵人伸出。 */
+export function bowString(from: Point, to: Point): Point {
+  const dx = to.x - from.x
+  return { x: from.x + Math.max(-14, Math.min(14, dx / 2)), y: from.y - 13 }
+}
 
-/** 從世界像素座標 from 飛到 to：箭是一根帶箭頭的線、朝飛行方向；法術是一顆發光的球。飛完就消失。 */
-export function flyProjectile(scene: Phaser.Scene, from: Point, to: Point, kind: Flight, depth: number): void {
-  const shape = scene.add.graphics().setDepth(depth)
-  if (kind === 'arrow') {
-    shape.lineStyle(2, palette.arrow).lineBetween(-8, 0, 5, 0)
-    shape.fillStyle(palette.arrow).fillTriangle(9, 0, 4, -3, 4, 3)
-  } else {
-    shape.fillStyle(palette.spell, 0.35).fillCircle(0, 0, 8)
-    shape.fillStyle(palette.spell).fillCircle(0, 0, 4)
+/** 箭尖向右，只有火球需要抵銷原圖的右上傾角。 */
+export function flyProjectile(fx: BattleFx, from: Aim, to: Aim, kind: Flight, hit: boolean, delay: number, player: boolean, impact: Delay = delay + flightMs): void {
+  const arrow = kind === 'arrow'
+  const place = () => {
+    const start = typeof from === 'function' ? from() : from
+    const end = typeof to === 'function' ? to() : to
+    const at = arrow && player ? bowString(start, end) : start
+    const angle = Math.atan2(end.y - at.y, end.x - at.x) + (arrow ? 0 : Math.atan2(39, 44))
+    return { at, to: end, angle }
   }
-  shape.setPosition(from.x, from.y).setRotation(Math.atan2(to.y - from.y, to.x - from.x))
-  scene.tweens.add({ targets: shape, x: to.x, y: to.y, duration: flightMs, onComplete: () => shape.destroy() })
+  let path = place()
+  fx.play(arrow ? 'illustrations/effects/arrow' : 'illustrations/effects/bolt', path.at, arrow ? arrowLength : 36, flightMs, {
+    projectile: true, arrow: arrow ? 'normal' : undefined, to: path.to, angle: path.angle, delay, alpha: 1, player, place: () => (path = place()),
+  })
+  if (hit) fx.play(hitArt, path.to, 28, 180, { delay: impact, alpha: 1, player, place: () => ({ at: path.to }) })
 }

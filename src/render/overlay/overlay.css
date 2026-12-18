@@ -29,58 +29,6 @@
   pointer-events: auto;
 }
 
-#overlay .create-window {
-  width: 520px;
-}
-
-#overlay .class-picker {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-#overlay .class-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 140px;
-}
-
-#overlay .class-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 6px 8px;
-  text-align: left;
-}
-
-#overlay .class-choice[aria-pressed='true'] {
-  border-color: var(--ember-label);
-  color: var(--ember-label);
-}
-
-#overlay .class-info {
-  flex: 1;
-  min-width: 0;
-}
-
-#overlay .class-detail {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
-  margin: 0 0 8px;
-}
-
-#overlay .class-detail dd {
-  margin: 0;
-}
-
-#overlay .class-tags,
-#overlay .class-summary {
-  margin: 0 0 8px;
-  color: var(--ember-muted);
-}
-
 #overlay .reset-window {
   width: 460px;
 }
@@ -94,11 +42,10 @@
 
 #overlay .slot-left {
   left: calc(var(--view-left, 0px) + 16px);
-  top: calc(var(--view-top, 0px) + 16px + var(--companion-bar-height, 0px));
-  max-height: calc(var(--view-height, 100vh) - 32px - 26px * var(--view-scale, 1) - var(--companion-bar-height, 0px));
 }
 
 #overlay .slot-right {
+  top: calc(var(--view-top, 0px) + 90px);
   right: calc(var(--view-right, 0px) + 16px);
 }
 
@@ -391,7 +338,6 @@
   flex: none;
   margin-right: 6px;
   vertical-align: middle;
-  image-rendering: pixelated;
 }
 
 #overlay .confirm-window {
@@ -600,83 +546,192 @@ body.picking-companion-target canvas {
   cursor: crosshair;
 }
 
-/* 狀態圖示列：底部面板上緣左側，內部解析度 960 的尺寸再依 --view-scale 縮放；視窗的最大高度留出這一列。 */
+/* 地名／快捷清單下方，每行七枚，含 +N 最多兩行。 */
 #overlay .status-bar {
+  --size: clamp(28px, calc(30px * var(--view-scale, 1)), 38px);
+  --cell: max(34px, var(--size));
   position: absolute;
-  left: calc(var(--view-left, 0px) + 8px * var(--view-scale, 1));
-  top: calc(var(--view-top, 0px) + var(--view-height, 100vh) - 26px * var(--view-scale, 1));
+  z-index: 3;
+  right: calc(var(--view-right, 0px) + 16px);
+  top: calc(var(--view-top, 0px) + 88px);
   display: flex;
-  gap: 4px;
-  align-items: flex-start;
-  transform: scale(var(--view-scale, 1));
-  transform-origin: 0 0;
+  width: max-content;
+  max-width: calc(7 * var(--cell) + 36px);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
   pointer-events: none;
+  font: 700 12px/16px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff7dc;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
 }
 
-#overlay .status-chip {
-  position: relative;
-  display: flex;
-  align-items: center;
+#overlay .status-bar:empty,
+#overlay:has(> .scrim) .status-bar {
+  display: none;
+}
+
+/* 右窗開啟時把增益列放在地圖左邊，讓出視窗標題與關閉鈕。 */
+#overlay:has(.slot-right) .status-bar {
+  right: calc(var(--view-right, 0px) + 340px);
+  top: calc(var(--view-top, 0px) + 16px);
+  z-index: 5;
+}
+
+/* 兩排倒數仍須留在地圖旁的上緣，不能遮住視窗按鈕。 */
+#overlay:has(.slot-right) .status-bar:has(.status-chip:nth-child(5)) {
+  --cell: 31px;
+  --size: 22px;
   gap: 2px;
-  box-sizing: border-box;
-  height: 22px;
-  padding: 0 3px 0 1px;
+  max-width: calc(7 * var(--cell) + 12px);
+  top: calc(var(--view-top) + 4px);
+  right: calc(var(--view-right) + 270px);
+}
+
+#overlay:has(.slot-left):not(:has(.slot-right)):has(.status-chip:nth-child(8)) .companion-bar {
+  max-height: min(calc(var(--view-height) * .6), calc(var(--view-height) - 224px));
+}
+
+#overlay .status-chip,
+#overlay .status-more {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: var(--cell);
+  min-width: 0;
+  gap: 1px;
+  padding: 0;
+  border: none;
+  background: transparent;
   font: inherit;
-  font-size: 10px;
-  color: var(--ember-text);
-  background: var(--ember-block-bg);
-  border: 2px solid var(--ember-border);
-  pointer-events: auto;
-}
-
-#overlay .status-chip.negative {
-  border-color: var(--ember-loss);
-}
-
-#overlay .status-chip.positive {
-  border-color: var(--ember-gain);
+  color: inherit;
+  text-shadow: inherit;
 }
 
 #overlay .status-chip.form {
-  border-color: #5aa7ff;
   cursor: pointer;
+  pointer-events: auto;
 }
 
-#overlay .status-chip .icon,
-#overlay .status-glyph {
-  width: 16px;
-  height: 16px;
+#overlay .status-chip .status-sigil {
+  width: var(--size);
+  height: var(--size);
   margin: 0;
-  image-rendering: pixelated;
+  object-fit: contain;
+  background: radial-gradient(closest-side, #11101bb0, #10101855 74%, transparent);
+  filter: drop-shadow(0 1px 2px #070409) drop-shadow(0 0 2px color-mix(in srgb, var(--sigil-color, #ffda97) 50%, transparent));
 }
 
-#overlay .status-glyph {
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--ember-label);
+#overlay .status-chip.positive:not(:focus, [data-hovered]) .status-sigil {
+  opacity: .89;
+}
+
+/* 負面狀態標記置於左上，和倒數前的暖色菱形分開。 */
+#overlay .status-chip.negative::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-inline: 5px solid transparent;
+  border-top: 8px solid #ff6258;
+  filter: drop-shadow(0 1px 1px #230507);
+}
+
+#overlay .status-chip.form .status-sigil {
+  border-radius: 50%;
+  outline: 1px solid #acd4ff;
+}
+
+#overlay .status-chip:focus-visible {
+  outline: 2px solid #fff1aa;
+}
+
+#overlay .status-time {
+  min-width: 1.4em;
+  text-align: center;
+  border-radius: 8px;
+  padding: 0 2px;
+  background: #0a0708ae;
+}
+
+#overlay .status-chip[data-expiring] .status-time {
+  color: #ffbc76;
+}
+
+#overlay .status-chip[data-expiring] .status-time::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  vertical-align: 3px;
+  margin-right: 4px;
+  transform: rotate(45deg);
+  background: currentColor;
 }
 
 #overlay .status-stacks {
   position: absolute;
-  top: -7px;
-  right: -4px;
-  min-width: 9px;
+  top: -3px;
+  right: -2px;
+  min-width: 10px;
   padding: 0 2px;
-  font-size: 9px;
-  line-height: 11px;
   text-align: center;
-  background: var(--ember-bg);
-  border: 1px solid var(--ember-label);
-  border-radius: 6px;
+  background: #1d1010;
+  border: 1px solid #ffdb83;
+  border-radius: 8px;
 }
 
 #overlay .status-more {
   align-self: center;
-  padding: 0 4px;
-  font-size: 11px;
-  color: var(--ember-muted);
+}
+
+#overlay .status-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: min(252px, 80vw);
+  padding: 6px 10px;
+  border: 1px solid #b58a53;
+  background: #18120ff5;
+  font: 14px/1.5 var(--ember-font);
+  color: #ffebc4;
+  overflow-wrap: anywhere;
+}
+
+#overlay .status-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 3px;
+  color: #ffdb90;
+}
+
+#overlay .status-heading span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #ffefcd;
+}
+
+#overlay .status-tooltip small:not(:empty) {
+  display: block;
+  margin-top: 3px;
+  color: #d6c5ac;
+  font-size: 13px;
+}
+
+/* 右側有追蹤面板時，提示讓出整個面板寬度，長說明也能向下換行。 */
+#overlay:has(.smith-tracker):not(:has(.window, .scrim, .forge-entry, [role="dialog"])) .status-tooltip {
+  top: 0;
+  right: max(316px, calc(100% + 8px));
+  box-sizing: border-box;
+  max-width: clamp(144px, calc(100vw - var(--view-left, 0px) - var(--view-right, 0px) - 348px - var(--status-reserve, 0px)), 274px);
+}
+
+#overlay:has(.slot-left) .status-bar {
+  --status-reserve: 426px;
 }
 
 #overlay .form-window .items .modifiers {
@@ -690,3 +745,79 @@ body.picking-companion-target canvas {
 #overlay [hidden] {
   display: none !important;
 }
+
+#overlay .gender-picker {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+#overlay .gender-picker label {
+  display: block;
+  position: relative;
+  cursor: pointer;
+}
+#overlay .gender-picker input[type=radio] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#overlay .gender-picker span {
+  pointer-events: none;
+  display: block;
+  min-width: 54px;
+  text-align: center;
+  font: bold 16px/32px var(--book, serif);
+  background: linear-gradient(#342a24, #171414);
+  color: #ddcdb1;
+  border: 1px solid #93754e;
+  box-shadow: inset 0 0 0 2px #160e08;
+}
+#overlay .gender-picker span::before { content: '◇'; margin-right: 4px; font-size: 12px; }
+#overlay .gender-picker :checked + span {
+  background: linear-gradient(#923c1d, #511b10);
+  color: #ffe8ac;
+  border-color: #ffd683;
+}
+#overlay .gender-picker :checked + span::before { content: '◆'; }
+#overlay .gender-picker label:hover span { filter: brightness(1.2); }
+#overlay .gender-picker :focus-visible + span { outline: 2px solid #fff1c7; outline-offset: 2px; }
+
+#overlay .options-window .toggle-field input[type=checkbox] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+/* 原生檔案欄保留鍵盤與選檔行為，外觀沿用遊戲的繁中按鈕。 */
+#overlay .file-field {
+  position: relative;
+  justify-content: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 16px;
+  border: 1px solid #b48b54;
+  box-shadow: inset 0 0 0 1px #20130a, inset 0 2px #fff3;
+  background: var(--hide, linear-gradient(#61422b, #301d13));
+  color: #ffe7b9;
+  cursor: pointer;
+}
+#overlay .file-field input[type=file] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#overlay .file-field:hover { filter: brightness(1.25); }
+#overlay .file-field:focus-within { outline: 2px solid #e5b755; outline-offset: 2px; }
+#overlay .options-window .actions { flex-wrap: wrap; gap: 8px; }

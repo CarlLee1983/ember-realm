@@ -9,6 +9,7 @@ export type MapId = string
  * 據點由有 settlement 欄位的地圖推導，第一個據點是新遊戲到訪的據點，也是位置對不上時載入的落點（見 zones.ts）。
  */
 export interface World {
+  readonly overland?: import('./overland').Overland
   readonly maps: Readonly<Record<MapId, GameMap>>
   /** 新遊戲開始的地圖；資料裡就是第一個據點的地圖。 */
   readonly start: MapId

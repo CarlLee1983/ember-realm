@@ -1,3 +1,4 @@
+import { classArtId, defaultGender, type Gender } from '../../data/appearance'
 import type { ClassDef, Classes } from '../../data/classes'
 import type { Skills } from '../../data/skills'
 import type { WeaponTypes } from '../../data/weapons'
@@ -17,7 +18,7 @@ function growthRating(value: number, all: readonly number[]): string {
   return value === Math.min(...all) ? '低' : '中'
 }
 
-function detailRows(classDef: ClassDef, { classes, skills, weaponTypes }: ClassPickerData): [string, string][] {
+export function detailRows(classDef: ClassDef, { classes, skills, weaponTypes }: ClassPickerData): [string, string][] {
   const all = Object.values(classes)
   const lastHp = (def: ClassDef) => def.hpGrowth.at(-1)?.[1] ?? 0
   const lastMp = (def: ClassDef) => def.mpGrowth.at(-1)?.[1] ?? 0
@@ -31,34 +32,31 @@ function detailRows(classDef: ClassDef, { classes, skills, weaponTypes }: ClassP
   ]
 }
 
-/** 建角第二步的職業選擇：左邊清單（名稱加定位），右邊詳情；選哪個由 onSelect 通知。 */
-export function createClassPicker(data: ClassPickerData, selectedId: string, onSelect: (classId: string) => void): { readonly element: HTMLElement } {
-  const detail = el('dl', { class: 'class-detail', 'data-testid': 'class-detail' })
-  const summary = el('p', { class: 'class-summary', 'data-testid': 'class-summary' })
-  const tags = el('p', { class: 'class-tags', 'data-testid': 'class-tags' })
-  const entries = Object.entries(data.classes).map(([classId, classDef]) => {
-    const choice = el('button', { type: 'button', class: 'class-choice', 'data-testid': `class-${classId}`, 'aria-pressed': 'false' }, el('strong', {}, classDef.name), el('span', {}, classDef.role))
-    return { classId, classDef, choice }
-  })
-
-  function show(classId: string) {
-    for (const entry of entries) entry.choice.setAttribute('aria-pressed', String(entry.classId === classId))
-    const chosen = entries.find(entry => entry.classId === classId)
-    if (!chosen) return
-    detail.replaceChildren(...detailRows(chosen.classDef, data).flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, value)]))
-    summary.textContent = chosen.classDef.summary
-    tags.textContent = chosen.classDef.tags.join('　')
-  }
-
-  for (const { classId, choice } of entries) {
-    choice.addEventListener('click', () => {
-      show(classId)
-      onSelect(classId)
+export function createAppearancePicker(initialId: string) {
+  let id = initialId
+  let explicit: Gender | undefined
+  const gender = () => explicit ?? defaultGender(id)
+  const image = el('img', { class: 'creation-art', alt: '' })
+  const element = el('fieldset', { class: 'gender-picker', 'aria-label': '性別' })
+  const radios = (['male', 'female'] as const).map(value => {
+    const radio = el('input', { type: 'radio', name: 'gender', value })
+    // 點選已勾選的預設值也表示玩家要保留這個選擇。
+    radio.addEventListener('click', () => {
+      explicit = value
+      show(id)
     })
+    element.append(el('label', {}, radio, el('span', {}, value === 'male' ? '男' : '女')))
+    return radio
+  })
+  function show(classId: string) {
+    id = classId
+    for (const radio of radios) radio.checked = radio.value === gender()
+    const art = classArtId(id, gender())
+    image.onerror = () => {
+      image.onerror = null
+      image.src = '/illustrations/classes/' + art + '.png'
+    }
+    image.src = '/detail/classes/' + art + '.png'
   }
-  show(selectedId)
-
-  return {
-    element: el('div', { class: 'class-picker' }, el('div', { class: 'class-list' }, ...entries.map(entry => entry.choice)), el('div', { class: 'class-info' }, tags, detail, summary)),
-  }
+  return { element, image, gender, show }
 }

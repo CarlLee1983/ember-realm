@@ -1,11 +1,19 @@
 import Phaser from 'phaser'
 import { hotbarPageSize, type HotbarSlotSnapshot } from '../core/hotbar'
+import { artSizes } from '../data/art'
 import type { AmmoDisplay } from './ammo-display'
 import { itemIcon, skillIcon } from './art'
 import { hotbarPageCount, hotbarPages } from './hotbar-page'
 import { colorValue, hudLayout, palette, panelDepth, rarityColors, textColors } from './theme'
 
+function updateText(label: Phaser.GameObjects.Text, text: string, color?: string) {
+  if (label.text !== text) label.setText(text)
+  if (color && label.style?.color !== color) label.setColor(color)
+}
+
 interface SlotParts {
+  rarity?: keyof typeof rarityColors | null
+  shade: number
   readonly key: Phaser.GameObjects.Text
   readonly icon: Phaser.GameObjects.Image
   readonly cooldown: Phaser.GameObjects.Text
@@ -49,6 +57,7 @@ export class HotbarView {
         })
       const icon = scene.add.image(x + hotbar.iconOffset.x, hotbar.y + hotbar.iconOffset.y, '__DEFAULT').setOrigin(0, 0)
       return {
+        shade: 0,
         key: text(x + 3, hotbar.y + 2, hotbar.keyFontSize, palette.panelLabel).setText(String(index + 1)),
         icon: icon.setScrollFactor(0).setDepth(panelDepth + 2).setVisible(false),
         cooldown: text(x + hotbar.slotWidth / 2, hotbar.y + hotbar.iconOffset.y + 16).setOrigin(0.5, 0.5),
@@ -82,36 +91,55 @@ export class HotbarView {
 
   update(slots: readonly HotbarSlotSnapshot[], ammo: AmmoDisplay | null) {
     const { hotbar } = hudLayout
-    this.ammo.setVisible(ammo !== null).setText(ammo?.text ?? '').setColor(ammo?.warn ? textColors.ammoWarn : textColors.body)
+    const { width, height } = artSizes.sprite
+    if (this.ammo.visible !== (ammo !== null)) this.ammo.setVisible(ammo !== null)
+    updateText(this.ammo, ammo?.text ?? '', ammo?.warn ? textColors.ammoWarn : textColors.body)
     const page = hotbarPages.current()
-    this.pageLabel.setText(`頁 ${page + 1}/${hotbarPageCount}（Tab 換頁）`)
-    this.frames.clear()
-    this.shades.clear()
-    slots.slice(page * hotbarPageSize, (page + 1) * hotbarPageSize).forEach((slot, index) => {
+    updateText(this.pageLabel, `頁 ${page + 1}/${hotbarPageCount}（Tab 換頁）`)
+    let framesChanged = false
+    let shadesChanged = false
+    for (const [index, parts] of this.slots.entries()) {
+      const slot = slots[page * hotbarPageSize + index]
+      const item = slot?.kind === 'item' ? slot : null
+      const skill = slot?.kind === 'skill' ? slot : null
+      const rarity = item?.item.rarity ?? null
+      if (parts.rarity !== rarity) {
+        parts.rarity = rarity
+        framesChanged = true
+      }
+
+      const remaining = skill?.skill.cooldownRemainingMs ?? 0
+      const shade = skill && remaining > 0 ? hotbar.slotHeight * (remaining / skill.skill.cooldownMs) : 0
+      if (parts.shade !== shade) {
+        parts.shade = shade
+        shadesChanged = true
+      }
+      updateText(parts.cooldown, remaining > 0 ? String(Math.ceil(remaining / 1000)) : '')
+      updateText(parts.blocked, skill?.formBlocked ? '封' : '')
+      updateText(parts.count, item ? String(item.quantity) : '', item?.quantity === 0 ? hotbar.dimColor : textColors.body)
+      updateText(parts.page, `頁${page + 1}`)
+
+      const icon = parts.icon
+      const texture = skill ? skillIcon(skill.effectiveSkillId) : item ? itemIcon(item.item.id) : null
+      if (texture !== null && icon.texture?.key !== texture) icon.setTexture(texture).setDisplaySize(width, height)
+      if (icon.visible !== !!slot) icon.setVisible(!!slot)
+      const alpha = skill?.formBlocked || item?.quantity === 0 ? 0.35 : 1
+      if (icon.alpha !== alpha) icon.setAlpha(alpha)
+    }
+
+    // 每層共用一張 Graphics。冷卻逐幀變動時只重畫遮罩，保留底框。
+    if (!framesChanged && !shadesChanged) return
+    if (framesChanged) this.frames.clear()
+    if (shadesChanged) this.shades.clear()
+    this.slots.forEach(({ rarity, shade }, index) => {
       const x = hotbar.x + index * hotbar.slotWidth
-      const parts = this.slots[index]
-      if (!parts) return
-      const border = slot?.kind === 'item' ? colorValue(rarityColors[slot.item.rarity]) : palette.hotbarSlotBorder
-      this.frames.fillStyle(palette.hotbarSlot).fillRect(x, hotbar.y, hotbar.slotWidth, hotbar.slotHeight)
-      this.frames.lineStyle(1, border).strokeRect(x + 0.5, hotbar.y + 0.5, hotbar.slotWidth - 1, hotbar.slotHeight - 1)
-      parts.cooldown.setText('')
-      parts.count.setText('')
-      parts.blocked.setText('')
-      parts.page.setText(`頁${page + 1}`)
-      parts.icon.setVisible(slot !== null).setAlpha(1)
-      if (slot?.kind === 'skill') {
-        const { cooldownMs, cooldownRemainingMs } = slot.skill
-        parts.icon.setTexture(skillIcon(slot.effectiveSkillId)).setAlpha(slot.formBlocked ? 0.35 : 1)
-        if (slot.formBlocked) parts.blocked.setText('封')
-        if (cooldownRemainingMs > 0) {
-          const shade = hotbar.slotHeight * (cooldownRemainingMs / cooldownMs)
-          this.shades.fillStyle(palette.cooldownShade, 0.6).fillRect(x + 1, hotbar.y + hotbar.slotHeight - shade, hotbar.slotWidth - 2, shade - 1)
-          parts.cooldown.setText(String(Math.ceil(cooldownRemainingMs / 1000)))
-        }
-      } else if (slot?.kind === 'item') {
-        const empty = slot.quantity === 0
-        parts.icon.setTexture(itemIcon(slot.item.id)).setAlpha(empty ? 0.35 : 1)
-        parts.count.setText(String(slot.quantity)).setColor(empty ? hotbar.dimColor : textColors.body)
+      if (framesChanged) {
+        const border = rarity ? colorValue(rarityColors[rarity]) : palette.hotbarSlotBorder
+        this.frames.fillStyle(palette.hotbarSlot).fillRect(x, hotbar.y, hotbar.slotWidth, hotbar.slotHeight)
+        this.frames.lineStyle(1, border).strokeRect(x + 0.5, hotbar.y + 0.5, hotbar.slotWidth - 1, hotbar.slotHeight - 1)
+      }
+      if (shadesChanged && shade > 0) {
+        this.shades.fillStyle(palette.cooldownShade, 0.6).fillRect(x + 1, hotbar.y + hotbar.slotHeight - shade, hotbar.slotWidth - 2, shade - 1)
       }
     })
   }

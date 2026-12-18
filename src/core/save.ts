@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { savedId } from './save-id'
 import { growthRules } from '../data/character'
 import { deathRules } from '../data/death'
 import { satietyRules } from '../data/satiety'
@@ -17,8 +18,12 @@ import { isValidRate } from './rates'
 import { savedCompanionSchema, savedFormSchema } from './save-companions'
 import { deriveStats } from './stats'
 
-/** 存檔結構的版本；改動結構時遞增，舊版存檔不相容就會被拒（不遷移）。 */
+/** 不相容的結構變動才遞增版本。v8 可缺性別與續玩效果，其他版本拒絕載入。 */
 export const saveVersion = 8
+
+// 正式配備最輕 0.5，負重上限約 800。預留換裝、掉落與舊存檔餘裕，
+// 防止少數合併紀錄在還原背包或拾取時展開成巨型陣列。倉庫另按實際格數檢查。
+const maxExpandedItems = 4096
 
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
@@ -38,6 +43,7 @@ const recordSchema = z.object({
 const characterSchemaFor = (classes: Classes) =>
   z
     .object({
+      gender: z.enum(['male', 'female']).optional(),
       name: z.string().refine(isValidName),
       classId: z.string().refine(id => Object.hasOwn(classes, id)),
       level: z.int().min(1).max(levelCap),
@@ -66,13 +72,17 @@ const characterSchemaFor = (classes: Classes) =>
     })
 
 /** 一件道具實例：道具 id 加強化階（非負整數，缺省 0）。強化階超過資料上限、掛在不可強化的欄位或道具上，載入時夾回合法值；堆疊型道具帶強化階大於 0 則整份拒絕（見 saveSchemaFor）。 */
-const instanceFields = { itemId: z.string(), enhancement: z.int().min(0).default(0) }
+const instanceFields = { itemId: savedId, enhancement: z.int().min(0).default(0) }
 
 /** 背包與倉庫共用的清單；裝備每件一筆。資料表裡沒有的道具 id 載入時丟掉，所以這裡只驗形狀。 */
 const packSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1) }))
 
+// z.record 會先略過 __proto__，必須在它複製字典之前拒絕這個鍵。
+const savedRecord = <T extends z.ZodType>(value: T) =>
+  z.unknown().refine(raw => !raw || !Object.hasOwn(raw, '__proto__')).pipe(z.record(savedId, value))
+
 /** 身上裝備：欄位 id 對各格的道具實例（戒指兩格）；欄位不存在或放了不屬於它的道具，載入時當作不存在。 */
-const equipmentSchema = z.record(z.string(), z.array(z.object(instanceFields).nullable()))
+const equipmentSchema = savedRecord(z.array(z.object(instanceFields).nullable()))
 
 /** 背包的一筆：限時道具另帶剩餘毫秒（非負整數；超過期限夾回期限、0 載入時丟掉，見 restoreInventory）；限時道具缺它整份存檔被拒（見 saveSchemaFor）。 */
 const inventoryPackSchema = z.array(z.object({ ...instanceFields, quantity: z.int().min(1), remainingMs: z.int().min(0).optional() }))
@@ -82,7 +92,7 @@ const inventorySchema = z.object({
   pack: inventoryPackSchema,
   equipment: equipmentSchema,
   /** 彈藥欄：道具 id 加數量；沒放為 null。 */
-  ammo: z.object({ itemId: z.string(), quantity: z.int().min(1) }).nullable(),
+  ammo: z.object({ itemId: savedId, quantity: z.int().min(1) }).nullable(),
 })
 
 /** 地上道具的內容：道具只存實例與數量，名稱與稀有度載入時依資料表重建。 */
@@ -93,9 +103,28 @@ const groundLootSchema = z.discriminatedUnion('kind', [
 
 /** 快捷欄一格：只驗形狀，資料表裡沒有的技能或道具 id 載入時清成空格。 */
 const hotbarEntrySchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('skill'), skillId: z.string() }),
-  z.object({ kind: z.literal('item'), itemId: z.string() }),
+  z.object({ kind: z.literal('skill'), skillId: savedId }),
+  z.object({ kind: z.literal('item'), itemId: savedId }),
 ])
+
+// 增益只保存來源與剩餘遊戲時間，效果數值由載入時的道具、技能資料重建。
+const remainingMs = z.int().min(1)
+const timerFields = { skillId: z.string().min(1), remainingMs }
+const timer = z.strictObject(timerFields)
+const shield = z.strictObject({ ...timerFields, strength: z.int().min(1) })
+const resumeEffectsSchema = z.strictObject({
+  buffs: z.array(timer),
+  cooldowns: z.array(timer),
+  castRemainingMs: remainingMs.optional(),
+  shield: shield.optional(),
+  stealth: timer.optional(),
+  combo: z.strictObject({ stacks: z.int().min(1), remainingMs }).optional(),
+  trackedRecipeId: z.string().min(1).optional(),
+  hearthMark: z.strictObject({ mapId: z.string().min(1), x: z.int().min(0), y: z.int().min(0) }).optional(),
+  hires: z.array(z.strictObject({
+    hireId: z.string().min(1), remainingMs, buffs: z.array(timer), shield: shield.optional(),
+  })).max(hireRules.limit).optional(),
+})
 
 const saveObjectFor = (classes: Classes) =>
   z.object({
@@ -103,28 +132,29 @@ const saveObjectFor = (classes: Classes) =>
     /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
     savedAt: z.iso.datetime(),
     character: characterSchemaFor(classes),
+    resumeEffects: resumeEffectsSchema.optional(),
     /** 玩家所在的地圖與格子；怪物不存，載入時依地圖資料重新生成。地圖 id 或位置在資料裡對不上時，載入回到第一個據點的出生點。 */
-    player: z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0) }),
+    player: z.object({ mapId: savedId, x: z.int().min(0), y: z.int().min(0) }),
     /** 金幣、背包與身上裝備。 */
     inventory: inventorySchema,
     /** 各地圖地上的道具與它們還能停留多久（毫秒）；死亡掉落的裝備要能撐過重新載入。 */
-    groundItems: z.array(z.object({ mapId: z.string(), x: z.int().min(0), y: z.int().min(0), remainingMs: z.int().min(1), loot: groundLootSchema })),
+    groundItems: z.array(z.object({ mapId: savedId, x: z.int().min(0), y: z.int().min(0), remainingMs: z.int().min(1), loot: groundLootSchema })),
     /** 到訪過的據點 id（見 GLOSSARY「到訪」）；只驗形狀，資料表沒有的據點載入時丟掉。 */
-    visitedSettlements: z.array(z.string()),
-    /** 首領重生計時（見 GLOSSARY「首領生成點」）：首領生成點 id 對剩餘毫秒，只存計時中的；活著的首領血量不存，載入是滿血新首領。資料表沒有的生成點載入時丟掉，剩餘毫秒超過該種類的間隔夾回間隔。 */
-    bossRespawns: z.record(z.string(), z.int().min(0)),
+    visitedSettlements: z.array(savedId),
+    /** 沿用 v8 欄位，保存首領與化身獵物生成點的剩餘毫秒。載入時只採用已知生成點並按種類限制間隔。 */
+    bossRespawns: savedRecord(z.int().min(0)),
     /** 等級任務的狀態（見 GLOSSARY「等級任務」）：任務 id 對進行中（帶擊殺計數，非負整數；收集型恆為 0，進度看背包）或已完成。資料表沒有的任務載入時丟掉，擊殺計數超過需要的量夾回需要的量；進行中的任務多於一個整筆拒絕。 */
-    quests: z.record(z.string(), z.discriminatedUnion('state', [z.object({ state: z.literal('active'), kills: z.int().min(0) }), z.object({ state: z.literal('done') })])),
+    quests: savedRecord(z.discriminatedUnion('state', [z.object({ state: z.literal('active'), kills: z.int().min(0) }), z.object({ state: z.literal('done') })])),
     /** 倉庫內容（不計負重）。 */
     storage: packSchema,
-    /** 快捷欄配置（固定格數，兩頁共 16 格，空格為 null；目前頁不存）。冷卻與增益不存：重新載入視同結束。 */
+    /** 快捷欄配置（固定格數，兩頁共 16 格，空格為 null；目前頁不存）。 */
     hotbar: z.array(hotbarEntrySchema.nullable()).length(hotbarSize),
     /** 雇用的傭兵（召喚物不存）；數量上限見 saveSchemaFor，資料表沒有的種類載入時丟掉，HP 與剩餘契約載入時夾值。 */
     companions: z.array(savedCompanionSchema),
     /** 形態（沒有形態是 null）；資料表沒有的形態載入時丟掉，剩餘時間載入時夾在可能的最長持續時間內。 */
     form: savedFormSchema,
     /** 已學會的技能 id；只驗形狀，資料表沒有的技能載入時丟掉，快捷欄引用沒學會的技能也一併清成空格。 */
-    learnedSkills: z.array(z.string()),
+    learnedSkills: z.array(savedId),
     /** 休閒模式（見 GLOSSARY）：死亡只扣經驗，不降級、不掉裝備。 */
     casualMode: z.boolean(),
     /** 靜音（音效與背景音樂）；只有畫面層用它，核心規則不讀。 */
@@ -139,16 +169,51 @@ const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
     const { character, inventory, storage, groundItems, quests, companions, form } = ctx.value
     if (Object.values(quests).filter(state => state.state === 'active').length > 1) ctx.issues.push({ code: 'custom', message: '進行中的等級任務多於一個', input: quests, path: ['quests'] })
     if (companions.length > hireRules.limit) ctx.issues.push({ code: 'custom', message: '傭兵多於資料的同時上限', input: companions, path: ['companions'] })
-    const checkStackable = (entry: { itemId: string; enhancement: number }, path: (string | number)[]) => {
+    let expandedItems = 0
+    // 卸裝不改變裝備總數；整批丟下也必須符合地上單筆上限。
+    let equipmentCount = Object.values(inventory.equipment).reduce((sum, cells) => sum + cells.filter(Boolean).length, 0)
+    let timedCount = 0
+    // 彈藥卸下會與背包合併。倉庫獨立計算，防止領到同種物品後無法讀檔。
+    const stacks = { pack: new Map<string, number>(), storage: new Map<string, number>() }
+    const ammo = inventory.ammo
+    const limit = ammo && gear.items[ammo.itemId]?.ammo?.stackLimit
+    if (ammo && limit) stacks.pack.set(ammo.itemId, Math.min(limit, ammo.quantity))
+    const checkEntry = (entry: { itemId: string; enhancement: number; quantity: number }, location: 'pack' | 'storage' | 'ground', index: number) => {
       const def = Object.hasOwn(gear.items, entry.itemId) ? gear.items[entry.itemId] : undefined
-      if (def && isStackable(def.kind) && entry.enhancement > 0) ctx.issues.push({ code: 'custom', message: '堆疊型道具不能有強化階', input: entry.enhancement, path: [...path, 'enhancement'] })
+      if (!def) return
+      const path = location === 'pack' ? ['inventory', 'pack', index] : location === 'storage' ? ['storage', index] : ['groundItems', index, 'loot']
+      const individual = def.timed || !isStackable(def.kind)
+      if (location !== 'ground' && !individual) {
+        const quantity = (stacks[location].get(entry.itemId) ?? 0) + entry.quantity
+        stacks[location].set(entry.itemId, quantity)
+        if (!Number.isSafeInteger(quantity)) ctx.issues.push({ code: 'custom', message: '合併後數量超出安全整數', input: entry.quantity, path: [...path, 'quantity'] })
+      }
+      // 地上每筆保留原數量，拾取時只展開這一筆。背包合併列則會同時展開。
+      if (location === 'ground' && individual && entry.quantity > maxExpandedItems) {
+        ctx.issues.push({ code: 'custom', message: '地上單筆裝備與限時道具數量過多', input: entry.quantity, path: [...path, 'quantity'] })
+      }
+      if (location === 'pack' && individual) {
+        if (def.timed) timedCount += entry.quantity
+        else equipmentCount += entry.quantity
+      }
+      if (location === 'pack' && individual && entry.quantity > 1) {
+        if (expandedItems <= maxExpandedItems && expandedItems + entry.quantity > maxExpandedItems) {
+          ctx.issues.push({ code: 'custom', message: '裝備與限時道具展開數量過多', input: entry.quantity, path: [...path, 'quantity'] })
+        }
+        expandedItems += entry.quantity
+      }
+      if (isStackable(def.kind) && entry.enhancement > 0) ctx.issues.push({ code: 'custom', message: '堆疊型道具不能有強化階', input: entry.enhancement, path: [...path, 'enhancement'] })
     }
     inventory.pack.forEach((entry, index) => {
-      checkStackable(entry, ['inventory', 'pack', index])
+      checkEntry(entry, 'pack', index)
       if (entry.remainingMs === undefined && Object.hasOwn(gear.items, entry.itemId) && gear.items[entry.itemId]?.timed) ctx.issues.push({ code: 'custom', message: '限時道具缺少剩餘毫秒', input: entry.itemId, path: ['inventory', 'pack', index, 'remainingMs'] })
     })
-    storage.forEach((entry, index) => checkStackable(entry, ['storage', index]))
-    groundItems.forEach(({ loot }, index) => loot.kind === 'item' && checkStackable(loot, ['groundItems', index, 'loot']))
+    // 限時道具逐件計時、不能丟下。最輕 0.1，即使負重 1,000 也不會超過一萬件。
+    if (equipmentCount > maxExpandedItems || timedCount > 10_000) {
+      ctx.issues.push({ code: 'custom', message: '背包與穿戴實例過多', input: inventory.pack.length, path: ['inventory', 'pack'] })
+    }
+    storage.forEach((entry, index) => checkEntry(entry, 'storage', index))
+    groundItems.forEach(({ loot }, index) => loot.kind === 'item' && checkEntry(loot, 'ground', index))
     if (savedSlotsUsed(storage, gear.items) > storageRules.slotLimit) ctx.issues.push({ code: 'custom', message: '倉庫格數超過上限', input: storage.length, path: ['storage'] })
     const classDef = Object.hasOwn(classes, character.classId) ? classes[character.classId] : undefined
     if (!classDef) return

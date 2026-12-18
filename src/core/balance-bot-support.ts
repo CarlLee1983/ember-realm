@@ -25,13 +25,13 @@ export const usableBy = (classDef: ClassDef, strategy: BotStrategy, item: Pick<I
   (item.armorMaterial === undefined || classDef.armorMaterials.includes(item.armorMaterial))
 
 /** 典型玩家不去碰打不動的怪：策略指定的輸出（近戰、遠程或主力法術，物理要扣防禦）要在 KILL_WITHIN_MS 內打倒它。 */
-const KILL_WITHIN_MS = 40_000
-export const canKill = (monster: { readonly kind: string; readonly maxHp: number }, strategy: BotStrategy, derived: DerivedStats) => {
+export const KILL_WITHIN_MS = 40_000
+export const canKill = (monster: { readonly kind: string; readonly hp: number }, damageRule: BotStrategy['damage'], derived: DerivedStats) => {
   const kind = monsterKinds[monster.kind]
   if (kind === undefined) return false
-  const { stat, bonus = 0, ignoresDefense } = strategy.damage
+  const { stat, bonus = 0, ignoresDefense } = damageRule
   const damage = derived[stat] + bonus - (ignoresDefense ? 0 : kind.defense)
-  return monster.maxHp / Math.max(1, damage) <= KILL_WITHIN_MS / 1000
+  return monster.hp / Math.max(1, damage) <= KILL_WITHIN_MS / 1000
 }
 
 /** 等級任務的目標在這一區：擊殺型看目標怪物是不是這區的一般怪，收集型看任務道具是不是這區一般怪的掉寶。 */

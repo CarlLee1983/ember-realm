@@ -1,0 +1,56 @@
+#overlay .smith-tracker {
+  position:absolute;
+  --tracker-top:88px;
+  top:calc(var(--view-top,0px) + var(--tracker-top));
+  right:calc(var(--view-right,0px) + 16px);
+  z-index:2;
+  max-width:calc(100vw - 32px);
+  pointer-events:auto;
+  color:#f5e1bc;
+  font:14px/1.45 var(--ember-font);
+  background:linear-gradient(115deg,#30261cf7,#151419f7);
+  border:1px solid #b18a56;
+  box-shadow:inset 0 0 0 2px #130f0b,0 3px 9px #0008;
+}
+#overlay:has(:is(.window,.scrim,.forge-entry,[role="dialog"])) .smith-tracker,
+#overlay .smith-tracker [hidden] {display:none}
+#overlay .smith-tracker button {
+  padding:5px 9px;
+  border:1px solid #84613e;
+  background:linear-gradient(#453423,#241b13);
+}
+#overlay .smith-tracker button:enabled:is(:hover,:focus-visible) {color:#ffdc93;border-color:#efbe73}
+#overlay .smith-tracker > button {
+  width:100%;
+  border:0;
+  padding:7px 12px 10px;
+  color:#ffe4a6;
+  background:linear-gradient(to right,#ac7936,#f4d189 var(--gathered),#514332 var(--gathered)) bottom/100% 3px no-repeat;
+}
+#overlay .smith-tracker > button:after {content:'　▾'}
+#overlay .smith-tracker > button[aria-expanded=true]:after {content:'　▴'}
+#overlay .smith-details {font-size:13px}
+#overlay .smith-cost,#overlay .smith-route {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#overlay .smith-cost {padding:7px 10px;border-bottom:1px solid #705332}
+#overlay .smith-routes {
+  position:relative;
+  width:min(286px,calc(100vw - 36px));
+  box-sizing:border-box;
+  max-height:max(56px, calc(var(--view-height,100vh) - var(--tracker-top) - 160px));
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-color:#a78451 #191410;
+  padding:0 10px 9px;
+}
+#overlay .smith-routes strong {display:block;padding:6px 0;color:#edbd77;background:#30251c}
+#overlay .smith-jumps button.collected {color:#b6e8ac}
+#overlay .smith-route {padding:5px 0;border-top:1px solid #60472a80}
+#overlay .smith-routes small {display:block;color:#c9b697;font-size:12px}
+#overlay .smith-jumps {display:flex;gap:3px;padding:5px 7px;justify-content:space-between}
+#overlay .smith-jumps button {font-size:12px;padding:5px;flex:auto}
+#overlay:has(.status-chip) .smith-tracker {
+  --tracker-top:154px;
+}
+#overlay:has(.status-chip:nth-child(8)) .smith-tracker {
+  --tracker-top:216px;
+}

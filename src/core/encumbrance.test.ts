@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { loadBand } from './encumbrance'
+import { withExpeditionCapacity } from '../adventure'
 import type { LootTable } from '../data/loot'
 import { parseMap } from './map'
 import { createGame } from './game'
@@ -216,4 +218,27 @@ describe('超重：不能自己出手', () => {
     expect(game.snapshot().player.target).toBeNull()
     expect(game.snapshot().inventory).toMatchObject({ weight: 80, capacity: 90 })
   })
+})
+
+it('試玩達 50%、83%、100% 當下換檔，實際容量也依百分之一重量比較', () => {
+  expect([49.99, 50, 82.99, 83, 99.99, 100].map(weight => loadBand(weight, 100, true)))
+    .toEqual(['normal', 'heavy', 'heavy', 'overloaded', 'overloaded', 'full'])
+  expect(loadBand(494.67, 596, true)).toBe('heavy')
+  expect(loadBand(494.68, 596, true)).toBe('overloaded')
+})
+
+it('試玩滿載可喝藥與卸貨，降至一半以下才恢復自然回復', () => {
+  const game = withPack([entry('shell', 595), entry('tonic')], { classes: withExpeditionCapacity(testClasses), character: { hp: 20 } })
+  expect(game.snapshot().inventory.load).toBe('full')
+  expect(game.dispatch({ type: 'use-item', itemId: 'tonic' })).toEqual({ ok: true })
+  expect(game.snapshot().inventory.load).toBe('overloaded')
+  expect(game.dispatch({ type: 'drop', itemId: 'shell', quantity: 297 })).toEqual({ ok: true })
+  expect(game.snapshot().inventory.load).toBe('heavy')
+  const hp = game.snapshot().character!.hp
+  collect(game, 6000)
+  expect(game.snapshot().character!.hp).toBe(hp)
+  game.dispatch({ type: 'drop', itemId: 'shell' })
+  expect(game.snapshot().inventory.load).toBe('normal')
+  collect(game, 6000)
+  expect(game.snapshot().character!.hp).toBeGreaterThan(hp)
 })

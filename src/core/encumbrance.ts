@@ -6,9 +6,17 @@ import { encumbranceRules } from '../data/character'
  */
 export type LoadBand = 'normal' | 'heavy' | 'overloaded' | 'full'
 
-export function loadBand(weight: number, capacity: number): LoadBand {
+export const expeditionLoadPercent = { heavy: 50, overloaded: 83 } as const
+
+export function loadBand(weight: number, capacity: number, expeditionCarry = false): LoadBand {
   if (weight === 0) return 'normal'
   if (weight >= capacity) return 'full'
+  if (expeditionCarry) {
+    // 總重量精確到 0.01，換成整數後比較，避免 83% 邊界的浮點誤差。
+    const hundredths = Math.round(weight * 100)
+    if (hundredths >= capacity * expeditionLoadPercent.overloaded) return 'overloaded'
+    return hundredths >= capacity * expeditionLoadPercent.heavy ? 'heavy' : 'normal'
+  }
   if (weight > capacity * encumbranceRules.overloadedAbove) return 'overloaded'
   return weight > capacity * encumbranceRules.heavyAbove ? 'heavy' : 'normal'
 }

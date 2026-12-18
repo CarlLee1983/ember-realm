@@ -58,6 +58,7 @@ export function enhancedName({ name, enhancement }: Pick<ItemInfo, 'name' | 'enh
 
 /** 資料表裡沒有這個 id 時回傳 null（存檔來自別的版本、被竄改）。 */
 export function itemInfo(items: Items, id: string): ItemInfo | null {
+  if (!Object.hasOwn(items, id)) return null
   const def = items[id]
   if (!def) return null
   const { name, kind, rarity, weight, price, bonuses = {}, minLevel, use, quest, slot, weaponType, armorMaterial, classRestriction, range, intervalMs, ammo } = def

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { previewSale, purchaseLimit, isSaleJunk, buyItem } from './shop'
 import type { GameEvent } from './events'
 import { parseMap, type NpcDef } from './map'
-import { collectUntil, createGameWithInventory, createTestGame, type InventoryFixture, type TestGameOptions, noGear, wearing } from './test-support'
+import { collectUntil, createGameWithInventory, createTestGame, type InventoryFixture, type TestGameOptions, testItems, noGear, wearing } from './test-support'
 
 const merchant: NpcDef = {
   id: 'shop',
@@ -382,5 +383,104 @@ describe('金幣上限', () => {
 
     expect(game.dispatch({ type: 'sell', itemId: 'sword', quantity: 3 })).toEqual({ ok: true })
     expect(game.snapshot().inventory.gold).toBe(2_000_000_000)
+  })
+})
+
+describe('商店：整批賣出', () => {
+  const potion = { itemId: 'potion', quantity: 2, enhancement: 0, unitPrice: 2 }
+  const sword = { itemId: 'sword', quantity: 1, enhancement: 0, unitPrice: 5 }
+  const sale = { type: 'sell-batch', npcId: 'shop', lines: [potion, sword] } as const
+
+  it('背包順序相反、同類增加時仍只賣指定數量，各筆成交後只存一次', () => {
+    const game = townGame({ gold: 7, pack: [entry('sword'), entry('potion', 5), entry('vest')] })
+    expect(game.dispatch(sale)).toEqual({ ok: true })
+    expect(game.snapshot().inventory).toMatchObject({ gold: 16, pack: [{ item: { id: 'potion' }, quantity: 3 }, { item: { id: 'vest' } }] })
+    expect(game.drainEvents()).toMatchObject([
+      { type: 'transaction', action: 'sell', itemId: 'potion', quantity: 2, gold: 4 },
+      { type: 'transaction', action: 'sell', itemId: 'sword', quantity: 1, gold: 5 },
+      { type: 'save-due' },
+    ])
+  })
+
+  it('最後一筆失效時整批取消，金幣、背包與穿戴不變，也不發交易或存檔事件', () => {
+    const game = townGame({ gold: 8, pack: [entry('vest'), entry('potion', 5), entry('sword'), entry('arrow'), entry('token'), { ...entry('waystone'), remainingMs: 2000 }, { ...entry('timer'), remainingMs: 5000 }], ...wearing({ weapon: 'blade' }) }, {
+      items: {
+        ...testItems,
+        token: { name: '任務', price: 80, weight: 0, kind: 'misc', rarity: 'common', quest: true },
+        timer: { name: '限時', price: 20, weight: 0, kind: 'misc', rarity: 'common', timed: { durationMs: 6000 } },
+      },
+    })
+    const before = game.snapshot().inventory
+    const cases = [
+      [potion, 'invalid-quantity'],
+      [{ ...sword, quantity: 2 }, 'invalid-quantity'],
+      [{ ...sword, quantity: 0 }, 'invalid-quantity'],
+      [{ ...sword, quantity: 1.2 }, 'invalid-quantity'],
+      [{ ...sword, enhancement: -1 }, 'invalid-quantity'],
+      [{ ...sword, quantity: Number.MAX_SAFE_INTEGER + 1 }, 'invalid-quantity'],
+      [{ ...sword, unitPrice: 6 }, 'price-changed'],
+      [{ ...sword, itemId: 'blade' }, 'item-equipped'],
+      [{ ...sword, itemId: 'missing' }, 'item-not-found'],
+      [{ ...sword, itemId: 'arrow', unitPrice: 0 }, 'not-sellable'],
+      [{ ...sword, itemId: 'waystone', unitPrice: 50 }, 'item-bound'],
+      [{ ...sword, itemId: 'token', unitPrice: 40 }, 'item-bound'],
+      [{ ...sword, itemId: 'timer', unitPrice: 10 }, 'not-sellable'],
+    ] as const
+    for (const [last, reason] of cases) {
+      expect(game.dispatch({ ...sale, lines: [potion, last] })).toEqual({ ok: false, reason })
+      expect(game.snapshot().inventory).toEqual(before)
+      expect(game.drainEvents()).toEqual([])
+    }
+  })
+
+  it('拒絕空單、離開商人、指定錯誤商人及最後一筆超過金幣上限，剛好達上限仍能成交', () => {
+    const pack = [entry('sword'), entry('potion', 2)]
+    const game = townGame({ pack, gold: 1_999_999_992 })
+    const before = game.snapshot().inventory
+    expect(game.dispatch({ ...sale, lines: [] })).toEqual({ ok: false, reason: 'invalid-quantity' })
+    expect(game.dispatch(sale)).toEqual({ ok: false, reason: 'gold-cap' })
+    expect(game.dispatch({ ...sale, npcId: 'other' })).toEqual({ ok: false, reason: 'out-of-reach' })
+    expect(atVault({ pack }).dispatch(sale)).toEqual({ ok: false, reason: 'out-of-reach' })
+    expect(game.snapshot().inventory).toEqual(before)
+    expect(game.drainEvents()).toEqual([])
+    const fits = townGame({ pack, gold: 1_999_999_991 })
+    expect(fits.dispatch(sale)).toEqual({ ok: true })
+    expect(fits.snapshot().inventory.gold).toBe(2_000_000_000)
+  })
+
+  it('依強化階分組預覽，調價後不能沿用舊報價', () => {
+    const game = townGame({ gold: 30, pack: [entry('sword'), { ...entry('sword'), enhancement: 1 }, entry('sword'), entry('shell')] })
+    const lines = [{ ...sword, enhancement: 1 }, { ...sword, quantity: 2 }]
+    const inventory = game.snapshot().inventory
+    expect(previewSale(inventory, lines)).toEqual({ ok: true, gold: 15, weight: 1 })
+    expect(previewSale(inventory, lines, 1.5)).toEqual({ ok: false, reason: 'price-changed' })
+    expect(previewSale(inventory, [{ ...sword, quantity: 3 }])).toEqual({ ok: false, reason: 'invalid-quantity' })
+    expect(previewSale({ ...inventory, gold: 1_999_999_986 }, lines)).toEqual({ ok: false, reason: 'gold-cap' })
+    expect(game.dispatch({ ...sale, lines })).toEqual({ ok: true })
+    expect(game.snapshot().inventory).toMatchObject({ gold: 45, weight: 1, pack: [{ item: { id: 'shell' } }] })
+  })
+
+  it('全選只納入普通、未強化、有正賣價、未綁定且不限時的雜物', () => {
+    const [shell, potion] = townGame({ pack: [entry('shell'), entry('potion')] }).snapshot().inventory.pack
+    expect(isSaleJunk(shell)).toBe(true)
+    expect(isSaleJunk(potion)).toBe(false)
+    expect(isSaleJunk({ ...shell, remainingMs: 1000 })).toBe(false)
+    for (const patch of [{ rarity: 'rare' }, { enhancement: 1 }, { bound: true }, { quest: true }, { price: 1 }] as const) {
+      expect(isSaleJunk({ ...shell, item: { ...shell.item, ...patch } })).toBe(false)
+    }
+  })
+
+  it('最大購買量計入穿戴與彈藥，小數剛好滿載能買，缺錢或超重可為零', () => {
+    const inventory = { gold: 2000, pack: [], equipment: { weapon: [{ itemId: 'sword', enhancement: 0 }] }, ammo: { itemId: 'arrow', quantity: 2 } }
+    const stock = [{ itemId: 'arrow', price: 1 }]
+    expect(buyItem(inventory, testItems, stock, 'arrow', 898, 94, 1).ok).toBe(true)
+    expect(buyItem(inventory, testItems, stock, 'arrow', 899, 94, 1)).toEqual({ ok: false, reason: 'overweight' })
+    const wallet = { gold: 2000, weight: 4.2, capacity: 94 }
+    expect(purchaseLimit(wallet, 1, 0.1)).toBe(898)
+    expect(purchaseLimit(wallet, 3, 0.1)).toBe(666)
+    expect(purchaseLimit(wallet, 2001, 0.1)).toBe(0)
+    expect(purchaseLimit({ ...wallet, weight: 94 }, 1, 0.1)).toBe(0)
+    expect(purchaseLimit({ ...wallet, weight: 95 }, 1, 0)).toBe(0)
+    expect(purchaseLimit(wallet, 20, 0)).toBe(100)
   })
 })

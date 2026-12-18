@@ -146,7 +146,7 @@ describe('突襲：條件加成先讀再解除', () => {
 
     expect(first).toEqual([
       { type: 'skill-used', skillId: 'ambush', name: '突襲' },
-      { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 39 },
+      { type: 'attack', skillId: 'ambush', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 39 },
       ended,
       rapidBuff,
     ])

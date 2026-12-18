@@ -13,6 +13,12 @@ export async function openGame(page: Page) {
   await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
 }
 
+export async function enterSelectedCharacter(page: Page) {
+  const selector = page.getByRole('dialog', { name: '選擇角色', exact: true })
+  await selector.getByRole('button', { name: '進入世界', exact: true }).click()
+  await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
+}
+
 export async function addPoints(page: Page, attribute: '力量' | '敏捷' | '體質' | '智力' | '精神', count: number) {
   const plus = page.getByRole('button', { name: `增加${attribute}` })
   for (let i = 0; i < count; i++) await plus.click()
@@ -30,19 +36,16 @@ export const pointPlans: Readonly<Record<string, PointPlan>> = {
   lampbearer: [['力量', 3], ['敏捷', 2], ['體質', 3], ['智力', 4], ['精神', 3]],
 }
 
-/** 建角第一步：填名稱、按下一步；停在選職業。 */
+/** 建角表單的名稱與職業可以獨立修改。 */
 export async function submitName(page: Page, name: string) {
-  await page.getByLabel('名稱').fill(name)
-  await page.getByRole('button', { name: '下一步' }).click()
+  await page.getByLabel('角色名稱').fill(name)
 }
 
-/** 建角第二步：選職業、按下一步；停在配點。 */
 export async function chooseClass(page: Page, classId: string) {
   await page.getByTestId(`class-${classId}`).click()
-  await page.getByRole('button', { name: '下一步' }).click()
 }
 
-/** 走完建角的前兩步（名稱、職業），停在配點畫面。 */
+/** 填好名稱、選好職業，保留手動配點。 */
 export async function reachPoints(page: Page, classId = 'warden', name = '艾倫') {
   await submitName(page, name)
   await chooseClass(page, classId)
@@ -51,8 +54,8 @@ export async function reachPoints(page: Page, classId = 'warden', name = '艾倫
 /** 建出指定職業的角色並確認（預設守爐衛）。 */
 export async function createCharacter(page: Page, name = '艾倫', classId = 'warden') {
   await reachPoints(page, classId, name)
-  for (const [attribute, count] of pointPlans[classId] ?? []) await addPoints(page, attribute, count)
-  await page.getByRole('button', { name: '確認' }).click()
+  await page.getByRole('button', { name: '推薦配點' }).click()
+  await page.getByRole('button', { name: '進入世界' }).click()
   await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
 }
 
@@ -81,8 +84,15 @@ export const fieldSouthGate = { x: 11, y: 55 }
 
 /** 點擊場景切換點所在的格子，等角色走上去、核心換到 mapId、畫面也重畫成那張地圖。 */
 export async function walkThroughPortal(page: Page, portal: { x: number; y: number }, mapId: string) {
-  await clickTile(page, portal)
+  const { mapId: from, spaceId } = await snapshotOf(page)
+  // 相鄰戶外區域沒有傳送，點進下一區一格並等角色走完。
+  const arrival = spaceId === 'overland' && (
+    (from === 'town' && mapId === 'field') || (from === 'ferry' && mapId === 'wastes')
+      ? { x: 11, y: 1 }
+      : from === 'field' && mapId === 'town' ? { x: 11, y: 18 } : null)
+  await clickTile(page, await worldPoint(page, arrival ? mapId : from, arrival || portal))
   await expect.poll(async () => (await snapshotOf(page)).mapId, { timeout: 15_000 }).toBe(mapId)
+  await expect.poll(async () => (await snapshotOf(page)).player.destination).toBeNull()
   await expect.poll(() => page.evaluate(() => window.__ember!.drawnMapId())).toBe(mapId)
 }
 
@@ -131,7 +141,7 @@ export async function startNearLevelUp(page: Page) {
       new Promise<void>(resolve => {
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
-            localStorage.setItem('ember-realm:save', text)
+            localStorage.setItem('ember-realm:adventure', text)
             resolve()
           }),
         )
@@ -139,8 +149,13 @@ export async function startNearLevelUp(page: Page) {
     JSON.stringify(save),
   )
   await page.reload()
-  await openGame(page)
-  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+  await enterSelectedCharacter(page)
+  await waitForScene(page)
+}
+
+// 讀檔後逐幀等遊戲時間推進，讓鏡頭就位。素材解碼與慢幀都計入同一個測試時限。
+async function waitForScene(page: Page) {
+  await page.waitForFunction(() => (window.__ember?.snapshot().timeMs ?? 0) > 200)
 }
 
 /** 守爐衛的存檔 fixture：1 級、空背包、沒穿裝備、倍率全 1、站在城鎮出生點；overrides 逐欄覆蓋（`character`、`inventory` 等整個換掉）。 */
@@ -174,10 +189,10 @@ export function wardenSave(overrides: Readonly<Record<string, unknown>> = {}) {
 export async function loadSave(page: Page, save: object, scenario?: string) {
   const url = scenario === undefined ? '/' : `/?scenario=${scenario}`
   await page.goto(url)
-  await page.evaluate(([key, text]) => localStorage.setItem(key, text), ['ember-realm:save', JSON.stringify(save)] as const)
+  await page.evaluate(([key, text]) => localStorage.setItem(key, text), ['ember-realm:adventure', JSON.stringify(save)] as const)
   await page.reload()
-  await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
-  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+  await enterSelectedCharacter(page)
+  await waitForScene(page)
 }
 
 /** 點 NPC 所在的格子（NPC 站著不動，位置取自核心快照），角色會走過去互動。 */
@@ -208,14 +223,27 @@ export async function walkTo(page: Page, tile: { x: number; y: number }) {
   await expect.poll(async () => (await snapshotOf(page)).player, { timeout: 15_000 }).toMatchObject({ ...tile, destination: null })
 }
 
-/** 點離角色最近的怪，等到它被打倒（怪物清單少一隻）。 */
+/** 怪物會巡邏。等玩家完成選擇指令，點擊前才取得當幀的目標和畫面座標。 */
+export async function clickNearestMonster(page: Page) {
+  const target = await page.evaluate(() => {
+    const scene = window.__ember!
+    const { player, monsters } = scene.snapshot()
+    const distance = (m: { x: number; y: number }) => Math.hypot(m.x - player.x, m.y - player.y)
+    const nearest = [...monsters].sort((a, b) => distance(a) - distance(b))[0]
+    if (!nearest) throw new Error('場上沒有怪物可打')
+    return { id: nearest.id, count: monsters.length, ...scene.clientPointOf(nearest) }
+  })
+  await page.mouse.click(target.x, target.y - 5)
+  return target
+}
+
+/** 點離角色最近的怪，等到同一隻被打倒。 */
 export async function defeatNearestMonster(page: Page) {
-  const { player, monsters } = await snapshotOf(page)
-  const distance = (monster: { x: number; y: number }) => Math.hypot(monster.x - player.x, monster.y - player.y)
-  const nearest = [...monsters].sort((a, b) => distance(a) - distance(b))[0]
-  if (!nearest) throw new Error('場上沒有怪物可打')
-  await clickTile(page, nearest)
-  await expect.poll(async () => (await snapshotOf(page)).monsters.length, { timeout: 30_000 }).toBe(monsters.length - 1)
+  const target = await clickNearestMonster(page)
+  await expect.poll(async () => {
+    const { monsters } = await snapshotOf(page)
+    return { count: monsters.length, alive: monsters.some(m => m.id === target.id) }
+  }, { timeout: 30_000 }).toEqual({ count: target.count - 1, alive: false })
 }
 
 /** 點地上的掉落物（走過去撿起）；點擊位置由畫面提供，同格多件掉落物時才不會點錯。 */
@@ -233,4 +261,47 @@ export async function expectPlayerStaysStill(page: Page, act: () => Promise<void
     .poll(() => page.evaluate(() => window.__ember!.snapshot().timeMs))
     .toBeGreaterThan(before.timeMs + 300)
   expect(await page.evaluate(() => window.__ember!.snapshot().player)).toEqual(before.player)
+}
+
+/** 背包以選取的道具顯示詳情與操作。 */
+export async function selectPackItem(page: Page, name: string) {
+  await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name, exact: true }).click()
+}
+
+/** 存檔與關卡資料用區域座標，畫面與即時快照用世界座標。 */
+export function worldPoint(page: Page, mapId: string, tile: { x: number; y: number }) {
+  return page.evaluate(({ mapId, tile }) => window.__ember!.worldPoint(mapId, tile), { mapId, tile })
+}
+
+export async function importFile(page: Page, save: object) {
+  await page.getByLabel('匯入存檔').evaluate((input: HTMLInputElement, text: string) => {
+    const files = new DataTransfer()
+    files.items.add(new File([text], 'import.json', { type: 'application/json' }))
+    input.files = files.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, JSON.stringify(save))
+}
+
+export async function seedLargePrevious(page: Page, kind: 'corrupt' | 'legacy' | 'conflict' | 'temporary') {
+  await page.goto('/detail/ui/guard.png')
+  await page.evaluate(({ k, kind }) => {
+    // 以實際可寫的最大長度為基準，避免假設瀏覽器採用的字元計價方式。
+    let low = 0
+    let high = 16 * 1024 * 1024
+    while (high - low > 4096) {
+      const size = Math.floor((high + low) / 2)
+      try {
+        localStorage.setItem(k, 'x'.repeat(size))
+        low = size
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'QuotaExceededError') throw error
+        high = size
+      }
+    }
+    // 三份 28% 的舊檔只在釋放臨時空間後放得下，三份 40% 的舊檔則始終放不下。
+    const padding = 'x'.repeat(Math.floor(low * (kind === 'temporary' ? 0.28 : 0.4)))
+    localStorage.setItem(k, kind === 'corrupt' ? padding : JSON.stringify({ version: 7, padding }))
+    if (kind === 'temporary') localStorage.setItem('temporary', padding)
+    if (kind === 'conflict') localStorage.setItem(k + '.legacy', '{"version":1}')
+  }, { k: 'ember-realm:save', kind })
 }

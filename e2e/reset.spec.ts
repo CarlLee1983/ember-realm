@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './support'
+import { enterSelectedCharacter, selectPackItem, emptyHotbar, snapshotOf, noGear, starterSkills } from './support'
 
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 
 /** 31 級、到過 33 級（升級池 4 點）、用過 1 顆餘燼精華（精華池 1 點）、背包有一個屬性重置道具的守爐衛；快捷欄第 1 格放著重置道具。 */
 const veteran = {
@@ -25,19 +25,20 @@ const veteran = {
   rates: { exp: 1, gold: 1, drop: 1 },
 }
 
-async function startVeteran(page: Parameters<typeof openGame>[0]) {
+async function startVeteran(page: Page) {
   await page.goto('/')
   await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(veteran)] as const)
   await page.reload()
-  await openGame(page)
+  await enterSelectedCharacter(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
 
-const resetDialog = (page: Parameters<typeof openGame>[0]) => page.getByRole('dialog', { name: '重置屬性' })
+const resetDialog = (page: Page) => page.getByRole('dialog', { name: '重置屬性' })
 
 test('背包使用重置道具先開配點彈出層，三池剩餘量照最高等級與已用精華計算；取消不消耗道具', async ({ page }) => {
   await startVeteran(page)
-  await page.keyboard.press('KeyI')
+  await page.keyboard.press('Tab')
+  await selectPackItem(page, '屬性重置道具')
 
   await page.getByRole('button', { name: '使用屬性重置道具' }).click()
 
@@ -84,16 +85,16 @@ test('重置彈出層比照建角畫面：十八項衍生數值隨分配預覽�
   await expect(page.getByTestId('reset-stat-meleeDamage')).toHaveText('14')
   await expect(page.getByTestId('reset-stat-hpMax')).toHaveText('410')
   await expect(page.getByTestId('reset-threshold-str')).toHaveText('再 2 點：負重上限')
-  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 2 點：防禦、HP 回復')
+  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 2 點：防禦、HP 回復、負重上限')
 
   for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '增加力量的建角點' }).click()
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '增加體質的建角點' }).click()
 
   await expect(page.getByTestId('reset-stat-meleeDamage')).toHaveText('17')
   await expect(page.getByTestId('reset-stat-meleeHit')).toHaveText('53')
-  await expect(page.getByTestId('reset-stat-carryCapacity')).toHaveText('110')
+  await expect(page.getByTestId('reset-stat-carryCapacity')).toHaveText('620')
   await expect(page.getByTestId('reset-threshold-str')).toHaveText('再 2 點：近戰傷害、近戰命中、負重上限')
-  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 2 點：HP 上限')
+  await expect(page.getByTestId('reset-threshold-con')).toHaveText('再 2 點：HP 上限、負重上限')
   expect((await snapshotOf(page)).character).toMatchObject({ derived: { meleeDamage: 18 } })
 })
 

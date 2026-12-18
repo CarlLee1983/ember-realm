@@ -40,6 +40,6 @@ function tickPlayer(s: Session, state: CharacterState): CharacterState {
 /** 每個步長開頭的狀態結算：怪物與玩家身上的持續傷害與到期；回傳玩家結算後的狀態。 */
 export function tickStatuses(s: Session, state: CharacterState): CharacterState {
   let current = state
-  for (const { id } of s.monsters) current = tickMonster(s, current, id)
+  for (const { id, status } of s.monsters) if (status.entries.length > 0) current = tickMonster(s, current, id)
   return tickPlayer(s, current)
 }

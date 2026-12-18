@@ -1,8 +1,11 @@
 import type { SkillRule } from '../data/balance-strategies'
 import { items } from '../data/items'
+import { FOOD_TARGET } from './balance-bot-shop'
 import { foodCount, foodSatiety, packCount, restores } from './balance-bot-support'
 import type { createGearPolicy } from './balance-bot-gear'
+import { loadBand } from './encumbrance'
 import type { Snapshot } from './game'
+import { lootWeight, roundWeight } from './inventory'
 import { itemInfo } from './items'
 
 /** 撿到的普通強化卷軸最多帶這麼多張（強化只到安全線，多的只是占重量）。 */
@@ -29,8 +32,16 @@ export function isWantedLoot(gear: ReturnType<typeof createGearPolicy>, ground: 
   if (ground.loot.itemId === questItem) return true
   const item = items[ground.loot.itemId]
   if (item?.kind === 'consumable') {
+    if (foodSatiety(ground.loot.itemId) > 0) {
+      const carried = foodCount(snap)
+      if (carried >= FOOD_CARRY) return false
+      // 封技變身有時限。口糧已足時，避免為多帶食物而失去自然回復。
+      if (snap.form?.skillRule !== 'block' || carried < FOOD_TARGET) return true
+      const weight = roundWeight(snap.inventory.weight + lootWeight(items, ground.loot))
+      return loadBand(weight, snap.inventory.capacity) === 'normal'
+    }
     const scroll = item.use?.kind === 'enhance' && item.use.blaze !== true && packCount(snap, ground.loot.itemId) < SCROLL_CARRY
-    return scroll || (foodSatiety(ground.loot.itemId) > 0 && foodCount(snap) < FOOD_CARRY) || (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
+    return scroll || (!hpStocked && restores(ground.loot.itemId, 'hp') > 0) || (!mpStocked && restores(ground.loot.itemId, 'mp') > 0)
   }
   if (item?.kind !== 'weapon' && item?.kind !== 'armor') return false
   const info = itemInfo(items, ground.loot.itemId)

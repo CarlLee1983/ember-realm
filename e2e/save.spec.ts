@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
+import { enterSelectedCharacter, worldPoint, addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
 const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 const legacyKey = `${storageKey}.legacy`
 
 /** 舊版（版本 1）存檔的原文；四項屬性、沒有職業。 */
@@ -97,16 +97,17 @@ test.describe('自動存檔與重新載入', () => {
     await expect.poll(() => storedSave(page)).toMatchObject({ version: saveVersion, character: { name: '艾倫', classId: 'warden', level: 2, highestLevel: 2, exp: 4, unspentPoints: 0, essenceUsed: 0 } })
     const saved = await storedSave(page)
     await page.reload()
-    await openGame(page)
+    await enterSelectedCharacter(page)
 
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     const after = await snapshotOf(page)
     expect(after.character).toMatchObject({ name: '艾倫', classId: 'warden', level: 2, exp: 4, unspentPoints: 0, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 } })
     expect(saved.player.mapId).toBe('field')
     expect(after.mapId).toBe('field')
-    expect(after.player).toMatchObject({ x: saved.player.x, y: saved.player.y })
+    expect(after.player).toMatchObject(await worldPoint(page, 'field', saved.player))
     expect(after.monsters).toHaveLength(fieldMonsterCount)
-    const expectedTime = await page.evaluate(iso => new Date(iso).toLocaleString('zh-TW', { hour12: false }), saved.savedAt)
+    // 重新載入前的離頁保存會更新時間，選項顯示的是最後一次寫入的存檔。
+    const expectedTime = await page.evaluate(iso => new Date(iso).toLocaleString('zh-TW', { hour12: false }), (await storedSave(page)).savedAt)
     await expect((await openOptions(page)).getByTestId('last-saved')).toHaveText(expectedTime)
   })
 
@@ -116,7 +117,7 @@ test.describe('自動存檔與重新載入', () => {
 
     await expect.poll(() => storedSave(page), { timeout: 40_000 }).toMatchObject({ character: { level: 1, exp: 1 } })
     await page.reload()
-    await openGame(page)
+    await enterSelectedCharacter(page)
 
     expect((await snapshotOf(page)).character).toMatchObject({ level: 1, exp: 1 })
   })
@@ -130,7 +131,7 @@ test.describe('建角畫面的存檔入口', () => {
   test('啟動時存檔讀不出來：顯示已備份的說明、原文備份在備份欄位，建角畫面照常可用', async ({ page }) => {
     await page.evaluate(key => localStorage.setItem(key, '{壞掉的存檔'), storageKey)
     await page.reload()
-    await openGame(page)
+    await snapshotOf(page)
 
     const dialog = page.getByRole('dialog', { name: '建立角色' })
     await expect(dialog.getByRole('alert')).toHaveText('舊存檔無法讀取（這不是有效的 JSON 檔案），已備份原檔，這次從新角色開始')
@@ -147,8 +148,9 @@ test.describe('建角畫面的存檔入口', () => {
     await page.getByRole('button', { name: '匯出存檔' }).click()
     const [exported] = await exportedTexts()
     if (exported === undefined) throw new Error('沒有攔到匯出內容')
+    // 先離開遊戲讓關頁存檔完成，再於同源靜態頁清除，模擬空白瀏覽器。
+    await page.goto('/detail/items/hp-potion.png')
     await page.evaluate(() => localStorage.clear())
-    await page.reload()
     await openGame(page)
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeVisible()
 
@@ -157,10 +159,11 @@ test.describe('建角畫面的存檔入口', () => {
     expect(await storedText(page)).toBeNull()
 
     await chooseImportFile(page, exported)
+    await enterSelectedCharacter(page)
 
     await expect.poll(async () => (await snapshotOf(page)).character?.name, { timeout: 15_000 }).toBe('小火')
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
-    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: { x: 11, y: 1 } })
+    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 11, y: 1 }) })
   })
 })
 
@@ -171,12 +174,12 @@ async function startWithStored(page: Page, stored: Record<string, string>) {
     for (const [key, text] of Object.entries(entries)) localStorage.setItem(key, text)
   }, stored)
   await page.reload()
-  await openGame(page)
 }
 
 test.describe('舊版存檔', () => {
   test('啟動時讀到版本 1 的存檔：說明原文已保留，原文複製到保留位置，主存檔不動，建角畫面照常可用，選項視窗可匯出舊版存檔', async ({ page }) => {
     await startWithStored(page, { [storageKey]: legacyText })
+    await snapshotOf(page)
 
     const dialog = page.getByRole('dialog', { name: '建立角色' })
     await expect(dialog.getByRole('alert')).toHaveText('這是舊版存檔，原文已保留，可從選項視窗匯出')
@@ -196,17 +199,18 @@ test.describe('舊版存檔', () => {
   test('保留位置已有另一份舊版存檔：不覆蓋，勾選確認後才能建角，建角時才用這份取代', async ({ page }) => {
     const earlier = JSON.stringify({ version: 1, 先前保留的: true })
     await startWithStored(page, { [storageKey]: legacyText, [legacyKey]: earlier })
+    await snapshotOf(page)
 
     const dialog = page.getByRole('dialog', { name: '建立角色' })
     await expect(dialog.getByRole('alert')).toContainText('保留位置已經有另一份舊版存檔')
     expect(await page.evaluate(key => localStorage.getItem(key), legacyKey)).toBe(earlier)
     await reachPoints(page, 'warden', '新角')
     for (const [attribute, count] of pointPlans.warden ?? []) await addPoints(page, attribute, count)
-    await expect(dialog.getByRole('button', { name: '確認' })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: '進入世界' })).toBeDisabled()
 
     await dialog.getByLabel('取代已保留的舊版存檔').check()
-    await expect(dialog.getByRole('button', { name: '確認' })).toBeEnabled()
-    await dialog.getByRole('button', { name: '確認' }).click()
+    await expect(dialog.getByRole('button', { name: '進入世界' })).toBeEnabled()
+    await dialog.getByRole('button', { name: '進入世界' }).click()
 
     await expect(dialog).toBeHidden()
     expect(await page.evaluate(key => localStorage.getItem(key), legacyKey)).toBe(legacyText)
@@ -216,6 +220,7 @@ test.describe('舊版存檔', () => {
 test('匯入的倍率在範圍內但不在下拉段數裡（30）：存檔照樣能讀，下拉臨時補上 30', async ({ page }) => {
   await startWithStored(page, { [storageKey]: JSON.stringify({ ...importedSave, rates: { exp: 30, gold: 10, drop: 3 } }) })
 
+  await enterSelectedCharacter(page)
   const options = await openOptions(page)
 
   await expect(options.getByLabel('經驗倍率')).toHaveValue('30')
@@ -228,10 +233,11 @@ test.describe('選項視窗', () => {
     await enterTown(page)
   })
 
-  test('按 O 開關，還沒存過檔時顯示尚未存檔', async ({ page }) => {
+  test('按 O 開關，顯示建角時的存檔時間', async ({ page }) => {
     const options = await openOptions(page)
     await expect(options).toBeVisible()
-    await expect(options.getByTestId('last-saved')).toHaveText('尚未存檔')
+    const expectedTime = await page.evaluate(iso => new Date(iso).toLocaleString('zh-TW', { hour12: false }), (await storedSave(page)).savedAt)
+    await expect(options.getByTestId('last-saved')).toHaveText(expectedTime)
 
     await page.keyboard.press('KeyO')
 
@@ -248,7 +254,7 @@ test.describe('選項視窗', () => {
     await expect.poll(async () => (await snapshotOf(page)).casualMode).toBe(true)
     await expect.poll(() => storedSave(page)).toMatchObject({ casualMode: true })
     await page.reload()
-    await openGame(page)
+    await enterSelectedCharacter(page)
     expect((await snapshotOf(page)).casualMode).toBe(true)
     await expect((await openOptions(page)).getByLabel('休閒模式')).toBeChecked()
   })
@@ -256,12 +262,14 @@ test.describe('選項視窗', () => {
   test('匯入有效的存檔檔案：重新載入後以該存檔繼續，並寫進 localStorage；再匯出得到同一份內容', async ({ page }) => {
     await openOptions(page)
 
+    page.once('dialog', dialog => dialog.accept())
     await chooseImportFile(page, importedSave)
+    await enterSelectedCharacter(page)
 
     await expect.poll(async () => (await snapshotOf(page)).character?.name, { timeout: 15_000 }).toBe('阿水')
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     expect((await snapshotOf(page)).character).toMatchObject({ level: 3, exp: 7, unspentPoints: 2, hp: 130 })
-    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: { x: 11, y: 1 } })
+    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 11, y: 1 }) })
     expect(await storedSave(page)).toEqual(importedSave)
 
     const reopened = await openOptions(page)
@@ -275,7 +283,9 @@ test.describe('選項視窗', () => {
 
   test('匯入損壞或不相容的檔案：顯示明確錯誤，遊戲與 localStorage 的存檔都不變', async ({ page }) => {
     await openOptions(page)
+    page.once('dialog', dialog => dialog.accept())
     await chooseImportFile(page, importedSave)
+    await enterSelectedCharacter(page)
     await expect.poll(async () => (await snapshotOf(page)).character?.name, { timeout: 15_000 }).toBe('阿水')
     const before = await storedText(page)
     const options = await openOptions(page)

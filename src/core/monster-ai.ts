@@ -7,6 +7,8 @@ import { canSee, chebyshev } from './sight'
 
 /** 怪物這一步決策時看得到的東西。 */
 interface Surroundings {
+  /** 受擊期間仍索敵與放棄追擊，但暫停移動與出手。 */
+  readonly held?: boolean
   readonly map: GameMap
   /** 怪物用的尋路（不穿過安全區）。 */
   readonly pathfinder: Pathfinder
@@ -33,7 +35,7 @@ const distanceBetween = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
  * 或玩家隱身而且拉開了距離就放棄；放棄後走回生成點、補滿 HP。
  * 近戰怪走到相鄰；遠程怪（kindData.range 大於 1）走到射程內而且看得到的第一格就停下，在射程邊緣出手。
  */
-export function monsterTurn(monster: MonsterState, { map, pathfinder, player, target, timeMs, stepDistance, playerHidden }: Surroundings): MonsterTurn {
+export function monsterTurn(monster: MonsterState, { map, pathfinder, player, target, timeMs, stepDistance, playerHidden, held }: Surroundings): MonsterTurn {
   const { kindData, mode } = monster
   const stay = (next: MonsterState): MonsterTurn => ({ monster: next, attack: false })
   const playerSafe = inSafeZone(map, player)
@@ -43,11 +45,13 @@ export function monsterTurn(monster: MonsterState, { map, pathfinder, player, ta
     return stay(sees ? provoke(monster, timeMs) : monster)
   }
   if (mode === 'returning') {
+    if (held) return stay(monster)
     const walking = { ...monster, ...travel(pathfinder, monster, monster.home, stepDistance(kindData.moveSpeed)) }
     return stay(walking.route.length > 0 ? walking : { ...calm(walking), hp: kindData.maxHp })
   }
   const targetSeen = chebyshev(monster.position, target) <= stealthRules.detectRange
   if (inSafeZone(map, target) || distanceBetween(monster.position, monster.home) > leashRangeOf(kindData) || (playerHidden && !targetSeen)) return stay(giveUp(monster))
+  if (held) return stay(monster)
   const range = kindData.range ?? 1
   if (range <= 1 ? canStrike(map, monster, target) : canFire(map, monster, target, range)) return { monster, attack: timeMs >= monster.nextAttackAt }
   const step = stepDistance(kindData.moveSpeed)

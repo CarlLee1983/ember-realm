@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { clickNpc, loadSave, messagesOf, snapshotOf, walkThroughPortal, wardenSave } from './support'
+import { selectPackItem, clickNpc, loadSave, messagesOf, snapshotOf, walkThroughPortal, wardenSave } from './support'
 
 const charm = (remainingMs: number) => ({ itemId: 'ember-waymark', quantity: 1, remainingMs })
 /** 爐火鎮東邊大路盡頭通往灰渡的切換點；灰渡回爐火鎮的切換點在它的最西邊。 */
@@ -15,7 +15,8 @@ test('正式世界只到訪過第一個據點：傳送師的視窗與限時傳�
   await expect(teleporter.getByTestId('teleport-empty')).toContainText('還沒有可以傳送的據點')
   await expect(teleporter.getByTestId('teleport-option')).toHaveCount(0)
 
-  await page.keyboard.press('KeyI')
+  await page.keyboard.press('Tab')
+  await selectPackItem(page, '引路燼符')
   const bag = page.getByRole('dialog', { name: '背包' })
   await expect(bag.getByTestId('item-bound')).toHaveText('綁定（不能賣、不能存、不能丟）')
   await expect(bag.getByTestId('item-remaining')).toHaveText('剩餘 60 分鐘')
@@ -90,7 +91,8 @@ test.describe('兩個據點（E2E 情境 towns）', () => {
   test('限時傳送道具：同一個傳送清單免費、不必靠近傳送師，傳送後視窗關閉、道具還在', async ({ page }) => {
     await loadSave(page, wardenSave({ player: { mapId: 'ford', x: 8, y: 3 }, visitedSettlements: ['ember-hearth', 'cinder-ford'], inventory: { ...wardenSave().inventory, pack: [charm(7_200_000)] } }), 'towns')
 
-    await page.keyboard.press('KeyI')
+    await page.keyboard.press('Tab')
+    await selectPackItem(page, '引路燼符')
     await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: '使用引路燼符' }).click()
 
     const window = page.getByRole('dialog', { name: '傳送' })

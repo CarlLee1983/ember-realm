@@ -48,7 +48,6 @@ export const monsterStatusTints: Readonly<Partial<Record<StatusKind, number>>> =
 
 /** 浮動文字與頭上名稱的顏色。 */
 export const textColors = {
-  damageDealt: '#ffffff',
   damageTaken: '#ff7a6b',
   miss: '#b8b09a',
   levelUp: '#f5d76e',

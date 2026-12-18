@@ -1,0 +1,150 @@
+#overlay .trade-shop .shop-nav .smith-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#overlay .trade-shop .shop-nav .smith-tabs button { min-width:54px; padding-inline:5px; white-space:nowrap; }
+
+/* Keep the usual left slot when the bag opens. Let the two panes scroll independently. */
+html #overlay .trade-shop.window.smith-open {
+  --smith-edge:#6d5438;
+  --smith-gold:#f5cf91;
+  --smith-base:#151413;
+  --smith-soft:#d9c7aa;
+  --smith-green:#bddd99;
+  --smith-red:#ffae88;
+  --smith-active:linear-gradient(100deg,#57351f,#362719);
+  container-type:size;
+  display:flex;
+  flex-direction:column;
+  font-size:14px;
+  line-height:1.4;
+}
+@media (min-width:860px) {
+  html #overlay:not(:has(.slot-right)) .trade-shop.window.smith-open {
+    width:min(650px,calc(100vw - var(--view-right,0px) - 300px));
+    left:min(calc(var(--view-left,0px) + 16px),max(16px,calc(100vw - var(--view-right,0px) - 690px)));
+  }
+}
+@media (min-width:1131px) and (min-height:631px) {
+  html[data-ui=b] #overlay:not(:has(.slot-right)) .trade-shop.window.smith-open {
+    width:min(650px,calc(50vw - 150px));
+    left:max(16px,min(calc(var(--view-left,0px) + 16px),calc(50vw - 784px)));
+  }
+}
+#overlay .smith-open :is(.shop-nav,.smith-actions,.smith-summary,.smith-material > div:first-child) {
+  display:flex;
+  justify-content:space-between;
+  gap:6px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+#overlay .smith-open .shop-nav .trade-balances { flex:1; flex-wrap:wrap; }
+#overlay .smith-open .shop-nav .trade-balances span { white-space:nowrap; }
+#overlay .smith-open .smith-tools {
+  display:grid;
+  grid-template-columns:repeat(4,1fr) 1.55fr 1.33fr;
+  gap:3px;
+  margin:6px 0;
+}
+#overlay .smith-open .smith-tools button { padding:3px; white-space:nowrap; }
+#overlay .smith-open :is(.smith-tools,.smith-actions,.smith-list) button[aria-pressed=true] {
+  background:var(--smith-active);
+  border-color:#c79250;
+  color:var(--smith-gold);
+  box-shadow:inset 0 -2px #e7a456;
+}
+#overlay .smith-open .smith-body {
+  display:grid;
+  flex:1;
+  min-height:0;
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  grid-template-rows:minmax(0,1fr);
+  gap:8px;
+}
+#overlay .smith-open :is(.smith-list,.smith-detail) {
+  overflow:auto;
+  overscroll-behavior:contain;
+  border:1px solid var(--smith-edge);
+  background:var(--smith-base);
+  scrollbar-color:var(--smith-edge) transparent;
+  scrollbar-width:thin;
+}
+#overlay .smith-open .smith-list button {
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  padding:5px 7px;
+  background:none;
+  border:1px solid transparent;
+  border-bottom-color:color-mix(in srgb,var(--smith-edge) 55%, transparent);
+  box-shadow:none;
+  color:var(--smith-soft);
+}
+#overlay .smith-open .smith-list button:hover { border-color:var(--smith-gold); }
+#overlay .smith-open .smith-list button[aria-pressed=true] { box-shadow:inset 3px 0 #e7a456; }
+#overlay .smith-open .smith-list button > span:last-child { white-space:nowrap; font-size:13px; }
+#overlay .smith-open .smith-list .item-name { gap:6px; font-size:15px; }
+#overlay .smith-open .smith-detail {
+  padding:9px 11px;
+  color:var(--smith-soft);
+  background:radial-gradient(ellipse at top left,#cc914821,transparent 70%),var(--smith-base);
+}
+#overlay .smith-open .smith-detail > .item-name { font:bold 20px/1.25 'Songti TC',serif; letter-spacing:.05em; margin-bottom:5px; }
+#overlay .smith-open .smith-detail > .item-name img {
+  width:52px;
+  height:52px;
+  border:1px solid var(--smith-edge);
+  background:radial-gradient(#85633555,transparent),var(--smith-base);
+}
+#overlay .smith-open .smith-bonus { color:var(--smith-gold); font-weight:bold; margin-block:4px; }
+#overlay .smith-open .smith-material { margin-top:8px; padding-top:7px; border-top:1px solid var(--smith-edge); }
+#overlay .smith-open .smith-material .item-name { color:var(--smith-gold); }
+#overlay .smith-open .smith-material .smith-source { margin-left:40px; }
+#overlay .smith-open .smith-alternatives summary { cursor:pointer; color:var(--smith-gold); }
+#overlay .smith-open .smith-summary { border-bottom:1px solid var(--smith-edge); color:var(--smith-gold); padding:5px 2px; }
+#overlay .smith-open .smith-actions { padding-top:5px; }
+#overlay .smith-open .smith-actions [role=status] { flex:1; }
+#overlay .smith-open .smith-actions button { min-height:34px; }
+#overlay .smith-open .smith-good { color:var(--smith-green); }
+#overlay .smith-open .smith-lack { color:var(--smith-red); }
+#overlay .smith-open .smith-empty { grid-column:1/-1; align-self:center; text-align:center; }
+#overlay .smith-open .smith-empty span { display:block; }
+@container (max-width:510px) {
+  #overlay .smith-open .smith-body { gap:5px; grid-template-columns:minmax(0,38%) minmax(0,1fr); }
+  #overlay .smith-open .smith-list button { padding:4px 5px; flex-wrap:wrap; gap:0; }
+  #overlay .smith-open .smith-list button > span:last-child { margin-left:auto; font-size:12px; }
+  #overlay .smith-open .smith-list .item-name { font-size:14px; gap:4px; }
+  #overlay .smith-open .smith-list .item-name img { width:24px; height:24px; }
+  #overlay .smith-open .smith-detail { padding:6px; }
+  #overlay .smith-open .smith-detail > .item-name { font-size:18px; }
+  #overlay .smith-open .smith-detail > .item-name img { width:36px; height:36px; }
+  #overlay .smith-open .smith-material { margin-top:4px; padding-top:4px; }
+  #overlay .smith-open .smith-material .item-name { font-size:14px; gap:4px; }
+  #overlay .smith-open .smith-material .item-name img { width:24px; height:24px; }
+  #overlay .smith-open .smith-material .smith-source { margin-left:28px; }
+}
+@container (max-height:490px) {
+  #overlay .smith-open .smith-tools { margin-block:3px; }
+  #overlay .smith-open .smith-summary { padding-block:3px; }
+  #overlay .smith-open .smith-detail { display:flex; flex-direction:column; padding:4px 6px; line-height:1.3; }
+  #overlay .smith-open .smith-detail > * { flex:none; }
+  #overlay .smith-open .smith-detail > .item-name { order:-2; font-size:17px; margin:0; }
+  #overlay .smith-open .smith-detail > .item-name img { width:30px; height:30px; }
+  #overlay .smith-open .smith-material { order:-1; padding-top:3px; margin-top:3px; }
+  #overlay .smith-open .smith-material .item-name img { width:22px; height:22px; }
+  #overlay .smith-open .smith-material .smith-source { margin-left:26px; }
+  #overlay .smith-open .smith-type { border-top:1px solid var(--smith-edge); margin-top:4px; padding-top:4px; }
+  #overlay .smith-open .smith-list button { padding-block:3px; }
+}
+@container (max-width:310px) {
+  #overlay .smith-open .smith-tools { grid-template-columns:repeat(3,1fr); }
+}
+html[data-style="2"] #overlay .trade-shop.window.smith-open {
+  --smith-edge:#a78351;
+  --smith-base:#f7ecd2;
+  --smith-soft:#43311f;
+  --smith-gold:#672c20;
+  --smith-green:#16553c;
+  --smith-red:#8b2d19;
+  --smith-active:#f6d39b;
+}
+html[data-style="2"] #overlay .smith-open .smith-body .item-name { color:var(--ink); }

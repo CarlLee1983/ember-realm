@@ -1,0 +1,205 @@
+.bestiary, .bestiary * {box-sizing:border-box}
+.bestiary :is(button,select) {cursor:pointer}
+.bestiary :focus-visible {outline:2px solid #ffe3a4;outline-offset:2px}
+.bestiary h2 {margin:0;font:700 24px/1.4 "Songti TC",serif}
+dialog.bestiary {
+  width: min(1260px,96vw);
+  height: min(860px,94dvh);
+  max-height: 96dvh;
+  padding: 7px;
+  overflow: hidden;
+  background: #1e1612 url('/illustrations/ui/leather.png') center/640px;
+  border: 3px ridge #b28b56;
+  box-shadow: inset 0 0 0 4px #160e0a, inset 0 0 0 5px #a17942, 0 18px 70px #000;
+  color: #ecd7b1;
+  color-scheme: dark;
+  font: 15px/1.45 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;
+  grid-template: auto minmax(0,1fr) / minmax(0,1fr) clamp(336px,33%,430px);
+}
+dialog.bestiary[open] { display:grid }
+dialog.bestiary::backdrop {background:#080503c9}
+.bestiary header,.bestiary .volumes,.bestiary .filters,.bestiary .sheet {display:flex;align-items:center;gap:8px}
+.bestiary header {
+  grid-column:1/-1;
+  padding:10px 16px;
+  background:linear-gradient(#29160dab,#110e0cc9);
+  border-bottom:3px ridge #ae8351;
+}
+dialog.bestiary h2 {margin-right:20px;letter-spacing:.12em;text-shadow:0 2px #080603}
+.bestiary header img {width:40px}
+dialog.bestiary button,dialog.bestiary select,dialog.bestiary input {
+  border:1px solid #85633b;
+  background:#201912;
+  color:#efdbb6;
+  border-radius:1px;
+  font:inherit;
+  padding:5px 12px;
+  min-height:36px;
+}
+dialog.bestiary button {background:linear-gradient(#483323,#271b15);box-shadow:inset 0 0 0 2px #130e0ba6}
+dialog.bestiary button:hover,dialog.bestiary select:hover {border-color:#e1bc76;color:#fff3cc}
+dialog.bestiary .volumes [aria-pressed=true] {
+  background:linear-gradient(#984629,#5b2018);
+  border-color:#e5b76f;
+  color:#ffe8ae;
+  text-shadow:0 1px #2c1009;
+  font-weight:700;
+}
+.bestiary .leave {margin-left:auto}
+.bestiary section {display:flex;flex-direction:column;min-width:0;padding:16px 14px 10px;background:#100d0bbc}
+dialog.bestiary input {width:0;flex:1 1 auto;background:#100e0bcc;box-shadow:inset 0 2px 5px #000}
+dialog.bestiary input::placeholder {color:#c0af95}
+dialog.bestiary select {min-width:0}
+.bestiary .sheet {font-size:13px;justify-content:space-between;margin:10px 4px;color:#d8bf96}
+.bestiary .plates {
+  display:grid;
+  grid-template-columns: repeat(auto-fill,minmax(118px,1fr));
+  grid-auto-rows:max-content;
+  gap:7px;
+  padding:4px;
+  overflow:auto;
+  scrollbar-color:#997044 #19120f;
+}
+dialog.bestiary .plates button {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:5px 2px 7px;
+  background:radial-gradient(ellipse at center 41%,#8b6c43a1,#2d2118a6 54%,#15100caa 80%),url('/illustrations/ui/leather.png') center/400px;
+  border-color:#705435;
+  white-space:normal;
+  line-height:1.4;
+}
+dialog.bestiary .plates button:hover {border-color:#ba935d;filter:brightness(1.18)}
+dialog.bestiary .plates [aria-pressed=true] {
+  border-color:#ffd680;
+  color:#ffdc8b;
+  box-shadow:inset 0 0 0 2px #3c2411,inset 0 0 0 3px #b48647,inset 0 0 40px #c7802e80;
+}
+.bestiary .plates img {width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 4px 4px #000a)}
+.bestiary .plates small {color:#c6ab80}
+.bestiary aside {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  background:#e4c58e url('/illustrations/ui/parchment.png') center 68% / 115% 133%;
+  color:#342016;
+  border-left:4px ridge #bd9354;
+  box-shadow:inset 8px 0 24px #43230869;
+}
+.bestiary article {overflow:auto;flex:1;padding:0 22px 12px;scrollbar-color:#78512c transparent}
+.bestiary .plate {display:grid;place-items:center;background:radial-gradient(ellipse closest-side,#fff5bf87,transparent)}
+.bestiary .plate img {width:192px;height:clamp(110px,23vh,192px);object-position:center bottom;object-fit:contain;filter:drop-shadow(0 6px 5px #38150066)}
+.bestiary h3 {font:700 28px/1.4 "Songti TC",serif;letter-spacing:.1em;margin:4px 0 0;text-align:center}
+.bestiary .origin {text-align:center;font-weight:600;color:#6a3218}
+.bestiary dl {margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;border-top:3px double #79522e}
+.bestiary dt,.bestiary dd {padding:8px 0;border-bottom:1px solid #85532b54;margin:0}
+.bestiary dt {font-weight:700;padding-right:12px;color:#662e18;max-width:5em}
+@media(max-width:980px) {
+  dialog.bestiary {font-size:14px;grid-template-columns:1fr 310px}
+  .bestiary section,.bestiary header {padding:8px}
+  .bestiary article {padding-inline:14px}
+  .bestiary .plates {grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}
+}
+@media(max-width:760px) {
+  dialog.bestiary {grid-template-columns:minmax(0,1fr) minmax(240px,44%);font-size:13px}
+  .bestiary header img {display:none}
+  dialog.bestiary h2 {font-size:17px;margin:0}
+  .bestiary .filters {flex-wrap:wrap}
+  dialog.bestiary input {flex-basis:100%}
+  dialog.bestiary select,dialog.bestiary .leave {padding-inline:5px}
+  .bestiary .filters select {flex:1}
+}
+@media(max-width:565px) {
+  dialog.bestiary {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(180px,42%) minmax(0,1fr)}
+  .bestiary .sheet span {display:none}
+  .bestiary .sheet {margin:3px}
+  .bestiary aside {border-left:none;border-top:3px ridge #bd9354}
+  .bestiary .plate {float:left;width:32%}
+  .bestiary .plate img {width:96px;height:86px}
+  .bestiary dl {clear:both}
+  .bestiary .plates {grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px}
+}
+.bestiary .plates:not(:has(button)) {display:block}
+@media(max-width:760px) {
+  .bestiary header,.bestiary .volumes {gap:4px}
+}
+@media(max-width:565px) {
+  dialog.bestiary header {padding-inline:4px}
+  dialog.bestiary .leave {padding-inline:2px}
+}
+.bestiary .drops {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0;gap:4px 8px}
+.bestiary .drops strong {grid-column:1/-1;color:#662e18}
+.bestiary .drops img {width:28px;height:28px;background:#2b1c11;border:1px solid #84522c}
+.bestiary article::-webkit-scrollbar,.bestiary .plates::-webkit-scrollbar {width:8px}
+.bestiary article::-webkit-scrollbar-thumb,.bestiary .plates::-webkit-scrollbar-thumb {background:#976e3b;border:1px solid #674421}
+.bestiary article::-webkit-scrollbar-track,.bestiary .plates::-webkit-scrollbar-track {background:#28160526}
+@media(max-width:370px) {
+  dialog.bestiary header {font-size:12px}
+}
+dialog.bestiary .drops button {
+  display:flex;align-items:center;text-align:left;gap:6px;font-size:13px;
+  white-space:normal;line-height:1.3;padding:3px;background:#f3d79966;
+  color:#41290d;border:1px solid #88562873;box-shadow:none;
+}
+dialog.bestiary .drops .epic {font-weight:700;color:#672262}
+dialog.bestiary .drops .rare {font-weight:700;color:#184877}
+dialog.bestiary .drops button:hover {background:#ffe8bc}
+dialog.bestiary .drops button:focus-visible {outline-color:#5a1e09}
+.bestiary .return-entry {margin:8px auto 0;display:block}
+dialog.bestiary .plate.pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;float:none;width:auto;margin-top:12px}
+.bestiary figure {width:100%;margin:0;text-align:center}
+.bestiary figcaption {font-size:13px;color:#6a3218}
+dialog.bestiary .pair img {display:block;width:100%;height:clamp(90px,19vh,165px);object-position:center;filter:none}
+.bestiary figure div {overflow:hidden;background:radial-gradient(ellipse,#715437,#251a11 80%);border:2px ridge #987142;padding:4px}
+dialog.bestiary .volumes {gap:5px;min-width:0;overflow-x:auto;scrollbar-color:#966c3c #1a1008}
+dialog.bestiary .volumes button {padding-inline:12px;flex:none}
+dialog.bestiary .volumes button:focus-visible {outline-offset:-3px}
+.bestiary .fx-preview:not(.pair) {margin-top:12px;background:radial-gradient(ellipse,#493525,#191310);border:2px ridge #967247;overflow:hidden}
+dialog.bestiary .fx-preview:not(.pair) img {object-position:center}
+dialog.bestiary .replay {margin:6px auto;display:block;font-size:13px;min-height:30px;padding:2px 12px}
+@media(prefers-reduced-motion:no-preference) {
+  .bestiary .fx-preview > img,.bestiary .fx-preview figure:last-child img {animation:book-flash .8s ease-out}
+  .bestiary .fx-preview:is([data-effect=arrow],[data-effect=bolt]) > img {animation-name:book-flight}
+  .bestiary .fx-preview[data-effect^=slash] > img {animation-name:book-slash}
+}
+@keyframes book-flight {
+  from {transform:translate(-75%,20%);opacity:0}
+  50% {transform:translate(20%,-6%);filter:brightness(1.5)}
+}
+@keyframes book-slash {
+  from {transform:rotate(-75deg);opacity:0}
+  55% {transform:rotate(12deg);filter:brightness(1.4)}
+}
+@keyframes book-flash {
+  0% {opacity:.15;transform:scale(.68);filter:brightness(.8)}
+  45% {opacity:1;transform:scale(1.04);filter:brightness(1.5)}
+  100% {opacity:1;transform:scale(1);filter:brightness(1)}
+}
+@media(prefers-reduced-motion:reduce) {
+  dialog.bestiary .replay {display:none}
+}
+@media(max-width:1190px) {
+  .bestiary header {flex-wrap:wrap;gap:4px 8px;padding:6px 10px}
+  .bestiary header img {width:32px}
+  dialog.bestiary .volumes {order:3;flex:0 0 100%}
+  dialog.bestiary .volumes button {flex:1 0 auto;padding:3px 7px}
+}
+@media(max-width:760px) {
+  dialog.bestiary .volumes button {white-space:nowrap;min-width:72px}
+}
+.bestiary .hunt-note:not(:empty) {color:#dabc86;margin:-5px 4px 6px;font-size:13px}
+@media(max-width:565px) {
+  .bestiary .hunt-note:not(:empty) {font-size:12px;margin:0 4px 2px}
+}
+.bestiary .class-look {display:flex;justify-content:center;gap:4px;margin:5px 0 8px}
+dialog.bestiary .class-look button {
+  min-width:66px;min-height:32px;padding:3px 12px;
+  color:#532c12;background:#f7d99b66;border-color:#916035;box-shadow:none;
+}
+dialog.bestiary .class-look button[aria-pressed=false]:hover {border-color:#53240c;background:#ffe6b2}
+dialog.bestiary .class-look [aria-pressed=true] {
+  background:linear-gradient(#903e22,#542016);color:#ffe7af;font-weight:700;
+  border-color:#542411;box-shadow:inset 0 0 0 1px #cf9e5b;
+}
+dialog.bestiary .class-look button:focus-visible {outline-color:#542411}

@@ -53,8 +53,16 @@ export const reputationLabels: Readonly<Record<ReputationTier, string>> = { resp
 export const deathGradeLabels: Readonly<Record<DeathGrade, string>> = { safe: '安全區', normal: '一般區', danger: '危險區' }
 
 export const rejectMessages: Readonly<Record<RejectReason, string>> = {
+  'ring-required': '請先戴上歸途戒指',
+  'ring-no-mark': '尚未記下獵場位置',
+  'ring-blocked': '目前無法傳送，請換個位置或稍後再試',
   'no-character': '還沒有建立角色',
   'character-exists': '已經建立過角色',
+  'invalid-gender': '請選擇角色性別',
+  'price-changed': '價格已變動，請重新確認金額',
+  'gold-cap': '金幣已達上限，無法完成交易',
+  'not-sellable': '這件道具不能出售',
+  'item-wrong-class': '本職不符，無法使用這件道具',
   'unknown-class': '沒有這個職業',
   'invalid-name': `名稱需為 1 到 ${characterRules.nameMaxLength} 個字元，不可含控制字元或不可見的格式字元`,
   'invalid-points': '屬性點的分配數值無效',
@@ -73,6 +81,9 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'invalid-quantity': '數量不正確',
   'npc-not-found': '找不到這位 NPC',
   'out-of-reach': '離得太遠了，先走到對方旁邊',
+  'material-reserved': '這些材料已保留，取消配方追蹤後才能出售',
+  'unknown-recipe': '找不到這張配方',
+  'missing-materials': '背包裡的製作材料不足',
   'not-for-sale': '商人不賣這件東西',
   'insufficient-gold': '金幣不足',
   overweight: '負重已滿，裝不下',

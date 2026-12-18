@@ -4,14 +4,14 @@ import { checkSkillUse, hpCostOf, type CastRejection, type SkillRejection } from
 import { checkUse, consumeItem, restore } from './consumables'
 import { activeForm, playerWeapon, skillBlockedByForm } from './form-gear'
 import { checkTransform, startForm } from './forms'
-import { checkFire, lacksRequiredWeapon, resolveFire, skillPlan, type FirePlan } from './firing'
+import { attackReachTile, checkFire, lacksRequiredWeapon, resolveFire, skillPlan, type FirePlan } from './firing'
 import { itemRef } from './items'
 import { checkLearn } from './learning'
 import { classOf, emit, playerStats, type Session } from './session'
 import { blocksActing } from './encumbrance'
 import { castDash, checkDash } from './dash'
 import { checkCombo, gainCombo } from './combo'
-import { canApproach, reachTile } from './movement'
+import { canApproach } from './movement'
 import { tileOf } from './map'
 import { castHeal, castMagicDamage, castMpRestore, castStealth } from './skill-effects'
 import { castSummon, checkSummon } from './summon'
@@ -43,6 +43,7 @@ export function useItem(s: Session, state: CharacterState, itemId: string, formI
   const fed = use.kind === 'eat' ? Math.min(satietyRules.max, restored.state.satiety + use.satiety) : restored.state.satiety
   s.character = { ...restored.state, satiety: fed }
   emit(s, { type: 'item-used', ...itemRef(item), hp: restored.hp, mp: restored.mp, satiety: fed - restored.state.satiety })
+  if (use.kind === 'buff') startBuff(s, `item:${itemId}`, item.name, use)
   if (use.kind === 'return-to-settlement') returnToSettlement(s)
   if (use.kind === 'grant-points') {
     s.character = useEssence(restored.state)
@@ -102,7 +103,11 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
   const unfit = plan ? checkFire(s, plan, monster) : checkUnaimed(s, skill, monster)
   if (unfit === 'no-target-in-range' && plan && monster) return startApproach(s, skillId, plan, monster)
   if (unfit) return { ok: false, reason: unfit }
-  if (s.pendingSkill === skillId) s.pendingSkill = null
+  if ((aimed || effect.kind === 'dash') && s.hitReactions && s.timeMs <= s.hitReactions.player.until) {
+    s.pendingSkill = { skillId, waitFor: 'recovery' }
+    return { ok: true }
+  }
+  if (s.pendingSkill?.skillId === skillId) s.pendingSkill = null
   const paid = { ...state, mp: state.mp - skill.mpCost, hp: state.hp - hpCost }
   s.cooldowns = { ...s.cooldowns, [skillId]: s.timeMs + skill.cooldownMs }
   if (skill.castMs !== undefined) {
@@ -117,7 +122,7 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
     s.character = castOnAllies(s, paid, skillId, skill, effect, allied.allies)
   } else if (effect.kind === 'strike' && plan) {
     const detonate = effect.detonate && { status: effect.detonate.status, perStackMultiplier: effect.detonate.perStackMultiplier * bonus }
-    s.character = resolveFire(s, paid, plan, monster, { hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage, onHit: effect.onHit, marks: effect.marks, detonate })
+    s.character = resolveFire(s, paid, plan, monster, { skillId, hitBonus: effect.hitBonus, damageMultiplier: effect.damageMultiplier * bonus, flatDamage, onHit: effect.onHit, marks: effect.marks, detonate })
   } else if (effect.kind === 'magic-damage' && plan) {
     s.character = castMagicDamage(s, paid, plan, monster, effect.power, bonus, flatDamage)
   } else if (effect.kind === 'status') {
@@ -156,14 +161,16 @@ function checkUnaimed(s: Session, skill: SkillDef, target: MonsterState | undefi
 
 /**
  * 目標在技能射程外：路徑上有能出手的格子就記下技能，之後由 pursue 走過去再施放（後下的技能取代先前等著的）。
- * 路徑是照射程規劃的，射程變了才清掉重排；射程沒變就接著走，連按同一個技能不會讓角色原地打轉。
+ * 通常在接受指令時撤掉不同射程的舊路徑。有硬直佇列時則由 pursue 在實際移動前重驗。
  */
 function startApproach(s: Session, skillId: string, plan: FirePlan, target: MonsterState): CastResult {
-  if (!canApproach(s.pathfinder, s.player.position, tileOf(target.position), reachTile(s.map, target.position, plan.range))) return { ok: false, reason: 'out-of-range' }
-  const waiting = s.pendingSkill === null ? undefined : s.skills[s.pendingSkill]
-  const approachRange = waiting ? skillPlan(s, waiting).range : playerWeapon(s).range
-  s.pendingSkill = skillId
-  if (plan.range !== approachRange) s.player = { ...s.player, route: [], chaseGoal: null }
+  if (!canApproach(s.pathfinder, s.player.position, tileOf(target.position), attackReachTile(s, target.position, plan.range))) return { ok: false, reason: 'out-of-range' }
+  if (!s.hitReactions) {
+    const waiting = s.pendingSkill && s.skills[s.pendingSkill.skillId]
+    const approachRange = waiting ? skillPlan(s, waiting).range : playerWeapon(s).range
+    if (plan.range !== approachRange) s.player = { ...s.player, route: [], chaseGoal: null }
+  }
+  s.pendingSkill = { skillId, waitFor: 'range' }
   return { ok: true }
 }
 

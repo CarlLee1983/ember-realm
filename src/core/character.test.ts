@@ -18,6 +18,7 @@ describe('建角與屬性', () => {
     expect(game.snapshot().character).toEqual({
       name: '艾倫',
       classId: 'warden',
+      gender: 'male',
       className: '守爐衛',
       level: 1,
       highestLevel: 1,

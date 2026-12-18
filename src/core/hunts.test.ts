@@ -1,0 +1,103 @@
+import { classes } from '../data/classes'
+import { enhancementData } from '../data/enhancement'
+import { equipmentSlots } from '../data/equipment'
+import { quests } from '../data/quests'
+import { skills } from '../data/skills'
+import { weaponTypes } from '../data/weapons'
+import { zoneFixture } from './balance-fixture'
+import { createGame } from './game'
+import { mulberry32 } from './random'
+import { collectUntil } from './test-support'
+import { items } from '../data/items'
+import { rollLoot } from './loot'
+import { it, expect } from 'vitest'
+import { huntForm, huntId, huntKinds, hunts, huntWorld } from '../data/hunts'
+import { world } from '../data/world'
+import { monsterKinds } from '../data/monsters'
+import { forms } from '../data/forms'
+import { Pathfinder } from './pathfinding'
+import { inSafeZone, isWalkable } from './map'
+
+it('原有 128 種與 13 張地圖保留，36 種卷軸形態各有一名可達的化身獵物', () => {
+  expect(Object.keys(monsterKinds)).toHaveLength(128)
+  expect(Object.keys(huntKinds)).toHaveLength(164)
+  for (const [id, original] of Object.entries(monsterKinds)) expect(huntKinds[id]).toBe(original)
+  expect(hunts.map(h => h.formId).sort()).toEqual(Object.keys(forms).filter(id => forms[id].tier).sort())
+  expect(huntForm('hunt-ember-dance')).toBeUndefined()
+  expect(huntForm('ash-wolf')).toBeUndefined()
+  expect(Object.keys(huntWorld.maps)).toHaveLength(13)
+  expect(new Set(hunts.map(h => h.mapId)).size).toBe(10)
+  for (const [id, map] of Object.entries(world.maps)) {
+    const additions = hunts.filter(h => h.mapId === id)
+    const spawns = huntWorld.maps[id].monsterSpawns
+    expect(spawns).toEqual([...map.monsterSpawns, ...additions.map(({ kind, at }) => ({ kind, at, timerId: kind }))])
+    if (map.settlement) {
+      expect(additions).toHaveLength(0)
+      continue
+    }
+    const finder = new Pathfinder(map)
+    const starts = [map.spawn, ...Object.values(world.maps).flatMap(m => m.portals.filter(p => p.to === id).map(p => p.arrival))]
+    const exits = [...map.portals, ...map.bossSpawns]
+    const paths = starts.flatMap(start => exits.flatMap(end => finder.findNearest(start, end.at)))
+    for (const { formId, kind, at, name } of additions) {
+      expect(kind).toBe(huntId(formId))
+      expect(huntForm(kind)).toBe(formId)
+      expect(name + '形').toBe(forms[formId].name)
+      expect(isWalkable(map, at)).toBe(true)
+      expect(inSafeZone(map, at)).toBe(false)
+      expect(map.terrain[at.y][at.x]).not.toBe('road')
+      expect([...starts, ...paths, ...[...map.npcs, ...exits].map(s => s.at)], kind).not.toContainEqual(at)
+      expect(spawns.filter(s => s.at.x === at.x && s.at.y === at.y)).toHaveLength(1)
+      expect(starts.every(start => finder.reaches(start, at)), kind).toBe(true)
+    }
+  }
+})
+
+it('化身獵物被動反擊，遠程形態會射擊，1 倍下必掉一張對應卷軸', () => {
+  for (const hunt of hunts) {
+    const creature = huntKinds[hunt.kind]
+    const form = forms[hunt.formId]
+    expect(creature).toMatchObject({ name: hunt.name, behaviour: 'passive', sightRange: 0 })
+    expect(creature.boss).toBeUndefined()
+    expect(creature.maxHp).toBeGreaterThan(0)
+    expect(creature.attack).toBeGreaterThan(0)
+    expect(creature.attackIntervalMs).toBeGreaterThan(0)
+    expect((creature.range ?? 1) > 1).toBe(!form.weaponClasses.includes('melee'))
+    expect(rollLoot(creature.loot!, items, () => 0.99999999)).toEqual([
+      expect.objectContaining({ kind: 'item', itemId: 'transform-scroll-' + form.tier, quantity: 1 }),
+    ])
+  }
+  const knight = huntKinds['hunt-knell-knight']
+  expect(knight.maxHp).toBeGreaterThan(1200)
+  expect(knight.attackIntervalMs).toBeLessThan(huntKinds['hunt-aurora-archer'].attackIntervalMs)
+  expect(knight.attackIntervalMs).toBeLessThan(1500)
+})
+
+it.each(['knell-knight', 'aurora-archer'])('挑戰 %s，打倒後撿起卷軸變成對方', formId => {
+  const hunt = hunts.find(h => h.formId === formId)!
+  const save = zoneFixture(formId === 'aurora-archer' ? 'ashhunter' : 'warden', 'dim-temple')
+  save.player = { mapId: hunt.mapId, x: hunt.at.x - (formId === 'aurora-archer' ? 3 : 1), y: hunt.at.y }
+  const game = createGame({
+    world: huntWorld, monsterKinds: huntKinds, random: mulberry32(17), save,
+    items, classes, skills, weaponTypes, equipmentSlots, enhancement: enhancementData, quests,
+  })
+  expect(game.dispatch({ type: 'set-rates', exp: 1, gold: 1, drop: 1 })).toEqual({ ok: true })
+  const enemy = game.snapshot().monsters.find(monster => monster.kind === hunt.kind)!
+  const held = () => game.snapshot().inventory.pack.find(slot => slot.item.id === hunt.scrollId)?.quantity ?? 0
+  expect(held()).toBe(0)
+  expect(enemy.mode).toBe('idle')
+  expect(game.dispatch({ type: 'attack', monsterId: enemy.id })).toEqual({ ok: true })
+  const events = collectUntil(game, log => log.some(e => e.type === 'killed' && e.monsterId === enemy.id), 60000)
+  const responses = events.filter(e => e.type === 'attack' && e.attacker.kind === 'monster' && e.attacker.id === enemy.id)
+  expect(responses.length).toBeGreaterThan(0)
+  if (formId === 'aurora-archer') expect(responses[0]).toMatchObject({ ranged: true })
+  expect(events).toContainEqual({ type: 'killed', monsterId: enemy.id })
+  const drop = game.snapshot().groundItems.find(g => g.loot.kind === 'item' && g.loot.itemId === hunt.scrollId)!
+  expect(drop.loot).toMatchObject({ quantity: 1 })
+  expect(game.dispatch({ type: 'pick-up', groundItemId: drop.id })).toEqual({ ok: true })
+  collectUntil(game, log => log.some(e => e.type === 'picked-up'), 2000)
+  expect(held()).toBe(1)
+  expect(game.dispatch({ type: 'use-item', itemId: hunt.scrollId, formId })).toEqual({ ok: true })
+  expect(game.snapshot().form).toMatchObject({ id: formId, name: enemy.name + '形', remainingMs: 600000 })
+  expect(held()).toBe(0)
+})

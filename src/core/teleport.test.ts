@@ -39,7 +39,7 @@ describe('傳送師', () => {
     expect(game.snapshot()).toMatchObject({ mapId: 'beta', player: { x: 2, y: 0 }, inventory: { gold: 400 } })
     expect(game.drainEvents()).toEqual([
       { type: 'map-changed', mapId: 'beta', name: '乙鎮' },
-      { type: 'teleported', fromMapId: 'alpha', settlementId: 'beta', name: '乙鎮', gold: 600, source: 'teleporter' },
+      { type: 'teleported', at: { x: 2, y: 0 }, fromMapId: 'alpha', settlementId: 'beta', name: '乙鎮', gold: 600, source: 'teleporter' },
       { type: 'save-due' },
     ])
   })
@@ -148,7 +148,7 @@ describe('用限時傳送道具傳送', () => {
     expect(game.dispatch(charm('beta'))).toEqual({ ok: true })
 
     expect(game.snapshot()).toMatchObject({ mapId: 'beta', player: { x: 2, y: 0 }, inventory: { gold: 0, pack: [{ item: { id: 'waystone' }, remainingMs: 60_000 }] } })
-    expect(game.drainEvents().filter(event => event.type === 'teleported')).toEqual([{ type: 'teleported', fromMapId: 'alpha', settlementId: 'beta', name: '乙鎮', gold: 0, source: 'charm' }])
+    expect(game.drainEvents().filter(event => event.type === 'teleported')).toEqual([{ type: 'teleported', at: { x: 2, y: 0 }, fromMapId: 'alpha', settlementId: 'beta', name: '乙鎮', gold: 0, source: 'charm' }])
   })
 
   it('不限次數：來回傳送兩趟都成功', () => {

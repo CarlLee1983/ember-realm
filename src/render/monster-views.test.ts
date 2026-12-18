@@ -1,0 +1,256 @@
+import type Phaser from 'phaser'
+import { afterEach, expect, it, vi } from 'vitest'
+import type { CompanionSnapshot } from '../core/companion-snapshot'
+import type { MonsterSnapshot } from '../core/monsters'
+import { huntKinds } from '../data/hunts'
+import { CompanionViews } from './companion-views'
+import type { GroundItemSnapshot } from '../core/loot'
+import { GroundItemViews } from './ground-item-views'
+import type { NpcSnapshot } from '../core/npcs'
+import { NpcViews } from './npc-views'
+import { MonsterViews } from './monster-views'
+import { monsterSizes } from './monster-size'
+import * as frames from './full-frames'
+import { bladeContact } from './melee-fx'
+
+// 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
+vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {} }) }))
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+function stage(side = 1, halfWidth = 0, top = 0) {
+  const image = {
+    setDisplaySize() { return this },
+    texture: { key: '' },
+    once() {}, destroy() {}, setAlpha() { return this }, clear() {}, clearTint() {}, setFlipX() {},
+    setTexture() { return this }, setStrokeStyle() { return this }, setText() { return this },
+    setOrigin() { return this }, setScale() { return this }, setVisible() { return this },
+    setPosition() { return this }, setDepth() { return this },
+  }
+  const create = () => image
+  // 原圖的透明留白不參與選取，取最上、最左的實色像素代表輪廓。
+  const data = new Uint8ClampedArray(side * side * 4)
+  data[(top * side + Math.floor(side / 2) - halfWidth) * 4 + 3] = 255
+  vi.stubGlobal('document', {
+    createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data }) }) }),
+  })
+  return {
+    add: { image: create, container: create, ellipse: vi.fn(create), text: create, graphics: create },
+    textures: { exists: () => true, get: () => ({ getSourceImage: () => ({ width: side, height: side }) }) },
+  } as unknown as Phaser.Scene
+}
+
+function monsterView(kind: string, side: number, halfWidth: number, top: number) {
+  const scene = stage(side, halfWidth, top)
+  const views = new MonsterViews(scene)
+  const monster = { id: 1, kind, boss: side === 192, behaviour: huntKinds[kind].behaviour, x: 0, y: 0, statuses: [] } as unknown as MonsterSnapshot
+  views.sync([monster], null, 0, monster, () => ({ total: 0, added: 0, dying: false }))
+  return { views, ringWidth: vi.mocked(scene.add.ellipse).mock.calls[0]?.[2] }
+}
+
+it('野狼、野豬比甲蟲高大，祭司接近守爐衛，巨人仍低於首領', () => {
+  // 底圖 alpha ≥ 32 的實測輪廓。守爐衛起手單手劍待機高約 52 世界像素。
+  const height = (kind: string, halfWidth: number, top: number) => monsterView(kind, 96, halfWidth, top).views.heightOf(1)
+  const wolf = height('ash-wolf', 33, 34)
+  expect(wolf).toBeGreaterThanOrEqual(1.7 * height('ash-beetle', 24, 52))
+  expect(height('cinder-boar', 34, 30)).toBeGreaterThan(wolf)
+  expect(height('ash-priest', 32, 21)).toBeGreaterThanOrEqual(48)
+  const giant = height('cinder-giant', 35, 8)
+  expect(giant).toBeGreaterThanOrEqual(65)
+  expect(giant).toBeLessThan(monsterView('forge-colossus', 192, 75, 28).views.heightOf(1))
+})
+
+it('每種怪物與化身獵物都有體型，幼獸小於成獸，小獵物小於重獸', () => {
+  expect([...monsterSizes.keys()].sort()).toEqual(Object.keys(huntKinds).sort())
+  const height = (kind: string, top: number) => monsterView(kind, 96, 24, top).views.heightOf(1)
+  expect(height('scorch-kid', 43)).toBeLessThan(height('scorch-goat', 26) * .8)
+  expect(height('ash-fawn', 38)).toBeLessThan(height('thorn-buck', 22) * .8)
+  expect(height('hunt-ash-moth', 36)).toBeLessThan(height('hunt-lotus-bear', 18) * .6)
+  expect(height('hunt-glass-mantis', 28)).toBeLessThan(height('ash-wolf', 34))
+})
+
+it('最小甲蟲仍可點選 26×24，巨像的透明留白不攔截地面點擊', () => {
+  const { views: beetle } = monsterView('tin-scarab', 96, 26, 53)
+  const { views: boss } = monsterView('forge-colossus', 192, 75, 28)
+  expect(beetle.monsterAt({ x: 13, y: -20 }, () => false)).toBe(1)
+  expect(beetle.monsterAt({ x: -13, y: 4 }, () => false)).toBe(1)
+  expect(beetle.monsterAt({ x: 16, y: -10 }, () => false)).toBeNull()
+  expect(boss.monsterAt({ x: 42, y: -60 }, () => false)).toBe(1)
+  expect(boss.monsterAt({ x: 48, y: -60 }, () => false)).toBeNull()
+  expect(boss.monsterAt({ x: 0, y: -101 }, () => false)).toBeNull()
+})
+
+it('主動怪腳下的紅圈依可見體寬縮放', () => {
+  const wolf = monsterView('ash-wolf', 96, 33, 34)
+  const golem = monsterView('slag-golem', 96, 38, 20)
+  expect(golem.ringWidth).toBeGreaterThan(wolf.ringWidth!)
+  expect(golem.ringWidth).toBeLessThanOrEqual(64)
+})
+
+it('幼羚同幀從待機切到受擊時，近戰火星取受擊格輪廓', () => {
+  const scene = stage(96, 26, 43)
+  const image = scene.add.image(0, 0, '')
+  const idle = { width: 1280, height: 1152, sourceSheet: 'frames-hd/monsters/scorch-kid' }
+  const hurt = { width: 640, height: 288, sourceSheet: 'reactions/monsters/scorch-kid' }
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue(idle as HTMLImageElement & { sourceSheet: string })
+  vi.spyOn(frames, 'reactionImage').mockReturnValue(hurt as HTMLImageElement & { sourceSheet: string })
+  let current: unknown
+  const ctx = {
+    clearRect() {}, drawImage(source: unknown) { current = source },
+    getImageData(x: number, y: number, w: number, h: number) {
+      // HD 圖集側面最近的像素。待機的 (117,198) 在受擊首格已完全透明。
+      const [u, v, alpha] = current === hurt ? [120, 201, 38] : [117, 198, 37]
+      const data = new Uint8ClampedArray(w * h * 4)
+      data[((v - y) * w + u - x) * 4 + 3] = alpha
+      return { data }
+    },
+  }
+  const surface = { key: 'pose', canvas: { width: 320, height: 288 }, getContext: () => ctx,
+    getSourceImage: () => ({ getContext: () => ctx }) }
+  Object.assign(scene.textures, { createCanvas: () => surface })
+  Object.assign(image, {
+    scene, width: 320, height: 288, displayOriginX: 160, displayOriginY: 252, scaleX: .27, scaleY: .27,
+    setTexture() { return Object.assign(image, { texture: surface }) },
+  })
+  const views = new MonsterViews(scene)
+  const kid = { id: 1, kind: 'scorch-kid', x: 0, y: 0, statuses: [] } as unknown as MonsterSnapshot
+  const damage = () => ({ total: 0, added: 0, dying: false })
+  views.sync([kid], null, 0, kid, damage)
+  expect(current).toBe(idle)
+  const points: number[] = []
+  views.onMeleeContact(1, () => {
+    const at = bladeContact({ x: -64, y: 0 }, kid, views.halfWidthOf(1), false,
+      p => views.contactCorrection(1, { x: p.x, y: p.y - 14 }))
+    points.push(at.x)
+  })
+  views.sync([kid], null, 160, kid, damage, [], new Map([[1, 90]]))
+  expect(current).toBe(hurt)
+  expect(points[0]).toBeCloseTo(-10.665)
+  views.sync([kid], null, 176, kid, damage)
+  expect(points).toHaveLength(1)
+})
+
+it('落劍時移動的怪物用新腳點，已擊殺的用最後位置和身高，換圖不沿用待畫的火星', () => {
+  const views = new MonsterViews(stage(96, 26, 43))
+  const kid = { id: 1, kind: 'scorch-kid', x: 1, y: 0, statuses: [] } as unknown as MonsterSnapshot
+  const other = { ...kid, id: 2, x: 3 }
+  const damage = () => ({ total: 0, added: 0, dying: false })
+  views.sync([kid, other], null, 0, kid, damage)
+  const paint = vi.fn()
+  for (const id of [1, 2]) views.onMeleeContact(id, () => paint(id, views.positionOf(id)?.x, views.heightOf(id)))
+  views.sync([{ ...kid, x: 2 }], null, 160, kid, damage)
+  expect(paint).toHaveBeenCalledWith(1, 2, 30)
+  expect(paint).toHaveBeenCalledWith(2, 3, 30)
+  expect(views.positionOf(2)).toBeNull()
+  views.onMeleeContact(1, paint)
+  views.reset()
+  views.sync([kid], null, 176, kid, damage)
+  expect(paint).toHaveBeenCalledTimes(2)
+})
+
+it('覆鐘力士遮住大祭司時，點透明處穿透到後方，翻面後依當前姿勢選取', () => {
+  const scene = stage(96, 39, 13)
+  const image = scene.add.image(0, 0, '')
+  // HD 原畫實測。先看大祭司第 8 格、力士第 7 格，再切到大祭司出手第 13 格、力士待機。
+  let attacking = false
+  const bossAlpha = vi.fn((x: number, y: number) => {
+    if (attacking) return x === 163 && y === 440 ? 251 : 0
+    return x === 313 && y === 404 ? 253 : x === 260 && y === 404 ? 2 : 0
+  })
+  const titanAlpha = vi.fn((x: number, y: number) => {
+    if (attacking) return x === 122 && y === 164 ? 9 : 0
+    return x === 235 && y === 137 ? 11 : x === 125 && y === 137 ? 253 : 0
+  })
+  let mirrored = false
+  scene.add.image = ((_: number, __: number, key: string) => {
+    const boss = key.endsWith('dimlight-highpriest')
+    const read = boss ? bossAlpha : titanAlpha
+    const source = { width: boss ? 640 : 320, height: boss ? 576 : 288,
+      getContext: () => ({ getImageData: (x: number, y: number) => ({ data: [0, 0, 0, read(x, y)] }) }) }
+    return {
+      ...image, width: source.width, height: source.height, texture: { key, getSourceImage: () => source },
+      get flipX() { return !boss && mirrored },
+      displayOriginX: boss ? 320 : 160, displayOriginY: boss ? 504 : 252,
+      scaleX: boss ? .3 : .4, scaleY: boss ? .3 : .4,
+    }
+  }) as unknown as typeof scene.add.image
+  const views = new MonsterViews(scene)
+  const monsters = [
+    { id: 1, kind: 'dimlight-highpriest', x: 0, y: 0, statuses: [] },
+    { id: 2, kind: 'bell-titan', x: 0, y: 1, statuses: [] },
+  ] as unknown as MonsterSnapshot[]
+  views.sync(monsters, null, 0, monsters[0], () => ({ total: 0, added: 0, dying: false }))
+  expect(views.monsterAt({ x: 12, y: -10 }, () => false)).toBe(1)
+  expect(bossAlpha).not.toHaveBeenCalled()
+  expect(views.monsterAt({ x: -2, y: -30 }, () => false)).toBe(1)
+  expect(titanAlpha).toHaveBeenCalledWith(235, 137)
+  expect(bossAlpha).toHaveBeenCalledWith(313, 404)
+  mirrored = true
+  expect(views.monsterAt({ x: -18, y: -30 }, () => false)).toBe(2)
+  expect(titanAlpha).toHaveBeenCalledWith(125, 137)
+  mirrored = false
+  attacking = true
+  // 伸出底圖的攻擊格可以點，整張動作畫布的透明處仍是地面。
+  expect(views.monsterAt({ x: -47, y: -19 }, () => false)).toBe(1)
+  expect(views.monsterAt({ x: -80, y: -19 }, () => false)).toBeNull()
+  views.sync([monsters[0]], null, 160, monsters[0], () => ({ total: 0, added: 0, dying: false }))
+  expect(views.monsterAt({ x: -47, y: -19 }, () => false)).toBe(1)
+  attacking = false
+  expect(views.monsterAt({ x: -47, y: -19 }, () => false)).toBeNull()
+})
+
+it('已被移除的同伴仍提供致命一擊的位置，換圖則清除舊座標', () => {
+  const views = new CompanionViews(stage())
+  const ally = { id: 2, kind: 'lamp-wisp', x: 7, y: 8 } as CompanionSnapshot
+  views.sync([ally], 0)
+  expect(views.positionOf(2, [])).toMatchObject({ x: 7, y: 8 })
+  expect(views.positionOf(2, [{ ...ally, x: 9 }])).toMatchObject({ x: 9, y: 8 })
+  views.reset()
+  expect(views.positionOf(2, [])).toBeNull()
+})
+
+it('定身術命中或範圍法術落空，沒有傷害事件仍有出手姿勢', () => {
+  const views = new MonsterViews(stage())
+  const caster = { id: 1, kind: 'web-spinner', x: 5, y: 5, statuses: [] } as unknown as MonsterSnapshot
+  const player = { x: 4, y: 4 }
+  const damage = () => ({ total: 0, added: 0, dying: false })
+  views.sync([caster], null, 0, player, damage)
+  for (const [now, targets] of [[100, [{ target: { kind: 'player' }, damage: 0 }]], [600, []]] as const) {
+    const spell = { type: 'monster-spell', monsterId: 1, name: '定身', center: player, targets } as const
+    views.sync([caster], null, now, player, damage, [spell])
+    expect(views.poses(now)[1]).toBe('attack')
+    views.sync([caster], null, now + 360, player, damage)
+    expect(views.poses(now + 360)[1]).toBe('idle')
+  }
+})
+
+it('鏡頭身旁的 NPC 按身分進出畫面，跨區後仍依世界腳點及遮擋判定點擊', () => {
+  const merchant = {id:'merchant', role:'merchant', x:20, y:18, inReach:false} as NpcSnapshot
+  const guard = {id:'guard', role:'guard', x:21, y:20, inReach:true} as NpcSnapshot
+  const views = new NpcViews(stage(), [merchant])
+  views.greet([merchant, guard], {x:0,y:640}, 100)
+  expect(views.npcAt({x:32,y:656}, () => false)).toBe('guard')
+  expect(views.npcAt({x:32,y:656}, () => true)).toBeNull()
+  views.greet([guard], {x:0,y:640}, 120)
+  expect(views.npcAt({x:64,y:608}, () => false)).toBeNull()
+  expect(Object.keys(views.textures())).toEqual(['guard'])
+  views.destroy()
+  expect(views.npcAt({x:32,y:656}, () => false)).toBeNull()
+})
+
+it('掉落物跨區仍按同格錯開後的位置點擊；移出預取範圍時釋放，回到原地再顯示', () => {
+  const views = new GroundItemViews(stage())
+  const item = { id:1, x:20, y:20, loot:{kind:'gold',amount:2} } as GroundItemSnapshot
+  const items = [item, {...item,id:2}, {...item,id:3,y:100}]
+  const town = { x:-480,y:390 }
+  views.sync(items, town)
+  expect(views.pointOf(3)).toBeNull()
+  expect(views.itemAt({x:-9,y:640}, () => false)).toBe(1)
+  expect(views.itemAt({x:9,y:640}, () => false)).toBe(2)
+  expect(views.itemAt({x:9,y:640}, () => true)).toBeNull()
+  views.sync(items, { x:-3040,y:1700 })
+  expect(views.pointOf(1)).toBeNull()
+  expect(views.pointOf(3)).toEqual({ x:-2560,y:1920 })
+  views.sync(items, town)
+  expect(views.pointOf(2)).toEqual({x:9,y:640})
+})

@@ -3,7 +3,6 @@ import type { CommandResult } from './commands/types'
 import { addItem, countInPack, type InventoryState } from './inventory'
 import { itemInfo, itemRef } from './items'
 import { withinReach } from './movement'
-import { findNpcs } from './npcs'
 import { emit, type Session } from './session'
 
 /**
@@ -45,7 +44,7 @@ export function openQuestItems(s: Session): ReadonlySet<string> {
 }
 
 function giverInReach(s: Session, quest: QuestDef): boolean {
-  return findNpcs(s.world, quest.npc).some(({ mapId, npc }) => mapId === s.mapId && npc.role === 'quest-giver' && withinReach(s.map, s.player.position, npc.at))
+  return s.map.npcs.some(npc => npc.id === quest.npc && npc.role === 'quest-giver' && withinReach(s.map, s.player.position, npc.at))
 }
 
 /** 進度改變：發 quest-progress 與存檔事件（目前數量、需要數量、是否達成）。 */

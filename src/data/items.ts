@@ -1,3 +1,5 @@
+import { smithGear } from './smith-gear'
+import type { BuffEffect } from './skills'
 import type { AmmoCategory, ArmorMaterial, EnhanceClass } from './equipment'
 import type { OnHitStatus } from './status'
 import { teleportRules } from './teleport'
@@ -44,6 +46,7 @@ export type StatBonuses = Readonly<Partial<Record<BonusKey, number>>>
  * 或開啟傳送清單（限時傳送道具：不消耗、不改狀態，只通知畫面開視窗，真正的傳送是指令 `teleport`）。
  */
 export type ItemUse =
+  | BuffEffect
   | { readonly kind: 'restore'; readonly hp?: number; readonly mp?: number }
   | { readonly kind: 'return-to-settlement' }
   /** 食物：補回固定的飽食度（補到上限為止；已滿不能吃）。 */
@@ -93,7 +96,7 @@ export interface ItemDef {
   readonly weaponType?: string
   /** 防具材質；穿在要求材質的欄位的防具必填。 */
   readonly armorMaterial?: ArmorMaterial
-  /** 專屬職業；有填就只有清單內的職業能穿。 */
+  /** 專屬職業；有填就只有清單內的職業能穿戴或使用。 */
   readonly classRestriction?: readonly string[]
   /** 覆寫所屬強化類別的安全線（見 EnhancementData）；沒給就用類別的安全線。 */
   readonly safeLevel?: number
@@ -106,14 +109,43 @@ export interface ItemDef {
 
 export type Items = Readonly<Record<string, ItemDef>>
 
+export const hearthRingHint = '全職業可戴，滿載也免費。R 回城記點，再按 R 返回獵場。'
+
+const buffSupplies: Items = {
+  'green-potion': { name: '綠色藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'buff', group: 'haste', durationMs: 300_000, bonuses: { attackSpeed: 25, moveSpeed: 25 } } },
+  'greater-green-potion': { name: '強效綠色藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 160, use: { kind: 'buff', group: 'haste', durationMs: 900_000, bonuses: { attackSpeed: 25, moveSpeed: 25 } } },
+  'courage-potion': { name: '勇氣藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 60, classRestriction: ['warden'], use: { kind: 'buff', group: 'class-haste', durationMs: 300_000, bonuses: { attackSpeed: 25, moveSpeed: 25 } } },
+  'blue-potion': { name: '藍色藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'buff', group: 'focus', durationMs: 300_000, bonuses: { mpRegen: 3 } } },
+  'wisdom-potion': { name: '智慧藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'buff', group: 'wisdom', durationMs: 300_000, bonuses: { magicDamage: 5 } } },
+  'iron-tonic': { name: '鐵皮藥劑', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'buff', group: 'skin', durationMs: 300_000, bonuses: { defense: 5 } } },
+  'hawkeye-tonic': { name: '鷹眼藥劑', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'buff', group: 'sight', durationMs: 300_000, bonuses: { meleeHit: 6, rangedHit: 6 } } },
+  'might-tonic': { name: '巨力藥劑', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'buff', group: 'might', durationMs: 300_000, attributes: { str: 3 } } },
+  'agility-tonic': { name: '靈巧藥劑', kind: 'consumable', rarity: 'common', weight: 1, price: 60, use: { kind: 'buff', group: 'agility', durationMs: 300_000, attributes: { dex: 3 } } },
+  'wind-wafer': { name: '風葉餅乾', kind: 'consumable', rarity: 'common', weight: 1, price: 60, classRestriction: ['ashhunter'], use: { kind: 'buff', group: 'class-haste', durationMs: 300_000, bonuses: { attackSpeed: 20, moveSpeed: 20, rangedHit: 4 } } },
+  'shadow-dew': { name: '影露', kind: 'consumable', rarity: 'common', weight: 1, price: 60, classRestriction: ['smokewalker'], use: { kind: 'buff', group: 'class-haste', durationMs: 300_000, bonuses: { attackSpeed: 20, moveSpeed: 20, dodge: 3 } } },
+  'ember-wine': { name: '赤焰酒', kind: 'consumable', rarity: 'common', weight: 1, price: 60, classRestriction: ['bladedancer'], use: { kind: 'buff', group: 'class-haste', durationMs: 300_000, bonuses: { attackSpeed: 20, moveSpeed: 20, meleeHit: 4 } } },
+  'star-nectar': { name: '星露蜜', kind: 'consumable', rarity: 'common', weight: 1, price: 60, classRestriction: ['flamespeaker'], use: { kind: 'buff', group: 'class-haste', durationMs: 300_000, bonuses: { attackSpeed: 20, moveSpeed: 20, magicDamage: 3 } } },
+  'lamp-oil': { name: '聖燈香膏', kind: 'consumable', rarity: 'common', weight: 1, price: 60, classRestriction: ['lampbearer'], use: { kind: 'buff', group: 'class-haste', durationMs: 300_000, bonuses: { attackSpeed: 20, moveSpeed: 20, healBonus: 3 } } },
+  'book-swift-wind': { name: '技能書：疾行術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'swift-wind' } },
+  'book-giant-strength': { name: '技能書：巨力術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'giant-strength' } },
+  'book-cats-grace': { name: '技能書：靈巧術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'cats-grace' } },
+  'book-stone-skin': { name: '技能書：岩膚術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'stone-skin' } },
+  'book-blade-blessing': { name: '技能書：祝刃術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'blade-blessing' } },
+  'book-clear-mind': { name: '技能書：凝神術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'clear-mind' } },
+  'book-life-bloom': { name: '技能書：回春術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'life-bloom' } },
+  'book-arcane-fire': { name: '技能書：熾魂術', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 150, use: { kind: 'learn-skill', skillId: 'arcane-fire' } },
+}
+
+export const buffStock = Object.entries(buffSupplies).map(([itemId, { price }]) => ({ itemId, price }))
+
 /**
  * 固定道具（無隨機詞綴）；鍵是掉寶表與存檔引用的 id。
  * 裝備依來源排成一條成長線：商店賣的是中段貨，各練功區有自己獨有的目標裝備（見 src/data/zones.ts）。
  */
 export const items: Items = {
   // 雜物：只拿來賣錢，價格隨怪物深度遞增。
-  'ash-shell': { name: '灰燼甲殼', kind: 'misc', rarity: 'common', weight: 1, price: 2 },
-  'moth-dust': { name: '飛蛾鱗粉', kind: 'misc', rarity: 'common', weight: 1, price: 4 },
+  'ash-shell': { name: '灰燼甲殼', kind: 'misc', rarity: 'common', weight: 0.5, price: 2 },
+  'moth-dust': { name: '飛蛾鱗粉', kind: 'misc', rarity: 'common', weight: 0.2, price: 4 },
   'wolf-pelt': { name: '野狼皮', kind: 'misc', rarity: 'common', weight: 2, price: 10 },
   'boar-tusk': { name: '野豬獠牙', kind: 'misc', rarity: 'common', weight: 2, price: 22 },
   'imp-horn': { name: '小鬼之角', kind: 'misc', rarity: 'common', weight: 1, price: 50 },
@@ -186,6 +218,7 @@ export const items: Items = {
   'bone-charm': { name: '骨雕護符', kind: 'armor', slot: 'necklace', rarity: 'common', weight: 1, price: 80, bonuses: { hpRegen: 1 } },
   'ember-pendant': { name: '餘燼墜飾', kind: 'armor', slot: 'necklace', rarity: 'uncommon', weight: 1, price: 170, bonuses: { magicResist: 2, mpRegen: 1 } },
   'copper-ring': { name: '銅戒指', kind: 'armor', slot: 'ring', rarity: 'common', weight: 1, price: 50, bonuses: { dodge: 1, meleeHit: 1 } },
+  'hearth-ring': { name: '歸途戒指', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 0.5, price: 100 },
   'ash-signet': { name: '灰燼印戒', kind: 'armor', slot: 'ring', rarity: 'uncommon', weight: 1, price: 200, bonuses: { defense: 1, damageReduction: 1 } },
   // 箭矢三層：普通箭商店賣、強化箭野外深處怪物掉、特殊箭地城怪物掉並附帶減速。
   'ash-arrow': { name: '灰燼箭', kind: 'ammo', rarity: 'common', weight: 0.1, price: 2, ammo: { category: 'arrow', damage: 0, stackLimit: 500 } },
@@ -194,6 +227,7 @@ export const items: Items = {
   'hearth-cake': { name: '爐邊麵餅', kind: 'consumable', rarity: 'common', weight: 1, price: 6, use: { kind: 'eat', satiety: 300 } },
   'smoked-jerky': { name: '煙燻肉乾', kind: 'consumable', rarity: 'common', weight: 1, price: 14, use: { kind: 'eat', satiety: 600 } },
   'game-meat': { name: '野味肉塊', kind: 'consumable', rarity: 'common', weight: 1, price: 5, use: { kind: 'eat', satiety: 250 } },
+  ...buffSupplies,
   'hp-potion': { name: 'HP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', hp: 50 } },
   'greater-hp-potion': { name: '強效 HP 藥水', kind: 'consumable', rarity: 'uncommon', weight: 1, price: 90, use: { kind: 'restore', hp: 150 } },
   'mp-potion': { name: 'MP 藥水', kind: 'consumable', rarity: 'common', weight: 1, price: 30, use: { kind: 'restore', mp: 25 } },
@@ -359,6 +393,7 @@ export const items: Items = {
   'cliffscale-hauberk': { name: '崖鱗鎖甲', kind: 'armor', slot: 'body', armorMaterial: 'medium', rarity: 'rare', weight: 9, price: 7400, minLevel: 40, bonuses: { defense: 31, dodge: 1 } },
   'windstone-plate': { name: '風蝕板甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'rare', weight: 13, price: 7800, minLevel: 40, bonuses: { defense: 34, dodge: 2 } },
   'galelord-plate': { name: '風主板甲', kind: 'armor', slot: 'body', armorMaterial: 'heavy', rarity: 'epic', weight: 14, price: 16000, minLevel: 41, bonuses: { defense: 38, dodge: 3 } },
+  'galelord-mantle': { name: '風主羽氅', kind: 'armor', slot: 'cloak', armorMaterial: 'light', rarity: 'epic', weight: 2, price: 16000, minLevel: 41, bonuses: { defense: 5, magicResist: 4, hpMax: 35 } },
   'vulture-feather': { name: '禿鷲羽', kind: 'misc', rarity: 'common', weight: 1, price: 1800 },
   'scorch-horn': { name: '焦岩羊角', kind: 'misc', rarity: 'common', weight: 1, price: 2100 },
   'windstone-core': { name: '風蝕石核', kind: 'misc', rarity: 'common', weight: 1, price: 2800 },
@@ -413,4 +448,5 @@ export const items: Items = {
   'book-call-ash-thralls': { name: '技能書：喚灰燼僕從', kind: 'consumable', rarity: 'rare', weight: 1, price: 360, use: { kind: 'learn-skill', skillId: 'call-ash-thralls' } },
   'book-all-lamps': { name: '技能書：眾燈齊明', kind: 'consumable', rarity: 'rare', weight: 1, price: 900, use: { kind: 'learn-skill', skillId: 'all-lamps' } },
   'book-call-forge-wraith': { name: '技能書：喚爐心幽魂', kind: 'consumable', rarity: 'rare', weight: 1, price: 850, use: { kind: 'learn-skill', skillId: 'call-forge-wraith' } },
+  ...smithGear,
 }

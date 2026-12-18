@@ -72,3 +72,184 @@ it('獵燼者被追擊時射完最後一支箭，能活著回城補箭再繼續�
   expect(result.deaths).toBe(0)
   expect(result.kills).toBeGreaterThan(0)
 }, 60_000)
+
+describe('焰語者負重停回魔，耗盡 MP 仍打不倒灰燼祭司', () => {
+  function fightPriest(gold: number, { mp = 0, shells = 30, reputation = 0 } = {}) {
+    const save = zoneFixture('flamespeaker', 'dim-temple')
+    const sequence: string[] = []
+    const result = runBalanceBot({
+      classId: 'flamespeaker',
+      rates: rateRules.defaults,
+      seed: 1,
+      limitMs: 2 * MINUTE,
+      cell: {
+        zone: 'dim-temple',
+        save: {
+          ...save,
+          character: { ...save.character, mp, reputation },
+          player: { mapId: 'temple', x: 14, y: 15 },
+          inventory: {
+            ...save.inventory,
+            gold,
+            pack: [
+              { itemId: 'return-scroll', quantity: 1, enhancement: 0 },
+              { itemId: 'greater-hp-potion', quantity: 10, enhancement: 0 },
+              { itemId: 'ash-shell', quantity: shells, enhancement: 0 },
+            ],
+          },
+        },
+      },
+      onEvent(event, snap) {
+        if (!sequence.length) sequence.push(snap.inventory.load)
+        if (event.type === 'item-used' && event.hp > 0 && snap.inventory.load === 'normal' && !sequence.includes('喝藥後負重正常')) sequence.push('喝藥後負重正常')
+        if (event.type === 'returned-to-settlement') {
+          expect(snap.timeMs).toBeGreaterThanOrEqual(40_000)
+          sequence.push('回城')
+        } else if (event.type === 'transaction' && event.action === 'buy' && event.itemId.endsWith('mp-potion') && !sequence.includes('買藥')) sequence.push('買藥')
+        else if (event.type === 'skill-used' && event.skillId === 'firebolt') sequence.push('施法')
+      },
+    })
+    expect(result.deaths).toBe(0)
+    return sequence
+  }
+
+  it('至少嘗試普攻 40 秒才回城補藥再施法', () => {
+    expect(fightPriest(5000).slice(0, 4)).toEqual(['heavy', '回城', '買藥', '施法'])
+  })
+
+  it('乾魔後喝 HP 藥已解除偏重，連續交戰仍無法回魔時回城補藥再施法', () => {
+    // 開場 27 / 58，喝第一瓶藥後負重回到 26，雙方持續出手仍會阻斷自然回復。
+    expect(fightPriest(5000, { shells: 4 }).slice(0, 5)).toEqual(['heavy', '喝藥後負重正常', '回城', '買藥', '施法'])
+  })
+
+  it.each([
+    { reputation: 0, cost: 180 },
+    { reputation: 501, cost: 162 },
+    { reputation: -1, cost: 216 },
+  ])('聲望 $reputation 時，回城卷軸與四瓶 MP 藥水剛好要 $cost 金幣', ({ reputation, cost }) => {
+    expect(fightPriest(cost - 1, { reputation })).toEqual(['heavy'])
+    expect(fightPriest(cost, { reputation }).slice(0, 3)).toEqual(['heavy', '回城', '買藥'])
+  })
+
+  it('目標剩下不到半血時繼續普攻', () => {
+    // 48 MP 可放十二次火矢。缺魔 40 秒後祭司還有約 450 / 1300 HP，普攻每擊估計 3 點。
+    const sequence = fightPriest(5000, { mp: 48 })
+    expect(sequence).toContain('施法')
+    expect(sequence).not.toContain('回城')
+  })
+})
+
+it.each([
+  { mapId: 'temple', hpPotions: 3, hurt: false, action: '出手' },
+  { mapId: 'temple', hpPotions: 3, hurt: true, action: 'canyon' },
+  { mapId: 'canyon', hpPotions: 3, hurt: false, action: 'marsh' },
+  { mapId: 'temple', hpPotions: 2, hurt: false, action: 'canyon' },
+])('封技變身與傭兵契約中，賣光雜物仍偏重，在 $mapId 帶 $hpPotions 瓶補血藥、需要休息 $hurt', ({ mapId, hpPotions, hurt, action }) => {
+  const save = zoneFixture('flamespeaker', 'dim-temple', { assist: true })
+  const sequence: string[] = []
+  runBalanceBot({
+    classId: 'flamespeaker', rates: rateRules.defaults, seed: 1, limitMs: 10_000,
+    cell: {
+      zone: 'dim-temple', assist: true,
+      save: {
+        ...save,
+        character: { ...save.character, hp: hurt ? 140 : save.character.hp },
+        player: { mapId, x: 11, y: 1 },
+        form: { formId: 'cinder-titan', remainingMs: MINUTE },
+        companions: [{ kind: 'merc-keep-halberd', hp: 1245, power: 3, remainingMs: MINUTE }],
+        inventory: {
+          ...save.inventory,
+          equipment: { ...save.inventory.equipment, weapon: [{ itemId: 'galeforged-scimitar', enhancement: 0 }] },
+          pack: [
+            ...save.inventory.pack.filter(entry => entry.itemId !== 'hp-potion'),
+            { itemId: 'hp-potion', quantity: hpPotions, enhancement: 0 },
+            { itemId: 'ash-shell', quantity: 2, enhancement: 0 },
+          ],
+        },
+      },
+    },
+    onEvent(event, snap) {
+      if (!sequence.length) sequence.push(snap.inventory.load)
+      if (event.type === 'map-changed') sequence.push(event.mapId)
+      if (event.type === 'attack' && event.attacker.kind === 'player') sequence.push('出手')
+    },
+  })
+  expect(sequence.slice(0, 2)).toEqual(['heavy', action])
+})
+
+it('計時變身中食物已足，不撿會使負重偏重的額外食物', () => {
+  const meatLoads: string[] = []
+  const result = runBalanceBot({
+    classId: 'flamespeaker', rates: rateRules.defaults, seed: 1, limitMs: MINUTE,
+    cell: { zone: 'dungeon', assist: true },
+    onEvent(event, snap) {
+      if (event.type === 'picked-up' && event.loot.kind === 'item' && event.loot.itemId === 'game-meat') meatLoads.push(snap.inventory.load)
+    },
+  })
+  expect(result.scrollsUsed).toBeGreaterThan(0)
+  expect(result.kills).toBeGreaterThan(0)
+  expect(meatLoads).not.toContain('heavy')
+})
+
+it('計時變身中口糧不足，撿到肉會偏重也照常補貨', () => {
+  const save = zoneFixture('flamespeaker', 'dungeon', { assist: true })
+  const meatLoads: string[] = []
+  runBalanceBot({
+    classId: 'flamespeaker', rates: rateRules.defaults, seed: 1, limitMs: MINUTE,
+    cell: {
+      zone: 'dungeon', assist: true,
+      save: {
+        ...save, player: { mapId: 'field', x: 11, y: 1 },
+        inventory: {
+          ...save.inventory,
+          equipment: { ...save.inventory.equipment, weapon: [{ itemId: 'wolf-fang', enhancement: 0 }] },
+          pack: [
+            ...save.inventory.pack.filter(entry => entry.itemId !== 'hearth-cake'),
+            { itemId: 'hearth-cake', quantity: 2, enhancement: 0 },
+            { itemId: 'greater-hp-potion', quantity: 1, enhancement: 0 },
+          ],
+        },
+      },
+    },
+    onEvent(event, snap) {
+      if (event.type === 'picked-up' && event.loot.kind === 'item' && event.loot.itemId === 'game-meat') meatLoads.push(snap.inventory.load)
+    },
+  })
+  expect(meatLoads).toEqual(['heavy'])
+})
+
+it('封技變身中剛吃掉第三份口糧，同一步就撿起腳下的野味補足三份', () => {
+  const save = zoneFixture('flamespeaker', 'dungeon', { assist: true })
+  const player = { mapId: 'field', x: 11, y: 1 }
+  const sequence: string[] = []
+  runBalanceBot({
+    classId: 'flamespeaker', rates: rateRules.defaults, seed: 1, limitMs: 250,
+    cell: {
+      zone: 'dungeon', assist: true,
+      save: {
+        ...save, player,
+        character: { ...save.character, satiety: 449 },
+        form: { formId: 'ash-moth', remainingMs: MINUTE },
+        groundItems: [{ ...player, remainingMs: 10_000, loot: { kind: 'item', itemId: 'game-meat', quantity: 1, enhancement: 0 } }],
+        inventory: {
+          ...save.inventory,
+          equipment: { ...save.inventory.equipment, weapon: [{ itemId: 'wolf-fang', enhancement: 0 }] },
+          pack: [
+            ...save.inventory.pack.filter(entry => entry.itemId !== 'hearth-cake'),
+            { itemId: 'hearth-cake', quantity: 3, enhancement: 0 },
+            { itemId: 'greater-hp-potion', quantity: 1, enhancement: 0 },
+          ],
+        },
+      },
+    },
+    onEvent(event, snap) {
+      if (event.type === 'item-used') sequence.push(event.itemId)
+      if (event.type === 'picked-up' && event.loot.kind === 'item') {
+        expect(snap.form?.skillRule).toBe('block')
+        expect(snap.inventory.load).toBe('heavy')
+        sequence.push(event.loot.itemId)
+      }
+    },
+  })
+  expect(sequence).toEqual(['hearth-cake', 'game-meat'])
+})

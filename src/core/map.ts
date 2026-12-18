@@ -47,6 +47,8 @@ export const blocksSight: Readonly<Record<Terrain, boolean>> = {
 export interface MonsterSpawn {
   readonly kind: string
   readonly at: Tile
+  /** 指定時，這個生成點的重生倒數會保留到換區或讀檔後。鍵與首領共用，世界唯一。 */
+  readonly timerId?: string
 }
 
 /** 首領生成點（見 GLOSSARY「首領生成點」）：id 在整個世界唯一且穩定（存檔的重生計時以它為鍵），種類要有 boss 欄位，單隻、固定格子、不遊蕩。 */

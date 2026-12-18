@@ -1,0 +1,53 @@
+{
+  "model": "gpt-image-2.6-sunburst",
+  "quality": "high",
+  "size": [
+    1024,
+    1024
+  ],
+  "transparent": true,
+  "prompt": "art-source/galelord-mantle/design.txt",
+  "references": [
+    {
+      "path": "public/detail/items/galelord-plate.png",
+      "sha256": "deb7a441d48a4d3cd6a498f881979489301954ff1a0c3c7b05f29d782861fc11"
+    },
+    {
+      "path": "public/detail/items/galelord-hammer.png",
+      "sha256": "36dc4f8eba05830ce37fb050966ec71a65e3f52105580aeaffe8213eb4d5f112"
+    },
+    {
+      "path": "public/detail/items/ashhunter-wind-cloak.png",
+      "sha256": "732590e80cb66f5d4b0e3afee7fc743cefacf35290a9e03c7f1ebec83e79da10"
+    }
+  ],
+  "source": {
+    "path": "art-source/galelord-mantle/galelord-mantle.png",
+    "sha256": "df238c56f45bd0be60907e921ac81c3dc7cd3c9ca11f6d0d71bba264c0ea4b3e"
+  },
+  "usage": {
+    "input_tokens": 620,
+    "input_tokens_details": {
+      "image_tokens": 243,
+      "text_tokens": 377
+    },
+    "output_tokens": 1756,
+    "output_tokens_details": {
+      "image_tokens": 1756,
+      "text_tokens": 0
+    },
+    "total_tokens": 2376
+  },
+  "detail": {
+    "path": "public/detail/items/galelord-mantle.png",
+    "sha256": "d6d57bea85d1deb6ea61e8bf24eca2b41341b290ff6174c77b3292c51198132f"
+  },
+  "illustration": {
+    "path": "public/illustrations/items/galelord-mantle.png",
+    "sha256": "23e191afbdc1f1c318a52366e612403e1384b4f7e01bac7a4d897a1808ec69a9"
+  },
+  "standard": {
+    "path": "public/art/items/galelord-mantle.png",
+    "sha256": "566761b18bce53bf7fc3cfbaf0a5629aa8f04a82a8e8bffd8fd6f9325f405ead"
+  }
+}

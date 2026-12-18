@@ -1,0 +1,24 @@
+import { connectionsFrom, outdoorRegions, physicalMap, regionAt, sameSpace, toWorld } from './core/overland'
+import { isWalkable, type GameMap, type Tile } from './core/map'
+import type { World } from './core/world'
+
+/** 保留地標的當地座標，地形則從實際可行走的世界裁出，含歸北方獵場的接道路段。 */
+export function atlasRegion(world: World, id: string): GameMap {
+  const area = world.maps[id]
+  const region = outdoorRegions(world).find(r => r.id === id)
+  if (!region) return area
+  const map = physicalMap(world,id)
+  let { height } = region
+  for (const link of connectionsFrom(world,id)) {
+    if (!link.walk || link.at.y !== region.height - 1) continue
+    const x = region.x + link.at.x
+    while (regionAt(world,link.to,{ x, y:region.y + height }) === id) height++
+  }
+  const terrain = map.terrain.slice(region.y,region.y + height).map(row => row.slice(region.x,region.x + region.width))
+  return { ...area, height, terrain }
+}
+
+/** 先檢查圖幅，避免點擊留白時誤選到相鄰地區的可走格。 */
+export function atlasTarget(world: World, from: string, id: string, area: GameMap, at: Tile): Tile | null {
+  return sameSpace(world,from,id) && isWalkable(area,at) ? toWorld(world,id,at) : null
+}

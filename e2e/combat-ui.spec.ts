@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { clickTile, createCharacter, emptyHotbar, noGear, openGame, snapshotOf, starterSkills, townGate, walkThroughPortal } from './support'
+import { enterSelectedCharacter, worldPoint, clickTile, createCharacter, emptyHotbar, noGear, openGame, snapshotOf, starterSkills, townGate, walkThroughPortal } from './support'
 
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 /** 弓、法杖與隱身都在野外入口（11, 1）附近的灰燼甲蟲身上試：它們是被動怪，不會先動手。 */
 const fieldEntrance = { x: 11, y: 1 }
 
@@ -54,7 +54,7 @@ async function startWith(page: Page, save: object) {
   await page.goto('/')
   await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(save)] as const)
   await page.reload()
-  await openGame(page)
+  await enterSelectedCharacter(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
 }
 
@@ -165,16 +165,15 @@ test.describe('飛行動畫', () => {
 
 test('範圍預覽：滑鼠停在以自身為中心的範圍技能上，標出 2 格內的怪物；移開就清掉', async ({ page }) => {
   await startWith(page, wardenSave(20, ['hearth-quake'], 'hearth-quake', { x: 10, y: 4 }))
-  const near = (await snapshotOf(page)).monsters.filter(monster => Math.max(Math.abs(monster.x - 10), Math.abs(monster.y - 4)) <= 2).map(monster => monster.id)
+  const centre = await worldPoint(page, 'field', { x: 10, y: 4 })
+  const near = (await snapshotOf(page)).monsters.filter(monster => Math.max(Math.abs(monster.x - centre.x), Math.abs(monster.y - centre.y)) <= 2).map(monster => monster.id)
   expect(near).toEqual([2])
   expect((await hudOf(page)).preview).toEqual([])
 
-  const slot = await page.evaluate(() => window.__ember!.clientPointOfHotbarSlot(0))
-  await page.mouse.move(slot.x, slot.y)
+  await page.getByRole('region', { name: '快捷欄' }).locator('[data-index="1"]').hover()
 
   await expect.poll(async () => (await hudOf(page)).preview).toEqual(near)
 
-  const other = await page.evaluate(() => window.__ember!.clientPointOfHotbarSlot(3))
-  await page.mouse.move(other.x, other.y)
+  await page.getByRole('region', { name: '快捷欄' }).locator('[data-index="4"]').hover()
   await expect.poll(async () => (await hudOf(page)).preview).toEqual([])
 })

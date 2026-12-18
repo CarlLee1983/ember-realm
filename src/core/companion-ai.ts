@@ -127,6 +127,10 @@ function act(s: Session, state: CharacterState, companion: CompanionState): Char
     return state
   }
   const rested = recovered(s, lapsed(s, companion))
+  if (s.timeMs <= (s.hitReactions?.companions.get(companion.id)?.until ?? -1)) {
+    replaceCompanion(s, rested)
+    return state
+  }
   const monster = pickTarget(s, rested)
   const current: CompanionState = { ...rested, target: monster?.id ?? null, mode: rested.mode === 'attack' && !monster ? 'follow' : rested.mode }
   if (!monster) {

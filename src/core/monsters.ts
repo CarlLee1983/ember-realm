@@ -34,6 +34,9 @@ export interface MonsterState extends Mover {
   readonly home: Tile
   readonly hp: number
   readonly mode: MonsterMode
+  /** 暫態巡邏時鐘。0 表示遠處休眠，走到附近再錯開起步。 */
+  readonly patrolAt: number
+  readonly patrolStep: number
   readonly nextAttackAt: number
   /** 各法術（依 kindData.spells 的順序）冷卻結束的時間；沒給的就是可以放。 */
   readonly spellReadyAt: readonly number[]
@@ -116,6 +119,8 @@ function buildMonster(kinds: MonsterKinds, id: number, kind: string, home: Tile,
     route: [],
     chaseGoal: null,
     mode: 'idle',
+    patrolAt: 0,
+    patrolStep: 0,
     nextAttackAt: 0,
     spellReadyAt: [],
     casting: null,
@@ -158,7 +163,9 @@ export function freeTileNear(map: GameMap, home: Tile, occupied: readonly Tile[]
 
 /** 被攻擊：idle 的怪鎖定玩家，並從此刻起算自己的出手間隔；已在追擊或正在回家的不變。 */
 export function provoke(monster: MonsterState, timeMs: number): MonsterState {
-  return monster.mode === 'idle' ? { ...monster, mode: 'aggro', nextAttackAt: timeMs + monster.kindData.attackIntervalMs } : monster
+  if (monster.mode !== 'idle') return monster
+  // 巡邏中途被拉走只丟棄舊路徑，保留實際位置讓追擊沿原格回到格心。
+  return { ...monster, mode: 'aggro', route: [], chaseGoal: null, patrolAt: 0, nextAttackAt: timeMs + monster.kindData.attackIntervalMs }
 }
 
 /** 解除鎖定，停在原地。 */

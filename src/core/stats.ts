@@ -1,5 +1,5 @@
 import { defenseRules } from '../data/combat'
-import { attributeBreakpoints, attributeKeys, derivedStatKeys, type AttributeKey, type Attributes, type Breakpoints, type DerivedStatKey } from '../data/character'
+import { growthRules, attributeBreakpoints, attributeKeys, derivedStatKeys, type AttributeKey, type Attributes, type Breakpoints, type DerivedStatKey } from '../data/character'
 import type { ClassDef } from '../data/classes'
 
 export { attributeKeys, derivedStatKeys, type AttributeKey, type Attributes, type DerivedStatKey }
@@ -33,6 +33,7 @@ export interface Threshold {
 /** 屬性影響的所有階梯表：各衍生數值的加成表，加上體質的 HP 每級成長與精神的 MP 每級成長。 */
 function tablesOf(attribute: AttributeKey, classDef: ClassDef): { stat: DerivedStatKey; table: Breakpoints }[] {
   const tables = derivedStatKeys.flatMap(stat => {
+    if (classDef.expeditionCarry && stat === 'carryCapacity') return []
     const table = attributeBreakpoints[attribute][stat]
     return table ? [{ stat, table }] : []
   })
@@ -42,12 +43,19 @@ function tablesOf(attribute: AttributeKey, classDef: ClassDef): { stat: DerivedS
 }
 
 /** 屬性值 value 之後最近一個真的會讓數值變動的門檻（累計加成不變的斷點不算）；沒有就回傳 null。畫面標示「還差幾點」用它，不自己讀表。 */
-export function nextThreshold(attribute: AttributeKey, value: number, classDef: ClassDef): Threshold | null {
+export function nextThreshold(attribute: AttributeKey, current: number | Attributes, classDef: ClassDef): Threshold | null {
+  const value = typeof current === 'number' ? current : current[attribute]
   const upcoming = tablesOf(attribute, classDef).flatMap(({ stat, table }) => {
     const current = stepValue(table, value)
     const next = table.find(([from, bonus]) => from > value && bonus !== current)
     return next ? [{ stat, at: next[0] }] : []
   })
+  if (classDef.expeditionCarry && (attribute === 'str' || attribute === 'con')) {
+    const other = attribute === 'str' ? 'con' : 'str'
+    const partner = typeof current === 'number' ? classDef.attributes[other] : current[other]
+    const at = value + 2 - (value + partner) % 2
+    if (at <= growthRules.attributeHardCap) upcoming.push({ stat: 'carryCapacity', at })
+  }
   if (upcoming.length === 0) return null
   const at = Math.min(...upcoming.map(entry => entry.at))
   const changing = upcoming.filter(entry => entry.at === at).map(entry => entry.stat)
@@ -66,7 +74,10 @@ export function deriveStats(attributes: Attributes, level: number, classDef: Cla
     hpMax: perLevel * stepValue(classDef.hpGrowth, attributes.con),
     mpMax: perLevel * stepValue(classDef.mpGrowth, attributes.spi),
   }
-  const fromAttributes = (key: DerivedStatKey) => sumOf(attributeKeys.map(attribute => stepValue(attributeBreakpoints[attribute][key], attributes[attribute])))
+  const fromAttributes = (key: DerivedStatKey) => {
+    if (key === 'carryCapacity' && classDef.expeditionCarry) return 380 + 12 * Math.floor((attributes.str + attributes.con) / 2)
+    return sumOf(attributeKeys.map(attribute => stepValue(attributeBreakpoints[attribute][key], attributes[attribute])))
+  }
   const stats = mapKeys(derivedStatKeys, key => classDef.base[key] + (levelTerms[key] ?? 0) + fromAttributes(key) + (bonuses[key] ?? 0))
   return { ...stats, damageReduction: Math.min(defenseRules.damageReductionCap, stats.damageReduction) }
 }

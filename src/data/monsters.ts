@@ -1,3 +1,4 @@
+import { wildlife } from './monsters-wildlife'
 import type { LootTable } from './loot'
 import type { SkillDef } from './skills'
 import { ferryMonsterKinds } from './monsters-ferry'
@@ -101,7 +102,7 @@ export const monsterRules = {
 export type MonsterKinds = Readonly<Record<string, MonsterKind>>
 
 /** 怪物種類；鍵是生成點（地圖資料）引用的 id。強度與經驗隨區域遞增：近野外、野外深處、地城，再往後的鏽蝕荒原與熄火礦坑在 monsters-ferry.ts；每區末尾各有一隻首領（見 src/data/zones.ts）。 */
-export const monsterKinds: MonsterKinds = {
+const originalKinds: MonsterKinds = {
   // 近野外：被動怪，新手區。甲蟲的甲殼與金幣必掉，讓 E2E 不必靠運氣。
   'ash-beetle': {
     name: '灰燼甲蟲',
@@ -118,12 +119,10 @@ export const monsterKinds: MonsterKinds = {
     moveSpeed: 3,
     sightRange: 0,
     leashRange: 12,
-    respawnMs: 45_000,
+    respawnMs: 76_000,
     loot: {
       entries: [
         { itemId: 'ash-shell', ratio: 4 },
-        { itemId: 'rusty-sword', ratio: 0.34 },
-        { itemId: 'leather-vest', ratio: 0.34 },
         { itemId: 'carapace-vest', ratio: 0.8 },
         { itemId: 'moth-bow', ratio: 0.5 },
         { itemId: 'cinder-twig', ratio: 0.5 },
@@ -153,13 +152,12 @@ export const monsterKinds: MonsterKinds = {
     moveSpeed: 4,
     sightRange: 0,
     leashRange: 12,
-    respawnMs: 45_000,
+    respawnMs: 76_000,
     loot: {
       entries: [
         { itemId: 'moth-whirl', ratio: 0.5 },
         { itemId: 'moth-lampstaff', ratio: 0.5 },
         { itemId: 'moth-dust', ratio: 3 },
-        { itemId: 'rusty-sword', ratio: 0.34 },
         { itemId: 'veil-fang', ratio: 0.8 },
         { itemId: 'moth-knives', ratio: 0.5 },
         { itemId: 'carapace-mace', ratio: 0.8 },
@@ -189,14 +187,12 @@ export const monsterKinds: MonsterKinds = {
     moveSpeed: 3.5,
     sightRange: 0,
     leashRange: 12,
-    respawnMs: 45_000,
+    respawnMs: 76_000,
     loot: {
       entries: [
         { itemId: 'moth-whirl', ratio: 0.5 },
         { itemId: 'moth-lampstaff', ratio: 0.5 },
         { itemId: 'ash-shell', ratio: 3 },
-        { itemId: 'rusty-sword', ratio: 0.34 },
-        { itemId: 'leather-vest', ratio: 0.34 },
         { itemId: 'carapace-vest', ratio: 0.8 },
         { itemId: 'moth-bow', ratio: 0.5 },
         { itemId: 'cinder-twig', ratio: 0.5 },
@@ -676,3 +672,5 @@ export const monsterKinds: MonsterKinds = {
   ...ferryMonsterKinds,
   ...keepMonsterKinds,
 }
+
+export const monsterKinds: MonsterKinds = { ...originalKinds, ...wildlife(originalKinds) }

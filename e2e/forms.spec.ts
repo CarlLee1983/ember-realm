@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { monsterArt, playerArt } from '../src/data/art'
-import { emptyHotbar, loadSave, messagesOf, noGear, snapshotOf, wardenSave } from './support'
+import { selectPackItem, emptyHotbar, loadSave, messagesOf, noGear, snapshotOf, wardenSave } from './support'
 
 const hudOf = (page: Page) => page.evaluate(() => window.__ember!.hud())
 const artOf = (page: Page) => page.evaluate(() => window.__ember!.art())
@@ -25,7 +24,8 @@ const quantityOf = async (page: Page, itemId: string) => (await snapshotOf(page)
 
 /** 開背包、按卷軸的「使用」，等形態選單出現。 */
 async function openMenuFromBag(page: Page, scroll: string) {
-  await page.keyboard.press('KeyI')
+  await page.keyboard.press('Tab')
+  await selectPackItem(page, scroll)
   await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: `使用${scroll}` }).click()
   await expect(formDialog(page)).toBeVisible()
 }
@@ -39,17 +39,21 @@ async function becomeEmberClaw(page: Page) {
 test.describe('形態選單', () => {
   test('背包使用變身卷軸：先開選單、不消耗；選形態後才變身、消耗一張，狀態圖示與玩家外觀跟著換', async ({ page }) => {
     await loadSave(page, scrollSave(1))
-    expect((await artOf(page)).playerTexture).toBe(playerArt)
+    expect((await artOf(page)).playerTexture).toBe('illustrations/classes/warden')
 
     await openMenuFromBag(page, '一階變身卷軸')
     const options = formDialog(page).getByTestId('form-option')
-    await expect(options).toHaveCount(2)
+    await expect(options).toHaveCount(8)
     await expect(options.nth(0)).toHaveAttribute('data-form-id', 'ember-claw')
-    await expect(options.nth(0).getByTestId('form-tier')).toHaveText('階 1')
-    await expect(options.nth(0).getByTestId('form-modifiers')).toHaveText('攻擊 +80%、攻速 +25%、移速 +30%、防禦 -8、命中 +8')
-    await expect(options.nth(1).getByTestId('form-modifiers')).toHaveText('攻擊 +18%、攻速 +15%、移速 +40%、防禦 +4、最大 HP +40、命中 +5、迴避 +5')
-    await expect(options.nth(1)).toContainText('可用武器：近戰、遠程')
-    await expect(options.nth(0)).toContainText('變身期間封鎖職業技能')
+    const detail = formDialog(page)
+    await expect(detail.getByTestId('form-tier')).toHaveText('階 1　1 級')
+    const modifiers = detail.getByTestId('form-modifiers').locator('em')
+    await expect(modifiers).toHaveText(['攻擊 +80%', '攻速 +25%', '移速 +30%', '防禦 -8', '命中 +8'])
+    await options.nth(1).click()
+    await expect(modifiers).toHaveText(['攻擊 +18%', '攻速 +15%', '移速 +40%', '防禦 +4', '最大 HP +40', '命中 +5', '迴避 +5'])
+    await expect(detail).toContainText('可用武器：近戰、遠程')
+    await expect(detail).toContainText('封鎖職業技能，解除不退還卷軸')
+    await options.nth(0).click()
     expect(await quantityOf(page, 'transform-scroll-1')).toBe(2)
     expect((await snapshotOf(page)).form).toBeNull()
 
@@ -63,18 +67,22 @@ test.describe('形態選單', () => {
     await expect(chip).toHaveAttribute('data-group', 'form')
     await expect(chip).toHaveAttribute('aria-label', '解除形態：燼爪形')
     await expect(chip.getByTestId('status-time')).toHaveText(/^(9:5\d|10:00)$/)
-    await expect.poll(async () => (await artOf(page)).playerTexture).toBe(monsterArt['ash-wolf'])
+    await expect.poll(async () => (await artOf(page)).playerTexture).toBe('illustrations/forms/ember-claw')
   })
 
-  test('選單只列階不高於卷軸、等級也達標的形態：1 級用二階卷軸只有階 1 的兩個，15 級才多出階 2 的兩個', async ({ page }) => {
+  test('選單只列階不高於卷軸、等級也達標的形態：1 級用二階卷軸只能選階 1，15 級才可切換階 2', async ({ page }) => {
     await loadSave(page, scrollSave(1))
     await openMenuFromBag(page, '二階變身卷軸')
-    await expect(formDialog(page).getByTestId('form-option')).toHaveCount(2)
+    await expect(formDialog(page).getByTestId('form-option')).toHaveCount(8)
 
+    await expect(formDialog(page).getByRole('button', { name: '階 2' })).toHaveCount(0)
     await loadSave(page, scrollSave(15))
     await openMenuFromBag(page, '二階變身卷軸')
+    await formDialog(page).getByRole('button', { name: '階 2' }).click()
     const ids = await formDialog(page).getByTestId('form-option').evaluateAll(rows => rows.map(row => row.getAttribute('data-form-id')))
-    expect(ids).toEqual(['ember-claw', 'ash-moth', 'scorch-fang', 'cinder-crow'])
+    expect(ids).toEqual(['scorch-fang', 'cinder-crow', 'gilt-carapace', 'ivory-quill', 'glass-mantis', 'moss-tapir', 'kite-rider', 'shade-civet'])
+    await formDialog(page).getByRole('button', { name: '階 1' }).click()
+    await expect(formDialog(page).getByTestId('form-option')).toHaveCount(8)
   })
 
   test('快捷欄按到變身卷軸也開選單（不消耗）；關閉選單不變身', async ({ page }) => {
@@ -114,7 +122,7 @@ test.describe('形態中的畫面', () => {
 
     await expect.poll(async () => (await snapshotOf(page)).form).toBeNull()
     await expect(chip).toHaveCount(0)
-    await expect.poll(async () => (await artOf(page)).playerTexture).toBe(playerArt)
+    await expect.poll(async () => (await artOf(page)).playerTexture).toBe('illustrations/classes/warden')
     expect(await quantityOf(page, 'transform-scroll-1')).toBe(1)
   })
 
@@ -128,8 +136,8 @@ test.describe('形態中的畫面', () => {
     await expect.poll(() => messagesOf(page)).toContain('你在形態之中，職業技能被封鎖：先解除形態（藥水與卷軸照常可用）')
     await page.keyboard.press('KeyK')
     const skills = page.getByRole('dialog', { name: '技能' })
-    await expect(skills.getByTestId('skill-reason').first()).toHaveText('形態封鎖中：解除形態後才能使用')
-    await expect(skills.getByTestId('skill-item').first()).toHaveClass(/locked/)
+    await expect(skills.getByTestId('skill-reason').first()).toHaveText('形態封鎖中，解除後才能使用')
+    await expect(skills.getByTestId('skill-item').first()).toContainText('受限')
 
     await page.getByTestId('status-chip').click()
     await page.getByRole('dialog', { name: '確認解除形態' }).getByRole('button', { name: '確認解除形態' }).click()
@@ -138,12 +146,12 @@ test.describe('形態中的畫面', () => {
     await expect(skills.getByTestId('skill-reason')).toHaveCount(0)
   })
 
-  test('角色視窗：名額已用／總額一律有，形態那一列只在變身時出現、剩餘時間以分鐘顯示', async ({ page }) => {
+  test('角色視窗：名額已用／總額一律有，原形與變身狀態都可查看、剩餘時間以分鐘顯示', async ({ page }) => {
     await loadSave(page, scrollSave(1))
     await page.keyboard.press('KeyC')
     const { companionSlots } = await snapshotOf(page)
     await expect(page.getByTestId('info-companion-slots')).toHaveText(`${companionSlots.used} / ${companionSlots.total}`)
-    await expect(page.getByTestId('info-form')).toBeHidden()
+    await expect(page.getByTestId('info-form')).toHaveText('原形')
 
     await becomeEmberClaw(page)
     await page.keyboard.press('KeyC')

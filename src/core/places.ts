@@ -1,3 +1,4 @@
+import { physicalMap, regionAt } from './overland'
 import { emit, type Session } from './session'
 import { boundSettlement, zoneAt } from './zones'
 
@@ -12,6 +13,13 @@ export function discoverSettlement(s: Session) {
 
 /** 玩家所在的區換了（換地圖或在共用地圖上跨過區域邊界）：更新目前所在區，進入區時發「區進入」事件；進據點地圖算離開區，不發事件。 */
 export function syncZone(s: Session) {
+  const idHere = regionAt(s.world, s.mapId, s.player.position)
+  if (idHere !== s.mapId) {
+    // 只切換區域資訊；地形、尋路、生成點編號與戰鬥都由同一個空間持有。
+    s.mapId = idHere
+    s.map = physicalMap(s.world, idHere)
+    discoverSettlement(s)
+  }
   const zone = zoneAt(s.world, s.mapId, s.player.position)
   const id = s.map.settlement ? null : (zone?.id ?? null)
   if (id === s.zoneId) return

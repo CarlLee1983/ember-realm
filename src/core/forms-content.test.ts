@@ -5,21 +5,37 @@ import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
+import { parseMap } from './map'
+import { createGameWithInventory, testItems, wearing } from './test-support'
 import { selectableForms } from './form-gear'
 
 /**
- * 形態與變身卷軸的正式資料（見 GLOSSARY「形態」「變身卷軸」）：階 1 到 4 各兩個形態（偏攻擊與偏機動），修正與來源分層守住；
+ * 形態與變身卷軸的正式資料（見 GLOSSARY「形態」「變身卷軸」）：階 1 到 4 各八個形態，修正與來源分層守住；
  * 沒有孤兒卷軸（每個卷軸都拿得到）與每個形態都有美術。
  */
 const scrolls = Object.entries(items).flatMap(([id, item]) => (item.use?.kind === 'transform' ? [{ id, item, use: item.use }] : []))
 const shopIds = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc => (npc.role === 'merchant' ? npc.stock.map(entry => entry.itemId) : [])))
 const droppersOf = (itemId: string) => Object.entries(monsterKinds).filter(([, kind]) => kind.loot?.entries.some(entry => entry.itemId === itemId)).map(([id]) => id)
-const byTier = (tier: number) => Object.entries(forms).filter(([, form]) => form.tier === tier)
+const originals = [['ember-claw', 'ash-moth'], ['scorch-fang', 'cinder-crow'], ['rust-talon', 'ember-gazelle'], ['cinder-titan', 'gale-vulture']]
+const originalPair = (tier: number) => originals[tier - 1].map(id => forms[id].modifiers)
+const byTier = (tier: number) => Object.entries(forms).filter(([, form]) => form.tier === tier && !form.legendary)
 
 describe('形態資料（正式）', () => {
-  it('變身階 1 到 4 對應最低角色等級 1、15、27、41，每階兩個形態：一個偏攻擊、一個偏機動', () => {
+  it('陶甲形使用一階卷軸，防禦增加 12、移速降低 15，解除後復原', () => {
+    const itemId = 'transform-scroll-1'
+    const game = createGameWithInventory(parseMap(['...'], { x: 0, y: 0 }), {
+      gold: 0, pack: [{ itemId, quantity: 1 }], ...wearing({ weapon: 'sword', body: 'vest' }),
+    }, { items: { ...testItems, [itemId]: items[itemId] } })
+    expect(game.dispatch({ type: 'use-item', itemId, formId: 'clay-shell' })).toEqual({ ok: true })
+    expect(game.snapshot().inventory.pack).toHaveLength(0)
+    expect(game.snapshot().character?.derived).toMatchObject({ defense: 21, moveSpeed: 85 })
+    expect(game.dispatch({ type: 'end-form' })).toEqual({ ok: true })
+    expect(game.snapshot().character?.derived).toMatchObject({ defense: 9, moveSpeed: 100 })
+  })
+
+  it('變身階 1 到 4 對應最低角色等級 1、15、27、41，保留既有攻擊與機動形態', () => {
     expect(formRules.tierMinLevels).toEqual([1, 15, 27, 41])
-    expect([1, 2, 3, 4].map(tier => byTier(tier).map(([, form]) => form.modifiers))).toEqual([
+    expect([1, 2, 3, 4].map(originalPair)).toEqual([
       [
         { attackPercent: 80, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 },
         { defense: 4, hpMax: 40, moveSpeed: 40, dodge: 5, attackPercent: 18, attackSpeed: 15, hit: 5 },
@@ -42,7 +58,7 @@ describe('形態資料（正式）', () => {
   it('同階偏攻擊的傷害與攻速較高、偏機動的移速較高；升階時兩種形態的防禦都會提高', () => {
     let previous = [-Infinity, -Infinity]
     for (const tier of [1, 2, 3, 4]) {
-      const pair = byTier(tier).map(([, form]) => form.modifiers)
+      const pair = originalPair(tier)
       const [striker, runner] = pair
       expect(striker.attackPercent).toBeGreaterThan(runner.attackPercent ?? 0)
       expect(striker.attackSpeed).toBeGreaterThan(runner.attackSpeed ?? 0)
@@ -50,6 +66,22 @@ describe('形態資料（正式）', () => {
       const defenses = pair.map(modifiers => modifiers.defense ?? 0)
       defenses.forEach((value, index) => expect(value).toBeGreaterThan(previous[index]))
       previous = defenses
+    }
+  })
+
+  it('每階八種不同修正，含近戰、遠程、兩者通用，沒有全面優於同階另一種的形態', () => {
+    for (const tier of [1, 2, 3, 4]) {
+      const choices = byTier(tier).map(([, form]) => form)
+      expect(choices).toHaveLength(8)
+      expect(new Set(choices.map(form => form.weaponClasses.join()))).toEqual(new Set(['melee', 'ranged', 'melee,ranged']))
+      for (const form of choices) {
+        for (const other of choices) {
+          if (form === other) continue
+          const better = Object.entries(form.modifiers).some(([key, value]) => value > (other.modifiers[key as keyof typeof other.modifiers] ?? 0))
+          const avoidsPenalty = Object.entries(other.modifiers).some(([key, value]) => value < 0 && !(key in form.modifiers))
+          expect(better || avoidsPenalty, form.name + ' / ' + other.name).toBe(true)
+        }
+      }
     }
   })
 
@@ -72,10 +104,15 @@ describe('形態資料（正式）', () => {
   it('卷軸選單：階不高於卷軸、等級達標的形態，依資料表的順序', () => {
     const ids = (tier: number, level: number) => selectableForms(forms, formRules, tier, level).map(form => form.id)
 
-    expect(ids(4, 1)).toEqual(['ember-claw', 'ash-moth'])
-    expect(ids(1, 99)).toEqual(['ember-claw', 'ash-moth'])
-    expect(ids(2, 14)).toEqual(['ember-claw', 'ash-moth'])
-    expect(ids(2, 15)).toEqual(['ember-claw', 'ash-moth', 'scorch-fang', 'cinder-crow'])
+    const first = ['ember-claw', 'ash-moth', 'clay-shell', 'reed-eye', 'thorn-marten', 'bell-toad', 'silk-glider', 'wax-mask']
+    expect(ids(4, 1)).toEqual(first)
+    expect(ids(1, 99)).toEqual(first)
+    expect(ids(2, 14)).toEqual(first)
+    expect(ids(2, 15)).toHaveLength(16)
+    expect(ids(4, 26)).toHaveLength(16)
+    expect(ids(4, 27)).toHaveLength(24)
+    expect(ids(4, 40)).toHaveLength(24)
+    expect(ids(4, 41)).toHaveLength(36)
     expect(ids(4, 41)).toEqual(Object.entries(forms).filter(([, form]) => form.tier !== undefined).map(([id]) => id))
   })
 })

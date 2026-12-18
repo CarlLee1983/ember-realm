@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { nearView } from './actor-window'
 import { isNotableLoot } from './notable'
 import { enhancedName } from '../core/items'
 import type { GroundItemSnapshot, Loot } from '../core/loot'
@@ -46,19 +47,23 @@ export class GroundItemViews {
     )
   }
 
-  sync(items: readonly GroundItemSnapshot[]) {
-    const alive = new Set(items.map(item => item.id))
+  get size() { return this.views.size }
+
+  sync(items: readonly GroundItemSnapshot[], scroll?: Point) {
+    const placed = this.placements(items)
+    if (scroll) {
+      for (const [id, at] of placed) if (!nearView(at, scroll)) placed.delete(id)
+    }
     for (const [id, view] of this.views) {
-      if (alive.has(id)) continue
+      if (placed.has(id)) continue
       view.sprite.destroy()
       view.label?.destroy()
       this.views.delete(id)
     }
-    const placed = this.placements(items)
     for (const item of items) {
-      const view = this.views.get(item.id) ?? this.create(item)
       const at = placed.get(item.id)
       if (!at) continue
+      const view = this.views.get(item.id) ?? this.create(item)
       view.at = at
       view.depth = depthOf(item) - 0.01
       view.sprite.setPosition(at.x, at.y).setDepth(view.depth)
@@ -86,12 +91,12 @@ export class GroundItemViews {
   }
 
   private create(item: GroundItemSnapshot): View {
-    const { height, feetY } = artSizes.sprite
+    const { width, height, feetY } = artSizes.sprite
     const parts: Phaser.GameObjects.GameObject[] = [this.scene.add.ellipse(0, 0, 16, 8, 0x000000, 0.35)]
     if (item.loot.kind === 'item') {
       parts.push(this.scene.add.ellipse(0, 0, rarityRing.width, rarityRing.height).setStrokeStyle(1, colorValue(rarityColors[item.loot.rarity])))
     }
-    parts.push(this.scene.add.image(0, 0, lootArt(item.loot)).setOrigin(0.5, feetY / height))
+    parts.push(this.scene.add.image(0, 0, lootArt(item.loot)).setDisplaySize(width, height).setOrigin(0.5, feetY / height))
     const sprite = this.scene.add.container(0, 0, parts)
     const label = isNotableLoot(item.loot) ? this.createLabel(enhancedName(item.loot), rarityColors[item.loot.rarity]) : null
     const view = { sprite, label, at: project(item), depth: depthOf(item) }

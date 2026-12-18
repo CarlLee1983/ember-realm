@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { defeatNearestMonster, enterField, openGame, snapshotOf, useBaseRates } from './support'
+import { enterSelectedCharacter, defeatNearestMonster, enterField, snapshotOf, useBaseRates } from './support'
 
 async function openOptions(page: import('@playwright/test').Page) {
   await page.keyboard.press('KeyO')
@@ -39,10 +39,10 @@ test('調高經驗倍率後擊殺同一種怪得到更多經驗（基礎 0.7，1
 test('倍率隨存檔保存：調整後重新載入仍是調整後的值，「全部設為 1」一鍵還原', async ({ page }) => {
   const options = await openOptions(page)
   await options.getByLabel('掉寶倍率').selectOption({ value: '20' })
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ember-realm:save') ?? 'null')?.rates)).toEqual({ exp: 10, gold: 10, drop: 20 })
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ember-realm:adventure') ?? 'null')?.rates)).toEqual({ exp: 10, gold: 10, drop: 20 })
 
   await page.reload()
-  await openGame(page)
+  await enterSelectedCharacter(page)
   const reopened = await openOptions(page)
 
   await expect(reopened.getByLabel('掉寶倍率')).toHaveValue('20')

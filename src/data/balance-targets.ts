@@ -13,7 +13,7 @@ export const balanceTargets = {
   seedCapFactor: 2,
   /** 同一區各職業平均耗時（兩項指標分開比）的最大比：最慢的除以最快的不得超過它。 */
   classRatioMax: 1.5,
-  /** 種子數：格子模式（npm test）每格 3 個，完整組（npm run test:balance-full）每格 10 個；種子從 1 起編。 */
+  /** 種子數：格子模式（pnpm test）每格 3 個，完整組（pnpm run test:balance-full）每格 10 個；種子從 1 起編。 */
   seeds: { cell: 3, full: 10 },
   /** 上界組（輔助全開：變身卷軸加傭兵）練過等級段的時間相對基準縮短的幅度。 */
   assistReduction: { min: 0.1, max: 0.4 },

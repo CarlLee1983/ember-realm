@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import { savedId } from './save-id'
 import { restoreCompanion } from './companions'
 import { activeForm, formEntry } from './form-gear'
 import type { Session } from './session'
 
 /** 存檔裡的一名傭兵（見 GLOSSARY「傭兵」）：只存雇用來源。種類 id 對得到唯一的雇用條目（一對一），所以不另存條目 id；位置、模式、目標與短時狀態都不存，載入時生成在玩家旁邊。 */
 export const savedCompanionSchema = z.object({
-  kind: z.string(),
+  kind: savedId,
   /** 生成時的強度參數（雇用階級）。 */
   power: z.int().min(0),
   hp: z.int().min(1),
@@ -14,7 +15,7 @@ export const savedCompanionSchema = z.object({
 })
 
 /** 存檔裡的形態（見 GLOSSARY「形態」）：形態 id 與還剩多少遊戲毫秒；沒有形態是 null。 */
-export const savedFormSchema = z.object({ formId: z.string(), remainingMs: z.int().min(1) }).nullable()
+export const savedFormSchema = z.object({ formId: savedId, remainingMs: z.int().min(1) }).nullable()
 
 export type SavedCompanion = z.infer<typeof savedCompanionSchema>
 export type SavedForm = z.infer<typeof savedFormSchema>

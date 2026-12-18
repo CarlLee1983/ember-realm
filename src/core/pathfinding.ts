@@ -1,5 +1,5 @@
 import EasyStar from 'easystarjs'
-import { inSafeZone, terrainAt, walkable, type GameMap, type Tile } from './map'
+import { inSafeZone, portalAt, terrainAt, walkable, type GameMap, type Tile } from './map'
 
 const open = 0
 const blocked = 1
@@ -7,43 +7,94 @@ const blocked = 1
 export interface PathfinderOptions {
   /** 安全區的格子當作不能走（怪物用）。 */
   readonly avoidSafeZone?: boolean
+  /** 戶外玩家只有明確指定入口時才踏上切換點。 */
+  readonly avoidPortals?: boolean
+}
+
+// 禁止切角時，每個斜步都可拆成兩個直步，四向連通即可判斷可達性。
+function components(grid: number[][], tiles: Tile[]): number[][] {
+  const labels = grid.map(row => row.map<number>(cell => cell === open ? 0 : -1))
+  let id = 0
+  const queue: Tile[] = []
+  const visit = (x: number, y: number) => {
+    if (labels[y]?.[x] !== 0) return
+    labels[y][x] = id
+    queue.push({ x, y })
+  }
+  for (const start of tiles) {
+    if (labels[start.y][start.x]) continue
+    id++
+    visit(start.x, start.y)
+    for (const { x, y } of queue) {
+      visit(x - 1, y)
+      visit(x + 1, y)
+      visit(x, y - 1)
+      visit(x, y + 1)
+    }
+    queue.length = 0
+  }
+  return labels
 }
 
 export class Pathfinder {
   private readonly finder = new EasyStar.js()
+  private readonly labels: number[][]
+  private readonly grid: number[][]
+  private readonly entrances: Tile[] = []
   private readonly walkableTiles: Tile[] = []
 
-  /** 不可通行的地形與 NPC 站的格子擋路；avoidSafeZone 時安全區也擋路。 */
-  constructor(private readonly map: GameMap, { avoidSafeZone = false }: PathfinderOptions = {}) {
-    const passable = ({ x, y }: Tile) => {
-      const terrain = terrainAt(map, { x, y })
-      return terrain !== undefined && walkable[terrain] && !map.npcs.some(npc => npc.at.x === x && npc.at.y === y) && !(avoidSafeZone && inSafeZone(map, { x, y }))
-    }
-    this.finder.setGrid(map.terrain.map((row, y) => row.map((_, x) => (passable({ x, y }) ? open : blocked))))
+  constructor(private readonly map: GameMap, { avoidSafeZone = false, avoidPortals = false }: PathfinderOptions = {}) {
+    this.grid = map.terrain.map((row, y) => row.map((terrain, x) => {
+      if (!walkable[terrain] || map.npcs.some(npc => npc.at.x === x && npc.at.y === y) ||
+        (avoidSafeZone && inSafeZone(map, { x, y }))) return blocked
+      const tile = { x, y }
+      if (avoidPortals && portalAt(map, tile)) {
+        this.entrances.push(tile)
+        return blocked
+      }
+      this.walkableTiles.push(tile)
+      return open
+    }))
+    this.labels = components(this.grid, this.walkableTiles)
+    this.finder.setGrid(this.grid)
     this.finder.setAcceptableTiles([open])
     this.finder.enableDiagonals()
     this.finder.disableCornerCutting()
     this.finder.enableSync()
-    for (let y = 0; y < map.height; y++) {
-      for (let x = 0; x < map.width; x++) {
-        if (passable({ x, y })) this.walkableTiles.push({ x, y })
-      }
-    }
+  }
+
+  // EasyStar 允許自阻擋格出發，第一步可以進入任一相鄰的連通區。
+  private accessible({ x, y }: Tile): (tile: Tile) => boolean {
+    const id = this.labels[y][x]
+    if (id > 0) return tile => this.labels[tile.y][tile.x] === id
+    const adjacent = [this.labels[y][x - 1], this.labels[y][x + 1], this.labels[y - 1]?.[x], this.labels[y + 1]?.[x]]
+    return tile => adjacent.includes(this.labels[tile.y][tile.x])
   }
 
   /** 回傳不含起點的格子序列；起點等於終點時為空陣列，不可達時為 null。 */
   private find(from: Tile, to: Tile): Tile[] | null {
     if (!terrainAt(this.map, from) || !terrainAt(this.map, to)) return null
+    if (from.x === to.x && from.y === to.y) return []
+    if (this.labels[to.y][to.x] > 0 && !this.accessible(from)(to)) return null
     let route: Tile[] | null = null
-    this.finder.findPath(from.x, from.y, to.x, to.y, path => {
-      route = path && path.filter(step => step.x !== from.x || step.y !== from.y)
-    })
-    this.finder.calculate()
-    return route
+    // EasyStar 同步使用同一份 grid，僅在本次搜尋開啟指定入口。
+    const entrance = this.entrances.some(p => p.x === to.x && p.y === to.y)
+    if (entrance) this.grid[to.y][to.x] = open
+    try {
+      this.finder.findPath(from.x, from.y, to.x, to.y, path => {
+        route = path && path.filter(step => step.x !== from.x || step.y !== from.y)
+      })
+      this.finder.calculate()
+      return route
+    } finally {
+      if (entrance) this.grid[to.y][to.x] = blocked
+    }
   }
 
   /** from 走得到 to（同一格也算）。 */
   reaches(from: Tile, to: Tile): boolean {
+    if (!terrainAt(this.map, from) || !terrainAt(this.map, to)) return false
+    if (this.labels[to.y][to.x] > 0) return this.accessible(from)(to)
     return this.find(from, to) !== null
   }
 
@@ -51,15 +102,25 @@ export class Pathfinder {
   findNearest(from: Tile, target: Tile): Tile[] {
     const direct = this.find(from, target)
     if (direct) return direct
-    const byDistance = this.walkableTiles
-      .map(tile => ({ tile, distance: (tile.x - target.x) ** 2 + (tile.y - target.y) ** 2 }))
-      .sort((a, b) => a.distance - b.distance || a.tile.y - b.tile.y || a.tile.x - b.tile.x)
-    let best: { route: Tile[]; distance: number } | null = null
-    for (const { tile, distance } of byDistance) {
-      if (best && distance > best.distance) break
-      const route = this.find(from, tile)
-      if (route && (!best || route.length < best.route.length)) best = { route, distance }
+    if (!terrainAt(this.map, from)) return []
+    const accessible = this.accessible(from)
+    let nearest = Infinity
+    const candidates: Tile[] = []
+    // walkableTiles 已按列、欄排列。只為等距最近的可達格求實際路程。
+    for (const tile of this.walkableTiles) {
+      const distance = (tile.x - target.x) ** 2 + (tile.y - target.y) ** 2
+      if (distance > nearest || !accessible(tile)) continue
+      if (distance < nearest) {
+        nearest = distance
+        candidates.length = 0
+      }
+      candidates.push(tile)
     }
-    return best?.route ?? []
+    let best: Tile[] | null = null
+    for (const tile of candidates) {
+      const route = this.find(from, tile)
+      if (route && (!best || route.length < best.length)) best = route
+    }
+    return best ?? []
   }
 }

@@ -1,14 +1,12 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { emptyHotbar, openGame, snapshotOf, noGear, starterSkills } from './support'
+import { emptyHotbar, loadSave, snapshotOf, noGear, starterSkills, selectPackItem } from './support'
 
-const storageKey = 'ember-realm:save'
-
-/** 3 級劍士（力 14、敏 10、體 12、智 8）：攻擊 17、防禦 8（含皮背心）、命中 23、迴避 10。 */
+/** 15 級守爐衛（力 14、敏 10、體 12、智 8）：穿上生鏽短劍後攻擊 17、防禦 8（含皮背心）、命中 35。 */
 const save = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
-  character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+  character: { name: '阿水', classId: 'warden', level: 15, highestLevel: 15, exp: 7, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', x: 11, y: 9 },
   inventory: {
     gold: 12,
@@ -33,48 +31,136 @@ const save = {
   rates: { exp: 1, gold: 1, drop: 1 },
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/')
-  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(save)] as const)
-  await page.reload()
-  await openGame(page)
-  await page.keyboard.press('KeyI')
+async function openBag(page: Page, state: object = save) {
+  await loadSave(page, state)
+  await page.keyboard.press('Tab')
+  return page.getByRole('dialog', { name: '背包' })
+}
+
+test('大額金幣與負重完整顯示，和標題、關閉鈕保持間距', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  const bag = await openBag(page, { ...save, inventory: { ...save.inventory, gold: 2_000_000_000 } })
+  const gold = bag.getByTestId('inventory-gold')
+  const weight = bag.getByTestId('inventory-weight')
+  await expect(gold).toHaveText('2,000,000,000')
+  await expect(weight).toHaveText('負重 16.5 / 596　2.8%　剩餘 579.5')
+  const header = bag.locator('header')
+  const fields = [bag.getByRole('heading'), gold, weight, header.getByRole('button', { name: '關閉' })]
+  const bounds = await header.boundingBox()
+  const boxes = await Promise.all(fields.map(field => field.boundingBox()))
+  for (const [index, box] of boxes.entries()) {
+    if (!bounds || !box) throw new Error('缺少背包標頭欄位')
+    expect(box.x).toBeGreaterThanOrEqual(bounds.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width)
+    expect(box.y).toBeGreaterThanOrEqual(bounds.y)
+    expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height - 1)
+    for (const other of boxes.slice(0, index)) {
+      if (!other) throw new Error('缺少背包標頭欄位')
+      const gapX = Math.max(box.x - other.x - other.width, other.x - box.x - box.width)
+      const gapY = Math.max(box.y - other.y - other.height, other.y - box.y - box.height)
+      expect(gapX >= 8 || gapY >= 2).toBe(true)
+    }
+  }
+})
+
+const level41 = {
+  ...save,
+  character: { ...save.character, classId: 'bladedancer', level: 41, highestLevel: 41,
+    attributes: { str: 16, dex: 14, con: 14, int: 5, spi: 5 } },
+  learnedSkills: ['swift-cut', 'whirl-slash'],
+  inventory: { ...save.inventory, pack: [
+    { itemId: 'galelord-mantle', quantity: 1 },
+    { itemId: 'bladedancer-whirlblade', quantity: 1, enhancement: 10 },
+  ] },
+}
+
+test('穿戴後從裝備視窗仍能確認最低等級、加成和強化資訊', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 432 })
+  const bag = await openBag(page, level41)
+  for (const name of ['風主羽氅', '+10 刃舞者的燼舞迴旋刃']) {
+    await selectPackItem(page, name)
+    await bag.getByRole('button', { name: '穿上' + name }).click()
+  }
+  await page.keyboard.press('KeyE')
+  const gear = page.getByRole('dialog', { name: '裝備' })
+  await gear.getByTestId('slot-cloak').click()
+  await expect(gear).toContainText(/風主羽氅.*最低 41 級.*防禦 \+5/)
+  await expect(gear.getByTestId('item-next-step')).toContainText('下一階 +1')
+  await gear.getByTestId('slot-weapon').click()
+  await expect(gear).toContainText(/刃舞者的燼舞迴旋刃.*最低 15 級.*武器攻擊 \+24/)
+  await expect(gear.getByRole('button', { name: '卸下+10 刃舞者的燼舞迴旋刃' })).toBeInViewport({ ratio: 1 })
+  await expect(gear.getByRole('status')).toBeInViewport({ ratio: 1 })
+})
+
+test('已達裝備等級仍顯示最低等級，強化長名稱不擠壓重量或加成', async ({ page }) => {
+  const bag = await openBag(page, level41)
+  for (const [width, height] of [[960, 432], [960, 540], [1440, 810]]) {
+    await page.setViewportSize({ width, height })
+    await expect(bag).toHaveCSS('width', '404px')
+    await selectPackItem(page, '風主羽氅')
+    await expect(bag).toContainText(/史詩.*防具.*最低 41 級.*重量 2/)
+    await expect(bag.getByTestId('item-bonuses')).toBeInViewport({ ratio: 1 })
+    await selectPackItem(page, '+10 刃舞者的燼舞迴旋刃')
+    await expect(bag).toContainText(/最低 15 級.*重量 3/)
+    const name = await bag.getByText('+10 刃舞者的燼舞迴旋刃', { exact: true }).boundingBox()
+    const level = await bag.getByText(/最低 15 級/).boundingBox()
+    const weight = await bag.getByText('重量 3', { exact: true }).boundingBox()
+    const bonus = await bag.getByTestId('item-bonuses').boundingBox()
+    if (!name || !level || !weight || !bonus) throw new Error('缺少裝備資訊')
+    expect(name.x + name.width).toBeLessThan(weight.x)
+    expect(Math.max(name.y + name.height, level.y + level.height, weight.y + weight.height)).toBeLessThanOrEqual(bonus.y)
+    await expect(bag.getByTestId('item-bonuses')).toBeInViewport({ ratio: 1 })
+    await expect(bag.getByRole('button', { name: '穿上+10 刃舞者的燼舞迴旋刃' })).toBeInViewport({ ratio: 1 })
+  }
 })
 
 test('背包視窗列出道具、重量與金幣；穿上前顯示新舊數值比較', async ({ page }) => {
-  const inventory = page.getByRole('dialog', { name: '背包' })
+  const inventory = await openBag(page)
 
   await expect(page.getByTestId('inventory-gold')).toHaveText('12')
-  await expect(page.getByTestId('inventory-weight')).toHaveText('18 / 90（20.0%）')
-  await expect(inventory.getByTestId('pack-item')).toHaveText([/生鏽短劍.*武器.*重 4.*近戰傷害 15 → 17（\+2）/, /餘燼長劍.*武器.*重 6.*近戰傷害 15 → 25（\+10）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3.*雜物.*重 3/])
-  await expect(inventory.getByTestId('slot-body')).toHaveText(/皮背心/)
-  await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
+  await expect(page.getByTestId('inventory-weight')).toHaveText('負重 16.5 / 596　2.8%　剩餘 579.5')
+  await expect(inventory.getByTestId('pack-item')).toHaveCount(3)
+  await selectPackItem(page, '生鏽短劍')
+  await expect(inventory).toContainText(/生鏽短劍.*武器.*重量 4.*近戰傷害 15 → 17 \(\+2\)/)
+  await selectPackItem(page, '餘燼長劍')
+  await expect(inventory).toContainText(/餘燼長劍.*武器.*重量 6.*近戰傷害 15 → 25 \(\+10\).*近戰命中 35 → 38 \(\+3\)/)
+  await selectPackItem(page, '灰燼甲殼')
+  await expect(inventory).toContainText(/灰燼甲殼.*雜物.*重量 1\.5.*持有 3 件/)
+  await inventory.getByRole('button', { name: '開啟裝備視窗' }).click()
+  await expect(page.getByTestId('slot-body')).toHaveAccessibleName(/皮背心/)
+  await expect(page.getByTestId('slot-weapon')).toHaveAccessibleName(/空/)
 })
 
 test('穿上武器後數值改變、比較改以新武器為準；卸下後回到原本', async ({ page }) => {
-  const inventory = page.getByRole('dialog', { name: '背包' })
+  const inventory = await openBag(page)
 
+  await page.keyboard.press('KeyE')
+  await selectPackItem(page, '生鏽短劍')
   await inventory.getByRole('button', { name: '穿上生鏽短劍' }).click()
 
   expect((await snapshotOf(page)).character?.derived).toMatchObject({ meleeDamage: 17, defense: 8 })
-  await expect(inventory.getByTestId('slot-weapon')).toHaveText(/生鏽短劍/)
-  await expect(inventory.getByTestId('pack-item')).toHaveText([/餘燼長劍.*近戰傷害 17 → 25（\+8）.*近戰命中 23 → 26（\+3）/, /灰燼甲殼 ×3/])
+  await expect(page.getByTestId('slot-weapon')).toHaveAccessibleName(/生鏽短劍/)
+  await selectPackItem(page, '餘燼長劍')
+  await expect(inventory).toContainText(/餘燼長劍.*近戰傷害 17 → 25 \(\+8\).*近戰命中 35 → 38 \(\+3\)/)
+  await expect(inventory.getByRole('button', { name: '灰燼甲殼', exact: true })).toHaveText('3')
   expect(await page.evaluate(() => window.__ember!.messages().at(-1))).toBe('你穿上了生鏽短劍')
 
-  await inventory.getByRole('button', { name: '卸下武器' }).click()
+  await page.getByTestId('slot-weapon').dblclick()
 
   expect((await snapshotOf(page)).character?.derived).toMatchObject({ meleeDamage: 15, defense: 8 })
-  await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
+  await expect(page.getByTestId('slot-weapon')).toHaveAccessibleName(/空/)
   await expect(inventory.getByTestId('pack-item')).toHaveCount(3)
 })
 
 test('丟棄：道具離開背包、掉在角色腳下，重量減少', async ({ page }) => {
-  const inventory = page.getByRole('dialog', { name: '背包' })
+  const inventory = await openBag(page)
 
+  await selectPackItem(page, '灰燼甲殼')
   await inventory.getByRole('button', { name: '丟棄灰燼甲殼' }).click()
 
-  await expect(inventory.getByTestId('pack-item').filter({ hasText: '灰燼甲殼' })).toHaveText(/×2/)
-  await expect(page.getByTestId('inventory-weight')).toHaveText('17 / 90（18.9%）')
+  await page.getByRole('button', { name: '確認丟棄' }).click()
+  await expect(inventory.getByRole('button', { name: '灰燼甲殼', exact: true })).toHaveText('2')
+  await expect(page.getByTestId('inventory-weight')).toHaveText('負重 16 / 596　2.7%　剩餘 580')
   const { groundItems, player } = await snapshotOf(page)
   expect(groundItems.map(item => ({ x: item.x, y: item.y, loot: item.loot }))).toEqual([
     { x: player.x, y: player.y, loot: { kind: 'item', itemId: 'ash-shell', name: '灰燼甲殼', rarity: 'common', enhancement: 0, quantity: 1 } },
@@ -83,25 +169,27 @@ test('丟棄：道具離開背包、掉在角色腳下，重量減少', async ({
 
 test('戒指有兩格、彈藥放專屬的彈藥欄：穿上、卸下都以整格或整疊進出', async ({ page }) => {
   const gearSave = { ...save, inventory: { ...save.inventory, pack: [{ itemId: 'copper-ring', quantity: 1 }, { itemId: 'ash-signet', quantity: 1 }, { itemId: 'ash-arrow', quantity: 40 }] } }
-  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(gearSave)] as const)
-  await page.reload()
-  await openGame(page)
-  await page.keyboard.press('KeyI')
-  const inventory = page.getByRole('dialog', { name: '背包' })
+  const inventory = await openBag(page, gearSave)
 
+  await page.keyboard.press('KeyE')
+  await selectPackItem(page, '銅戒指')
   await inventory.getByRole('button', { name: '穿上銅戒指' }).click()
+  await selectPackItem(page, '灰燼印戒')
   await inventory.getByRole('button', { name: '穿上灰燼印戒' }).click()
+  await selectPackItem(page, '灰燼箭')
   await inventory.getByRole('button', { name: '穿上灰燼箭' }).click()
 
-  await expect(inventory.getByTestId('slot-ring-0')).toHaveText(/銅戒指/)
-  await expect(inventory.getByTestId('slot-ring-1')).toHaveText(/灰燼印戒/)
-  await expect(inventory.getByTestId('slot-ammo')).toHaveText(/灰燼箭 ×40/)
+  await expect(page.getByTestId('slot-ring-0')).toHaveAccessibleName(/銅戒指/)
+  await expect(page.getByTestId('slot-ring-1')).toHaveAccessibleName(/灰燼印戒/)
+  await expect(page.getByTestId('slot-ammo')).toHaveAccessibleName(/灰燼箭 ×40/)
   await expect(inventory.getByTestId('pack-item')).toHaveCount(0)
 
-  await inventory.getByRole('button', { name: '卸下彈藥' }).click()
+  await page.getByTestId('slot-ammo').dblclick()
 
-  await expect(inventory.getByTestId('slot-ammo')).toHaveText(/（空）/)
-  await expect(inventory.getByTestId('pack-item')).toHaveText([/灰燼箭 ×40.*彈藥/])
+  await expect(page.getByTestId('slot-ammo')).toHaveAccessibleName(/空/)
+  await expect(inventory.getByRole('button', { name: '灰燼箭', exact: true })).toHaveText('40')
+  await selectPackItem(page, '灰燼箭')
+  await expect(inventory).toContainText(/灰燼箭.*彈藥/)
 })
 
 /** 站在城鎮、拿灰燼短弓（雙手武器）、彈藥欄 40 支箭的獵燼者。 */
@@ -112,11 +200,12 @@ const hunterSave = {
   learnedSkills: ['precise-shot', 'cinder-arrow'],
 }
 
-test('裝備欄是人形排列：十格裝備（戒指兩格）加彈藥欄，頭在身體上、身體在腳上，武器與副手分在身體兩側', async ({ page }) => {
-  const inventory = page.getByRole('dialog', { name: '背包' })
-  const cells = inventory.getByTestId('equipment-doll').locator('[data-testid^="slot-"]')
+test('裝備欄是人形排列：十格裝備（戒指兩格）加彈藥欄，頭在身體上、身體在腳上，武器與副手分在人形兩側，彈藥居中', async ({ page }) => {
+  const inventory = await openBag(page)
+  await inventory.getByRole('button', { name: '開啟裝備視窗' }).click()
+  const cells = page.getByRole('dialog', { name: '裝備' }).locator('[data-testid^="slot-"]')
   const box = async (id: string) => {
-    const found = await inventory.getByTestId(id).boundingBox()
+    const found = await page.getByTestId(id).boundingBox()
     if (!found) throw new Error(`畫面上沒有欄位 ${id}`)
     return found
   }
@@ -128,40 +217,39 @@ test('裝備欄是人形排列：十格裝備（戒指兩格）加彈藥欄，�
   expect(body.y + body.height).toBeLessThanOrEqual(feet.y + 1)
   expect(Math.abs(head.x - body.x)).toBeLessThan(2)
   expect(Math.abs(body.x - feet.x)).toBeLessThan(2)
-  expect(weapon.x + weapon.width).toBeLessThanOrEqual(body.x + 1)
-  expect(body.x + body.width).toBeLessThanOrEqual(offhand.x + 1)
-  expect(Math.abs(weapon.y - body.y)).toBeLessThan(2)
-  expect(Math.abs(offhand.y - body.y)).toBeLessThan(2)
+  expect(weapon.x + weapon.width).toBeLessThanOrEqual(ammo.x + 1)
+  expect(ammo.x + ammo.width).toBeLessThanOrEqual(offhand.x + 1)
+  expect(Math.abs(weapon.y - offhand.y)).toBeLessThan(2)
   expect(necklace.x).toBeGreaterThan(body.x)
   expect(ring1.y).toBeGreaterThan(ring0.y)
-  expect(ammo.x).toBeLessThan(body.x)
+  expect(Math.abs(ammo.y - feet.y)).toBeLessThan(2)
 })
 
 test('雙手武器在手上時副手格顯示被占用，沒有卸下按鈕；換成單手武器後副手格恢復可用', async ({ page }) => {
-  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(hunterSave)] as const)
-  await page.reload()
-  await openGame(page)
-  await page.keyboard.press('KeyI')
-  const inventory = page.getByRole('dialog', { name: '背包' })
+  const inventory = await openBag(page, hunterSave)
 
-  await expect(inventory.getByTestId('slot-weapon')).toHaveText(/灰燼短弓/)
-  await expect(inventory.getByTestId('slot-offhand')).toHaveText(/雙手武器占用/)
-  await expect(inventory.getByTestId('slot-offhand')).toHaveClass(/occupied/)
-  await expect(inventory.getByTestId('slot-offhand').getByRole('button')).toHaveCount(0)
-  await expect(inventory.getByTestId('slot-ammo')).toHaveText(/灰燼箭 ×40/)
+  await page.keyboard.press('KeyE')
+  await expect(page.getByTestId('slot-weapon')).toHaveAccessibleName(/灰燼短弓/)
+  await expect(page.getByTestId('slot-offhand')).toHaveAccessibleName(/雙手武器占用/)
+  await expect(page.getByTestId('slot-offhand')).toHaveAttribute('data-blocked', 'true')
+  await page.getByTestId('slot-offhand').click()
+  await expect(page.getByRole('button', { name: /^卸下/ })).toHaveCount(0)
+  await expect(page.getByTestId('slot-ammo')).toHaveAccessibleName(/灰燼箭 ×40/)
 
-  await inventory.getByRole('button', { name: '卸下武器' }).click()
+  await page.getByTestId('slot-weapon').dblclick()
 
-  await expect(inventory.getByTestId('slot-weapon')).toHaveText(/（空）/)
-  await expect(inventory.getByTestId('slot-offhand')).toHaveText(/（空）/)
-  await expect(inventory.getByTestId('slot-offhand')).not.toHaveClass(/occupied/)
+  await expect(page.getByTestId('slot-weapon')).toHaveAccessibleName(/空/)
+  await expect(page.getByTestId('slot-offhand')).toHaveAccessibleName(/空/)
+  await expect(page.getByTestId('slot-offhand')).toHaveAttribute('data-blocked', 'false')
+  await selectPackItem(page, '木製圓盾')
   await inventory.getByRole('button', { name: '穿上木製圓盾' }).click()
-  await expect(inventory.getByTestId('slot-offhand')).toHaveText(/木製圓盾/)
+  await expect(page.getByTestId('slot-offhand')).toHaveAccessibleName(/木製圓盾/)
 })
 
-/** 3 級劍士：身上武器是 +3 蛾翼短刃（最低 12 級）、身體是皮背心；背包有 +6 生鏽短劍、餘燼長劍（最低 28 級）、普通與熾燃武器卷軸。 */
+/** 3 級守爐衛：身上武器是 +3 蛾翼短刃（最低 12 級）、身體是皮背心；背包有 +6 生鏽短劍、餘燼長劍（最低 15 級）、普通與熾燃武器卷軸。 */
 const enhancedSave = {
   ...save,
+  character: { ...save.character, level: 3, highestLevel: 3 },
   inventory: {
     gold: 12,
     pack: [
@@ -176,21 +264,24 @@ const enhancedSave = {
 }
 
 test('強化過的裝備：欄位與清單顯示「+N 名稱」、含強化的加成與下一階成功率；等級不足寫明最低等級；卷軸寫明類別、安全線與熾燃加幾階', async ({ page }) => {
-  await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(enhancedSave)] as const)
-  await page.reload()
-  await openGame(page)
-  await page.keyboard.press('KeyI')
-  const inventory = page.getByRole('dialog', { name: '背包' })
-  const row = (name: string) => inventory.getByTestId('pack-item').filter({ hasText: name })
-
-  await expect(inventory.getByTestId('slot-weapon')).toContainText('+3 蛾翼短刃')
-  await expect(inventory.getByTestId('slot-weapon').getByTestId('item-bonuses')).toHaveText('加成：武器攻擊 +9、武器命中 +4')
-  await expect(inventory.getByTestId('slot-weapon').getByTestId('item-next-step')).toHaveText('下一階 +4：安全（必成功）')
-  await expect(inventory.getByTestId('slot-body').getByTestId('item-next-step')).toHaveText('下一階 +1：安全（必成功）')
-  await expect(row('+6 生鏽短劍').getByTestId('item-bonuses')).toHaveText('加成：武器攻擊 +8')
-  await expect(row('+6 生鏽短劍').getByTestId('item-next-step')).toHaveText('下一階 +7：成功率 45%')
-  await expect(row('+6 生鏽短劍').getByTestId('level-requirement')).toHaveCount(0)
-  await expect(row('餘燼長劍').getByTestId('level-requirement')).toHaveText('等級不足：最低 15 級')
-  await expect(row('武器強化卷軸').getByTestId('scroll-info')).toHaveText('可強化武器：安全線 +6，過線失敗會毀損')
-  await expect(row('熾燃武器卷軸').getByTestId('scroll-info')).toHaveText('可強化武器：安全線 +6，過線失敗會毀損；熾燃：成功時一次加 1 到 3 階')
+  const inventory = await openBag(page, enhancedSave)
+  await page.keyboard.press('KeyE')
+  const gear = page.getByRole('dialog', { name: '裝備' })
+  await expect(gear.getByTestId('slot-weapon')).toHaveAccessibleName(/\+3 蛾翼短刃/)
+  await gear.getByTestId('slot-weapon').click()
+  await expect(gear).toContainText('武器攻擊 +9、武器命中 +4')
+  await expect(gear.getByTestId('item-next-step')).toHaveText('下一階 +4：安全（必成功）')
+  await gear.getByTestId('slot-body').click()
+  await expect(gear.getByTestId('item-next-step')).toHaveText('下一階 +1：安全（必成功）')
+  await selectPackItem(page, '+6 生鏽短劍')
+  await expect(inventory.getByTestId('item-bonuses')).toHaveText('武器攻擊 +8')
+  await expect(inventory.getByTestId('item-next-step')).toHaveText('下一階 +7：成功率 45%')
+  await expect(inventory.getByRole('button', { name: '穿上+6 生鏽短劍' })).toBeEnabled()
+  await selectPackItem(page, '餘燼長劍')
+  await expect(inventory).toContainText('等級不足　需要 Lv.15（目前 Lv.3）')
+  await expect(inventory.getByRole('button', { name: '穿上餘燼長劍' })).toBeDisabled()
+  await selectPackItem(page, '武器強化卷軸')
+  await expect(inventory).toContainText('可強化武器：安全線 +6，過線失敗會毀損')
+  await selectPackItem(page, '熾燃武器卷軸')
+  await expect(inventory).toContainText('可強化武器：安全線 +6，過線失敗會毀損；熾燃：成功時一次加 1 到 3 階')
 })

@@ -1,0 +1,18 @@
+{
+  "portrait": {
+    "model": "gpt-image-2.6-sunburst",
+    "sha256": "217dac1ee04023b7df432824ce5522de7d84ed023aa2a4965016916d6cce4d67"
+  },
+  "front": {
+    "model": "gpt-image-2.6-sunburst",
+    "sha256": "e12d7126b11bc1bcfcf6757c352d3b4d4d2d91ea5e7dee49d8994c80376b7a55"
+  },
+  "rear": {
+    "model": "gpt-image-2.6-sunburst",
+    "sha256": "5f88fd9ac7ff3c3c3012e4d7b07b1e0ed10266d2d4b912a5316c8ff73b844bd5"
+  },
+  "recoil": {
+    "model": "gpt-image-2.6-sunburst",
+    "sha256": "c7024bc7eed41d05c77e8efdbebfdea0f62f2e274c105cb037591f864dcd0b43"
+  }
+}

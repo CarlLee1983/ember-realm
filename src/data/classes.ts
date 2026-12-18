@@ -13,6 +13,8 @@ export interface ClassSkill {
 
 /** 職業（見 GLOSSARY「職業」）：成長、裝備限制、可學技能與起始配備。 */
 export interface ClassDef {
+  /** 冒險採力量、體質共同決定負重及專用階段，不寫進存檔。 */
+  readonly expeditionCarry?: true
   readonly name: string
   /** 一句話定位（建角的職業清單顯示）。 */
   readonly role: string
@@ -72,7 +74,10 @@ export const classes: Classes = {
     skills: [
       { skillId: 'flame-strike', minLevel: 1, starter: true },
       { skillId: 'ash-ward', minLevel: 1, starter: true },
+      { skillId: 'giant-strength', minLevel: 3 },
       { skillId: 'battle-fervor', minLevel: 5 },
+      { skillId: 'stone-skin', minLevel: 6 },
+      { skillId: 'blade-blessing', minLevel: 9 },
       { skillId: 'draw-flame', minLevel: 12 },
       { skillId: 'hearth-quake', minLevel: 20 },
       { skillId: 'hearth-wall', minLevel: 30 },
@@ -116,7 +121,10 @@ export const classes: Classes = {
     skills: [
       { skillId: 'precise-shot', minLevel: 1, starter: true },
       { skillId: 'cinder-arrow', minLevel: 1, starter: true },
+      { skillId: 'cats-grace', minLevel: 3 },
+      { skillId: 'swift-wind', minLevel: 5 },
       { skillId: 'ember-sight', minLevel: 6 },
+      { skillId: 'blade-blessing', minLevel: 9 },
       { skillId: 'ash-stride', minLevel: 10 },
       { skillId: 'multishot', minLevel: 18 },
       { skillId: 'pierce-shot', minLevel: 24 },
@@ -163,8 +171,13 @@ export const classes: Classes = {
     skills: [
       { skillId: 'firebolt', minLevel: 1, starter: true },
       { skillId: 'mend', minLevel: 1, starter: true },
+      { skillId: 'clear-mind', minLevel: 3 },
+      { skillId: 'swift-wind', minLevel: 4 },
+      { skillId: 'stone-skin', minLevel: 6 },
       { skillId: 'fireball', minLevel: 8 },
+      { skillId: 'arcane-fire', minLevel: 8 },
       { skillId: 'lull', minLevel: 10 },
+      { skillId: 'life-bloom', minLevel: 10 },
       { skillId: 'call-cinder-wisp', minLevel: 12 },
       { skillId: 'frostbind', minLevel: 16 },
       { skillId: 'ward-of-ash', minLevel: 20 },
@@ -213,7 +226,10 @@ export const classes: Classes = {
     skills: [
       { skillId: 'smoke-veil', minLevel: 1, starter: true },
       { skillId: 'ambush', minLevel: 1, starter: true },
+      { skillId: 'cats-grace', minLevel: 3 },
+      { skillId: 'swift-wind', minLevel: 5 },
       { skillId: 'envenom', minLevel: 6 },
+      { skillId: 'giant-strength', minLevel: 8 },
       { skillId: 'shadow-step', minLevel: 10 },
       { skillId: 'ember-surge', minLevel: 18 },
       { skillId: 'twin-fang', minLevel: 22 },
@@ -258,7 +274,10 @@ export const classes: Classes = {
     skills: [
       { skillId: 'swift-cut', minLevel: 1, starter: true },
       { skillId: 'whirl-slash', minLevel: 1, starter: true },
+      { skillId: 'cats-grace', minLevel: 3 },
+      { skillId: 'blade-blessing', minLevel: 5 },
       { skillId: 'triple-edge', minLevel: 6 },
+      { skillId: 'swift-wind', minLevel: 8 },
       { skillId: 'phantom-step', minLevel: 10 },
       { skillId: 'opening', minLevel: 18 },
       { skillId: 'dance-flow', minLevel: 22 },
@@ -305,8 +324,13 @@ export const classes: Classes = {
     skills: [
       { skillId: 'lamp-ward', minLevel: 1, starter: true },
       { skillId: 'lamp-mend', minLevel: 1, starter: true },
+      { skillId: 'clear-mind', minLevel: 3 },
+      { skillId: 'life-bloom', minLevel: 4 },
       { skillId: 'lamp-valor', minLevel: 5 },
+      { skillId: 'stone-skin', minLevel: 6 },
+      { skillId: 'blade-blessing', minLevel: 8 },
       { skillId: 'rally-command', minLevel: 9 },
+      { skillId: 'swift-wind', minLevel: 10 },
       { skillId: 'recall-companions', minLevel: 12 },
       { skillId: 'lamp-wisp', minLevel: 16 },
       { skillId: 'mass-mend', minLevel: 20 },

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickNpc, clickTile, loadSave, messagesOf, snapshotOf, wardenSave } from './support'
+import { selectPackItem, clickNpc, clickTile, loadSave, messagesOf, snapshotOf, wardenSave } from './support'
 
 /** 守爐衛 3 級：「清掃甲蟲」（1 級，擊殺 2 隻灰燼甲蟲）與「收集鱗粉」（3 級，收集 2 個飛蛾鱗粉）都能接。 */
 const level3 = { ...wardenSave().character, level: 3, highestLevel: 3 }
@@ -87,13 +87,13 @@ test('回報任務：領到獎勵、任務變已完成、不能再接；J 視窗
 test('收集型任務與任務道具：進度看背包裡的數量、背包標示任務道具、丟棄被拒；收齊後回報消耗道具', async ({ page }) => {
   await open(page, { inventory: { ...wardenSave().inventory, pack: [{ itemId: 'moth-dust', quantity: 1 }] }, quests: { 'dust-gathering': { state: 'active', kills: 0 } } })
 
-  await page.keyboard.press('KeyI')
+  await page.keyboard.press('Tab')
+  await selectPackItem(page, '飛蛾鱗粉')
   const bag = page.getByRole('dialog', { name: '背包' })
   await expect(bag.getByTestId('item-quest')).toHaveText('任務道具（不能賣、不能存、不能丟）')
-  await bag.getByRole('button', { name: '丟棄飛蛾鱗粉' }).click()
-  await expect(bag.getByRole('status')).toHaveText('綁定的道具與任務道具不能賣、不能存、不能丟')
+  await expect(bag.getByRole('button', { name: '丟棄飛蛾鱗粉' })).toHaveCount(0)
   expect((await snapshotOf(page)).inventory.pack.map(({ item, quantity }) => ({ id: item.id, quantity }))).toEqual([{ id: 'moth-dust', quantity: 1 }])
-  await page.keyboard.press('KeyI')
+  await page.keyboard.press('Tab')
 
   await clickNpc(page, 'elder')
   await expect(entryOf(page, 'dust-gathering').getByTestId('quest-objective')).toHaveText('收集 飛蛾鱗粉　1／2')

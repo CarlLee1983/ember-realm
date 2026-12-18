@@ -9,7 +9,8 @@ import { playerWeapon } from './form-gear'
 import { hitMonster, playerOffense } from './fight'
 import { consume } from './marks'
 import { itemInfo, itemRef } from './items'
-import { inRange } from './movement'
+import { inSafeZone, type Point } from './map'
+import { inRange, reachTile } from './movement'
 import { breakStealth } from './status-effects'
 import { emit, playerStats, type Session } from './session'
 import { lineOfSight } from './sight'
@@ -32,6 +33,7 @@ export interface FirePlan {
 
 /** 重擊類技能的效果：命中加成、傷害倍數與耗血傷害（每個目標加上的固定傷害）；普通攻擊都是中性值。 */
 export interface StrikeBoost {
+  readonly skillId?: string
   readonly hitBonus: number
   readonly damageMultiplier: number
   readonly flatDamage?: number
@@ -74,6 +76,16 @@ export function lacksAmmo(s: Session, plan: FirePlan): boolean {
   return !stack || stack.quantity < plan.ammoCost || itemInfo(s.items, stack.itemId)?.ammo?.category !== plan.weapon.ammo
 }
 
+// 連續戶外的城鎮與獵場共用地圖，角色仍在安全區時怪物會立刻脫戰回血。
+export function canAttackFrom(s: Session, at: Point): boolean {
+  return !s.world.overland || !inSafeZone(s.map, at)
+}
+
+export function attackReachTile(s: Session, target: Point, range: number) {
+  const inReach = reachTile(s.map, target, range)
+  return (at: Point) => canAttackFrom(s, at) && inReach(at)
+}
+
 /**
  * 出手檢查（普通攻擊與技能共用）：依序是武器類型、彈藥、目標與射程、視線；通過回傳 null。
  * 以自身為中心的範圍不需要目標，也沒有視線問題。冷卻與 MP 由呼叫端先檢查。
@@ -81,6 +93,7 @@ export function lacksAmmo(s: Session, plan: FirePlan): boolean {
 export function checkFire(s: Session, plan: FirePlan, target: MonsterState | undefined): FireRejection | null {
   if (lacksRequiredWeapon(plan.requiresWeapon, plan.weapon.typeId)) return 'weapon-mismatch'
   if (lacksAmmo(s, plan)) return 'no-ammo'
+  if (!canAttackFrom(s, s.player.position)) return 'no-target-in-range'
   if (plan.shape.kind === 'self-circle') return null
   if (!target || !inRange(s.map, s.player.position, target.position, plan.range)) return 'no-target-in-range'
   return lineOfSight(s.map, s.player.position, target.position) ? null : 'no-line-of-sight'
@@ -138,7 +151,7 @@ function ammoOnHit(s: Session, plan: FirePlan): OnHitStatus | undefined {
 export function resolveFire(s: Session, state: CharacterState, plan: FirePlan, target: MonsterState | undefined, boost: StrikeBoost): CharacterState {
   const offense = playerOffense(s, state)
   const attacker = { ...offense, attack: offense.attack + ammoDamage(s, plan), hit: offense.hit + boost.hitBonus }
-  const shot = { ranged: plan.weapon.damageClass === 'ranged', onHit: boost.onHit ?? ammoOnHit(s, plan), flatDamage: boost.flatDamage, marks: boost.marks }
+  const shot = { skillId: boost.skillId, ranged: plan.weapon.damageClass === 'ranged', onHit: boost.onHit ?? ammoOnHit(s, plan), flatDamage: boost.flatDamage, marks: boost.marks }
   let current = state
   for (let arrow = 0; arrow < plan.shots; arrow += 1) {
     for (const { id } of targetsOf(s, plan, target)) {

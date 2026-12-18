@@ -1,3 +1,4 @@
+import { useHearthRing } from '../hearth-ring'
 import type { Session } from '../session'
 import { runCharacterCommand } from './character'
 import { runCompanionCommand } from './companions'
@@ -17,6 +18,8 @@ export type { Command, CommandResult, RejectReason } from './types'
 /** 依指令所屬的領域交給對應的處理函式。 */
 export function executeCommand(s: Session, command: Command): CommandResult {
   switch (command.type) {
+    case 'hearth-ring':
+      return useHearthRing(s, command.action)
     case 'move':
     case 'attack':
     case 'pick-up':
@@ -26,8 +29,11 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'unequip':
     case 'drop':
     case 'enhance':
+    case 'track-recipe':
+    case 'craft':
     case 'buy':
     case 'sell':
+    case 'sell-batch':
     case 'deposit':
     case 'withdraw':
       return runGearCommand(s, command)

@@ -1,0 +1,77 @@
+html[data-ui] #overlay .window.form-window.slot-left {
+  --shape-line: #a07b4c;
+  --shape-red: #792f22;
+  --shape-height: calc(var(--view-height) - 36px - 26px * var(--view-scale));
+  display: grid;
+  grid-template-rows: 44px 36px minmax(144px, 1fr) auto auto auto;
+  gap: 5px;
+  padding: 4px 9px 9px;
+  width: min(444px, calc(100vw - 32px));
+  height: min(562px, var(--shape-height));
+  background: var(--paper, radial-gradient(ellipse at 38% 25%, #f8efd6, #ebd9b7 72%, #d5bd92));
+  color: #322317;
+  border: 2px solid var(--shape-line);
+  box-shadow: inset 0 0 0 2px #382417, inset 0 0 0 4px #caac77, 0 4px 14px #1008008a;
+  font: 15px/1.4 var(--ember-font);
+  text-shadow: none;
+}
+html[data-ui] #overlay .window.form-window.slot-left header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin:0 -5px; padding:0 6px 0 12px;
+  color:#f6d99d; background:var(--iron,linear-gradient(115deg,#603427,#301d19));
+  border-bottom:2px solid #977044;
+}
+html[data-ui] #overlay .window.form-window.slot-left h2 {
+  color:#ffe4ac; font:700 20px/1.2 var(--serif, serif); letter-spacing:3px;
+}
+#overlay .form-window .shape-tabs, #overlay .form-window .shape-grid {
+  display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px;
+}
+html[data-ui] #overlay .window.form-window.slot-left :is(.shape-tabs,.shape-grid) button[aria-pressed=false] {
+  padding:0; background:#f7ebd1; color:#402619; border:1px solid #aa8858;
+  box-shadow:inset 0 0 0 2px #ebd6ac; text-shadow:none;
+}
+html[data-ui] #overlay .window.form-window.slot-left :is(.shape-tabs,.shape-grid) button[aria-pressed=true] {
+  padding:0;
+  background:#ffefca; border-color:var(--shape-red);
+  box-shadow:inset 0 0 0 2px var(--shape-red); color:var(--shape-red);
+}
+html[data-ui] #overlay .window.form-window.slot-left :is(header,.shape-actions,.shape-tabs) button:not([aria-pressed=false]) {
+  background:linear-gradient(#883e2a,#552118); border:1px solid #5d321c; color:#fff3da;
+  box-shadow:inset 0 0 0 1px #c7945e; text-shadow:none;
+}
+#overlay .form-window .shape-grid {grid-template-rows:repeat(2,minmax(0,1fr))}
+#overlay .form-window .shape-grid button {
+  display:grid; grid-template-rows:minmax(0,1fr) 20px 19px;
+  justify-items:center; align-items:center;
+}
+#overlay .form-window .shape-grid img {width:100%;height:100%;object-fit:contain}
+#overlay .form-window .shape-grid small {font-size:14px;line-height:1.2}
+#overlay .form-window .shape-grid b {font:700 16px/1.2 var(--serif,serif)}
+#overlay .form-window .shape-detail {
+  display:grid;grid-template-columns:84px 1fr;gap:6px;align-items:center;min-height:96px;
+  border-block:1px solid var(--shape-line);background:#fff6de88;
+}
+#overlay .form-window .shape-detail img {width:84px;height:84px;object-fit:contain}
+#overlay .form-window .shape-detail strong {font:700 19px/1.45 var(--serif,serif);color:var(--shape-red)}
+#overlay .form-window .shape-detail span {margin-left:10px;font-size:14px}
+#overlay .form-window .shape-warning {color:#90271b;font-weight:bold}
+#overlay .form-window .shape-actions {display:flex;align-items:center;justify-content:space-between;font-size:14px}
+#overlay .form-window .shape-actions button {height:42px;min-width:150px;font-size:17px}
+#overlay .form-window .message:empty {display:none}
+#overlay .form-window .shape-tabs { grid-template-columns:repeat(auto-fit,minmax(62px,1fr)) }
+#overlay .form-window .shape-detail em {font-style:normal;display:inline-block;margin-right:10px}
+#overlay .form-window .shape-grid.shape-legends {grid-template-columns:repeat(2,minmax(0,1fr))}
+#overlay .form-window .shape-legends button {
+  grid-template-columns:40% 60%; grid-template-rows:1fr auto 1fr;
+}
+#overlay .form-window .shape-legends img {grid-row:1/4}
+#overlay .form-window .shape-legends b {align-self:end;font-size:15px}
+#overlay .form-window .shape-legends strong {align-self:start;font-size:15px}
+@media (max-height: 600px) {
+  html[data-ui] #overlay .window.form-window.slot-left {
+    grid-template-rows: 36px 32px minmax(144px, 1fr) auto auto auto;
+    gap: 3px;
+  }
+  #overlay .form-window .shape-detail { min-height: 84px; }
+}

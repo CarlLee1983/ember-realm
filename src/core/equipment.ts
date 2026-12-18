@@ -22,7 +22,8 @@ export interface Wearer {
 }
 
 /** slot-mismatch：欄位不符；class-not-allowed：職業不能用（武器類型、防具材質或專屬職業）；level-too-low：低於道具最低等級；offhand-occupied：握法衝突。 */
-export type EquipRejection = InventoryRejection | 'slot-mismatch' | 'class-not-allowed' | 'level-too-low' | 'offhand-occupied'
+export type EquipRejection = InventoryRejection | 'slot-mismatch' | WearRejection
+export type WearRejection = 'class-not-allowed' | 'level-too-low' | 'offhand-occupied'
 
 export type EquipChange =
   | { readonly ok: true; readonly inventory: InventoryState; readonly events: readonly GameEvent[] }
@@ -75,26 +76,25 @@ export function equipmentBonuses(inventory: InventoryState, rules: GearRules): P
   return totals
 }
 
-function usableBy(info: ItemInfo, { classId, classDef }: Wearer): boolean {
+export function usableBy(info: ItemInfo, { classId, classDef }: Wearer): boolean {
   if (info.classRestriction && !info.classRestriction.includes(classId)) return false
   if (info.weaponType !== undefined && !classDef.weaponTypes.includes(info.weaponType)) return false
   return info.armorMaterial === undefined || classDef.armorMaterials.includes(info.armorMaterial)
 }
 
 /** 握法衝突：雙手武器要求副手空著，副手有東西時手上不能是雙手武器。 */
-function gripConflict(info: ItemInfo, slotId: string, inventory: InventoryState, rules: GearRules): boolean {
-  if (slotId === weaponSlotId) {
-    const twoHanded = info.weaponType !== undefined && rules.weaponTypes[info.weaponType]?.grip === 'two-handed'
-    return twoHanded && wornIn(inventory, offhandSlotId) !== null
-  }
-  return slotId === offhandSlotId && weaponProfile(inventory, rules).grip === 'two-handed'
+export function gripConflict(info: ItemInfo, weapon: ItemInfo | null, hasOffhand: boolean, weaponTypes: WeaponTypes): boolean {
+  const twoHanded = (item: ItemInfo | null) => item?.weaponType !== undefined && weaponTypes[item.weaponType]?.grip === 'two-handed'
+  if (info.slot === weaponSlotId) return hasOffhand && twoHanded(info)
+  return info.slot === offhandSlotId && twoHanded(weapon)
 }
 
 /** 穿上前的檢查，依序是欄位、職業可用、等級、握法；通過回傳 null。 */
-function checkWear(info: ItemInfo, slotId: string, inventory: InventoryState, rules: GearRules, wearer: Wearer): EquipRejection | null {
+export function checkWear(info: ItemInfo, inventory: InventoryState, rules: GearRules, wearer: Wearer): WearRejection | null {
   if (!usableBy(info, wearer)) return 'class-not-allowed'
   if (info.minLevel !== undefined && wearer.level < info.minLevel) return 'level-too-low'
-  return gripConflict(info, slotId, inventory, rules) ? 'offhand-occupied' : null
+  const weapon = info.slot === offhandSlotId ? weaponInfo(inventory, rules.items) : null
+  return gripConflict(info, weapon, wornIn(inventory, offhandSlotId) !== null, rules.weaponTypes) ? 'offhand-occupied' : null
 }
 
 function worn(info: ItemInfo, slot: string, index: number, quantity: number, kind: 'equipped' | 'unequipped'): readonly GameEvent[] {
@@ -121,7 +121,7 @@ export function equipItem(inventory: InventoryState, rules: GearRules, wearer: W
   if (!target) return { ok: false, reason: 'not-equippable' }
   const capacity = slots.find(slot => slot.id === slotId)?.capacity ?? 0
   if (target !== slotId || !Number.isInteger(index) || index < 0 || index >= capacity) return { ok: false, reason: 'slot-mismatch' }
-  const refused = checkWear(info, slotId, inventory, rules, wearer)
+  const refused = checkWear(info, inventory, rules, wearer)
   if (refused) return { ok: false, reason: refused }
   if (slotId === ammoSlotId) return equipAmmo(inventory, items, info)
   const removed = removeItem(inventory, itemId, 1, enhancement)

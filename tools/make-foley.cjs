@@ -1,0 +1,221 @@
+// All times in milliseconds, frequencies in Hz. No source recordings.
+const { mkdirSync, writeFileSync } = require('node:fs')
+const { execFileSync } = require('node:child_process')
+const dir = 'public/audio/strikes'
+const ffmpeg = (args,input) => execFileSync('ffmpeg',['-v','error',...args],{input})
+const hasVorbis = ffmpeg(['-encoders']).includes('libvorbis')
+function encode(data, serial) {
+  const pcm = Buffer.from(data.buffer)
+  const raw = ['-f','f32le','-ac','1','-ar','48000','-i','-']
+  const mux = ['-bitexact','-serial_offset',String(serial),'-f','ogg','-']
+  if (hasVorbis) return ffmpeg([...raw,'-c:a','libvorbis','-q:a','6',...mux],pcm)
+  // Homebrew's native FFmpeg encoder only accepts stereo. Guard VLC's final block.
+  const wav = ffmpeg([...raw,'-af','apad=pad_dur=0.14','-f','wav','-'],pcm)
+  const ogg = execFileSync('/Applications/VLC.app/Contents/MacOS/VLC',[
+    '--ignore-config','--no-media-library','-I','dummy','--quiet','--play-and-exit',
+    '--sout','#transcode{acodec=vorb,ab=128,channels=1,samplerate=48000}:std{access=file,mux=ogg,dst=-}','fd://0'
+  ],{input:wav,timeout:20000})
+  return ffmpeg(['-i','-','-t',String(data.length/48000),'-c:a','copy',...mux],ogg)
+}
+
+function render(name,take,ms,db) {
+  let seed = [...name].reduce((x,c) => Math.imul(x,31)+c.charCodeAt(0),take)
+  const random = () => ((seed = (Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
+  const pitch = [1,.936,1.063][take-1]
+  const out = new Float32Array(ms*48)
+  // Damped modes for solid contact; filtered noise for friction and debris.
+  function voice(time, hz, decay, gain, q, sweep=0, attack=.32) {
+    const start = Math.round(time*48*(.92+.16*random()))
+    const step = Math.PI*2*hz*pitch*(.976+.048*random())/48000
+    let phase=0, a=0, b=0
+    const r = Math.exp(-step/(2*q))
+    const drive = Math.sqrt(1-r*r)*1.55
+    for(let i=start;i<out.length;i++) {
+      const t=(i-start)/48
+      if(t>decay*8) break
+      const w = step*(1+sweep*Math.exp(-t/(decay*.45)))
+      phase+=w
+      let value=Math.sin(phase)
+      if(q) {
+        const x = a*r + drive*(random()*2-1)
+        const y = b*r
+        a=x*Math.cos(w)-y*Math.sin(w)
+        b=x*Math.sin(w)+y*Math.cos(w)
+        value=b
+      }
+      out[i]+=value*gain*Math.exp(-t/decay)*Math.min(1,t/attack)
+    }
+  }
+  const body = (freq,level=1) => {
+    voice(0,freq,25,level,0,1.65)
+    voice(.6,freq*2.43,16,level*.72,1.8,.73)
+    voice(0,freq*8,5,level*.75,1.1,.3)
+  }
+  const modes = (time,freqs,decay,gain) => freqs.forEach((f,i) =>
+    voice(time+random()*.4,f,decay/(1+i*.2),gain/Math.sqrt(i+1),0,.008))
+  const grit = (n,time,span,freq,decay,gain,q=2,sweep=0) => {
+    for(let i=0;i<n;i++) {
+      const p=random()**1.6
+      voice(time+span*p,freq*(.63+random()*.86),decay*(.6+random()),gain*(1-.7*p),q,sweep)
+    }
+  }
+  switch(name) {
+    case 'thud':
+    case 'padded':
+    case 'plate':
+      // Skin and cloth stay close. Let the fasteners move just after contact.
+      voice(0,132,21,1.22,1.15,.8,1.2)
+      voice(1,320,15,.74,1.08,.72)
+      voice(0,865,6,.61,1.05,.3)
+      grit(14,3,46,1180,5,.13,1.2)
+      if(name==='padded') {
+        // Muted wood against thick leather, then a short stuttering pull.
+        modes(2,[238,451,819],12,1.08)
+        voice(8,270,19,.88,1.85,.68)
+        for(let i=0;i<9;i++) {
+          const t=31+4*i+.55*i*i
+          const g=.76-.068*i
+          voice(t,430-24*i,6,g,3.8,.57)
+          voice(t,980-45*i,5,g*.57,2.8,.48)
+        }
+      } else if(name==='plate') {
+        // Dry edge, then separately damped scales settling against padding.
+        modes(1,[958,1947,3190,4950],8,1.02)
+        voice(1,3550,6,1.05,1.35,.43)
+        for(const [t,g] of [[34,.72],[47,.54],[69,.42],[86,.22]]) {
+          const r=.84+.36*random()
+          modes(t,[1530*r,2590*r,4430*r,5630*r],5.4,g)
+          voice(t,3150*r,4,g,2.6,.15)
+        }
+      }
+      break
+    case 'flesh':
+      body(88); voice(1,435,17,.62,1.2,1)
+      grit(23,2,65,1150,3,.34,3,-.48); break
+    case 'fur':
+      body(104); grit(20,0,56,2100,7,.14)
+      for(let i=0;i<11;i++) {
+        const time=9+i*8+i*i*.24
+        voice(time,315,6,.75-i*.05,3,.36)
+        voice(time,676,5,.42-i*.03,5)
+      }
+      break
+    case 'hide':
+      body(146,.8); voice(0,1950,8,1,1.2,1.7)
+      voice(12,460,23,.6,2,2); grit(14,7,42,2900,3,.28); break
+    case 'bone':
+      body(198,.6)
+      for(const time of [0,17+random()*9,48+random()*15]) {
+        const g=1-time/85
+        modes(time,[640,1435,2450,3870],8,.75*g)
+        voice(time,2850,4,.9*g,1.2)
+      }
+      grit(9,30,65,3850,2,.22); break
+    case 'shell':
+      voice(0,1960,12,.77,1.3,1.45)
+      modes(0,[970,2130,2670,3980,5710],18,.74)
+      grit(17,6,72,4010,4,.36,8); break
+    case 'metal':
+      body(161,.68); voice(0,4170,7,.85,1.2)
+      modes(0,[428,755,1282,1621,2283,3625,5102],75,.52)
+      modes(13,[756,1295,2670,3481],49,.26)
+      grit(7,6,50,3100,7,.22,6); break
+    case 'stone':
+      body(71,1.15); voice(0,380,19,.76,1.8)
+      grit(21,3,120,804,9,.44,4); grit(24,0,145,3540,4,.29); break
+    case 'wood':
+      modes(0,[293,568,1210,2337],25,.93)
+      voice(0,780,9,.83,1,1.7); modes(19,[485,1430],11,.46)
+      grit(12,4,65,1840,4,.21); break
+    case 'glass':
+      voice(0,3550,9,.87,1.3)
+      modes(0,[1358,2612,3731,5203],34,.45)
+      for(let i=0;i<22;i++) {
+        const time=6+random()**1.4*155
+        const f=1700+random()*3400
+        modes(time,[f,f*1.64],15+random()*15,.34*(1-time/200))
+      }
+      break
+    case 'spirit':
+      voice(0,570,49,.76,1.7,2)
+      voice(0,211,47,.88,3,.92)
+      voice(9,1270,71,.58,6,-.68,34)
+      voice(22,2190,60,.22,4,-.74,40); break
+    case 'slime':
+      body(117,.75); voice(0,870,21,.56,1.25,.93)
+      grit(32,2,106,1010,6,.42,12,-.66)
+      grit(26,7,125,3200,4,.24,3,-.42); break
+    case 'cloth':
+      voice(0,311,18,.82,1.1,1)
+      voice(4,1450,32,.61,1.2,.65,9)
+      grit(31,1,77,3150,5,.19,1.2); break
+    case 'flame':
+      body(76,.84); voice(0,310,39,.88,1,1.3)
+      voice(1,1740,45,.46,1,1.1,6)
+      grit(44,2,143,4230,1.7,.46); break
+    case 'wing':
+      for(const time of [0,19,47,86]) {
+        const g=1-time/110
+        voice(time,694,13,g,1.4,1.25,2)
+        grit(13,time,24,4270,5,.23*g,1)
+      }
+      break
+    case 'blade':
+      voice(0,2010,23,.93,1,1.64)
+      modes(0,[1870,3058,4598],29,.51)
+      grit(24,0,51,4800,3,.25); break
+    case 'blunt':
+      body(68,1.24); modes(2,[154,309,493],23,.6)
+      voice(0,1340,7,.73,1); break
+    case 'claw':
+      for(const time of [0,15,34]) {
+        voice(time,1430,9,.86,2,1.7)
+        grit(11,time,15,3270,3,.31)
+      }
+      break
+    case 'bite':
+      body(162,.71); voice(0,1130,7,.92,1.3,1)
+      modes(21,[750,1725,2793],9,.77)
+      grit(17,17,46,1320,4,.46,4,-.37); break
+    case 'arrow':
+      voice(0,2120,5,1,1,1.7); voice(0,635,11,.81,2)
+      modes(2,[342,928,2490],23,.58); grit(8,1,30,4200,3,.19); break
+    case 'spell':
+      voice(0,220,28,.89,2,2.8); voice(0,1250,26,.72,1.3,2)
+      grit(27,3,87,2480,8,.26,8,-.65); break
+    case 'fist':
+      body(111); voice(0,1120,7,.72,1,1)
+      voice(3,310,17,.73,1.2); break
+    case 'knell':
+      voice(0,1790,19,.93,1,1.37)
+      modes(0,[194,399,513,916,1440,2130,3690],78,.58)
+      modes(3,[204,503,1720,3840],57,.34)
+      grit(11,0,39,4420,4,.24); break
+  }
+  let last=0, high=0
+  for(let i=0;i<out.length;i++) {
+    const x=out[i]
+    high=.995*high+x-last
+    last=x
+    out[i]=Math.tanh(.68*high)*Math.min(1,i/48,(out.length-i)/850)
+  }
+  const factor=10**(db/20)/Math.max(...out.map(Math.abs))
+  return out.map(x => x*factor)
+}
+mkdirSync(dir,{recursive:true})
+const attacks = { blade:147, blunt:156, claw:124, bite:123, arrow:117, spell:181, fist:116, knell:218 }
+// Keep the original Ogg serial numbers stable by appending new surfaces after attacks.
+const durations = {
+  flesh:180, fur:190, hide:154, bone:156, shell:155, metal:275, stone:220,
+  wood:164, glass:254, spirit:270, slime:190, cloth:162, flame:225, wing:178,
+  ...attacks,
+  thud:127, padded:165, plate:163,
+}
+for(const [index,[name,ms]] of Object.entries(durations).entries()) {
+  for(let take=1;take<=3;take++) {
+    const id=name+'-'+take
+    if(process.argv.length>2 && !process.argv.slice(2).includes(id)) continue
+    const data=render(name,take,ms,name in attacks ? -8.35 : -5.35)
+    writeFileSync(dir+'/'+id+'.ogg',encode(data,index*3+take))
+  }
+}

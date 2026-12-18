@@ -10,16 +10,16 @@ async function canvasBox(page: import('@playwright/test').Page) {
   return box!
 }
 
-test('畫面內部解析度 960×540', async ({ page }) => {
+test('1920×1080 視窗使用雙倍解析度畫布', async ({ page }) => {
   const canvas = page.locator('#game canvas')
-  expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([960, 540])
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height])).toEqual([1920, 1080])
 })
 
-test('視窗縮放後重新取最大整數倍，視窗更小時整張縮小而不裁掉面板', async ({ page }) => {
+test('視窗縮放後按比例填滿，視窗更小時整張縮小而不裁掉面板', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await expect.poll(async () => (await canvasBox(page)).width).toBe(960)
+  await expect.poll(async () => (await canvasBox(page)).width).toBe(1280)
   const oneX = await canvasBox(page)
-  expect(oneX.height).toBe(540)
+  expect(oneX.height).toBe(720)
   expect(oneX.y + oneX.height).toBeLessThanOrEqual(720)
 
   await page.setViewportSize({ width: 1920, height: 1080 })

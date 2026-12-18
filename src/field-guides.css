@@ -1,0 +1,26 @@
+/* Keep the centre clear for the boss warning and end above the status row at 88px. */
+#overlay .premise:has(.field-guides) {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  padding: 4px 8px 6px;
+  gap: 3px 10px;
+}
+#overlay .realm-controls .premise b { font-size: 17px }
+#overlay .field-guides {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 5px;
+  pointer-events: auto;
+}
+#overlay .realm-controls .field-guides button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: auto;
+  gap: 6px;
+  padding: 2px 9px 2px 5px;
+  white-space: nowrap;
+  font: 600 14px var(--serif);
+}
+#overlay .field-guides img { width: 24px; height: 24px; object-fit: contain }
+#overlay .field-guides kbd { opacity: .8 }

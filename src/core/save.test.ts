@@ -39,7 +39,8 @@ describe('存出', () => {
     expect(game.save(savedAt)).toEqual({
       version: saveVersion,
       savedAt: '2026-12-14T03:04:05.000Z',
-      character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
+      resumeEffects: { buffs: [], cooldowns: [] },
+      character: { name: '艾倫', gender: 'male', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
       player: { mapId: 'main', x: 3, y: 0 },
       inventory: { gold: 0, pack: [], equipment: { weapon: [null], offhand: [null], head: [null], body: [null], hands: [null], feet: [null], cloak: [null], necklace: [null], ring: [null, null] }, ammo: null },
       groundItems: [],
@@ -370,13 +371,24 @@ describe('快捷欄存檔', () => {
     expect(loaded.snapshot().hotbar[1]).toMatchObject({ kind: 'item', quantity: 2 })
   })
 
-  it('冷卻與增益不存：存檔後重新載入，技能可以直接用、增益已結束', () => {
+  it('重新載入保留技能冷卻與增益，舊 v8 缺少續玩欄位仍可讀取', () => {
     const game = configured()
     game.dispatch({ type: 'use-hotbar', slot: 3 })
     expect(game.snapshot().buffs).toHaveLength(1)
 
-    const loaded = reload(saved(game))
+    game.advance(100)
+    const parsed = parseSaveText(serializeSave(saved(game)), testClasses, saveGear)
+    if (!parsed.ok) throw new Error(parsed.detail)
+    const resumed = reload(parsed.save)
+    expect(resumed.snapshot().buffs).toEqual(game.snapshot().buffs)
+    expect(resumed.snapshot().skills).toEqual(game.snapshot().skills)
+    expect(resumed.snapshot().character).toEqual(game.snapshot().character)
 
+    delete parsed.save.resumeEffects
+    delete parsed.save.character.gender
+    const legacy = parseSaveText(serializeSave(parsed.save), testClasses, saveGear)
+    if (!legacy.ok) throw new Error(legacy.detail)
+    const loaded = reload(legacy.save)
     expect(loaded.snapshot().buffs).toEqual([])
     expect(loaded.snapshot().skills.map(skill => skill.cooldownRemainingMs)).toEqual([0, 0, 0])
     expect(loaded.snapshot().character?.derived.defense).toBe(6)

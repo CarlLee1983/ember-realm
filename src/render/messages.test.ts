@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cueFor } from './audio/cues'
 import { describeEvent } from './messages'
 
 const nameOf = (id: number) => (id === 4 ? '熔鐵巨像' : '怪物')
@@ -14,8 +15,8 @@ describe('世界階段新事件的訊息欄文字', () => {
   })
 
   it('傳送：傳送師收費，限時傳送道具免費', () => {
-    expect(describeEvent({ type: 'teleported', fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 600, source: 'teleporter' }, nameOf)?.text).toBe('你被傳送到餘燼渡，花費 600 金幣')
-    expect(describeEvent({ type: 'teleported', fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 0, source: 'charm' }, nameOf)?.text).toBe('你被傳送到餘燼渡')
+    expect(describeEvent({ type: 'teleported', at: { x: 2, y: 0 }, fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 600, source: 'teleporter' }, nameOf)?.text).toBe('你被傳送到餘燼渡，花費 600 金幣')
+    expect(describeEvent({ type: 'teleported', at: { x: 2, y: 0 }, fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 0, source: 'charm' }, nameOf)?.text).toBe('你被傳送到餘燼渡')
   })
 
   it('怪物範圍施法：開始前搖時提醒離開範圍，結算時報施放', () => {
@@ -46,4 +47,17 @@ describe('世界階段新事件的訊息欄文字', () => {
   it('開啟傳送清單與存檔事件不進訊息欄', () => {
     expect(describeEvent({ type: 'teleport-list-opened' }, nameOf)).toBeNull()
   })
+})
+
+it('自動入袋提示稀有度與金幣音效，溢出只提示實際留地原因及拾取方法', () => {
+  const rare = { type: 'loot-bagged', x: 1, y: 0, loot: { kind: 'item', itemId: 'blade', name: '長劍', rarity: 'rare', enhancement: 0, quantity: 1 } } as const
+  const gold = { ...rare, loot: { kind: 'gold', amount: 5 } } as const
+  expect(describeEvent(rare, nameOf)?.text).toContain('【稀有掉寶】長劍 自動收進背包')
+  expect(cueFor(rare)).toBe('rare-drop')
+  expect(describeEvent(gold, nameOf)?.text).toContain('金幣 ×5 自動收進背包')
+  expect(cueFor(gold)).toBe('coin')
+  expect(describeEvent({ ...rare, type: 'loot-dropped', groundItemId: 1, reason: 'overweight' }, nameOf)?.text).toMatch(/負重不足.*長劍.*留在地上.*點擊/)
+  const overflow = { ...gold, type: 'loot-dropped', groundItemId: 2, reason: 'gold-cap' } as const
+  expect(describeEvent(overflow, nameOf)?.text).toMatch(/上限.*金幣 ×5.*留在地上.*點擊/)
+  expect(cueFor(overflow)).toBeNull()
 })

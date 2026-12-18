@@ -21,7 +21,8 @@ async function startBesideBoar(page: Page) {
   const boar = (await snapshotOf(page)).monsters.find(monster => monster.kind === 'cinder-boar')
   const field = world.maps.field
   if (!boar || !field) throw new Error('野外沒有焦野豬')
-  const beside = [{ x: boar.x + 1, y: boar.y }, { x: boar.x - 1, y: boar.y }, { x: boar.x, y: boar.y + 1 }, { x: boar.x, y: boar.y - 1 }].find(tile => isWalkable(field, tile))
+  const local = await page.evaluate(tile => window.__ember!.localPoint('field', tile), boar)
+  const beside = [{ x: local.x + 1, y: local.y }, { x: local.x - 1, y: local.y }, { x: local.x, y: local.y + 1 }, { x: local.x, y: local.y - 1 }].find(tile => isWalkable(field, tile))
   if (!beside) throw new Error('焦野豬旁邊沒有可走的格子')
   await loadSave(page, dancerSave(beside))
   return boar

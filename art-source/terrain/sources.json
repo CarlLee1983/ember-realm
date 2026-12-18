@@ -1,0 +1,191 @@
+{
+  "bank-flora": {
+    "prompt": "bank-flora.txt",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "size": [
+      1536,
+      768
+    ],
+    "transparent": true,
+    "usage": {
+      "input_tokens": 431,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 431
+      },
+      "output_tokens": 916,
+      "output_tokens_details": {
+        "image_tokens": 916,
+        "text_tokens": 0
+      },
+      "total_tokens": 1347
+    },
+    "image": "public/detail/props/bank-flora.png",
+    "sha256": "baffe7c2903341bc1bec0f2a2cb11b3568885e3ab9b37e5db95ef40a17d1c8cd",
+    "fallback": "public/illustrations/props/bank-flora.png",
+    "fallbackSha256": "331a63e5ac61d48d04ad7185064855e0ef12a01db6956d399683040df7fb02d4"
+  },
+  "mooring": {
+    "prompt": "mooring.txt",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "size": [
+      1024,
+      1024
+    ],
+    "transparent": true,
+    "usage": {
+      "input_tokens": 321,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 321
+      },
+      "output_tokens": 1756,
+      "output_tokens_details": {
+        "image_tokens": 1756,
+        "text_tokens": 0
+      },
+      "total_tokens": 2077
+    },
+    "image": "public/detail/props/mooring.png",
+    "sha256": "71e502d1c34a69b81101ef9bf3f16e38a50bc0a1b3a7eff96d55dec340665808",
+    "fallback": "public/illustrations/props/mooring.png",
+    "fallbackSha256": "5eebaa37b5b4f7766fdc10f0004cc9a11d3e246cc2e7295c83515bcf6d33d2b5"
+  },
+  "pier-oak": {
+    "prompt": "pier-oak.txt",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "size": [
+      1024,
+      1024
+    ],
+    "transparent": false,
+    "usage": {
+      "input_tokens": 237,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 237
+      },
+      "output_tokens": 1756,
+      "output_tokens_details": {
+        "image_tokens": 1756,
+        "text_tokens": 0
+      },
+      "total_tokens": 1993
+    },
+    "image": "public/detail/terrain/pier-oak.png",
+    "sha256": "8282456f582de293124d99243e39592de5220a78292dad7d5cc7b9813ea97e5d",
+    "fallback": "public/art/terrain/pier-oak.png",
+    "fallbackSha256": "65194feca492255e350f969a6d5e0ff265e8b4425b191b0aeb8b82ba71e90fc8"
+  },
+  "ridge-growth": {
+    "prompt": "ridge-growth.txt",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "size": [
+      1536,
+      768
+    ],
+    "transparent": true,
+    "usage": {
+      "input_tokens": 471,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 471
+      },
+      "output_tokens": 916,
+      "output_tokens_details": {
+        "image_tokens": 916,
+        "text_tokens": 0
+      },
+      "total_tokens": 1387
+    },
+    "image": "public/detail/props/ridge-growth.png",
+    "sha256": "4de4e993db306cda763263fbaadf5416e0568be015df4d87667a447fd2c4a747",
+    "fallback": "public/illustrations/props/ridge-growth.png",
+    "fallbackSha256": "f25e4b5332247b2761c48b2a4b78f17953c44f10679064d60bbfec68b787adef"
+  },
+  "riverbed": {
+    "prompt": "riverbed.txt",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "size": [
+      1024,
+      1024
+    ],
+    "transparent": false,
+    "usage": {
+      "input_tokens": 262,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 262
+      },
+      "output_tokens": 1756,
+      "output_tokens_details": {
+        "image_tokens": 1756,
+        "text_tokens": 0
+      },
+      "total_tokens": 2018
+    },
+    "image": "public/detail/terrain/riverbed.png",
+    "sha256": "5062860ae29afc12ba326845bd2497c7834255778f0c1618cbe5ba51c42c5ea8",
+    "fallback": "public/art/terrain/riverbed.png",
+    "fallbackSha256": "2ccadd2e399a641192ab0cc6babb29a5ecd3f70485e822858d17a6478273c1f3"
+  },
+  "spring-water": {
+    "prompt": "spring-water.txt",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "size": [
+      1536,
+      768
+    ],
+    "transparent": false,
+    "usage": {
+      "input_tokens": 298,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 298
+      },
+      "output_tokens": 916,
+      "output_tokens_details": {
+        "image_tokens": 916,
+        "text_tokens": 0
+      },
+      "total_tokens": 1214
+    },
+    "image": "public/detail/terrain/spring-water.png",
+    "sha256": "776b925defeb0bfe0e8b86f9ca9e2c53a7024db8e2e80f770098823dd79a53c2",
+    "fallback": "public/art/terrain/spring-water.png",
+    "fallbackSha256": "7f76ede60af78c02d5053128207b4c37393fc62dafbf17a9e664f4893a5b7883"
+  },
+  "strata": {
+    "prompt": "strata.txt",
+    "model": "gpt-image-2.6-sunburst",
+    "quality": "high",
+    "size": [
+      1536,
+      768
+    ],
+    "transparent": false,
+    "usage": {
+      "input_tokens": 286,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 286
+      },
+      "output_tokens": 916,
+      "output_tokens_details": {
+        "image_tokens": 916,
+        "text_tokens": 0
+      },
+      "total_tokens": 1202
+    },
+    "image": "public/detail/terrain/strata.png",
+    "sha256": "5fc620025d64fa5cd2a75a038517bfbcf18a95e7493e8056f535b40b6b4e343a",
+    "fallback": "public/art/terrain/strata.png",
+    "fallbackSha256": "03d691c42419bb58a4558875f4b01b9b85cc6d60bdf67d0789996b2e6bf45eb2"
+  }
+}

@@ -1,7 +1,7 @@
 import { enhanceClassOf, previewEnhance, type EnhancePreview } from '../../core/enhancement'
 import type { Game } from '../../core/game'
 import type { ItemInfo } from '../../core/items'
-import { bonusKeys } from '../../data/items'
+import { bonusKeys, hearthRingHint } from '../../data/items'
 import { el } from './dom'
 import { bonusLabels, enhanceClassLabels } from './labels'
 
@@ -25,8 +25,9 @@ export function nextStepText(game: Game, item: ItemInfo): string | null {
   return preview.safe ? `下一階 +${preview.nextLevel}：安全（必成功）` : `下一階 +${preview.nextLevel}：成功率 ${percentText(preview.successRate)}`
 }
 
-/** 有效加成（已含強化階）：「武器攻擊 +5、防禦 +2」；沒有加成回傳 null。 */
+/** 裝備效果（已含強化階）：「武器攻擊 +5、防禦 +2」；沒有效果回傳 null。 */
 export function bonusText(item: ItemInfo): string | null {
+  if (item.id === 'hearth-ring') return hearthRingHint
   const parts = bonusKeys.flatMap(key => {
     const value = item.bonuses[key] ?? 0
     return value === 0 ? [] : [`${bonusLabels[key]} ${value > 0 ? '+' : ''}${value}`]
@@ -49,7 +50,7 @@ export function scrollText(game: Game, item: ItemInfo): string | null {
 export function itemDetails(game: Game, item: ItemInfo): HTMLElement[] {
   const bonuses = bonusText(item)
   const lines: readonly (readonly [string, string | null])[] = [
-    ['item-bonuses', bonuses && `加成：${bonuses}`],
+    ['item-bonuses', item.id === 'hearth-ring' ? bonuses : bonuses && `加成：${bonuses}`],
     ['item-next-step', nextStepText(game, item)],
     ['scroll-info', scrollText(game, item)],
   ]

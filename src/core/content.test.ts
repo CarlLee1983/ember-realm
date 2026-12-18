@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { attributeBreakpoints, attributeKeys, derivedStatKeys, encumbranceRules, growthRules } from '../data/character'
 import { classes } from '../data/classes'
 import { experienceCurve } from './experience'
+import { recipes } from '../data/smith'
 import { items, rarities } from '../data/items'
 import { rarityRules } from '../data/loot'
 import { deathGrades, deathRules } from '../data/death'
@@ -160,9 +161,10 @@ describe('內容資料', () => {
     expect([...Object.values(zones).flat(), ...trainingZones.map(zone => zone.boss), ...trainingZones.flatMap(zone => zone.tame)].sort()).toEqual([...spawnedKinds].sort())
   })
 
-  it('沒有孤兒道具：每個道具要嘛有怪物掉、要嘛商店賣、要嘛是起始配備、要嘛是等級任務的獎勵', () => {
+  it('沒有孤兒道具：每個道具要嘛有怪物掉、要嘛商店賣、要嘛是起始配備、要嘛是等級任務的獎勵或工坊成品', () => {
     const obtainable = new Set([
       ...questRewardIds,
+      ...recipes.map(recipe => recipe.itemId),
       ...Object.keys(monsterKinds).flatMap(dropsOf),
       ...shopEntries.map(entry => entry.itemId),
       ...Object.values(classes).flatMap(classDef => classDef.starterKit.items.map(entry => entry.itemId)),

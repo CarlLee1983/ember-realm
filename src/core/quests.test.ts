@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { GameEvent } from './events'
-import type { Game } from './game'
+import { createGame, type Game } from './game'
 import { parseMap } from './map'
-import { collectUntil, createGameWithInventory, createTestGame, monsterKind, noGear, scriptedRandom, singleMapWorld, wearing, type PackFixture, type TestGameOptions } from './test-support'
+import { collectUntil, gameOptionsOf, createGameWithInventory, createTestGame, monsterKind, noGear, scriptedRandom, singleMapWorld, wearing, type PackFixture, type TestGameOptions } from './test-support'
 import { questKinds, questTestItems, questWorld, testQuests } from './test-quests'
 
 /**
@@ -361,4 +361,21 @@ describe('等級任務：死亡', () => {
     expect(events.find(event => event.type === 'player-died')).toMatchObject({ dropped: { itemId: 'blade' } })
     expect(game.snapshot().inventory.pack.map(({ item, quantity }) => [item.id, quantity])).toEqual([['relic', 2]])
   })
+})
+
+it('自動收進背包時每次只推進收集一次，足量後停止掉落', () => {
+  const save = startGame().save(new Date())!
+  const options = gameOptionsOf(questWorld(), { monsterKinds: questKinds, items: questTestItems, quests: testQuests })
+  const game = createGame({ ...options, save, autoCollectLoot: true })
+  game.dispatch({ type: 'accept-quest', questId: 'q-gather' })
+  enterField(game)
+  for (const id of [1, 2]) {
+    const events = slay(game, id)
+    expect(events.filter(e => e.type === 'loot-bagged')).toHaveLength(1)
+    expect(questEvents(events)).toMatchObject([{ type: 'quest-progress', current: id }])
+  }
+  expect(statusOf(game, 'q-gather')).toBe('ready')
+  collectUntil(game, events => events.some(e => e.type === 'monster-respawned' && e.monsterId === 1))
+  expect(slay(game, 1).filter(e => e.type === 'loot-bagged')).toHaveLength(0)
+  expect(game.snapshot().groundItems).toEqual([])
 })

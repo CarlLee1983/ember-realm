@@ -115,8 +115,8 @@ describe('職業資料', () => {
 })
 
 describe('職業的技能表', () => {
-  it('技能數量：守爐衛 8、獵燼者 8、焰語者 13、煙行者 8、刃舞者 9、執燈者 10；每職業恰好兩個起手技能，引用的技能都存在', () => {
-    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.skills.length]))).toEqual({ warden: 8, ashhunter: 8, flamespeaker: 13, smokewalker: 8, bladedancer: 9, lampbearer: 10 })
+  it('技能數量：守爐衛 11、獵燼者 11、焰語者 18、煙行者 11、刃舞者 12、執燈者 15；每職業恰好兩個起手技能，引用的技能都存在', () => {
+    expect(Object.fromEntries(classList.map(([id, classDef]) => [id, classDef.skills.length]))).toEqual({ warden: 11, ashhunter: 11, flamespeaker: 18, smokewalker: 11, bladedancer: 12, lampbearer: 15 })
     for (const [id, classDef] of classList) {
       expect(classDef.skills.filter(entry => entry.starter), id).toHaveLength(2)
       for (const { skillId } of classDef.skills) expect(skills[skillId], id + ' ' + skillId).toBeDefined()
@@ -134,12 +134,17 @@ describe('職業的技能表', () => {
     expect(starters('lampbearer')).toEqual(['燈火庇護', '燈火回春'])
   })
 
-  it('學習等級：起手 1 級、入門書（商店賣）5 到 12 級、中階書（掉落）16 到 35 級、招牌書（等級任務獎勵）28 到 46 級', () => {
+  it('學習等級：起手 1 級、增益法術書 3 到 10 級、其他入門書（商店賣）5 到 12 級、中階書（掉落）16 到 35 級、招牌書（等級任務獎勵）28 到 46 級', () => {
     for (const [id, classDef] of classList) {
       for (const { skillId, minLevel, starter } of classDef.skills) {
         const bookId = bookOf(skillId)
+        const effect = skills[skillId]?.effect
         if (starter) {
           expect(minLevel, id + ' ' + skillId).toBe(1)
+        } else if (effect?.kind === 'buff' && effect.group) {
+          expect(bookId && shopIds.has(bookId), id + ' ' + skillId).toBe(true)
+          expect(minLevel, id + ' ' + skillId).toBeGreaterThanOrEqual(3)
+          expect(minLevel, id + ' ' + skillId).toBeLessThanOrEqual(10)
         } else if (bookId && questBookIds.has(bookId)) {
           expect(minLevel, id + ' ' + skillId).toBeGreaterThanOrEqual(28)
           expect(minLevel, id + ' ' + skillId).toBeLessThanOrEqual(46)

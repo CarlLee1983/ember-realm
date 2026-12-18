@@ -10,7 +10,7 @@ import { runBalanceBot, type BotRun } from './balance-bot'
 
 /**
  * 平衡回歸的共用函式（與 balance-bot*.ts 同屬非遊戲規則，不計覆蓋率；ticket 30）：依職業與練功區資料生成測試，
- * 每個職業一個測試檔（balance-cells-<職業>.test.ts 在 npm test、balance-full-<職業>.slow.test.ts 是每格 10 種子的完整組、balance-chain-<職業>.slow.test.ts 是整程），
+ * 每個職業一個測試檔（balance-cells-<職業>.test.ts 在 pnpm test、balance-full-<職業>.slow.test.ts 是每格 10 種子的完整組、balance-chain-<職業>.slow.test.ts 是整程），
  * 新增職業或練功區只補資料。窗口、上限與種子數都讀 src/data/balance-targets.ts，窗口斷言只有 expectWindow 一份實作。
  * 環境變數：BALANCE_REPORT=1 印職業 × 區的平均耗時、死亡與回據點次數表（只給人看）。
  */

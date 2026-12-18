@@ -1,5 +1,6 @@
+import { syncZone } from './places'
 import type { DashEffect, SkillDef } from '../data/skills'
-import { isWalkable, tileOf, type Tile } from './map'
+import { isWalkable, portalAt, tileOf, type Tile } from './map'
 import type { MonsterState } from './monsters'
 import { emit, type Session } from './session'
 import { chebyshev, lineTiles } from './sight'
@@ -9,6 +10,7 @@ const isSame = (a: Tile, b: Tile) => a.x === b.x && a.y === b.y
 /** 這一步從 from 走到 to 站得上去：可走、沒被怪物或 NPC 占住，斜走時兩側的正交格也要可走（與尋路不切角一致）。 */
 function canStandOn(s: Session, from: Tile, to: Tile): boolean {
   if (!isWalkable(s.map, to)) return false
+  if (s.world.overland && portalAt(s.map, to)) return false
   if (s.monsters.some(monster => isSame(tileOf(monster.position), to)) || s.map.npcs.some(npc => isSame(npc.at, to))) return false
   const diagonal = from.x !== to.x && from.y !== to.y
   return !diagonal || (isWalkable(s.map, { x: to.x, y: from.y }) && isWalkable(s.map, { x: from.x, y: to.y }))
@@ -42,4 +44,5 @@ export function castDash(s: Session, effect: DashEffect, target: MonsterState) {
   if (isSame(at, start)) return
   s.player = { position: { x: at.x, y: at.y }, route: [], chaseGoal: null }
   emit(s, { type: 'dashed', from: start, to: at })
+  if (s.world.overland) syncZone(s)
 }

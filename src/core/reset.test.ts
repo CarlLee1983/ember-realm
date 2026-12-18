@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { withExpeditionCapacity } from '../adventure'
 import type { Items } from '../data/items'
 import type { Attributes } from './character'
 import { createGame } from './game'
@@ -204,4 +205,22 @@ describe('屬性重置道具的購買價', () => {
     expect(game.drainEvents()).toContainEqual({ type: 'transaction', action: 'buy', itemId: 'reset', name: '屬性重置道具', rarity: 'uncommon', enhancement: 0, quantity: 3, gold: 480 })
     expect(game.dispatch({ type: 'buy', itemId: 'reset' })).toEqual({ ok: false, reason: 'insufficient-gold' })
   })
+})
+
+it('試玩重置及升點即時改變負重，讀回原版 v8 存檔保留物品', () => {
+  const source = resetGame(veteran, [scroll, { itemId: 'shell', quantity: 315 }])
+  const save = source.save(savedAt)!
+  const options = { world: singleMapWorld(map), random: mulberry32(1), monsterKinds: {}, items, skills: testSkills, classes: withExpeditionCapacity(testClasses), ...gearData }
+  const game = createGame({ ...options, save })
+  expect(game.snapshot().inventory).toMatchObject({ weight: 316, capacity: 680, load: 'normal' })
+  expect(game.dispatch({ type: 'reset-attributes', creation, extra })).toEqual({ ok: true })
+  expect(game.snapshot().inventory).toMatchObject({ weight: 315, capacity: 620, load: 'heavy' })
+  expect(game.dispatch({ type: 'allocate-points', points: { con: 1 } })).toEqual({ ok: true })
+  expect(game.snapshot().inventory.capacity).toBe(620)
+  expect(game.dispatch({ type: 'allocate-points', points: { str: 1 } })).toEqual({ ok: true })
+  expect(game.snapshot().inventory).toMatchObject({ weight: 315, capacity: 632, load: 'normal' })
+  const updated = game.save(savedAt)!
+  expect(updated.inventory).not.toHaveProperty('expeditionCarry')
+  expect(updated.inventory).not.toHaveProperty('capacity')
+  expect(createGame({ ...options, save: updated }).snapshot().inventory).toEqual(game.snapshot().inventory)
 })

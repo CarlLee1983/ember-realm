@@ -1,3 +1,4 @@
+import { physicalMap, regionAt, toLocal, toWorld } from './overland'
 import type { LootEntry, LootTable } from '../data/loot'
 import { lootRules, rarityRules } from '../data/loot'
 import { legalEnhancement, type EnhancementRules } from './enhancement'
@@ -7,6 +8,7 @@ import type { Random } from './random'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
 import type { World } from './world'
+import { resumeTile } from './zones'
 
 /** 掉在地上、也出現在事件裡的東西：一件道具（可多個）或一筆金幣。 */
 export type ItemLoot = ItemRef & { readonly kind: 'item'; readonly quantity: number }
@@ -76,28 +78,37 @@ export function placeOnGround(id: number, mapId: string, loot: Loot, tile: Tile,
 }
 
 /** 存檔裡的地上道具：只記還剩多久，載入時接在新遊戲的時鐘上。 */
-export function savedGroundItems(ground: readonly GroundItem[], timeMs: number): SaveData['groundItems'] {
+export function savedGroundItems(world: World, ground: readonly GroundItem[], timeMs: number): SaveData['groundItems'] {
   return ground.map(({ mapId, tile, expiresAt, loot }) => ({
     mapId,
-    x: tile.x,
-    y: tile.y,
+    ...toLocal(world, mapId, tile),
     remainingMs: expiresAt - timeMs,
     loot: loot.kind === 'gold' ? { kind: 'gold', amount: loot.amount } : { kind: 'item', itemId: loot.itemId, enhancement: loot.enhancement, quantity: loot.quantity },
   }))
 }
 
 /**
- * 從存檔還原，編號從 1 起依序給。道具 id 不在資料表、地圖不在世界裡、那格走不到的（存檔來自別的版本）直接丟掉，強化階夾回合法值，
- * 與背包的還原一樣不讓遊戲開不起來。
+ * 舊地圖原本能走的格子若因拼接地形消失，沿用角色的同區落點規則。
+ * 不存在的地圖、道具或原本就不合法的落點略過。強化階夾回合法值。
  */
 export function restoreGroundItems(saved: SaveData['groundItems'], rules: EnhancementRules, world: World, timeMs: number): readonly GroundItem[] {
   const restored: GroundItem[] = []
+  const relocated = new Map<string, Tile | undefined>()
   for (const { mapId, x, y, remainingMs, loot } of saved) {
-    const map = world.maps[mapId]
+    if (!Object.hasOwn(world.maps, mapId)) continue
+    let tile: Tile | undefined = toWorld(world, mapId, { x, y })
+    if (regionAt(world, mapId, tile) !== mapId) continue
+    if (!isWalkable(physicalMap(world, mapId), tile)) {
+      if (!world.overland || !isWalkable(world.maps[mapId], { x, y })) continue
+      const key = `${mapId}:${x},${y}`
+      if (!relocated.has(key)) relocated.set(key, resumeTile(world, mapId, { x, y }))
+      tile = relocated.get(key)
+      if (!tile) continue
+    }
     const info = loot.kind === 'item' ? itemInfo(rules.items, loot.itemId) : null
     const known: Loot | null = loot.kind === 'gold' ? loot : info && itemLoot({ ...info, enhancement: legalEnhancement(rules, loot) }, loot.quantity)
-    if (!map || !known || !isWalkable(map, { x, y })) continue
-    restored.push(placeOnGround(restored.length + 1, mapId, known, { x, y }, timeMs, remainingMs))
+    if (!known) continue
+    restored.push(placeOnGround(restored.length + 1, mapId, known, tile, timeMs, remainingMs))
   }
   return restored
 }

@@ -1,0 +1,98 @@
+dialog.ember-atlas {
+  width:min(1300px,97vw);
+  height:min(860px,96dvh);
+  max-width:98vw;
+  max-height:98dvh;
+  box-sizing:border-box;
+  font:15px/1.5 "PingFang TC","Microsoft JhengHei",sans-serif;
+  color:#eed8b0;
+  border:3px ridge #bd9458;
+  box-shadow:inset 0 0 0 4px #1b120b,inset 0 0 0 5px #af864d,0 10px 45px #000;
+  padding:7px;
+  margin:auto;
+  overflow:hidden;
+  background:linear-gradient(#170f09aa,#0f0b08c9),url('/illustrations/ui/leather.png') center/560px;
+  grid-template:auto minmax(0,1fr) / clamp(134px,15%,188px) minmax(0,1fr) clamp(204px,20%,258px);
+}
+dialog.ember-atlas[open] {display:grid}
+.ember-atlas::backdrop {background:#080605bc}
+.ember-atlas * {box-sizing:border-box}
+.ember-atlas header,.ember-atlas .legend {display:flex;align-items:center;gap:14px}
+.ember-atlas header {grid-column:1/-1;min-height:54px;border-bottom:3px ridge #ac844c;padding:6px 14px;background:linear-gradient(#56392070,#2c190a44)}
+.ember-atlas header img {width:40px;height:40px}
+.ember-atlas h2,.ember-atlas h3 {font:700 24px/1.4 "Songti TC",serif;letter-spacing:.12em;margin:0}
+.ember-atlas h2 {text-shadow:0 2px #160906;color:#ffde9f}
+.ember-atlas header span {color:#dac7a4;font-size:14px}
+.ember-atlas button {
+  cursor:pointer;color:inherit;background:linear-gradient(#402d1e,#26190f);border:1px solid #77512b;
+  padding:7px 10px;text-align:left;font:inherit;min-height:36px;
+}
+.ember-atlas header button {margin-left:auto}
+.ember-atlas button:focus-visible {outline:2px solid #ffd481;outline-offset:-2px}
+.ember-atlas button:disabled {cursor:default}
+.ember-atlas nav,.ember-atlas aside {overflow:auto;scrollbar-color:#805a31 #1a1109;padding:8px}
+.ember-atlas nav button {width:100%;display:block;border:1px solid transparent;border-bottom-color:#684627;background:none;line-height:1.6}
+.ember-atlas nav button[aria-current]::after {content:"◆";color:#f2c774;float:right}
+.ember-atlas button[aria-pressed=true],.ember-atlas .depart {background:linear-gradient(#924326,#572013);border-color:#d4ab6b;color:#ffedc8}
+.ember-atlas button:enabled:hover {color:#fff5ce;background-color:#7a552f;filter:brightness(1.32);border-color:#ba9050}
+.ember-atlas section {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+  background:#e2c28b url('/illustrations/ui/parchment.png') center 65% / 116% 136%;
+  color:#351f10;
+  text-align:center;
+  padding:14px;
+  border-inline:3px ridge #b88543;
+  box-shadow:inset 0 0 26px #50290898;
+}
+.ember-atlas h3 {display:flex;align-items:center;gap:18px;justify-content:center}
+.ember-atlas h3::before,.ember-atlas h3::after {content:"";flex:1;max-width:130px;border-top:3px double #865e36}
+.ember-atlas .chart {min-height:0;position:relative;margin:8px 0}
+.ember-atlas svg {display:block;width:100%;height:100%;filter:drop-shadow(0 4px 4px #62331654)}
+.ember-atlas .stamp {cursor:pointer}
+.ember-atlas .stamp:hover circle,.ember-atlas .stamp.selected circle {fill:#be430a;stroke:#fff;stroke-width:.22}
+.ember-atlas .legend {justify-content:center;flex-wrap:wrap;font-weight:600;color:#1a4237;font-size:14px}
+.ember-atlas .legend span:nth-child(2) {color:#7e2c16}
+.ember-atlas .legend span:nth-child(3) {color:#103b4a}
+.ember-atlas .legend .wildlife {color:#8e2e16}
+.ember-atlas .legend span:last-child {color:#53331b}
+.ember-atlas output {border-top:1px solid #936834;margin-top:10px;padding-top:9px;font-weight:600}
+.ember-atlas h4 {margin:10px 4px 8px;color:#dfb778;font-weight:600;letter-spacing:.1em}
+.ember-atlas aside button {width:100%;display:flex;align-items:center;gap:7px;padding:7px;margin:4px 0}
+.ember-atlas aside small {margin-left:auto;font-size:12px;color:#ceb994}
+.ember-atlas aside b {display:inline-grid;place-items:center;border-radius:50%;width:23px;height:23px;font:700 13px/1.2 Georgia,serif;background:#7e2c16;color:#fff5da;border:1px solid #ffebb7;flex:none}
+.ember-atlas .exit b {background:#1e5363}
+.ember-atlas .depart {justify-content:center}
+@media(max-width:1000px) {
+  dialog.ember-atlas {font-size:14px;grid-template-columns:125px minmax(0,1fr) 188px}
+  .ember-atlas section {padding:10px}
+  .ember-atlas nav,.ember-atlas aside {padding:5px}
+  .ember-atlas aside button {gap:4px;padding:5px}
+}
+@media(max-width:770px) {
+  dialog.ember-atlas {grid-template-columns:minmax(0,1fr) 164px;grid-template-rows:auto auto minmax(0,1fr);font-size:13px}
+  .ember-atlas nav {display:flex;grid-column:1/-1;white-space:nowrap;padding:2px}
+  .ember-atlas nav button {width:auto;flex:none;padding:4px 8px}
+  .ember-atlas header {min-height:38px;gap:6px;padding:3px 5px}
+  .ember-atlas header img {display:none}
+  .ember-atlas h2,.ember-atlas h3 {font-size:17px}
+  .ember-atlas .legend {gap:6px;font-size:12px}
+  .ember-atlas button {padding:4px}
+  .ember-atlas aside small {display:none}
+}
+@media(max-width:525px) {
+  dialog.ember-atlas {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) minmax(88px,22%)}
+  .ember-atlas h2 {display:none}
+  .ember-atlas aside {display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:start}
+  .ember-atlas h4,.ember-atlas .depart {grid-column:1/-1;margin:0}
+  .ember-atlas aside button {margin:0}
+}
+.ember-atlas aside img {width:30px;height:30px;object-fit:contain}
+.ember-atlas aside .quarry {border-color:#967040;background:linear-gradient(#54331e,#301b13)}
+.ember-atlas aside .quarry img {width:36px;height:36px;filter:drop-shadow(0 2px 2px #140b07)}
+@media(max-width:1050px) {
+  .ember-atlas aside .quarry img {width:26px;height:26px}
+}
+
+#overlay .premise small {font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#overlay .realm-controls .premise b + small:not(:empty) {padding-left:6px;color:#d7bd94}

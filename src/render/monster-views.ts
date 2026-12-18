@@ -1,37 +1,48 @@
 import Phaser from 'phaser'
+import type { GameEvent } from '../core/events'
 import type { Point } from '../core/map'
 import type { MonsterSnapshot } from '../core/monsters'
-import { monsterArt, monsterScale } from '../data/art'
-import { ActorSprite, type Pose } from './actor-sprite'
-import { depthOf, project } from './iso'
+import { actorBounds, type ActorBounds } from './actor-bounds'
+import { monsterTexture } from './art'
+import { ActorSprite, type Aim, type AttackKind, type Pose } from './actor-sprite'
+import { CreatureMotion } from './creature-motion'
+import { depthOf, project, TILE } from './iso'
+import { monsterSizes } from './monster-size'
 import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
 
-/** 精靈的點擊範圍（相對於格心的像素）；涵蓋格心，點格子中央也算點到怪。 */
-const hitBox = { left: -14, top: -30, width: 28, height: 34 }
-const targetBar = { width: 40, height: 5, gap: 18 }
+const targetBar = { width: 40, height: 5, gap: 8 }
 
-/** 主動怪腳下的紅圈寬高（像素）。 */
-const aggressiveRing = { width: 32, height: 14, thickness: 2 }
+/** 腳下紅圈略窄於輪廓，最多一格，維持原有的扁度與線寬。 */
+const aggressiveRing = { widthRatio: .9, aspect: 14 / 32, thickness: 2 }
 
 /** 怪物頭上的烙痕標示：「烙」加層數，貼在頭部右上。 */
 const brandPrefix = '烙'
 const brandMark = { dx: 12, color: '#ff9a8a' } as const
 
-/** 種類的放大倍數：點擊範圍、血條位置都跟著它。 */
-const scaleOf = (kind: string) => monsterScale[kind] ?? 1
+// 近戰時將名稱、血條和傷害移到玩家身旁，避免擋住玩家。
+export function labelPoint(tile: Point, player: Point): Point {
+  const at = project(tile)
+  const hero = project(player)
+  if (Math.abs(at.x - hero.x) < 54 && Math.abs(at.y - hero.y) < 70) {
+    return { x: hero.x + (at.x < hero.x ? -54 : 54), y: at.y }
+  }
+  return at
+}
 
 interface View {
   readonly sprite: ActorSprite
   /** 頭上的烙痕層數文字（沒有烙痕時隱藏）。 */
   readonly brand: Phaser.GameObjects.Text
-  readonly scale: number
-  name: string
-  position: Point
+  readonly bounds: ActorBounds
+  monster: MonsterSnapshot
+  overkill?: number
 }
 
 /** 怪物的精靈（圖依種類，主動怪腳下多一圈紅），加上選中怪物頭上的名稱與血條。 */
 export class MonsterViews {
   private readonly views = new Map<number, View>()
+  private readonly meleeContacts: { id: number; paint: () => void }[] = []
+  targetBar: { id: number; hp: number; name: string } | null = null
   private readonly targetBars: Phaser.GameObjects.Graphics
   private readonly targetName: Phaser.GameObjects.Text
 
@@ -43,18 +54,41 @@ export class MonsterViews {
       .setDepth(panelDepth - 1)
   }
 
-  nameOf(id: number): string {
-    return this.views.get(id)?.name ?? '怪物'
+  get size() { return this.views.size }
+
+  nameOf(id: number) {
+    return this.views.get(id)?.monster.name
+  }
+
+  hpOf(id: number) {
+    return this.views.get(id)?.monster.hp
+  }
+
+  halfWidthOf(id: number): number {
+    return this.views.get(id)?.bounds.halfWidth ?? 0
+  }
+
+  contactCorrection(id: number, offset: Point) {
+    return this.views.get(id)?.sprite.contactCorrection(offset)
+  }
+
+  /** 僅收本幀已到接觸時間的畫面效果，傷害與音效仍由原排程處理。 */
+  onMeleeContact(id: number, paint: () => void) {
+    this.meleeContacts.push({ id, paint })
+  }
+
+  heightOf(id: number): number {
+    return this.views.get(id)?.bounds.height ?? 0
   }
 
   /** 怪物最後一次看到的位置；剛被擊殺、畫面還沒更新的怪物也查得到。 */
   positionOf(id: number): Point | null {
-    return this.views.get(id)?.position ?? null
+    return this.views.get(id)?.monster ?? null
   }
 
   /** 怪物 id 朝世界像素座標 toward 出手（畫面還沒有這隻怪就略過）。 */
-  attackToward(id: number, toward: Point, now: number) {
-    this.views.get(id)?.sprite.attackToward(now, toward)
+  attackToward(id: number, toward: Aim, now: number, kind: AttackKind, from?: Point) {
+    this.views.get(id)?.sprite.attackToward(now, toward, kind, from)
   }
 
   /** 每隻怪物頭上目前標的烙痕層數（怪物 id 對層數），給 E2E 觀察；沒有烙痕的不列。 */
@@ -62,63 +96,119 @@ export class MonsterViews {
     return Object.fromEntries([...this.views].filter(([, view]) => view.brand.visible).map(([id, view]) => [id, Number(view.brand.text.slice(brandPrefix.length))]))
   }
 
+  frames(now: number) {
+    return Object.fromEntries([...this.views].map(([id, view]) => [id, view.sprite.frame(now)]))
+  }
+
+  textures(): Readonly<Record<number, string>> {
+    return Object.fromEntries([...this.views].map(([id, view]) => [id, view.sprite.texture]))
+  }
+
   /** 每隻怪物目前的姿勢，給 E2E 觀察。 */
   poses(now: number): Readonly<Record<number, Pose>> {
     return Object.fromEntries([...this.views].map(([id, view]) => [id, view.sprite.pose(now)]))
   }
 
-  /** 世界座標 world 上的怪物 id；重疊時取畫在最前面（x + y 最大）的那隻。被更前面的東西（isCovered）蓋住的不算。 */
+  /** 重疊時優先選取最前方的實色像素。只有留白時保留原來的小怪點擊容差。 */
   monsterAt(world: Point, isCovered: (depth: number) => boolean): number | null {
-    let found: { id: number; depth: number } | null = null
+    const hits: { id: number; depth: number; sprite: ActorSprite; dx: number; dy: number; extended: boolean }[] = []
     for (const [id, view] of this.views) {
-      const at = project(view.position)
-      const top = hitBox.top * view.scale
-      const inside =
-        world.x >= at.x + hitBox.left * view.scale &&
-        world.x <= at.x + (hitBox.left + hitBox.width) * view.scale &&
-        world.y >= at.y + top &&
-        world.y <= at.y + hitBox.top + hitBox.height
-      const depth = depthOf(view.position)
-      if (inside && !isCovered(depth) && (!found || depth > found.depth)) found = { id, depth }
+      if (view.overkill !== undefined) continue
+      const at = project(view.monster)
+      const { halfWidth, height } = view.bounds
+      const dx = world.x - at.x, dy = world.y - at.y
+      // 站姿之外的攻擊、振翅及受擊輪廓只接受當格的實色，不能整片算進點擊框。
+      const extended = Math.abs(dx) > halfWidth || dy < -height || dy > 4
+      if (extended && !view.sprite.opaqueAt(dx, dy)) continue
+      const depth = depthOf(view.monster)
+      if (!isCovered(depth)) hits.push({ id, depth, sprite: view.sprite, dx, dy, extended })
     }
-    return found?.id ?? null
+    if (hits.length < 2) return hits[0]?.id ?? null
+    hits.sort((a, b) => b.depth - a.depth)
+    return (hits.find(hit => hit.extended || hit.sprite.opaqueAt(hit.dx, hit.dy)) ?? hits[0]).id
   }
 
   /** 換地圖時清掉所有精靈：怪物 id 每張地圖各自從 1 編起，不能沿用上一張的。 */
   reset() {
+    this.meleeContacts.length = 0
     for (const view of this.views.values()) this.drop(view)
     this.views.clear()
+    this.targetBar = null
   }
 
-  sync(monsters: readonly MonsterSnapshot[], targetId: number | null, now: number) {
+  sync(
+    monsters: readonly MonsterSnapshot[], targetId: number | null, now: number, player: Point,
+    pendingDamage: (id: number) => { total: number; added: number; dying: boolean },
+    spells: readonly Extract<GameEvent, { type: 'monster-spell' }>[] = [],
+    impacts?: ReadonlyMap<number, number>,
+  ) {
     const alive = new Set(monsters.map(monster => monster.id))
+    // 致命一擊或離開視野時，精靈銷毀前仍可取到最後的腳點、高度和輪廓。
+    for (const { id, paint } of this.meleeContacts) if (!alive.has(id)) paint()
     for (const [id, view] of this.views) {
       if (alive.has(id)) continue
+      // 核心可能已移除怪物。留住最後一幀到命中，期間不能再點選。
+      // 與這次擊殺的經驗、掉落一起結算。先前在途的箭不能延後死亡。
+      const { dying, added } = pendingDamage(id)
+      if (dying) {
+        view.overkill ??= added - view.monster.hp
+        view.brand.setVisible(false)
+        continue
+      }
       this.drop(view)
       this.views.delete(id)
     }
     for (const monster of monsters) {
-      const view = this.views.get(monster.id) ?? this.create(monster)
-      view.position = { x: monster.x, y: monster.y }
-      const at = project(view.position)
-      view.sprite.update(now, at, depthOf(view.position))
+      let view = this.views.get(monster.id)
+      if (view && (view.overkill !== undefined || view.sprite.creature?.kind !== monster.kind)) {
+        this.drop(view)
+        view = undefined
+      }
+      view ??= this.create(monster)
+      view.overkill = undefined
+      view.monster = monster
+      const at = project(view.monster)
+      // 傷害事件已先出手，同幀只留第一次。狀態技或無人中招仍朝施法中心動作。
+      const spell = spells.find(e => e.monsterId === monster.id)
+      if (spell) view.sprite.attackToward(now, project(spell.center), 'spell', at)
+      const duration = impacts?.get(monster.id)
+      if (duration) view.sprite.receiveImpact(now, duration)
+      view.sprite.update(now, at, depthOf(view.monster))
       view.sprite.tint(monster.statuses.map(({ kind }) => monsterStatusTints[kind]).find(color => color !== undefined) ?? null)
       const stacks = monster.statuses.find(({ kind }) => kind === 'brand')?.stacks ?? 0
-      view.brand.setVisible(stacks > 0).setText(`${brandPrefix}${stacks}`).setPosition(at.x + brandMark.dx, at.y + hitBox.top * view.scale - 2).setDepth(panelDepth - 1)
+      view.brand.setVisible(stacks > 0).setText(`${brandPrefix}${stacks}`).setPosition(at.x + brandMark.dx, at.y - view.bounds.height - 2).setDepth(panelDepth - 1)
     }
-    this.drawTarget(monsters.find(monster => monster.id === targetId) ?? null)
+    // 在場者必須等本幀換好受擊或移動姿勢才取樣。
+    for (const { id, paint } of this.meleeContacts) if (alive.has(id)) paint()
+    this.meleeContacts.length = 0
+    // 核心會在致命一擊時解除鎖定。原標籤和最後血量一起留到畫面命中。
+    const prior = this.targetBar && this.views.get(this.targetBar.id)
+    const target = targetId !== null ? this.views.get(targetId) : prior?.overkill !== undefined ? prior : undefined
+    if (!target) {
+      this.targetBar = null
+      this.targetBars.clear()
+      this.targetName.setVisible(false)
+      return
+    }
+    // 只補回尚未落下的攻擊，毒傷、反擊等其他變化仍會立即反映。
+    const { monster, overkill } = target
+    const hp = (overkill === undefined ? monster.hp : -overkill) + pendingDamage(monster.id).total
+    this.drawTarget(monster, Math.max(1, Math.min(monster.maxHp, hp)), player)
   }
 
   private create(monster: MonsterSnapshot): View {
-    const texture = monsterArt[monster.kind]
-    if (!texture) throw new Error(`怪物種類沒有美術：${monster.kind}`)
+    const texture = monsterTexture(monster.kind)
+    const scale = monsterSizes.get(monster.kind) ?? 0.54
+    const bounds = actorBounds(this.scene, texture, scale)
+    const width = Math.min(TILE.width, Math.round(2 * bounds.halfWidth * aggressiveRing.widthRatio))
     const marks =
       monster.behaviour === 'aggressive'
-        ? [this.scene.add.ellipse(0, 0, aggressiveRing.width, aggressiveRing.height).setStrokeStyle(aggressiveRing.thickness, aggressiveMark.ring)]
+        ? [this.scene.add.ellipse(0, 0, width, width * aggressiveRing.aspect).setStrokeStyle(aggressiveRing.thickness, aggressiveMark.ring)]
         : []
-    const scale = scaleOf(monster.kind)
     const brand = this.scene.add.text(0, 0, '', { ...panelLayout.labelFont, color: brandMark.color, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0, 1).setVisible(false)
-    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale), brand, scale, name: monster.name, position: { x: monster.x, y: monster.y } }
+    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale, new CreatureMotion(monster.kind, monster.id)), brand, bounds, monster }
+    const id = view.sprite.creature.form
+    if (id) view.sprite.equipVisual(monster.kind, texture, { id, shield: false, weapon: null, ember: false })
     this.views.set(monster.id, view)
     return view
   }
@@ -128,16 +218,16 @@ export class MonsterViews {
     view.brand.destroy()
   }
 
-  private drawTarget(monster: MonsterSnapshot | null) {
+  private drawTarget(monster: MonsterSnapshot, hp: number, player: Point) {
+    this.targetBar = { id: monster.id, hp, name: monster.name }
     this.targetBars.clear()
-    this.targetName.setVisible(monster !== null)
-    if (!monster) return
-    const at = project(monster)
-    const top = at.y + hitBox.top * scaleOf(monster.kind) - targetBar.gap
+    this.targetName.setVisible(true)
+    const at = labelPoint(monster, player)
+    const top = at.y - this.heightOf(monster.id) - targetBar.gap
     this.targetBars.fillStyle(palette.barBackground).fillRect(at.x - targetBar.width / 2, top, targetBar.width, targetBar.height)
     this.targetBars
       .fillStyle(palette.hpFill)
-      .fillRect(at.x - targetBar.width / 2, top, (targetBar.width * monster.hp) / monster.maxHp, targetBar.height)
+      .fillRect(at.x - targetBar.width / 2, top, (targetBar.width * hp) / monster.maxHp, targetBar.height)
     this.targetName
       .setText(monster.name)
       .setColor(monster.behaviour === 'aggressive' ? aggressiveMark.name : textColors.body)

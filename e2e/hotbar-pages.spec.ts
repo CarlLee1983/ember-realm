@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { emptyHotbar, loadSave, noGear, snapshotOf, wardenSave } from './support'
+import { enterSelectedCharacter, emptyHotbar, loadSave, noGear, snapshotOf, wardenSave } from './support'
 
-const hudOf = (page: Page) => page.evaluate(() => window.__ember!.hud())
+const activePage = (page: Page) => page.getByRole('button', { name: /^快捷欄第[12]頁$/, pressed: true })
 
 /** 第一頁第 1 格放 HP 藥水、第二頁第 1 格（整個快捷欄的第 9 格）放 MP 藥水；HP 與 MP 都沒滿，各兩瓶。 */
 const potionSave = () =>
@@ -21,38 +21,38 @@ const potionSave = () =>
 const quantityOf = async (page: Page, itemId: string) => (await snapshotOf(page)).inventory.pack.find(entry => entry.item.id === itemId)?.quantity ?? 0
 
 test.describe('快捷欄兩頁', () => {
-  test('開局在第 1 頁；數字鍵對應目前頁，Tab 往後換頁、Shift+Tab 往前，頭尾相接', async ({ page }) => {
+  test('開局在第 1 頁；數字鍵對應目前頁，F1、F2 直接選頁，重按同鍵留在目前頁', async ({ page }) => {
     await loadSave(page, potionSave())
-    expect((await hudOf(page)).hotbar).toMatchObject({ page: 0, label: '頁 1/2（Tab 換頁）' })
+    await expect(activePage(page)).toHaveText('F1頁1')
 
     await page.keyboard.press('Digit1')
     await expect.poll(() => quantityOf(page, 'hp-potion')).toBe(1)
     expect(await quantityOf(page, 'mp-potion')).toBe(2)
 
-    await page.keyboard.press('Tab')
-    await expect.poll(async () => (await hudOf(page)).hotbar).toMatchObject({ page: 1, label: '頁 2/2（Tab 換頁）' })
+    await page.keyboard.press('F2')
+    await expect(activePage(page)).toHaveText('F2頁2')
     await page.keyboard.press('Digit1')
     await expect.poll(() => quantityOf(page, 'mp-potion')).toBe(1)
     expect(await quantityOf(page, 'hp-potion')).toBe(1)
 
-    await page.keyboard.press('Tab')
-    await expect.poll(async () => (await hudOf(page)).hotbar.page).toBe(0)
-    await page.keyboard.press('Shift+Tab')
-    await expect.poll(async () => (await hudOf(page)).hotbar.page).toBe(1)
-    await page.keyboard.press('Shift+Tab')
-    await expect.poll(async () => (await hudOf(page)).hotbar.page).toBe(0)
+    await page.keyboard.press('F2')
+    await expect(activePage(page)).toHaveText('F2頁2')
+    await page.keyboard.press('F1')
+    await expect(activePage(page)).toHaveText('F1頁1')
+    await page.keyboard.press('F5')
+    await expect.poll(() => quantityOf(page, 'hp-potion')).toBe(0)
   })
 
   test('目前頁不存檔：換到第 2 頁後重新載入回到第 1 頁，存檔的快捷欄 16 格不變', async ({ page }) => {
     await loadSave(page, potionSave())
-    await page.keyboard.press('Tab')
-    await expect.poll(async () => (await hudOf(page)).hotbar.page).toBe(1)
+    await page.keyboard.press('F2')
+    await expect(activePage(page)).toHaveText('F2頁2')
     expect((await page.evaluate(() => window.__ember!.snapshot().hotbar)).map(slot => slot?.kind ?? null).filter(kind => kind !== null)).toEqual(['item', 'item'])
 
     await page.reload()
-    await page.waitForFunction(() => window.__ember?.snapshot().timeMs !== undefined)
+    await enterSelectedCharacter(page)
 
-    expect((await hudOf(page)).hotbar.page).toBe(0)
+    await expect(activePage(page)).toHaveText('F1頁1')
     expect((await snapshotOf(page)).hotbar.map(slot => (slot?.kind === 'item' ? slot.item.id : null))).toEqual(['hp-potion', null, null, null, null, null, null, null, 'mp-potion', null, null, null, null, null, null, null])
   })
 
@@ -61,7 +61,14 @@ test.describe('快捷欄兩頁', () => {
     await page.keyboard.press('KeyK')
     const skills = page.getByRole('dialog', { name: '技能' })
     const select = skills.getByLabel('烈焰重擊要設到的快捷欄格')
-    expect(await select.locator('option').allTextContents()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8'])
+    const keys = ['F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']
+    expect(await select.locator('option').allTextContents()).toEqual([
+      ...keys.map(key => '1 頁 ' + key + '　' + (key === 'F5' ? 'HP 藥水' : '空')),
+      ...keys.map(key => '2 頁 ' + key + '　' + (key === 'F5' ? 'MP 藥水' : '空')),
+    ])
+    await page.keyboard.press('Tab')
+    const bagSelect = page.getByLabel('HP 藥水要設到的快捷欄格')
+    await expect(bagSelect.locator('option')).toHaveText([1, 2].flatMap(n => keys.map(key => n + ' · ' + key)))
 
     await select.selectOption({ value: '9' })
     await skills.getByRole('button', { name: '把烈焰重擊設到快捷欄' }).click()

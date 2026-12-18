@@ -1,30 +1,46 @@
 import Phaser from 'phaser'
-import type { Actor, GameEvent } from '../core/events'
+import { isTravel, type Actor, type GameEvent } from '../core/events'
 import type { Game, Snapshot } from '../core/game'
+import { physicalMap, sameSpace, spaceOf } from '../core/overland'
+import { actorsInView, nearView } from './actor-window'
 import { enhancedName } from '../core/items'
-import type { GameMap, Point, Tile } from '../core/map'
-import { playerArt } from '../data/art'
-import { ActorSprite, type Pose } from './actor-sprite'
+import type { Point, Tile } from '../core/map'
+import { ActorSprite, type AttackKind, type Pose } from './actor-sprite'
 import { ammoDisplay } from './ammo-display'
-import { artPaths, loadArt, missingArt, monsterIcon } from './art'
+import { artPaths, fallbackTextureUrl, loadArt, missingArt, playerTexture } from './art'
+import { preparingFrames, syncFrameRoster } from './frame-preload'
+import { playerIdentity } from './creature-motion'
+import { presentLoot, readingGuide, rawFrame, gameplayPaused } from '../play-session'
+import { TravelFxView } from './travel-fx-view'
+import { BattleFx, type BattleFxReport } from './battle-fx'
 import { BossLine } from './boss-line'
+import { paintControls, hovered, readControlsLog } from './overlay/forge-hud'
+import { paintHearthRing } from './overlay/hearth-ring'
 import { companionTargeting } from './companion-targeting'
 import { bindMuteKey } from './audio/mute-key'
 import { CastWarning } from './cast-warning'
+import { profiles, type Profile } from '../data/impact-profiles'
+import { playerProfile } from './audio/impacts'
 import { SoundPlayer, type AudioReport } from './audio/sound-player'
 import { floatText } from './floating-text'
 import { GroundItemViews } from './ground-item-views'
-import { bindHotbarKeys } from './hotbar-keys'
 import { hotbarPages } from './hotbar-page'
 import { HotbarView } from './hotbar-view'
 import { Hud } from './hud'
-import { BUILDING_HEIGHT, buildingCovers, depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
+import { cameraScroll } from './view-density'
+import { depthOf, PANEL_HEIGHT, project, unproject, VIEW } from './iso'
+import { preloadMapDecor } from './map-decor'
+import { CompanionViews } from './companion-views'
 import { MapLayer } from './map-layer'
 import { describeDeathLoss, describeEvent } from './messages'
-import { MonsterViews } from './monster-views'
+import { bladeContact, meleeFx, type Slash } from './melee-fx'
+import { labelPoint, MonsterViews } from './monster-views'
 import { epicDrop, notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
+import { characterRules } from '../data/character'
+import { maxFrameMs, meleeContact, SceneClock } from './frame-clock'
+import { frameStats, fullFrameFailures } from './full-frames'
 import { flyProjectile, type Flight } from './projectile'
 import { SkillPreview } from './skill-preview'
 import { goldColor, palette, panelDepth, panelLayout, rarityColors, reputationColors, textColors } from './theme'
@@ -33,9 +49,20 @@ import { goldColor, palette, panelDepth, panelLayout, rarityColors, reputationCo
 export interface ArtReport {
   readonly total: number
   readonly missing: readonly string[]
+  readonly frameFailures: readonly string[]
+  readonly battleFx: BattleFxReport
+  readonly lastSlash: Slash | null
+  readonly targetBar: MonsterViews['targetBar']
   readonly playerPose: Pose
-  /** 玩家目前畫的圖（紋理鍵）：平常是玩家圖，有形態時換成形態借用的怪物圖塊。 */
+  /** 玩家目前畫的圖（紋理鍵）：依職業、裝備、攻擊姿勢與形態切換。 */
   readonly playerTexture: string
+  readonly playerFrame: ReturnType<ActorSprite['frame']>
+  readonly monsterFrames: ReturnType<MonsterViews['frames']>
+  readonly companionFrames: ReturnType<CompanionViews['frames']>
+  readonly npcFrames: ReturnType<NpcViews['frames']>
+  readonly monsterTextures: Readonly<Record<number, string>>
+  readonly npcTextures: Readonly<Record<string, string>>
+  readonly companionTextures: Readonly<Record<number, string>>
   readonly monsterPoses: Readonly<Record<number, Pose>>
 }
 
@@ -44,7 +71,7 @@ export interface HudReport {
   /** HP 條上的文字（含護盾）。 */
   readonly hp: string
   /** 玩家頭上名字標籤的文字與顏色。 */
-  readonly nameTag: { readonly text: string; readonly color: string }
+  readonly nameTag: { readonly text: string; readonly color: string; readonly gap: number }
   /** 目前所在位置的死亡分級標示（安全區、一般區、危險區）。 */
   readonly grade: string
   /** 底部面板的負重與飽食度文字與顏色。 */
@@ -60,7 +87,7 @@ export interface HudReport {
   readonly flights: Readonly<Record<Flight, number>>
   /** 範圍預覽目前會打到的怪物 id。 */
   readonly preview: readonly number[]
-  /** 到目前為止冒過的浮動文字（傷害、強化結果、掉寶名稱……），由舊到新。 */
+  /** 到目前為止冒過的浮動文字（升級、強化結果、掉寶名稱等），由舊到新。 */
   readonly floats: readonly string[]
   /** 畫面上緣的首領狀態一行字；目前地圖沒有首領時為空字串。 */
   readonly boss: string
@@ -68,23 +95,29 @@ export interface HudReport {
   readonly warning: { readonly tiles: readonly Tile[]; readonly started: number }
 }
 
-/** 一幀最多推進的時間，避免分頁切回來時一次跳很遠。 */
-const maxFrameMs = 100
 /** 浮動文字出現的位置離腳下的高度（像素）。 */
-const floatHeight = 18
+const floatHeight = 78
 /** HudReport 最多留幾則浮動文字（只給 E2E 看，不讓它無限增長）。 */
 const maxFloatLog = 50
 /** 玩家名字標籤離腳下的高度（像素）。 */
-const playerNameGap = 40
-/** 飛行動畫的起點與終點離腳下的高度（像素）：大約在身體中段。 */
-const flightHeight = 14
+const playerNameGap = 58
 
 export class WorldScene extends Phaser.Scene {
+  private artFailed = false
+  private battleFx!: BattleFx
+  // 接觸早於本幀換裝和視圖建立，等 sync 再交給實際顯示的角色。
+  private playerImpact = 0
+  private readonly monsterImpacts = new Map<number, number>()
+  private readonly companionImpacts = new Map<number, number>()
+  private lastSlash: Slash | null = null
   private player!: ActorSprite
   private nameTag!: Phaser.GameObjects.Text
+  private nameLift = 0
+  private companions!: CompanionViews
   private monsters!: MonsterViews
   private npcs!: NpcViews
   private groundItems!: GroundItemViews
+  private travelFx!: TravelFxView
   private hud!: Hud
   private hotbar!: HotbarView
   private preview!: SkillPreview
@@ -92,31 +125,104 @@ export class WorldScene extends Phaser.Scene {
   private castWarning!: CastWarning
   private readonly flights: Record<Flight, number> = { arrow: 0, spell: 0 }
   private audio!: SoundPlayer
+  private playerVoice!: Profile
   /** 到目前為止冒過的浮動文字，由舊到新。 */
   private readonly floated: string[] = []
   /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
   private layer!: MapLayer
+  private bounds!: ReturnType<typeof MapLayer.boundsFor>
   private mapId = ''
+  private outdoorScroll?: Point
+  private layers = 0
+  private updates = 0
+  readingFrame = false
+  private updateMs = 0
+  private peakUpdateMs = 0
   /** 最近一幀的時間（毫秒），姿勢動畫與事件觸發的出手共用。 */
+  private readonly sceneClock = new SceneClock()
   private now = 0
+  private frameSnapshot!: Snapshot
 
   /** onReady 在美術載完、場景建好之後呼叫一次；E2E 的觀察入口等到那時才出現。 */
   constructor(
     private readonly sim: Game,
     private readonly onReady: () => void,
+    private readonly onLoading: (percent: number | null) => void,
   ) {
     super('world')
   }
 
   preload() {
+    let sent = 0
+    // 圖片下載和解碼失敗都由 loaderror 處理，原圖沿用同一紋理鍵。
+    this.load.imageLoadType = 'HTMLImageElement'
+    this.load.on('loaderror', (file: Phaser.Loader.File) => {
+      const fallback = typeof file.url === 'string' && fallbackTextureUrl(file.url)
+      if (fallback) this.load.image(file.key, fallback)
+      else this.artFailed = true
+    })
+    this.load.on('progress', (fraction:number) => {
+      const progress = Math.floor(fraction * 20) * 5
+      if (progress > sent) {
+        sent = progress
+        this.onLoading(progress)
+      }
+    })
     loadArt(this)
+    preloadMapDecor(this)
+  }
+
+  beforeCanvasResize() {
+    this.travelFx?.beforeResize(this.sim.hasPendingTravel())
+  }
+
+  private fitCamera() {
+    const camera = this.cameras.main.setOrigin(0)
+    let resolution = 1
+    const fitText = (object: Phaser.GameObjects.GameObject) => {
+      if (object instanceof Phaser.GameObjects.Text) object.setResolution(resolution)
+    }
+    const resize = () => {
+      camera.setZoom(this.scale.width / VIEW.width, this.scale.height / VIEW.height)
+      // 文字紋理向上取整，拖曳視窗時只在跨倍率時重繪。
+      const next = Math.ceil(Math.max(camera.zoomX, camera.zoomY))
+      if (resolution === next) return
+      resolution = next
+      this.children.getChildren().forEach(fitText)
+    }
+    resize()
+    this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, fitText)
+    this.scale.on(Phaser.Scale.Events.RESIZE, resize)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, resize)
+      this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, fitText)
+    })
   }
 
   create() {
+    if (this.artFailed || missingArt(this).length) {
+      this.onLoading(null)
+      return
+    }
+    this.fitCamera()
+    const camera = this.cameras.main
+    this.battleFx = new BattleFx(this, this.sim.skills, (id, snapshot) => {
+      const actor = { kind: 'monster', id } as const
+      return this.positionOf(actor, snapshot) ?? this.spawnOf(actor, snapshot)?.at
+    }, event => {
+      const duration = this.sim.receiveImpact?.(event) ?? 0
+      if (duration <= 0) return
+      if (event.type === 'counter-struck') this.monsterImpacts.set(event.monsterId, duration)
+      else if (event.target.kind === 'player') this.playerImpact = duration
+      else if (event.target.kind === 'monster') this.monsterImpacts.set(event.target.id, duration)
+      else this.companionImpacts.set(event.target.id, duration)
+    }, id => this.monsters.heightOf(id))
+    this.travelFx = new TravelFxView(this)
     this.audio = new SoundPlayer(this)
     bindMuteKey(this.sim)
-    this.player = new ActorSprite(this, playerArt)
+    this.player = new ActorSprite(this, playerTexture(this.sim.snapshot(), false))
     this.nameTag = this.add.text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0.5, 1)
+    this.companions = new CompanionViews(this)
     this.monsters = new MonsterViews(this)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
@@ -125,11 +231,14 @@ export class WorldScene extends Phaser.Scene {
     this.preview = new SkillPreview(this)
     this.bossLine = new BossLine(this)
     this.castWarning = new CastWarning(this)
-    bindHotbarKeys(this.sim, reason => this.hud.addMessage({ text: rejectMessages[reason], color: textColors.damageTaken }))
-    this.showMap(this.sim.snapshot().mapId)
+    this.frameSnapshot = this.sim.snapshot()
+    this.npcs = new NpcViews(this, [])
+    this.trackView(this.frameSnapshot, true)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.button !== 0 || pointer.y >= panelLayout.top) return
-      const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
+      // CSS 與實體像素的換算可能讓底欄邊界少一個浮點尾數。
+      if (pointer.button !== 0 || pointer.y >= panelLayout.top * camera.zoomY - 1e-7) return
+      if (this.travelFx.consumeWorldClick(this.now, this.sim.hasPendingTravel())) return
+      const world = camera.getWorldPoint(pointer.x, pointer.y)
       const covered = (depth: number) => this.isBuildingInFront(world, depth)
       const monsterId = this.monsters.monsterAt(world, covered)
       const picking = companionTargeting.pending()
@@ -156,34 +265,100 @@ export class WorldScene extends Phaser.Scene {
     this.onReady()
   }
 
-  update(time: number, delta: number) {
-    this.now = time
-    this.sim.advance(Math.min(delta, maxFrameMs))
-    const snapshot = this.sim.snapshot()
+  update(_time: number, delta: number) {
+    if (!this.player) return
+    const started = performance.now()
+    const step = Math.min(delta, maxFrameMs)
+    // 讓 Phaser 繼續採樣幀間距，避免闔上圖鑑時補跑暫停的動畫。
+    const paused = gameplayPaused()
+    this.tweens.timeScale = paused ? 0 : 1
+    this.now = this.sceneClock.advance(paused ? 0 : step)
+    const time = this.now
+    this.sim.advance(step)
+    const snapshot = rawFrame(this.sim)
+    this.frameSnapshot = snapshot
     this.audio.setMuted(snapshot.muted)
-    for (const event of this.sim.drainEvents()) this.show(event, snapshot)
-    if (snapshot.mapId !== this.mapId) this.showMap(snapshot.mapId)
+    const events = this.sim.drainEvents()
+    const changed = events.some(e => e.type === 'map-changed')
+    // 同空間回城、傳送或重生不重建地圖，但舊的受擊姿勢也必須結束。
+    if (!changed && events.some(e => isTravel(e) || e.type === 'player-died')) {
+      this.monsters.reset()
+      this.companions.reset()
+    }
+    const visible = this.trackView(snapshot, changed)
+    const job = snapshot.character?.classId ?? 'warden'
+    const form = snapshot.form?.id
+    const { inventory } = snapshot
+    // 變身不卸裝。沿用核心對武器傷害類別的限制，讓徒手攻擊也顯示為徒手。
+    const equipped = inventory.weaponType
+    const weapon = equipped && form && !this.sim.forms[form].weaponClasses.includes(this.sim.weaponTypes[equipped].damageClass)
+      ? null : equipped
+    const baseMs = weapon ? inventory.equipment.weapon?.[0]?.intervalMs ?? this.sim.weaponTypes[weapon].intervalMs : characterRules.attackIntervalMs
+    const meleeAt = meleeContact(baseMs, snapshot.character?.derived.attackSpeed ?? 100)
+    this.playerImpact = 0
+    this.monsterImpacts.clear()
+    this.companionImpacts.clear()
+    if (this.battleFx.begin(events, snapshot, time, meleeAt, this.outdoorScroll)) {
+      this.player.resetMotion()
+      this.nameLift = 0
+      this.lastSlash = null
+    }
+    this.player.equipVisual(playerIdentity(job, form), playerTexture(snapshot, false), {
+      id: form ?? job,
+      weapon,
+      shield: !!inventory.equipment.offhand?.[0],
+      ember: !!weapon && inventory.equipment.weapon?.[0]?.id === 'cinder-blade',
+    })
+    this.playerVoice = playerProfile({
+      body: inventory.equipment.body?.[0]?.armorMaterial,
+      offhand: inventory.equipment.offhand?.[0]?.armorMaterial,
+    }, form, weapon)
+    this.battleFx.present(events, id => this.monsters.hpOf(id), (event, repeatedLevel) => this.show(event, snapshot, repeatedLevel))
+    this.audio.flushContacts()
     const { player } = snapshot
     const at = project(player)
-    this.player.setTexture(snapshot.form ? monsterIcon(snapshot.form.art) : playerArt)
-    this.player.update(time, at, depthOf(player))
-    this.updateNameTag(snapshot, at)
-    this.monsters.sync(snapshot.monsters, player.target, time)
-    this.groundItems.sync(snapshot.groundItems)
-    this.hud.update(snapshot.character, snapshot.inventory, snapshot.shield, snapshot.deathGrade)
-    this.hotbar.update(snapshot.hotbar, ammoDisplay(snapshot.inventory, this.sim.weaponTypes))
-    this.bossLine.update(snapshot.bosses, snapshot.mapId)
+    const dashed = events.some(e => e.type === 'dashed' && this.battleFx.onCurrentMap(e))
+    if (this.playerImpact > 0) this.player.receiveImpact(time, this.playerImpact)
+    this.player.update(time, at, depthOf(player), dashed)
+    this.travelFx.update(events, time, this.player.container)
+    this.updateNameTag(snapshot, at, paused ? 0 : step)
+    this.companions.sync(snapshot.companions, time, this.companionImpacts)
+    const spells = events.filter(e => e.type === 'monster-spell').filter(e => this.battleFx.onCurrentMap(e))
+    this.monsters.sync(visible.monsters, snapshot.player.target, time, player, id => this.battleFx.pendingDamage(id), spells, this.monsterImpacts)
+    const visibleItems = this.battleFx.visibleItems(snapshot.groundItems)
+    this.groundItems.sync(visibleItems, this.outdoorScroll)
+    const available = presentLoot(this.sim, snapshot, visibleItems, id => this.battleFx.pendingBagged(id))
+    const shown = this.battleFx.hudSnapshot(available)
+    this.hud.update(shown.character, shown.inventory, shown.shield, shown.deathGrade)
+    paintControls(shown)
+    paintHearthRing(shown)
+    this.hotbar.update(shown.hotbar, ammoDisplay(shown.inventory, this.sim.weaponTypes))
+    this.bossLine.update(shown.bosses, shown.mapId)
     this.castWarning.update(snapshot.monsters)
-    this.preview.update(this.hoveredShape(snapshot), this.sim.world.maps[this.mapId] ?? null, player, snapshot.monsters, player.target)
-    this.cameras.main.setScroll(Math.round(at.x - VIEW.width / 2), Math.round(at.y - panelLayout.top / 2))
+    this.preview.update(this.hoveredShape(snapshot), physicalMap(this.sim.world, this.mapId), player, snapshot.monsters, player.target)
+    this.readingFrame = paused && !events.length && !this.travelFx.texture &&
+      readingGuide() && !preparingFrames() && frameStats().pending === 0
+    this.updates++
+    this.updateMs = performance.now() - started
+    this.peakUpdateMs = Math.max(this.peakUpdateMs, this.updateMs)
   }
 
   /** 玩家頭上的名字標籤：顏色依聲望級（配色在主題檔）。 */
-  private updateNameTag({ character, player }: Snapshot, at: Point) {
+  private updateNameTag({ character, player }: Snapshot, at: Point, step: number) {
+    // 接近時先讓出上舉空間。原地出招要趕在劍尖升起前移開，連擊間保持高度。
+    const pose = this.player.pose(this.now)
+    const attacking = pose === 'attack'
+    if (attacking || player.target !== null) {
+      this.nameLift = Math.min(this.player.attackHeadroom, this.nameLift + step / (attacking ? 2 : 5))
+    } else {
+      this.nameLift = Math.max(0, this.nameLift - step / 6)
+    }
+    // 跨步時喪鐘騎士的頭盔會升至腳點上方 60 像素。減少動態時第一幀即為命中姿勢。
+    if (pose !== 'idle') this.nameLift = Math.max(6, this.nameLift)
     this.nameTag
       .setText(character?.name ?? '')
       .setColor(character ? reputationColors[character.reputationTier] : textColors.body)
-      .setPosition(at.x, at.y - playerNameGap)
+      .setPosition(at.x, at.y - playerNameGap - Math.round(this.nameLift))
       .setDepth(depthOf(player) + 1)
   }
 
@@ -192,16 +367,28 @@ export class WorldScene extends Phaser.Scene {
     return this.mapId
   }
 
+  /** QA 逐幀記錄鏡頭、地表與角色的常駐量。updateMs 含模擬，不含瀏覽器繪製。 */
+  landReport() {
+    const camera = this.cameras.main
+    return {
+      ...this.layer.stats(), mapId: this.mapId, spaceId: spaceOf(this.sim.world, this.mapId),
+      layers: this.layers, updates: this.updates, updateMs: this.updateMs, peakUpdateMs: this.peakUpdateMs,
+      scroll: { x: camera.scrollX, y: camera.scrollY },
+      monsters: this.monsters.size, npcs: this.npcs.size, items: this.groundItems.size,
+      simulatedMonsters: this.frameSnapshot.monsters.length, frames: frameStats(), preparing: preparingFrames(),
+    }
+  }
+
   /** 訊息欄目前的訊息，給 E2E 觀察。 */
   messages(): readonly string[] {
-    return this.hud.messages
+    return readControlsLog()
   }
 
   /** 底部面板與動畫的狀況，給 E2E 觀察。 */
   hudReport(): HudReport {
     const { hotbar } = this.sim.snapshot()
     const blocked = hotbar.flatMap((slot, index) => (slot?.kind === 'skill' && slot.formBlocked ? [index] : []))
-    return { hotbar: { page: hotbarPages.current(), label: this.hotbar.pageReport, blocked }, brands: this.monsters.brands(), hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color) }, grade: this.hud.gradeLabel, load: this.hud.loadReport, satiety: this.hud.satietyReport, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated], boss: this.bossLine.label, warning: { tiles: this.castWarning.tiles, started: this.castWarning.started } }
+    return { hotbar: { page: hotbarPages.current(), label: this.hotbar.pageReport, blocked }, brands: this.monsters.brands(), hp: this.hud.hpLabel, nameTag: { text: this.nameTag.text, color: String(this.nameTag.style.color), gap: this.player.container.y - this.nameTag.y }, grade: this.hud.gradeLabel, load: this.hud.loadReport, satiety: this.hud.satietyReport, ammo: this.hotbar.ammoReport, flights: { ...this.flights }, preview: this.preview.affected, floats: [...this.floated], boss: this.bossLine.label, warning: { tiles: this.castWarning.tiles, started: this.castWarning.started } }
   }
 
   /** 快捷欄第 index 格（從 0 起算）中心在瀏覽器視窗中的位置（像素），給 E2E 把滑鼠移上去。 */
@@ -219,42 +406,99 @@ export class WorldScene extends Phaser.Scene {
 
   /** 美術載入與姿勢狀況，給 E2E 觀察。 */
   artReport(): ArtReport {
-    const missing = missingArt(this)
-    return { total: artPaths.length, missing, playerPose: this.player.pose(this.now), playerTexture: this.player.texture, monsterPoses: this.monsters.poses(this.now) }
+    return {
+      total: artPaths.length,
+      missing: missingArt(this),
+      frameFailures: fullFrameFailures(),
+      battleFx: this.battleFx.report(this.travelFx.texture),
+      lastSlash: this.lastSlash,
+      targetBar: this.monsters.targetBar,
+      playerPose: this.player.pose(this.now),
+      playerTexture: this.player.texture,
+      playerFrame: this.player.frame(this.now),
+      monsterFrames: this.monsters.frames(this.now),
+      companionFrames: this.companions.frames(this.now),
+      npcFrames: this.npcs.frames(),
+      npcTextures: this.npcs.textures(),
+      monsterTextures: this.monsters.textures(),
+      companionTextures: this.companions.textures(),
+      monsterPoses: this.monsters.poses(this.now),
+    }
   }
 
   /** 把一個核心事件變成訊息欄文字、浮動文字與音效。 */
-  private show(event: GameEvent, snapshot: Snapshot) {
-    this.audio.play(event)
+  private show(event: GameEvent, snapshot: Snapshot, repeatedLevel: boolean) {
+    const remoteDrop = this.outdoorScroll && (event.type === 'loot-dropped' || event.type === 'loot-bagged') &&
+      !nearView(project(event), this.outdoorScroll)
+    if (event.type !== 'attack' && !remoteDrop && !repeatedLevel) this.audio.play(event)
     this.castWarning.onEvent(event)
-    const message = describeEvent(event, id => this.monsters.nameOf(id))
-    if (message) this.hud.addMessage(message)
+    const current = this.battleFx.onCurrentMap(event)
+    const message = describeEvent(event, id => current
+      ? this.monsters.nameOf(id) ?? snapshot.monsters.find(m => m.id === id)?.name ?? this.battleFx.departedMonster(id) ?? '怪物'
+      : this.battleFx.departedMonster(id) ?? '怪物')
+    // 造成死亡的那一擊已結算。保留紀錄，但不要在重生地點重播攻擊。
+    if (message && (event.type !== 'attack' || !current)) this.hud.addMessage(message)
     for (const line of describeDeathLoss(event)) this.hud.addMessage(line)
+    if (remoteDrop || repeatedLevel) return
     const drop = notableDrop(event)
-    const gold = goldPickup(event)
-    if (event.type === 'level-up') {
-      this.float(this.above(snapshot.player), '升級！', textColors.levelUp)
-    } else if (event.type === 'loot-dropped' && drop) {
+    // 自動入袋已有音效、金額與訊息，避免讓金幣數字蓋住同一擊的升級提示。
+    const gold = event.type === 'picked-up' ? goldPickup(event) : null
+    if (event.type === 'skill-used') {
+      const aim = this.battleFx.stroke(event)?.aim
+      if (aim) {
+        this.playerStroke(event, aim, 'arrow')
+        if (event.skillId === 'pierce-shot') this.flights.arrow++
+      }
+    } else if (event.type === 'boss-killed') {
+      const at = this.monsters.positionOf(event.monsterId)
+      if (at && this.battleFx.onCurrentMap(event)) this.battleFx.bossFall(at)
+    } else if (event.type === 'level-up') {
+      if (this.battleFx.onCurrentMap(event)) this.battleFx.levelUp(snapshot.player)
+      this.float(this.above(snapshot.player, this.player.attackHeadroom), '升級！', textColors.levelUp)
+    } else if ((event.type === 'loot-dropped' || event.type === 'loot-bagged') && drop) {
       this.float(this.above(event), epicDrop(event) ? `★ ${enhancedName(drop)} ★` : enhancedName(drop), rarityColors[drop.rarity])
     } else if (event.type === 'enhanced') {
       const success = event.result === 'success'
-      this.float(this.above(snapshot.player), success ? `強化成功 +${event.after}` : '毀損！', success ? textColors.enhanceSuccess : textColors.damageTaken)
+      this.float(this.above(snapshot.player, this.player.attackHeadroom), success ? `強化成功 +${event.after}` : '毀損！', success ? textColors.enhanceSuccess : textColors.damageTaken)
     } else if (gold) {
-      this.float(this.above(snapshot.player), `+${gold.amount}`, goldColor)
+      this.float(this.above(snapshot.player, this.player.attackHeadroom), `+${gold.amount}`, goldColor)
     } else if (event.type === 'counter-struck') {
       const at = this.monsters.positionOf(event.monsterId)
-      if (at) this.float(this.above(at), `反擊！ ${event.damage}`, textColors.counter)
+      if (at) this.float(this.above(at), '反擊！', textColors.counter)
     } else if (event.type === 'shield-absorbed') {
-      this.float(this.above(snapshot.player), `護盾 -${event.amount}`, textColors.shield)
+      this.float(this.above(snapshot.player, this.player.attackHeadroom), '護盾吸收', textColors.shield)
     } else if (event.type === 'attack') {
-      const toPlayer = event.target.kind === 'player'
-      const at = this.positionOf(event.target, snapshot)
+      if (!current) return
+      const at = this.positionOf(event.target, snapshot) ?? this.spawnOf(event.target, snapshot)?.at
       if (!at) return
-      this.swing(event.attacker, at)
-      this.launch(event, at, snapshot)
-      const text = event.hit ? String(event.damage) : '未命中'
-      const color = !event.hit ? textColors.miss : toPlayer ? textColors.damageTaken : textColors.damageDealt
-      this.float(this.above(at), text, color)
+      if (this.outdoorScroll && !nearView(project(at), this.outdoorScroll)) {
+        const from = this.positionOf(event.attacker, snapshot)
+        if (!from || !nearView(project(from), this.outdoorScroll)) {
+          if (message) this.hud.addMessage(message)
+          return
+        }
+      }
+      // 畫面使用本幀位置。若核心已移除目標，保留最後一幀或出手時的落點。
+      const target = () => this.positionOf(event.target, this.frameSnapshot) ?? at
+      const impact = this.swing(event, target, snapshot)
+      // 排程時固定音色，致命箭落地時原怪物可能已從快照和視圖消失。
+      const sourceVoice = this.voiceOf(event.attacker, snapshot)
+      const targetVoice = this.voiceOf(event.target, snapshot)
+      // 傷害量留在訊息欄。只有未命中才需要預留頭上的提示位置。
+      const missHeight = event.hit ? undefined : event.target.kind === 'monster'
+        ? this.monsters.heightOf(event.target.id) + 30
+        : floatHeight + (event.target.kind === 'player' ? this.player.attackHeadroom : 0)
+      this.battleFx.after(impact, () => {
+        if (message) this.hud.addMessage(message)
+        this.audio.contact(event, sourceVoice, targetVoice)
+        if (missHeight !== undefined) {
+          const origin = event.target.kind === 'monster' ? labelPoint(target(), this.frameSnapshot.player) : project(target())
+          this.float({ x: origin.x, y: origin.y - missHeight }, '未命中', textColors.miss)
+        }
+      }, {
+        player: event.attacker.kind === 'player',
+        hit: event.hit && event.target.kind === 'monster' ? { id: event.target.id, damage: event.damage } : undefined,
+      })
     }
   }
 
@@ -265,48 +509,96 @@ export class WorldScene extends Phaser.Scene {
     floatText(this, at, text, color, panelDepth - 1)
   }
 
-  private positionOf(actor: Actor, snapshot: Snapshot): Point | null {
-    if (actor.kind === 'player') return snapshot.player
-    if (actor.kind === 'companion') return snapshot.companions.find(companion => companion.id === actor.id) ?? null
-    return this.monsters.positionOf(actor.id)
+  private spawnOf(actor: Actor, snapshot: Snapshot) {
+    if (actor.kind !== 'monster') return
+    const map = physicalMap(this.sim.world, snapshot.mapId)
+    const index = actor.id - 1
+    return map.monsterSpawns[index] ?? map.bossSpawns[index - map.monsterSpawns.length]
   }
 
-  /** 遠程武器與法術的出手：從出手的一方飛到被打的格子 to；近戰沒有飛行物。 */
-  private launch(event: Extract<GameEvent, { type: 'attack' }>, to: Point, snapshot: Snapshot) {
-    const kind: Flight | null = event.magic ? 'spell' : event.ranged ? 'arrow' : null
-    const from = this.positionOf(event.attacker, snapshot)
-    if (!kind || !from) return
-    this.flights[kind] += 1
-    flyProjectile(this, this.chest(from), this.chest(to), kind, panelDepth - 1)
+  private voiceOf(actor: Actor, snapshot: Snapshot): Profile {
+    if (actor.kind === 'player') return this.playerVoice
+    const point = this.positionOf(actor, snapshot)
+    const kind = point && 'kind' in point && typeof point.kind === 'string' ? point.kind : this.spawnOf(actor, snapshot)?.kind
+    return kind && profiles[kind] || { body: 'flesh', strike: 'fist', rate: 1 }
+  }
+
+  private positionOf(actor: Actor, snapshot: Snapshot): Point | null {
+    if (actor.kind === 'player') return snapshot.player
+    if (actor.kind === 'companion') return this.companions.positionOf(actor.id, snapshot.companions)
+    return snapshot.monsters.find(monster => monster.id === actor.id) ?? this.monsters.positionOf(actor.id)
   }
 
   /** 滑鼠停在快捷欄的範圍技能上時，這個技能的目標形狀；其餘為 null（單體技能不需要預覽）。 */
   private hoveredShape(snapshot: Snapshot) {
-    const slot = this.hotbar.hoveredSlot
+    const slot = hovered.index ?? this.hotbar.hoveredSlot
     const entry = slot === null ? null : snapshot.hotbar[hotbarPages.slotOf(slot)]
     return entry?.kind === 'skill' ? (this.sim.skills[entry.effectiveSkillId]?.shape ?? null) : null
   }
 
-  /** 出手的一方朝被打的格子 target 做攻擊姿勢。 */
-  private swing(attacker: Actor, target: Point) {
-    const toward = project(target)
-    if (attacker.kind === 'player') this.player.attackToward(this.now, toward)
-    else if (attacker.kind === 'monster') this.monsters.attackToward(attacker.id, toward, this.now)
+  private playerStroke(event: GameEvent, toward: () => Point, kind: AttackKind) {
+    const { wait, contactAt } = this.battleFx.stroke(event)!
+    const start = this.now + wait
+    const look = this.player.attackLook()
+    this.battleFx.after(wait, () => this.player.attackToward(start, toward, kind, project(this.frameSnapshot.player), contactAt, look), { player: true })
+  }
+
+  /** 只排畫面和音效，傷害由核心在出手時結算。多段技能在這裡只加一次段間距。 */
+  private swing(event: Extract<GameEvent, { type: 'attack' }>, target: () => Point, snapshot: Snapshot) {
+    const { attacker } = event
+    const kind = event.magic ? 'spell' : event.ranged ? 'arrow' : 'melee'
+    const toward = () => project(target())
+    const targetId = event.target.kind === 'monster' ? event.target.id : undefined
+    const chest = () => this.battleFx.chest(toward(), targetId)
+    const from = this.positionOf(attacker, snapshot)
+    const impact = this.battleFx.impactDelay(event)
+    if (this.battleFx.stroke(event)?.pierceImpact) return impact
+    if (attacker.kind === 'player') this.playerStroke(event, toward, kind)
+    else if (attacker.kind === 'monster') this.monsters.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)
+    else this.companions.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)
+
+    if (kind !== 'melee') {
+      if (!from) return impact
+      const release = this.battleFx.releaseDelay(event)
+      this.flights[kind]++
+      const shooter = () => this.battleFx.chest(project(this.positionOf(attacker, this.frameSnapshot) ?? from),
+        attacker.kind === 'monster' ? attacker.id : undefined)
+      flyProjectile(this.battleFx, shooter, chest, kind, event.hit, release, attacker.kind === 'player', impact)
+      return impact
+    }
+    if (attacker.kind === 'player') {
+      const style = snapshot.form?.id === 'knell-knight' ? 'knell' : 'steel'
+      this.lastSlash = style
+      const width = event.target.kind === 'monster' ? this.monsters.halfWidthOf(event.target.id) : 0
+      const shape = event.skillId ? this.sim.skills[event.skillId]?.shape : undefined
+      const start = snapshot.player, aim = target()
+      const paint = () => {
+        const player = this.frameSnapshot.player, end = target()
+        const moved = player.x !== start.x || player.y !== start.y || end.x !== aim.x || end.y !== aim.y
+        // 劍長及側向接觸仍依地面距離，避免體型差異改變可及判定。
+        const origin = project(player)
+        const at = bladeContact(origin, project(end), width, moved && (!shape || shape.kind === 'single'),
+          targetId === undefined || !event.hit ? undefined : offset => this.monsters.contactCorrection(targetId, this.battleFx.chest(offset, targetId)))
+        meleeFx(this.battleFx, this.battleFx.chest(origin), this.battleFx.chest(at, targetId), event.hit, style)
+      }
+      this.battleFx.after(impact, () => {
+        if (targetId !== undefined && event.hit) this.monsters.onMeleeContact(targetId, paint)
+        else paint()
+      }, { player: true })
+    } else if (event.hit) {
+      this.battleFx.after(impact, () => this.battleFx.play('illustrations/effects/hit', chest(), 22, 165), { player: false })
+    }
+    return impact
   }
 
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */
   private isBuildingInFront(world: Point, depth: number): boolean {
-    return this.layer.buildings.some(building => depthOf(building) > depth && buildingCovers(building, world))
+    return this.layer.covers(world, depth)
   }
 
-  private chest(tile: Point): Point {
+  private above(tile: Point, lift = 0): Point {
     const at = project(tile)
-    return { x: at.x, y: at.y - flightHeight }
-  }
-
-  private above(tile: Point): Point {
-    const at = project(tile)
-    return { x: at.x, y: at.y - floatHeight }
+    return { x: at.x, y: at.y - floatHeight - lift }
   }
 
   /** 格子在瀏覽器視窗中的位置（像素），給 E2E 點擊用。 */
@@ -346,25 +638,32 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** 換到 mapId 這張地圖：重畫地面與建築、NPC，清掉上一張地圖的怪物精靈，鏡頭範圍改成新地圖的大小。 */
-  private showMap(mapId: string) {
-    const { maps } = this.sim.world
-    const map = maps[mapId]
-    if (!map) throw new Error(`世界沒有這張地圖：${mapId}`)
+  /** 只有物理空間切換才重建地圖。跨區沿用鏡頭限界、腳點和仍在視野中的角色。 */
+  private trackView(snapshot: Snapshot, changed: boolean) {
+    const { mapId, player } = snapshot
+    const { world } = this.sim
+    if (changed || !sameSpace(world, this.mapId, mapId)) {
+      const map = physicalMap(world, mapId)
+      this.lastSlash = null
+      this.layer?.destroy()
+      this.npcs.destroy()
+      this.monsters.reset()
+      this.companions.reset()
+      this.groundItems.sync([])
+      this.layer = new MapLayer(this, map, id => world.maps[id]?.name ?? id, mapId, world)
+      this.layers++
+      this.bounds = MapLayer.boundsFor(map)
+    }
     this.mapId = mapId
-    this.layer?.destroy()
-    this.npcs?.destroy()
-    this.layer = new MapLayer(this, map, id => maps[id]?.name ?? id)
-    this.npcs = new NpcViews(this, this.sim.snapshot().npcs)
-    this.monsters.reset()
-    this.setUpCamera(map)
-  }
-
-  private setUpCamera({ width, height }: GameMap) {
-    const left = project({ x: 0, y: height - 1 }).x - TILE.width / 2
-    const right = project({ x: width - 1, y: 0 }).x + TILE.width / 2
-    const top = project({ x: 0, y: 0 }).y - TILE.height / 2 - BUILDING_HEIGHT
-    const bottom = project({ x: width - 1, y: height - 1 }).y + TILE.height / 2
-    this.cameras.main.setBounds(left, top, right - left, bottom - top + PANEL_HEIGHT)
+    const camera = this.cameras.main
+    const scroll = cameraScroll(project(player), this.bounds, camera.zoomX, camera.zoomY)
+    camera.setScroll(scroll.x, scroll.y)
+    this.layer.updateView(scroll)
+    this.outdoorScroll = snapshot.spaceId === 'overland' ? scroll : undefined
+    const visible = actorsInView(snapshot, scroll)
+    this.layer.occlusion(visible)
+    void syncFrameRoster(snapshot, scroll)
+    this.npcs.greet(visible.npcs, project(player), snapshot.timeMs)
+    return visible
   }
 }

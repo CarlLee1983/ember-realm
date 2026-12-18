@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { clickTile, emptyHotbar, enterField, openGame, snapshotOf, noGear, starterSkills } from './support'
+import { selectPackItem, clickTile, emptyHotbar, enterField, enterSelectedCharacter, snapshotOf, noGear, starterSkills } from './support'
 
-const storageKey = 'ember-realm:save'
+const storageKey = 'ember-realm:adventure'
 
 /** 十張地圖各自一個站位；背包、快捷欄與腳邊的掉落物都帶齊，截圖才看得到各種圖。 */
 const scenes = [
@@ -56,7 +56,7 @@ async function openSavedGame(page: Page, save: object) {
   await page.goto('/')
   await page.evaluate(([key, text]) => localStorage.setItem(key, text), [storageKey, JSON.stringify(save)] as const)
   await page.reload()
-  await openGame(page)
+  await enterSelectedCharacter(page)
   // 場景跑過幾幀之後鏡頭才就位。
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(300)
 }
@@ -67,7 +67,7 @@ function worldPixels(page: Page) {
     const canvas = document.querySelector('canvas')
     const context = canvas?.getContext('2d')
     if (!canvas || !context) throw new Error('找不到遊戲畫布')
-    const { data } = context.getImageData(0, 0, canvas.width, canvas.height - 96)
+    const { data } = context.getImageData(0, 0, canvas.width, Math.floor(canvas.height * (540 - 96) / 540))
     const colors = new Set<number>()
     let background = 0
     for (let i = 0; i < data.length; i += 4) {
@@ -91,61 +91,74 @@ for (const { name, at } of scenes) {
     const pixels = await worldPixels(page)
     expect(pixels.colors).toBeGreaterThan(150)
     expect(pixels.backgroundShare).toBeLessThan(0.5)
-    await page.screenshot({ path: `test-results/art-${name}.png` })
+    await page.screenshot({ path: test.info().outputPath(`art-${name}.png`) })
   })
 }
 
-test('視窗裡的道具與技能圖示是真的圖檔（32×32），不是破圖', async ({ page }) => {
+test('視窗裡的道具與技能圖示是真的圖檔（132 或 144 像素），不是破圖', async ({ page }) => {
   await openSavedGame(page, saveAt('town', scenes[0].at))
-  await page.keyboard.press('KeyI')
+  await page.keyboard.press('Tab')
   const inventory = page.getByRole('dialog', { name: '背包' })
+  await selectPackItem(page, '灰燼甲殼')
   await expect(inventory.getByText('灰燼甲殼')).toBeVisible()
-  const icons = inventory.locator('img.icon')
+  const icons = inventory.getByTestId('pack-item').locator('img.icon')
   await expect(icons.first()).toBeVisible()
   // 圖檔是非同步載入的，等到都量得出寬度。
-  await expect.poll(() => icons.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([32, 32])
-  await page.screenshot({ path: 'test-results/art-inventory.png' })
-  await page.keyboard.press('KeyI')
+  await expect.poll(() => icons.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([132, 132])
+  await page.screenshot({ path: test.info().outputPath('art-inventory.png') })
+  await page.keyboard.press('Tab')
   await page.keyboard.press('KeyK')
   const skills = page.getByRole('dialog', { name: '技能' })
-  await expect(skills.locator('img.icon')).toHaveCount(8)
-  await expect.poll(() => skills.locator('img.icon').evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual(Array.from({ length: 8 }, () => 32))
+  for (const [tab, count] of [['已學', 2], ['未學', 8], ['被動', 1]] as const) {
+    await skills.getByRole('button', { name: tab }).click()
+    const icons = skills.locator('button img.icon')
+    await expect(icons).toHaveCount(count)
+    await expect.poll(() => icons.evaluateAll(images => images.map(node => {
+      const image = node as HTMLImageElement
+      return image.naturalWidth === image.naturalHeight && [132, 144].includes(image.naturalWidth)
+    }))).toEqual(Array(count).fill(true))
+  }
 })
 
-/** 每一幀記錄玩家與怪物的姿勢，直到想看的都出現過（或逾時）；姿勢只撐幾百毫秒，輪詢一次一次看會漏掉。 */
-function observePoses(page: Page, wanted: readonly string[]) {
-  return page.evaluate(
-    ([expected, timeoutMs]) =>
-      new Promise<string[]>(resolve => {
-        const seen = new Set<string>()
-        const start = performance.now()
-        const tick = () => {
-          const { playerPose, monsterPoses } = window.__ember!.art()
-          seen.add(`player:${playerPose}`)
-          for (const pose of Object.values(monsterPoses)) seen.add(`monster:${pose}`)
-          if (expected.every(pose => seen.has(pose)) || performance.now() - start > (timeoutMs ?? 0)) resolve([...seen])
-          else requestAnimationFrame(tick)
-        }
-        tick()
-      }),
-    [wanted, 40_000] as const,
-  )
+/** 在點擊前開始逐幀取樣，避免忙碌時漏掉短暫的移動。三種姿勢必須來自同一個角色。 */
+async function checkPoses(page: Page, actor: 'player' | number, target: { x: number; y: number }) {
+  const [poses] = await Promise.all([
+    page.evaluate(id => new Promise<string[]>(resolve => {
+      const seen = new Set<string>()
+      const start = performance.now()
+      const tick = () => {
+        const art = window.__ember!.art()
+        const pose = id === 'player' ? art.playerPose : art.monsterPoses[id]
+        if (pose) seen.add(pose)
+        if (seen.size === 3 || performance.now() - start > 40_000) resolve([...seen])
+        else requestAnimationFrame(tick)
+      }
+      tick()
+    }), actor),
+    clickTile(page, target),
+  ])
+  expect(poses).toEqual(['idle', 'move', 'attack'])
 }
 
 test('玩家有待機、移動、攻擊三種姿勢：站著待機、走向怪物時移動、打怪時出手', async ({ page }) => {
   test.setTimeout(120_000)
   await enterField(page)
-  // 待機姿勢在點擊前確認：點擊後第一次取樣時角色可能已經在走，事後才找待機會因機器忙碌而漏掉。
   await page.waitForFunction(() => window.__ember!.art().playerPose === 'idle', null, { polling: 'raf', timeout: 10_000 })
   const first = (await snapshotOf(page)).monsters[0]
   if (!first) throw new Error('場上沒有怪物')
-  await clickTile(page, first)
-  expect(await observePoses(page, ['player:move', 'player:attack'])).toEqual(expect.arrayContaining(['player:move', 'player:attack']))
-  await page.screenshot({ path: 'test-results/art-combat.png' })
+  await checkPoses(page, 'player', first)
+  await page.screenshot({ path: test.info().outputPath('art-combat.png') })
 })
 
 test('怪物有待機、移動、攻擊三種姿勢：主動怪看到玩家追上來、咬下去', async ({ page }) => {
   test.setTimeout(120_000)
-  await openSavedGame(page, saveAt('field', { x: 14, y: 30 }))
-  expect(await observePoses(page, ['monster:move', 'monster:attack'])).toEqual(expect.arrayContaining(['monster:idle', 'monster:move', 'monster:attack']))
+  // 灰燼野狼的視野是六格。先站在七格外，等鏡頭就位再走進視野。
+  await openSavedGame(page, saveAt('field', { x: 14, y: 23 }))
+  const { spawn, target } = await page.evaluate(() => ({
+    spawn: window.__ember!.worldPoint('field', { x: 17, y: 30 }),
+    target: window.__ember!.worldPoint('field', { x: 14, y: 26 }),
+  }))
+  const wolf = (await snapshotOf(page)).monsters.find(m => m.kind === 'ash-wolf' && m.x === spawn.x && m.y === spawn.y)
+  if (!wolf) throw new Error('野外找不到待機的灰燼野狼')
+  await checkPoses(page, wolf.id, target)
 })

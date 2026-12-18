@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickNpc, clickTile, loadSave, noGear, snapshotOf, wardenSave } from './support'
+import { clickNpc, clickNearestMonster, loadSave, noGear, snapshotOf, wardenSave } from './support'
 
 const hearthBlade = { kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs: 30 * 60_000 }
 
@@ -20,15 +20,6 @@ const lampSave = wardenSave({
 
 const bar = (page: Page) => page.getByTestId('companion-bar')
 const rowOf = (page: Page, name: string) => page.getByTestId('companion-row').filter({ hasText: name })
-
-/** 先在野外確認有怪可點，回傳離玩家最近的怪物。 */
-async function nearestMonster(page: Page) {
-  const { player, monsters } = await snapshotOf(page)
-  const distance = (monster: { x: number; y: number }) => Math.hypot(monster.x - player.x, monster.y - player.y)
-  const nearest = [...monsters].sort((a, b) => distance(a) - distance(b))[0]
-  if (!nearest) throw new Error('場上沒有怪物')
-  return nearest
-}
 
 test.describe('同伴列', () => {
   test('沒有同伴時整個不顯示；在招募官雇用傭兵後出現，標頭顯示名額、列上有名稱、HP 條與剩餘分鐘', async ({ page }) => {
@@ -64,7 +55,6 @@ test.describe('同伴列', () => {
   test('攻擊沒有鎖定目標時進入點選模式：游標變準星、Esc 取消；點怪物就下令，這一下不會讓玩家也去攻擊', async ({ page }) => {
     await loadSave(page, fieldSave)
     const row = rowOf(page, '爐邊刀手')
-    const monster = await nearestMonster(page)
     expect((await snapshotOf(page)).player.target).toBeNull()
 
     await row.getByRole('button', { name: '攻擊爐邊刀手' }).click()
@@ -77,7 +67,7 @@ test.describe('同伴列', () => {
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('canvas')!).cursor)).not.toBe('crosshair')
 
     await row.getByRole('button', { name: '攻擊爐邊刀手' }).click()
-    await clickTile(page, monster)
+    const monster = await clickNearestMonster(page)
     const after = await snapshotOf(page)
     expect(after.companions[0]).toMatchObject({ mode: 'attack', target: monster.id })
     expect(after.player.target).toBeNull()
@@ -85,7 +75,7 @@ test.describe('同伴列', () => {
   })
 
   test('從「全部」列下令攻擊，傭兵和燈靈都鎖定點選的怪物，玩家維持未鎖定', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.setViewportSize({ width: 960, height: 540 })
     await loadSave(page, { ...lampSave, player: fieldSave.player })
     await page.keyboard.press('Digit1')
     await expect(rowOf(page, '燈靈')).toBeVisible()
@@ -93,12 +83,11 @@ test.describe('同伴列', () => {
       Math.max(...Array.from(panel.children, child => child.scrollHeight - child.clientHeight), panel.scrollHeight - panel.clientHeight),
     )
     expect(await clippedHeight(), '兩名同伴的指令都不需捲動').toBe(0)
-    const monster = await nearestMonster(page)
 
     await page.getByTestId('companion-all').getByRole('button', { name: '攻擊全部' }).click()
     await expect(page.getByTestId('companion-message')).toHaveText('點選要攻擊的怪物（Esc 取消）')
     expect(await clippedHeight(), '點選提示與全部指令都不需捲動').toBe(0)
-    await clickTile(page, monster)
+    const monster = await clickNearestMonster(page)
 
     const after = await snapshotOf(page)
     expect(after.companions).toMatchObject([
@@ -109,7 +98,7 @@ test.describe('同伴列', () => {
   })
 
   test('長隊伍可以捲到最後一名同伴，從全部或最後一列下令都看得到點選提示', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.setViewportSize({ width: 960, height: 540 })
     await loadSave(page, wardenSave({
       character: { ...wardenSave().character, classId: 'flamespeaker', level: 26, highestLevel: 26, mp: 100, attributes: { str: 5, dex: 9, con: 8, int: 17, spi: 17 } },
       learnedSkills: ['firebolt', 'mend', 'call-ash-thralls'],
@@ -134,8 +123,7 @@ test.describe('同伴列', () => {
 
   test('玩家已鎖定怪物時，攻擊直接下令，不進點選模式', async ({ page }) => {
     await loadSave(page, fieldSave)
-    const monster = await nearestMonster(page)
-    await clickTile(page, monster)
+    const monster = await clickNearestMonster(page)
     await expect.poll(async () => (await snapshotOf(page)).player.target).toBe(monster.id)
 
     await rowOf(page, '爐邊刀手').getByRole('button', { name: '攻擊爐邊刀手' }).click()
@@ -168,7 +156,7 @@ test.describe('同伴列', () => {
   })
 
   test('兩個以上同伴多一列「全部」，名額即時更新；對全部下令、解散全部要確認；增益與護盾圖示顯示在血條旁', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.setViewportSize({ width: 960, height: 540 })
     await loadSave(page, lampSave)
     await expect(page.getByTestId('companion-slots')).toHaveText('名額 1 / 3')
     await expect(page.getByTestId('companion-all')).toHaveCount(0)
@@ -194,7 +182,8 @@ test.describe('同伴列', () => {
     const skills = page.getByRole('dialog', { name: '技能' })
     await expect(skills).toBeVisible()
     const panel = (await bar(page).boundingBox())!
-    expect((await skills.boundingBox())!.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+    const book = (await skills.boundingBox())!
+    expect(book.x + book.width).toBeLessThanOrEqual(panel.x)
     await page.keyboard.press('KeyK')
 
     await all.getByRole('button', { name: '解散全部' }).click()
@@ -207,29 +196,21 @@ test.describe('同伴列', () => {
 })
 
 test.describe('左右槽位', () => {
-  test('左槽視窗不蓋同伴列：同伴列把高度寫進 CSS 變數，技能視窗的上緣在它下面；沒有同伴時視窗回到畫布上緣', async ({ page }) => {
+  test('左槽視窗不蓋同伴列，解散同伴後技能視窗位置不變', async ({ page }) => {
     await loadSave(page, lampSave)
     const barBox = async () => (await bar(page).boundingBox())!
-    const variable = () => page.evaluate(() => document.getElementById('overlay')!.style.getPropertyValue('--companion-bar-height'))
-    expect(parseFloat(await variable())).toBeGreaterThan((await barBox()).height)
-
     await page.keyboard.press('KeyK')
     const skills = page.getByRole('dialog', { name: '技能' })
     await expect(skills).toBeVisible()
     const skillBox = (await skills.boundingBox())!
-    const { y, height } = await barBox()
-    expect(skillBox.y).toBeGreaterThanOrEqual(y + height)
-    expect(skillBox.x).toBeGreaterThanOrEqual((await barBox()).x)
+    expect(skillBox.x + skillBox.width).toBeLessThanOrEqual((await barBox()).x)
 
     await page.keyboard.press('KeyK')
     await page.getByTestId('companion-row').getByRole('button', { name: '解散爐邊刀手' }).click()
     await page.getByRole('dialog', { name: '確認解散爐邊刀手' }).getByRole('button', { name: '確認解散爐邊刀手' }).click()
     await expect(bar(page)).toHaveCount(0)
-    await expect.poll(variable).toBe('0px')
     await page.keyboard.press('KeyK')
-    const top = (await skills.boundingBox())!.y
-    const canvas = (await page.locator('canvas').boundingBox())!
-    expect(top).toBe(canvas.y + 16)
+    expect(await skills.boundingBox()).toEqual(skillBox)
   })
 
   test('左槽一次一個、右槽一次一個：同槽開新的取代舊的，左右各一個可並存', async ({ page }) => {
@@ -238,7 +219,7 @@ test.describe('左右槽位', () => {
 
     await page.keyboard.press('KeyC')
     await expect(dialog('角色資訊')).toBeVisible()
-    await page.keyboard.press('KeyI')
+    await page.keyboard.press('Tab')
     await expect(dialog('背包')).toBeVisible()
     await expect(dialog('角色資訊')).toHaveCount(0)
 
@@ -257,7 +238,8 @@ test.describe('左右槽位', () => {
     await expect(dialog('招募官')).toBeVisible()
     await expect(dialog('選項')).toHaveCount(0)
     const barBox = (await bar(page).boundingBox())!
-    expect((await dialog('招募官').boundingBox())!.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
+    const recruiter = (await dialog('招募官').boundingBox())!
+    expect(recruiter.x + recruiter.width).toBeLessThanOrEqual(barBox.x)
     await page.keyboard.press('KeyC')
     await expect(dialog('角色資訊')).toBeVisible()
     await expect(dialog('背包')).toHaveCount(0)
@@ -274,6 +256,8 @@ test.describe('左右槽位', () => {
     const box = (await skills.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(canvas.y)
     expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + 540 - 96)
-    expect(await skills.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true)
+    expect(await skills.evaluate(node => [node, ...node.querySelectorAll('*')].some(child =>
+      child.scrollHeight > child.clientHeight && getComputedStyle(child).overflowY === 'auto',
+    ))).toBe(true)
   })
 })

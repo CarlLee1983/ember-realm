@@ -32,7 +32,7 @@ export function teleport(s: Session, command: TeleportCommand): CommandResult {
   const fromMapId = s.mapId
   s.inventory = { ...s.inventory, gold: s.inventory.gold - gold }
   teleportToSettlement(s, destination)
-  emit(s, { type: 'teleported', fromMapId, settlementId: destination.id, name: destination.name, gold, source: command.source })
+  emit(s, { type: 'teleported', at: { ...s.player.position }, fromMapId, settlementId: destination.id, name: destination.name, gold, source: command.source })
   emit(s, { type: 'save-due' })
   return { ok: true }
 }

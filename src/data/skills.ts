@@ -115,6 +115,8 @@ export interface ReactionEffect {
 
 /** 增益：持續一段時間，數值併入衍生數值。 */
 export interface BuffEffect {
+  /** 同類藥水和法術只保留最後一次施加的效果與時間。 */
+  readonly group?: string
   readonly kind: 'buff'
   readonly durationMs: number
   /** 近戰傷害提升的百分比，以含裝備的近戰傷害計算。 */
@@ -451,7 +453,7 @@ export const skills: Skills = {
   },
   'ward-of-ash': {
     name: '魔抗屏障',
-    description: '60 秒內魔法抗性 +6，可施放在同伴身上',
+    description: '對自己施放時，60 秒內魔法抗性 +6。可指定同伴，但同伴受魔法傷害時不計魔抗。',
     mpCost: 20,
     cooldownMs: 30_000,
     tier: 3,
@@ -755,5 +757,69 @@ export const skills: Skills = {
     tier: 5,
     spell: true,
     effect: { kind: 'summon', companionKind: 'forge-wraith', count: 1, durationMs: 240_000, power: 'caster-level' },
+  },
+  'swift-wind': {
+    name: '疾行術',
+    description: '180 秒內攻擊與移動速度各 +25。與綠色藥水、強效綠色藥水只保留最後一次效果，時間重算',
+    mpCost: 12,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'haste', durationMs: 180_000, bonuses: { attackSpeed: 25, moveSpeed: 25 } },
+  },
+  'giant-strength': {
+    name: '巨力術',
+    description: '300 秒內力量 +3。與巨力藥劑只保留最後一次效果，時間重算',
+    mpCost: 8,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'might', durationMs: 300_000, attributes: { str: 3 } },
+  },
+  'cats-grace': {
+    name: '靈巧術',
+    description: '300 秒內敏捷 +3。與靈巧藥劑只保留最後一次效果，時間重算',
+    mpCost: 8,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'agility', durationMs: 300_000, attributes: { dex: 3 } },
+  },
+  'stone-skin': {
+    name: '岩膚術',
+    description: '240 秒內防禦 +5。與鐵皮藥劑只保留最後一次效果，時間重算',
+    mpCost: 10,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'skin', durationMs: 240_000, bonuses: { defense: 5 } },
+  },
+  'blade-blessing': {
+    name: '祝刃術',
+    description: '240 秒內近戰與遠程傷害各 +4。重施會重新計時，效果不累加',
+    mpCost: 12,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'blade', durationMs: 240_000, bonuses: { meleeDamage: 4, rangedDamage: 4 } },
+  },
+  'clear-mind': {
+    name: '凝神術',
+    description: '180 秒內魔力回復 +3。與藍色藥水只保留最後一次效果，時間重算',
+    mpCost: 10,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'focus', durationMs: 180_000, bonuses: { mpRegen: 3 } },
+  },
+  'life-bloom': {
+    name: '回春術',
+    description: '30 秒內每秒回復最大 HP 的 1%。重施會重新計時，效果不累加',
+    mpCost: 16,
+    cooldownMs: 20_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'bloom', durationMs: 30_000, regenPercent: 1 },
+  },
+  'arcane-fire': {
+    name: '熾魂術',
+    description: '180 秒內魔法傷害 +5。與智慧藥水只保留最後一次效果，時間重算',
+    mpCost: 14,
+    cooldownMs: 10_000,
+    spell: true,
+    effect: { kind: 'buff', group: 'wisdom', durationMs: 180_000, bonuses: { magicDamage: 5 } },
   },
 }

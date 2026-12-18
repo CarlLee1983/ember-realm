@@ -27,12 +27,12 @@ function isSlot(slot: number): boolean {
 /** 放得進快捷欄的條件：技能存在、已學會而且不是被動，或道具存在且是有效果的消耗品。 */
 function checkEntry(entry: HotbarEntry, skills: Skills, items: Items, learned: readonly string[]): 'unknown-skill' | 'not-learned' | 'passive-skill' | 'item-not-found' | 'not-usable' | null {
   if (entry.kind === 'skill') {
-    const skill = skills[entry.skillId]
+    const skill = Object.hasOwn(skills, entry.skillId) ? skills[entry.skillId] : undefined
     if (!skill) return 'unknown-skill'
     if (skill.effect.kind === 'passive') return 'passive-skill'
     return learned.includes(entry.skillId) ? null : 'not-learned'
   }
-  const def = items[entry.itemId]
+  const def = Object.hasOwn(items, entry.itemId) ? items[entry.itemId] : undefined
   if (!def) return 'item-not-found'
   return def.use ? null : 'not-usable'
 }

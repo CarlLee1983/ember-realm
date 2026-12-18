@@ -27,7 +27,7 @@ describe('耗 HP 的技能', () => {
     expect(game.snapshot().character).toMatchObject({ hp: 88 })
     expect(game.drainEvents()).toEqual([
       { type: 'skill-used', skillId: 'bloodstrike', name: '耗血重擊' },
-      { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 57 },
+      { type: 'attack', skillId: 'bloodstrike', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 57 },
     ])
   })
 

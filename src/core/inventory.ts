@@ -212,6 +212,7 @@ export interface InventorySnapshot {
   readonly weight: number
   /** 負重上限；建角前為 0。 */
   readonly capacity: number
+  readonly expeditionCarry?: true
   readonly load: LoadBand
 }
 
@@ -219,12 +220,12 @@ export interface InventorySnapshot {
 export type StatsFor = (inventory: InventoryState) => DerivedStats
 
 /** 這件裝備會穿進的格：同欄位有空格就用空格（戒指），沒有就取代第一格。 */
-function targetCell(inventory: InventoryState, slotId: string): number {
+export function targetCell(inventory: InventoryState, slotId: string): number {
   const cells = inventory.equipment[slotId] ?? []
   return Math.max(0, cells.indexOf(null))
 }
 
-function statsIfEquipped(inventory: InventoryState, statsFor: StatsFor | null, info: ItemInfo): DerivedStats | null {
+export function statsIfEquipped(inventory: InventoryState, statsFor: StatsFor | null, info: ItemInfo): DerivedStats | null {
   const slotId = info.kind === 'ammo' ? null : slotIdOf(info)
   const cells = slotId === null ? undefined : inventory.equipment[slotId]
   if (slotId === null || !cells || !statsFor) return null
@@ -239,7 +240,7 @@ export function wornIn(inventory: InventoryState, slotId: string, index = 0): It
 }
 
 /** statsFor、learnOf 為 null 表示還沒有角色：沒有穿上後的數值與學習狀態，負重上限為 0。 */
-export function inventorySnapshot(inventory: InventoryState, rules: GearRules, statsFor: StatsFor | null, learnOf: ((itemId: string) => LearnInfo | null) | null): InventorySnapshot {
+export function inventorySnapshot(inventory: InventoryState, rules: GearRules, statsFor: StatsFor | null, learnOf: ((itemId: string) => LearnInfo | null) | null, expeditionCarry?: true): InventorySnapshot {
   const { items } = rules
   const entries = inventory.pack.flatMap(({ itemId, enhancement, quantity, remainingMs }) => {
     const item = instanceInfo(rules, { itemId, enhancement })
@@ -260,17 +261,32 @@ export function inventorySnapshot(inventory: InventoryState, rules: GearRules, s
     weaponType: itemInfo(items, wornIn(inventory, weaponSlotId)?.itemId ?? '')?.weaponType ?? null,
     weight,
     capacity,
-    load: loadBand(weight, capacity),
+    ...(expeditionCarry && { expeditionCarry }),
+    load: loadBand(weight, capacity, expeditionCarry),
   })
 }
 
-/** 限時道具帶存檔的剩餘毫秒（超過期限夾回期限、已歸零的丟掉；沒帶的存檔在 parseSave 就被拒，到這裡是呼叫端的錯）；其他道具照強化階夾值放進背包。 */
-function restoreEntry(state: InventoryState, rules: GearRules, entry: SaveInventory['pack'][number]): InventoryState {
-  const timed = rules.items[entry.itemId]?.timed
-  if (!timed) return addItem(state, rules.items, entry.itemId, entry.quantity, legalEnhancement(rules, entry))
-  if (entry.remainingMs === undefined) throw new Error(`限時道具缺少剩餘毫秒：${entry.itemId}`)
-  const remainingMs = Math.min(entry.remainingMs, timed.durationMs)
-  return remainingMs > 0 ? { ...state, pack: addTimed(state.pack, entry.itemId, entry.quantity, remainingMs) } : state
+/** 只建立這一份新背包。逐列複製先前的所有實例，會讓大型存檔的還原時間隨列數平方成長。 */
+function restorePack(saved: SaveInventory['pack'], rules: GearRules): PackEntry[] {
+  const pack: PackEntry[] = []
+  const stacks = new Map<string, number>()
+  for (const entry of saved) {
+    const { itemId, quantity } = entry
+    if (!Object.hasOwn(rules.items, itemId)) continue
+    const { timed, kind } = rules.items[itemId]
+    if (timed) {
+      if (entry.remainingMs === undefined) throw new Error(`限時道具缺少剩餘毫秒：${itemId}`)
+      const remainingMs = Math.min(entry.remainingMs, timed.durationMs)
+      if (remainingMs > 0) pack.push(...addTimed([], itemId, quantity, remainingMs))
+    } else if (isStackable(kind)) {
+      const index = stacks.get(itemId) ?? pack.length
+      stacks.set(itemId, index)
+      pack[index] = { itemId, enhancement: 0, quantity: (pack[index]?.quantity ?? 0) + quantity }
+    } else {
+      pack.push(...addToPack([], rules.items, itemId, quantity, legalEnhancement(rules, entry)))
+    }
+  }
+  return pack
 }
 
 /**
@@ -279,19 +295,18 @@ function restoreEntry(state: InventoryState, rules: GearRules, entry: SaveInvent
  */
 export function restoreInventory(saved: SaveInventory, rules: GearRules): InventoryState {
   const { items, slots } = rules
-  const known = (itemId: string) => itemInfo(items, itemId) !== null
-  const packed = saved.pack.filter(entry => known(entry.itemId)).reduce((state, entry) => restoreEntry(state, rules, entry), emptyInventory(slots))
+  const pack = restorePack(saved.pack, rules)
   const fits = (cell: ItemInstance | null, slotId: string): cell is ItemInstance => {
     const info = cell === null ? null : itemInfo(items, cell.itemId)
     return info !== null && info.kind !== 'ammo' && slotIdOf(info) === slotId
   }
   const equipment = Object.fromEntries(
-    Object.entries(packed.equipment).map(([slotId, cells]) => [slotId, cells.map((_, index) => {
+    Object.entries(emptyEquipment(slots)).map(([slotId, cells]) => [slotId, cells.map((_, index) => {
       const cell = saved.equipment[slotId]?.[index] ?? null
       return fits(cell, slotId) ? { itemId: cell.itemId, enhancement: legalEnhancement(rules, cell) } : null
     })]),
   )
   const ammoInfo = saved.ammo ? itemInfo(items, saved.ammo.itemId) : null
   const ammo = saved.ammo && ammoInfo?.kind === 'ammo' ? { itemId: saved.ammo.itemId, quantity: Math.min(saved.ammo.quantity, ammoInfo.ammo?.stackLimit ?? saved.ammo.quantity) } : null
-  return { ...packed, gold: saved.gold, equipment, ammo }
+  return { pack, gold: saved.gold, equipment, ammo }
 }

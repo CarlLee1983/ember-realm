@@ -1,7 +1,7 @@
 import type { CompanionOrder } from '../../core/companions'
 import type { CompanionSnapshot } from '../../core/companion-snapshot'
 import type { Game } from '../../core/game'
-import { monsterIcon } from '../art'
+import { companionArt } from '../art'
 import { companionTargeting, type CompanionTarget } from '../companion-targeting'
 import { confirmDialog } from './confirm-dialog'
 import { button, el } from './dom'
@@ -14,10 +14,6 @@ const hintOf = (message: string) => (companionTargeting.pending() === null ? mes
 /** 剩餘時間以分鐘顯示（進位），同伴列才不會每秒重建而閃爍。 */
 const minutes = (ms: number) => Math.ceil(ms / 60_000)
 
-/** 同伴列占用的高度加上與下方視窗的間隔，寫進這個 CSS 變數，左槽視窗的上緣與最大高度據此下移。 */
-const heightVariable = '--companion-bar-height'
-const gapBelow = 8
-
 interface Row {
   readonly element: HTMLElement
   /** 就地更新每一步都在變的數值（HP 條與護盾），不重建按鈕。 */
@@ -25,7 +21,7 @@ interface Row {
 }
 
 /**
- * 同伴列（DOM 常駐、不是視窗）：畫布左上角，標頭是名額「已用／總額」，每個同伴一列（圖示、名稱、HP 條與增益護盾、剩餘分鐘、
+ * 同伴列（DOM 常駐、不是視窗）：依開窗狀態分欄，標頭是名額「已用／總額」，每個同伴一列（圖示、名稱、HP 條與增益護盾、剩餘分鐘、
  * 跟隨／攻擊／待命／解散四個按鈕），兩個以上多一列「全部」；沒有同伴就整個不顯示。指令一律經核心的 companion-command，
  * 解散先彈統一確認元件；攻擊在玩家已鎖定怪物時直接下令，否則進入點選模式（場景處理下一次點擊，Esc 取消）。
  */
@@ -86,7 +82,7 @@ export function mountCompanionBar(root: HTMLElement, game: Game): void {
       el(
         'div',
         { class: 'companion-line' },
-        artIcon(monsterIcon(companion.art)),
+        artIcon(companionArt(companion.kind)),
         el('span', { class: 'companion-name', 'data-testid': 'companion-name' }, companion.name),
         ...(companion.remainingMs === null ? [] : [el('span', { class: 'companion-minutes', 'data-testid': 'companion-minutes' }, `剩 ${minutes(companion.remainingMs)} 分鐘`)]),
       ),
@@ -123,11 +119,6 @@ export function mountCompanionBar(root: HTMLElement, game: Game): void {
       hintOf(message),
     ])
 
-  function setHeight(height: number) {
-    const value = `${height}px`
-    if (root.style.getPropertyValue(heightVariable) !== value) root.style.setProperty(heightVariable, value)
-  }
-
   function sync() {
     const snapshot = game.snapshot()
     const picking = companionTargeting.pending()
@@ -137,7 +128,6 @@ export function mountCompanionBar(root: HTMLElement, game: Game): void {
       panel?.remove()
       panel = null
       shown = ''
-      setHeight(0)
     } else {
       const key = keyOf(snapshot)
       if (!panel || key !== shown) {
@@ -146,7 +136,6 @@ export function mountCompanionBar(root: HTMLElement, game: Game): void {
         else root.append(next)
         panel = next
         shown = key
-        setHeight(panel.offsetHeight + gapBelow)
       } else {
         for (const row of rows) {
           const companion = snapshot.companions.find(({ id }) => id === row.id)

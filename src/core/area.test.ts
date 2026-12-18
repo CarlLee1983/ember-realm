@@ -51,8 +51,8 @@ describe('直線', () => {
     game.dispatch({ type: 'use-hotbar', slot: 0 })
 
     expect(game.drainEvents().filter(event => event.type === 'attack')).toEqual([
-      { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 13 },
-      { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 2 }, hit: false, damage: 0 },
+      { type: 'attack', skillId: 'pierce', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 13 },
+      { type: 'attack', skillId: 'pierce', attacker: { kind: 'player' }, target: { kind: 'monster', id: 2 }, hit: false, damage: 0 },
     ])
   })
 })

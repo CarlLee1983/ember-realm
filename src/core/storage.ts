@@ -31,7 +31,7 @@ export function savedSlotsUsed(entries: readonly { readonly itemId: string; read
   let slots = 0
   for (const { itemId, quantity } of entries) {
     const def = Object.hasOwn(items, itemId) ? items[itemId] : undefined
-    if (def && !isStackable(def.kind)) slots += quantity
+    if (def && (def.timed || !isStackable(def.kind))) slots += quantity
     else if (!stacks.has(itemId)) {
       stacks.add(itemId)
       slots += 1
@@ -43,6 +43,7 @@ export function savedSlotsUsed(entries: readonly { readonly itemId: string; read
 export function deposit(inventory: InventoryState, storage: Storage, items: Items, itemId: string, quantity: number, enhancement = 0): StorageChange {
   const removed = removeFromPack(inventory, items, itemId, quantity, enhancement)
   if (!removed.ok) return removed
+  if (!Number.isSafeInteger(countInPack(storage, itemId, enhancement) + quantity)) return { ok: false, reason: 'invalid-quantity' }
   const stored = addToPack(storage, items, itemId, quantity, enhancement)
   if (slotsUsed(stored) > storageRules.slotLimit) return { ok: false, reason: 'storage-full' }
   return { ok: true, inventory: removed.inventory, storage: stored }

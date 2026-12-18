@@ -8,14 +8,13 @@ import { playerWeapon } from './form-gear'
 import { activePassives, learnedPassives, type ActivePassives } from './passives'
 import { dropLoot } from './ground-items'
 import { attacked, damaged, freeTileNear, provoke, seesThroughStealthOf, spawnMonster, speedFactor, type MonsterState } from './monsters'
-import { startBossTimer } from './bosses'
+import { startBossTimer, startMonsterTimer } from './bosses'
 import { applyOnCompanion, resolveOnCompanion } from './companion-defense'
-import type { CompanionState } from './companions'
+import { occupiedTiles, type CompanionState } from './companions'
 import { applyMarks, brandedDamage, defenderOf } from './marks'
 import { monsterTurn } from './monster-ai'
 import { aimOf, chooseTarget } from './monster-target'
 import { continueCast, monsterCast } from './monster-spells'
-import { tileOf } from './map'
 import { adjustReputation } from './reputation'
 import { scaledExp } from './rates'
 import { recordKill } from './quests'
@@ -45,15 +44,16 @@ export function gainExperience(s: Session, state: CharacterState, amount: number
 }
 
 export function kill(s: Session, monster: MonsterState, state: CharacterState): CharacterState {
+  s.hitReactions?.monsters.delete(monster.id)
   s.monsters = s.monsters.filter(other => other.id !== monster.id)
   const { kindData } = monster
   if (s.target === monster.id) s.target = null
   emit(s, { type: 'killed', monsterId: monster.id })
   recordKill(s, monster.kind)
   if (kindData.boss) startBossTimer(s, monster, kindData.boss)
-  else s.respawns = [...s.respawns, { id: monster.id, at: s.timeMs + kindData.respawnMs }]
+  else startMonsterTimer(s, monster, kindData.respawnMs)
   const gained = gainExperience(s, state, scaledExp(monster.kindData.exp, s.rates))
-  dropLoot(s, monster)
+  dropLoot(s, monster, gained)
   return gainReputation(s, gained, monster.kindData.reputation)
 }
 
@@ -69,6 +69,7 @@ export function playerOffense(s: Session, state: CharacterState): CombatStats {
 
 /** 一次出手的附帶：遠程武器（事件據此帶 ranged 標記）、彈藥命中後依機率附帶的狀態、耗血重擊加在傷害上的固定值、命中後必掛的標記（烙痕、減防）。 */
 export interface Shot {
+  readonly skillId?: string
   readonly ranged?: boolean
   readonly onHit?: OnHitStatus
   readonly flatDamage?: number
@@ -103,7 +104,7 @@ export function hitMonster(s: Session, state: CharacterState, monster: MonsterSt
   const boosted = Math.round((struck * (100 + passives.damagePercent)) / 100)
   const branded = brandedDamage(monster, boosted)
   const damage = doubled ? branded * 2 : branded
-  emit(s, { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage, ...(shot.ranged ? { ranged: true as const } : {}) })
+  emit(s, { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: monster.id }, hit: roll.hit, damage, ...(shot.skillId !== undefined ? { skillId: shot.skillId } : {}), ...(shot.ranged ? { ranged: true as const } : {}) })
   const result = damageMonster(s, state, monster, damage)
   if (!result.monster) return result.state
   const afflicted = poisons.reduce((current, onHit) => inflictOnMonster(s, current, onHit.status, onHit.strength ?? 0, onHit.durationMs), result.monster)
@@ -128,7 +129,7 @@ function monsterAttackCompanion(s: Session, monster: MonsterState, companion: Co
   replaceMonster(s, attacked(monster, s.timeMs))
   const ranged = (monster.kindData.range ?? 1) > 1
   const result = resolveOnCompanion(s, companion, { kind: 'physical', attacker: monster.kindData, melee: !ranged })
-  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'companion', id: companion.id }, hit: result.hit, damage: result.damage, ...(ranged ? { ranged: true as const } : {}) })
+  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'companion', id: companion.id }, hit: result.hit, damage: result.damage, ...(ranged ? { ranged: true as const } : {}) }, result.absorbed)
   applyOnCompanion(s, companion, result)
 }
 
@@ -138,7 +139,7 @@ function monsterAttack(s: Session, state: CharacterState, monster: MonsterState)
   enterCombat(s)
   const ranged = (monster.kindData.range ?? 1) > 1
   const result = resolveIncoming(s, state, { kind: 'physical', attacker: monster.kindData, melee: !ranged })
-  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'player' }, hit: result.hit, damage: result.damage, ...(ranged ? { ranged: true as const } : {}) })
+  emit(s, { type: 'attack', attacker: { kind: 'monster', id: monster.id }, target: { kind: 'player' }, hit: result.hit, damage: result.damage, ...(ranged ? { ranged: true as const } : {}) }, result.absorbed)
   const hurt = applyHit(s, state, result)
   if (hurt.hp === 0) return die(s, hurt)
   return result.counter === null ? hurt : counterStrike(s, hurt, monster.id, result.counter)
@@ -155,11 +156,16 @@ export function monsterAct(s: Session, state: CharacterState, current: MonsterSt
     return state
   }
   const monster = chooseTarget(s, current)
+  const held = s.timeMs <= (s.hitReactions?.monsters.get(monster.id)?.until ?? -1)
   const aim = aimOf(s, monster)
   const speed = speedFactor(monster)
   const playerHidden = aim.companion === null && hasStatus(s.playerStatus, 'stealth') && !seesThroughStealthOf(monster.kindData)
-  const turn = monsterTurn(monster, { map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, target: aim.point, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
+  const turn = monsterTurn(monster, { held, map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, target: aim.point, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
   if (monster.casting) return continueCast(s, state, monster, monster.casting, turn.monster)
+  if (held) {
+    replaceMonster(s, turn.monster)
+    return state
+  }
   const cast = monster.kindData.spells ? monsterCast(s, state, turn.monster, turn.attack, aim.point) : null
   if (cast) return cast
   if (turn.attack && aim.companion) {
@@ -175,8 +181,7 @@ export function monsterAct(s: Session, state: CharacterState, current: MonsterSt
 export function respawnDue(s: Session) {
   for (const entry of s.respawns.filter(({ at }) => s.timeMs >= at)) {
     const spawn = s.map.monsterSpawns[entry.id - 1]
-    const occupied = [...s.monsters.map(monster => tileOf(monster.position)), tileOf(s.player.position)]
-    const at = spawn && freeTileNear(s.map, spawn.at, occupied)
+    const at = spawn && freeTileNear(s.map, spawn.at, occupiedTiles(s))
     if (!at) continue
     s.monsters = [...s.monsters, spawnMonster(s.map, s.monsterKinds, entry.id - 1, at)].sort((a, b) => a.id - b.id)
     s.respawns = s.respawns.filter(other => other !== entry)

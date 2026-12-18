@@ -1,0 +1,179 @@
+import { expect, it } from 'vitest'
+import { classes } from '../data/classes'
+import { huntId, huntKinds, huntWorld } from '../data/hunts'
+import { quests } from '../data/quests'
+import { skills } from '../data/skills'
+import { zoneFixture } from './balance-fixture'
+import { balanceGear } from './balance-game'
+import { createGame } from './game'
+import { parseMap, type GameMap } from './map'
+import { allySkills, castOn } from './test-allies'
+import { bossKind, collectUntil, createGameWithCharacter, gameOptionsOf, monsterKind, testSkills } from './test-support'
+import { withOverland } from './overland'
+
+const world = withOverland(huntWorld)
+
+function arrive(mapId: string, x: number, y: number) {
+  const save = zoneFixture('warden', 'scorch-canyon')
+  save.player = { mapId, x, y }
+  return createGame({
+    ...balanceGear, equipmentSlots: balanceGear.slots, world, monsterKinds: huntKinds, skills, classes, quests,
+    idlePatrol: true, save, random: () => { throw new Error('巡邏不應取用戰鬥亂數') },
+  })
+}
+
+it('站在爐火鎮城門，鄰區的灰燼甲蟲會錯開起步，巡邏不取戰鬥亂數', () => {
+  const game = arrive('town', 11, 18)
+  const group = game.snapshot().monsters.filter(m => m.kind === 'ash-beetle')
+  expect(group.length).toBeGreaterThanOrEqual(4)
+  const starts = new Map<number, number>()
+  for (let ms = 100; ms <= 4000; ms += 100) {
+    game.advance(100)
+    const { monsters } = game.snapshot()
+    for (const home of group) {
+      const m = monsters.find(other => other.id === home.id)!
+      if (m.x !== home.x || m.y !== home.y) {
+        expect(m.mode).toBe('idle')
+        if (!starts.has(m.id)) starts.set(m.id, ms)
+      }
+    }
+  }
+  expect(starts.size).toBe(group.length)
+  expect(new Set(starts.values()).size).toBeGreaterThanOrEqual(3)
+})
+
+function enter(map: GameMap) {
+  const monsterKinds = {
+    tame: monsterKind({ tame: true }), passive: monsterKind(), boss: bossKind(),
+    guard: monsterKind({ behaviour: 'aggressive', moveSpeed: 2, sightRange: 4.5 }),
+  }
+  const options = { monsterKinds, random: () => 0, skills: { ...testSkills, taunt: allySkills.taunt }, learned: ['taunt'] }
+  const save = createGameWithCharacter(map, options).save(new Date())!
+  return createGame({ ...gameOptionsOf(map, options), save, idlePatrol: true })
+}
+
+it('狹道兩隻只可輪流進入同一空格，避開玩家、生成點、NPC、落腳點、傳送門與安全區；首領留在原地', () => {
+  const at = (x: number) => ({ x, y: 0 })
+  const game = enter(parseMap(['..............'], at(0), [1, 3, 5, 7, 9].map(x => ({ kind: x === 1 ? 'tame' : 'passive', at: at(x) })), {
+    npcs: [{ role: 'storekeeper', id: 'store', name: '倉庫', at: at(4) }],
+    portals: [{ at: at(8), to: 'main', arrival: at(6) }],
+    safeZone: [{ ...at(10), width: 1, height: 1 }],
+    bossSpawns: [{ id: 'boss', at: at(12), kind: 'boss' }],
+  }))
+  const moved = new Set<number>()
+  for (let tick = 0; tick < 200; tick++) {
+    game.advance(100)
+    const positions = game.snapshot().monsters.map(m => m.x)
+    expect(positions.slice(2)).toEqual([5, 7, 9, 12])
+    expect(positions[0]).toBeGreaterThanOrEqual(1)
+    expect(positions[1]).toBeLessThanOrEqual(3)
+    expect(positions[1]! - positions[0]!).toBeGreaterThanOrEqual(1)
+    if (positions[0] === 2) moved.add(1)
+    if (positions[1] === 2) moved.add(3)
+  }
+  expect(moved).toEqual(new Set([1, 3]))
+})
+
+it('巡邏途中受嘲諷會原地轉追玩家，玩家退回安全區後走回生成點重新停留', () => {
+  const game = enter(parseMap(['........'], { x: 1, y: 0 }, [{ kind: 'passive', at: { x: 5, y: 0 } }], {
+    safeZone: [{ x: 0, y: 0, width: 1, height: 1 }],
+  }))
+  const monster = () => game.snapshot().monsters[0]
+  collectUntil(game, () => Math.abs(monster().x - 5) > 0.25, 4000)
+  const interrupted = monster().x
+  expect(Number.isInteger(interrupted)).toBe(false)
+  expect(castOn(game, 'taunt')).toEqual({ ok: true })
+  expect(monster()).toMatchObject({ mode: 'aggro', x: interrupted })
+  game.advance(500)
+  expect(monster().x).toBeLessThan(4.5)
+  game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
+  collectUntil(game, () => monster().mode === 'idle', 2000)
+  expect(monster()).toMatchObject({ mode: 'idle', x: 5 })
+  game.advance(900)
+  expect(monster().x).toBe(5)
+})
+
+it('主動怪巡邏時發現玩家立即轉追，慢速怪的巡邏仍比追擊慢', () => {
+  const game = enter(parseMap(['......'], { x: 0, y: 0 }, [{ kind: 'guard', at: { x: 5, y: 0 } }]))
+  const monster = () => game.snapshot().monsters[0]
+  collectUntil(game, () => monster().x < 5, 4000)
+  const start = monster().x
+  game.advance(200)
+  expect(monster().mode).toBe('idle')
+  expect(start - monster().x).toBeGreaterThan(0.22)
+  expect(start - monster().x).toBeLessThan(0.4)
+  collectUntil(game, () => monster().mode === 'aggro', 500)
+  expect(monster().mode).toBe('aggro')
+  expect(monster().x).toBeGreaterThan(4.45)
+  expect(monster().x).toBeLessThanOrEqual(4.5)
+})
+
+it('地城的飛行怪和化身獵物也會巡邏，遠處獵物休眠', () => {
+  const game = arrive('dungeon', 11, 1)
+  const start = game.snapshot().monsters
+  const moved = new Set<string>()
+  for (let i = 0; i < 40; i++) {
+    game.advance(100)
+    for (const m of game.snapshot().monsters) {
+      const home = start.find(other => other.id === m.id)!
+      if (m.x === home.x && m.y === home.y) continue
+      expect(Math.hypot(m.x - home.x, m.y - home.y)).toBeLessThanOrEqual(2)
+      moved.add(m.kind)
+    }
+  }
+  expect(moved.has('slag-bat')).toBe(true)
+  expect(moved.has(huntId('thorn-marten'))).toBe(true)
+  expect(moved.has(huntId('clay-shell'))).toBe(false)
+})
+
+it('鎖定巡邏中的被動怪後不再走下一步，近戰可追上、擊殺，重生後才重新巡邏', () => {
+  const game = enter(parseMap(['.'.repeat(19)], { x: 0, y: 0 }, [{ kind: 'passive', at: { x: 16, y: 0 } }]))
+  const monster = () => game.snapshot().monsters[0]
+  collectUntil(game, () => !Number.isInteger(monster().x), 4000)
+  expect(Number.isInteger(monster().x)).toBe(false)
+  expect(game.dispatch({ type: 'attack', monsterId: 1 })).toEqual({ ok: true })
+  game.advance(900)
+  const stopped = monster().x
+  expect(Number.isInteger(stopped)).toBe(true)
+  game.advance(1800)
+  expect(monster()).toMatchObject({ x: stopped, mode: 'idle' })
+  const events = collectUntil(game, events => events.some(e => e.type === 'monster-respawned'), 20_000)
+  expect(events).toContainEqual({ type: 'killed', monsterId: 1 })
+  expect(events).toContainEqual({ type: 'monster-respawned', monsterId: 1 })
+  const home = monster().x
+  game.advance(900)
+  expect(monster().x).toBe(home)
+  collectUntil(game, () => monster().x !== home, 4000)
+  expect(monster().x).not.toBe(home)
+})
+
+it('遠處休眠，玩家靠近才分別起步，離開範圍仍走完當步', () => {
+  const game = enter(parseMap(Array(5).fill('.'.repeat(32)), { x: 0, y: 2 },
+    [0, 4].map(y => ({ kind: 'passive', at: { x: 24, y } }))))
+  const positions = () => game.snapshot().monsters.map(({ x, y }) => [x, y])
+  const home = positions()
+  game.advance(5000)
+  expect(positions()).toEqual(home)
+  game.dispatch({ type: 'move', to: { x: 4, y: 2 } })
+  game.advance(1600)
+  expect(positions()).toEqual(home)
+  const starts = new Set<number>()
+  const seen = new Set<number>()
+  for (let ms = 0; ms < 3200; ms += 50) {
+    game.advance(50)
+    positions().forEach(([x, y], i) => {
+      if (!seen.has(i) && (x !== home[i][0] || y !== home[i][1])) {
+        seen.add(i)
+        starts.add(ms)
+      }
+    })
+    if (starts.size === 2) break
+  }
+  expect(starts.size).toBe(2)
+  game.dispatch({ type: 'move', to: { x: 0, y: 2 } })
+  game.advance(2000)
+  const stopped = positions()
+  expect(stopped.flat().every(Number.isInteger)).toBe(true)
+  game.advance(3000)
+  expect(positions()).toEqual(stopped)
+})

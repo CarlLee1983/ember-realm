@@ -1,3 +1,4 @@
+import { defaultGender, isGender, type Gender } from '../data/appearance'
 import { characterRules, growthRules } from '../data/character'
 import type { ClassDef, Classes } from '../data/classes'
 import { freezeDeep } from './events'
@@ -12,7 +13,7 @@ export { attributeKeys, characterRules, deriveStats, expToNextLevel, growthRules
 export { derivedStatKeys, nextThreshold, type DerivedStatKey, type Threshold } from './stats'
 
 export type CreationPointsRejection = 'invalid-points' | 'points-sum-mismatch' | 'attribute-over-cap'
-export type CreationRejection = 'invalid-name' | 'unknown-class' | CreationPointsRejection
+export type CreationRejection = 'invalid-name' | 'unknown-class' | 'invalid-gender' | CreationPointsRejection
 
 /** 控制字元與格式字元（零寬空白、RTL 反轉等）都看不見，名稱不得含有。 */
 const invisibleCharacter = /[\p{Cc}\p{Cf}]/u
@@ -46,11 +47,13 @@ export function findClass(classes: Classes, classId: string): ClassDef | null {
   return Object.hasOwn(classes, classId) ? (classes[classId] ?? null) : null
 }
 
-/** 建角指令的檢查，核心與建角畫面共用，依序是名稱、職業 id、配點（點數與上限讀該職業的資料）；通過回傳 null。 */
-export function checkCreation(name: string, classId: string, points: Attributes, classes: Classes): CreationRejection | null {
+/** 建角指令的檢查，核心與建角畫面共用，依序是名稱、職業 id、性別、配點（點數與上限讀該職業的資料）；通過回傳 null。 */
+export function checkCreation(name: string, classId: string, points: Attributes, classes: Classes, gender?: Gender): CreationRejection | null {
   if (!isValidName(name)) return 'invalid-name'
   const classDef = findClass(classes, classId)
-  return classDef ? checkCreationPoints(points, classDef) : 'unknown-class'
+  if (!classDef) return 'unknown-class'
+  if (gender !== undefined && !isGender(gender)) return 'invalid-gender'
+  return checkCreationPoints(points, classDef)
 }
 
 export type AllocationRejection = 'invalid-points' | 'insufficient-points' | 'over-attribute-cap'
@@ -66,6 +69,7 @@ export function checkAllocation(points: Partial<Attributes>, unspentPoints: numb
 export interface CharacterState extends RecoveryLedger, ReputationHolder {
   readonly name: string
   readonly classId: string
+  readonly gender: Gender
   readonly level: number
   /** 曾經到過的最高等級；降級後再升回去不會重複得到屬性點。 */
   readonly highestLevel: number
@@ -94,12 +98,13 @@ export interface CharacterSnapshot extends CharacterState {
   readonly reset: ResetPlan
 }
 
-export function newCharacter(name: string, points: Attributes, classId: string, classDef: ClassDef): CharacterState {
+export function newCharacter(name: string, points: Attributes, classId: string, classDef: ClassDef, gender: Gender = defaultGender(classId)): CharacterState {
   const attributes = mapAttributes(key => classDef.attributes[key] + points[key])
   const derived = deriveStats(attributes, characterRules.startingLevel, classDef)
   return {
     name: normalizeName(name),
     classId,
+    gender,
     level: characterRules.startingLevel,
     highestLevel: characterRules.startingLevel,
     exp: 0,

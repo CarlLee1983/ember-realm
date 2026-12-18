@@ -12,14 +12,14 @@ export function isEpicLoot(loot: Loot): loot is ItemLoot {
   return loot.kind === 'item' && loot.rarity === 'epic'
 }
 
-/** 掉在地上的史詩道具；不是這種事件就回傳 null。 */
+/** 怪物掉落的史詩道具；不是這種事件就回傳 null。 */
 export function epicDrop(event: GameEvent): ItemLoot | null {
-  return event.type === 'loot-dropped' && isEpicLoot(event.loot) ? event.loot : null
+  return (event.type === 'loot-dropped' || event.type === 'loot-bagged') && isEpicLoot(event.loot) ? event.loot : null
 }
 
-/** 掉在地上的值得提示的道具；不是這種事件就回傳 null。 */
+/** 怪物掉落的值得提示的道具；不是這種事件就回傳 null。 */
 export function notableDrop(event: GameEvent): ItemLoot | null {
-  return event.type === 'loot-dropped' && isNotableLoot(event.loot) ? event.loot : null
+  return (event.type === 'loot-dropped' || event.type === 'loot-bagged') && isNotableLoot(event.loot) ? event.loot : null
 }
 
 /** 值得提示的道具在地上停留到期消失。 */
@@ -29,5 +29,5 @@ export function notableExpiry(event: GameEvent): ItemLoot | null {
 
 /** 撿起金幣。 */
 export function goldPickup(event: GameEvent): GoldLoot | null {
-  return event.type === 'picked-up' && event.loot.kind === 'gold' ? event.loot : null
+  return (event.type === 'picked-up' || event.type === 'loot-bagged') && event.loot.kind === 'gold' ? event.loot : null
 }

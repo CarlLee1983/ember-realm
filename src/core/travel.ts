@@ -1,5 +1,6 @@
 import type { CharacterState } from './character'
 import { applyDeath } from './death'
+import { HitReactions } from './hit-reactions'
 import { placeLoot } from './ground-items'
 import { itemLoot } from './loot'
 import { itemRef } from './items'
@@ -14,11 +15,13 @@ import { noStatus } from './status'
 import { portalAt, tileOf, type Tile } from './map'
 import { discoverSettlement, homeOf, syncZone } from './places'
 import { emit, findersOf, playerStats, type Session } from './session'
-import { mapOf, type MapId } from './world'
+import { physicalMap, sameSpace } from './overland'
+import type { MapId } from './world'
 import { deathGradeAt, type SettlementRef } from './zones'
 
 /** 把玩家放到某一格並解除所有鎖定（追擊、撿取、互動、移動路徑）。 */
 function placePlayer(s: Session, at: Tile) {
+  if (s.hitReactions) s.hitReactions = new HitReactions()
   s.player = { position: at, route: [], chaseGoal: null }
   s.target = null
   s.pendingSkill = null
@@ -26,34 +29,36 @@ function placePlayer(s: Session, at: Tile) {
   s.interactTarget = null
 }
 
-/** 換到另一張地圖：怪物只存在於目前的地圖，進場時依生成點重新生成，之前排隊的重生一併作廢（首領的計時不作廢，見 bosses.ts）；地上的道具各留在自己的地圖；同伴全部一起帶過來。 */
+/** 換到另一個空間：怪物只存在於目前的空間，進場時依生成點重新生成，之前排隊的重生一併作廢（首領的計時不作廢，見 bosses.ts）；地上的道具各留在自己的地圖；同伴全部一起帶過來。 */
 function enterMap(s: Session, id: MapId, arrival: Tile) {
   s.mapId = id
-  s.map = mapOf(s.world, id)
+  s.map = physicalMap(s.world, id)
   const { player, monster, companion } = findersOf(s, id)
   s.pathfinder = player
   s.monsterPathfinder = monster
   s.companionPathfinder = companion
   placePlayer(s, arrival)
-  s.monsters = monstersOnEntry(s)
-  s.respawns = []
+  s.monsters = monstersOnEntry(s, arrival)
   carryCompanions(s)
   emit(s, { type: 'map-changed', mapId: id, name: s.map.name })
   discoverSettlement(s)
   syncZone(s)
 }
 
-/** 把玩家送回目前所在練功區綁定的據點出生點；回城與死亡重生共用。已在那個據點的地圖時只是回到出生點，怪物解除鎖定。 */
-function moveToSettlement(s: Session) {
-  const home = homeOf(s)
-  if (s.mapId !== home.mapId) {
-    enterMap(s, home.mapId, mapOf(s.world, home.mapId).spawn)
+/** 回城、重生與傳送共用落點。戶外據點之間只移動隊伍，保留怪物與重生計時。 */
+function moveToSettlement(s: Session, home = homeOf(s)) {
+  travelTo(s, home.mapId, physicalMap(s.world, home.mapId).spawn)
+}
+
+export function travelTo(s: Session, mapId: MapId, at: Tile) {
+  if (!sameSpace(s.world, s.mapId, mapId)) {
+    enterMap(s, mapId, at)
     return
   }
-  placePlayer(s, s.map.spawn)
-  s.monsters = s.monsters.map(calm)
-  carryCompanions(s)
+  placePlayer(s, at)
+  if (!s.world.overland) s.monsters = s.monsters.map(calm)
   syncZone(s)
+  carryCompanions(s)
 }
 
 /**
@@ -90,14 +95,14 @@ export function die(s: Session, state: CharacterState): CharacterState {
   return { ...death.state, hp: stats.hpMax, mp: stats.mpMax, satiety: satietyAfterRespawn(death.state.satiety) }
 }
 
-/** 傳送：直接站到目的據點的出生點（清掉路徑與鎖定，怪物依進場規則重生）；不算戰鬥，不動自然回復的計時。 */
+/** 傳送：直接站到目的據點的出生點（清掉路徑與鎖定）；不算戰鬥，不動自然回復的計時。 */
 export function teleportToSettlement(s: Session, destination: SettlementRef) {
-  enterMap(s, destination.mapId, mapOf(s.world, destination.mapId).spawn)
+  moveToSettlement(s, destination)
 }
 
 export function returnToSettlement(s: Session) {
   moveToSettlement(s)
-  emit(s, { type: 'returned-to-settlement' })
+  emit(s, { type: 'returned-to-settlement', at: { ...s.player.position } })
   emit(s, { type: 'save-due' })
 }
 

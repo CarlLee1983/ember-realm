@@ -123,6 +123,24 @@ describe('施放條件', () => {
     expect(far.snapshot().character).toMatchObject({ mp: 29 })
   })
 
+  it('未開啟受擊硬直時，法術追近只走到火矢射程，施放後保留站位', () => {
+    const marked = monsterKind({ maxHp: 500, behaviour: 'aggressive', range: 10, sightRange: 10, attackIntervalMs: 60000 })
+    const game = caster(marked, {}, null, parseMap(['............'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 9, y: 0 } }]))
+    expect(cast(game, 'firebolt')).toEqual({ ok: true })
+    game.advance(2000)
+    expect(game.snapshot().player).toMatchObject({ x: 3, y: 0, target: 1 })
+    expect(game.snapshot().character?.mp).toBe(29)
+  })
+
+  it.each([false, true])('追近途中換到無效目標，依戰鬥模式處理待放的火矢，硬直模式 %s', hitReactions => {
+    const game = caster(dummy, { hitReactions }, null, parseMap(['............'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 9, y: 0 } }]))
+    expect(cast(game, 'firebolt')).toEqual({ ok: true })
+    expect(game.dispatch({ type: 'attack', monsterId: 999 })).toEqual({ ok: false, reason: 'monster-not-found' })
+    game.advance(1200)
+    expect(game.drainEvents().filter(event => event.type === 'skill-used')).toHaveLength(hitReactions ? 1 : 0)
+    expect(game.snapshot().character?.mp).toBe(hitReactions ? 29 : 34)
+  })
+
   it('MP 不足被拒，什麼都不發生', () => {
     const game = caster(dummy, { character: { mp: 4 } })
 

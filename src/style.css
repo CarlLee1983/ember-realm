@@ -10,3 +10,36 @@ body {
   width: 100vw;
   height: 100vh;
 }
+
+#enter-world {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  text-align: center;
+  background: radial-gradient(ellipse, #0d0908a6, #090705ec 86%), url('/illustrations/ui/hall.png') center / cover #100d0b;
+  color: #ffe9c6;
+  font: 16px/1.6 system-ui, sans-serif;
+  text-shadow: 0 2px 5px #000;
+}
+body:has(#enter-world) #overlay { visibility: hidden; }
+#enter-world span { font: bold 14px Georgia, serif; letter-spacing: .38em; padding-left: .38em; color: #dca96c; }
+#enter-world h1 {
+  font: bold clamp(42px, 9vh, 78px)/1.2 "Songti TC", "PMingLiU", serif;
+  letter-spacing: .18em;
+  padding-left: .18em;
+  margin: 0 0 18px;
+}
+#enter-world progress { width: min(320px, 68vw); height: 9px; accent-color: #dd9b49; }
+#enter-world p { margin: 0; max-width: min(22em, 80vw); }
+#enter-world button {
+  color: inherit;
+  background: #432616;
+  border: 1px solid #be8956;
+  padding: 8px 24px;
+  font: inherit;
+  cursor: pointer;
+}
