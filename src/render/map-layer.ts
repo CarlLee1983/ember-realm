@@ -12,6 +12,8 @@ import { regionAt, spaceOf } from '../core/overland'
 import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type LandscapeSection } from './landscape-layout'
 import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
+import { hallCenters, skylightTexture } from './hall-floor'
+import { dungeonFloor, dungeonWalls, dungeonWallTexture, underground } from './dungeon-terrain'
 import { Ambient } from './ambient'
 import { variantFor } from './art'
 import { depthOf, project, TILE } from './iso'
@@ -194,6 +196,7 @@ class MapSection {
   private drawGround() {
     const { left, top, height, strips } = groundBounds(this.map)
     const tiles = staticGround(this.map, this.mapId)
+    const walls = underground.has(this.mapId) ? dungeonWalls(this.map) : undefined
     const ground = strips.map(({ offset, width, pixelWidth, pixelHeight }) => {
       const canvas = document.createElement('canvas')
       canvas.width = pixelWidth
@@ -206,11 +209,32 @@ class MapSection {
       paintLandscape(this.scene, ctx, this.map, this.mapId, left, top)
       ctx.translate(-left, -top)
       this.paintTiles(ctx, tiles)
+      if (walls) dungeonFloor(ctx,this.map,this.mapId,walls)
       paintInteriors(ctx, this.map, this.mapId)
       this.paintDetails(ctx, tiles)
       return { ctx, offset, width }
     })
-    this.drawBuildings(ground.map(({ ctx }) => ctx), staticBuildings(this.map, this.mapId))
+    const buildings = staticBuildings(this.map,this.mapId)
+    if (walls) {
+      for (const center of hallCenters(this.map)) {
+        const at = project(center)
+        this.track(this.scene.add.image(at.x, at.y, skylightTexture(this.scene))
+          .setOrigin(.375, .85).setDepth(depthOf(center) + .1))
+      }
+      for (const wall of walls) {
+        const foot = project(wall)
+        const height = wall.height + TILE.height
+        this.obstacle(this.scene.add.image(foot.x,foot.y,dungeonWallTexture(this.scene,wall))
+          .setDisplaySize(TILE.width,height).setOrigin(.5,1-16/height).setDepth(depthOf(wall)),[wall])
+        if (wall.torch) {
+          const side = wall.torch.x > wall.x ? 1 : -1
+          this.obstacle(this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
+            .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1),[wall])
+        }
+      }
+    }
+    this.drawBuildings(ground.map(({ ctx }) => ctx), walls
+      ? buildings.filter(b => terrainAt(this.map,b.tile) !== 'building') : buildings)
     for (const { ctx, offset, width } of ground) {
       ctx.restore()
       this.install(ctx.canvas, left + offset, top, width, height)

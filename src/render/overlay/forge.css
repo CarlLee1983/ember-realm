@@ -218,9 +218,10 @@ html[data-ui=b] #overlay .companion-bar button[aria-pressed=true]{background:#74
   #overlay .forge-entry .skills{font-size:12px}
 }
 @media(max-height:640px),(max-width:1130px){
-  html[data-ui=b] #overlay .window.forge-bag{grid-template-rows:36px 24px 36px minmax(0,1fr) 96px 24px 44px}
+  #overlay .forge-bag.window.fb-expanded{--preview-height:120px}
+  html[data-ui=b] #overlay .window.forge-bag{grid-template-rows:36px 24px 36px minmax(36px,1fr) var(--preview-height, 68px) 24px 44px}
   html[data-ui=b] #overlay .forge-bag .fb-tabs{padding-block:2px}
-  html[data-ui=b] #overlay .forge-bag .fb-preview{grid-template-rows:minmax(24px,auto) minmax(0,1fr);padding-block:4px;gap:0}
+  html[data-ui=b] #overlay .forge-bag .fb-preview{grid-template-rows:minmax(22px,auto) minmax(0,1fr);padding-block:3px;gap:0}
   html[data-ui=b] #overlay .forge-bag .fb-actions{padding:4px 8px}
 }
 
@@ -312,6 +313,10 @@ html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forg
     grid-template-rows:36px 24px 32px minmax(36px,1fr) 60px 20px 36px;
     overflow-y:auto;scrollbar-width:thin
   }
+  html[data-ui=b] #overlay .window.forge-bag.fb-expanded{
+    grid-template-rows:36px 0 32px minmax(36px,1fr) 84px 20px 36px
+  }
+  #overlay .forge-bag.fb-expanded .fb-carry{visibility:hidden}
   html[data-ui=b] #overlay .window.forge-bag .fb-preview{padding:2px 10px;grid-template-rows:minmax(22px,auto) minmax(0,1fr)}
   html[data-ui=b] #overlay .window.forge-bag .fb-lines{line-height:16px}
   html[data-ui=b] #overlay .window.forge-bag .fb-title{font-size:13px;gap:6px}

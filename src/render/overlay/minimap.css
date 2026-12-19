@@ -1,0 +1,42 @@
+#overlay .minimap {
+  position: absolute;
+  right: calc(var(--view-right) + 16px);
+  top: calc(var(--view-top) + 88px);
+  width: clamp(156px, 13vw, 212px);
+  border: 1px solid #af8853;
+  padding: 4px;
+  background: #100f10d9;
+  box-shadow: var(--trim);
+  color: #ecd4a0;
+  font: 13px/24px system-ui;
+  text-align: center;
+  pointer-events: none;
+}
+#overlay .minimap span { display: block; margin-right: 24px; white-space: nowrap }
+#overlay .minimap svg { display: block; width: 100%; border-top: 1px solid #776043;
+  background: radial-gradient(ellipse, #393126, #141113); overflow: hidden;
+}
+#overlay .minimap button {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  background: var(--plating);
+  border: 1px solid #917347;
+  color: #f5d99c;
+  pointer-events: auto;
+}
+#overlay .minimap.collapsed svg,
+#overlay:has(.scrim, .slot-right, .slot-left) .minimap { display: none }
+#overlay:has(.status-chip) .minimap { top: calc(var(--view-top) + 156px) }
+#overlay:has(.status-chip:nth-child(8)) .minimap { top: calc(var(--view-top) + 224px) }
+#overlay .minimap text {fill:#c5f6ff;stroke:#161213;stroke-width:3px;paint-order:stroke;font:600 12px system-ui}
+#overlay:has(.smith-tracker) .minimap {margin-top:44px}
+#overlay:has(.smith-tracker [aria-expanded=true]) .minimap {display:none}
+@media(max-height:540px) {
+  #overlay .minimap {width:138px;font-size:12px}
+  #overlay .minimap span {font-size:11px}
+}

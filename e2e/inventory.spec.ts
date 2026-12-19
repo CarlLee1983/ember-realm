@@ -114,6 +114,32 @@ test('已達裝備等級仍顯示最低等級，強化長名稱不擠壓重量�
   }
 })
 
+test('背包預設精簡，展開比較時保留穿上按鈕的位置', async ({ page }) => {
+  const bag = await openBag(page)
+  await selectPackItem(page, '餘燼長劍')
+  const grid = bag.locator('.fb-grid')
+  const equip = bag.getByRole('button', { name: '穿上餘燼長劍' })
+  const position = await equip.boundingBox()
+  const height = (await grid.boundingBox())!.height
+  expect(height).toBeGreaterThanOrEqual(220)
+  const details = bag.getByRole('button', { name: '道具詳情' })
+  await details.click()
+  await expect(bag.getByText('近戰命中 35 → 38 (+3)')).toBeInViewport({ ratio: 1 })
+  await expect(bag.getByTestId('item-next-step')).toBeInViewport({ ratio: 1 })
+  expect(await equip.boundingBox()).toEqual(position)
+  await details.click()
+  expect((await grid.boundingBox())!.height).toBe(height)
+  for (const height of [540, 432]) {
+    await page.setViewportSize({ width: 960, height })
+    await expect.poll(async () => (await grid.boundingBox())!.height).toBeLessThan(height === 540 ? 150 : 70)
+    const before = await equip.boundingBox()
+    await details.click()
+    expect((await grid.boundingBox())!.height).toBeGreaterThanOrEqual(36)
+    expect(await equip.boundingBox()).toEqual(before)
+    await details.click()
+  }
+})
+
 test('背包視窗列出道具、重量與金幣；穿上前顯示新舊數值比較', async ({ page }) => {
   const inventory = await openBag(page)
 

@@ -55,7 +55,7 @@ html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile{background:#edd
 html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile img{width:34px;height:34px;filter:drop-shadow(0 1px 1px #4a241555)}
 html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile[aria-pressed=true]{background:#fff4d8;border:2px solid var(--seal);box-shadow:inset 0 0 0 2px #f1b77d}
 html[data-style="2"] #overlay .forge-bag .fb-grid .fb-tile b{background:var(--seal);color:white;padding:0 4px;font-size:12px;text-shadow:none}
-html[data-style="2"] #overlay .forge-bag .fb-preview{padding:8px 16px 4px;background:var(--paper)}
+html[data-style="2"] #overlay .forge-bag .fb-preview{background:var(--paper)}
 html[data-style="2"] #overlay .forge-bag .fb-title strong{font-size:20px}
 html[data-style="2"] #overlay .forge-bag .fb-lines,html[data-style="2"] #overlay .forge-bag .fb-wearing{color:var(--faded)}
 html[data-style="2"] #overlay .forge-bag :is(.gain,.fb-comparison),html[data-style="2"] #overlay .forge-trade .trade-note{color:var(--teal);font-weight:700}

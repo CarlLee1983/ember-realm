@@ -63,11 +63,21 @@ export function createForgeBag(root: HTMLElement, game: Game, openReset: () => v
   const grid = el('div', { class: 'fb-grid' })
   const status = el('div', { class: 'fb-status', role: 'status' })
   const preview = el('div', { class: 'fb-preview' })
+  const details = button('詳情 ▴', '道具詳情', () => expandDetails(details.getAttribute('aria-expanded') !== 'true'))
+  details.className = 'fb-details'
+  details.setAttribute('aria-expanded', 'false')
   const actions = el('div', { class: 'fb-actions' })
   const cancelPick = button('取消', '取消強化選取', () => { enhance.cancelPick(); sync() })
   const panel = el('section', { class: 'window forge-bag slot-right', role: 'dialog', 'aria-label': '背包' },
     el('header', {}, el('h2', {}, '背包'), gold, load, button('', '關閉', close)),
-    carry, el('div', { class: 'fb-tabs' }, pack, launcher, filter, clear), grid, preview, status, actions)
+    carry, el('div', { class: 'fb-tabs' }, pack, launcher, filter, clear), grid, preview,
+    el('div', { class: 'fb-feedback' }, status, details), actions)
+
+  function expandDetails(expanded: boolean) {
+    panel.classList.toggle('fb-expanded', expanded)
+    details.setAttribute('aria-expanded', String(expanded))
+    details.textContent = expanded ? '收合 ▾' : '詳情 ▴'
+  }
 
   function openEnhance(id: string) {
     enhance.open(id)
@@ -78,6 +88,7 @@ export function createForgeBag(root: HTMLElement, game: Game, openReset: () => v
     enhance.cancelPick()
     cancelAnimationFrame(frame)
     panel.remove()
+    expandDetails(false)
     target = preferred = equipped = undefined
     filter.value = ''
     shown = ''
@@ -149,6 +160,8 @@ export function createForgeBag(root: HTMLElement, game: Game, openReset: () => v
     actions.dataset.previousKey=selected
     actions.replaceChildren()
     preview.replaceChildren()
+    details.hidden = !cell
+    if (!cell) expandDetails(false)
     if (!cell || !item) {
       preview.append(selected === undefined ? '請選擇下一件道具' : target ? '背包裡沒有可放入「' + target.label + '」的裝備' : '沒有符合的道具')
       return
@@ -359,6 +372,7 @@ export function createForgeBag(root: HTMLElement, game: Game, openReset: () => v
     }
     grid.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!scroll && b.dataset.key === selected)))
     if (scroll?.enhanceClass) {
+      details.hidden = false
       preview.replaceChildren(el('strong', {}, scroll.name), el('div', { class: 'fb-lines' }, scrollText(game, scroll) ?? ''))
       actions.replaceChildren(cancelPick)
       report('請點選背包中的' + enhanceClassLabels[scroll.enhanceClass] + '，紅框表示失敗會毀損')

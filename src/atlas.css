@@ -12,7 +12,7 @@ dialog.ember-atlas {
   margin:auto;
   overflow:hidden;
   background:linear-gradient(#170f09aa,#0f0b08c9),url('/illustrations/ui/leather.png') center/560px;
-  grid-template:auto minmax(0,1fr) / clamp(134px,15%,188px) minmax(0,1fr) clamp(204px,20%,258px);
+  grid-template:auto minmax(0,1fr) / clamp(158px,16%,198px) minmax(0,1fr) clamp(204px,20%,258px);
 }
 dialog.ember-atlas[open] {display:grid}
 .ember-atlas::backdrop {background:#080605bc}
@@ -22,17 +22,35 @@ dialog.ember-atlas[open] {display:grid}
 .ember-atlas header img {width:40px;height:40px}
 .ember-atlas h2,.ember-atlas h3 {font:700 24px/1.4 "Songti TC",serif;letter-spacing:.12em;margin:0}
 .ember-atlas h2 {text-shadow:0 2px #160906;color:#ffde9f}
-.ember-atlas header span {color:#dac7a4;font-size:14px}
 .ember-atlas button {
   cursor:pointer;color:inherit;background:linear-gradient(#402d1e,#26190f);border:1px solid #77512b;
   padding:7px 10px;text-align:left;font:inherit;min-height:36px;
 }
-.ember-atlas header button {margin-left:auto}
+.ember-atlas header span {font-size:14px;color:#ffe3ae;font-variant-numeric:tabular-nums}
+.ember-atlas header button {white-space:nowrap}
+.ember-atlas .locate {margin-left:auto;color:#a8ead7;border-color:#658c7e;background:#183f38}
+.ember-atlas .locate[hidden]+.close {margin-left:auto}
 .ember-atlas button:focus-visible {outline:2px solid #ffd481;outline-offset:-2px}
 .ember-atlas button:disabled {cursor:default}
-.ember-atlas nav,.ember-atlas aside {overflow:auto;scrollbar-color:#805a31 #1a1109;padding:8px}
-.ember-atlas nav button {width:100%;display:block;border:1px solid transparent;border-bottom-color:#684627;background:none;line-height:1.6}
-.ember-atlas nav button[aria-current]::after {content:"◆";color:#f2c774;float:right}
+.ember-atlas nav,.ember-atlas aside>div {overflow:auto;scrollbar-color:#805a31 #1a1109;padding:8px}
+.ember-atlas nav button {width:100%;display:flex;align-items:center;gap:5px;border:1px solid transparent;border-bottom-color:#684627;background:none;line-height:1.6}
+.ember-atlas nav small {margin-left:auto;font-size:12px;color:#e0bf8d;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ember-atlas nav button[aria-current] {border-left:3px solid #84dfc8;color:#a5f6da}
+.ember-atlas nav button[aria-current][aria-pressed=true] {background:linear-gradient(#245c50,#123631);border-color:#84dfc8}
+.ember-atlas nav button[aria-pressed=true] small {color:inherit}
+.ember-atlas aside {min-height:0;display:flex;flex-direction:column}
+.ember-atlas aside .categories:not([hidden]) {display:flex;gap:3px;padding-bottom:0;flex:none}
+.ember-atlas .categories button {justify-content:center;white-space:nowrap;margin:0;padding:5px}
+.ember-atlas .categories button:last-child {width:62%}
+.ember-atlas aside h4:first-child {margin-top:0}
+.ember-atlas aside .exit {border-color:#457777;background:linear-gradient(#1b4845,#112f2f);color:#def6e9}
+.ember-atlas aside .lair b {border-color:#ffc75b;box-shadow:0 0 4px #ffcc5777}
+.ember-atlas aside .exit b {border-radius:5px;background:#125452}
+.ember-atlas aside small {white-space:nowrap}
+.ember-atlas .bands {display:flex;justify-content:center;flex-wrap:wrap;gap:0 18px;font-size:14px;font-weight:600;color:#234138}
+.ember-atlas .bands [data-grade=danger] {color:#812913}
+.ember-atlas .chart-label {position:absolute;pointer-events:none;width:max-content;max-width:100%;padding:3px 9px;background:#24180df5;color:#fff2cf;border:1px solid #f2c787;border-radius:3px;box-shadow:0 2px 5px #32190a66;font-size:14px}
+.ember-atlas .stamp.exit:hover rect,.ember-atlas .stamp.exit.selected rect {fill:#b84912;stroke:#fff;stroke-width:.18}
 .ember-atlas button[aria-pressed=true],.ember-atlas .depart {background:linear-gradient(#924326,#572013);border-color:#d4ab6b;color:#ffedc8}
 .ember-atlas button:enabled:hover {color:#fff5ce;background-color:#7a552f;filter:brightness(1.32);border-color:#ba9050}
 .ember-atlas section {
@@ -61,12 +79,14 @@ dialog.ember-atlas[open] {display:grid}
 .ember-atlas aside button {width:100%;display:flex;align-items:center;gap:7px;padding:7px;margin:4px 0}
 .ember-atlas aside small {margin-left:auto;font-size:12px;color:#ceb994}
 .ember-atlas aside b {display:inline-grid;place-items:center;border-radius:50%;width:23px;height:23px;font:700 13px/1.2 Georgia,serif;background:#7e2c16;color:#fff5da;border:1px solid #ffebb7;flex:none}
-.ember-atlas .exit b {background:#1e5363}
+
 .ember-atlas .depart {justify-content:center}
 @media(max-width:1000px) {
-  dialog.ember-atlas {font-size:14px;grid-template-columns:125px minmax(0,1fr) 188px}
+  dialog.ember-atlas {font-size:14px;grid-template-columns:147px minmax(0,1fr) 196px}
   .ember-atlas section {padding:10px}
-  .ember-atlas nav,.ember-atlas aside {padding:5px}
+  .ember-atlas nav,.ember-atlas aside>div {padding:5px}
+  .ember-atlas nav button {padding:6px 4px}
+  .ember-atlas .bands {font-size:13px;gap:0 10px}
   .ember-atlas aside button {gap:4px;padding:5px}
 }
 @media(max-width:770px) {
@@ -78,12 +98,22 @@ dialog.ember-atlas[open] {display:grid}
   .ember-atlas h2,.ember-atlas h3 {font-size:17px}
   .ember-atlas .legend {gap:6px;font-size:12px}
   .ember-atlas button {padding:4px}
-  .ember-atlas aside small {display:none}
+  .ember-atlas aside .places button:not(.exit) small {display:none}
+  .ember-atlas .stamp.exit .badge text:last-child {font-size:1.08px}
+  .ember-atlas nav button {scroll-margin-inline:4px}
+  .ember-atlas header span {font-size:12px}
+  .ember-atlas .categories button {padding:3px}
+  .ember-atlas .legend {line-height:1.2}
 }
 @media(max-width:525px) {
   dialog.ember-atlas {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) minmax(88px,22%)}
   .ember-atlas h2 {display:none}
-  .ember-atlas aside {display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:start}
+  .ember-atlas header {display:grid;grid-template-columns:1fr auto}
+  .ember-atlas header span {grid-column:1/-1}
+  .ember-atlas .locate {margin-left:0;justify-self:start}
+  .ember-atlas .locate[hidden]+.close {position:absolute;right:14px;top:12px}
+  .ember-atlas header:has(.locate[hidden]) {min-height:44px;padding-right:78px}
+  .ember-atlas aside>div:not(.categories,[hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:4px;align-content:start}
   .ember-atlas h4,.ember-atlas .depart {grid-column:1/-1;margin:0}
   .ember-atlas aside button {margin:0}
 }
@@ -96,3 +126,16 @@ dialog.ember-atlas[open] {display:grid}
 
 #overlay .premise small {font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #overlay .realm-controls .premise b + small:not(:empty) {padding-left:6px;color:#d7bd94}
+
+@media(max-height:600px) {
+  .ember-atlas section {padding:5px 8px}
+  .ember-atlas h3 {font-size:19px}
+  .ember-atlas .chart {margin:3px 0}
+  .ember-atlas output {margin-top:4px;padding-top:4px;font-size:13px}
+  .ember-atlas .legend {font-size:12px;gap:8px}
+}
+.ember-atlas h3[hidden] {display:none}
+.ember-atlas .floors:not([hidden]) {display:flex;justify-content:center;align-items:center;gap:6px;margin-bottom:4px}
+.ember-atlas .floors button {color:#432b18;background:#f3d79980;border:1px solid #946536;min-height:28px;padding:3px 10px;font-weight:700}
+.ember-atlas .floors button[aria-pressed=true] {color:#ffedc8;background:#643021;border-color:#452313}
+.ember-atlas .floors button[aria-current]::before {content:"▲ ";color:#79e5cd}

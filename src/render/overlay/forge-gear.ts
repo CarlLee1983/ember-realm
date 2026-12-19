@@ -151,7 +151,7 @@ export function createForgeGear(
     description.textContent = item ? bonusText(item) ?? (selected.slot === ammoSlotId ? '剩餘 ' + inventory.ammo?.quantity + ' 支' : '已裝備')
       : occupied ? '請先卸下雙手武器' : '從背包挑選' + selected.label
     const next = item && nextStepText(game, item)
-    if (next) description.append(el('br'), el('span', { 'data-testid': 'item-next-step' }, next))
+    if (next) description.append('　', el('span', { 'data-testid': 'item-next-step' }, next))
     replace.textContent = item ? '替換' : '從背包選擇'
     replace.setAttribute('aria-label', replace.textContent)
     replace.disabled = occupied

@@ -17,7 +17,10 @@ import { bladeContact } from './melee-fx'
 // 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
 vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {}, fade() {} }) }))
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+const remains = vi.hoisted(() => vi.fn(() => ({ setAlpha: vi.fn(), destroy: vi.fn() })))
+vi.mock('./monster-remains', () => ({ createMonsterRemains: remains }))
+
+afterEach(() => { remains.mockClear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 function stage(side = 1, halfWidth = 0, top = 0) {
   const image = {
@@ -362,8 +365,52 @@ it('最後一擊落下才收勢，立即讓出點選，離開視野的活怪不�
   draw(300)
   expect(destroy).toHaveBeenCalled()
   fade.mockClear()
+  const { destroy: clear } = remains.mock.results[0].value
   draw(310, true)
+  expect(clear).toHaveBeenCalledOnce()
   draw(320)
   draw(430)
+  expect(remains).toHaveBeenCalledOnce()
   expect(fade).not.toHaveBeenCalled()
+})
+
+it('致命一擊命中後才顯現殘骸，四秒後淡出，不攔截點選', () => {
+  const { views } = monsterView('ash-wolf', 96, 33, 34)
+  const at = { x: 0, y: 0 }
+  const draw = (now: number, dying = false) =>
+    views.sync([], null, now, at, () => ({ total: 1, added: 1, dying }))
+  draw(50, true)
+  expect(remains).not.toHaveBeenCalled()
+  views.finish(1)
+  draw(100)
+  expect(remains).toHaveBeenCalledOnce()
+  const { setAlpha, destroy } = remains.mock.results[0].value
+  expect(setAlpha).toHaveBeenLastCalledWith(0)
+  draw(190)
+  expect(setAlpha).toHaveBeenLastCalledWith(.5)
+  draw(4100)
+  expect(setAlpha).toHaveBeenLastCalledWith(1)
+  expect(views.monsterAt(at, () => false)).toBeNull()
+  draw(4600)
+  expect(setAlpha).toHaveBeenLastCalledWith(.5)
+  expect(destroy).not.toHaveBeenCalled()
+  draw(5100)
+  expect(destroy).toHaveBeenCalledOnce()
+})
+
+it('首領倒下時收掉地紋，換圖立即清除殘骸', () => {
+  const scene = stage(192, 75, 28)
+  const views = new MonsterViews(scene)
+  const ink = scene.add.graphics()
+  const destroy = vi.spyOn(ink, 'destroy')
+  vi.spyOn(scene.add, 'graphics').mockReturnValue(ink)
+  const boss = { id: 1, kind: 'forge-colossus', boss: true, x: 0, y: 0, statuses: [] } as unknown as MonsterSnapshot
+  const damage = () => ({ total: 0, added: 0, dying: false })
+  views.sync([boss], null, 0, boss, damage)
+  views.finish(1)
+  views.sync([], null, 10, boss, damage)
+  expect(destroy).toHaveBeenCalledOnce()
+  expect(remains).toHaveBeenCalledOnce()
+  views.reset()
+  expect(remains.mock.results[0].value.destroy).toHaveBeenCalledOnce()
 })

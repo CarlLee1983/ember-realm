@@ -1,3 +1,4 @@
+import { loadSave, wardenSave } from './support'
 import { expect, test, type Page } from '@playwright/test'
 
 async function enterWorld(page: Page) {
@@ -125,4 +126,65 @@ test('生物圖鑑用防券、武卷可找到各自的獵物與基準掉率', as
     await expect(book.getByText(new RegExp(item + '強化卷軸 7.5%'))).toBeVisible()
     await expect(book.getByText(new RegExp('熾燃' + item + '卷軸 1.5%'))).toBeVisible()
   }
+})
+
+test('世界地圖可辨認所在地、出口與分區獵場，返回定位不移動角色', async ({ page }) => {
+  await enterWorld(page)
+  await page.setViewportSize({ width: 960, height: 540 })
+  await page.keyboard.press('g')
+  const atlas = page.getByRole('dialog', { name: '世界地圖' })
+  const snapshot = () => page.evaluate(() => window.__ember!.snapshot())
+  const start = await snapshot()
+  const field = atlas.getByRole('button', { name: '查看野外', exact: true })
+  await expect(field).toContainText('Lv.1–10')
+  await expect(atlas.locator('.chart-player')).toBeVisible()
+  const exit = atlas.getByRole('button', { name: '步行往 野外' })
+  await expect(exit).toBeInViewport({ ratio: 1 })
+  await exit.focus()
+  await expect(atlas.locator('.chart-label')).toHaveText('步行往 野外')
+  await field.click()
+  await expect(atlas.locator('.chart-player')).toHaveCount(0)
+  await expect(atlas).toContainText('近野外 Lv.1–5')
+  await expect(atlas).toContainText('野外深處 Lv.5–10')
+  await atlas.getByRole('button', { name: '獵場', exact: true }).click()
+  const beetle = atlas.getByRole('button', { name: '前往灰燼甲蟲棲地' })
+  await beetle.hover()
+  await expect(atlas.locator('.habitat circle').first()).toBeVisible()
+  await atlas.getByRole('button', { name: '回到目前位置' }).click()
+  await expect(atlas.getByRole('img', { name: '爐火鎮地形圖' })).toBeVisible()
+  await expect(exit).toBeInViewport({ ratio: 1 })
+  expect((await snapshot()).player).toEqual(start.player)
+  expect((await snapshot()).timeMs).toBe(start.timeMs)
+  await page.keyboard.press('Escape')
+  await expect(atlas).toBeHidden()
+})
+
+test('野外入口旁的玩家與相鄰出口各自可辨認', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  await loadSave(page, wardenSave({ player: { mapId:'field', x:11, y:1 } }))
+  await page.keyboard.press('g')
+  const atlas = page.getByRole('dialog', { name: '世界地圖' })
+  const marks = atlas.locator('.stamp.exit rect, .chart-player')
+  await expect(marks).toHaveCount(5)
+  const boxes = await marks.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
+    expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true)
+  }
+})
+
+test('地城圖可逐層預覽，分清回程、深入與實際步行', async ({ page }) => {
+  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 11, y: 1 } }))
+  await page.keyboard.press('g')
+  const atlas = page.getByRole('dialog', { name: '世界地圖' })
+  const levels = atlas.getByRole('group', { name: '地城區域' })
+  await expect(levels).toBeVisible()
+  await expect(atlas.getByRole('button', { name: '進入 沉鐘墓廊' })).toContainText('深入')
+  await levels.getByRole('button', { name: '沉鐘墓廊' }).click()
+  await expect(atlas.getByRole('button', { name: '預覽進入 地城' })).toContainText('返回')
+  await levels.getByRole('button', { name: '封印地庫' }).click()
+  await expect(atlas.getByRole('img', { name: '封印地庫地形圖' })).toBeVisible()
+  await expect(atlas.locator('output')).toContainText('地城 → 沉鐘墓廊 → 封印地庫')
+  await expect(atlas.getByRole('button', { name: '走向沉鐘墓廊出口' })).toBeVisible()
+  await atlas.getByRole('button', { name: '回到目前位置' }).click()
+  await expect(atlas.getByRole('button', { name: '前往熔鐵巨像巢穴' })).toBeVisible()
 })

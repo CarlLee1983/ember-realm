@@ -15,6 +15,7 @@ import { TravelFxView } from './travel-fx-view'
 import { BattleFx, type BattleFxReport } from './battle-fx'
 import { BossLine } from './boss-line'
 import { paintControls, hovered, readControlsLog } from './overlay/forge-hud'
+import { mountMinimap } from './overlay/minimap'
 import { paintHearthRing } from './overlay/hearth-ring'
 import { companionTargeting, spellTargeting } from './companion-targeting'
 import { bindMuteKey } from './audio/mute-key'
@@ -105,6 +106,7 @@ const maxFloatLog = 50
 const playerNameGap = 58 + playerBarsHeight + 2
 
 export class WorldScene extends Phaser.Scene {
+  private minimap!: ReturnType<typeof mountMinimap>
   private artFailed = false
   private battleFx!: BattleFx
   // 接觸早於本幀換裝和視圖建立，等 sync 再交給實際顯示的角色。
@@ -209,6 +211,8 @@ export class WorldScene extends Phaser.Scene {
       return
     }
     this.fitCamera()
+    this.minimap = mountMinimap(this.sim.world)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.minimap.destroy)
     this.battleFx = new BattleFx(this, this.sim.skills, (id, snapshot) => {
       const actor = { kind: 'monster', id } as const
       return this.positionOf(actor, snapshot) ?? this.spawnOf(actor, snapshot)?.at
@@ -349,6 +353,7 @@ export class WorldScene extends Phaser.Scene {
       spellTargeting.hoverMonster(this.overWorld(pointer) && this.hitAt(pointer).monsterId !== null)
     }
     paintHearthRing(shown)
+    this.minimap.update(shown)
     this.hotbar.update(shown.hotbar, ammoDisplay(shown.inventory, this.sim.weaponTypes))
     if (!paused) {
       const camera = this.cameras.main

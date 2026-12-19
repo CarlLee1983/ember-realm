@@ -11,6 +11,7 @@ import { CreatureMotion } from './creature-motion'
 import { depthOf, project, TILE } from './iso'
 import { reducedFieldMotion } from './field-motion'
 import { attackMs, contactMs } from './frame-clock'
+import { createMonsterRemains } from './monster-remains'
 import { monsterSizes } from './monster-size'
 import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
 
@@ -74,19 +75,32 @@ interface View {
 /** 怪物的精靈（圖依種類，主動怪腳下多一圈紅），加上選中怪物頭上的名稱與血條。 */
 export class MonsterViews {
   private readonly views = new Map<number, View>()
-  private readonly fading = new Map<ActorSprite, number>()
+  private readonly fading = new Map<number, {
+    start: number
+    sprite?: ActorSprite
+    remains: ReturnType<typeof createMonsterRemains>
+  }>()
 
   finish(id: number) {
     const view = this.views.get(id)
-    if (view && !view.monster.boss) view.defeated = true
+    if (view) view.defeated = true
   }
 
-  private fadeDefeated(now: number) {
-    for (const [sprite, start] of this.fading) {
-      const age = now - start
+  private fadeDefeated(now: number, alive: ReadonlySet<number>) {
+    for (const [id, entry] of this.fading) {
+      const age = now - entry.start
+      if (age >= 5000 || alive.has(id)) {
+        entry.remains.destroy()
+        entry.sprite?.destroy()
+        this.fading.delete(id)
+        continue
+      }
+      entry.remains.setAlpha(Math.min(age / 180, 1, (5000 - age) / 1000))
+      const sprite = entry.sprite
+      if (!sprite) continue
       if (age >= 210) {
         sprite.destroy()
-        this.fading.delete(sprite)
+        entry.sprite = undefined
         continue
       }
       const t = Math.max(0, (age - 45) / 165)
@@ -212,7 +226,10 @@ export class MonsterViews {
     this.meleeContacts.length = 0
     for (const view of this.views.values()) this.drop(view)
     this.views.clear()
-    for (const sprite of this.fading.keys()) sprite.destroy()
+    for (const { sprite, remains } of this.fading.values()) {
+      sprite?.destroy()
+      remains.destroy()
+    }
     this.fading.clear()
     this.targetBar = null
   }
@@ -223,8 +240,8 @@ export class MonsterViews {
     spells: readonly Extract<GameEvent, { type: 'monster-spell' }>[] = [],
     impacts?: ReadonlyMap<number, number>,
   ) {
-    this.fadeDefeated(now)
     const alive = new Set(monsters.map(monster => monster.id))
+    this.fadeDefeated(now, alive)
     // 致命一擊或離開視野時，精靈銷毀前仍可取到最後的腳點、高度和輪廓。
     for (const { id, paint } of this.meleeContacts) if (!alive.has(id)) paint()
     for (const [id, view] of this.views) {
@@ -237,12 +254,15 @@ export class MonsterViews {
         view.brand.setVisible(false)
         continue
       }
-      // 只有實際播到擊殺才收勢。視野裁切、換圖和首領各自走原流程。
+      // 只有實際播到擊殺才收勢。視野裁切和換圖不留殘骸。
       if (view.defeated) {
+        view.aura?.destroy()
         view.brand.destroy()
         view.ring?.setVisible(false)
         view.sprite.finish(now, project(view.monster), depthOf(view.monster))
-        this.fading.set(view.sprite, now)
+        const remains = createMonsterRemains(this.scene, view.monster, view.bounds)
+        remains.setAlpha(0)
+        this.fading.set(id, { sprite: view.sprite, start: now, remains })
       } else this.drop(view)
       this.views.delete(id)
     }

@@ -80,11 +80,12 @@ html[data-ui=b][data-style="2"] #overlay .window.forge-gear{
 }
 #overlay .fg-stats span{display:flex;gap:6px;align-items:baseline;color:var(--fg-quiet);font-size:14px}
 #overlay .fg-stats b{font:700 16px/1.2 var(--serif);color:var(--fg-accent)}
-#overlay .fg-detail{flex:0 0 72px;display:flex;align-items:center;gap:6px;padding:6px 12px}
+#overlay .fg-detail{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 12px}
 #overlay .fg-detail>div{flex:1;min-width:0}
 #overlay .fg-detail :is(strong,small){display:block;line-height:1.4}
 #overlay .fg-detail strong{font:700 16px/1.35 var(--serif);color:var(--fg-accent)}
 #overlay .fg-detail strong span{display:inline-block;margin-left:8px;font-size:13px;color:var(--fg-quiet)}
+#overlay .fg-detail small span{display:inline-block}
 #overlay .fg-detail small{font-size:14px;color:var(--fg-quiet);margin-top:2px}
 #overlay .fg-notice{
   flex:0 0 26px;display:flex;align-items:center;justify-content:center;
@@ -95,12 +96,12 @@ html[data-ui=b][data-style="2"] #overlay .window.forge-gear{
   #overlay .forge-gear .fg-header{flex-basis:36px}
   #overlay .forge-gear .fg-board{padding:6px 10px;gap:3px 8px}
   #overlay .forge-gear .fg-cell{padding:2px 6px}
-  #overlay .forge-gear .fg-detail{flex-basis:58px;padding-block:3px}
+  #overlay .forge-gear .fg-detail{padding-block:3px}
   #overlay .forge-gear .fg-stats{flex-basis:28px}
   #overlay .forge-gear .fg-notice{flex-basis:22px;font-size:12px}
 }
 @container (max-height:337px) {
-  #overlay .forge-gear .fg-detail{flex-basis:48px}
+  #overlay .forge-gear .fg-detail{min-height:42px}
   #overlay .forge-gear .fg-detail strong{font-size:14px;line-height:17px}
   #overlay .forge-gear .fg-detail strong span{font-size:12px;margin-left:6px}
   #overlay .forge-gear .fg-detail button{min-width:48px;padding-inline:6px}

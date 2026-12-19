@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test'
+import { loadSave, walkThroughPortal, wardenSave } from './support'
+
+test('小地圖跟隨角色換區，顯示區內座標並可收合', async ({ page }) => {
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  const map = page.getByRole('region', { name: '小地圖' })
+  await expect(map).toContainText('11, 1')
+  await map.getByRole('button', { name: '收合小地圖' }).click()
+  await expect(map.getByRole('img')).toBeHidden()
+  await walkThroughPortal(page, { x: 11, y: 0 }, 'town')
+  await expect(map).toContainText('爐火鎮 11, 18')
+  await map.getByRole('button', { name: '展開小地圖' }).click()
+  await expect(map.getByRole('img')).toBeVisible()
+})
+
+test('地城入口兩個相鄰格只標一個野外出口，背包開啟時讓位', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 11, y: 1 } }))
+  const map = page.getByRole('region', { name: '小地圖' })
+  await expect(map).toContainText('地城 11, 1')
+  await expect(map.getByText('野外', { exact: true })).toHaveCount(1)
+  await expect(map.getByText('野外', { exact: true })).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Tab')
+  await expect(map).toBeHidden()
+  await page.keyboard.press('Tab')
+  await expect(map).toBeVisible()
+})
