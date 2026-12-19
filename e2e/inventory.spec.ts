@@ -118,24 +118,31 @@ test('背包預設精簡，展開比較時保留穿上按鈕的位置', async ({
   const bag = await openBag(page)
   await selectPackItem(page, '餘燼長劍')
   const grid = bag.locator('.fb-grid')
-  const equip = bag.getByRole('button', { name: '穿上餘燼長劍' })
-  const position = await equip.boundingBox()
+  // 換尺寸會重建動作列，在同一個瀏覽器工作內定位並讀取，避免跨幀量到已移除的按鈕。
+  const equipBox = () => page.evaluate(() => {
+    const button = document.querySelector('.forge-bag button[aria-label="穿上餘燼長劍"]')
+    if (!button) throw new Error('找不到穿上餘燼長劍按鈕')
+    const { x, y, width, height } = button.getBoundingClientRect()
+    if (!button.isConnected || !width || !height) throw new Error('找不到可見的穿上按鈕')
+    return { x, y, width, height }
+  })
+  const position = await equipBox()
   const height = (await grid.boundingBox())!.height
   expect(height).toBeGreaterThanOrEqual(220)
   const details = bag.getByRole('button', { name: '道具詳情' })
   await details.click()
   await expect(bag.getByText('近戰命中 35 → 38 (+3)')).toBeInViewport({ ratio: 1 })
   await expect(bag.getByTestId('item-next-step')).toBeInViewport({ ratio: 1 })
-  expect(await equip.boundingBox()).toEqual(position)
+  expect(await equipBox()).toEqual(position)
   await details.click()
   expect((await grid.boundingBox())!.height).toBe(height)
   for (const height of [540, 432]) {
     await page.setViewportSize({ width: 960, height })
     await expect.poll(async () => (await grid.boundingBox())!.height).toBeLessThan(height === 540 ? 150 : 70)
-    const before = await equip.boundingBox()
+    const before = await equipBox()
     await details.click()
     expect((await grid.boundingBox())!.height).toBeGreaterThanOrEqual(36)
-    expect(await equip.boundingBox()).toEqual(before)
+    expect(await equipBox()).toEqual(before)
     await details.click()
   }
 })
