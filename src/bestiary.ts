@@ -16,7 +16,7 @@ export function mountBestiary(trigger: HTMLButtonElement): void {
   book.className = 'bestiary'
   book.setAttribute('aria-labelledby','book-title')
   book.innerHTML = `
-    <header><img src="/illustrations/ui/quest.png" alt=""><h2 id="book-title">燼境圖鑑</h2>
+    <header><img src="/illustrations/ui/quest.png" alt=""><h2 id="book-title">餘燼之地圖鑑</h2>
       <div class="volumes"></div><button class="leave" aria-label="關閉圖鑑">關閉　Esc</button>
     </header>
     <section>

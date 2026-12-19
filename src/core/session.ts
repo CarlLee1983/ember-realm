@@ -167,7 +167,7 @@ export interface Session {
   /** 玩家目前追擊路徑所用的射程。換招、換武器後即使目標沒換格也要重新尋路。 */
   pursuitRange: number | null
   /** 等到射程內或受擊硬直結束後再驗證施放（見 castSkill）；換行動目標就清掉，不存檔。 */
-  pendingSkill: { readonly skillId: string; readonly waitFor: 'range' | 'recovery' } | null
+  pendingSkill: { readonly skillId: string; readonly waitFor: 'range' | 'recovery'; readonly monsterId?: number } | null
   pickupTarget: number | null
   interactTarget: string | null
   inventory: InventoryState
@@ -425,6 +425,14 @@ export function playerStats(s: Session, state: CharacterState): DerivedStats {
   return stats
 }
 
+// 指定法術的追擊路徑只供這一次施法使用，和普攻鎖定分開。
+export function clearPendingSkill(s: Session) {
+  if (s.pendingSkill?.monsterId !== undefined && s.pendingSkill.waitFor === 'range') {
+    s.player = { ...s.player, route: [], chaseGoal: null }
+  }
+  s.pendingSkill = null
+}
+
 function currentLoad(s: Session): LoadBand {
   return s.character ? loadBand(totalWeight(s.inventory, s.items), playerStats(s, s.character).carryCapacity, classOf(s, s.character).expeditionCarry) : 'normal'
 }
@@ -437,7 +445,7 @@ export function reportLoad(s: Session) {
   s.load = now
   if (blocksActing(now) && !blocksActing(from)) {
     s.target = null
-    s.pendingSkill = null
+    clearPendingSkill(s)
   }
   emit(s, { type: 'encumbrance-changed', from, load: now })
 }

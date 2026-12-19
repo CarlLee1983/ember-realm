@@ -2,8 +2,10 @@ import { expect, test } from 'vitest'
 import type Phaser from 'phaser'
 import type { GameEvent } from '../core/events'
 import type { Snapshot } from '../core/game'
+import { testSkills } from '../core/test-support'
 import { skills } from '../data/skills'
 import { BattleFx } from './battle-fx'
+import { meleeFx, showHit } from './melee-fx'
 import { bowString, flyProjectile, flightMs } from './projectile'
 
 test('the arrow leaves the raised hand on the target side without crossing a close target', () => {
@@ -32,7 +34,7 @@ test('only the player bow shifts the launch point, preserving target, travel and
   }
 })
 
-function simulation(fallback?: (id: number) => { x: number; y: number } | undefined, receiveImpact?: (event: GameEvent) => void) {
+function simulation(fallback?: (id: number) => { x: number; y: number } | undefined, receiveImpact?: (event: GameEvent) => void, definitions = skills) {
   const drawn: { key: string; x: number; y: number; alpha: number }[] = []
   const scene = {
     events: { once() {} }, textures: { exists: () => true }, tweens: { add() {}, killTweensOf() {} },
@@ -52,8 +54,23 @@ function simulation(fallback?: (id: number) => { x: number; y: number } | undefi
       },
     },
   } as unknown as Phaser.Scene
-  return { fx: new BattleFx(scene, skills, fallback, receiveImpact), drawn }
+  return { fx: new BattleFx(scene, definitions, fallback, receiveImpact), drawn }
 }
+
+test.each(['steel', 'knell'] as const)('近戰命中怪物只畫 %s 刀弧', style => {
+  const { fx } = simulation()
+  meleeFx(fx, { x: 0, y: 0 }, { x: 32, y: 0 }, style)
+  expect(fx.report().visible).toEqual(['illustrations/effects/slash-' + style])
+})
+
+test.each(['player', 'companion'] as const)('怪物命中 %s 才顯示受擊火花，同伴反擊不顯示', kind => {
+  const target = kind === 'player' ? { kind } as const : { kind, id: 2 } as const
+  const attacker = { kind: 'monster', id: 1 } as const
+  const attack = { type: 'attack', attacker, target, hit: true, damage: 10 } as const
+  expect(showHit(attack)).toBe(true)
+  expect(showHit({ ...attack, hit: false })).toBe(false)
+  expect(showHit({ ...attack, attacker: target, target: attacker })).toBe(false)
+})
 
 test('滯燼箭從當前手部出發，朝向跟著移動的怪物', () => {
   const { fx, drawn } = simulation()
@@ -107,14 +124,14 @@ test.each([true, false])('穿透射擊只放一箭，先接觸近敵，再抵達
   fx.begin([], world, 145)
   expect(arrivals.map(time => time.ms)).toEqual([223, 335])
   expect(fx.report().visible).toEqual(['illustrations/effects/arrow'])
-  const sparks = () => drawn.filter(s => s.alpha && s.key === 'illustrations/effects/hit').map(s => s.y)
+  const marks = () => drawn.filter(s => s.alpha && s.key === 'illustrations/casts/pierce-shot').map(s => s.y)
   fx.begin([], world, 222)
-  expect(sparks()).toEqual([])
+  expect(marks()).toEqual([])
   fx.begin([], world, 223)
-  expect(sparks()).toEqual(hit ? [11] : [])
+  expect(marks()).toEqual([12])
   expect(fx.report().visible.filter(k => k === 'illustrations/casts/pierce-shot')).toHaveLength(1)
   fx.begin([], world, 335)
-  expect(sparks()).toEqual(hit ? [11, 75] : [75])
+  expect(marks()).toEqual([12, 76])
   expect(fx.report().visible.filter(k => k === 'illustrations/casts/pierce-shot')).toHaveLength(2)
 })
 
@@ -144,7 +161,7 @@ test('穿透目標已從前後兩幀移除時，缺少座標的事件仍共用�
   expect(contacts).toEqual([first, second])
 })
 
-test.each([false, true])('穿透箭按放弦時的距離同步火花、接觸和死亡（近敵由出生點補位 %s）', missing => {
+test.each([false, true])('穿透箭按放弦時的距離同步技能特效、接觸和死亡（近敵由出生點補位 %s）', missing => {
   const { fx, drawn } = simulation(id => id === 1 ? { x: 1, y: 1 } : undefined)
   const world = (far: number) => ({
     mapId: 'field', player: { x: 0, y: 0, target: 1 }, companions: [],
@@ -171,22 +188,22 @@ test.each([false, true])('穿透箭按放弦時的距離同步火花、接觸和
   fx.begin([], world(2), 145)
   expect(fx.report().visible).toEqual(['illustrations/effects/arrow'])
   // 離弦後遠敵再移動，箭道仍固定在放弦那幀。145 + round(190 * 45/77) = 256。
-  const sparks = () => drawn.filter(s => s.alpha && s.key === 'illustrations/effects/hit').map(s => s.y)
+  const marks = () => drawn.filter(s => s.alpha && s.key === 'illustrations/casts/pierce-shot').map(s => s.y)
   fx.begin([], world(4), 255)
   aim()
   expect(contacts).toEqual([])
-  expect(sparks()).toEqual([])
+  expect(marks()).toEqual([])
   expect(fx.pendingDamage(1)).toMatchObject({ total: 10, dying: true })
   fx.begin([], world(4), 256)
   expect(contacts).toEqual([1, 'killed', 'exp-gained', 'loot-bagged'])
-  expect(sparks()).toEqual([11])
+  expect(marks()).toEqual([12])
   fx.begin([], world(4), 335)
   expect(contacts).toEqual([1, 'killed', 'exp-gained', 'loot-bagged', 2])
-  expect(sparks()).toEqual([11, 43])
+  expect(marks()).toEqual([12, 44])
   expect(fx.report().recent.filter(key => key === 'illustrations/effects/arrow')).toHaveLength(1)
 })
 
-test('單一穿透目標離弦後移動，技能特效和火花仍在放弦位置', () => {
+test('單一穿透目標離弦後移動，技能特效仍在放弦位置', () => {
   const { fx, drawn } = simulation()
   const world = (distance: number) => ({
     mapId: 'field', player: { x: 0, y: 0, target: 1 }, companions: [],
@@ -201,7 +218,7 @@ test('單一穿透目標離弦後移動，技能特效和火花仍在放弦位�
   fx.begin([], world(2), 145)
   fx.begin([], world(4), 335)
   expect(drawn.find(s => s.key === 'illustrations/casts/pierce-shot')).toMatchObject({ y: 44, alpha: 0.82 })
-  expect(drawn.find(s => s.key === 'illustrations/effects/hit')).toMatchObject({ y: 43, alpha: 1 })
+  expect(fx.report().recent).not.toContain('illustrations/effects/hit')
   expect(fx.report().recent.filter(key => key === 'illustrations/effects/arrow')).toHaveLength(1)
 })
 
@@ -242,7 +259,7 @@ test.each(['arrow', 'spell'] as const)('%s 放出後變身保留在途命中與�
     fx.present(events, () => 10, event => {
       if (event.type !== 'attack') return shown.push(event.type)
       const impact = fx.impactDelay(event)
-      flyProjectile(fx, world.player, { x: 80, y: 40 }, kind, true, fx.releaseDelay(event), true, impact)
+      flyProjectile(fx, world.player, { x: 80, y: 40 }, kind, showHit(event), fx.releaseDelay(event), true, impact)
       fx.after(impact, () => shown.push('audio'), { player: true, hit: { id: 1, damage: 10 } })
     })
     fx.begin([], world, 144)
@@ -257,7 +274,7 @@ test.each(['arrow', 'spell'] as const)('%s 放出後變身保留在途命中與�
     fx.begin([], world, release + 189)
     expect.soft(shown).toEqual([])
     fx.begin([], world, release + 190)
-    expect.soft(fx.report().visible).toContain('illustrations/effects/hit')
+    expect.soft(fx.report().visible).not.toContain('illustrations/effects/hit')
     expect.soft(shown).toEqual(['impact', 'audio', 'killed', 'exp-gained', 'loot-bagged'])
     expect.soft(fx.pendingDamage(1)).toMatchObject({ total: 0, dying: false })
   }
@@ -278,7 +295,7 @@ test('三連射逐箭計算實際放弦時間，變身只取消尚未放出的�
     const { fx } = simulation(undefined, event => contacts.push(event))
     fx.begin([cast, ...shots], world, 0)
     for (const event of shots) {
-      flyProjectile(fx, world.player, world.monsters[0], 'arrow', true, fx.releaseDelay(event), true, fx.impactDelay(event))
+      flyProjectile(fx, world.player, world.monsters[0], 'arrow', showHit(event), fx.releaseDelay(event), true, fx.impactDelay(event))
     }
     fx.begin([], world, 100)
     fx.begin([], world, 175)
@@ -294,6 +311,57 @@ test('三連射逐箭計算實際放弦時間，變身只取消尚未放出的�
     fx.begin([], current, 400)
     fx.begin([], current, 500)
     expect(contacts).toEqual(travel ? [] : shots.slice(0, 2))
-    expect(fx.report().visible.filter(key => key.endsWith('/hit'))).toHaveLength(travel ? 0 : 2)
+    expect(fx.report().recent).not.toContain('illustrations/effects/hit')
   }
+})
+
+test.each(['firebolt', 'fireball', 'firestorm', 'frostbind', 'lull', 'hush'])('%s 只向指定怪物飛一次，抵達時不加火花或技能圖', skillId => {
+  const { fx, drawn } = simulation()
+  const world = { mapId: 'field', player: { x: 0, y: 0, target: 1 }, companions: [],
+    monsters: [{ id: 1, x: 1, y: 2 }, { id: 2, x: 3, y: 1 }] } as unknown as Snapshot
+  const cast = { type: 'skill-used', skillId, name: skillId, monsterId: 2 } as const
+  // 群攻的第一筆傷害不一定是準星指定的怪物。狀態被抵抗時則只有施法事件。
+  const hits = (skillId === 'firebolt' ? [2] : ['fireball', 'firestorm'].includes(skillId) ? [1, 2] : [])
+    .map(id => ({ type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id }, magic: true, hit: true, damage: 7 } as const))
+  fx.begin([cast, ...hits], world, 0)
+  expect(fx.report().recent).toEqual(['flight/' + skillId])
+  expect(fx.report().visible).toEqual([])
+  fx.begin([], world, 180)
+  expect(fx.report().visible).toEqual(['flight/' + skillId])
+  expect(drawn[0]).toMatchObject({ rotation: Math.PI / 4 })
+  fx.begin([], world, 370)
+  expect(drawn).toHaveLength(1)
+  expect(fx.report().recent).toEqual(['flight/' + skillId])
+})
+
+test('冰封的染色和訊息與冰晶同時抵達，保留其他狀態', () => {
+  const { fx } = simulation()
+  const world = { mapId: 'field', player: { x: 0, y: 0 }, companions: [],
+    monsters: [{ id: 2, x: 3, y: 1, statuses: [{ kind: 'brand' }, { kind: 'freeze' }] }] } as unknown as Snapshot
+  const events: GameEvent[] = [
+    { type: 'skill-used', skillId: 'frostbind', name: '冰封', monsterId: 2 },
+    { type: 'status-applied', target: { kind: 'monster', id: 2 }, status: 'freeze', durationMs: 5000 },
+  ]
+  const shown: string[] = []
+  fx.begin(events, world, 0)
+  fx.present(events, () => 100, e => shown.push(e.type))
+  fx.begin([], world, 185)
+  fx.begin([], world, 374)
+  expect(shown).toEqual(['skill-used'])
+  expect(fx.visibleMonsters(world.monsters)[0].statuses).toEqual([{ kind: 'brand' }])
+  fx.begin([], world, 375)
+  expect(shown).toEqual(['skill-used', 'status-applied'])
+  expect(fx.visibleMonsters(world.monsters)).toEqual(world.monsters)
+})
+
+test('以重擊結算的指定法術也要等彈體抵達才呈現受擊', () => {
+  const hits: GameEvent[] = []
+  const { fx } = simulation(undefined, e => hits.push(e), testSkills)
+  const world = { mapId: 'field', player: { x: 0, y: 0 }, companions: [], monsters: [{ id: 1, x: 1, y: 0 }] } as unknown as Snapshot
+  const hit: GameEvent = { type: 'attack', skillId: 'bolt', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 7 }
+  fx.begin([{ type: 'skill-used', skillId: 'bolt', name: '火矢', monsterId: 1 }, hit], world, 0)
+  fx.begin([], world, 145)
+  expect(hits).toEqual([])
+  fx.begin([], world, 335)
+  expect(hits).toEqual([hit])
 })

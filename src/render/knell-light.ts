@@ -56,7 +56,7 @@ function glow(ctx: CanvasRenderingContext2D, x:number, y:number, radius:number, 
   ctx.fillRect(x-radius,y-radius,2*radius,2*radius)
 }
 
-// 沿前一格劍尖掃向當前刃口。收勢僅留微光，接觸的火星另由戰鬥事件處理。
+// 沿前一格劍尖掃向當前刃口。收勢僅留微光。
 function sweep(ctx: CanvasRenderingContext2D, anchors: Anchor[], index:number) {
   const [, , fromX, fromY] = anchors[index-1]
   const [x,y,tx,ty] = anchors[index]

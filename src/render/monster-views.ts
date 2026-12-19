@@ -5,6 +5,8 @@ import type { MonsterSnapshot } from '../core/monsters'
 import { actorBounds, type ActorBounds } from './actor-bounds'
 import { monsterTexture } from './art'
 import { ActorSprite, type Aim, type AttackKind, type Pose } from './actor-sprite'
+import { nearView } from './actor-window'
+import { BossAura } from './boss-aura'
 import { CreatureMotion } from './creature-motion'
 import { depthOf, project, TILE } from './iso'
 import { monsterSizes } from './monster-size'
@@ -31,6 +33,7 @@ export function labelPoint(tile: Point, player: Point): Point {
 
 interface View {
   readonly sprite: ActorSprite
+  readonly aura?: BossAura
   /** 頭上的烙痕層數文字（沒有烙痕時隱藏）。 */
   readonly brand: Phaser.GameObjects.Text
   readonly bounds: ActorBounds
@@ -62,6 +65,18 @@ export class MonsterViews {
 
   hpOf(id: number) {
     return this.views.get(id)?.monster.hp
+  }
+
+  /** 保留正在播放最後一擊的首領，血量與頭頂血條同時扣除。 */
+  nearbyBoss(player: Point, scroll: Point, current: number | undefined, pending: (id: number) => number) {
+    for (const { monster, overkill } of this.views.values()) {
+      if (!monster.boss) continue
+      const continuing = current === monster.id
+      if (Math.hypot(monster.x - player.x, monster.y - player.y) > (continuing ? 11 : 8)) continue
+      if (!nearView(project(monster), scroll, continuing ? 0 : -28)) continue
+      const hp = (overkill === undefined ? monster.hp : -overkill) + pending(monster.id)
+      return { ...monster, hp: Math.max(1, Math.min(monster.maxHp, hp)) }
+    }
   }
 
   halfWidthOf(id: number): number {
@@ -174,6 +189,7 @@ export class MonsterViews {
       const duration = impacts?.get(monster.id)
       if (duration) view.sprite.receiveImpact(now, duration)
       view.sprite.update(now, at, depthOf(view.monster))
+      view.aura?.update(at, now)
       view.sprite.tint(monster.statuses.map(({ kind }) => monsterStatusTints[kind]).find(color => color !== undefined) ?? null)
       const stacks = monster.statuses.find(({ kind }) => kind === 'brand')?.stacks ?? 0
       view.brand.setVisible(stacks > 0).setText(`${brandPrefix}${stacks}`).setPosition(at.x + brandMark.dx, at.y - view.bounds.height - 2).setDepth(panelDepth - 1)
@@ -201,12 +217,13 @@ export class MonsterViews {
     const scale = monsterSizes.get(monster.kind) ?? 0.54
     const bounds = actorBounds(this.scene, texture, scale)
     const width = Math.min(TILE.width, Math.round(2 * bounds.halfWidth * aggressiveRing.widthRatio))
+    const aura = monster.boss ? new BossAura(this.scene, bounds.halfWidth) : undefined
     const marks =
-      monster.behaviour === 'aggressive'
+      !aura && monster.behaviour === 'aggressive'
         ? [this.scene.add.ellipse(0, 0, width, width * aggressiveRing.aspect).setStrokeStyle(aggressiveRing.thickness, aggressiveMark.ring)]
         : []
     const brand = this.scene.add.text(0, 0, '', { ...panelLayout.labelFont, color: brandMark.color, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0, 1).setVisible(false)
-    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale, new CreatureMotion(monster.kind, monster.id)), brand, bounds, monster }
+    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale, new CreatureMotion(monster.kind, monster.id)), aura, brand, bounds, monster }
     const id = view.sprite.creature.form
     if (id) view.sprite.equipVisual(monster.kind, texture, { id, shield: false, weapon: null, ember: false })
     this.views.set(monster.id, view)
@@ -214,6 +231,7 @@ export class MonsterViews {
   }
 
   private drop(view: View) {
+    view.aura?.destroy()
     view.sprite.destroy()
     view.brand.destroy()
   }

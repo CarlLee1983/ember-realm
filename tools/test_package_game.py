@@ -11,7 +11,7 @@ class Package(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name) / "燼境"
+        self.root = Path(tmp.name) / "餘燼之地"
         self.output = Path(tmp.name) / "game.zip"
         self.root.mkdir()
         source = Path(__file__).resolve().parents[1]

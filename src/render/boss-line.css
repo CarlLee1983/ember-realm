@@ -1,0 +1,77 @@
+.boss-encounter {
+  position: absolute;
+  top: var(--view-top);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(42vw, calc(320px * var(--view-scale)));
+  padding: 6px 0 20px;
+  background: radial-gradient(ellipse at top, #100907ed 12%, #180b08c9 46%, transparent 72%);
+  pointer-events: none;
+  color: #ffdf9f;
+  text-shadow: 0 2px 3px #090402, 0 0 6px #140700;
+  text-align: center;
+  font: bold clamp(17px, 1.5vw, 25px)/1.4 var(--serif);
+  letter-spacing: .16em;
+}
+.boss-encounter small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #eab573;
+  font-size: .65em;
+  letter-spacing: .48em;
+  height: 0;
+  opacity: 0;
+}
+.boss-encounter small::before, .boss-encounter small::after {
+  content: '';
+  width: 16%;
+  height: 5px;
+  background: linear-gradient(90deg, transparent, #e9b35b);
+  clip-path: polygon(0 42%, 87% 42%, 93% 0, 100% 50%, 93% 100%, 87% 58%, 0 58%);
+}
+.boss-encounter small::after { transform: scaleX(-1) }
+.boss-encounter strong { display: block }
+.boss-encounter [role=meter] {
+  position: relative;
+  width: 66%;
+  height: clamp(6px, .55vw, 10px);
+  margin: 4px auto 0;
+  background: #210d09;
+  border: 2px solid #241109;
+  box-shadow: 0 0 0 1px #d5a45f, 0 0 0 2px #341a0b, 0 3px 7px #000b;
+}
+.boss-encounter [role=meter]::before, .boss-encounter [role=meter]::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  z-index: 1;
+  transform: translate(-50%,-50%) rotate(45deg);
+  background: radial-gradient(#f4cd7c 15%, #8e3318 20%, #431607 55%, #ba8a4f 60%);
+  border: 1px solid #ffdc85;
+  box-shadow: 0 0 0 2px #341a0b;
+}
+.boss-encounter [role=meter]::before { left: 0 }
+.boss-encounter [role=meter]::after { left: 100% }
+.boss-encounter i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #37130899 0 1px, transparent 1px 10%),
+    linear-gradient(#ff9257, #ce3923 30%, #821108 76%, #b62d14);
+  clip-path: inset(0 calc((1 - var(--life)) * 100%) 0 0);
+}
+.boss-encounter.arriving small { height: 1.6em; opacity: 1 }
+.boss-encounter.arriving strong { font-size: 1.55em }
+.boss-encounter.arriving [role=meter] { width: 82% }
+@media (prefers-reduced-motion: no-preference) {
+  .boss-encounter.arriving { animation: boss-reveal .42s ease-out }
+  .boss-encounter small { transition: height .45s, opacity .28s }
+  .boss-encounter strong { transition: font-size .45s }
+  .boss-encounter [role=meter] { transition: width .45s }
+  @keyframes boss-reveal {
+    from { opacity: 0; transform: translate(-50%, -8px); letter-spacing: .48em }
+  }
+}

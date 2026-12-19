@@ -1,10 +1,11 @@
-/** 音效的種類；由核心事件對應而來（見 src/render/audio/cues.ts）。 */
-export const soundCues = ['hit', 'hurt', 'level-up', 'coin', 'rare-drop', 'epic-drop', 'death', 'recall', 'hearth', 'waystone'] as const
+/** 音效的種類；由核心事件或場景演出觸發。 */
+export const soundCues = ['hit', 'hurt', 'level-up', 'coin', 'rare-drop', 'epic-drop', 'death', 'recall', 'hearth', 'waystone', 'boss-entrance'] as const
 export type SoundCue = (typeof soundCues)[number]
 
 /** 音訊檔放在 public/audio/；來源與授權記錄在 docs/assets.md。 */
 export const audioFiles = {
   hit: 'hit.ogg',
+  'boss-entrance': 'boss-entrance.ogg',
   hurt: 'hurt.ogg',
   'level-up': 'level-up.ogg',
   coin: 'coin.ogg',

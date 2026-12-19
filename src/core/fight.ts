@@ -18,7 +18,7 @@ import { continueCast, monsterCast } from './monster-spells'
 import { adjustReputation } from './reputation'
 import { scaledExp } from './rates'
 import { recordKill } from './quests'
-import { classOf, emit, enterCombat, playerStats, replaceMonster, type Session } from './session'
+import { classOf, clearPendingSkill, emit, enterCombat, playerStats, replaceMonster, type Session } from './session'
 import { applyOnHit, inflictOnMonster, statusLands, wakeMonster } from './status-effects'
 import { hasStatus, isControlled } from './status'
 import { distancePerStep, STEP_MS } from './timing'
@@ -47,6 +47,7 @@ export function kill(s: Session, monster: MonsterState, state: CharacterState): 
   s.hitReactions?.monsters.delete(monster.id)
   s.monsters = s.monsters.filter(other => other.id !== monster.id)
   const { kindData } = monster
+  if (s.pendingSkill?.monsterId === monster.id) clearPendingSkill(s)
   if (s.target === monster.id) s.target = null
   emit(s, { type: 'killed', monsterId: monster.id })
   recordKill(s, monster.kind)

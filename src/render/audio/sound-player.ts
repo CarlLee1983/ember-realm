@@ -64,7 +64,19 @@ export class SoundPlayer {
 
   play(event: GameEvent) {
     const cue = cueFor(event)
-    if (!cue || this.muted || !this.isLoaded(cue)) return
+    if (cue) this.playCue(cue)
+  }
+
+  /** 回傳 false 表示仍在解鎖或解碼。靜音時直接消耗這次登場。 */
+  bossEntrance(): boolean {
+    if (this.muted) return true
+    if (this.sound.locked || !this.isLoaded('boss-entrance')) return false
+    this.playCue('boss-entrance')
+    return true
+  }
+
+  private playCue(cue: SoundCue) {
+    if (this.muted || !this.isLoaded(cue)) return
     if (!this.sound.play(cue, { volume: audioRules.sfxVolume })) return
     this.played.set(cue, (this.played.get(cue) ?? 0) + 1)
   }

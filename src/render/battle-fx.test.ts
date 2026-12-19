@@ -7,7 +7,7 @@ import { skills } from '../data/skills'
 import { BattleFx } from './battle-fx'
 import { contactMs, maxFrameMs } from './frame-clock'
 
-it('穿透箭與火星依各怪物身高命中，尺寸不改變放弦與接觸時間', () => {
+it('穿透箭依怪物身高命中且不產生火花，尺寸不改變放弦與接觸時間', () => {
   const add = vi.fn()
   const scene = {
     events: { once() {} }, textures: { exists: () => true }, tweens: { add },
@@ -31,13 +31,14 @@ it('穿透箭與火星依各怪物身高命中，尺寸不改變放弦與接觸�
   expect(add).not.toHaveBeenCalled()
   fx.begin([], field, 145)
   expect(add).toHaveBeenCalledWith(expect.objectContaining({ targets: expect.objectContaining({ key: 'flight-arrow' }), y: 87 }))
-  const sparks = () => add.mock.calls.filter(([tween]) => tween.targets.key === 'illustrations/effects/hit').map(([tween]) => tween.y)
+  const contacts = () => add.mock.calls.filter(([tween]) => tween.targets.key === 'illustrations/casts/pierce-shot').map(([tween]) => tween.y)
   fx.begin([], field, 222)
-  expect(sparks()).toEqual([])
+  expect(contacts()).toEqual([])
   fx.begin([], field, 223)
-  expect(sparks()).toEqual([-16])
+  expect(contacts()).toEqual([-19])
   fx.begin([], field, 335)
-  expect(sparks()).toEqual([-16, 87])
+  expect(contacts()).toEqual([-19, 84])
+  expect(fx.report().recent).not.toContain('illustrations/effects/hit')
 })
 
 it('連招遇到長幀仍至少留一幀給第一劍落下', () => {
@@ -340,4 +341,56 @@ it('穿透箭受擊依放弦當幀的遠近順序逐隻通知，未命中不通�
   expect(hits).toEqual([near])
   fx.begin([], field, 335)
   expect(hits).toEqual([near, far])
+})
+
+it('三連刃逐刀換向並依落刀時間扣血，下一次普攻要等末刀', () => {
+  const fx = new BattleFx({ events: { once() {} }, textures: { exists: () => false } } as unknown as Phaser.Scene, skills)
+  const world = { mapId: 'field', player: { x: 1, y: 0 }, monsters: [{ id: 1, x: 2, y: 0 }], companions: [] } as unknown as Snapshot
+  const attack = { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 7 } as const
+  const hits = [0, 1, 2].map(() => ({ ...attack, skillId: 'triple-edge' }))
+  fx.begin([{ type: 'skill-used', skillId: 'triple-edge', name: '三連刃' }, ...hits, attack], world, 0, 160)
+  expect(hits.map(hit => fx.stroke(hit)?.blade)).toEqual(['cut', 'reverse', 'pierce'])
+  expect(hits.map(hit => fx.impactDelay(hit))).toEqual([160, { ms: 265 }, { ms: 370 }])
+  expect(fx.stroke(attack)!.wait).toBeGreaterThanOrEqual(370)
+  for (const hit of hits) fx.after(fx.impactDelay(hit), () => {}, { player: true, hit: { id: 1, damage: 7 } })
+  for (const [t, total] of [[159, 21], [160, 14], [265, 7], [370, 0]]) {
+    fx.begin([], world, t)
+    expect(fx.pendingDamage(1).total).toBe(total)
+  }
+})
+
+it('步影到位後，殘影橫跨起訖點並朝向角色，沒有另一枚飛行物', () => {
+  const scene = { events: { once() {} } } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const play = vi.spyOn(fx, 'play').mockImplementation(() => {})
+  const world = { mapId: 'field', player: { x: 5, y: 0 }, monsters: [], companions: [] } as unknown as Snapshot
+  fx.begin([
+    { type: 'skill-used', skillId: 'phantom-step', name: '步影' },
+    { type: 'dashed', from: { x: 1, y: 0 }, to: { x: 5, y: 0 } },
+  ], world, 0)
+  const [key, center, width, , options] = play.mock.calls[0]
+  expect(key).toBe('dance/step')
+  expect(center).toEqual({ x: 96, y: 27 })
+  expect(width).toBeCloseTo(Math.hypot(128, 64))
+  expect(options?.angle).toBeCloseTo(Math.atan2(64, 128))
+  expect(options?.to).toBeUndefined()
+})
+
+it('三連刃第一刀落下後覺醒，後續致命刀仍會顯示擊殺與經驗', () => {
+  const scene = { events: { once() {} }, textures: { exists: () => false } } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const world = { mapId: 'field', player: { x: 1, y: 0 }, monsters: [], companions: [] } as unknown as Snapshot
+  const hits = [1, 2].map(() => ({
+    type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 },
+    skillId: 'triple-edge', hit: true, damage: 7,
+  } as const))
+  fx.begin([{ type: 'skill-used', skillId: 'triple-edge', name: '三連刃' }, ...hits], world, 0, 160)
+  for (const hit of hits) fx.after(fx.impactDelay(hit), () => {}, { player: true, hit: { id: 1, damage: 7 } })
+  const shown: string[] = []
+  fx.present([{ type: 'killed', monsterId: 1 }, { type: 'exp-gained', amount: 10 }], () => 12, e => shown.push(e.type))
+  fx.begin([], world, 160)
+  fx.begin([{ type: 'form-changed', formId: 'ember-dance', name: '舞燼形' }], world, 240)
+  expect(shown).toEqual([])
+  fx.begin([], world, 265)
+  expect(shown).toEqual(['killed', 'exp-gained'])
 })

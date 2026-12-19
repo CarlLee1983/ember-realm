@@ -33,7 +33,8 @@ function expireRecords(s: Session, state: CharacterState): CharacterState {
 function playerAct(s: Session, state: CharacterState): CharacterState {
   if (isControlled(s.playerStatus) || (s.hitReactions && s.timeMs <= s.hitReactions.player.until)) return state
   if (s.pendingSkill?.waitFor === 'recovery') return castPending(s, state, s.pendingSkill.skillId)
-  const monster = s.monsters.find(other => other.id === s.target)
+  const target = s.pendingSkill?.monsterId ?? s.target
+  const monster = s.monsters.find(other => other.id === target)
   const distance = () => distancePerStep(WALK_SPEED * speedMultiplier(playerStats(s, state).moveSpeed - 100))
   const wanted = s.ground.find(item => item.id === s.pickupTarget)
   if (!monster && wanted) {

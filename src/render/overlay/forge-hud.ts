@@ -7,7 +7,8 @@ import { expToNextLevel } from '../../core/character'
 import type { HotbarEntry } from '../../core/hotbar'
 import { visibleLoot } from '../../play-session'
 import { itemIcon, skillIcon, npcTexture } from '../art'
-import { companionTargeting } from '../companion-targeting'
+import { targetsEnemySpell } from '../../core/skills'
+import { companionTargeting, spellTargeting } from '../companion-targeting'
 import { carryReadout } from '../item-labels'
 import { placeLabel } from '../place-name'
 import { hotbarPages } from '../hotbar-page'
@@ -51,6 +52,12 @@ function useKeys(root:HTMLElement,game:Game,move:Bindings) {
     if (event.target instanceof Element && event.target.closest('.trade-shop') &&
         ['Tab','Space','Enter','NumpadEnter'].includes(code)) return
     if (code==='Escape'){
+      if (spellTargeting.pending()) {
+        event.preventDefault()
+        event.stopPropagation()
+        spellTargeting.cancel()
+        return
+      }
       if(companionTargeting.pending()!==null)return
       const close=Array.from(root.querySelectorAll<HTMLButtonElement>(':scope > .window [aria-label="關閉"],.reset-window [aria-label="取消重置"]')).at(-1)
       if(close) {
@@ -157,10 +164,24 @@ export function mountControls(root:HTMLElement,game:Game,toggles:Bindings,onReje
     nav.append(main)
   })
   decorate(root,game,buttons)
-  const page=(to:number)=>{ if(hotbarPages.current()!==to) hotbarPages.step(1) }
+  const page=(to:number)=>{
+    if(hotbarPages.current()===to) return
+    spellTargeting.cancel()
+    hotbarPages.step(1)
+  }
   const actions:Record<string,()=>void> = {Tab:toggles.KeyI, F1:()=>page(0), F2:()=>page(1), F3:toggles.KeyK, F4:loot, CtrlKeyA:toggles.KeyE, CtrlKeyS:toggles.KeyK}
   for(let index=0;index<8;index++){
-    const fn=()=>send({type:'use-hotbar',slot:hotbarPages.slotOf(index)})
+    const fn=()=>{
+      const slot=hotbarPages.slotOf(index)
+      const { hotbar, spaceId, mapId }=game.snapshot()
+      const entry=hotbar[slot]
+      if (entry?.kind==='skill' && !entry.formBlocked && targetsEnemySpell(game.skills[entry.effectiveSkillId])) {
+        spellTargeting.begin({slot, spaceId:spaceId ?? mapId, skillId:entry.skill.id, effectiveSkillId:entry.effectiveSkillId})
+        return
+      }
+      spellTargeting.cancel()
+      send({type:'use-hotbar',slot})
+    }
     actions['F'+(index+5)]=fn
   }
   useKeys(root,game,actions)
@@ -226,12 +247,15 @@ export function mountControls(root:HTMLElement,game:Game,toggles:Bindings,onReje
   })
   deck.append(grid)
   const consolePanel=el('section',{class:'realm-console'},vitals,events)
-  rail.append(place,el('div',{class:'realm-panel'},identity,consolePanel,deck,nav))
+  const hint=el('div',{class:'spell-target-hint',role:'status'})
+  rail.append(hint,place,el('div',{class:'realm-panel'},identity,consolePanel,deck,nav))
   let lastPage=-1, lastMap='',lastZone:string|undefined,previous='',lastRefreshMs=-1
   let tutorial = false
   let lastLayout = ''
   const lastSlots=Array<string>(8).fill('')
   refresh=state=>{
+    const spell=spellTargeting.validate(state)
+    inscribe(hint,spell ? game.skills[spell.effectiveSkillId].name+'　選擇目標（Esc 取消）' : '')
     const c=state.character
     if(!c){rail.hidden=true;return}
     if(rail.hidden)rail.hidden=false

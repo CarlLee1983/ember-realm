@@ -57,7 +57,7 @@ export type Command =
   /** 設定快捷欄第 slot 格（0 起算，對應數字鍵 slot + 1）；entry 為 null 就清空。 */
   | { readonly type: 'set-hotbar'; readonly slot: number; readonly entry: HotbarEntry | null }
   /** 使用快捷欄第 slot 格的技能或消耗品；ally 只給友方技能（治療、增益、護盾）用：同伴編號、'self'（只對自己），沒給走預設對象（見 resolveAllies）。 */
-  | { readonly type: 'use-hotbar'; readonly slot: number; readonly ally?: number | 'self' }
+  | { readonly type: 'use-hotbar'; readonly slot: number; readonly ally?: number | 'self'; readonly monsterId?: number }
   /** 使用背包裡的一個消耗品（背包視窗的「使用」）；與快捷欄走同一套規則。變身卷軸要帶 formId（要進入的形態；沒帶回 needs-form、選不到回 form-unavailable，卷軸都不消耗）。 */
   | { readonly type: 'use-item'; readonly itemId: string; readonly formId?: string }
   /** 手動解除目前的形態（不退還卷軸）；身上沒有形態回 no-form。 */
@@ -77,7 +77,6 @@ export type RejectReason =
   | 'ring-blocked'
   | 'no-character'
   | 'character-exists'
-  | 'monster-not-found'
   | 'ground-item-not-found'
   | 'npc-not-found'
   | TownRejection

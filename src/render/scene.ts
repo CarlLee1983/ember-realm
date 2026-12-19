@@ -16,7 +16,7 @@ import { BattleFx, type BattleFxReport } from './battle-fx'
 import { BossLine } from './boss-line'
 import { paintControls, hovered, readControlsLog } from './overlay/forge-hud'
 import { paintHearthRing } from './overlay/hearth-ring'
-import { companionTargeting } from './companion-targeting'
+import { companionTargeting, spellTargeting } from './companion-targeting'
 import { bindMuteKey } from './audio/mute-key'
 import { CastWarning } from './cast-warning'
 import { profiles, type Profile } from '../data/impact-profiles'
@@ -33,7 +33,7 @@ import { preloadMapDecor } from './map-decor'
 import { CompanionViews } from './companion-views'
 import { MapLayer } from './map-layer'
 import { describeDeathLoss, describeEvent } from './messages'
-import { bladeContact, meleeFx, type Slash } from './melee-fx'
+import { bladeContact, hitArt, meleeFx, showHit, type Slash } from './melee-fx'
 import { labelPoint, MonsterViews } from './monster-views'
 import { epicDrop, notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
@@ -205,7 +205,6 @@ export class WorldScene extends Phaser.Scene {
       return
     }
     this.fitCamera()
-    const camera = this.cameras.main
     this.battleFx = new BattleFx(this, this.sim.skills, (id, snapshot) => {
       const actor = { kind: 'monster', id } as const
       return this.positionOf(actor, snapshot) ?? this.spawnOf(actor, snapshot)?.at
@@ -229,18 +228,23 @@ export class WorldScene extends Phaser.Scene {
     this.hud = new Hud(this)
     this.hotbar = new HotbarView(this)
     this.preview = new SkillPreview(this)
-    this.bossLine = new BossLine(this)
+    this.bossLine = new BossLine(this, () => this.audio.bossEntrance())
     this.castWarning = new CastWarning(this)
     this.frameSnapshot = this.sim.snapshot()
     this.npcs = new NpcViews(this, [])
     this.trackView(this.frameSnapshot, true)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      // CSS 與實體像素的換算可能讓底欄邊界少一個浮點尾數。
-      if (pointer.button !== 0 || pointer.y >= panelLayout.top * camera.zoomY - 1e-7) return
+      if (pointer.button !== 0 || !this.overWorld(pointer)) return
       if (this.travelFx.consumeWorldClick(this.now, this.sim.hasPendingTravel())) return
-      const world = camera.getWorldPoint(pointer.x, pointer.y)
-      const covered = (depth: number) => this.isBuildingInFront(world, depth)
-      const monsterId = this.monsters.monsterAt(world, covered)
+      const { world, covered, monsterId } = this.hitAt(pointer)
+      if (spellTargeting.pending()) {
+        const spell = spellTargeting.validate(this.sim.snapshot())
+        if (!spell || monsterId === null) return
+        spellTargeting.cancel()
+        const result = this.sim.dispatch({ type: 'use-hotbar', slot: spell.slot, monsterId })
+        if (!result.ok) this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })
+        return
+      }
       const picking = companionTargeting.pending()
       if (picking !== null) {
         if (monsterId === null) return
@@ -281,7 +285,9 @@ export class WorldScene extends Phaser.Scene {
     const events = this.sim.drainEvents()
     const changed = events.some(e => e.type === 'map-changed')
     // 同空間回城、傳送或重生不重建地圖，但舊的受擊姿勢也必須結束。
-    if (!changed && events.some(e => isTravel(e) || e.type === 'player-died')) {
+    const relocated = events.some(e => isTravel(e) || e.type === 'player-died')
+    if (changed || relocated) spellTargeting.cancel()
+    if (!changed && relocated) {
       this.monsters.reset()
       this.companions.reset()
     }
@@ -324,16 +330,25 @@ export class WorldScene extends Phaser.Scene {
     this.updateNameTag(snapshot, at, paused ? 0 : step)
     this.companions.sync(snapshot.companions, time, this.companionImpacts)
     const spells = events.filter(e => e.type === 'monster-spell').filter(e => this.battleFx.onCurrentMap(e))
-    this.monsters.sync(visible.monsters, snapshot.player.target, time, player, id => this.battleFx.pendingDamage(id), spells, this.monsterImpacts)
+    this.monsters.sync(this.battleFx.visibleMonsters(visible.monsters), snapshot.player.target, time, player, id => this.battleFx.pendingDamage(id), spells, this.monsterImpacts)
     const visibleItems = this.battleFx.visibleItems(snapshot.groundItems)
     this.groundItems.sync(visibleItems, this.outdoorScroll)
     const available = presentLoot(this.sim, snapshot, visibleItems, id => this.battleFx.pendingBagged(id))
     const shown = this.battleFx.hudSnapshot(available)
     this.hud.update(shown.character, shown.inventory, shown.shield, shown.deathGrade)
     paintControls(shown)
+    // 鏡頭與怪物會移動，即使指標停住也要用當幀的遮擋和點選範圍。
+    if (spellTargeting.pending()) {
+      const pointer = this.input.activePointer
+      spellTargeting.hoverMonster(this.overWorld(pointer) && this.hitAt(pointer).monsterId !== null)
+    }
     paintHearthRing(shown)
     this.hotbar.update(shown.hotbar, ammoDisplay(shown.inventory, this.sim.weaponTypes))
-    this.bossLine.update(shown.bosses, shown.mapId)
+    if (!paused) {
+      const camera = this.cameras.main
+      const boss = this.monsters.nearbyBoss(player, { x: camera.scrollX, y: camera.scrollY }, this.bossLine.activeId, id => this.battleFx.pendingDamage(id).total)
+      this.bossLine.update(shown.bosses, shown.mapId, boss, time)
+    }
     this.castWarning.update(snapshot.monsters)
     this.preview.update(this.hoveredShape(snapshot), physicalMap(this.sim.world, this.mapId), player, snapshot.monsters, player.target)
     this.readingFrame = paused && !events.length && !this.travelFx.texture &&
@@ -444,9 +459,10 @@ export class WorldScene extends Phaser.Scene {
     // 自動入袋已有音效、金額與訊息，避免讓金幣數字蓋住同一擊的升級提示。
     const gold = event.type === 'picked-up' ? goldPickup(event) : null
     if (event.type === 'skill-used') {
-      const aim = this.battleFx.stroke(event)?.aim
-      if (aim) {
-        this.playerStroke(event, aim, 'arrow')
+      const stroke = this.battleFx.stroke(event)
+      if (stroke?.aim) {
+        this.playerStroke(event, stroke.aim, stroke.spell ? 'spell' : 'arrow')
+        if (stroke.spell) this.flights.spell++
         if (event.skillId === 'pierce-shot') this.flights.arrow++
       }
     } else if (event.type === 'boss-killed') {
@@ -552,7 +568,8 @@ export class WorldScene extends Phaser.Scene {
     const chest = () => this.battleFx.chest(toward(), targetId)
     const from = this.positionOf(attacker, snapshot)
     const impact = this.battleFx.impactDelay(event)
-    if (this.battleFx.stroke(event)?.pierceImpact) return impact
+    const stroke = this.battleFx.stroke(event)
+    if (stroke?.pierceImpact || stroke?.spell) return impact
     if (attacker.kind === 'player') this.playerStroke(event, toward, kind)
     else if (attacker.kind === 'monster') this.monsters.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)
     else this.companions.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)
@@ -563,10 +580,12 @@ export class WorldScene extends Phaser.Scene {
       this.flights[kind]++
       const shooter = () => this.battleFx.chest(project(this.positionOf(attacker, this.frameSnapshot) ?? from),
         attacker.kind === 'monster' ? attacker.id : undefined)
-      flyProjectile(this.battleFx, shooter, chest, kind, event.hit, release, attacker.kind === 'player', impact)
+      flyProjectile(this.battleFx, shooter, chest, kind, showHit(event), release, attacker.kind === 'player', impact)
       return impact
     }
     if (attacker.kind === 'player') {
+      const blade = stroke?.blade
+      if (blade === 'whirl') return impact
       const style = snapshot.form?.id === 'knell-knight' ? 'knell' : 'steel'
       this.lastSlash = style
       const width = event.target.kind === 'monster' ? this.monsters.halfWidthOf(event.target.id) : 0
@@ -579,16 +598,33 @@ export class WorldScene extends Phaser.Scene {
         const origin = project(player)
         const at = bladeContact(origin, project(end), width, moved && (!shape || shape.kind === 'single'),
           targetId === undefined || !event.hit ? undefined : offset => this.monsters.contactCorrection(targetId, this.battleFx.chest(offset, targetId)))
-        meleeFx(this.battleFx, this.battleFx.chest(origin), this.battleFx.chest(at, targetId), event.hit, style)
+        const from = this.battleFx.chest(origin), to = this.battleFx.chest(at, targetId)
+        if (!blade) return meleeFx(this.battleFx, from, to, style)
+        const angle = Math.atan2(to.y - from.y, to.x - from.x)
+        const center = { x: to.x - 7 * Math.cos(angle), y: to.y - 7 * Math.sin(angle) }
+        const finish = blade === 'finish'
+        this.battleFx.play('dance/' + blade, center, finish ? 72 : 52, finish ? 260 : 158,
+          { player: true, blade, angle, alpha: .96 })
       }
       this.battleFx.after(impact, () => {
         if (targetId !== undefined && event.hit) this.monsters.onMeleeContact(targetId, paint)
         else paint()
       }, { player: true })
-    } else if (event.hit) {
-      this.battleFx.after(impact, () => this.battleFx.play('illustrations/effects/hit', chest(), 22, 165), { player: false })
+    } else if (showHit(event)) {
+      this.battleFx.after(impact, () => this.battleFx.play(hitArt, chest(), 22, 165), { player: false })
     }
     return impact
+  }
+
+  private overWorld(pointer: Phaser.Input.Pointer) {
+    // CSS 與實體像素的換算可能讓底欄邊界少一個浮點尾數。
+    return pointer.y < panelLayout.top * this.cameras.main.zoomY - 1e-7
+  }
+
+  private hitAt(pointer: Phaser.Input.Pointer) {
+    const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
+    const covered = (depth: number) => this.isBuildingInFront(world, depth)
+    return { world, covered, monsterId: this.monsters.monsterAt(world, covered) }
   }
 
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */

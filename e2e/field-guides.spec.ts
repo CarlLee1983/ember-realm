@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 async function enterWorld(page: Page) {
   await page.goto('/')
+  await expect(page).toHaveTitle('餘燼之地 · Ember Realm')
   await page.waitForFunction(() => !!window.__ember)
   await expect(page.locator('#enter-world')).toBeHidden()
   const create = page.getByRole('dialog', { name: '建立角色' })
@@ -22,7 +23,7 @@ for (const [tab, keyword, name, path] of [
     await page.route(`**/${path}.png`, route => route.fulfill({ contentType: 'image/png', body: 'broken' }))
     await enterWorld(page)
     await page.getByRole('button', { name: '圖鑑', exact: true }).click()
-    const book = page.getByRole('dialog', { name: '燼境圖鑑' })
+    const book = page.getByRole('dialog', { name: '餘燼之地圖鑑' })
     await book.getByRole('button', { name: new RegExp('^' + tab + ' ') }).click()
     await book.getByRole('searchbox').fill(keyword)
     await expect(book.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -64,7 +65,7 @@ test('世界地圖能查詢遠方路線，選取本地地標後實際步行至�
 test('搜尋裂燼與霜隼，預覽動作時暫停冒險，Esc 逐層返回', async ({ page }) => {
   await enterWorld(page)
   await page.getByRole('button', { name: '圖鑑', exact: true }).click()
-  const book = page.getByRole('dialog', { name: '燼境圖鑑' })
+  const book = page.getByRole('dialog', { name: '餘燼之地圖鑑' })
   await expect(book).toBeVisible()
   const clock = () => page.evaluate(() => window.__ember!.snapshot().timeMs)
   const paused = await clock()

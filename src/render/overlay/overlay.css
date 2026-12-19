@@ -542,6 +542,15 @@
   margin: 4px 0 0;
 }
 
+/* 與地格相同的 2:1 斜視投影。近側加厚，點選熱點留在環心。 */
+body.picking-spell-target canvas {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='32' fill='none'%3E%3Cellipse cx='24' cy='18' rx='20' ry='10' stroke='%2329170b' stroke-width='5'/%3E%3Cellipse cx='24' cy='18' rx='20' ry='10' stroke='%23ab611d' stroke-width='3'/%3E%3Cellipse cx='24' cy='16' rx='20' ry='10' stroke='%2329170b' stroke-width='5'/%3E%3Cellipse cx='24' cy='16' rx='20' ry='10' stroke='%23f9b634' stroke-width='3'/%3E%3Cellipse cx='24' cy='16' rx='19' ry='9' stroke='%23fff6c2'/%3E%3Cpath d='M4 16a20 10 0 0 0 40 0' stroke='%23fff6c2' stroke-width='1.5'/%3E%3Cpath d='M20 6 24 2 28 6 24 10Z' fill='%23fff4c1' stroke='%23512a10'/%3E%3C/svg%3E") 24 16, auto;
+}
+
+body.picking-spell-target.spell-over-monster canvas {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='32' fill='none'%3E%3Cellipse cx='24' cy='18' rx='16' ry='8' stroke='%23270909' stroke-width='5'/%3E%3Cellipse cx='24' cy='18' rx='16' ry='8' stroke='%239d1e0a' stroke-width='3'/%3E%3Cellipse cx='24' cy='16' rx='16' ry='8' stroke='%23270909' stroke-width='5'/%3E%3Cellipse cx='24' cy='16' rx='16' ry='8' stroke='%23ff3420' stroke-width='3'/%3E%3Cellipse cx='24' cy='16' rx='15' ry='7' stroke='%23ffbe75'/%3E%3Cpath d='M8 16a16 8 0 0 0 32 0' stroke='%23ffbe75' stroke-width='1.5'/%3E%3Cpath d='M19 2H29L24 11Z M2 20 8 28 15 19Z M46 20 40 28 33 19Z' fill='%23ff4b26' stroke='%2321090a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M21 4H27L24 8Z M5 21 8 25 12 20Z M43 21 40 25 36 20Z' fill='%23fff1bd'/%3E%3C/svg%3E") 24 16, pointer;
+}
+
 body.picking-companion-target canvas {
   cursor: crosshair;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""燼境 · Ember Realm — macOS 本機啟動器。"""
+"""餘燼之地 · Ember Realm — macOS 本機啟動器。"""
 from errno import EADDRINUSE
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -127,13 +127,13 @@ def main():
         server = LocalGame(ADDRESS, GameFiles)
     except OSError as error:
         if error.errno == EADDRINUSE:
-            sys.exit("燼境可能已啟動，或有其他程式正在使用這個連接埠。若正在遊玩，請回到原分頁。"
+            sys.exit("餘燼之地可能已啟動，或有其他程式正在使用這個連接埠。若正在遊玩，請回到原分頁。"
                      "若要重新啟動，請先關閉遊戲分頁，再到原本的終端機按 Control + C，然後重試。")
-        sys.exit("無法啟動燼境，請檢查本機連線設定後重試。")
+        sys.exit("無法啟動餘燼之地，請檢查本機連線設定後重試。")
     with server:
         server.files = files
         server.build = build.hexdigest()
-        print(f"燼境 · Ember Realm　{URL}", flush=True)
+        print(f"餘燼之地 · Ember Realm　{URL}", flush=True)
         print("存檔保存在同一瀏覽器的這個網址。從 5173 搬移進度，請先在原遊戲匯出 JSON，再到這裡匯入。")
         print("請保留此終端機視窗。結束時先關閉遊戲分頁，再回到這裡按 Control + C。", flush=True)
         if "--no-open" not in sys.argv:
@@ -142,7 +142,7 @@ def main():
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            print("燼境已關閉。")
+            print("餘燼之地已關閉。")
 
 
 if __name__ == "__main__":

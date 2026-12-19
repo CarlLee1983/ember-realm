@@ -5,6 +5,14 @@ import { sumOf } from './stats'
 
 export { type BuffEffect, type PassiveEffect, type ReactionEffect, type ShieldEffect, type SkillDef, type Skills, type StatusEffect, type StrikeEffect, type TargetShape } from '../data/skills'
 
+export function isAimedSkill({ effect }: SkillDef): boolean {
+  return effect.kind === 'strike' || effect.kind === 'magic-damage' || (effect.kind === 'status' && effect.target === 'enemy')
+}
+
+export function targetsEnemySpell(skill: SkillDef): boolean {
+  return skill.spell === true && skill.shape?.kind !== 'self-circle' && isAimedSkill(skill)
+}
+
 /** 生效中的增益；冷卻與增益都不存檔，重新載入視同結束。 */
 export interface ActiveBuff {
   readonly skillId: string
@@ -42,7 +50,7 @@ export type CastRejection = 'controlled' | 'silenced' | 'casting' | 'overloaded'
  * out-of-range：目標在射程外，而且走不到射程內看得到的格子（走得到就改成走過去再施放）；companion-slots-full：召喚要佔的名額不夠，整筆拒絕；
  * no-companions：號令與喚歸要有同伴；companion-not-found：友方技能指定的同伴不存在；target-not-attackable：號令的目標在安全區內。
  */
-export type SkillRejection = 'on-cooldown' | 'not-enough-mp' | 'not-enough-hp' | 'passive-skill' | 'out-of-range' | 'companion-slots-full' | 'no-companions' | 'companion-not-found' | 'target-not-attackable' | CastRejection | FireRejection
+export type SkillRejection = 'monster-not-found' | 'on-cooldown' | 'not-enough-mp' | 'not-enough-hp' | 'passive-skill' | 'out-of-range' | 'companion-slots-full' | 'no-companions' | 'companion-not-found' | 'target-not-attackable' | CastRejection | FireRejection
 
 /** 一次施放要付的資源檢查需要的數字：現有 MP、HP 與這個技能要耗的 HP。 */
 export interface SkillBudget {

@@ -52,12 +52,37 @@ function enter(map: GameMap) {
   return createGame({ ...gameOptionsOf(map, options), save, idlePatrol: true })
 }
 
-it('狹道兩隻只可輪流進入同一空格，避開玩家、生成點、NPC、落腳點、傳送門與安全區；首領留在原地', () => {
+it('首領在玩家靠近後先停留，再慢行一格、停步，持續在生成點兩格內被動巡邏', () => {
+  const game = enter(parseMap(['...........'], { x: 0, y: 0 }, [], {
+    bossSpawns: [{ id: 'boss', at: { x: 5, y: 0 }, kind: 'boss' }],
+  }))
+  const boss = () => game.snapshot().monsters[0]
+  game.advance(1000)
+  expect(boss().x).toBe(5)
+  game.advance(1000)
+  expect(Math.abs(boss().x - 5)).toBeCloseTo(0.5)
+  game.advance(600)
+  const stopped = boss().x
+  expect(Math.abs(stopped - 5)).toBe(1)
+  game.advance(1200)
+  expect(boss().x).toBe(stopped)
+  const positions = new Set<number>()
+  for (let i = 0; i < 150; i++) {
+    game.advance(100)
+    const { x, mode } = boss()
+    expect(mode).toBe('idle')
+    expect(Math.abs(x - 5)).toBeLessThanOrEqual(2)
+    positions.add(x)
+  }
+  expect(positions.size).toBeGreaterThan(1)
+})
+
+it('狹道兩隻只可輪流進入同一空格，避開玩家、生成點、NPC、落腳點、傳送門與安全區；首領無路時留在原地', () => {
   const at = (x: number) => ({ x, y: 0 })
-  const game = enter(parseMap(['..............'], at(0), [1, 3, 5, 7, 9].map(x => ({ kind: x === 1 ? 'tame' : 'passive', at: at(x) })), {
+  const game = enter(parseMap(['.............'], at(0), [1, 3, 5, 7, 9].map(x => ({ kind: x === 1 ? 'tame' : 'passive', at: at(x) })), {
     npcs: [{ role: 'storekeeper', id: 'store', name: '倉庫', at: at(4) }],
     portals: [{ at: at(8), to: 'main', arrival: at(6) }],
-    safeZone: [{ ...at(10), width: 1, height: 1 }],
+    safeZone: [{ ...at(10), width: 2, height: 1 }],
     bossSpawns: [{ id: 'boss', at: at(12), kind: 'boss' }],
   }))
   const moved = new Set<number>()
@@ -176,4 +201,18 @@ it('遠處休眠，玩家靠近才分別起步，離開範圍仍走完當步', (
   expect(stopped.flat().every(Number.isInteger)).toBe(true)
   game.advance(3000)
   expect(positions()).toEqual(stopped)
+})
+
+it('正式八區首領都能在玩家附近被動巡邏，不取戰鬥亂數', () => {
+  for (const [id, map] of Object.entries(huntWorld.maps)) {
+    for (const spawn of map.bossSpawns) {
+      const game = arrive(id, spawn.at.x, spawn.at.y - 2)
+      const boss = () => game.snapshot().monsters.find(m => m.kind === spawn.kind)!
+      const start = boss()
+      game.advance(2000)
+      const m = boss()
+      expect(m, spawn.kind).toMatchObject({ mode: 'idle', behaviour: 'passive' })
+      expect(Math.hypot(m.x - start.x, m.y - start.y), spawn.kind).toBeGreaterThan(0)
+    }
+  }
 })

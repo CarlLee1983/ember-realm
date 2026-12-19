@@ -1,8 +1,12 @@
-# 燼境素材清單
+# 餘燼之地素材清單
+
+## 施法游標與飛行特效
+
+施法的金環與指向怪物的紅環採地格的 2:1 斜視投影，由 `src/render/overlay/overlay.css` 內嵌 SVG 繪製。火矢、火球、烈焰風暴、冰封、睡眠、沉默的飛行動畫由 `src/render/flight-spell.ts` 在遊戲內繪製，每種六幀，抵達怪物時彈體消失。這些效果為本作原創，沒有引入外部圖檔。
 
 ## 角色、場景與介面
 
-2026-12-17 至 19 日，燼境設計工作區用專案 imagegen 和本作既有設計製作整身原畫、地景、道具與介面。正式版採用 v1.10 的成品，加上新繪的裂燼披風、風主羽氅、水岸與岩層。原畫採用 `gpt-image-2.6-sunburst`。生成圖片沒有標示為 CC0。舊版 DCSS 圖塊與產圖腳本可在 `2ca9e039` 的歷史紀錄查閱。
+2026-12-17 至 19 日，餘燼之地設計工作區用專案 imagegen 和本作既有設計製作整身原畫、地景、道具與介面。正式版採用 v1.10 的成品，加上新繪的裂燼披風、風主羽氅、水岸與岩層。原畫採用 `gpt-image-2.6-sunburst`。生成圖片沒有標示為 CC0。舊版 DCSS 圖塊與產圖腳本可在 `2ca9e039` 的歷史紀錄查閱。
 
 | 遊戲資料夾 | 內容 |
 | --- | --- |
@@ -69,4 +73,6 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 
 `public/audio/recall.ogg`（回城卷）、`hearth.ogg`（歸途戒指）、`waystone.ogg`（據點傳送）由 `tools/make-travel.cjs` 合成。三段皆為 48 kHz 立體聲，音色隨收光與落地變化。
 
-這三組音效為本作原創，沒有使用外部錄音或遊戲取樣。合成程式以 FFmpeg 或 VLC 編碼為 Ogg Vorbis。播放邏輯見 `src/render/audio/`，檔名與音量見 `src/data/audio.ts`。
+角色接近首領時播放的 `public/audio/boss-entrance.ogg` 由 `tools/make-boss-entrance.cjs` 合成。兩記低鼓相隔 360 毫秒，號角以五度疊奏，尾音加入立體聲殘響。全長約 2.15 秒，48 kHz 雙聲道。
+
+這四組音效為本作原創，沒有使用外部錄音或遊戲取樣。合成程式以 FFmpeg 或 VLC 編碼為 Ogg Vorbis。播放邏輯見 `src/render/audio/`，檔名與音量見 `src/data/audio.ts`。

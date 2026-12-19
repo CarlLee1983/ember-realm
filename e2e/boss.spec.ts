@@ -8,6 +8,7 @@ test('首領狀態一行字：在首領所在的地圖顯示「在場」或「N 
 
   await expect.poll(async () => (await hud(page)).boss).toBe('首領 灰燼巢母：在場　首領 灰燼狼王：3 分鐘後再現')
 
+  await expect(page.locator('.boss-encounter')).toBeHidden()
   await walkThroughPortal(page, { x: 11, y: 0 }, 'town')
 
   await expect.poll(async () => (await hud(page)).boss).toBe('')
@@ -26,7 +27,7 @@ test('首領前搖的範圍預警：開始施法時地面標出格子、訊息�
   await loadSave(page, wardenSave({ character: strong, player: { mapId: 'dungeon', x: 22, y: 30 } }))
   await page.evaluate(() => window.__ember!.forceRandom(0))
 
-  await clickTile(page, { x: 21, y: 31 })
+  await clickTile(page, (await snapshotOf(page)).monsters.find(m => m.kind === 'forge-colossus')!)
 
   await expect.poll(async () => (await hud(page)).warning.started, { timeout: 30_000 }).toBeGreaterThan(0)
   await expect.poll(async () => (await hud(page)).warning.tiles.length).toBeGreaterThan(0)
@@ -43,4 +44,23 @@ test('在共用的野外跨過近野外與野外深處的邊界：訊息欄顯�
 
   await expect.poll(async () => (await snapshotOf(page)).zone?.id).toBe('deep-field')
   await expect.poll(() => messagesOf(page)).toContain('進入野外深處（5 到 10 級）')
+})
+
+test('靠近灰燼巢母只登場一次，名號收起後保留血條，未開戰也會巡行', async ({ page }) => {
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 25 } }))
+  await expect.poll(() => page.evaluate(() => window.__ember!.audio().loaded)).toBe(true)
+  await clickTile(page, await worldPoint(page, 'field', { x: 18, y: 25 }))
+  const bar = page.getByRole('meter', { name: '灰燼巢母' })
+  await expect(bar).toBeVisible({ timeout: 12000 })
+  const mother = async () => (await snapshotOf(page)).monsters.find(m => m.kind === 'ash-broodmother')!
+  const first = await mother()
+  await expect(bar).toHaveAttribute('aria-valuenow', String(first.maxHp))
+  await expect.poll(async () => {
+    const next = await mother()
+    return next.x !== first.x || next.y !== first.y
+  }, { timeout: 10000 }).toBe(true)
+  await expect(page.locator('.boss-encounter')).toHaveClass('boss-encounter')
+  await expect(bar).toBeVisible()
+  expect((await mother()).mode).toBe('idle')
+  expect(await page.evaluate(() => window.__ember!.audio().cues['boss-entrance'])).toBe(1)
 })

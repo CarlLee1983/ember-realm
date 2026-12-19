@@ -66,10 +66,13 @@ test('擊倒首領掉出史詩：訊息欄用史詩層級的醒目訊息、角�
   const boss = (await snapshotOf(page)).monsters.find(monster => monster.name === '灰燼巢母')
   if (!boss) throw new Error('野外沒有灰燼巢母')
 
+  const meter = page.getByRole('meter', { name: '灰燼巢母' })
+  await expect(meter).toBeVisible()
   await clickTile(page, boss)
 
   await expect.poll(async () => (await snapshotOf(page)).monsters.some(monster => monster.name === '灰燼巢母'), { timeout: 60_000 }).toBe(false)
   await expect.poll(() => page.evaluate(() => window.__ember!.messages().some(text => text.startsWith('★★【史詩掉寶】')))).toBe(true)
+  await expect(meter).toBeHidden()
   const epics = (await snapshotOf(page)).inventory.pack.flatMap(({ item }) => item.rarity === 'epic' ? [item.name] : [])
   expect(epics.length).toBeGreaterThan(0)
   const messages = await page.evaluate(() => window.__ember!.messages())

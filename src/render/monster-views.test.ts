@@ -11,6 +11,7 @@ import { NpcViews } from './npc-views'
 import { MonsterViews } from './monster-views'
 import { monsterSizes } from './monster-size'
 import * as frames from './full-frames'
+import * as motion from './field-motion'
 import { bladeContact } from './melee-fx'
 
 // 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
@@ -20,6 +21,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 function stage(side = 1, halfWidth = 0, top = 0) {
   const image = {
+    beginPath() { return this }, moveTo() { return this }, lineTo() { return this }, closePath() { return this },
+    lineStyle() { return this }, strokePath() { return this }, fillStyle() { return this }, fillPath() { return this },
     setDisplaySize() { return this },
     texture: { key: '' },
     once() {}, destroy() {}, setAlpha() { return this }, clear() {}, clearTint() {}, setFlipX() {},
@@ -35,7 +38,7 @@ function stage(side = 1, halfWidth = 0, top = 0) {
     createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data }) }) }),
   })
   return {
-    add: { image: create, container: create, ellipse: vi.fn(create), text: create, graphics: create },
+    add: { image: create, container: create, ellipse: vi.fn(create), text: create, graphics: () => ({ ...image }) },
     textures: { exists: () => true, get: () => ({ getSourceImage: () => ({ width: side, height: side }) }) },
   } as unknown as Phaser.Scene
 }
@@ -87,7 +90,7 @@ it('主動怪腳下的紅圈依可見體寬縮放', () => {
   expect(golem.ringWidth).toBeLessThanOrEqual(64)
 })
 
-it('幼羚同幀從待機切到受擊時，近戰火星取受擊格輪廓', () => {
+it('幼羚同幀從待機切到受擊時，近戰接觸點取受擊格輪廓', () => {
   const scene = stage(96, 26, 43)
   const image = scene.add.image(0, 0, '')
   const idle = { width: 1280, height: 1152, sourceSheet: 'frames-hd/monsters/scorch-kid' }
@@ -130,7 +133,7 @@ it('幼羚同幀從待機切到受擊時，近戰火星取受擊格輪廓', () =
   expect(points).toHaveLength(1)
 })
 
-it('落劍時移動的怪物用新腳點，已擊殺的用最後位置和身高，換圖不沿用待畫的火星', () => {
+it('落劍時移動的怪物用新腳點，已擊殺的用最後位置和身高，換圖不沿用待畫的刀弧', () => {
   const views = new MonsterViews(stage(96, 26, 43))
   const kid = { id: 1, kind: 'scorch-kid', x: 1, y: 0, statuses: [] } as unknown as MonsterSnapshot
   const other = { ...kid, id: 2, x: 3 }
@@ -253,4 +256,32 @@ it('掉落物跨區仍按同格錯開後的位置點擊；移出預取範圍時�
   expect(views.pointOf(3)).toEqual({ x:-2560,y:1920 })
   views.sync(items, town)
   expect(views.pointOf(2)).toEqual({x:9,y:640})
+})
+
+it('首領的地紋取代紅圈、隨腳點移動，換圖時回收', () => {
+  const scene = stage(192, 75, 28)
+  const views = new MonsterViews(scene)
+  const ink = scene.add.graphics()
+  const position = vi.spyOn(ink, 'setPosition')
+  const draw = vi.spyOn(ink, 'strokePath')
+  const destroy = vi.spyOn(ink, 'destroy')
+  vi.spyOn(scene.add, 'graphics').mockReturnValue(ink)
+  const boss = { id: 1, kind: 'forge-colossus', boss: true, behaviour: 'aggressive', x: 0, y: 0, statuses: [] } as unknown as MonsterSnapshot
+  const damage = () => ({ total: 0, added: 0, dying: false })
+  views.sync([boss], null, 0, boss, damage)
+  expect(draw).toHaveBeenCalled()
+  expect(scene.add.ellipse).not.toHaveBeenCalled()
+  draw.mockClear()
+  views.sync([{ ...boss, x: 1 }], null, 0, boss, damage)
+  expect(position).toHaveBeenCalledWith(32, 16)
+  expect(draw).not.toHaveBeenCalled()
+  views.sync([boss], null, 600, boss, damage)
+  expect(draw).toHaveBeenCalled()
+  vi.spyOn(motion, 'reducedFieldMotion').mockReturnValue(true)
+  views.sync([boss], null, 700, boss, damage)
+  draw.mockClear()
+  views.sync([boss], null, 1200, boss, damage)
+  expect(draw).not.toHaveBeenCalled()
+  views.reset()
+  expect(destroy).toHaveBeenCalled()
 })

@@ -11,7 +11,7 @@ import unittest
 
 class Launcher(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix="燼境 ")
+        tmp = tempfile.TemporaryDirectory(prefix="餘燼之地 ")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.dist = self.root / "dist"

@@ -99,13 +99,14 @@ function destination(s: Session, monster: MonsterState, tiles: Reservations): Ti
 }
 
 function patrolStep(s: Session, m: MonsterState, tiles: Reservations): MonsterState {
-  if (m.mode !== 'idle' || m.bossSpawnId !== null) return m
+  if (m.mode !== 'idle') return m
+  const boss = m.bossSpawnId !== null
   let next: Tile | undefined = m.route[0]
   if (!next) {
     if (Math.abs(m.position.y - s.player.position.y) > radius || Math.abs(m.position.x - s.player.position.x) > radius) {
       return m.patrolAt ? { ...m, patrolAt: 0 } : m
     }
-    if (!m.patrolAt) return { ...m, patrolAt: s.timeMs + 1000 + rhythm(m) % 2800 }
+    if (!m.patrolAt) return { ...m, patrolAt: s.timeMs + (boss ? 1500 : 1000 + rhythm(m) % 2800) }
     if (s.timeMs < m.patrolAt || m.id === s.target) return m
   }
   if (m.casting || isControlled(m.status) || s.timeMs <= (s.hitReactions?.monsters.get(m.id)?.until ?? -1)) return m
@@ -116,10 +117,10 @@ function patrolStep(s: Session, m: MonsterState, tiles: Reservations): MonsterSt
     next = origin(m, next)
     if (tiles.blocked(next, m.id)) return m
   }
-  const speed = Math.min(2, Math.max(1.2, m.kindData.moveSpeed * 0.48)) * speedFactor(m)
-  const moved = next ? walk({ position: m.position, route: [next], chaseGoal: null }, distancePerStep(speed)) : m
+  const speed = boss ? 1 : Math.min(2, Math.max(1.2, m.kindData.moveSpeed * 0.48))
+  const moved = next ? walk({ position: m.position, route: [next], chaseGoal: null }, distancePerStep(speed * speedFactor(m))) : m
   if (moved.route.length) return { ...m, ...moved }
-  return { ...m, ...moved, patrolStep: m.patrolStep + 1, patrolAt: s.timeMs + 600 + rhythm(m) % 1100 }
+  return { ...m, ...moved, patrolStep: m.patrolStep + 1, patrolAt: s.timeMs + (boss ? 1500 : 600) + rhythm(m) % 1100 }
 }
 
 export function patrol(s: Session) {

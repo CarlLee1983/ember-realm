@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { enterSelectedCharacter, worldPoint, clickTile, createCharacter, emptyHotbar, noGear, openGame, snapshotOf, starterSkills, townGate, walkThroughPortal } from './support'
+import { clickNearestMonster, enterSelectedCharacter, worldPoint, clickTile, createCharacter, emptyHotbar, noGear, openGame, snapshotOf, starterSkills, townGate, walkThroughPortal } from './support'
 
 const storageKey = 'ember-realm:adventure'
 /** 弓、法杖與隱身都在野外入口（11, 1）附近的灰燼甲蟲身上試：它們是被動怪，不會先動手。 */
@@ -140,26 +140,79 @@ test.describe('飛行動畫', () => {
 
     await expect.poll(async () => (await hudOf(page)).flights.arrow, { timeout: 15_000 }).toBeGreaterThan(0)
     expect((await hudOf(page)).flights.spell).toBe(0)
+    expect(await page.evaluate(() => window.__ember!.art().battleFx.recent)).not.toContain('illustrations/effects/hit')
   })
 
-  test('焰語者放火矢：畫一顆法術', async ({ page }) => {
+  test('火矢選敵跨過城鎮與野外邊界後仍有效，點怪不會變成普攻', async ({ page }) => {
+    await openGame(page)
+    await createCharacter(page, '艾倫', 'flamespeaker')
+    await clickTile(page, await worldPoint(page, 'field', fieldEntrance))
+    await page.keyboard.press('Digit1')
+    const hint = page.getByText(/火矢.*選擇目標/)
+    await expect(hint).toBeVisible()
+    expect((await snapshotOf(page)).mapId).toBe('town')
+    await expect.poll(async () => (await snapshotOf(page)).mapId, { timeout: 15_000 }).toBe('field')
+    await expect.poll(async () => (await snapshotOf(page)).player.destination).toBeNull()
+    await expect(hint).toBeVisible()
+    await clickNearestMonster(page)
+    expect((await snapshotOf(page)).player.target).toBeNull()
+    await expect.poll(async () => (await hudOf(page)).flights.spell, { timeout: 15_000 }).toBe(1)
+    const effects = () => page.evaluate(() => window.__ember!.art().battleFx.recent)
+    await expect.poll(effects).toContain('flight/firebolt')
+    await expect.poll(() => page.evaluate(() => window.__ember!.art().battleFx.active)).not.toContain('flight/firebolt')
+    const recent = await effects()
+    expect(recent).not.toContain('impact/firebolt')
+    expect(recent).not.toContain('illustrations/effects/hit')
+    expect(recent).not.toContain('illustrations/casts/firebolt')
+  })
+
+  test('焰語者放火矢：點快捷格或按鍵後選敵，空地不移動，Esc 可取消，點怪才射出法術', async ({ page }) => {
     await openGame(page)
     await createCharacter(page, '艾倫', 'flamespeaker')
     await walkThroughPortal(page, townGate, 'field')
-    const [, target] = (await snapshotOf(page)).monsters
-    if (!target) throw new Error('場上沒有目標')
+    const before = await snapshotOf(page)
+    const canvas = page.locator('canvas').first()
+    const cursor = () => canvas.evaluate(element => getComputedStyle(element).cursor)
+    const normal = await cursor()
+    const hint = page.getByText(/火矢.*選擇目標.*Esc.*取消/)
+    await page.getByRole('region', { name: '快捷欄' }).locator('[data-index="1"]').click()
+    await expect(hint).toBeVisible()
+    const ground = { x: before.player.x + 1, y: before.player.y }
+    await clickTile(page, ground)
+    const ring = await cursor()
+    expect(ring).toMatch(/url\(.*ellipse.*rx='20' ry='10'.*\) 24 16, auto/)
+    const enemy = await page.evaluate(() => {
+      const scene = window.__ember!
+      const monster = scene.snapshot().monsters.find(m => m.id === 2)
+      if (!monster) throw new Error('場上沒有灰燼甲蟲')
+      return scene.clientPointOf(monster)
+    })
+    await page.mouse.move(enemy.x, enemy.y - 5)
+    await expect(canvas).toHaveCSS('cursor', /url\(.*ellipse.*rx='16' ry='8'.*\) 24 16, pointer/)
+    expect(await cursor()).not.toBe(ring)
+    const empty = await page.evaluate(tile => window.__ember!.clientPointOf(tile), ground)
+    await page.mouse.move(empty.x, empty.y)
+    await expect(canvas).toHaveCSS('cursor', ring)
+    await expect(hint).toBeVisible()
+    expect((await snapshotOf(page)).player).toEqual(before.player)
+    await page.keyboard.press('Escape')
+    await expect(hint).toBeHidden()
+    await expect(canvas).toHaveCSS('cursor', normal)
+    expect((await snapshotOf(page)).character?.mp).toBe(before.character?.mp)
 
-    await clickTile(page, target)
+    await page.keyboard.press('Digit1')
+    await expect(hint).toBeVisible()
+    await clickNearestMonster(page)
+    await expect(hint).toBeHidden()
+    expect((await snapshotOf(page)).player.target).toBeNull()
+    await expect.poll(async () => (await hudOf(page)).flights.spell, { timeout: 15_000 }).toBe(1)
 
-    await expect
-      .poll(
-        async () => {
-          await page.keyboard.press('Digit1')
-          return (await hudOf(page)).flights.spell
-        },
-        { timeout: 15_000 },
-      )
-      .toBeGreaterThan(0)
+    const locked = await clickNearestMonster(page)
+    await expect.poll(async () => (await snapshotOf(page)).player.target).toBe(locked.id)
+    await page.keyboard.press('Digit1')
+    await expect(hint).toBeVisible()
+    await page.getByRole('button', { name: '快捷欄第2頁' }).click()
+    await expect(hint).toBeHidden()
   })
 })
 

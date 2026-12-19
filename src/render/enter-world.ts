@@ -7,7 +7,7 @@ export function enterWorld(creation: Overlay['creation']) {
   const progress = el('progress', { max: '100', value: '0', 'aria-label': '載入進度' })
   const panel = el('section', { id: 'enter-world' },
     el('span', {}, 'EMBER REALM'),
-    el('h1', {}, '燼境'),
+    el('h1', {}, '餘燼之地'),
     progress, hint,
   )
   const stage = document.getElementById('game')!

@@ -5,14 +5,15 @@ import { attackReachTile, canAttackFrom, playerAttack, skillPlan } from './firin
 import { tileOf } from './map'
 import type { MonsterState } from './monsters'
 import { canFire, canStrike, chase, chaseInRange } from './movement'
-import { emit, type Session } from './session'
+import { clearPendingSkill, emit, type Session } from './session'
 
 /** 走到射程內或受擊硬直結束後，重驗並施放待放技能；放不出來（資源或武器變了）就中斷並說明原因。 */
 export function castPending(s: Session, state: CharacterState, skillId: string): CharacterState {
-  s.pendingSkill = null
+  const monsterId = s.pendingSkill?.monsterId
+  clearPendingSkill(s)
   const skill = s.skills[skillId]
   if (!skill) return state
-  const cast = castSkill(s, state, skillId, skill)
+  const cast = castSkill(s, state, skillId, skill, undefined, monsterId)
   if (cast.ok) return s.character ?? state
   emit(s, { type: 'attack-stopped', reason: cast.reason })
   return state
@@ -45,8 +46,8 @@ export function pursue(s: Session, state: CharacterState, monster: MonsterState,
   const approach = chaseInRange(s.pathfinder, s.player, tileOf(monster.position), distance(), attackReachTile(s, monster.position, range))
   s.player = approach.mover
   if (!approach.reachable) {
-    s.target = null
-    s.pendingSkill = null
+    if (s.pendingSkill?.monsterId === undefined) s.target = null
+    clearPendingSkill(s)
     emit(s, { type: 'attack-stopped', reason: 'out-of-range' })
   }
   return state

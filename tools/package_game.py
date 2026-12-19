@@ -73,4 +73,4 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError) as error:
-        sys.exit(f"無法打包燼境，請檢查檔案及建置結果。{error}")
+        sys.exit(f"無法打包餘燼之地，請檢查檔案及建置結果。{error}")

@@ -20,7 +20,7 @@ export function runHotbarCommand(s: Session, command: HotbarCommand): CommandRes
     case 'use-hotbar': {
       const slot = hotbarEntryAt(s.hotbar, command.slot)
       if (!slot.ok) return slot
-      return slot.entry.kind === 'skill' ? useSkill(s, character, replacedSkillId(activeForm(s), command.slot, slot.entry.skillId), command.ally) : useItem(s, character, slot.entry.itemId)
+      return slot.entry.kind === 'skill' ? useSkill(s, character, replacedSkillId(activeForm(s), command.slot, slot.entry.skillId), command.ally, command.monsterId) : useItem(s, character, slot.entry.itemId)
     }
     case 'use-item':
       return useItem(s, character, command.itemId, command.formId)

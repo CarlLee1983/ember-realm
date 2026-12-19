@@ -98,8 +98,8 @@ export type GameEvent =
   | { readonly type: 'npc-interacted'; readonly npcId: string; readonly role: NpcRole }
   /** 製作、買賣與倉庫存取成交；gold 是工錢、成交金額或手續費。 */
   | (ItemRef & { readonly type: 'transaction'; readonly action: TransactionAction; readonly quantity: number; readonly gold: number })
-  /** 使用了技能（扣了 MP、進入冷卻）；效果另有 attack 或 buff-started 事件。 */
-  | { readonly type: 'skill-used'; readonly skillId: string; readonly name: string }
+  /** 使用了技能（扣了 MP、進入冷卻）；monsterId 只記錄指定施法的目標，命中與效果另有事件。 */
+  | { readonly type: 'skill-used'; readonly skillId: string; readonly name: string; readonly monsterId?: number }
   /** 治療與回魔技能實際回復的量（補到上限為止）。 */
   | { readonly type: 'recovered'; readonly hp: number; readonly mp: number }
   /** 位移技能衝刺到了另一格；原地不動（第一步就被擋住）時不發。 */

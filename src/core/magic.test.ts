@@ -32,7 +32,7 @@ describe('攻擊法術的傷害', () => {
 
     expect(cast(game, 'firebolt')).toEqual({ ok: true })
 
-    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'firebolt', name: '火矢' }, bolt(23)])
+    expect(game.drainEvents()).toStrictEqual([{ type: 'skill-used', skillId: 'firebolt', name: '火矢' }, bolt(23)])
     expect(draws).toBe(1)
     expect(game.snapshot().monsters[0]?.hp).toBe(477)
     expect(game.snapshot().character).toMatchObject({ mp: 29 })
@@ -98,6 +98,60 @@ describe('攻擊法術的傷害', () => {
     expect(game.drainEvents().filter(event => event.type === 'attack')).toEqual([bolt(13, 2), bolt(13, 1)])
     expect(draws).toBe(2)
     expect(game.snapshot().monsters.map(monster => monster.hp)).toEqual([487, 487, 500, 500])
+  })
+})
+
+describe('指定怪物施法', () => {
+  function firebolt(game: Game, monsterId: number) {
+    game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'firebolt' } })
+    return game.dispatch({ type: 'use-hotbar', slot: 0, monsterId })
+  }
+
+  it('指定的怪物已消失或視線受阻時，不改鎖定、不扣 MP，也不改打原目標', () => {
+    const game = caster(dummy, {}, null, parseMap(['..#.......'], { x: 0, y: 0 }, [
+      { kind: 'dummy', at: { x: 1, y: 0 } },
+      { kind: 'dummy', at: { x: 4, y: 0 } },
+    ]))
+    expect(firebolt(game, 999)).toEqual({ ok: false, reason: 'monster-not-found' })
+    expect(firebolt(game, 2)).toEqual({ ok: false, reason: 'no-line-of-sight' })
+    expect(game.snapshot().player.target).toBe(1)
+    expect(game.snapshot().character?.mp).toBe(34)
+    expect(game.drainEvents()).toEqual([])
+  })
+
+  it.each([false, true])('沒有普攻目標時走到射程內才扣 MP，施法後不繼續追擊，硬直模式 %s', hitReactions => {
+    const game = caster(dummy, { hitReactions }, null, parseMap(['............'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 9, y: 0 } }]))
+    game.dispatch({ type: 'move', to: { x: 0, y: 0 } })
+    expect(firebolt(game, 1)).toEqual({ ok: true })
+    expect(game.snapshot().character?.mp).toBe(34)
+    expect(game.drainEvents()).toEqual([])
+    game.advance(2000)
+    const events = game.drainEvents()
+    expect(events.filter(event => event.type === 'skill-used')).toEqual([{ type: 'skill-used', skillId: 'firebolt', name: '火矢', monsterId: 1 }])
+    expect(events.filter(event => event.type === 'attack')).toEqual([bolt(23)])
+    expect(game.snapshot().player).toMatchObject({ x: 3, y: 0, target: null })
+    expect(game.snapshot().character?.mp).toBe(29)
+  })
+
+  it('重擊類法術也只對指定怪物出手', () => {
+    const game = caster(dummy, {}, null, parseMap(['.....'], { x: 2, y: 0 }, [
+      { kind: 'dummy', at: { x: 1, y: 0 } },
+      { kind: 'dummy', at: { x: 3, y: 0 } },
+    ]))
+    game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'bolt' } })
+    expect(game.dispatch({ type: 'use-hotbar', slot: 0, monsterId: 2 })).toEqual({ ok: true })
+    expect(game.drainEvents().filter(event => event.type === 'attack')).toMatchObject([{ target: { kind: 'monster', id: 2 } }])
+    expect(game.snapshot().player.target).toBe(1)
+  })
+
+  it('指定另一隻怪物只對牠施法，保留原本的普攻目標', () => {
+    const game = caster(dummy, {}, null, parseMap(['..........'], { x: 0, y: 0 }, [
+      { kind: 'dummy', at: { x: 3, y: 0 } },
+      { kind: 'dummy', at: { x: 5, y: 0 } },
+    ]))
+    expect(firebolt(game, 2)).toEqual({ ok: true })
+    expect(game.drainEvents()).toEqual([{ type: 'skill-used', skillId: 'firebolt', name: '火矢', monsterId: 2 }, bolt(23, 2)])
+    expect(game.snapshot().player.target).toBe(1)
   })
 })
 

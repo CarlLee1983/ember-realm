@@ -217,7 +217,7 @@ export class ActorSprite {
     return this.pixels(x, y, 1, 1)[3] >= actorAlphaThreshold
   }
 
-  /** 近戰接觸當下只讀一次局部輪廓。原點透明時，將火星移到距它最近的實色像素中心。 */
+  /** 近戰接觸當下只讀一次局部輪廓。原點透明時，將接觸點移到距它最近的實色像素中心。 */
   contactCorrection(offset: Point): Point | undefined {
     const image = this.image
     const sx = image.flipX ? -image.scaleX : image.scaleX

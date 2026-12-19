@@ -169,6 +169,19 @@ it('已開始的範圍法術準時結算；同伴硬直不延後召喚到期', (
   expect(game.snapshot().companions).toHaveLength(0)
 })
 
+it('受擊硬直期間指定怪物放火矢，恢復後只施法一次，不建立普攻鎖定', () => {
+  const game = arena()
+  expect(game.receiveImpact?.(hitPlayer(game))).toBe(110)
+  game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'firebolt' } })
+  expect(game.dispatch({ type: 'use-hotbar', slot: 0, monsterId: 1 })).toEqual({ ok: true })
+  expect(game.drainEvents()).toEqual([])
+  game.advance(300)
+  expect(game.drainEvents().filter(attack).filter(event => event.attacker.kind === 'player')).toMatchObject([
+    { target: { kind: 'monster', id: 1 }, magic: true },
+  ])
+  expect(game.snapshot().player.target).toBeNull()
+})
+
 it('往火矢射程走的途中受擊改放震地，隨後仍會接近原目標普攻', () => {
   const game = arena(monsterKind({ behaviour: 'aggressive', range: 10, sightRange: 10, attackIntervalMs: 100, maxHp: 500 }), 11)
   game.dispatch({ type: 'attack', monsterId: 1 })

@@ -4,9 +4,12 @@ import { levelAt, totalExperience } from '../core/experience'
 import type { Snapshot } from '../core/game'
 import type { Point } from '../core/map'
 import type { Skills, SkillDef } from '../data/skills'
+import { targetsEnemySpell } from '../core/skills'
+import { danceBladeTexture, type DanceTrail } from './dance-blade'
+import { reducedFieldMotion } from './field-motion'
+import { flightSpellTexture } from './flight-spell'
 import { castSites, monsterSite } from './cast-targets'
 import { bowString, flightMs, flyProjectile } from './projectile'
-import { hitArt } from './melee-fx'
 import { contactMs, maxFrameMs, releaseMs } from './frame-clock'
 import { arrowLength, flightArrowTexture } from './flight-arrow'
 import { project } from './iso'
@@ -55,7 +58,7 @@ export class BattleFx {
   private readonly arrivals = new Map<GameEvent, Arrival>()
   private readonly delays = new Map<GameEvent, number>()
   private readonly departed = new Set<GameEvent>()
-  private readonly strokes = new Map<GameEvent, { wait: number; contactAt: number; aim?: () => Point; pierceImpact?: Arrival }>()
+  private readonly strokes = new Map<GameEvent, { wait: number; contactAt: number; aim?: () => Point; pierceImpact?: Arrival; spell?: boolean; blade?: DanceTrail }>()
   private nextStrokeAt = 0
 
   constructor(private readonly scene: Phaser.Scene, private readonly skills: Skills,
@@ -109,7 +112,19 @@ export class BattleFx {
       } else if (killingHit && !['quest-progress', 'save-due', 'boss-killed', 'exp-gained', 'level-up', 'level-cap-reached', 'loot-dropped', 'loot-bagged'].includes(event.type)) {
         killingHit = undefined
       }
-      if (killingHit) {
+      // 睡眠可能在飛行途中被另一擊解除，結束訊息不能跑到生效訊息之前。
+      if (event.type === 'status-ended' && event.target.kind === 'monster') {
+        for (const { result, delay } of this.pending) {
+          if (result?.type === 'status-applied' && result.target.kind === 'monster' &&
+              result.target.id === event.target.id && result.status === event.status && typeof delay !== 'number') {
+            this.arrivals.set(event, delay)
+          }
+        }
+      }
+      const statusArrival = event.type === 'status-applied' || event.type === 'status-ended' ? this.arrivals.get(event) : undefined
+      if (statusArrival) {
+        this.after(statusArrival, () => show(event, repeatedLevel), { player: true, result: event })
+      } else if (killingHit) {
         this.after(killingHit.delay, () => show(event, repeatedLevel), { player: killingHit.player, result: event })
       } else show(event, repeatedLevel)
     }
@@ -139,6 +154,17 @@ export class BattleFx {
       if (result?.type === 'loot-bagged' && result.loot.kind === 'item' && result.loot.itemId === itemId) quantity += result.loot.quantity
     }
     return quantity
+  }
+
+  /** 命中前只隱藏本次新加的狀態，原本已生效的染色持續顯示。 */
+  visibleMonsters(monsters: Snapshot['monsters']): Snapshot['monsters'] {
+    let visible = monsters
+    for (const { result } of this.pending) {
+      if (result?.type !== 'status-applied' || result.target.kind !== 'monster') continue
+      const id = result.target.id
+      visible = visible.map(m => m.id !== id ? m : { ...m, statuses: m.statuses.filter(s => s.kind !== result.status) })
+    }
+    return visible
   }
 
   visibleItems(items: Snapshot['groundItems']) {
@@ -180,15 +206,24 @@ export class BattleFx {
   play(key: string, at: Point, size: number, duration: number, options: {
     player?: boolean; delay?: Delay; angle?: number; turn?: number; alpha?: number; to?: Point; rise?: number
     arrow?: 'normal' | 'cinder'
+    spell?: string
+    blade?: DanceTrail
     projectile?: boolean
     place?: () => { at: Point; to?: Point; angle?: number }
   } = {}) {
     if (this.scroll && !options.place && !nearView(at, this.scroll) && !(options.to && nearView(options.to, this.scroll))) return
-    const texture = options.arrow ? flightArrowTexture(this.scene, options.arrow === 'cinder') : key
+    const { spell, blade } = options
+    const frameKey = (frame: number) => {
+      if (blade) return danceBladeTexture(this.scene, blade, frame)
+      if (spell) return flightSpellTexture(this.scene, spell, frame)
+      return options.arrow ? flightArrowTexture(this.scene, options.arrow === 'cinder') : key
+    }
+    const texture = frameKey(0)
     if (!this.scene.textures.exists(texture)) return
     const image = this.scene.add.image(at.x, at.y, texture).setDepth(panelDepth - 2)
     const { angle = 0, turn = 0, delay = 0, alpha = 0.8, rise = 0 } = options
-    image.setScale(size / image.width).setRotation(angle).setAlpha(delay ? 0 : alpha)
+    const height = blade === 'step' ? 56 : size
+    image.setScale(size / image.width, height / image.width).setRotation(angle).setAlpha(delay ? 0 : alpha)
     const effect = { player: !!options.player, key, delay }
     this.active.set(image, effect)
     this.recent.push(key)
@@ -201,8 +236,15 @@ export class BattleFx {
       if (place) image.setPosition(origin.x, origin.y).setRotation(place.angle ?? angle)
       if (options.projectile) effect.player = false // 飛行中不再依附施法者外觀。
       image.setAlpha(alpha)
+      let frame = 0
+      const animate = (tween: Phaser.Tweens.Tween) => {
+        const next = Math.min(5, Math.floor(tween.progress * 6))
+        if (frame === next) return
+        frame = next
+        image.setTexture(frameKey(frame))
+      }
       this.scene.tweens.add({
-        targets: image, duration,
+        targets: image, duration, ...(spell || (blade && !reducedFieldMotion()) ? { onUpdate: animate } : {}),
         x: to?.x ?? origin.x, y: to?.y ?? origin.y - rise, ...(turn ? { rotation: image.rotation + turn } : {}),
         alpha: to ? alpha : 0,
         onComplete: () => {
@@ -225,17 +267,21 @@ export class BattleFx {
   impactDelay(event: Extract<GameEvent, { type: 'attack' }>): Delay {
     const stroke = this.stroke(event)
     if (stroke?.pierceImpact) return stroke.pierceImpact
-    if (!event.magic && !event.ranged) return this.delay(event) + (stroke?.wait ?? 0) + (stroke?.contactAt ?? contactMs)
     const previous = this.arrivals.get(event)
     if (previous) return previous
-    const release = this.releaseDelay(event)
+    if (!event.magic && !event.ranged) return this.delay(event) + (stroke?.wait ?? 0) + (stroke?.contactAt ?? contactMs)
+    const arrival = this.arrival(this.releaseDelay(event), event.attacker.kind === 'player')
+    this.arrivals.set(event, arrival)
+    return arrival
+  }
+
+  private arrival(release: number, player: boolean): Arrival {
     const queued = this.clock
     const arrival: Arrival = { ms: release + flightMs }
-    this.arrivals.set(event, arrival)
     this.after(release, () => {
       arrival.released = true
       arrival.ms = this.clock - queued + flightMs
-    }, { player: event.attacker.kind === 'player' })
+    }, { player })
     return arrival
   }
 
@@ -336,7 +382,7 @@ export class BattleFx {
         return []
       }
       const at = project(site)
-      return [{ shot, id, delay, at, chest: this.chest(at, id) }]
+      return [{ id, delay, at, chest: this.chest(at, id) }]
     })
     let caster = project(now.player)
     const distance = (p: Point) => Math.hypot(p.x - caster.x, p.y - caster.y)
@@ -376,17 +422,14 @@ export class BattleFx {
       return
     }
     this.strokes.set(cast, { ...stroke, aim: () => this.clock - queued < release ? locate() : far })
-    // 排序和穿透時間依原腳點計算，只調整箭尖與每隻怪的火星位置。
+    // 排序和穿透時間依原腳點計算，只調整箭尖與每隻怪的技能圖位置。
     flyProjectile(this, () => this.chest(caster), () => targets[targets.length - 1].chest, 'arrow', false, release, true)
     for (const target of targets) {
-      const { shot, delay, at } = target
-      if (shot.hit) this.play(hitArt, target.chest, 28, 180, {
-        player: true, delay, alpha: 1, place: () => ({ at: target.chest }),
-      })
+      const { delay, at } = target
       this.play('illustrations/casts/pierce-shot', at, shots.length > 1 ? 46 : 101, 355, {
         player: true, delay, rise: 4, alpha: shots.length > 1 ? 0.65 : 0.82,
         place: () => ({
-          at: { x: target.chest.x, y: target.chest.y + 1 }, // 技能圖中心保留在火星下方一像素。
+          at: { x: target.chest.x, y: target.chest.y + 1 },
           angle: Math.atan2(target.at.y - caster.y, target.at.x - caster.x) + 0.65,
         }),
       })
@@ -398,9 +441,78 @@ export class BattleFx {
     // 同一次施法的多個目標共用起手。普攻可能也在這個模擬幀發生，須分開。
     const shots = results.filter(e => e.type === 'attack' && e.attacker.kind === 'player' &&
       (e.skillId === id || (skill.effect.kind === 'magic-damage' && e.magic)))
+    // 狀態被抵抗時不會有命中事件，範圍傷害也可能先結算旁邊的怪。以玩家指定的位置為準。
+    if (cast.monsterId !== undefined && targetsEnemySpell(skill)) {
+      const target = cast.monsterId
+      const site = monsterSite(target, before, now) ?? this.fallbackSite?.(target, now)
+      if (!site) return
+      const aim = () => project(this.previous?.monsters.find(m => m.id === target) ?? site)
+      const stroke = { ...this.reserveStroke(releaseMs), spell: true, aim }
+      this.strokes.set(cast, stroke)
+      const release = stroke.wait + stroke.contactAt
+      const arrival = this.arrival(release, true)
+      if (skill.effect.kind === 'status') {
+        const kind = skill.effect.status
+        const applied = results.find(e => e.type === 'status-applied' && e.target.kind === 'monster' &&
+          e.target.id === target && e.status === kind)
+        const refresh = before !== now && before.monsters.find(m => m.id === target)?.statuses.some(s => s.kind === kind)
+        if (applied && !refresh) this.arrivals.set(applied, arrival)
+      }
+      for (const shot of shots) {
+        this.strokes.set(shot, stroke)
+        this.arrivals.set(shot, arrival)
+      }
+      flyProjectile(this, () => this.chest(project(this.previous?.player ?? now.player)),
+        () => this.chest(aim(), target), 'spell', false, release, true, arrival, id)
+      return
+    }
     const flying = id === 'cinder-arrow' || shots.some(e => e.type === 'attack' && (e.magic || e.ranged))
     const stroke = shots.length || flying ? this.reserveStroke(flying ? releaseMs : meleeAt) : { wait: 0, contactAt: 0 }
     if (id === 'pierce-shot' && shots.length) return this.pierce(cast, shots, before, now, stroke)
+    // 迴旋斬只有一個圓周動作。三連刃共用起手，每刀各有落點、聲音和扣血時間。
+    const caster = project(now.player)
+    if (id === 'whirl-slash') {
+      for (const shot of shots) this.strokes.set(shot, { ...stroke, blade: 'whirl' })
+      this.play('dance/whirl', caster, 122, 300, {
+        player: true, blade: 'whirl', alpha: .94, delay: stroke.wait + stroke.contactAt,
+        place: () => {
+          const at = project(this.previous?.player ?? now.player)
+          return { at: { x: at.x, y: at.y - 13 } }
+        },
+      })
+      return
+    }
+    if (id === 'swift-cut' || id === 'opening' || id === 'finale' || id === 'triple-edge') {
+      const sequence: DanceTrail[] = id === 'triple-edge' ? ['cut', 'reverse', 'pierce']
+        : [id === 'finale' ? 'finish' : id === 'opening' ? 'pierce' : 'cut']
+      shots.forEach((shot, index) => {
+        this.strokes.set(shot, { ...stroke, blade: sequence[index] })
+        if (!index) return
+        // 首刀出手後，後續劍氣與擊殺訊息跟已放出的箭一樣，不因覺醒而消失。
+        const first = stroke.wait + stroke.contactAt
+        const follow: Arrival = { ms: first + 105 * index }
+        this.arrivals.set(shot, follow)
+        this.after(first, () => { follow.released = true }, { player: true })
+        this.nextStrokeAt += 105
+      })
+      return
+    }
+    const dash = results.find(e => e.type === 'dashed')
+    if (id === 'phantom-step') {
+      if (dash) {
+        const from = this.chest(project(dash.from)), to = this.chest(project(dash.to))
+        const angle = Math.atan2(to.y - from.y, to.x - from.x)
+        // 核心已把角色送到終點。殘影從原位沿路收向角色，避免速度線在身後追趕。
+        const center = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+        this.play('dance/step', center, Math.hypot(to.x - from.x, to.y - from.y), 185, { player: true, blade: 'step', angle })
+      }
+      return
+    }
+    if (id === 'blade-frenzy' || id === 'ember-dance-awakening') {
+      const blade = id === 'blade-frenzy' ? 'frenzy' : 'awaken'
+      this.play('dance/' + blade, this.chest(caster), blade === 'frenzy' ? 64 : 78, 450, { player: true, blade, rise: 9 })
+      return
+    }
     const sites = castSites(id, skill, results, before, now)
     for (const shot of shots) this.strokes.set(shot, stroke)
     const { wait, contactAt } = stroke
@@ -408,8 +520,6 @@ export class BattleFx {
       shots.forEach((shot, i) => this.delays.set(shot, i * 60))
     }
     const key = 'illustrations/casts/' + id
-    const caster = project(now.player)
-    const dash = results.find(e => e.type === 'dashed')
     if (skill.effect.kind === 'dash' && dash) {
       const from = project(dash.from), to = project(dash.to)
       const angle = id === 'shadow-step' ? Math.atan2(to.y - from.y, to.x - from.x) : 0
@@ -473,7 +583,9 @@ export class BattleFx {
       case 'teleported':
         this.recent.push(travelTexture(event.type === 'teleported' ? 'waystone' : 'recall'))
         return
-      case 'form-changed': return this.flash(event.formId ? 'transform' : 'revert', player, 81, 580)
+      case 'form-changed':
+        if (event.formId === 'ember-dance') return
+        return this.flash(event.formId ? 'transform' : 'revert', player, 81, 580)
       case 'shield-absorbed': return this.flash('absorb', player, 56, 245)
       case 'enhanced': return this.flash(event.result === 'success' ? 'enhance' : 'shatter', player, 74, 560)
       case 'item-used':

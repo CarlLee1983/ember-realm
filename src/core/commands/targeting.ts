@@ -2,7 +2,7 @@ import { sameSpace } from '../overland'
 import { blocksActing } from '../encumbrance'
 import { basicAttackPlan, lacksAmmo } from '../firing'
 import { planRoute } from '../movement'
-import type { Session } from '../session'
+import { clearPendingSkill, type Session } from '../session'
 import type { CommandOf, CommandResult } from './types'
 
 type TargetingCommand = CommandOf<'move' | 'attack' | 'pick-up' | 'interact'>
@@ -11,7 +11,7 @@ type TargetingCommand = CommandOf<'move' | 'attack' | 'pick-up' | 'interact'>
 export function runTargetingCommand(s: Session, command: TargetingCommand): CommandResult {
   if (!s.character) return { ok: false, reason: 'no-character' }
   // 原本的即時指令會撤回待放技能。允許硬直中排招時，等新指令成立才撤回。
-  if (!s.hitReactions) s.pendingSkill = null
+  if (!s.hitReactions) clearPendingSkill(s)
   switch (command.type) {
     case 'move':
       s.target = null

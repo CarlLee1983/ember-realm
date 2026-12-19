@@ -1,13 +1,13 @@
 import { satietyRules } from '../data/satiety'
 import { growthRules, useEssence, type CharacterState } from './character'
-import { checkSkillUse, hpCostOf, type CastRejection, type SkillRejection } from './skills'
+import { checkSkillUse, hpCostOf, isAimedSkill, targetsEnemySpell, type CastRejection, type SkillRejection } from './skills'
 import { checkUse, consumeItem, restore } from './consumables'
 import { activeForm, playerWeapon, skillBlockedByForm } from './form-gear'
 import { checkTransform, startForm } from './forms'
 import { attackReachTile, checkFire, lacksRequiredWeapon, resolveFire, skillPlan, type FirePlan } from './firing'
 import { itemRef } from './items'
 import { checkLearn } from './learning'
-import { classOf, emit, playerStats, type Session } from './session'
+import { classOf, clearPendingSkill, emit, playerStats, type Session } from './session'
 import { blocksActing } from './encumbrance'
 import { castDash, checkDash } from './dash'
 import { checkCombo, gainCombo } from './combo'
@@ -69,10 +69,10 @@ function checkCasting(s: Session, skillId: string, skill: SkillDef): CastRejecti
   return s.timeMs < s.castEndsAt ? 'casting' : null
 }
 
-/** 施放技能；沒有這個技能回 unknown-skill，其餘見 castSkill。ally 是友方技能指定的對象（見 resolveAllies）。 */
-export function useSkill(s: Session, state: CharacterState, skillId: string, ally?: AllyChoice): CommandResult {
+/** 施放技能；沒有這個技能回 unknown-skill，其餘見 castSkill。ally 指定友方，monsterId 只指定這次敵方法術的目標。 */
+export function useSkill(s: Session, state: CharacterState, skillId: string, ally?: AllyChoice, monsterId?: number): CommandResult {
   const skill = s.skills[skillId]
-  return skill ? castSkill(s, state, skillId, skill, ally) : { ok: false, reason: 'unknown-skill' }
+  return skill ? castSkill(s, state, skillId, skill, ally, targetsEnemySpell(skill) ? monsterId : undefined) : { ok: false, reason: 'unknown-skill' }
 }
 
 export type CastResult = { readonly ok: true } | { readonly ok: false; readonly reason: SkillRejection }
@@ -85,7 +85,7 @@ export type CastResult = { readonly ok: true } | { readonly ok: false; readonly 
  * 形態封鎖的職業技能在扣資源之前就拒絕（form-blocked）；進入形態的技能不受封鎖，已有形態時直接取代。
  * 友方技能（beneficiary）先解出受益者，指定的同伴不存在就拒絕；號令與喚歸先看有沒有同伴（見 checkCompanionSkill）；這些拒絕都發生在扣 MP 之前。
  */
-export function castSkill(s: Session, state: CharacterState, skillId: string, skill: SkillDef, ally?: AllyChoice): CastResult {
+export function castSkill(s: Session, state: CharacterState, skillId: string, skill: SkillDef, ally?: AllyChoice, monsterId?: number): CastResult {
   const { effect } = skill
   if (effect.kind === 'passive') return { ok: false, reason: 'passive-skill' }
   const hpCost = hpCostOf(skill, playerStats(s, state).hpMax)
@@ -93,28 +93,30 @@ export function castSkill(s: Session, state: CharacterState, skillId: string, sk
   if (blocked) return { ok: false, reason: blocked }
   const crowded = effect.kind === 'summon' ? checkSummon(s, skillId, effect) : null
   if (crowded) return { ok: false, reason: crowded }
-  const aimed = effect.kind === 'strike' || effect.kind === 'magic-damage' || (effect.kind === 'status' && effect.target === 'enemy')
-  const monster = s.monsters.find(other => other.id === s.target)
+  const aimed = isAimedSkill(skill)
+  const monster = s.monsters.find(other => other.id === (monsterId ?? s.target))
+  if (monsterId !== undefined && !monster) return { ok: false, reason: 'monster-not-found' }
   const lacking = checkCompanionSkill(s, skill, monster)
   if (lacking) return { ok: false, reason: lacking }
   const allied = skill.beneficiary === 'ally' && (effect.kind === 'heal' || effect.kind === 'buff' || effect.kind === 'shield') ? resolveAllies(s, skill, ally) : null
   if (allied && !allied.ok) return { ok: false, reason: allied.reason }
   const plan = aimed ? skillPlan(s, skill) : null
   const unfit = plan ? checkFire(s, plan, monster) : checkUnaimed(s, skill, monster)
-  if (unfit === 'no-target-in-range' && plan && monster) return startApproach(s, skillId, plan, monster)
+  if (unfit === 'no-target-in-range' && plan && monster) return startApproach(s, skillId, plan, monster, monsterId)
   if (unfit) return { ok: false, reason: unfit }
   if ((aimed || effect.kind === 'dash') && s.hitReactions && s.timeMs <= s.hitReactions.player.until) {
-    s.pendingSkill = { skillId, waitFor: 'recovery' }
+    clearPendingSkill(s)
+    s.pendingSkill = { skillId, waitFor: 'recovery', monsterId }
     return { ok: true }
   }
-  if (s.pendingSkill?.skillId === skillId) s.pendingSkill = null
+  if (monsterId !== undefined || s.pendingSkill?.skillId === skillId) clearPendingSkill(s)
   const paid = { ...state, mp: state.mp - skill.mpCost, hp: state.hp - hpCost }
   s.cooldowns = { ...s.cooldowns, [skillId]: s.timeMs + skill.cooldownMs }
   if (skill.castMs !== undefined) {
     s.castEndsAt = s.timeMs + skill.castMs
     s.nextAttackAt = Math.max(s.nextAttackAt, s.castEndsAt)
   }
-  emit(s, { type: 'skill-used', skillId, name: skill.name })
+  emit(s, { type: 'skill-used', skillId, name: skill.name, ...(monsterId === undefined ? {} : { monsterId }) })
   const bonus = bonusMultiplier(s.playerStatus, skill.statusBonus)
   const flatDamage = Math.round(hpCost * (skill.hpDamageRatio ?? 0))
   s.character = paid
@@ -163,14 +165,16 @@ function checkUnaimed(s: Session, skill: SkillDef, target: MonsterState | undefi
  * 目標在技能射程外：路徑上有能出手的格子就記下技能，之後由 pursue 走過去再施放（後下的技能取代先前等著的）。
  * 通常在接受指令時撤掉不同射程的舊路徑。有硬直佇列時則由 pursue 在實際移動前重驗。
  */
-function startApproach(s: Session, skillId: string, plan: FirePlan, target: MonsterState): CastResult {
+function startApproach(s: Session, skillId: string, plan: FirePlan, target: MonsterState, monsterId?: number): CastResult {
   if (!canApproach(s.pathfinder, s.player.position, tileOf(target.position), attackReachTile(s, target.position, plan.range))) return { ok: false, reason: 'out-of-range' }
-  if (!s.hitReactions) {
+  if (monsterId !== s.pendingSkill?.monsterId) {
+    s.player = { ...s.player, route: [], chaseGoal: null }
+  } else if (!s.hitReactions) {
     const waiting = s.pendingSkill && s.skills[s.pendingSkill.skillId]
     const approachRange = waiting ? skillPlan(s, waiting).range : playerWeapon(s).range
     if (plan.range !== approachRange) s.player = { ...s.player, route: [], chaseGoal: null }
   }
-  s.pendingSkill = { skillId, waitFor: 'range' }
+  s.pendingSkill = { skillId, waitFor: 'range', monsterId }
   return { ok: true }
 }
 
