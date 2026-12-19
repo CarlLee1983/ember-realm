@@ -15,7 +15,7 @@ import * as motion from './field-motion'
 import { bladeContact } from './melee-fx'
 
 // 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
-vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {} }) }))
+vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {}, fade() {} }) }))
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -284,4 +284,86 @@ it('首領的地紋取代紅圈、隨腳點移動，換圖時回收', () => {
   expect(draw).not.toHaveBeenCalled()
   views.reset()
   expect(destroy).toHaveBeenCalled()
+})
+
+it('野外獵蛛張足寬過一格，礦蛛再大一圈，狼和螳螂能壓過幼獸', () => {
+  const spider = monsterView('web-spinner', 96, 26, 47).views
+  const mine = monsterView('pit-weaver', 96, 26, 44).views
+  expect(spider.halfWidthOf(1)).toBeGreaterThan(32)
+  expect(mine.halfWidthOf(1)).toBeGreaterThan(spider.halfWidthOf(1))
+  expect(monsterView('ash-wolf', 96, 33, 34).views.heightOf(1)).toBeGreaterThanOrEqual(44)
+  expect(monsterView('scorch-mantis', 96, 32, 38).views.heightOf(1)).toBeGreaterThan(42)
+})
+
+it('掠食獸近戰先蓄力再前撲，收勢回原地，不改地格也不影響遠攻或減少動態模式', () => {
+  const scene = stage(96, 33, 34)
+  const body = Object.create(scene.add.container(0, 0)) as Phaser.GameObjects.Container
+  vi.spyOn(scene.add, 'container').mockReturnValue(body)
+  const position = vi.spyOn(body, 'setPosition')
+  const views = new MonsterViews(scene)
+  const wolf = { id: 1, kind: 'ash-wolf', x: 0, y: 0, statuses: [] } as unknown as MonsterSnapshot
+  const draw = (time: number) => {
+    views.sync([wolf], null, time, wolf, () => ({ total: 0, added: 0, dying: false }))
+    return position.mock.calls.at(-1)![0]!
+  }
+  const right = { x: 32, y: 16 }
+  draw(0)
+  views.attackToward(1, right, 0, 'melee')
+  expect(draw(60)).toBeLessThan(0)
+  expect(draw(160)).toBeGreaterThan(6)
+  expect(views.positionOf(1)).toMatchObject({ x: 0, y: 0 })
+  expect(draw(360)).toBe(0)
+  views.attackToward(1, right, 400, 'arrow')
+  expect(draw(560)).toBe(0)
+  vi.spyOn(motion, 'reducedFieldMotion').mockReturnValue(true)
+  views.attackToward(1, right, 800, 'melee')
+  expect(draw(960)).toBe(0)
+})
+
+it.each(['web-spinner', 'pit-weaver', 'rift-drake', 'rock-centipede', 'marsh-hydra', 'fallen-gargoyle'])(
+  '%s 的透明處讓出鄰格，實色的足尖或翼尖仍可選取', kind => {
+    const scale = monsterSizes.get(kind)!
+    const scene = stage(96, 26, 47)
+    const image = scene.add.image(0, 0, '')
+    let alpha = 0
+    Object.assign(image, {
+      width: 96, height: 96, displayOriginX: 48, displayOriginY: 94, scaleX: scale, scaleY: scale,
+      texture: { key: 'illustrations/monsters/' + kind, getSourceImage: () => ({
+        getContext: () => ({ getImageData: () => ({ data: [0, 0, 0, alpha] }) }),
+      }) },
+    })
+    const views = new MonsterViews(scene)
+    const monster = { id: 1, kind, x: 0, y: 0, statuses: [] } as unknown as MonsterSnapshot
+    views.sync([monster], null, 0, monster, () => ({ total: 0, added: 0, dying: false }))
+    const at = { x: -32, y: -16 }
+    expect(views.monsterAt(at, () => false)).toBeNull()
+    alpha = 255
+    expect(views.monsterAt(at, () => false)).toBe(1)
+  },
+)
+
+it('最後一擊落下才收勢，立即讓出點選，離開視野的活怪不播放倒下', () => {
+  const scene = stage()
+  const sprite = scene.add.container()
+  const fade = vi.spyOn(sprite, 'setAlpha')
+  const destroy = vi.spyOn(sprite, 'destroy')
+  const views = new MonsterViews(scene)
+  const mob = { id: 1, kind: 'web-spinner', x: 0, y: 0, statuses: [] } as unknown as MonsterSnapshot
+  const draw = (now: number, present = false) =>
+    views.sync(present ? [mob] : [], null, now, mob, () => ({ total: 0, added: 0, dying: false }))
+  draw(0, true)
+  views.finish(1)
+  draw(10)
+  expect(views.size).toBe(0)
+  expect(views.monsterAt(mob, () => false)).toBeNull()
+  draw(150)
+  expect(fade.mock.calls.at(-1)?.[0]).toBeGreaterThan(0)
+  expect(fade.mock.calls.at(-1)?.[0]).toBeLessThan(1)
+  draw(300)
+  expect(destroy).toHaveBeenCalled()
+  fade.mockClear()
+  draw(310, true)
+  draw(320)
+  draw(430)
+  expect(fade).not.toHaveBeenCalled()
 })

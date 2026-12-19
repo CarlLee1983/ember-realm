@@ -394,3 +394,14 @@ it('三連刃第一刀落下後覺醒，後續致命刀仍會顯示擊殺與經�
   fx.begin([], world, 265)
   expect(shown).toEqual(['killed', 'exp-gained'])
 })
+
+it('裂風翼龍朝原預警中心吐息，玩家已離開仍看得到氣流且不炸出火花', () => {
+  const fx = new BattleFx({ events: { once() {} } } as unknown as Phaser.Scene, skills)
+  const play = vi.spyOn(fx, 'play').mockImplementation(() => {})
+  const field = { mapId: 'canyon', player: { x: 7, y: 5 }, companions: [],
+    monsters: [{ id: 7, kind: 'rift-drake', x: 4, y: 4 }] } as unknown as Snapshot
+  fx.begin([{ type: 'monster-spell', monsterId: 7, name: '裂風吐息', center: { x: 1, y: 4 }, targets: [] }], field, 0)
+  expect(play).toHaveBeenCalledWith('rift-breath', { x: -51, y: 87.5 }, expect.any(Number), expect.any(Number),
+    expect.objectContaining({ to: { x: -96, y: 72 } }))
+  expect(play).toHaveBeenCalledTimes(1)
+})

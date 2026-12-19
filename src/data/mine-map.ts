@@ -80,6 +80,7 @@ export const mineMap = parseMap(
     { kind: 'pit-weaver', at: { x: 14, y: 14 } },
     { kind: 'shaft-mourner', at: { x: 1, y: 45 } },
     { kind: 'lodestone-maw', at: { x: 2, y: 29 } },
+    { kind: 'rock-centipede', at: { x: 15, y: 38 } },
   ],
   {
     name: '熄火礦坑',

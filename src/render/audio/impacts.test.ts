@@ -96,3 +96,28 @@ it('受擊依實穿胸甲和盾的材質，變身優先，持盾不冒出格擋�
     expect(playerProfile(gear, 'ash-moth', 'one-handed-blade').body).toBe('wing')
   }
 })
+
+it('一群受傷只有一聲叫喊，連擊保留接觸聲，冷卻後更換叫聲', () => {
+  let now = 0
+  const mix = new ImpactMix(() => now)
+  const keys: string[] = []
+  const play = (key: string) => { keys.push(key); return true }
+  const strike = (id: string) => mix.queue(hit, knight, profiles[id])
+  strike('web-spinner')
+  strike('salt-mummy')
+  mix.flush(() => true, play)
+  expect(keys).toEqual(['shell-1', 'knell-1', 'bone-1', 'knell-2', 'chitter-1'])
+  now = 200
+  strike('basalt-ogre')
+  mix.flush(() => true, play)
+  expect(keys.slice(5)).toEqual(['stone-1', 'knell-3'])
+  now = 850
+  strike('web-spinner')
+  strike('salt-mummy')
+  mix.flush(() => true, play)
+  expect(keys.at(-1)).toBe('moan-1')
+  now = 2200
+  strike('web-spinner')
+  mix.flush(() => true, play)
+  expect(keys.at(-1)).toBe('chitter-2')
+})

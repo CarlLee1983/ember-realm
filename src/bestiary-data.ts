@@ -1,3 +1,5 @@
+import { entryChance } from './core/loot'
+import { huntingSpecialties } from './data/hunting-specialties'
 import { monsterKinds } from './data/monsters'
 import { hunts, huntWorld } from './data/hunts'
 import { trainingZones } from './data/zones'
@@ -27,6 +29,22 @@ export interface Entry {
   lines: [string, string][]
 }
 
+export function searchEntries(entries: readonly Entry[], query: string, group = '', zone = ''): Entry[] {
+  const keyword = query.trim().toLowerCase().replace(/([武防])券/g, '$1卷')
+  const matches = (text: string) => text.toLowerCase().includes(keyword)
+  const featured: Entry[] = []
+  const others: Entry[] = []
+  for (const e of entries) {
+    if ((group && e.group !== group) || (zone && e.zone !== zone)) continue
+    if (keyword && e.lines.some(([label, text]) => label === '特產' && matches(text))) featured.push(e)
+    else if (!keyword || [e.name, e.group, e.subtitle, ...e.lines.flat()].some(matches) ||
+      e.drops?.some(d => matches(d.name))) others.push(e)
+  }
+  return [...featured, ...others]
+}
+
+const dropRate = new Intl.NumberFormat('zh-TW', { style: 'percent', maximumFractionDigits: 2 })
+
 export function monsters(): Entry[] {
   return Object.entries(monsterKinds).map(([id,m]) => {
     const zone = trainingZones.find(z => z.boss === id || [...z.shallow,...z.deep,...z.tame].includes(id))
@@ -52,7 +70,17 @@ export function monsters(): Entry[] {
     const weak = Object.entries(m.statusResist ?? {}).filter(([,v]) => v < 0)
     if (weak.length) lines.push(['弱點',weak.map(([k,v]) => statusLabels[k as keyof typeof statusLabels] + '抗性 ' + v).join('、')])
     const gold = m.loot?.gold
-    const drops = m.loot?.entries.map(({itemId}) => ({id:itemId,name:items[itemId].name,rarity:items[itemId].rarity}))
+    const loot = m.loot?.entries ?? []
+    const specialties = huntingSpecialties[id] ?? []
+    const featured = specialties.flatMap(itemId => loot.filter(entry => entry.itemId === itemId))
+    if (featured.length) {
+      const use = items[featured[0].itemId].use
+      const alias = use?.kind === 'enhance' ? (use.enhanceClass === 'armor' ? '防卷 · ' : '武卷 · ') : ''
+      const rewards = featured.map(entry => items[entry.itemId].name + ' ' + dropRate.format(entryChance(items, entry)))
+      lines.push(['特產', alias + '1 倍掉率　' + rewards.join('、')])
+    }
+    const drops = [...featured, ...loot.filter(entry => !specialties.includes(entry.itemId))]
+      .map(({itemId}) => ({id:itemId,name:items[itemId].name,rarity:items[itemId].rarity}))
     if (gold) lines.push(['金幣',gold.min + '–' + gold.max])
     if (!drops?.length && !gold) lines.push(['掉落','無'])
     return {id,name:m.name,drops,group,zone:zone?.name,subtitle:zone ? zone.name + ' · ' + area + '　Lv.' + zone.levels.from + '–' + zone.levels.to : group,lines}

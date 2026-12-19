@@ -84,6 +84,7 @@ export const templeMap = parseMap(
     { kind: 'bell-titan', at: { x: 16, y: 49 } },
     { kind: 'eclipse-scribe', at: { x: 26, y: 30 } },
     { kind: 'altar-griffin', at: { x: 26, y: 38 } },
+    { kind: 'fallen-gargoyle', at: { x: 3, y: 44 } },
   ],
   {
     name: '熄燈聖殿',

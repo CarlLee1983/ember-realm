@@ -18,9 +18,9 @@ import { forms } from '../data/forms'
 import { Pathfinder } from './pathfinding'
 import { inSafeZone, isWalkable } from './map'
 
-it('原有 128 種與 13 張地圖保留，36 種卷軸形態各有一名可達的化身獵物', () => {
-  expect(Object.keys(monsterKinds)).toHaveLength(128)
-  expect(Object.keys(huntKinds)).toHaveLength(164)
+it('原有 132 種與 13 張地圖保留，36 種卷軸形態各有一名可達的化身獵物', () => {
+  expect(Object.keys(monsterKinds)).toHaveLength(132)
+  expect(Object.keys(huntKinds)).toHaveLength(168)
   for (const [id, original] of Object.entries(monsterKinds)) expect(huntKinds[id]).toBe(original)
   expect(hunts.map(h => h.formId).sort()).toEqual(Object.keys(forms).filter(id => forms[id].tier).sort())
   expect(huntForm('hunt-ember-dance')).toBeUndefined()

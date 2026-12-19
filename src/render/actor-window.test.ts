@@ -23,7 +23,7 @@ it('八區入口保留共同模擬名單，只預載鏡頭附近的角色且不�
     const actors = actorsInView(snapshot)
     const roster = frameRoster(snapshot)
     expect(snapshot.mapId).toBe(id)
-    expect(snapshot.monsters).toHaveLength(162)
+    expect(snapshot.monsters).toHaveLength(164)
     expect(actors.monsters.length).toBeLessThan(snapshot.monsters.length)
     expect(roster.size).toBeLessThan(frameRoster({ ...snapshot, spaceId: undefined }).size)
     const shown = new Set([...actors.monsters, ...actors.npcs])

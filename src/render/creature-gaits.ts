@@ -1,11 +1,13 @@
 // 依立繪的體態與武器分組。獵物使用形態 id，同伴依自己的圖而非借用數值的怪物。
 const groups = {
   wing: [
+    'rift-drake', 'fallen-gargoyle',
     'reed-finch', 'ink-owl', 'kiln-wasp', 'flute-kite', 'storm-manta', 'psalm-moth', 'altar-griffin',
     'ember-moth', 'ember-crow', 'slag-bat', 'soot-bat', 'glare-bat', 'canyon-vulture',
     'ember-dance', 'ash-moth', 'silk-glider', 'cinder-crow', 'gale-vulture',
   ],
   crawl: [
+    'marsh-hydra', 'rock-centipede',
     'wax-snail', 'dusk-gecko', 'web-spinner', 'fork-adder', 'tile-slime', 'bellows-tick', 'grate-lurker',
     'tin-scarab', 'jar-hermit', 'glass-scorpion', 'coal-centipede', 'brine-newt', 'pit-weaver',
     'lotus-leech', 'raft-crab', 'peat-python', 'water-strider', 'shell-croc', 'sail-lizard', 'pearl-serpent',

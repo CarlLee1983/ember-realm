@@ -114,3 +114,15 @@ test('點擊地形圖的牆面不會移動，點路面才開始步行', async ({
   await expect.poll(async () => (await player()).destination).toEqual({ x: 20, y: 9 })
   await expect.poll(async () => (await player()).x).toBe(20)
 })
+
+test('生物圖鑑用防券、武卷可找到各自的獵物與基準掉率', async ({ page }) => {
+  await enterWorld(page)
+  await page.getByRole('button', { name: '圖鑑', exact: true }).click()
+  const book = page.getByRole('dialog', { name: '餘燼之地圖鑑' })
+  for (const [query, monster, item] of [['防券', '織網蛛', '防具'], ['武卷', '岔尾蝰', '武器']]) {
+    await book.getByRole('searchbox').fill(query)
+    await expect(book.getByRole('heading', { name: monster, exact: true })).toBeVisible()
+    await expect(book.getByText(new RegExp(item + '強化卷軸 7.5%'))).toBeVisible()
+    await expect(book.getByText(new RegExp('熾燃' + item + '卷軸 1.5%'))).toBeVisible()
+  }
+})

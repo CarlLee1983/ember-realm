@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 
 const palettes = {
+  'rift-breath': ['#087478', '#65eed8', '#ffebb1'],
   firebolt: ['#ed3610', '#ff9a15', '#fff896'],
   fireball: ['#c41d06', '#ff650a', '#ffdf44'],
   firestorm: ['#ba083e', '#ff3728', '#ffb63c'],
@@ -69,6 +70,28 @@ function draw(ctx: CanvasRenderingContext2D, spell: Spell, frame: number) {
     ctx.restore()
   }
 
+  if (spell === 'rift-breath') {
+    // 雙股風刃沿飛行方向捲合，留空中央，讓玩家看清預警格。
+    for (const side of [-1, 1]) {
+      const h = side * (12 + frame * 1.6)
+      ctx.beginPath()
+      ctx.moveTo(-41, 0)
+      ctx.bezierCurveTo(-23, -h * .3, 3, h * 1.8, 24, 0)
+      ctx.bezierCurveTo(7, h * 1.25, -19, -h * .5, -41, 0)
+      ctx.fillStyle = mid
+      ctx.fill()
+      ctx.strokeStyle = edge
+      ctx.lineWidth = .8
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-26, side * wave * 2)
+      ctx.quadraticCurveTo(9, h * 1.7, 28, -side * 4)
+      ctx.strokeStyle = light
+      ctx.lineWidth = 1.6
+      ctx.stroke()
+    }
+    return
+  }
   const size = storm ? 12 : spell === 'fireball' ? 10 : 7
   glow(-8, size * 2.5)
   glow(0, size * 2)

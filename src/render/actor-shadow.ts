@@ -78,6 +78,7 @@ export function createActorShadow(image: Phaser.GameObjects.Image) {
   image.once('destroy', () => shadow.destroy())
   let pose = -1, mirrored = false, profile: Gait | undefined
   return {
+    fade(alpha: number) { shadow.setAlpha(alpha) },
     update(at: Point, gait: Gait, revision: number) {
       shadow.setPosition(at.x, at.y)
       if (pose === revision && mirrored === image.flipX && profile === gait) return

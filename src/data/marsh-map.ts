@@ -82,6 +82,7 @@ export const marshMap = parseMap(
     { kind: 'eel-knave', at: { x: 19, y: 49 } },
     { kind: 'willow-wraith', at: { x: 9, y: 37 } },
     { kind: 'shell-croc', at: { x: 9, y: 44 } },
+    { kind: 'marsh-hydra', at: { x: 17, y: 38 } },
   ],
   {
     name: '灰沼',

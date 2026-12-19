@@ -460,3 +460,28 @@ it('守爐衛單手劍跟隨圖集解析度和受擊格，其他武器沿用原�
   }
   expect(transform).not.toHaveBeenCalled()
 })
+
+it('裂風翼龍垂直吐息時頭部對齊左側吐息起點，不沿用上一個向右的步伐', () => {
+  const { actor, image } = waitingActor()
+  actor.creature = new CreatureMotion('rift-drake', 1)
+  actor.update(0, { x: 0, y: 0 }, 0)
+  actor.update(10, { x: 5, y: 0 }, 0)
+  expect(image.flipX).toBe(true)
+  actor.attackToward(20, { x: 5, y: 50 }, 'spell')
+  actor.update(20, { x: 5, y: 0 }, 0)
+  expect(image.flipX).toBe(false)
+})
+
+it.each([
+  ['mine-worm', 75], ['slag-golem', 30], ['forge-colossus', 45],
+] as const)('%s 依受擊材質收勢，不改硬直時間', (kind, change) => {
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue(Object.assign({width:1280,height:1152} as HTMLImageElement,{sourceSheet:'frames-hd/monsters/'+kind}))
+  vi.spyOn(frames, 'reactionImage').mockReturnValue(Object.assign({width:640,height:288} as HTMLImageElement,{sourceSheet:'reactions/monsters/'+kind}))
+  const { actor } = waitingActor()
+  actor.creature = new CreatureMotion(kind, 1)
+  actor.receiveImpact(0, 100)
+  for (const now of [0, change - 1, change]) {
+    actor.update(now, {x:0,y:0}, 0)
+    expect(actor.frame(now)).toMatchObject({reactionFrame: now < change ? 0 : 1, reactionMs: 100 - now})
+  }
+})

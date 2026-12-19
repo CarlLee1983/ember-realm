@@ -27,6 +27,6 @@ const drifting = new Set([
 
 export function hoverFrame(id:string, now:number, instance:number, reduced:boolean) {
   if (reduced) return 8
-  const hold = flapping.has(id) ? 88 : drifting.has(id) ? 208 : 0
+  const hold = id === 'fallen-gargoyle' ? 145 : id === 'rift-drake' ? 118 : flapping.has(id) ? 88 : drifting.has(id) ? 208 : 0
   return hold ? (Math.floor(now / hold) + 3 * instance) % 8 : 8
 }

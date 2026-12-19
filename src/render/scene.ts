@@ -26,6 +26,7 @@ import { floatText } from './floating-text'
 import { GroundItemViews } from './ground-item-views'
 import { hotbarPages } from './hotbar-page'
 import { HotbarView } from './hotbar-view'
+import { PlayerBars, playerBarsHeight } from './player-bars'
 import { Hud } from './hud'
 import { cameraScroll } from './view-density'
 import { depthOf, PANEL_HEIGHT, project, unproject, VIEW } from './iso'
@@ -97,11 +98,11 @@ export interface HudReport {
 }
 
 /** 浮動文字出現的位置離腳下的高度（像素）。 */
-const floatHeight = 78
+const floatHeight = 78 + playerBarsHeight + 2
 /** HudReport 最多留幾則浮動文字（只給 E2E 看，不讓它無限增長）。 */
 const maxFloatLog = 50
 /** 玩家名字標籤離腳下的高度（像素）。 */
-const playerNameGap = 58
+const playerNameGap = 58 + playerBarsHeight + 2
 
 export class WorldScene extends Phaser.Scene {
   private artFailed = false
@@ -113,6 +114,7 @@ export class WorldScene extends Phaser.Scene {
   private lastSlash: Slash | null = null
   private player!: ActorSprite
   private nameTag!: Phaser.GameObjects.Text
+  private playerBars!: PlayerBars
   private nameLift = 0
   private companions!: CompanionViews
   private monsters!: MonsterViews
@@ -222,6 +224,7 @@ export class WorldScene extends Phaser.Scene {
     this.audio = new SoundPlayer(this)
     bindMuteKey(this.sim)
     this.player = new ActorSprite(this, playerTexture(this.sim.snapshot(), false))
+    this.playerBars = new PlayerBars(this.add.graphics())
     this.nameTag = this.add.text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0.5, 1)
     this.companions = new CompanionViews(this)
     this.monsters = new MonsterViews(this)
@@ -329,7 +332,6 @@ export class WorldScene extends Phaser.Scene {
     if (this.playerImpact > 0) this.player.receiveImpact(time, this.playerImpact)
     this.player.update(time, at, depthOf(player), dashed)
     this.travelFx.update(events, time, this.player.container)
-    this.updateNameTag(snapshot, at, paused ? 0 : step)
     this.companions.sync(snapshot.companions, time, this.companionImpacts)
     const spells = events.filter(e => e.type === 'monster-spell').filter(e => this.battleFx.onCurrentMap(e))
     this.monsters.sync(this.battleFx.visibleMonsters(visible.monsters), snapshot.player.target, time, player, id => this.battleFx.pendingDamage(id), spells, this.monsterImpacts)
@@ -337,6 +339,8 @@ export class WorldScene extends Phaser.Scene {
     this.groundItems.sync(visibleItems, this.outdoorScroll)
     const available = presentLoot(this.sim, snapshot, visibleItems, id => this.battleFx.pendingBagged(id))
     const shown = this.battleFx.hudSnapshot(available)
+    this.updateNameTag(shown, at, paused ? 0 : step)
+    this.playerBars.update(shown.character, this.nameTag)
     this.hud.update(shown.character, shown.inventory, shown.shield, shown.deathGrade)
     paintControls(shown)
     // 鏡頭與怪物會移動，即使指標停住也要用當幀的遮擋和點選範圍。
@@ -376,7 +380,8 @@ export class WorldScene extends Phaser.Scene {
       .setText(character?.name ?? '')
       .setColor(character ? reputationColors[character.reputationTier] : textColors.body)
       .setPosition(at.x, at.y - playerNameGap - Math.round(this.nameLift))
-      .setDepth(depthOf(player) + 1)
+      // 巨型怪物站在玩家前一排時，翅膀仍在名字與雙槽下方。
+      .setDepth(panelDepth - 2)
   }
 
   /** 畫面目前畫的是哪張地圖，給 E2E 觀察場景切換後畫面確實重畫。 */
@@ -467,6 +472,8 @@ export class WorldScene extends Phaser.Scene {
         if (stroke.spell) this.flights.spell++
         if (event.skillId === 'pierce-shot') this.flights.arrow++
       }
+    } else if (event.type === 'killed' && current) {
+      this.monsters.finish(event.monsterId)
     } else if (event.type === 'boss-killed') {
       const at = this.monsters.positionOf(event.monsterId)
       if (at && this.battleFx.onCurrentMap(event)) this.battleFx.bossFall(at)
@@ -572,6 +579,8 @@ export class WorldScene extends Phaser.Scene {
     const impact = this.battleFx.impactDelay(event)
     const stroke = this.battleFx.stroke(event)
     if (stroke?.pierceImpact || stroke?.spell) return impact
+    // 翼龍由 monster-spell 統一朝預警中心吐息，各受擊者只保留命中排程。
+    if (event.magic && attacker.kind === 'monster' && from && 'kind' in from && from.kind === 'rift-drake') return impact
     if (attacker.kind === 'player') this.playerStroke(event, toward, kind)
     else if (attacker.kind === 'monster') this.monsters.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)
     else this.companions.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)

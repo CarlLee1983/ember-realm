@@ -75,9 +75,17 @@ export class SoundPlayer {
     return true
   }
 
+  private readonly lastPickup = new Map<SoundCue, number>()
+
   private playCue(cue: SoundCue) {
     if (this.muted || !this.isLoaded(cue)) return
-    if (!this.sound.play(cue, { volume: audioRules.sfxVolume })) return
+    // 大範圍擊殺仍能聽到稀有掉寶，零錢聲輕一點，讓出刀刃和怪物叫聲。
+    const pickup = cue === 'coin' || cue === 'rare-drop'
+    const now = performance.now()
+    if (pickup && now - (this.lastPickup.get(cue) ?? -Infinity) < 160) return
+    const volume = audioRules.sfxVolume * (cue === 'coin' ? .45 : 1)
+    if (!this.sound.play(cue, { volume })) return
+    if (pickup) this.lastPickup.set(cue, now)
     this.played.set(cue, (this.played.get(cue) ?? 0) + 1)
   }
 

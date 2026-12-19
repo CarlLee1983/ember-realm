@@ -1,7 +1,8 @@
+import { huntingSpecialties } from './hunting-specialties'
 import type { MonsterKinds, MonsterSpell, OrdinaryMonsterKind } from './monsters'
 
 type Hex = 'slow' | 'sleep' | 'bind' | 'dot' | 'silence'
-type Tactic = 'guard' | 'swift' | 'brawl' | 'shot' | 'reach' | 'sniper' | 'ambush' | 'volley' | 'cast' | Hex
+type Tactic = 'guard' | 'swift' | 'brawl' | 'shot' | 'reach' | 'sniper' | 'ambush' | 'volley' | 'pierce' | 'slam' | 'breath' | 'cast' | Hex
 const hexes = { slow: '減速', sleep: '睡眠', bind: '束縛', dot: '持續傷害', silence: '沉默' }
 
 function tactics(base: OrdinaryMonsterKind, tactic: Tactic, skillName: string): Partial<OrdinaryMonsterKind> {
@@ -19,6 +20,28 @@ function tactics(base: OrdinaryMonsterKind, tactic: Tactic, skillName: string): 
     case 'volley': return {
       ...ranged(3),
       spells: spell({ ...cast, name: skillName, description: '重擊目標與周圍一格的敵人', shape: { kind: 'target-circle', radius: 1, maxTargets: 3 }, effect: { kind: 'strike', damageMultiplier: 1.1, hitBonus: 5 } }),
+    }
+    case 'pierce': return {
+      spells: spell({
+        ...cast, name: skillName, description: '沿直線撕開四格地面，向兩側閃避可躲開穿刺',
+        shape: { kind: 'line', length: 4, width: 1, maxTargets: 3 },
+        effect: { kind: 'strike', damageMultiplier: 1.2, hitBonus: 5 },
+      }),
+    }
+    case 'slam': return {
+      spells: spell({
+        ...cast, name: skillName, description: '收翼砸向地面，重擊周圍兩格的敵人',
+        range: 2, castMs: 1200, shape: { kind: 'self-circle', radius: 2, maxTargets: 3 },
+        effect: { kind: 'strike', damageMultiplier: 1.2, hitBonus: 5 },
+      }),
+    }
+    case 'breath': return {
+      moveSpeed: base.moveSpeed + 1,
+      spells: spell({
+        ...cast, name: skillName, description: '朝目標所在格吐出灼風，波及周圍一格，離開風圈即可避開',
+        castMs: 1200, spell: true, shape: { kind: 'target-circle', radius: 1, maxTargets: 3 },
+        effect: { kind: 'magic-damage', power: Math.round(base.attack * 1.2) },
+      }),
     }
     case 'cast': return {
       ...ranged(4),
@@ -73,7 +96,7 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     }
   }
 
-  return {
+  const roster: Record<string, OrdinaryMonsterKind> = {
     // 近野外
     'dewcap': species('露珠菇', 'ash-beetle', 0, 'guard'),
     'burr-mouse': species('刺果鼠', 'ember-moth', 0, 'swift'),
@@ -133,6 +156,7 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'blind-driller': species('盲眼鑽工', 'vein-colossus', 3, 'reach'),
     'pyrite-knight': species('愚金衛士', 'ember-miner', 3, 'guard'),
     'shaft-mourner': species('礦井哭女', 'vein-colossus', 0, 'cast', '井哭'),
+    'rock-centipede': species('噬岩巨蜈', 'vein-colossus', 4, 'pierce', '碎岩穿刺'),
     'lodestone-maw': species('磁石巨口', 'ember-miner', 0, 'volley', '磁石巨口散擊'),
     // 灰沼
     'mudskipper': { ...species('泥跳魚', 'marsh-frog', 3, 'swift'), magicResist: 8 },
@@ -145,6 +169,7 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'water-strider': { ...species('鐮足水黽', 'bog-bone-beast', 3, 'ambush'), magicResist: 12 },
     'eel-knave': species('鰻首刀客', 'bog-bone-beast', 3, 'reach'),
     'willow-wraith': species('垂柳怨靈', 'bog-bone-beast', 0, 'slow', '垂枝'),
+    'marsh-hydra': { ...species('九首澤蛇', 'bog-bone-beast', 4, 'dot', '九首毒涎'), range: 2 },
     'shell-croc': { ...species('甲棘鱷', 'bog-bone-beast', 0, 'guard'), magicResist: 12 },
     // 焦風峽谷
     'sail-lizard': species('帆背蜥', 'canyon-vulture', 0, 'swift'),
@@ -152,6 +177,7 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'shale-roller': { ...species('頁岩滾獸', 'canyon-vulture', 3, 'guard'), magicResist: 20 },
     'wind-sylph': species('風鈴精', 'scorch-goat', 3, 'slow', '亂風'),
     'cliff-slinger': species('崖居索手', 'canyon-vulture', 0, 'sniper'),
+    'rift-drake': species('裂風翼龍', 'wind-eroded-soldier', 4, 'breath', '裂風吐息'),
     'storm-manta': species('雷雲魟', 'wind-eroded-soldier', 3, 'cast', '驚雷'),
     'razor-ibis': species('刃喙䴉', 'gale-warlock', 3, 'ambush'),
     'basalt-ogre': species('玄岩巨漢', 'wind-eroded-soldier', 0, 'guard'),
@@ -167,6 +193,15 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'relic-thief': species('竊聖匿刃', 'cinder-giant', 3, 'ambush'),
     'bell-titan': species('覆鐘力士', 'dimlight-knight', 0, 'guard'),
     'eclipse-scribe': species('蝕月書吏', 'cinder-giant', 0, 'cast', '月蝕'),
+    'fallen-gargoyle': species('墮翼石像鬼', 'dimlight-knight', 4, 'slam', '墜翼震地'),
     'altar-griffin': species('玉壇獅鷲', 'dimlight-knight', 0, 'volley', '玉壇獅鷲散擊'),
   }
+  for (const [id, rewards] of Object.entries(huntingSpecialties)) {
+    const monster = roster[id]
+    if (!monster?.loot) throw new Error(id + ' 缺少特產掉落表')
+    const entries = monster.loot.entries.map(entry =>
+      rewards.includes(entry.itemId) ? { ...entry, ratio: entry.itemId.startsWith('book-') ? 1 : 1.5 } : entry)
+    roster[id] = { ...monster, loot: { ...monster.loot, entries } }
+  }
+  return roster
 }

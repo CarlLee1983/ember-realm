@@ -2,9 +2,9 @@ import type { ArmorMaterial } from '../../data/equipment'
 import { audioRules, type SoundCue } from '../../data/audio'
 import { cueFor } from './cues'
 import type { GameEvent } from '../../core/events'
-import { bodies, playerBodies, profiles, strikes, type Body, type Profile, type Strike } from '../../data/impact-profiles'
+import { bodies, cries, type Cry, playerBodies, profiles, strikes, type Body, type Profile, type Strike } from '../../data/impact-profiles'
 
-export const impactKeys = [...bodies, ...playerBodies, ...strikes].flatMap(id => [1, 2, 3].map(take => id + '-' + take))
+export const impactKeys = [...bodies, ...playerBodies, ...strikes, ...cries].flatMap(id => [1, 2, 3].map(take => id + '-' + take))
 type Attack = Extract<GameEvent, { type: 'attack' }>
 type Gear = { body?: ArmorMaterial; offhand?: ArmorMaterial }
 
@@ -36,7 +36,12 @@ export function playerProfile(gear: Gear, form: string | undefined, weapon: stri
 export class ImpactMix {
   private readonly takes = new Map<string, number>()
 
-  private sample(id: Body | Strike, rate: number) {
+  private nextCry = 0
+  private readonly ready = new Map<Cry, number>()
+
+  constructor(private readonly now = () => performance.now()) {}
+
+  private sample(id: Body | Strike | Cry, rate: number) {
     const voice = id + '/' + rate
     const take = (this.takes.get(voice) ?? 0) % 3 + 1
     this.takes.set(voice, take)
@@ -48,23 +53,34 @@ export class ImpactMix {
     return { body: this.sample(target.body, target.rate), attack: this.sample(strike, source.attackRate ?? source.rate) }
   }
 
-  private pending: { cue: SoundCue; layers: ReturnType<ImpactMix['contact']> }[] = []
+  private pending: { cue: SoundCue; cry?: Cry; layers: ReturnType<ImpactMix['contact']> }[] = []
 
   queue(event: Attack, source: Profile, target: Profile) {
     const cue = cueFor(event)
-    if (cue) this.pending.push({ cue, layers: this.contact(event, source, target) })
+    if (cue) this.pending.push({ cue, cry: cue === 'hit' && event.damage > 0 ? target.cry : undefined, layers: this.contact(event, source, target) })
   }
 
   // 單獨一擊保留完整音量，多目標總峰值限制在單擊的 1.4 倍。
   flush(loaded: (key: string) => boolean, play: (key: string, volume: number, rate: number, cue?: SoundCue) => boolean) {
     if (!this.pending.length) return
     const gain = Math.min(1, 1.4 / this.pending.length)
-    for (const { cue, layers: { body, attack } } of this.pending) {
+    const now = this.now()
+    let call: { key: string; rate: number; cry: Cry } | undefined
+    for (const { cue, cry, layers: { body, attack } } of this.pending) {
       if (loaded(body.key) && loaded(attack.key) && play(body.key, .5 * gain, body.rate, cue)) {
         play(attack.key, .32 * gain, attack.rate)
+        // 同一批接觸只取一聲，連擊時讓其他種類也有機會回應。
+        if (cry && !call && now >= this.nextCry && now >= (this.ready.get(cry) ?? 0)) {
+          const sample = this.sample(cry, Math.sqrt(body.rate))
+          if (loaded(sample.key)) call = { ...sample, cry }
+        }
       } else if (loaded(cue)) {
         play(cue, audioRules.sfxVolume * gain, 1, cue)
       }
+    }
+    if (call && play(call.key, .34, call.rate)) {
+      this.nextCry = now + 650
+      this.ready.set(call.cry, now + 1800)
     }
     this.pending.length = 0
   }

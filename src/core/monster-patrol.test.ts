@@ -5,6 +5,7 @@ import { quests } from '../data/quests'
 import { skills } from '../data/skills'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
+import type { GameEvent } from './events'
 import { createGame } from './game'
 import { parseMap, type GameMap } from './map'
 import { allySkills, castOn } from './test-allies'
@@ -13,12 +14,12 @@ import { withOverland } from './overland'
 
 const world = withOverland(huntWorld)
 
-function arrive(mapId: string, x: number, y: number) {
+function arrive(mapId: string, x: number, y: number, random: () => number = () => { throw new Error('巡邏不應取用戰鬥亂數') }) {
   const save = zoneFixture('warden', 'scorch-canyon')
   save.player = { mapId, x, y }
   return createGame({
     ...balanceGear, equipmentSlots: balanceGear.slots, world, monsterKinds: huntKinds, skills, classes, quests,
-    idlePatrol: true, save, random: () => { throw new Error('巡邏不應取用戰鬥亂數') },
+    idlePatrol: true, save, random,
   })
 }
 
@@ -215,4 +216,31 @@ it('正式八區首領都能在玩家附近被動巡邏，不取戰鬥亂數', (
       expect(Math.hypot(m.x - start.x, m.y - start.y), spawn.kind).toBeGreaterThan(0)
     }
   }
+})
+
+it('焦風峽谷東崖的裂風翼龍先預告吐息範圍，冷卻時追近肉搏', () => {
+  const game = arrive('canyon', 20, 39, () => 0)
+  const drake = game.snapshot().monsters.find(m => m.kind === 'rift-drake')
+  expect(drake).toMatchObject({ x: 25, y: 277 })
+  const melee = (e: GameEvent) => e.type === 'attack' && e.attacker.kind === 'monster' &&
+    e.attacker.id === drake!.id && !e.magic && !e.ranged
+  const events = collectUntil(game, found => found.some(melee))
+  expect(events.some(melee)).toBe(true)
+  expect(events).toContainEqual(expect.objectContaining({
+    type: 'monster-spell-started', monsterId: drake!.id, name: '裂風吐息', castMs: 1200,
+    shape: expect.objectContaining({ kind: 'target-circle', radius: 1 }), center: { x: 22, y: 277 },
+  }))
+})
+
+it.each([
+  ['mine', 12, 38, 'rock-centipede', '碎岩穿刺', { kind: 'line', length: 4, width: 1 }],
+  ['marsh', 14, 38, 'marsh-hydra', '九首毒涎', { kind: 'single' }],
+  ['temple', 5, 44, 'fallen-gargoyle', '墜翼震地', { kind: 'self-circle', radius: 2 }],
+] as const)('%s 深處支路（%i, %i）能看到 %s 的攻擊預告', (mapId, x, y, kind, name, shape) => {
+  const game = arrive(mapId, x, y, () => 0)
+  const monster = game.snapshot().monsters.find(m => m.kind === kind)
+  expect(monster).toBeDefined()
+  const started = (e: GameEvent) => e.type === 'monster-spell-started' && e.monsterId === monster!.id
+  const events = collectUntil(game, found => found.some(started))
+  expect(events.find(started)).toMatchObject({ name, shape })
 })

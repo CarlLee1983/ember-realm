@@ -1,3 +1,6 @@
+import { huntingSpecialties } from '../data/hunting-specialties'
+import { items } from '../data/items'
+import { entryChance } from './loot'
 import { expect, it } from 'vitest'
 import { monsterKinds } from '../data/monsters'
 import { rateRules } from '../data/rates'
@@ -5,14 +8,14 @@ import { scaledExp } from './rates'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 
-it('八個練功區各有十六種獨有生物（含首領與溫馴生物）', () => {
+it('前四區各有十六種獨有生物，後四區各有十七種（含首領與溫馴生物）', () => {
   const roster = trainingZones.flatMap(zone => {
     const kinds = [...zone.shallow, ...zone.deep, ...zone.tame, zone.boss]
-    expect(kinds, zone.name).toHaveLength(16)
+    expect(kinds, zone.name).toHaveLength(['dead-mine', 'grey-marsh', 'scorch-canyon', 'dim-temple'].includes(zone.id) ? 17 : 16)
     return kinds
   })
-  expect(new Set(roster).size).toBe(128)
-  expect(new Set(roster.map(id => monsterKinds[id]!.name)).size).toBe(128)
+  expect(new Set(roster).size).toBe(132)
+  expect(new Set(roster.map(id => monsterKinds[id]!.name)).size).toBe(132)
   expect(new Set(roster)).toEqual(new Set(Object.keys(monsterKinds)))
 })
 
@@ -65,4 +68,20 @@ it('新手區一般怪保留材料、稀有武器與金幣，不掉生鏽短劍�
     expect(loot.entries, id).toContainEqual({ itemId: 'veil-fang', ratio: 0.8 })
     expect(loot.gold?.chance, id).toBeGreaterThan(0)
   }
+})
+
+it('特產沿用原掉落表，不重複抽選。蛛偏防卷、蛇偏武卷，灰狼仍為一般掉率', () => {
+  for (const [id, rewards] of Object.entries(huntingSpecialties)) {
+    const monster = monsterKinds[id]!
+    expect(monster.boss || monster.tame, id).toBeFalsy()
+    for (const item of rewards) {
+      const matches = monster.loot!.entries.filter(e => e.itemId === item)
+      expect(matches, id + ' ' + item).toHaveLength(1)
+      expect(entryChance(items, matches[0]!), id + ' ' + item).toBeCloseTo(item.endsWith('enhance-scroll') ? .075 : item.startsWith('book-') ? .01 : .015)
+    }
+  }
+  const chance = (id: string, item: string) => entryChance(items, monsterKinds[id]!.loot!.entries.find(e => e.itemId === item)!)
+  expect(chance('web-spinner', 'weapon-enhance-scroll')).toBeCloseTo(.03)
+  expect(chance('fork-adder', 'armor-enhance-scroll')).toBeCloseTo(.03)
+  expect(chance('ash-wolf', 'armor-enhance-scroll')).toBeCloseTo(.03)
 })

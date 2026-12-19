@@ -1,3 +1,4 @@
+import { profiles } from '../data/impact-profiles'
 import { drawWardenBlade } from './warden-blade'
 import type Phaser from 'phaser'
 import { drawKnellLight } from './knell-light'
@@ -101,6 +102,10 @@ export class FrameDisplay {
     this.shadow.update(at, gait, this.revision)
   }
 
+  fade(alpha: number) {
+    this.shadow.fade(alpha)
+  }
+
   get shownIndex() { return this.index }
   get shownReaction() { return this.reactionFrame }
 
@@ -162,7 +167,7 @@ export class ActorSprite {
   }
 
   /** 每幀呼叫：at 是腳底的世界像素座標。 */
-  update(now: number, at: Point, depth: number, dashed = false) {
+  update(now: number, at: Point, depth: number, dashed = false, drawnAt = at) {
     const { last } = this
     if (this.attackElapsed(now) === undefined) this.attack = undefined
     if (last && (last.x !== at.x || last.y !== at.y)) {
@@ -188,9 +193,9 @@ export class ActorSprite {
     }
     if (this.attack && this.attack.presentedAt === undefined) this.aimAt(this.attack.toward, at)
     this.last = at
-    this.container.setPosition(at.x, at.y).setDepth(depth)
+    this.container.setPosition(drawnAt.x, drawnAt.y).setDepth(depth)
     this.applyPose(now)
-    this.display.project(at, this.creature.gait)
+    this.display.project(drawnAt, this.creature.gait)
   }
 
   /** 紋理鍵保留角色身分，當前實際畫面由 frame 回報。 */
@@ -251,6 +256,19 @@ export class ActorSprite {
     return 25
   }
 
+  // 保留最後的朝向，定在受擊原畫，避免收勢時又站起來。
+  finish(now: number, at: Point, depth: number) {
+    this.attack = undefined
+    this.receiveImpact(now, 210)
+    this.update(now, at, depth)
+  }
+
+  fade(alpha: number, sink: number) {
+    this.container.setAlpha(alpha)
+    this.image.y = sink
+    this.display.fade(alpha)
+  }
+
   receiveImpact(now: number, durationMs: number) {
     this.impact = { start: now, duration: durationMs, frame: null }
   }
@@ -305,6 +323,8 @@ export class ActorSprite {
 
   private aimAt(toward: Aim, from: Point) {
     const target = typeof toward === 'function' ? toward() : toward
+    // 正上或正下的吐息使用朝左的原畫，與氣流起點一致。
+    if (this.creature.kind === 'rift-drake' && target.x === from.x) this.image.setFlipX(false)
     this.face(target.x - from.x, target.y - from.y)
   }
 
@@ -348,7 +368,11 @@ export class ActorSprite {
       return active ? 'committed' : null
     }
     if (impact.sampledAt === now) return impact.frame
-    return impact.frame === null || age < impact.duration * .6 ? 0 : 1
+    // 肉身陷入較久，硬石迅速回穩，金屬略有回彈。只調兩格原畫的分配。
+    const body = profiles[this.creature.kind]?.body
+    const hold = body === 'flesh' || body === 'fur' ? .75
+      : body === 'stone' ? .30 : body === 'metal' ? .45 : .60
+    return impact.frame === null || age < impact.duration * hold ? 0 : 1
   }
 
   private applyPose(now: number) {

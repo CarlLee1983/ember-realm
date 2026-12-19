@@ -1,5 +1,5 @@
 import { enhanceIcon } from './render/icon-detail'
-import { monsters, transformations, allies, residents, type Entry } from './bestiary-data'
+import { monsters, searchEntries, transformations, allies, residents, type Entry } from './bestiary-data'
 import { inventory } from './book-items'
 import { abilities, professions } from './book-abilities'
 import { classArtId, defaultGender } from './data/appearance'
@@ -153,10 +153,7 @@ export function mountBestiary(trigger: HTMLButtonElement): void {
   function refresh() {
     motion.cancel()
     const {entries} = current
-    const keyword = query.value.trim().toLowerCase()
-    const visible = entries.filter(e => (!group.value || e.group === group.value) &&
-      (!zone.value || e.zone === zone.value) &&
-      [e.name,e.group,e.subtitle,...e.lines.flat(),...(e.drops ?? []).map(d => d.name)].some(text => text.toLowerCase().includes(keyword)))
+    const visible = searchEntries(entries, query.value, group.value, zone.value)
     const count = (name: string) => visible.filter(e => e.group === name).length
     const breakdown: Record<string,string> = {
       status:'基本 ' + count('基本') + ' · 增益 ' + count('增益'),

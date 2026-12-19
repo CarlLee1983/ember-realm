@@ -2,7 +2,7 @@ import { parseMap } from '../core/map'
 
 /**
  * 第七區焦風峽谷（一般）：灰燼地夾著碎石坡，兩側是擋視線也走不過去的斷崖，大路在峽谷底蜿蜒南下；北半是峽谷禿鷲與焦岩山羊（淺處）、峽谷灰兔與焦岩幼羚（溫馴），
- * 南半是風蝕石兵與焦風術士（深處），首領焦風之主守在最南邊離大路一段的東側谷地（見 src/data/zones.ts）。
+ * 南半是風蝕石兵與焦風術士（深處），裂風翼龍在東崖巡遊，首領焦風之主守在最南邊離大路一段的東側谷地（見 src/data/zones.ts）。
  */
 export const canyonMap = parseMap(
   [
@@ -82,6 +82,7 @@ export const canyonMap = parseMap(
     { kind: 'cliff-slinger', at: { x: 19, y: 4 } },
     { kind: 'basalt-ogre', at: { x: 6, y: 45 } },
     { kind: 'gorge-lancer', at: { x: 7, y: 37 } },
+    { kind: 'rift-drake', at: { x: 23, y: 39 } },
   ],
   {
     name: '焦風峽谷',

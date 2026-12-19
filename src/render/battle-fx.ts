@@ -13,6 +13,7 @@ import { bowString, flightMs, flyProjectile } from './projectile'
 import { contactMs, maxFrameMs, releaseMs } from './frame-clock'
 import { arrowLength, flightArrowTexture } from './flight-arrow'
 import { project } from './iso'
+import { drakeScale } from './monster-size'
 import { actorHeadPadding } from './actor-bounds'
 import { nearView } from './actor-window'
 import { isTravel, travelTexture } from './travel-fx'
@@ -593,7 +594,16 @@ export class BattleFx {
         if (event.mp > 0) this.flash('mana', player)
         return
       case 'monster-spell-started': return this.flash('monster-cast', monsterSite(event.monsterId, before, now), 68, Math.min(700, event.castMs), this.chestHeight(event.monsterId))
-      case 'monster-spell': return this.flash('monster-burst', event.center, 89, 350, 12)
+      case 'monster-spell': {
+        const monster = monsterSite(event.monsterId, before, now)
+        if (monster?.kind !== 'rift-drake' || reducedFieldMotion()) return this.flash('monster-burst', event.center, 89, 350, 12)
+        const source = project(monster)
+        const center = project(event.center)
+        const to = { x: center.x, y: center.y - 8 }
+        const mouth = { x: source.x + (center.x > source.x ? 34 : -34) * drakeScale, y: source.y - 27 * drakeScale }
+        const angle = Math.atan2(to.y - mouth.y, to.x - mouth.x)
+        return this.play('rift-breath', mouth, 102, flightMs, { spell: 'rift-breath', delay: releaseMs, to, angle })
+      }
       case 'counter-struck': return this.flash('counter', monsterSite(event.monsterId, before, now), 52, 240, this.chestHeight(event.monsterId))
       case 'companion-spawned': return this.flash('summon', event, 54, 460, 1, 3)
       case 'companion-died':

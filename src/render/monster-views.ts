@@ -9,6 +9,8 @@ import { nearView } from './actor-window'
 import { BossAura } from './boss-aura'
 import { CreatureMotion } from './creature-motion'
 import { depthOf, project, TILE } from './iso'
+import { reducedFieldMotion } from './field-motion'
+import { attackMs, contactMs } from './frame-clock'
 import { monsterSizes } from './monster-size'
 import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
 
@@ -31,7 +33,35 @@ export function labelPoint(tile: Point, player: Point): Point {
   return at
 }
 
+// 跳撲、突咬和重撞只移動畫面腳點，步距與戰鬥一律取原本的地格。
+const preciseSilhouettes = new Set(['web-spinner', 'pit-weaver', 'rift-drake', 'marsh-hydra', 'fallen-gargoyle', 'rock-centipede'])
+const reach = new Map<string, number>([
+  ['rift-drake', 16], ['fallen-gargoyle', 12], ['marsh-hydra', 10], ['rock-centipede', 9],
+  ...['ash-wolf', 'wire-hound', 'moon-lynx', 'marble-hound', 'hunt-saffron-tiger', 'hunt-scorch-fang'].map(id => [id, 12] as const),
+  ...['web-spinner', 'pit-weaver', 'scorch-mantis', 'glass-scorpion', 'rust-claw', 'fork-adder', 'peat-python', 'mine-worm', 'shell-croc'].map(id => [id, 9] as const),
+  ...['cinder-boar', 'thorn-buck', 'oxide-ram', 'quill-ape', 'bog-bone-beast', 'hunt-lotus-bear'].map(id => [id, 7] as const),
+])
+
+function lungeOffset(view: View, now: number) {
+  const strike = view.strike
+  if (!strike) return
+  const age = now - strike.start
+  if (age >= attackMs || reducedFieldMotion() || view.sprite.pose(now) !== 'attack') {
+    view.strike = undefined
+    return
+  }
+  const smooth = (t: number) => t * t * (3 - 2 * t)
+  const amount = age < 60 ? -.24 * smooth(age / 60)
+    : age < contactMs ? 1.24 * smooth((age - 60) / (contactMs - 60)) - .24
+    : 1 - smooth((age - contactMs) / (attackMs - contactMs))
+  return { x: strike.x * amount, y: strike.y * amount }
+}
+
 interface View {
+  defeated?: boolean
+  ring?: Phaser.GameObjects.Ellipse
+  strike?: Point & { start: number }
+  offset?: Point
   readonly sprite: ActorSprite
   readonly aura?: BossAura
   /** 頭上的烙痕層數文字（沒有烙痕時隱藏）。 */
@@ -44,6 +74,26 @@ interface View {
 /** 怪物的精靈（圖依種類，主動怪腳下多一圈紅），加上選中怪物頭上的名稱與血條。 */
 export class MonsterViews {
   private readonly views = new Map<number, View>()
+  private readonly fading = new Map<ActorSprite, number>()
+
+  finish(id: number) {
+    const view = this.views.get(id)
+    if (view && !view.monster.boss) view.defeated = true
+  }
+
+  private fadeDefeated(now: number) {
+    for (const [sprite, start] of this.fading) {
+      const age = now - start
+      if (age >= 210) {
+        sprite.destroy()
+        this.fading.delete(sprite)
+        continue
+      }
+      const t = Math.max(0, (age - 45) / 165)
+      sprite.fade(1 - t * t * (3 - 2 * t), reducedFieldMotion() ? 0 : 5 * t * t)
+    }
+  }
+
   private readonly meleeContacts: { id: number; paint: () => void }[] = []
   targetBar: { id: number; hp: number; name: string } | null = null
   private readonly targetBars: Phaser.GameObjects.Graphics
@@ -84,7 +134,9 @@ export class MonsterViews {
   }
 
   contactCorrection(id: number, offset: Point) {
-    return this.views.get(id)?.sprite.contactCorrection(offset)
+    const view = this.views.get(id)
+    const shift = view?.offset
+    return view?.sprite.contactCorrection(shift ? { x: offset.x - shift.x, y: offset.y - shift.y } : offset)
   }
 
   /** 僅收本幀已到接觸時間的畫面效果，傷害與音效仍由原排程處理。 */
@@ -103,7 +155,17 @@ export class MonsterViews {
 
   /** 怪物 id 朝世界像素座標 toward 出手（畫面還沒有這隻怪就略過）。 */
   attackToward(id: number, toward: Aim, now: number, kind: AttackKind, from?: Point) {
-    this.views.get(id)?.sprite.attackToward(now, toward, kind, from)
+    const view = this.views.get(id)
+    if (!view || view.strike?.start === now) return
+    view.sprite.attackToward(now, toward, kind, from)
+    view.strike = undefined
+    const distance = reach.get(view.monster.kind)
+    if (!distance || kind !== 'melee' || reducedFieldMotion()) return
+    const origin = from ?? project(view.monster)
+    const target = typeof toward === 'function' ? toward() : toward
+    const x = target.x - origin.x, y = target.y - origin.y
+    const ratio = Math.min(.35, distance / Math.max(1, Math.hypot(x, 2 * y)))
+    view.strike = { start: now, x: x * ratio, y: y * ratio }
   }
 
   /** 每隻怪物頭上目前標的烙痕層數（怪物 id 對層數），給 E2E 觀察；沒有烙痕的不列。 */
@@ -131,9 +193,11 @@ export class MonsterViews {
       if (view.overkill !== undefined) continue
       const at = project(view.monster)
       const { halfWidth, height } = view.bounds
-      const dx = world.x - at.x, dy = world.y - at.y
+      const dx = world.x - at.x - (view.offset?.x ?? 0), dy = world.y - at.y - (view.offset?.y ?? 0)
       // 站姿之外的攻擊、振翅及受擊輪廓只接受當格的實色，不能整片算進點擊框。
-      const extended = Math.abs(dx) > halfWidth || dy < -height || dy > 4
+      // 巨蛛足間和飛龍翅下有大片留白，僅軀幹附近保留點擊容差。
+      const precise = preciseSilhouettes.has(view.monster.kind)
+      const extended = (precise && (Math.abs(dx) > 13 || dy > -height * .32 || dy < -height * .78)) || Math.abs(dx) > halfWidth || dy < -height || dy > 4
       if (extended && !view.sprite.opaqueAt(dx, dy)) continue
       const depth = depthOf(view.monster)
       if (!isCovered(depth)) hits.push({ id, depth, sprite: view.sprite, dx, dy, extended })
@@ -148,6 +212,8 @@ export class MonsterViews {
     this.meleeContacts.length = 0
     for (const view of this.views.values()) this.drop(view)
     this.views.clear()
+    for (const sprite of this.fading.keys()) sprite.destroy()
+    this.fading.clear()
     this.targetBar = null
   }
 
@@ -157,6 +223,7 @@ export class MonsterViews {
     spells: readonly Extract<GameEvent, { type: 'monster-spell' }>[] = [],
     impacts?: ReadonlyMap<number, number>,
   ) {
+    this.fadeDefeated(now)
     const alive = new Set(monsters.map(monster => monster.id))
     // 致命一擊或離開視野時，精靈銷毀前仍可取到最後的腳點、高度和輪廓。
     for (const { id, paint } of this.meleeContacts) if (!alive.has(id)) paint()
@@ -170,7 +237,13 @@ export class MonsterViews {
         view.brand.setVisible(false)
         continue
       }
-      this.drop(view)
+      // 只有實際播到擊殺才收勢。視野裁切、換圖和首領各自走原流程。
+      if (view.defeated) {
+        view.brand.destroy()
+        view.ring?.setVisible(false)
+        view.sprite.finish(now, project(view.monster), depthOf(view.monster))
+        this.fading.set(view.sprite, now)
+      } else this.drop(view)
       this.views.delete(id)
     }
     for (const monster of monsters) {
@@ -185,14 +258,16 @@ export class MonsterViews {
       const at = project(view.monster)
       // 傷害事件已先出手，同幀只留第一次。狀態技或無人中招仍朝施法中心動作。
       const spell = spells.find(e => e.monsterId === monster.id)
-      if (spell) view.sprite.attackToward(now, project(spell.center), 'spell', at)
+      if (spell) this.attackToward(monster.id, project(spell.center), now, 'spell', at)
       const duration = impacts?.get(monster.id)
       if (duration) view.sprite.receiveImpact(now, duration)
-      view.sprite.update(now, at, depthOf(view.monster))
+      view.offset = lungeOffset(view, now)
+      const drawnAt = view.offset ? { x: at.x + view.offset.x, y: at.y + view.offset.y } : at
+      view.sprite.update(now, at, depthOf(view.monster), false, drawnAt)
       view.aura?.update(at, now)
       view.sprite.tint(monster.statuses.map(({ kind }) => monsterStatusTints[kind]).find(color => color !== undefined) ?? null)
       const stacks = monster.statuses.find(({ kind }) => kind === 'brand')?.stacks ?? 0
-      view.brand.setVisible(stacks > 0).setText(`${brandPrefix}${stacks}`).setPosition(at.x + brandMark.dx, at.y - view.bounds.height - 2).setDepth(panelDepth - 1)
+      view.brand.setVisible(stacks > 0).setText(`${brandPrefix}${stacks}`).setPosition(drawnAt.x + brandMark.dx, drawnAt.y - view.bounds.height - 2).setDepth(panelDepth - 1)
     }
     // 在場者必須等本幀換好受擊或移動姿勢才取樣。
     for (const { id, paint } of this.meleeContacts) if (alive.has(id)) paint()
@@ -223,7 +298,7 @@ export class MonsterViews {
         ? [this.scene.add.ellipse(0, 0, width, width * aggressiveRing.aspect).setStrokeStyle(aggressiveRing.thickness, aggressiveMark.ring)]
         : []
     const brand = this.scene.add.text(0, 0, '', { ...panelLayout.labelFont, color: brandMark.color, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0, 1).setVisible(false)
-    const view = { sprite: new ActorSprite(this.scene, texture, marks, scale, new CreatureMotion(monster.kind, monster.id)), aura, brand, bounds, monster }
+    const view = { ring: marks[0], sprite: new ActorSprite(this.scene, texture, marks, scale, new CreatureMotion(monster.kind, monster.id)), aura, brand, bounds, monster }
     const id = view.sprite.creature.form
     if (id) view.sprite.equipVisual(monster.kind, texture, { id, shield: false, weapon: null, ember: false })
     this.views.set(monster.id, view)
