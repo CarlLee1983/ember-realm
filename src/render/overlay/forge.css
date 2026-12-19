@@ -17,6 +17,7 @@ html[data-ui=b] #overlay{
   color:var(--letter);
 }
 #overlay .realm-controls{--panel:calc(96px * var(--view-scale));color:var(--letter);font-size:14px;line-height:1.35;text-shadow:0 1px 2px black}
+#overlay .spell-target-hint:empty{display:none}
 #overlay .spell-target-hint:not(:empty){
   position:absolute;left:50%;top:calc(var(--view-top) + var(--view-height) - 56px);transform:translateX(-50%);
   padding:8px 18px;pointer-events:none;white-space:nowrap;z-index:3;
