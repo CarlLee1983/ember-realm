@@ -79,8 +79,8 @@ export function fallbackTextureUrl(url: string) {
 }
 
 /** 場景的 preload 呼叫：把所有美術排進載入佇列；場景的 create 要等它們全載完才會執行。 */
-export function loadArt(scene: Phaser.Scene) {
-  for (const path of artPaths) scene.load.image(path, textureUrl(path))
+export function loadArt(scene: Phaser.Scene, image: (key: string, url: string) => void = scene.load.image.bind(scene.load)) {
+  for (const path of artPaths) image(path, textureUrl(path))
 }
 
 /** 給 E2E 觀察：資料表列的美術有哪些沒進紋理管理員。 */

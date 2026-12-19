@@ -29,6 +29,7 @@ import { HotbarView } from './hotbar-view'
 import { Hud } from './hud'
 import { cameraScroll } from './view-density'
 import { depthOf, PANEL_HEIGHT, project, unproject, VIEW } from './iso'
+import { preloadImages } from './image-packs'
 import { preloadMapDecor } from './map-decor'
 import { CompanionViews } from './companion-views'
 import { MapLayer } from './map-layer'
@@ -156,7 +157,10 @@ export class WorldScene extends Phaser.Scene {
     let sent = 0
     // 圖片下載和解碼失敗都由 loaderror 處理，原圖沿用同一紋理鍵。
     this.load.imageLoadType = 'HTMLImageElement'
-    this.load.on('loaderror', (file: Phaser.Loader.File) => {
+    preloadImages(this, image => {
+      loadArt(this, image)
+      preloadMapDecor(this, image)
+    }, file => {
       const fallback = typeof file.url === 'string' && fallbackTextureUrl(file.url)
       if (fallback) this.load.image(file.key, fallback)
       else this.artFailed = true
@@ -168,8 +172,6 @@ export class WorldScene extends Phaser.Scene {
         this.onLoading(progress)
       }
     })
-    loadArt(this)
-    preloadMapDecor(this)
   }
 
   beforeCanvasResize() {

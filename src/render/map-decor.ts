@@ -30,8 +30,8 @@ export function decorImages(): readonly [string,string][] {
   return keys.map(key => [key, `${import.meta.env.BASE_URL}detail/${key}.png`])
 }
 
-export function preloadMapDecor(scene: Phaser.Scene) {
-  for (const [key,url] of decorImages()) scene.load.image(key,url)
+export function preloadMapDecor(scene: Phaser.Scene, image: (key: string, url: string) => void = scene.load.image.bind(scene.load)) {
+  for (const [key,url] of decorImages()) image(key,url)
 }
 
 /** 只合併同地形且完全被擋的方陣，點擊遮擋仍由原本的單格輪廓決定。 */

@@ -54,6 +54,8 @@ pnpm build                        # tsc --noEmit 後由 Vite 建置到 dist/
 ./開始遊戲.command                 # 在 Mac 啟動正式建置
 ```
 
+網頁版執行 `pnpm run build:web`，只部署 `dist-web/`。入場圖片會依內容雜湊分包，分包無法載入時改讀原圖。執行 `pnpm exec node --test tools/web-loading.test.mjs` 可驗證請求數與備援。
+
 若要封裝，在建置完成後指定專案外尚不存在的 ZIP 路徑。封裝程式會檢查素材，並將啟動器、玩家指南和遊戲內容一起打包。
 
 ```sh

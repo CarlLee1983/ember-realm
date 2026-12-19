@@ -1,6 +1,58 @@
-import { defineConfig } from 'vite'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { defineConfig, type Plugin } from 'vite'
+
+// 只打包網頁開場要載入的 PNG。每張圖保留完整位元組，依清單順序串接。
+function webImagePacks(): Plugin {
+  const assets = new Map<string, Buffer>()
+  return {
+    name: 'ember-web-image-packs',
+    config(_, { command, mode }) {
+      if (command !== 'build' || mode !== 'web') return { define: { __EMBER_PACKS__: '[]' } }
+
+      const directories = [
+        'detail/casts', 'detail/effects', 'detail/items', 'detail/skills',
+        'detail/terrain', 'detail/maps', 'detail/props',
+        'illustrations/classes', 'illustrations/forms', 'illustrations/companions',
+        'illustrations/npcs', 'illustrations/poses', 'illustrations/monsters',
+      ]
+      const packs: { url: string; entries: [string, number][] }[] = []
+      let images: Buffer[] = []
+      let entries: [string, number][] = []
+      let size = 0
+      function flush() {
+        if (!size) return
+        const source = Buffer.concat(images)
+        const hash = createHash('sha256').update(source).digest('hex').slice(0, 16)
+        const fileName = `assets/art-${hash}.bin`
+        assets.set(fileName, source)
+        packs.push({ url: '/' + fileName, entries })
+        images = []
+        entries = []
+        size = 0
+      }
+      for (const dir of directories) {
+        for (const file of readdirSync('public/' + dir).sort()) {
+          if (!file.endsWith('.png')) continue
+          const url = `/${dir}/${file}`
+          const image = readFileSync('public' + url)
+          if (size + image.length > 3 * 1024 * 1024) flush()
+          images.push(image)
+          entries.push([url, image.length])
+          size += image.length
+        }
+      }
+      flush()
+      return { define: { __EMBER_PACKS__: JSON.stringify(packs) } }
+    },
+    generateBundle() {
+      for (const [fileName, source] of assets) this.emitFile({ type: 'asset', fileName, source })
+    },
+  }
+}
 
 export default defineConfig({
+  plugins: [webImagePacks()],
   server: { host: '127.0.0.1' },
   test: {
     include: ['src/**/*.test.ts'],
