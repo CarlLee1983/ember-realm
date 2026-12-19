@@ -1,3 +1,4 @@
+import { drawWardenBlade } from './warden-blade'
 import type Phaser from 'phaser'
 import { drawKnellLight } from './knell-light'
 import { createActorShadow } from './actor-shadow'
@@ -76,6 +77,7 @@ export class FrameDisplay {
     const ctx = this.surface.getContext()
     ctx.clearRect(0, 0, width, height)
     ctx.drawImage(source, x, y, width, height, 0, 0, width, height)
+    if (sheet) drawWardenBlade(ctx, sheet, reactionFrame === null ? index : 16 + reactionFrame, width)
     if (image.texture !== this.surface || sourceSheet !== this.sourceSheet) {
       image.setTexture(this.surface.key).setOrigin(originX / width, originY / height).setScale(sourceSheet === sheet ? this.scale : this.scale / 2)
     }

@@ -18,7 +18,9 @@ afterEach(() => { vi.restoreAllMocks() })
 // 不載入 DOM 圖片，觀察 Phaser 收到的底圖位置、方向和角度。
 function waitingActor() {
   const drawImage = vi.fn(), fillRect = vi.fn()
-  let surface = { key: 'pose', canvas: { width: 144, height: 144 }, getContext: () => ({ clearRect() {}, drawImage, save() {}, restore() {}, fillRect }) }
+  const transform = vi.fn(), lineTo = vi.fn()
+  const path = { transform, lineTo, clip() {}, beginPath() {}, moveTo() {}, fill() {} }
+  let surface = { key: 'pose', canvas: { width: 144, height: 144 }, getContext: () => ({ ...path, clearRect() {}, drawImage, save() {}, restore() {}, fillRect }) }
   const image = {
     setDisplaySize() { return this },
     scene: { textures: { createCanvas: (_: string, width: number, height: number) => { surface = { ...surface, canvas: {width, height} }; return surface }, remove() {} } },
@@ -35,7 +37,7 @@ function waitingActor() {
   const container = { setPosition() { return this }, setDepth() { return this } }
   const scene = { textures: { exists: () => true }, add: { image: () => image, container: () => container } } as unknown as Phaser.Scene
   const actor = new ActorSprite(scene, image.texture.key, [], .54, new CreatureMotion('ash-beetle', 1))
-  return { actor, image, drawImage, fillRect }
+  return { actor, image, drawImage, fillRect, transform, lineTo }
 }
 
 it('鏈尾鼠移動第 4 格的軀幹中央有透明缺口，近戰接觸只取樣一次並移到最近的實色像素', () => {
@@ -426,4 +428,35 @@ it('長幀跨過放箭後即使暫停重繪，也保留第 13 格到下一個時
     actor.update(now,at,0)
     expect(actor.frame(now)).toMatchObject({index,elapsed:now})
   }
+})
+
+it('守爐衛單手劍跟隨圖集解析度和受擊格，其他武器沿用原畫', () => {
+  const { image, transform, drawImage, lineTo } = waitingActor()
+  const display = new FrameDisplay(image as unknown as Phaser.GameObjects.Image, .64)
+  const source = vi.spyOn(frames, 'fullFrameImage')
+  const sheet = 'frames/classes/warden'
+  for (const scale of [1, 2]) {
+    source.mockReturnValue({ width: 640 * scale, height: 576 * scale, sourceSheet: scale === 1 ? sheet : 'frames-hd/classes/warden' } as ReturnType<typeof frames.fullFrameImage>)
+    display.show('', sheet, 8)
+    const tip = lineTo.mock.calls.slice(-3, -1)
+    expect((tip[0][1] + tip[1][1]) / 2).toBeGreaterThan((87 + 39 * 1.12) * scale)
+    const stretch = transform.mock.lastCall!
+    expect(stretch[0]).toBeCloseTo(1.12)
+    expect(stretch[3]).toBeCloseTo(1.12)
+    expect(stretch[4]).toBeCloseTo(-63 * scale * .12)
+    expect(stretch[5]).toBeCloseTo(-87 * scale * .12)
+    expect(drawImage.mock.lastCall?.slice(1)).toEqual([0, 0])
+    display.show('', sheet, 13)
+    expect(transform.mock.lastCall?.[4]).toBeCloseTo(-42 * scale * .12)
+    expect(transform.mock.lastCall?.[5]).toBeCloseTo(-65 * scale * .12)
+  }
+  vi.spyOn(frames, 'reactionImage').mockReturnValue({ width: 640, height: 288, sourceSheet: 'reactions/classes/warden' } as ReturnType<typeof frames.reactionImage>)
+  display.show('', sheet, 8, 1)
+  expect(transform.mock.lastCall?.[4]).toBeCloseTo(-110 * .12)
+  expect(transform.mock.lastCall?.[5]).toBeCloseTo(-198 * .12)
+  transform.mockClear()
+  for (const id of ['warden-ember', 'warden-fist', 'warden-blunt', 'warden-two-handed-blade', 'ashhunter-sword']) {
+    display.show('', 'frames/classes/' + id, 8)
+  }
+  expect(transform).not.toHaveBeenCalled()
 })
