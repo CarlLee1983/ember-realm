@@ -15,6 +15,9 @@ import { createLiveWindow, windowHeader } from './live-window'
 export interface EnhanceWindow {
   /** 用這種卷軸開強化視窗；背包的「使用」或快捷欄被拒（需要選目標）時呼叫。 */
   open(scrollId: string): void
+  pendingScroll(): ItemInfo | undefined
+  pickPack(item: ItemInfo): void
+  cancelPick(): void
   /** 場景讀到的每個核心事件；強化結果（enhanced）顯示在視窗的訊息行。 */
   onEvent(event: GameEvent): void
 }
@@ -46,6 +49,7 @@ function nextLabel(preview: Extract<EnhancePreview, { ok: true }>): string {
  */
 export function createEnhanceWindow(root: HTMLElement, game: Game): EnhanceWindow {
   let scrollId = ''
+  let picking = false
   let selected: string | null = null
   let message: Message | null = null
 
@@ -82,6 +86,7 @@ export function createEnhanceWindow(root: HTMLElement, game: Game): EnhanceWindo
   function attempt(candidate: Candidate) {
     const { preview } = candidate
     if (!preview.ok) return
+    picking = false
     const run = () => {
       const result = game.dispatch({ type: 'enhance', scrollId, target: candidate.target })
       if (!result.ok) message = { text: rejectMessages[result.reason], color: textColors.damageTaken }
@@ -148,9 +153,24 @@ export function createEnhanceWindow(root: HTMLElement, game: Game): EnhanceWindo
   return {
     open(id) {
       scrollId = id
+      picking = true
       selected = null
       message = null
       live.open()
+    },
+    pendingScroll() {
+      return picking && live.isOpen() ? scrollInfo()?.scroll : undefined
+    },
+    cancelPick() {
+      if (picking) live.close()
+      picking = false
+    },
+    pickPack(item) {
+      if (!picking || !live.isOpen()) return
+      const candidate = candidates().find(c => c.key === packKey(item.id, item.enhancement))
+      if (!candidate?.preview.ok) return
+      selected = candidate.key
+      attempt(candidate)
     },
     onEvent(event) {
       if (event.type !== 'enhanced') return

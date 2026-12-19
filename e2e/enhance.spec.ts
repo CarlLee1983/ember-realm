@@ -78,6 +78,62 @@ test('背包使用強化卷軸不消耗，改開強化視窗：列出身上與�
   expect(await messagesOf(page)).toEqual(before)
 })
 
+test('武器卷軸直接點背包短劍只強化一次，再點裝備不消耗卷軸', async ({ page }) => {
+  await loadSave(page, save)
+  await openEnhanceFromInventory(page)
+
+  await selectPackItem(page, '生鏽短劍')
+  expect(await swordLevels(page)).toEqual([1, 5, 6])
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(2)
+
+  await selectPackItem(page, '+5 生鏽短劍')
+  expect(await swordLevels(page)).toEqual([1, 5, 6])
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(2)
+})
+
+test('快捷欄防具卷軸自動開背包，點武器不消耗，點皮背心只強化背包那件', async ({ page }) => {
+  const scroll = 'armor-enhance-scroll'
+  await loadSave(page, {
+    ...save,
+    inventory: {
+      ...save.inventory,
+      pack: [
+        { itemId: scroll, quantity: 1 },
+        { itemId: 'rusty-sword', quantity: 1 },
+        { itemId: 'leather-vest', quantity: 1 },
+      ],
+    },
+    hotbar: [{ kind: 'item', itemId: scroll }, ...emptyHotbar.slice(1)],
+  })
+
+  await page.keyboard.press('Digit1')
+  await expect(page.getByRole('dialog', { name: '背包' })).toBeVisible()
+  await selectPackItem(page, '生鏽短劍')
+  expect(await scrollCount(page, scroll)).toBe(1)
+  expect(await swordLevels(page)).toEqual([0])
+
+  await selectPackItem(page, '皮背心')
+  const { inventory } = await snapshotOf(page)
+  expect(inventory.pack.find(entry => entry.item.id === 'leather-vest')?.item.enhancement).toBe(1)
+  expect(inventory.equipment.body?.[0]?.enhancement).toBe(0)
+  expect(await scrollCount(page, scroll)).toBe(0)
+})
+
+test('雙擊武器卷軸再點背包過線短劍會先確認，取消保留卷軸與短劍', async ({ page }) => {
+  await loadSave(page, save)
+  await page.keyboard.press('Tab')
+  const bag = page.getByRole('dialog', { name: '背包' })
+  await bag.getByRole('button', { name: '武器強化卷軸', exact: true }).dblclick()
+  await selectPackItem(page, '+6 生鏽短劍')
+
+  const confirm = page.getByRole('dialog', { name: '確認強化' })
+  await expect(confirm).toContainText('+6 生鏽短劍 → +7：成功率 45%，失敗會毀損')
+  await confirm.getByRole('button', { name: '取消' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(await scrollCount(page, 'weapon-enhance-scroll')).toBe(3)
+  expect(await swordLevels(page)).toEqual([0, 5, 6])
+})
+
 test('安全線內單擊「強化」就生效：不彈確認，結果出現在視窗訊息行、訊息欄與角色身上的浮動文字，名稱顯示 +N，視窗保持開啟', async ({ page }) => {
   await loadSave(page, save)
   const window = await openEnhanceFromInventory(page)

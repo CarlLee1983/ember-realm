@@ -77,7 +77,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
     root, game, (slot, index) => bag.showFor(slot, index),
     (slot, index, source) => bag.followGear(slot, index, source),
   )
-  bag = createForgeBag(root, game, reset.open, enhance.open, forms.open, gear)
+  bag = createForgeBag(root, game, reset.open, enhance, forms.open, gear)
   const toggles: Readonly<Record<string, () => void>> = {
     KeyE: gear.toggle,
     [characterWindowCode]: createForgeCharacter(root, game, () => gear.open()).toggle,
@@ -111,7 +111,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
       if (reason === 'needs-allocation') reset.open()
       if (reason === 'needs-target') {
         const scrollId = scrollOf(game, command)
-        if (scrollId !== null) enhance.open(scrollId)
+        if (scrollId !== null) bag.openEnhance(scrollId)
       }
       if (reason === 'needs-form') {
         const scrollId = scrollOf(game, command)
