@@ -81,12 +81,20 @@ export function settleTimedStep(mover: Mover): Mover {
   return { ...mover, position: { x, y }, route: arrived ? route.slice(1) : route }
 }
 
+/** 格心起步時才能改道或等待，已經踏出的那一段要走完。 */
+export type CheckRoute = (from: Tile, route: readonly Tile[]) => readonly Tile[] | null
+
 /** 沿路徑前進 distance 格。 */
-export function walk(mover: Mover, distance: number): Mover {
+export function walk(mover: Mover, distance: number, check?: CheckRoute): Mover {
   let { position } = mover
-  let route = [...mover.route]
+  let route = mover.route
   let budget = distance
   while (budget > 0) {
+    if (check && route.length && Number.isInteger(position.x) && Number.isInteger(position.y)) {
+      const checked = check(position, route)
+      if (!checked) break
+      route = checked
+    }
     const next = route[0]
     if (!next) break
     const dx = next.x - position.x
@@ -105,31 +113,31 @@ export function walk(mover: Mover, distance: number): Mover {
 }
 
 /** 走到 goal 格本身；目標格不變就沿用已規劃的路徑。 */
-export function travel(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number): Mover {
-  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance)
-  return walk({ ...mover, route: planRoute(pathfinder, mover.position, goal), chaseGoal: goal }, distance)
+export function travel(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number, check?: CheckRoute): Mover {
+  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance, check)
+  return walk({ ...mover, route: planRoute(pathfinder, mover.position, goal), chaseGoal: goal }, distance, check)
 }
 
 /**
  * 朝 goal 格上的目標前進，走到路徑上第一個 inReach 成立的格子（遠程：射程內而且有視線）就停；
  * 路徑上沒有這樣的格子（目標走不到）時 reachable 為 false，不移動。
  */
-export function chaseInRange(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number, inReach: (tile: Tile) => boolean): { readonly mover: Mover; readonly reachable: boolean } {
-  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y && mover.route.length > 0) return { mover: walk(mover, distance), reachable: true }
+export function chaseInRange(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number, inReach: (tile: Tile) => boolean, check?: CheckRoute): { readonly mover: Mover; readonly reachable: boolean } {
+  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y && mover.route.length > 0) return { mover: walk(mover, distance, check), reachable: true }
   const full = planRoute(pathfinder, mover.position, goal)
   const at = full.findIndex(inReach)
   if (at < 0) return { mover: { ...mover, route: [], chaseGoal: null }, reachable: false }
-  return { mover: walk({ ...mover, route: full.slice(0, at + 1), chaseGoal: goal }, distance), reachable: true }
+  return { mover: walk({ ...mover, route: full.slice(0, at + 1), chaseGoal: goal }, distance, check), reachable: true }
 }
 
 /** 朝 goal 格上的目標前進 distance 格，走到它旁邊的格子為止（不踩上目標所在格）。 */
-export function chase(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number): Mover {
-  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance)
+export function chase(pathfinder: Pathfinder, mover: Mover, goal: Tile, distance: number, check?: CheckRoute): Mover {
+  if (mover.chaseGoal?.x === goal.x && mover.chaseGoal.y === goal.y) return walk(mover, distance, check)
   const full = planRoute(pathfinder, mover.position, goal)
   const last = full.at(-1)
   // 已踏入目標格時，最後一步是回到所在格的格心，刪掉就無法站定出手。
   const from = tileOf(mover.position)
   const entersGoal = (from.x !== goal.x || from.y !== goal.y) && last?.x === goal.x && last.y === goal.y
   const route = entersGoal ? full.slice(0, -1) : full
-  return walk({ ...mover, route, chaseGoal: goal }, distance)
+  return walk({ ...mover, route, chaseGoal: goal }, distance, check)
 }

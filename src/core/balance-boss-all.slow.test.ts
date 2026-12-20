@@ -1,4 +1,6 @@
+import { trainingZones } from '../data/zones'
 import { defineBossMetric } from './balance-boss-metric'
+import { templeZoneCount } from './balance-suite'
 
-/** 指標二的八區全量，只在 `pnpm run test:slow` 跑（vite.config.ts 把 *.slow.test.ts 排除在 pnpm test 之外），約 10 到 15 分鐘。 */
-defineBossMetric(8, 3_600_000)
+/** 整程結束後才開始打首領，兩種終點的等級、裝備與亂數進度不同。 */
+for (const count of new Set([templeZoneCount, trainingZones.length])) defineBossMetric(count, 3_600_000)

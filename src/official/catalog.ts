@@ -1,4 +1,5 @@
-import { allies, monsters, residents, transformations, type Entry } from '../bestiary-data'
+import { advice } from './region-advice'
+import { allies, monsterIllustration, monsters, residents, transformations, type Entry } from '../bestiary-data'
 import { abilities, professions } from '../book-abilities'
 import { inventory } from '../book-items'
 import { settlementsOf, zoneAt } from '../core/zones'
@@ -52,7 +53,7 @@ export const catalog: Record<Category, RecordCard[]> = {
     const item = items[e.id]
     return { ...card('items', e), rarity: item && rarityLabels[item.rarity], level: item?.minLevel }
   }),
-  monsters: [...monsters().map(e => card('monsters', e)), ...quarry],
+  monsters: [...monsters().map(e => card('monsters', e, monsterIllustration(e.id))), ...quarry],
   classes: professions().map(e => card('classes', e)),
   skills: abilities().map(e => card('skills', e)),
   forms: transformations().map(e => {
@@ -68,6 +69,7 @@ export const catalog: Record<Category, RecordCard[]> = {
       id: z.id, name: z.name, group, subtitle: group + ' · Lv.' + level + '–' + z.levels.to,
       lines: [
         ['地圖', z.maps.map(({ mapId }) => huntWorld.maps[mapId].name).join('、')],
+        ['探路', advice[z.id]],
         ['死亡分級', deathGradeLabels[z.deathGrade]],
         ['首領', huntKinds[z.boss].name],
       ],

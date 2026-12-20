@@ -14,10 +14,12 @@ it('從鎮上步行至野外，在地格換成連續戶外格，不跨副本', (
   expect(guideCommand(world,'dungeon',beetle)).toBeNull()
   expect(guideCommand(huntWorld,'town',beetle)).toBeNull()
 })
-it('三地工坊使用原有走近交談指令，地城內不能直接回城', () => {
-  expect(workshops.map(s => s.npcId)).toEqual(['hearth-smith','ferry-chandler','keep-armorer'])
+it('四地工坊限同一片區域走近交談，地城內不能直接回城', () => {
+  expect(workshops.map(s => s.npcId)).toEqual(['hearth-smith','ferry-chandler','keep-armorer','port-merchant'])
   for (const shop of workshops) {
-    expect(guideCommand(world,'field',shop)).toEqual({type:'interact',npcId:shop.npcId})
+    const command = {type:'interact',npcId:shop.npcId}
+    expect(guideCommand(world,'field',shop)).toEqual(shop.mapId === 'port' ? null : command)
+    expect(guideCommand(world,'port',shop)).toEqual(shop.mapId === 'port' ? command : null)
     expect(guideCommand(world,'crypt',shop)).toBeNull()
   }
 })

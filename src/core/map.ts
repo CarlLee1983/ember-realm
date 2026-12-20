@@ -47,6 +47,8 @@ export const blocksSight: Readonly<Record<Terrain, boolean>> = {
 export interface MonsterSpawn {
   readonly kind: string
   readonly at: Tile
+  /** 閒置巡邏離生成點的最遠距離，預設兩格，不限制交戰後的追擊。 */
+  readonly patrolRadius?: 1 | 2
   /** 指定時，這個生成點的重生倒數會保留到換區或讀檔後。鍵與首領共用，世界唯一。 */
   readonly timerId?: string
 }

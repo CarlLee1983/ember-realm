@@ -82,6 +82,12 @@ describe('進場夾具：每個職業 × 練功區', () => {
         const reread = parseSaveText(serializeSave(saved ?? fixture), classes, balanceGear)
         expect(reread.ok && reread.save.character.level).toBe(zone.levels.from)
         expect(fixture.character.classId).toBe(classId)
+        // 30 級起每級一點。不能因某項屬性達上限，點數就從夾具消失。
+        const def = classes[classId]
+        const created = Object.values(def.attributes).reduce((sum, value) => sum + value, def.creation.points)
+        const allocated = Object.values(fixture.character.attributes).reduce((sum, value) => sum + value, 0) - created
+        expect(allocated).toBe(Math.max(0, zone.levels.from - 29))
+        expect(fixture.character.unspentPoints).toBe(0)
         const snap = game.snapshot()
         expect(snap.character?.level).toBe(zone.levels.from)
         // 每個必要欄位穿著前一區（或更深）的目標裝備、或勝過它的專屬裝備；第一區維持起始配備。
@@ -105,6 +111,14 @@ describe('進場夾具：每個職業 × 練功區', () => {
       })
     }
   }
+
+  it('智力到 35 後跳到下一個可配屬性，輪替全滿時保留剩餘點數', () => {
+    const strategy = balanceStrategies.flamespeaker
+    const entry = (pointRotation: BotStrategy['pointRotation']) => zoneFixture('flamespeaker', 'shoal', { strategy: { ...strategy, pointRotation } }).character
+    // 50 級共 21 點，焰語者建角智力 19，最多再加 16 點。
+    expect(entry(['int'])).toMatchObject({ attributes: { int: 35 }, unspentPoints: 5 })
+    expect(entry(['int', 'int', 'int', 'int', 'int', 'spi'])).toMatchObject({ attributes: { int: 35, spi: 20 }, unspentPoints: 0 })
+  })
 
   it('上界組的夾具多帶同階變身卷軸', () => {
     const scroll = (zoneId: string) => zoneFixture('warden', zoneId, { assist: true }).inventory.pack.find(entry => items[entry.itemId]?.use?.kind === 'transform')

@@ -1,3 +1,4 @@
+import { monsterTexture } from './render/art'
 import { enhanceIcon } from './render/icon-detail'
 import type { Game } from './core/game'
 import { tileOf, type Tile } from './core/map'
@@ -97,7 +98,11 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       }
       const exitCount = marks.length
       for (const n of area.npcs) marks.push({at:n.at,label:n.name,npcId:n.id})
-      for (const boss of area.bossSpawns) marks.push({at:boss.at,boss:true,label:monsterKinds[boss.kind].name + '巢穴'})
+      marks.push(...area.landmarks ?? [])
+      for (const boss of area.bossSpawns) {
+        const sign = boss.kind === 'last-watchman' ? '斷刃刻痕 · ' : ''
+        marks.push({at:boss.at,boss:true,label:sign + monsterKinds[boss.kind].name + '巢穴'})
+      }
       const firstHunt = marks.length
       const quarry = hunts.filter(h => h.mapId === id && area.monsterSpawns.some(s => s.kind === h.kind))
       for (const h of quarry) marks.push({at:h.at,label:h.name})
@@ -214,7 +219,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
           const row = button(label,accessible ? () => go(cells[0]) : show)
           row.setAttribute('aria-label',(accessible ? '前往' : '標出') + label + '棲地')
           const depth = zone?.deep.includes(kind) ? '深處' : zone?.tame.includes(kind) ? '溫馴' : '淺處'
-          row.innerHTML = '<img src="/illustrations/monsters/' + kind + '.png" alt="">' + label + '<small>' + depth + ' × ' + cells.length + '</small>'
+          row.innerHTML = '<img src="/' + monsterTexture(kind) + '.png" alt="">' + label + '<small>' + depth + ' × ' + cells.length + '</small>'
           enhanceIcon(row.querySelector('img')!)
           row.disabled = accessible && !!blocked
           row.onpointerenter = row.onfocus = show

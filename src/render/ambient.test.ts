@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { ambientFrame, visibleAccent } from './ambient'
+import { signalGlow, ambientFrame, visibleAccent } from './ambient'
 
 test('動態風物按固定節奏更新，開啟減少動態後不再產生畫格', () => {
   expect(ambientFrame(1000, false)).toBe(ambientFrame(1010, false))
@@ -15,4 +15,12 @@ test('略過畫面外及人物身旁的前景裝飾', () => {
   expect(visibleAccent({ x: 880, y: 120 }, view, feet)).toBe(false)
   expect(visibleAccent({ x: 60, y: 570 }, view, feet)).toBe(false)
   expect(visibleAccent({ x: -12, y: 120 }, view, feet)).toBe(true)
+})
+
+test('航燈依序引路，船上三點稍後依序回應，減少動態時只保留烘焙亮點', () => {
+  expect(signalGlow(0, 0)).toBeGreaterThan(signalGlow(0, 3))
+  expect(signalGlow(3, 3)).toBeGreaterThan(signalGlow(3, 0))
+  expect(signalGlow(3, 3)).toBeGreaterThan(signalGlow(3, 5))
+  expect(signalGlow(6, 0)).toBeCloseTo(signalGlow(0, 0))
+  expect(signalGlow(null, 4)).toBe(0)
 })

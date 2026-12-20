@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
+import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
 import { world } from '../src/data/world'
 
 /** 戶外共用一張實體地圖，只統計玩家所在區域的 NPC 與怪物。 */
@@ -102,7 +102,8 @@ test.describe('地城入口', () => {
     const dungeon = await snapshotOf(page)
     expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
     expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat', 'slag-golem', 'forge-colossus', 'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
-      'anvil-back', 'bellows-tick', 'chain-rat', 'chain-warden', 'grate-lurker', 'hellhound', 'kiln-wasp', 'lock-jaw', 'riveter', 'salt-mummy', 'slag-seer', 'tallow-shade', 'tile-slime',
+      'anvil-back', 'bellows-tick', 'chain-warden', 'grate-lurker', 'hellhound', 'lock-jaw', 'riveter', 'salt-mummy', 'slag-seer', 'tallow-shade',
+      'rust-skeleton', 'shield-skeleton', 'bow-skeleton',
     ]))
     const aggressive = new Set(['magma-imp', 'slag-bat', 'slag-golem', 'riveter', 'anvil-back', 'hellhound'])
     for (const monster of dungeon.monsters) {
@@ -134,6 +135,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
       { id: 'ember-hearth', visited: true, here: false },
       { id: 'ember-ferry', visited: true, here: true },
       { id: 'ashen-keep', visited: false, here: false },
+      { id: 'port', visited: false, here: false },
     ])
     await expect.poll(() => page.evaluate(() => window.__ember!.messages())).toContain('發現據點：餘燼渡')
   })
@@ -149,4 +151,32 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     ]))
     expect(wastes.monsters.find(monster => monster.kind === 'rust-crown-lord')).toMatchObject({ x: 3, y: 50, behaviour: 'passive', boss: true })
   })
+})
+
+for (const x of [11, 12]) {
+  test(`v8 舊角色存於熄燈聖殿南門第 ${x} 欄，讀回仍在同欄危險區`, async ({ page }) => {
+    await loadSave(page, { ...nearDungeonSave, version: 8, player: { mapId: 'temple', x, y: 51 } })
+    expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: { x, y: 50 }, deathGrade: 'danger' })
+    await walkThroughPortal(page, { x, y: 51 }, 'port')
+    const port = await inRegion(page)
+    expect(port).toMatchObject({ player: { x, y: 1 }, deathGrade: 'safe', monsters: [] })
+    expect(port.npcs.map(npc => npc.role).sort()).toEqual(['merchant', 'priest', 'quest-giver', 'recruiter', 'storekeeper', 'teleporter'])
+    await page.reload()
+    await enterSelectedCharacter(page)
+    await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+    const reloaded = await inRegion(page)
+    expect(reloaded).toMatchObject({ mapId: 'port', player: { x, y: 1 } })
+    expect(reloaded.settlements.find(s => s.id === 'port')).toMatchObject({ visited: true, here: true })
+    await walkThroughPortal(page, { x, y: 0 }, 'temple')
+    expect(await inRegion(page)).toMatchObject({ player: { x, y: 50 }, deathGrade: 'danger' })
+  })
+}
+
+test('引燈港南門走進鹽風灘，再從北門回到港內', async ({ page }) => {
+  await loadSave(page, { ...nearDungeonSave, player: { mapId: 'port', x: 11, y: 11 }, visitedSettlements: ['ember-hearth', 'port'] })
+  await walkTo(page, { x: 11, y: 22 })
+  await walkThroughPortal(page, { x: 11, y: 23 }, 'shoal')
+  expect(await inRegion(page)).toMatchObject({ player: { x: 11, y: 1 }, deathGrade: 'normal', boundSettlement: 'port' })
+  await walkThroughPortal(page, { x: 11, y: 0 }, 'port')
+  expect(await inRegion(page)).toMatchObject({ player: { x: 11, y: 22 }, deathGrade: 'safe' })
 })

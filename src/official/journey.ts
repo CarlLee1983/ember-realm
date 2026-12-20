@@ -1,3 +1,4 @@
+import { advice } from './region-advice'
 import { adventureClasses } from '../adventure'
 import { speedMultiplier } from '../core/speed'
 import { WALK_SPEED } from '../core/timing'
@@ -5,7 +6,9 @@ import { settlementsOf } from '../core/zones'
 import { huntKinds, huntWorld } from '../data/hunts'
 import { trainingZones, type TrainingZone } from '../data/zones'
 import { items } from '../data/items'
+import { quests } from '../data/quests'
 import { skills } from '../data/skills'
+import { deathGradeLabels } from '../render/overlay/labels'
 import { gearPower } from './book-power'
 import './journey.css'
 
@@ -48,23 +51,12 @@ function classFeature(id: string) {
     </div>`
 }
 
-const advice: Record<string, string> = {
-  'near-field': '從爐火鎮往南走，先找灰燼甲殼和飛蛾鱗粉。留好材料，回鎮就能請鍛刃師製作蛾翼短刃。',
-  'deep-field': '先在入口附近練手，等能穩定擊退灰燼野狼再往深處走。上高地前，記得補足藥水。',
-  dungeon: '進地城前先清背包，留出自然回復的餘裕。聽見地獄犬吸氣，立刻往火道側面閃。',
-  'rust-waste': '想試試二階變身？到荒原（18, 35）找灰鬃狼人，狩獵成功就能拿到卷軸。',
-  'dead-mine': '想換上骷髏弓手的外形，帶弓到礦坑（25, 3）狩獵牠。使用卷軸前，先看形態能用的武器。',
-  'grey-marsh': '走到灰沼（22, 28）尋找骷髏盾衛。擊倒牠取得三階變身卷軸，達 27 級就能變身。',
-  'scorch-canyon': '想為下個獵場添件輕披風，就挑戰焦風之主。牠有機會掉落六職都能在 41 級穿上的風主羽氅。',
-  'dim-temple': '在聖殿尋找霜牙狼王與赤羽神射。拿到四階卷軸後，還可以選擇近戰的裂燼或遠程的霜隼。',
-}
-
 function regionFeature(zone: TrainingZone) {
   const town = settlementsOf(huntWorld).find(t => t.id === zone.settlement)!
   return `
     <img class="journey-landscape" loading="lazy" src="/illustrations/maps/${zone.maps.at(-1)!.mapId}.png" alt="">
     <div class="journey-copy">
-      <span>${town.name}　·　Lv. ${zone.levels.from}–${zone.levels.to}</span>
+      <span>${town.name}　·　Lv. ${zone.levels.from}–${zone.levels.to}　·　${deathGradeLabels[zone.deathGrade]}</span>
       <h3>${zone.name}</h3>
       <p>${advice[zone.id]}</p>
       <a class="journey-more" href="#book/zones/${zone.id}">地區詳情</a>
@@ -82,8 +74,20 @@ const { values: attack, safeLevel } = gearPower('cinder-blade')!
 const maxLevel = attack.length - 1
 const extraAttack = attack.slice(safeLevel + 1).map(value => value - attack[0]).join('、')
 
+const port = settlementsOf(huntWorld).find(town => town.id === 'port')!
+const coast = trainingZones.filter(zone => zone.settlement === port.id)
+const coastRoute = coast.map(zone => `<a href="#book/zones/${zone.id}">${zone.name}</a>`).join(' → ')
+
+const coastTasks = new Set<string>()
+for (const { npc, level, objective } of quests) {
+  if (npc !== 'port-lamplighter' || objective.kind !== 'collect') continue
+  const id = objective.itemId
+  const zone = coast.find(z => z.levels.from === level)!
+  coastTasks.add(`${level} 級到${zone.name}收集 ${objective.quantity} 片<a href="#book/items/${id}">${items[id].name}</a>`)
+}
+
 const lessons = [
-  ['從爐火鎮出發', '取名、選職業、分配屬性後，從爐火鎮往南走到<a href="#book/zones/near-field">近野外</a>。滑鼠左鍵點地面移動，點居民交談，點怪物追擊。按 G 開世界地圖，按 B 查圖鑑，查閱時遊戲會暫停。'],
+  ['從爐火鎮出發', '取名、選職業、分配屬性後，從爐火鎮往南走到<a href="#book/zones/near-field">近野外</a>。左鍵點地面移動，點居民交談。游標變成劍時，點怪物追擊。小劍會跟著鎖定的怪物，點地面就能停止追擊。按 G 開世界地圖，按 B 查圖鑑，查閱時遊戲會暫停。'],
   ['換裝與設定快捷鍵', '按 I 開背包，按 E 並排比較裝備。雙擊背包裡的武器穿上，雙擊身上裝備卸下。把藥水拖到快捷欄，按 1–8 使用。按 K 看技能，按 O 可更改快捷鍵配置。'],
   ['喝下綠水，跑得更快', `沒有其他移速修正時，直走 10 格要 ${walkSeconds} 秒，喝下<a href="#book/items/green-potion">綠色藥水</a>只要 ${runSeconds} 秒。綠水和<a href="#book/skills/swift-wind">疾行術</a>只保留後用的效果。職業加速可與其中一種疊加，例如守爐衛的<a href="#book/items/courage-potion">勇氣藥水</a>。任一組生效就會跑步。`],
   ['保持體力，留意負重', '負重達 50% 就停止自然回復，達 83% 連攻擊和施放技能都辦不到。一般模式每次死亡扣 100 點飽食度，低於 15% 時 HP、MP 不再自然回復。吃一份<a href="#book/items/hearth-cake">爐邊麵餅</a>可補 300 點。'],
@@ -92,6 +96,8 @@ const lessons = [
   ['武器要強化到幾階？', `一般武器強化到 +${safeLevel} 都安全，再往上失敗會毀損武器。+${safeLevel + 1} 到 +${maxLevel} 的累計加成依序為 ${extraAttack} 點。法杖加魔法傷害，其他武器加武器攻擊。<a href="#book/items/cinder-blade">餘燼長劍</a>的基礎攻擊為 ${attack[0]}，+${maxLevel} 時為 ${attack[maxLevel]}。圖鑑可查各階數值，每刀實際傷害還要看敵人的防禦。`],
   ['躲開地獄犬的火道', '地城（28, 21）附近的<a href="#book/monsters/hellhound">地獄犬</a>一吸氣，就會鎖定最遠四格的直線火道。趁 1.2 秒蓄力往側面走出紅色箭頭，沿著火道後退仍可能被火焰追上。'],
   ['變身前先看武器', '在近野外狩獵攔路弓匪，拿到<a href="#book/items/transform-scroll-1">一階變身卷軸</a>。從背包使用，先看人型能拿的武器，再按「變身」消耗卷軸。武器不合會視為徒手。達 41 級後，用四階卷軸還能選擇傳奇形態。'],
+  ['從熄燈聖殿前往引燈港', `從聖殿南門進港，先找<a href="#book/npcs/port-lamplighter">老引燈人</a>接職業任務。${[...coastTasks].join('，')}。接了任務再去打當地的一般怪物，收齊後回港換裝。到訪過引燈港後，可從其他據點花 ${port.teleportFee} 金幣傳送回港。<br>${coastRoute}`],
+  ['循船形刻痕上望海臺', '從逆潮水道到回燈塔都是危險區。一般模式下，死亡時損失的經驗和掉裝備的機率都是一般區的兩倍。首領都在支路上，可以繞過。進塔後按 G，選「船形刻痕 · 望海臺」就會往臺上走。想挑戰最後的守夜人，再循斷刃刻痕走進塔心。升到 70 級，基本同伴名額從 4 格增加到 5 格。'],
 ]
 
 export function mountJourney(root: HTMLElement): void {
@@ -102,7 +108,7 @@ export function mountJourney(root: HTMLElement): void {
       <h2>玩法指南</h2>
       <div class="journey-lessons">
         ${lessons.map(([title, body], i) => `<details ${i === 0 ? 'open' : ''}>
-          <summary><span>0${i + 1}</span><strong>${title}</strong></summary>
+          <summary><span>${String(i + 1).padStart(2, '0')}</span><strong>${title}</strong></summary>
           <p>${body}</p>
         </details>`).join('')}
       </div>

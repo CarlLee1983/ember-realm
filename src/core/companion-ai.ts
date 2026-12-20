@@ -2,9 +2,9 @@ import { rollAttack } from './combat'
 import { damageMonster } from './fight'
 import { brandedDamage, defenderOf } from './marks'
 import { inSafeZone, tileOf, type Tile } from './map'
-import type { MonsterState } from './monsters'
+import { freeTilesNear, type MonsterState } from './monsters'
 import { emit, replaceMonster, type Session } from './session'
-import { canFire, canStrike, chaseInRange, reachTile, walk } from './movement'
+import { canFire, canStrike, chaseInRange, reachTile, walk, type CheckRoute, type Mover } from './movement'
 import { distancePerStep } from './timing'
 import { companionRef, occupiedTiles, removeCompanion, replaceCompanion, saveIfHired, settleNear, type CompanionState } from './companions'
 import { effectiveStats } from './companion-stats'
@@ -98,20 +98,134 @@ function strike(s: Session, state: CharacterState, companion: CompanionState, mo
   return result.state
 }
 
+const atCenter = ({ position }: Mover) => Number.isInteger(position.x) && Number.isInteger(position.y)
+const settled = (mover: Mover) => !mover.route.length && atCenter(mover)
+// 共格盡快分開，一般排隊則留兩步的時間讓前方單位先走。
+const sharedWaitMs = 150
+
+function crowded(s: Session, companion: CompanionState): boolean {
+  const tile = tileOf(companion.position)
+  const here = (other: Mover) => other.position.x === tile.x && other.position.y === tile.y && !other.route.length
+  return here(s.player) || s.monsters.some(here) || s.companions.some(ally => ally.id !== companion.id && ally.placed && here(ally))
+}
+
+/** 讓位只採用空格，避免和其他同伴搶落點、在斜步中間撞上移動中的角色。 */
+function obstacles(s: Session, companion: CompanionState, from: Tile) {
+  const occupied = occupiedTiles(s, companion.id)
+  const claimed = new Set<string>()
+  function avoidCrossing({ position, route }: Mover) {
+    const next = route[0]
+    if (!next || next.x === position.x || next.y === position.y) return
+    const x = next.x + Math.sign(position.x - next.x)
+    const y = next.y + Math.sign(position.y - next.y)
+    if (from.x === x && from.y === next.y) occupied.push({ x: next.x, y })
+    if (from.x === next.x && from.y === y) occupied.push({ x, y: next.y })
+  }
+  for (const ally of s.companions) {
+    if (ally.id === companion.id || !ally.placed || !ally.route.length) continue
+    occupied.push(ally.route[0], ally.route[ally.route.length - 1])
+    avoidCrossing(ally)
+  }
+  for (const other of s.monsters) {
+    const end = other.route.at(-1)
+    if (end && other.mode === 'aggro') claimed.add(keyOf(end))
+    avoidCrossing(other)
+  }
+  return { occupied, claimed }
+}
+
+/** 往射程內最近的合法空位繞行；跟隨待機時只挪到相鄰空格。 */
+function alternateRoute(s: Session, companion: CompanionState, from: Tile, monster?: MonsterState) {
+  const { occupied, claimed } = obstacles(s, companion, from)
+  const range = companion.kindData.range ?? 1
+  const canStop = monster ? reachTile(s.map, monster.position, range) :
+    (tile: Tile) => chebyshev(tile, s.player.position) <= s.companionRules.followDistance
+  const center = monster ? tileOf(monster.position) : from
+  const sides = freeTilesNear(s.map, center, occupied, { radius: monster ? range : 1, safeZone: true })
+    .filter(tile => canStop(tile) && !claimed.has(keyOf(tile)))
+  return s.companionPathfinder.detour(from, sides, occupied)
+}
+
+function detourState(companion: CompanionState, goal: Tile, retryAt: number) {
+  return { mode: companion.mode, target: companion.target, goal, retryAt }
+}
+
+/** 先等正在離開的角色走完；已可出手時，最多讓兩步，且須趕得上下次攻擊。 */
+function alternateStep(s: Session, companion: CompanionState, monster?: MonsterState): CompanionState {
+  const detour = companion.detour
+  if (detour && s.timeMs < detour.retryAt) return companion
+  const goal = tileOf(monster?.position ?? s.player.position)
+  const wait = crowded(s, companion) ? sharedWaitMs : 2000 / companion.kindData.moveSpeed
+  const retry = () => ({ ...companion, detour: detourState(companion, goal, s.timeMs + wait) })
+  if (!detour) return retry()
+  const from = tileOf(companion.position)
+  const route = alternateRoute(s, companion, from, monster)
+  if (!route || (!monster && route.length !== 1)) return retry()
+  if (monster && strikeable(s, companion, monster)) {
+    if (route.length > 2) return retry()
+    let distance = 0, previous = from
+    for (const next of route) {
+      distance += Math.hypot(next.x - previous.x, next.y - previous.y)
+      previous = next
+    }
+    const walkMs = distance * 1000 / companion.kindData.moveSpeed
+    if (s.timeMs + walkMs >= companion.nextAttackAt) return { ...companion, detour: { ...detour, retryAt: companion.nextAttackAt } }
+  }
+  const moved = walk({ ...companion, route: [from, ...route], chaseGoal: goal }, stepOf(companion))
+  return { ...companion, ...moved, detour: moved.route.length ? detour : undefined }
+}
+
+/** 只在繞行途中到達格心才複查下一格和落腳點，受阻先停步，讓下一回合重試正常追擊。 */
+function continueDetour(s: Session, companion: CompanionState): CompanionState {
+  const moved = walk(companion, stepOf(companion), (from, route) => {
+    if (chebyshev(from, route[0]) === 0) return route
+    const { occupied, claimed } = obstacles(s, companion, from)
+    const end = route[route.length - 1]
+    return claimed.has(keyOf(end)) || occupied.some(tile => chebyshev(tile, route[0]) === 0 || chebyshev(tile, end) === 0) ? [] : route
+  })
+  return { ...companion, ...moved, detour: moved.route.length ? companion.detour : undefined }
+}
+
 /** 有目標：打得到就等出手時間到了出手，否則走到第一個能出手而且沒被占住的格子（走不到就原地等）；待命的同伴不走。 */
 function engage(s: Session, state: CharacterState, companion: CompanionState, monster: MonsterState): CharacterState {
+  // 怪物等前排讓路時仍有追擊路徑；只要持續停在同一格心，就能開始繞行。
+  const canYield = companion.mode !== 'hold' && settled(s.player) && atCenter(monster)
   if (strikeable(s, companion, monster)) {
-    replaceCompanion(s, companion)
-    return s.timeMs >= companion.nextAttackAt ? strike(s, state, companion, monster) : state
+    const ready = s.timeMs >= companion.nextAttackAt
+    const move = !ready && canYield && crowded(s, companion)
+    replaceCompanion(s, move ? alternateStep(s, companion, monster) : companion)
+    return ready ? strike(s, state, companion, monster) : state
   }
-  if (companion.mode === 'hold') {
+  // 已確認直路受阻時，等到重試時間再尋路；換目標或玩家、目標移動會先清除等待。
+  if (companion.mode === 'hold' || (companion.detour && s.timeMs < companion.detour.retryAt)) {
     replaceCompanion(s, companion)
     return state
   }
   const taken = takenKeys(s, companion)
   const inReach = reachTile(s.map, monster.position, companion.kindData.range ?? 1)
-  const approach = chaseInRange(s.companionPathfinder, companion, tileOf(monster.position), stepOf(companion), tile => inReach(tile) && !taken.has(keyOf(tile)))
-  replaceCompanion(s, { ...companion, ...approach.mover })
+  const goal = tileOf(monster.position)
+  let blocked = false
+  let rerouted = false
+  // 出手格是空的，途中仍可能有靜止怪物；沒有側路時保留原本的通行能力。
+  const check: CheckRoute = (from, route) => {
+    const next = route[0]
+    if (route.length < 2 || chebyshev(from, next) === 0 || !s.monsters.some(other =>
+      other.id !== monster.id && atCenter(other) && chebyshev(other.position, next) === 0)) return route
+    const side = alternateRoute(s, companion, from, monster)
+    if (!side) return route
+    rerouted = true
+    return side
+  }
+  const approach = chaseInRange(s.companionPathfinder, companion, goal, stepOf(companion), tile => {
+    if (!inReach(tile)) return false
+    if (!taken.has(keyOf(tile))) return true
+    if (tile.x !== goal.x || tile.y !== goal.y) blocked = true
+    return false
+  }, canYield ? check : undefined)
+  const moved = { ...companion, ...approach.mover }
+  const bypass = !approach.reachable && canYield && (blocked || crowded(s, companion))
+  const detour = rerouted && moved.route.length ? detourState(companion, goal, s.timeMs) : undefined
+  replaceCompanion(s, bypass ? alternateStep(s, moved, monster) : { ...moved, detour })
   return state
 }
 
@@ -132,9 +246,20 @@ function act(s: Session, state: CharacterState, companion: CompanionState): Char
     return state
   }
   const monster = pickTarget(s, rested)
-  const current: CompanionState = { ...rested, target: monster?.id ?? null, mode: rested.mode === 'attack' && !monster ? 'follow' : rested.mode }
+  let current: CompanionState = { ...rested, target: monster?.id ?? null, mode: rested.mode === 'attack' && !monster ? 'follow' : rested.mode }
+  const detour = current.detour
+  if (detour && (detour.target !== current.target || detour.mode !== current.mode || !settled(s.player) ||
+      (monster && !atCenter(monster)) || chebyshev(monster?.position ?? s.player.position, detour.goal) !== 0)) {
+    current = { ...current, detour: undefined, route: current.route.slice(0, 1), chaseGoal: null }
+  }
+  if (current.detour && current.route.length) {
+    replaceCompanion(s, continueDetour(s, current))
+    return state
+  }
   if (!monster) {
-    replaceCompanion(s, follow(s, current))
+    const move = current.mode === 'follow' && !current.route.length && settled(s.player) &&
+      chebyshev(current.position, s.player.position) <= s.companionRules.followDistance && crowded(s, current)
+    replaceCompanion(s, move ? alternateStep(s, current) : follow(s, current.detour ? { ...current, detour: undefined } : current))
     return state
   }
   return engage(s, state, current, monster)

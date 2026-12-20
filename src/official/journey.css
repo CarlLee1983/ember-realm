@@ -128,7 +128,7 @@
 .journey-lessons a { text-decoration: underline; text-underline-offset: 4px; }
 .journey-lessons p { margin-left: 34px; }
 
-#regions .journey-choices { grid-template-columns: repeat(8, 1fr); }
+#regions .journey-choices { grid-template-columns: repeat(6, 1fr); }
 #regions .journey-feature {
   min-height: min(44vw, 510px);
   padding-block: 48px;

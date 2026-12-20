@@ -270,7 +270,7 @@ describe('內容資料', () => {
     expect(shopEntries.find(entry => entry.itemId === 'hp-potion')?.price).toBeLessThanOrEqual(10 * nearGold)
   })
 
-  it('經驗曲線嚴格遞增：40 級以前每級約前一級的 1.25 倍、之後約 1.05 倍；上限 99 級', () => {
+  it('經驗曲線嚴格遞增：40 級以前每級約前一級的 1.25 倍、之後至少 1.04 倍（50 級起原需求乘四）；上限 99 級', () => {
     expect(experienceCurve.length + 1).toBe(99)
     experienceCurve.forEach((needed, index) => {
       const previous = experienceCurve[index - 1]

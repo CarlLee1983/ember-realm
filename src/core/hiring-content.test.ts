@@ -20,21 +20,22 @@ const tiersOf = (ids: readonly string[]) => ids.map(id => hireEntries[id]?.tier)
 describe('招募官與雇用條目（正式資料）', () => {
   it('據點必備的角色含招募官，每個據點恰有一位', () => {
     expect(settlementRoles).toContain('recruiter')
-    expect(recruiters.map(({ npcs }) => npcs.length)).toEqual([1, 1, 1])
+    expect(recruiters.map(({ npcs }) => npcs.length)).toEqual([1, 1, 1, 1])
   })
 
   it('每位招募官賣同一階的近戰與遠程各一，越深的據點階級越高，所有條目都有人賣、沒有人重複賣', () => {
-    expect(offered.map(ids => ids.map(id => hireEntries[id]?.stance))).toEqual([['melee', 'ranged'], ['melee', 'ranged'], ['melee', 'ranged']])
-    expect(offered.map(tiersOf)).toEqual([[1, 1], [2, 2], [3, 3]])
+    expect(offered.map(ids => ids.map(id => hireEntries[id]?.stance))).toEqual([['melee', 'ranged'], ['melee', 'ranged'], ['melee', 'ranged'], ['melee', 'ranged']])
+    expect(offered.map(tiersOf)).toEqual([[1, 1], [2, 2], [3, 3], [4, 4]])
     expect(offered.flat().sort()).toEqual(Object.keys(hireEntries).sort())
   })
 
-  it('最低等級對齊據點入口（5、18、30），契約時限 30、40、50 分鐘，階級越高越貴', () => {
-    expect(offered.map(ids => ids.map(id => hireEntries[id]?.minLevel))).toEqual([[5, 5], [18, 18], [30, 30]])
-    expect(offered.map(ids => ids.map(id => (hireEntries[id]?.durationMs ?? 0) / 60_000))).toEqual([[30, 30], [40, 40], [50, 50]])
+  it('最低等級對齊據點入口（5、18、30、50），契約時限 30、40、50、60 分鐘，階級越高越貴', () => {
+    expect(offered.map(ids => ids.map(id => hireEntries[id]?.minLevel))).toEqual([[5, 5], [18, 18], [30, 30], [50, 50]])
+    expect(offered.map(ids => ids.map(id => (hireEntries[id]?.durationMs ?? 0) / 60_000))).toEqual([[30, 30], [40, 40], [50, 50], [60, 60]])
     const prices = offered.map(ids => ids.map(id => hireEntries[id]?.price ?? 0))
     expect(Math.max(...(prices[0] ?? []))).toBeLessThan(Math.min(...(prices[1] ?? [])))
     expect(Math.max(...(prices[1] ?? []))).toBeLessThan(Math.min(...(prices[2] ?? [])))
+    expect(Math.max(...(prices[2] ?? []))).toBeLessThan(Math.min(...(prices[3] ?? [])))
   })
 
   it('近戰佔 1 格、遠程射程 5；傭兵玩家死亡時保留；同時最多一名', () => {
@@ -49,10 +50,11 @@ describe('招募官與雇用條目（正式資料）', () => {
 
   it('階級強度隨階升高：HP 與攻擊嚴格遞增，遠程攻擊低於近戰', () => {
     const stat = (id: string, key: 'maxHp' | 'attack') => companionKinds[hireEntries[id]?.kind ?? '']?.[key] ?? 0
-    const [first, second, third] = offered
+    const [first, second, third, fourth] = offered
     for (const key of ['maxHp', 'attack'] as const) {
       expect(stat(first?.[0] ?? '', key)).toBeLessThan(stat(second?.[0] ?? '', key))
       expect(stat(second?.[0] ?? '', key)).toBeLessThan(stat(third?.[0] ?? '', key))
+      expect(stat(third?.[0] ?? '', key)).toBeLessThan(stat(fourth?.[0] ?? '', key))
     }
     for (const ids of offered) expect(stat(ids[1] ?? '', 'attack')).toBeLessThan(stat(ids[0] ?? '', 'attack'))
   })

@@ -18,15 +18,24 @@ import { forms } from '../data/forms'
 import { Pathfinder } from './pathfinding'
 import { inSafeZone, isWalkable } from './map'
 
-it('原有 133 種與 13 張地圖保留，44 種卷軸形態各有一名可達的化身獵物', () => {
-  expect(Object.keys(monsterKinds)).toHaveLength(133)
-  expect(Object.keys(huntKinds)).toHaveLength(177)
+it('保留原有 133 種怪物並加入海岸 22 種與地城 4 種，44 種卷軸形態各有一名可達的化身獵物', () => {
+  const coast = new Set([
+    'salt-snail', 'surf-gull', 'wick-crab', 'lantern-ray', 'shell-king', 'shore-plover',
+    'hook-raider', 'pier-arbalist', 'pitch-burner', 'drowned-sailor', 'severed-captain', 'dock-otter',
+    'moss-lizard', 'whistle-conch', 'tide-caller', 'gear-guard', 'valve-colossus',
+    'beacon-hound', 'mirror-moth', 'backlit-guard', 'flameless-keeper', 'last-watchman',
+  ])
+  const residents = new Set(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'kiln-ogre'])
+  expect(Object.keys(monsterKinds).filter(id => !coast.has(id) && !residents.has(id))).toHaveLength(133)
+  expect(Object.keys(monsterKinds)).toHaveLength(159)
+  expect(hunts).toHaveLength(44)
+  expect(Object.keys(huntKinds)).toHaveLength(203)
   for (const [id, original] of Object.entries(monsterKinds)) expect(huntKinds[id]).toBe(original)
   expect(hunts.map(h => h.formId).sort()).toEqual(Object.keys(forms).filter(id => forms[id].tier).sort())
   expect(huntForm('hunt-ember-dance')).toBeUndefined()
   expect(huntForm('ash-wolf')).toBeUndefined()
-  expect(Object.keys(huntWorld.maps)).toHaveLength(13)
-  expect(new Set(hunts.map(h => h.mapId)).size).toBe(10)
+  expect(Object.keys(huntWorld.maps)).toHaveLength(18)
+  expect(new Set(hunts.map(h => h.mapId))).toEqual(new Set(['field', 'highlands', 'dungeon', 'crypt', 'wastes', 'mine', 'marsh', 'canyon', 'vault', 'temple']))
   for (const [id, map] of Object.entries(world.maps)) {
     const additions = hunts.filter(h => h.mapId === id)
     const spawns = huntWorld.maps[id].monsterSpawns
@@ -105,4 +114,22 @@ it.each([
   expect(game.dispatch({ type: 'use-item', itemId: hunt.scrollId, formId })).toEqual({ ok: true })
   expect(game.snapshot().form).toMatchObject({ id: formId, name: enemy.name + '形', remainingMs: 600000 })
   expect(held()).toBe(0)
+})
+
+it('燼巨沿用原重生計時，從峽谷或引燈港穿過聖殿都不會撞上化身獵物', () => {
+  const temple = huntWorld.maps.temple
+  const spawns = temple.monsterSpawns.filter(spawn => spawn.timerId)
+  expect(spawns.find(s => s.kind === 'hunt-cinder-titan')?.timerId).toBe('hunt-cinder-titan')
+  const finder = new Pathfinder(temple, { avoidPortals: true })
+  for (const [from, to] of [['canyon', 'port'], ['port', 'canyon']]) {
+    const starts = huntWorld.maps[from].portals.filter(p => p.to === 'temple')
+    const ends = temple.portals.filter(p => p.to === to)
+    expect(starts).toHaveLength(2)
+    expect(ends).toHaveLength(2)
+    for (const { arrival } of starts) for (const { at } of ends) {
+      const path = finder.findNearest(arrival, at)
+      expect(path.at(-1)).toEqual(at)
+      for (const spawn of spawns) expect(path, spawn.kind).not.toContainEqual(spawn.at)
+    }
+  }
 })

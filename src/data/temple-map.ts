@@ -2,7 +2,7 @@ import { parseMap } from '../core/map'
 
 /**
  * 第八區熄燈聖殿（危險）：石板地夾著灰燼，三道殘牆把殿堂隔成幾進，中間散落著不可通行但看得穿的餘燼脈；北半是守燈傀儡與灰燼祭司（淺處），
- * 南半是熄燈騎士與殘燼巨靈（深處），首領熄燈大祭司守在最南邊離大路一段的偏殿（見 src/data/zones.ts）。這一區沒有溫馴生物，南端是死路。
+ * 南半是熄燈騎士與殘燼巨靈（深處），首領熄燈大祭司守在最南邊離大路一段的偏殿（見 src/data/zones.ts）。這一區沒有溫馴生物，南端水門通往引燈港。
  */
 export const templeMap = parseMap(
   [
@@ -92,6 +92,8 @@ export const templeMap = parseMap(
     portals: [
       { at: { x: 11, y: 0 }, to: 'canyon', arrival: { x: 11, y: 50 } },
       { at: { x: 12, y: 0 }, to: 'canyon', arrival: { x: 12, y: 50 } },
+      { at: { x: 11, y: 51 }, to: 'port', arrival: { x: 11, y: 1 } },
+      { at: { x: 12, y: 51 }, to: 'port', arrival: { x: 12, y: 1 } },
     ],
   },
 )

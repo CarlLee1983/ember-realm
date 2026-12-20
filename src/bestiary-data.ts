@@ -1,3 +1,4 @@
+import { skeletonForms } from './data/art'
 import { entryChance } from './core/loot'
 import { huntingSpecialties } from './data/hunting-specialties'
 import { monsterKinds } from './data/monsters'
@@ -11,9 +12,6 @@ import { companionKinds } from './data/companions'
 import { hireEntries } from './data/mercenaries'
 import { skills } from './data/skills'
 import { describeForm } from './render/form-text'
-import { townMap } from './data/town-map'
-import { ferryMap } from './data/ferry-map'
-import { keepMap } from './data/keep-map'
 import { quests } from './data/quests'
 
 export interface Entry {
@@ -45,6 +43,14 @@ export function searchEntries(entries: readonly Entry[], query: string, group = 
 
 const dropRate = new Intl.NumberFormat('zh-TW', { style: 'percent', maximumFractionDigits: 2 })
 
+export function monsterIllustration(id: string) {
+  const form = skeletonForms.get(id)
+  return form ? 'forms/' + form : 'monsters/' + id
+}
+
+const stairs = huntWorld.maps.dungeon.portals.find(p => p.to === 'crypt')!.at
+export const cryptRoute = `從地城東廳 (${stairs.x}, ${stairs.y}) 下到沉鐘墓廊`
+
 export function monsters(): Entry[] {
   return Object.entries(monsterKinds).map(([id,m]) => {
     const zone = trainingZones.find(z => z.boss === id || [...z.shallow,...z.deep,...z.tame].includes(id))
@@ -55,6 +61,19 @@ export function monsters(): Entry[] {
       ['體質', 'HP ' + m.maxHp + '　攻 ' + m.attack + '　防 ' + m.defense + '　魔抗 ' + m.magicResist],
       ['普攻', (m.range ?? 1) + ' 格　每 ' + m.attackIntervalMs / 1000 + ' 秒出手'],
     ]
+    if (zone?.id === 'dungeon') {
+      for (const { mapId } of zone.maps) {
+        const map = huntWorld.maps[mapId]
+        const spawns = (m.boss ? map.bossSpawns : map.monsterSpawns).filter(s => s.kind === id)
+        if (!spawns.length) continue
+        const room = mapId === 'dungeon' && skeletonForms.has(id) ? '北廳'
+          : mapId === 'crypt' && id === 'kiln-ogre' ? '東翼' : ''
+        const { x, y } = spawns[0].at
+        lines.push(['獵場', map.name + room + ' ' + spawns.length + ' 隻，從 (' + x + ', ' + y + ') 找起'])
+      }
+    }
+    if (id === 'kiln-ogre') lines.push(['路線', cryptRoute + '，往東翼的兩座大廳走。'])
+    if (m.boss) lines.push(['重生','擊敗後 ' + m.boss.respawnMs / 60000 + ' 分鐘'])
     for (const {skill} of m.spells ?? []) {
       lines.push([skill.name, [skill.description,skill.range && '射程 ' + skill.range + ' 格',skill.castMs && '前搖 ' + skill.castMs / 1000 + ' 秒'].filter(Boolean).join(' · ')])
     }
@@ -122,7 +141,7 @@ export function allies(): Entry[] {
     const group = hire ? '傭兵' : '召喚物'
     const lines: Entry['lines'] = []
     if (hire) {
-      const town = [townMap,ferryMap,keepMap].find(map => map.npcs.some(n => n.role === 'recruiter' && n.offers.some(key => hireEntries[key] === hire)))
+      const town = Object.values(huntWorld.maps).find(map => map.npcs.some(n => n.role === 'recruiter' && n.offers.some(key => hireEntries[key] === hire)))
       if (town?.settlement) lines.push(['據點',town.settlement.name + ' · 招募官'])
       lines.push(['招募',hire.minLevel + ' 級 · 基價 ' + hire.price + ' 金幣 · ' + hire.durationMs / 60000 + ' 分鐘'])
     } else for (const [key,s] of Object.entries(skills)) {
@@ -141,7 +160,7 @@ export function residents(): Entry[] {
     merchant:'買賣', storekeeper:'倉庫', priest:'祭司', teleporter:'傳送',
     'quest-giver':'任務', recruiter:'招募', guard:'守衛',
   }
-  return [townMap,ferryMap,keepMap].flatMap(map => map.npcs.map(npc => {
+  return Object.values(huntWorld.maps).flatMap(map => map.npcs.map(npc => {
     const group = services[npc.role]
     const zone = map.settlement?.name ?? map.name
     const lines: Entry['lines'] = [['位置',zone + '　(' + npc.at.x + ', ' + npc.at.y + ')']]
@@ -149,10 +168,21 @@ export function residents(): Entry[] {
       case 'merchant': lines.push(['商品',npc.stock.map(s => items[s.itemId].name).join('、')]); break
       case 'storekeeper': lines.push(['服務','存入與領取物品']); break
       case 'priest': lines.push(['服務','贖罪與經驗復原']); break
-      case 'teleporter': lines.push(['服務','據點間傳送']); break
+      case 'teleporter':
+        lines.push(['服務','據點間傳送'])
+        if (map.settlement) lines.push(['傳送至此','到訪後可從其他據點傳送至此，需 ' + map.settlement.teleportFee + ' 金幣。'])
+        break
       case 'quest-giver': {
-        const levels = new Set(quests.filter(q => q.npc === npc.id).map(q => q.level))
+        const jobs = quests.filter(q => q.npc === npc.id)
+        const levels = new Set(jobs.map(q => q.level))
         lines.push(['委託',Array.from(levels).join('、') + ' 級職業任務'])
+        for (const level of levels) {
+          const goals = jobs.filter(q => q.level === level).map(({objective}) => {
+            const goal = objective.kind === 'collect' ? '收集' + items[objective.itemId].name : '擊殺' + monsterKinds[objective.monster].name
+            return goal + ' × ' + objective.quantity
+          })
+          lines.push([level + ' 級',[...new Set(goals)].join('、')])
+        }
         break
       }
       case 'guard': lines.push(['指引',npc.line]); break

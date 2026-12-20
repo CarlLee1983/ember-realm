@@ -12,7 +12,10 @@ test('Phaser 每個紋理鍵只載入一張高解析特效、道具或技能圖�
     loaded.set(key, url)
   } } } as unknown as Phaser.Scene)
   const files = Object.keys(import.meta.glob('/public/detail/{effects,casts,items,skills}/*.png'))
-  expect(files).toHaveLength(478)
+  expect(files).toHaveLength(580)
+  expect(loaded.get('items/tower-epic-lampstaff')).toBe('/detail/items/tower-epic-lampstaff.png')
+  expect(loaded.get('items/beacon-wick')).toBe('/detail/items/beacon-wick.png')
+  expect(loaded.get('items/salt-glass')).toBe('/detail/items/salt-glass.png')
   expect(loaded.get('items/galelord-mantle')).toBe('/detail/items/galelord-mantle.png')
   for (const file of files) {
     const path = file.slice('/public/detail/'.length, -4)

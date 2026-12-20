@@ -1,6 +1,6 @@
 # 地景取樣圖
 
-這 14 張 PNG 是燼境 v1.10 正式採用的 1792 × 840 高解析成品，原存於 `public/detail/maps/`。移出發行目錄前記錄的 SHA-256 見 `sources.sha256`。標準備援圖仍在 `public/illustrations/maps/`。
+這 19 張 PNG 是 1792 × 840 高解析地景。前 14 張是燼境 v1.10 的成品，原存於 `public/detail/maps/`。引燈海岸的五張原稿由專案 imagegen 生成，從 1792 × 848 上下各裁 4 像素。所有原圖的 SHA-256 見 `sources.sha256`。標準備援圖仍在 `public/illustrations/maps/`。
 
 `src/render/map-decor.ts` 的 `paintMosaic` 只取原畫中央一塊。向外取整並在每側多留 4 像素供插值，field、marsh、canyon 取 `575x275+647+313`，其餘含 meadow 取 `792x356+486+239`。只做整數裁切，不重採樣。
 

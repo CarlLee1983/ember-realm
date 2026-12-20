@@ -1,0 +1,26 @@
+import type { Items } from './items'
+
+export const portItems: Items = {
+  'brine-shell': { name: '潮鹽螺殼', kind: 'misc', rarity: 'common', weight: 0.5, price: 240 },
+  'ray-fin': { name: '夜光鰩鰭', kind: 'misc', rarity: 'common', weight: 0.5, price: 240 },
+  'tar-rope': { name: '油浸纜繩', kind: 'misc', rarity: 'common', weight: 0.5, price: 280 },
+  'hull-rivet': { name: '船板鉚釘', kind: 'misc', rarity: 'common', weight: 0.5, price: 280 },
+  'sluice-scale': { name: '碧苔鱗', kind: 'misc', rarity: 'common', weight: 0.5, price: 320 },
+  'valve-tooth': { name: '閘輪銅齒', kind: 'misc', rarity: 'common', weight: 0.5, price: 320 },
+  'mirror-wing': { name: '鏡紋蛾翼', kind: 'misc', rarity: 'common', weight: 0.5, price: 360 },
+  'beacon-wick': { name: '金絲燈芯', kind: 'misc', rarity: 'common', weight: 0.5, price: 360 },
+  'salt-glass': { name: '鹽玻璃', kind: 'misc', rarity: 'common', weight: 1, price: 100, quest: true },
+  'warden-salt-gauntlets': { name: '護燈鋼手', kind: 'armor', slot: 'hands', armorMaterial: 'medium', rarity: 'rare', weight: 3, price: 15000, minLevel: 50, classRestriction: ['warden'], bonuses: { defense: 17, meleeHit: 4 } },
+  'ashhunter-salt-bow': { name: '鹽晶望潮弓', kind: 'weapon', slot: 'weapon', weaponType: 'bow', rarity: 'rare', weight: 5, price: 15000, minLevel: 50, classRestriction: ['ashhunter'], bonuses: { weaponAttack: 62, weaponHit: 9 } },
+  'flamespeaker-salt-staff': { name: '聚光法杖', kind: 'weapon', slot: 'weapon', weaponType: 'staff', rarity: 'rare', weight: 5, price: 15000, minLevel: 50, classRestriction: ['flamespeaker'], bonuses: { weaponAttack: 7, magicDamage: 160, mpRegen: 6 } },
+  'smokewalker-salt-daggers': { name: '霧面雙短刃', kind: 'weapon', slot: 'weapon', weaponType: 'dual-daggers', rarity: 'rare', weight: 4, price: 15000, minLevel: 50, classRestriction: ['smokewalker'], bonuses: { weaponAttack: 28, weaponHit: 9, attackSpeed: 6 } },
+  'bladedancer-salt-whirlblade': { name: '回潮迴旋刃', kind: 'weapon', slot: 'weapon', weaponType: 'whirl-blade', rarity: 'rare', weight: 4, price: 15000, minLevel: 50, classRestriction: ['bladedancer'], bonuses: { weaponAttack: 28, weaponHit: 9 } },
+  'lampbearer-salt-lampstaff': { name: '留光燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 15000, minLevel: 50, classRestriction: ['lampbearer'], bonuses: { weaponAttack: 28, mpRegen: 6, healBonus: 17 } },
+  'old-lens': { name: '舊燈鏡', kind: 'misc', rarity: 'common', weight: 1, price: 100, quest: true },
+  'warden-beacon-ring': { name: '赤盾徽戒', kind: 'armor', slot: 'ring', rarity: 'rare', weight: 1, price: 28000, minLevel: 65, classRestriction: ['warden'], bonuses: { defense: 6, hpMax: 100 } },
+  'ashhunter-beacon-ring': { name: '翠羽葉戒', kind: 'armor', slot: 'ring', rarity: 'rare', weight: 1, price: 28000, minLevel: 65, classRestriction: ['ashhunter'], bonuses: { defense: 3, rangedHit: 4, rangedDamage: 5 } },
+  'flamespeaker-beacon-ring': { name: '紫藍星戒', kind: 'armor', slot: 'ring', rarity: 'rare', weight: 1, price: 28000, minLevel: 65, classRestriction: ['flamespeaker'], bonuses: { defense: 3, magicDamage: 12, mpRegen: 2 } },
+  'smokewalker-beacon-ring': { name: '夜影黑鑽戒', kind: 'armor', slot: 'ring', rarity: 'rare', weight: 1, price: 28000, minLevel: 65, classRestriction: ['smokewalker'], bonuses: { defense: 3, dodge: 5, meleeHit: 4 } },
+  'bladedancer-beacon-ring': { name: '雙刃紅寶戒', kind: 'armor', slot: 'ring', rarity: 'rare', weight: 1, price: 28000, minLevel: 65, classRestriction: ['bladedancer'], bonuses: { defense: 3, meleeDamage: 4, attackSpeed: 5 } },
+  'lampbearer-beacon-ring': { name: '琥珀日輪戒', kind: 'armor', slot: 'ring', rarity: 'rare', weight: 1, price: 28000, minLevel: 65, classRestriction: ['lampbearer'], bonuses: { defense: 4, healBonus: 10, mpRegen: 3 } },
+}

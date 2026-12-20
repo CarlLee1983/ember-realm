@@ -3,6 +3,7 @@ import { project, TILE } from './iso'
 import type { LandscapeSection } from './landscape-layout'
 
 const berths: Record<string, Tile[]> = {
+  port: [{ x: 7, y: 22 }, { x: 23, y: 6 }],
   ferry: [{ x: 40, y: 7 }, { x: 18, y: 14 }],
   highlands: [{ x: 20, y: 19 }],
 }
@@ -46,7 +47,14 @@ export function isPier(map: GameMap, tile: Tile) {
 /** 木板連續取材，橋下與船底先投影到水面。只有朝向鏡頭的臨水側露出橫梁。 */
 export function paintWaterfront(ctx: CanvasRenderingContext2D, map: GameMap, ground: LandscapeSection['ground'],
   image: (key: string) => HTMLImageElement) {
-  const piers = ground.filter(c => c.id === 'ferry' && c.terrain === 'road' && isPier(map, c.tile))
+  const piers = ground.filter(({ id, terrain, tile, local: { x, y } }) => {
+    if (id === 'dock') return terrain === 'stone' && x === 11 && y > 8 && y < 19
+    if (id === 'shoal' && terrain === 'stone') {
+      return x === 17 && y >= 10 && y <= 24 || (y === 10 || y === 24) && x >= 12 && x < 17
+    }
+    if (id === 'port') return y >= 21 && (terrain === 'stone' || terrain === 'road')
+    return id === 'ferry' && terrain === 'road' && isPier(map, tile)
+  })
   if (!piers.length) return
   const wood = image('terrain/pier-oak')
   const posts = image('props/mooring')

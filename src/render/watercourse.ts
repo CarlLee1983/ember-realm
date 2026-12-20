@@ -30,9 +30,21 @@ function shoreline(centers: Point[]) {
   return points
 }
 
+export const coastMaps = new Set(['port', 'shoal', 'dock', 'sluice', 'tower'])
+
+/** 塔內的封閉光井保留下陷岩層；最外圈的深坑仍不可走，但可俯瞰海面。 */
+export function aboveSea(id: string, { x, y }: Tile) {
+  return id === 'tower' && (x < 7 || x > 23 || y < 9 || y > 27)
+}
+
 function tracePond(map: GameMap, start: Tile, pond: Pond, index: Map<number, Pond>) {
-  const key = (x: number, y: number) => y * map.width + x
-  const wet = (x: number, y: number) => map.terrain[y]?.[x] === 'water'
+  const coastal = coastMaps.has(pond.id)
+  const key = (x: number, y: number) => y * (map.width + 2) + x
+  const wet = (x: number, y: number) => {
+    const terrain = map.terrain[y]?.[x]
+    if (terrain) return terrain === 'water' || terrain === 'pit' && aboveSea(pond.id, { x, y })
+    return coastal && x >= -1 && y >= -1 && x <= map.width && y <= map.height
+  }
   const queue = [start]
   index.set(key(start.x, start.y), pond)
   for (const { x, y } of queue) {
@@ -86,9 +98,22 @@ export function planWatercourses(map: GameMap, tiles: LandscapeSection['ground']
   let index = ponds.get(map.terrain)
   if (!index) ponds.set(map.terrain, index = new Map())
   const visible = new Set<Pond>()
+  // 用一圈虛擬水格串起地圖邊界，僅把最外環推至畫布之外，保留完整島岸。
+  const id = tiles[0]?.id
+  if (coastMaps.has(id)) {
+    const start = -(map.width + 2) - 1
+    let sea = index.get(start)
+    if (!sea) {
+      sea = { id, rings: [] }
+      tracePond(map, { x: -1, y: -1 }, sea, index)
+      const r = (map.width + map.height) * 64
+      sea.rings[0] = [{ x: -r, y: -r }, { x: r, y: -r }, { x: r, y: r }, { x: -r, y: r }]
+    }
+    visible.add(sea)
+  }
   for (const { id, tile, terrain } of tiles) {
     if (terrain !== 'water') continue
-    let pond = index.get(tile.y * map.width + tile.x)
+    let pond = index.get(tile.y * (map.width + 2) + tile.x)
     if (!pond) {
       pond = { id, rings: [] }
       tracePond(map, tile, pond, index)
@@ -195,7 +220,7 @@ function shallows(ctx: Brush, { id, rings }: Pond, bed: HTMLCanvasElement, near:
 
 function shorePlants(ctx: Brush, pond: Pond, pool: Path2D, atlas: HTMLImageElement, near: Near) {
   const { id, rings } = pond
-  if (id === 'ferry') return
+  if (id === 'ferry' || coastMaps.has(id)) return
   const accents = []
   for (const ring of rings) {
     for (let i = 2; i < ring.length;) {
@@ -264,6 +289,9 @@ export function paintWatercourses(ctx: Brush, map: GameMap, tiles: LandscapeSect
     const { id } = pond
     const { pool, crest } = banks(pond)
     const tint = id === 'marsh' ? '#66702d7d' : id === 'highlands' ? '#12639973'
+      : id === 'tower' ? '#0b284688'
+      : id === 'dock' ? '#2f4259a0' : id === 'sluice' ? '#092e42ac'
+      : id === 'port' ? '#143b62a1' : id === 'shoal' ? '#19879680'
       : id === 'ferry' ? '#516e876a' : '#0e867442'
     // 灘地逐漸混入地面，抬高的後岸露出岩層。前岸則由水面蓋住岩臉。
     ctx.save()

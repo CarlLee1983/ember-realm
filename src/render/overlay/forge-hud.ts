@@ -103,7 +103,7 @@ function decorate(root:HTMLElement,game:Game,buttons:Map<string,HTMLButtonElemen
         }
         if (panel.classList.contains('quest-log-window')){
           const {quests,settlements}=game.snapshot()
-          const current=quests.find(q=>['active','available','ready'].includes(q.status))
+          const current=quests.find(q=>q.status==='active' || q.status==='ready') ?? quests.find(q=>q.status==='available')
           if(current){
             const target=game.world.maps[current.mapId]?.npcs?.find(n=>n.id===current.npcId)?.name
             const place=settlements.find(t=>t.id===current.settlementId)?.name

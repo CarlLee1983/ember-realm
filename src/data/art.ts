@@ -1,4 +1,6 @@
 import type { NpcRole, Terrain } from '../core/map'
+import { coastGear } from './coast-gear'
+import { portItems } from './port-items'
 
 /**
  * 美術檔放在 public/art/（副檔名 .png），這裡的路徑不含副檔名，同時是 Phaser 的紋理鍵。
@@ -57,10 +59,25 @@ export const monsterScale: Readonly<Record<string, number>> = {
   'bog-elder-toad': 2,
   'gale-lord': 2,
   'dimlight-highpriest': 2,
+  'shell-king': 2,
+  'severed-captain': 2,
+  'valve-colossus': 2,
+  'last-watchman': 2,
 }
+
+// 普通骷髏共用化身圖集與步態，獵物身分仍由 hunts 判定。
+export const skeletonForms: ReadonlyMap<string, string> = new Map([
+  ['rust-skeleton', 'bone-swordsman'],
+  ['shield-skeleton', 'bone-guard'],
+  ['bow-skeleton', 'bone-archer'],
+])
 
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
 export const monsterArt: Readonly<Record<string, string>> = {
+  'kiln-ogre': 'monsters/kiln-ogre',
+  'rust-skeleton': 'monsters/rust-skeleton',
+  'shield-skeleton': 'monsters/shield-skeleton',
+  'bow-skeleton': 'monsters/bow-skeleton',
   'dewcap': 'monsters/dewcap',
   'burr-mouse': 'monsters/burr-mouse',
   'leaf-skipper': 'monsters/leaf-skipper',
@@ -194,6 +211,28 @@ export const monsterArt: Readonly<Record<string, string>> = {
   'dimlight-knight': 'monsters/dimlight-knight',
   'cinder-giant': 'monsters/cinder-giant',
   'dimlight-highpriest': 'monsters/dimlight-highpriest',
+  'salt-snail': 'monsters/salt-snail',
+  'surf-gull': 'monsters/surf-gull',
+  'wick-crab': 'monsters/wick-crab',
+  'lantern-ray': 'monsters/lantern-ray',
+  'shell-king': 'monsters/shell-king',
+  'shore-plover': 'monsters/shore-plover',
+  'hook-raider': 'monsters/hook-raider',
+  'pier-arbalist': 'monsters/pier-arbalist',
+  'pitch-burner': 'monsters/pitch-burner',
+  'drowned-sailor': 'monsters/drowned-sailor',
+  'severed-captain': 'monsters/severed-captain',
+  'dock-otter': 'monsters/dock-otter',
+  'moss-lizard': 'monsters/moss-lizard',
+  'whistle-conch': 'monsters/whistle-conch',
+  'tide-caller': 'monsters/tide-caller',
+  'gear-guard': 'monsters/gear-guard',
+  'valve-colossus': 'monsters/valve-colossus',
+  'beacon-hound': 'monsters/beacon-hound',
+  'mirror-moth': 'monsters/mirror-moth',
+  'backlit-guard': 'monsters/backlit-guard',
+  'flameless-keeper': 'monsters/flameless-keeper',
+  'last-watchman': 'monsters/last-watchman',
 }
 
 /** 道具 id（src/data/items.ts）對到的圖示：地上的掉落物、快捷欄與各視窗共用。 */
@@ -515,6 +554,7 @@ export const itemArt: Readonly<Record<string, string>> = {
   'book-call-cinder-wisp': 'items/book-call-cinder-wisp',
   'book-call-ash-thralls': 'items/book-call-ash-thralls',
   'book-call-forge-wraith': 'items/book-call-forge-wraith',
+  ...Object.fromEntries([...Object.keys(coastGear), ...Object.keys(portItems)].map(id => [id, 'items/' + id])),
 }
 
 /** 金幣不是道具表裡的道具，圖另外列。 */

@@ -237,7 +237,7 @@ it('護燼與燈火庇護在傭兵建立後還原，重讀不增加強度、時�
   expect(cast(game, 'ember-aegis').ok).toBe(true)
   expect(cast(game, 'lamp-ward').ok).toBe(true)
   game.advance(500)
-  expect(game.snapshot().companions[0]).toMatchObject({ shield: 40, buffs: [{ skillId: 'lamp-ward', remainingMs: 29500 }] })
+  expect(game.snapshot().companions[0]).toMatchObject({ hp: 85, maxHp: 195, shield: 49, buffs: [{ skillId: 'lamp-ward', remainingMs: 29500 }] })
   const loaded = resume(resume(game))
   expect(loaded.snapshot().companions).toEqual(game.snapshot().companions)
   expect(saved(loaded)).toEqual(saved(game))
@@ -264,7 +264,16 @@ it('指定傭兵的護盾與增益不轉給玩家，拒絕錯誤契約、重複�
   for (const hires of [[hire, hire], [{ ...hire, hireId: 'hearth-bow' }], [{ ...hire, remainingMs: 400 }]]) {
     expect(load(hires).companions[0]).toMatchObject({ shield: 0, buffs: [] })
   }
-  const invalid = [{ ...hire, shield: { ...hire.shield, strength: 41 }, buffs: [
+  for (const strength of [49, 40]) {
+    const legacyEffects = { ...effects, hires: [{ ...hire, shield: { ...hire.shield, strength } }] }
+    const restored = createGame({ ...options, save: roundTrip({ ...saved(game), resumeEffects: legacyEffects }) })
+    expect(restored.snapshot().companions[0]).toMatchObject({
+      hireId: 'hearth-blade', hp: 85, maxHp: 195, shield: strength, buffs: [{ skillId: 'lamp-ward', remainingMs: 30000 }],
+    })
+    expect(saved(restored).resumeEffects).toEqual(legacyEffects)
+    expect(saved(resume(restored))).toEqual(saved(restored))
+  }
+  const invalid = [{ ...hire, shield: { ...hire.shield, strength: 50 }, buffs: [
     { skillId: 'item:green-potion', remainingMs: 500 }, { skillId: 'lamp-ward', remainingMs: 31000 },
     { skillId: 'lamp-valor', remainingMs: 30000 }, { skillId: 'lamp-mend', remainingMs: 100 },
   ] }]
@@ -383,10 +392,10 @@ it('正式版既有 v8 在連續戶外世界原地重讀，保留全份舊欄位
   }
   const parsed = parse(legacy)
   if (!parsed.ok) throw new Error(parsed.detail ?? parsed.reason)
-  expect(parsed.save).toEqual(legacy)
+  expect(parsed.save).toEqual({ ...legacy, experienceCurveVersion: 2 })
   const game = createGame({ ...options, world: withOverland(world), save: parsed.save })
   expect(game.save(new Date(legacy.savedAt))).toEqual({
-    ...legacy, character: { ...legacy.character, gender: 'male' }, resumeEffects: { buffs: [], cooldowns: [] },
+    ...legacy, experienceCurveVersion: 2, character: { ...legacy.character, gender: 'male' }, resumeEffects: { buffs: [], cooldowns: [] },
   })
 })
 

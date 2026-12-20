@@ -2,7 +2,7 @@ import { classArtId } from '../data/appearance'
 import type Phaser from 'phaser'
 import type { Snapshot } from '../core/game'
 import type { Loot } from '../core/loot'
-import { goldArt, itemArt, monsterArt, npcArt, skillArt, terrainArt, terrainMaterials } from '../data/art'
+import { goldArt, itemArt, monsterArt, npcArt, skeletonForms, skillArt, terrainArt, terrainMaterials } from '../data/art'
 import { classes } from '../data/classes'
 import { companionKinds } from '../data/companions'
 import { forms } from '../data/forms'
@@ -14,7 +14,7 @@ import { hitArt } from './melee-fx'
 const npcIds = new Set(Object.values(world.maps).flatMap(map => map.npcs.map(npc => npc.id)))
 export const npcTexture = (id: string, role: keyof typeof npcArt) => npcIds.has(id) ? `illustrations/npcs/${id}` : npcArt[role]
 export const monsterTexture = (kind: string) => {
-  const form = huntForm(kind)
+  const form = huntForm(kind) ?? skeletonForms.get(kind)
   return form ? formArt(form) : `illustrations/monsters/${kind}`
 }
 export const companionArt = (kind: string) => `illustrations/companions/${kind}`

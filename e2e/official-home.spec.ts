@@ -29,6 +29,7 @@ test('官網首屏可直接開始遊戲，也能開啟圖鑑後返回故事', as
   await expect(home).toBeHidden()
   await page.getByRole('banner').getByRole('link', { name: '世界故事' }).click()
   await expect(page.getByRole('heading', { name: '世界故事' })).toBeInViewport()
+  await expect(page.getByRole('region', { name: '世界故事' })).toContainText('引燈港')
   await page.getByRole('link', { name: '查看任務圖鑑' }).click()
   await expect(page).toHaveURL(/#book\/quests$/)
 })

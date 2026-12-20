@@ -1,10 +1,12 @@
+import { towerSigns, replyLights } from './tower'
+import { cameraScroll } from './view-density'
 import { artPaths, artUrl } from './art'
 import { project, PANEL_HEIGHT } from './iso'
 import { expect, test } from 'vitest'
 import type Phaser from 'phaser'
 import { world } from '../data/world'
 import { blockFloors } from '../data/art'
-import { groundBounds, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, paintPitDepth, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
+import { channelInlays, portalWarning, seaMarks, groundBounds, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, paintPitDepth, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
 import { isPier } from './waterfront'
 
 test('每張地圖和近野外都有獨立地景，換區前已排入載入佇列', () => {
@@ -13,11 +15,14 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const id of [...Object.keys(world.maps), 'meadow']) {
     expect(urls).toContain(`/detail/maps/${id}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/maps/'))).toHaveLength(14)
+  expect(urls.filter(url => url.startsWith('/detail/maps/'))).toHaveLength(Object.keys(world.maps).length + 1)
   expect(urls).toContain('/detail/props/bank-flora.png')
   expect(urls).toContain('/detail/props/ridge-growth.png')
   expect(urls).toContain('/detail/props/mooring.png')
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(36)
+  for (const prop of ['far-sail', 'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'hull', 'anchor', 'floodgate']) {
+    expect(urls).toContain(`/detail/props/${prop}.png`)
+  }
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(46)
   expect(new Set(urls).size).toBe(urls.length)
 })
 
@@ -277,4 +282,114 @@ test('四格深坑共用一個坑口，只在兩側各畫兩段向下的岩層',
   const first = faces.splice(0)
   paintPitDepth(ctx, world.maps.wastes, pits.slice(1), stone)
   expect(faces).toEqual(first.slice(2))
+})
+
+test('引燈港的四座街廓分辨補給、引燈、祭司與招募，碼頭兩端有航燈', () => {
+  const blocks = planLandmarks(world.maps.port)
+  const props = blocks.map(p => landmark('port', p, p.size, 'terrain/ruin-0'))
+  expect(blocks.flatMap((p, i) => p.size === 3 ? [props[i]] : []))
+    .toEqual(['props/boathouse', 'props/beacon', 'props/shrine', 'props/tent'])
+  expect(blocks.flatMap((p, i) => p.x === 23 ? [props[i]] : [])).toEqual(['props/sea-lamp', 'props/sea-lamp'])
+  expect(props).toContain('props/stall')
+  expect(props).toContain('props/weapon-rack')
+})
+
+test('鹽堤側的殘牆有白鹽樁，潮橋上沒有遮蔽物', () => {
+  const blocks = planLandmarks(world.maps.shoal)
+  const posts = blocks.filter(p => landmark('shoal', p, p.size, 'terrain/ruin-0') === 'props/salt-post')
+  expect(posts.map(p => [p.x, p.y])).toEqual([[4, 15], [9, 15], [9, 18], [4, 20]])
+  expect(blocks.some(p => p.x === 17 && p.y >= 10 && p.y <= 24)).toBe(false)
+})
+
+test('港圖在老引燈人背後，避免把可走的地格畫成牆', () => {
+  const chart = planLandmarks(world.maps.port).find(p => landmark('port', p, p.size, 'terrain/ruin-0') === 'props/chart')
+  expect(chart).toEqual({ x: 16, y: 6, size: 1 })
+})
+
+test('港口水門兩盞航燈和出海旗、匯合後的船塢旗都立在水上', () => {
+  for (const id of ['port', 'shoal']) {
+    const marks = seaMarks(id)
+    for (const mark of marks) expect(world.maps[id].terrain[mark.y][mark.x]).toBe('water')
+    expect(marks.some(mark => mark.key === 'pennant' && mark.y >= (id === 'port' ? 21 : 24))).toBe(true)
+  }
+  expect(seaMarks('port').filter(mark => mark.y <= 2 && mark.key === 'sea-lamp')).toHaveLength(2)
+  expect(seaMarks('temple')).toEqual([])
+})
+
+test('港心四座街廓的小攤位和陳設各不相同', () => {
+  const displays = planLandmarks(world.maps.port).filter(p => p.size === 2)
+  const props = displays.map(p => landmark('port', p, p.size, 'terrain/ruin-0'))
+  expect(new Set(props).size).toBe(8)
+})
+
+test('船塢直橋旁架弩，外舷沿船身繞行，斷錨標出船長支路', () => {
+  const blocks = planLandmarks(world.maps.dock)
+  const positions = (key: string) => blocks.filter(p => landmark('dock', p, p.size, '') === key).map(p => [p.x, p.y])
+  expect(positions('props/ballista')).toContainEqual([8, 14])
+  expect(positions('props/hull')).toContainEqual([13, 11])
+  expect(positions('props/anchor')).toContainEqual([20, 28])
+})
+
+test('逆潮水道兩道閘口分在交會前後，東西側留出通路', () => {
+  const blocks = planLandmarks(world.maps.sluice)
+  const gates = blocks.filter(p => landmark('sluice', p, p.size, '') === 'props/floodgate')
+  expect(gates.map(p => [p.x, p.y])).toEqual([[23, 11], [12, 20]])
+  expect(gates.every(p => p.size === 3)).toBe(true)
+})
+
+test('船塢通往水道的兩格在換區前都預告死亡代價，回程和其他出口不誤報', () => {
+  const gates = world.maps.dock.portals.filter(p => p.to === 'sluice')
+  expect(gates).toHaveLength(2)
+  for (const gate of gates) {
+    const warning = portalWarning('dock', gate.to)
+    expect(warning).toContain('危險區')
+    expect(warning).toContain('死亡')
+    expect(warning).toContain('經驗')
+    expect(warning).toContain('休閒模式不掉裝')
+  }
+  expect(portalWarning('sluice', 'dock')).toBeUndefined()
+  expect(portalWarning('dock', 'shoal')).toBeUndefined()
+})
+
+test('進閘前雙齒刻痕跨越兩欄，在水道入口復現，銅線沿兩條支渠落在石地', () => {
+  expect(channelInlays('dock').teeth).toContainEqual({ x: 11.5, y: 36 })
+  const { teeth, lines } = channelInlays('sluice')
+  expect(teeth).toContainEqual({ x: 23.5, y: 3 })
+  expect(lines).toContainEqual([{ x: 13, y: 8 }, { x: 13, y: 17 }])
+  expect(lines).toContainEqual([{ x: 30, y: 17 }, { x: 30, y: 27 }])
+  for (const [a, b] of lines) {
+    for (let x = a.x; x <= b.x; x++) {
+      for (let y = a.y; y <= b.y; y++) expect(['road', 'stone']).toContain(world.maps.sluice.terrain[y][x])
+    }
+  }
+})
+
+test('望海臺三盞歪燈分列在玩家兩側，主角站在終點仍能看到回航帆船與三點回光', () => {
+  const feet = project({ x: 15, y: 37 })
+  const camera = cameraScroll(feet, groundBounds(world.maps.tower), 2, 2)
+  const lamps = seaMarks('tower').filter(mark => mark.key === 'sea-lamp')
+  expect(lamps).toHaveLength(3)
+  for (const lamp of lamps) {
+    const at = project(lamp)
+    expect(Math.abs(at.x - feet.x)).toBeGreaterThan(30)
+    expect(Math.abs(lamp.tilt!)).toBeGreaterThan(0)
+    expect(Math.abs(lamp.tilt!)).toBeLessThan(.2)
+  }
+  expect(replyLights).toHaveLength(3)
+  for (const light of replyLights) {
+    expect(light.x - camera.x).toBeGreaterThan(80)
+    expect(light.x).toBeLessThan(feet.x - 150)
+    expect(light.y - camera.y).toBeGreaterThan(210)
+    expect(light.y - camera.y + 60).toBeLessThan(540 - PANEL_HEIGHT)
+  }
+})
+
+test('光井兩側為斷牆與石柱，匯流處船刻朝望海臺、斷刃指向塔心', () => {
+  const blocks = planLandmarks(world.maps.tower)
+  expect(new Set(blocks.map(p => landmark('tower', p, p.size, ''))))
+    .toEqual(new Set(['props/stone-wall', 'props/pillar', 'terrain/ruin-0', 'props/watch-fire']))
+  expect(towerSigns).toEqual([
+    { x: 15, y: 28, key: 'blade', dy: -1 },
+    { x: 15, y: 32.5, key: 'sail', dy: 1 },
+  ])
 })

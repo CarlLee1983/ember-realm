@@ -19,6 +19,11 @@ declare const process: { readonly env: Readonly<Record<string, string | undefine
 const HOUR = 60 * 60_000
 const { window: targetWindow, seedCapFactor, seeds: seedCounts } = balanceTargets
 
+/** 熄燈聖殿以前的整程與首領基準仍獨立驗收。 */
+export const templeZoneCount = trainingZones.filter(zone => zone.levels.to <= 50).length
+/** 每個終點都要重新起跑，避免後段才發生的行為掩蓋前段退化。 */
+export const chainZoneCounts = [...new Set([templeZoneCount, trainingZones.length])]
+
 /** 單一種子的寬鬆上限，也是格子模擬的遊戲時間上限（跑到上限還沒量完就算卡住）。 */
 export const seedCapMs = targetWindow.maxMs * seedCapFactor
 /** 主流程死了這麼多次就放棄這一格（打不過的格子不必模擬到時限）。 */
@@ -149,21 +154,34 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
 
 /** 整程模式：一個職業一個固定種子，1 級起、自由選區；驗整條路線走得通、每區不超過單一種子上限、總時間落在各區窗口加總內、策略沒條件的出手項都出過手、吃箭矢的職業會回城補給。 */
 export function defineChainSuite(classId: string) {
+  for (const zoneLimit of chainZoneCounts) defineChainTo(classId, zoneLimit)
+}
+
+function defineChainTo(classId: string, zoneLimit: number) {
   const classDef = classes[classId]
   const strategy = balanceStrategies[classId]
   if (!classDef || !strategy) throw new Error('職業資料或策略表沒有這個職業：' + classId)
-  const last = trainingZones.at(-1)
-  const totalMin = targetWindow.minMs * trainingZones.length
-  const totalMax = targetWindow.maxMs * trainingZones.length
-  const run = lazy(() => runBalanceBot({ classId, rates: rateRules.defaults, seed: 1, limitMs: totalMax * seedCapFactor }))
+  const zones = trainingZones.slice(0, zoneLimit)
+  const totalMax = targetWindow.maxMs * zoneLimit
+  const run = lazy(() => runBalanceBot({ classId, rates: rateRules.defaults, seed: 1, zoneLimit, limitMs: totalMax * seedCapFactor }))
 
-  describe('平衡回歸（整程模式）：' + classDef.name + ' 從 1 級走完全部練功區', () => {
-    it('每區兩項都在單一種子上限內，練到 ' + (last?.levels.to ?? 0) + ' 級的總時間落在各區窗口加總內（' + totalMin / HOUR + ' 到 ' + totalMax / HOUR + ' 小時）', () => {
-      for (const zone of trainingZones) for (const metric of ['level', 'gear'] as const) expectWindow([timeOf(run(), zone.id, metricKey[metric])], classDef.name + ' ' + zone.name + ' ' + metricName[metric], { mean: false })
-      const total = run().reachedMs[last?.levels.to ?? 0] ?? Number.POSITIVE_INFINITY
-      expect(total, '總時間').toBeGreaterThan(totalMin)
-      expect(total, '總時間').toBeLessThan(totalMax)
-    }, CELL_TIMEOUT_MS)
+  describe('平衡回歸（整程模式）：' + classDef.name + ' 從 1 級走完前 ' + zoneLimit + ' 區', () => {
+    for (const zone of zones) {
+      it(zone.name + '：兩項都在單一種子上限內', () => {
+        for (const metric of ['level', 'gear'] as const) expectWindow([timeOf(run(), zone.id, metricKey[metric])], classDef.name + ' ' + zone.name + ' ' + metricName[metric], { mean: false })
+      }, CELL_TIMEOUT_MS)
+    }
+
+    for (const count of chainZoneCounts.filter(end => end <= zoneLimit)) {
+      const level = trainingZones[count - 1].levels.to
+      const min = targetWindow.minMs * count
+      const max = targetWindow.maxMs * count
+      it('練到 ' + level + ' 級的總時間落在各區窗口加總內（' + min / HOUR + ' 到 ' + max / HOUR + ' 小時）', () => {
+        const total = run().reachedMs[level] ?? Number.POSITIVE_INFINITY
+        expect(total, '總時間').toBeGreaterThan(min)
+        expect(total, '總時間').toBeLessThan(max)
+      }, CELL_TIMEOUT_MS)
+    }
 
     it('策略裡沒有條件限制的出手項都出過手；吃箭矢的職業會回城補給', () => {
       for (const rule of strategy.skillRules) {

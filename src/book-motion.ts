@@ -1,3 +1,4 @@
+import { monsterTexture } from './render/art'
 import { bookImage } from './book-image'
 import { classArtId, type Gender } from './data/appearance'
 import { classes } from './data/classes'
@@ -49,7 +50,7 @@ export function previewMotion(kind:string,id:string,gender?:Gender) {
   const resident = kind === 'npc'
   const gait = gaitOf(id) ?? (id === 'ashhunter' || id === 'flamespeaker' ? 'draw' : 'walk')
   const folder = kind === 'class' ? 'classes' : kind + 's'
-  const rest = 'illustrations/' + folder + '/' + (kind === 'class' ? classArtId(id,gender) : id)
+  const rest = kind === 'monster' ? monsterTexture(id) : 'illustrations/' + folder + '/' + (kind === 'class' ? classArtId(id,gender) : id)
   const atlas = fullFrameKey(rest)
   const weapon = id === 'warden' ? 'one-handed-blade' : kind === 'class'
     ? classes[id].starterKit.equipped?.map(key => items[key].weaponType).find(Boolean) ?? null : null

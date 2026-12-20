@@ -88,3 +88,22 @@ test('渡口水面延伸到木板下方，兩側水道保留橋心', () => {
     for (const x of [1.55, 2.45]) expect(inside(rings, project({ x, y }))).toBe(true)
   }
 })
+
+test('海岸五圖的外海包住四邊，塔內光井保留深坑，望海臺伸向海面', () => {
+  for (const id of ['port', 'shoal', 'dock', 'sluice', 'tower']) {
+    const map = world.maps[id]
+    const ground = staticGround(map, id)
+    const rings = planWatercourses(map, ground).flatMap(p => p.rings)
+    for (const tile of [{ x: -5, y: 12 }, { x: 46, y: 10 }, { x: 15, y: 44 }, { x: 15, y: -6 }]) {
+      expect(inside(rings, project(tile)), id).toBe(true)
+    }
+    for (const { tile, terrain } of ground) {
+      if (terrain === 'pit' && tile.y < 33) continue
+      expect(inside(rings, project(tile)), JSON.stringify({ id, tile })).toBe(terrain === 'water' || terrain === 'pit')
+    }
+    if (id === 'tower') {
+      expect(inside(rings, project({ x: 15, y: 11 }))).toBe(false)
+      expect(map.terrain[39][15]).toBe('pit')
+    }
+  }
+})

@@ -31,7 +31,7 @@ import { HotbarView } from './hotbar-view'
 import { PlayerBars, playerBarsHeight } from './player-bars'
 import { Hud } from './hud'
 import { cameraScroll } from './view-density'
-import { depthOf, PANEL_HEIGHT, project, unproject, VIEW } from './iso'
+import { depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
 import { preloadImages } from './image-packs'
 import { preloadMapDecor } from './map-decor'
 import { CompanionViews } from './companion-views'
@@ -57,6 +57,7 @@ export interface ArtReport {
   readonly battleFx: BattleFxReport
   readonly lastSlash: Slash | null
   readonly targetBar: MonsterViews['targetBar']
+  readonly targetSword: MonsterViews['targetSword']
   readonly playerPose: Pose
   /** 玩家目前畫的圖（紋理鍵）：依職業、裝備、攻擊姿勢與形態切換。 */
   readonly playerTexture: string
@@ -212,7 +213,7 @@ export class WorldScene extends Phaser.Scene {
       return
     }
     this.fitCamera()
-    this.minimap = mountMinimap(this.sim.world)
+    this.minimap = mountMinimap(this.sim.world, this.game.canvas)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.minimap.destroy)
     this.battleFx = new BattleFx(this, this.sim.skills, (id, snapshot) => {
       const actor = { kind: 'monster', id } as const
@@ -232,7 +233,7 @@ export class WorldScene extends Phaser.Scene {
     this.playerBars = new PlayerBars(this.add.graphics())
     this.nameTag = this.add.text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0.5, 1)
     this.companions = new CompanionViews(this)
-    this.monsters = new MonsterViews(this)
+    this.monsters = new MonsterViews(this, this.minimap.cornerBounds)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
     this.hud = new Hud(this)
@@ -345,15 +346,16 @@ export class WorldScene extends Phaser.Scene {
     this.groundItems.sync(visibleItems, this.outdoorScroll)
     const available = presentLoot(this.sim, snapshot, visibleItems, id => this.battleFx.pendingBagged(id))
     const shown = this.battleFx.hudSnapshot(available)
-    this.updateNameTag(shown, at, paused ? 0 : step)
+    this.updateNameTag(shown, at, visible.monsters, paused ? 0 : step)
     this.playerBars.update(shown.character, this.nameTag)
     this.hud.update(shown.character, shown.inventory, shown.shield, shown.deathGrade)
     paintControls(shown)
     // 鏡頭與怪物會移動，即使指標停住也要用當幀的遮擋和點選範圍。
-    if (spellTargeting.pending()) {
-      const pointer = this.input.activePointer
-      spellTargeting.hoverMonster(this.overWorld(pointer) && this.hitAt(pointer).monsterId !== null)
-    }
+    const pointer = this.input.activePointer
+    const canvas = this.game.canvas
+    const hover = canvas.matches(':hover') && this.overWorld(pointer) && this.hitAt(pointer).monsterId !== null
+    if (spellTargeting.pending()) spellTargeting.hoverMonster(hover)
+    canvas.classList.toggle('attack-hover', hover && !spellTargeting.pending() && companionTargeting.pending() === null)
     paintHearthRing(shown)
     this.minimap.update(shown)
     this.hotbar.update(shown.hotbar, ammoDisplay(shown.inventory, this.sim.weaponTypes))
@@ -372,11 +374,20 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** 玩家頭上的名字標籤：顏色依聲望級（配色在主題檔）。 */
-  private updateNameTag({ character, player }: Snapshot, at: Point, step: number) {
+  private updateNameTag({ character, player }: Snapshot, at: Point, nearby: Snapshot['monsters'], step: number) {
     // 接近時先讓出上舉空間。原地出招要趕在劍尖升起前移開，連擊間保持高度。
     const pose = this.player.pose(this.now)
     const attacking = pose === 'attack'
-    if (attacking || player.target !== null) {
+    // 用腳點和原本的雙槽底緣判斷，避免名牌升起或怪物撲擊時反覆切換。
+    const lift = attacking || player.target !== null || nearby.some(monster => {
+      if (monster.mode !== 'aggro') return false
+      const foot = project(monster)
+      const behind = at.y - foot.y
+      return behind > 0 && behind <= TILE.height &&
+        Math.abs(at.x - foot.x) < Math.min(TILE.width / 2, this.monsters.halfWidthOf(monster.id)) &&
+        behind + this.monsters.heightOf(monster.id) >= playerNameGap - playerBarsHeight - 1
+    })
+    if (lift) {
       this.nameLift = Math.min(this.player.attackHeadroom, this.nameLift + step / (attacking ? 2 : 5))
     } else {
       this.nameLift = Math.max(0, this.nameLift - step / 6)
@@ -442,6 +453,7 @@ export class WorldScene extends Phaser.Scene {
       battleFx: this.battleFx.report(this.travelFx.texture),
       lastSlash: this.lastSlash,
       targetBar: this.monsters.targetBar,
+      targetSword: this.monsters.targetSword,
       playerPose: this.player.pose(this.now),
       playerTexture: this.player.texture,
       playerFrame: this.player.frame(this.now),

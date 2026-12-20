@@ -55,7 +55,8 @@ function describe(d: ItemDef):Entry['lines'] {
 export function inventory():Entry[] {
   const entries:Entry[] = []
   const maps = Object.values(world.maps)
-  const shops = maps.flatMap(m => m.npcs.flatMap(n => n.role === 'merchant' ? [{name:(m.settlement?.name ?? m.name) + ' · ' + n.name,stock:n.stock}] : []))
+  const contacts = new Map(maps.flatMap(map => map.npcs.map(npc => [npc.id, (map.settlement?.name ?? map.name) + ' · ' + npc.name] as const)))
+  const shops = maps.flatMap(m => m.npcs.flatMap(n => n.role === 'merchant' ? [{name:contacts.get(n.id)!,stock:n.stock}] : []))
   for (const [id,d] of Object.entries(items)) {
     const lines = describe(d)
     if (id === 'hearth-ring') {
@@ -69,10 +70,24 @@ export function inventory():Entry[] {
       lines.push(['製作',(smithGear[id] ? '製作專屬 · ' : '') + [...inputs,recipe.fee + ' 金幣'].join('、')])
       lines.push(['工坊',workshops.map(s => s.mapName + ' · ' + s.name + '（' + s.x + ', ' + s.y + '）').join('、')])
     }
-    const merchants = shops.flatMap(shop => shop.stock.filter(s => s.itemId === id).map(s => shop.name + (typeof s.price === 'number' ? '（原價 ' + s.price + '）' : '')))
+    const tables = new Set<string>()
+    const merchants = shops.flatMap(shop => shop.stock.filter(s => s.itemId === id).map(({price}) => {
+      if (typeof price === 'number') return shop.name + '（原價 ' + price + '）'
+      tables.add(price.map(row => row.fromLevel + ' 級起 ' + row.price + ' 金幣').join('、'))
+      return shop.name
+    }))
     if (merchants.length) lines.push(['購買',merchants.join('、')])
+    for (const table of tables) lines.push(['原價（依最高等級）',table])
     const starters = Object.values(adventureClasses).filter(({starterKit:k}) => k.items.some(i => i.itemId === id) || k.equipped?.includes(id) || k.ammo?.itemId === id)
     if (id !== 'hearth-ring' && starters.length) lines.push(['初始',starters.map(c => c.name).join('、')])
+    if (d.quest) {
+      const objectives = new Set<string>()
+      for (const { objective, npc, level } of quests) {
+        if (objective.kind !== 'collect' || objective.itemId !== id) continue
+        objectives.add(contacts.get(npc) + '（' + level + ' 級，需 ' + objective.quantity + ' 件）')
+      }
+      for (const contact of objectives) lines.push(['接取與回報',contact])
+    }
     const rewards = quests.filter(q => q.rewards.some(r => r.itemId === id))
     if (rewards.length) lines.push(['獎勵',rewards.map(q => q.name).join('、')])
     const sources = materialSources(id).filter(s => !huntForm(s.kind))

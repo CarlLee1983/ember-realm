@@ -5,7 +5,6 @@ import type { MonsterSnapshot } from '../core/monsters'
 import { enemySpell } from './enemy-spell'
 import { reducedFieldMotion } from './field-motion'
 import { project, TILE } from './iso'
-import { diamond } from './map-layer'
 import { palette } from './theme'
 
 const accents: Readonly<Record<string, number>> = {
@@ -28,6 +27,70 @@ function breathArrow(caster: Point, end: Tile) {
     )
     return [point(-5, -9), point(8, 0), point(-5, 9)]
   }
+}
+
+function corner(x: number, y: number) {
+  const at = project({ x, y })
+  return new Phaser.Math.Vector2(at.x, at.y)
+}
+
+function rectangle(left: number, top: number, right: number, bottom: number) {
+  return [corner(left, top), corner(right, top), corner(right, bottom), corner(left, bottom)]
+}
+
+function drawArea(ground: Phaser.GameObjects.Graphics, tiles: readonly Tile[], progress: number, accent: number, breath: boolean) {
+  const xs = tiles.map(t => t.x)
+  const ys = tiles.map(t => t.y)
+  const left = Math.min(...xs) - .5
+  const right = Math.max(...xs) + .5
+  const top = Math.min(...ys) - .5
+  const bottom = Math.max(...ys) + .5
+  const outline = (points: Phaser.Math.Vector2[]) => {
+    ground.lineStyle(9, 0xff492b, .14 + .08 * progress).strokePoints(points, points.length > 2)
+    ground.lineStyle(2, 0xff885b, .75 + .2 * progress).strokePoints(points, points.length > 2)
+  }
+  const center = { x: (left + right) / 2, y: (top + bottom) / 2 }
+  let span = Math.min(right - left, bottom - top)
+  let at = project(center)
+  ground.fillStyle(palette.castWarning, .14 + .08 * progress)
+  if (tiles.length === (right - left) * (bottom - top)) {
+    const rim = rectangle(left, top, right, bottom)
+    ground.fillPoints(rim, true)
+    outline(rim)
+  } else {
+    // 牆邊、空洞與斜向吐息：連續的一列一起鋪色，只有外露的邊發光。
+    const cells = new Set(tiles.map(t => t.x + ',' + t.y))
+    const has = (x: number, y: number) => cells.has(x + ',' + y)
+    let nearest = Infinity
+    for (const { x, y } of tiles) {
+      if (!has(x - 1, y)) {
+        let end = x
+        while (has(end + 1, y)) end++
+        ground.fillPoints(rectangle(x - .5, y - .5, end + .5, y + .5), true)
+      }
+      const [n, e, s, w] = rectangle(x - .5, y - .5, x + .5, y + .5)
+      if (!has(x, y - 1)) outline([n, e])
+      if (!has(x + 1, y)) outline([e, s])
+      if (!has(x, y + 1)) outline([s, w])
+      if (!has(x - 1, y)) outline([w, n])
+      const distance = Math.hypot(x - center.x, y - center.y)
+      if (distance < nearest) {
+        nearest = distance
+        at = project({ x, y })
+      }
+    }
+    span = 1
+  }
+  if (breath) return
+
+  // 地面菱形在未壓縮的平面上對角線長為 TILE.width，取其內切圓。
+  const radius = span * TILE.width / Math.sqrt(8) * (.88 - .55 * progress)
+  const wave = Array.from({ length: 64 }, (_, i) => {
+    const angle = i * Math.PI / 32
+    return new Phaser.Math.Vector2(at.x + radius * Math.cos(angle), at.y + radius * Math.sin(angle) * TILE.height / TILE.width)
+  })
+  ground.lineStyle(6, accent, .1 + .08 * progress).strokePoints(wave, true)
+  ground.lineStyle(1.5, accent, .5 + .32 * progress).strokePoints(wave, true)
 }
 
 /**
@@ -68,15 +131,11 @@ export class CastWarning {
       const accent = accents[family ?? 'physical'] ?? 0xffb283
       const arrow = family === 'hellfire'
         ? breathArrow(monster, cast.tiles[cast.tiles.length - 1]) : undefined
-      for (const [i, tile] of cast.tiles.entries()) {
-        marked.push(tile)
-        const at = project(tile)
-        const rim = diamond(at, .94)
-        this.ground.fillStyle(palette.castWarning, .3 + .12 * progress).fillPoints(rim, true)
-        this.ground.lineStyle(1.4, arrow ? 0xff9551 : 0xff7860, .94).strokePoints(rim, true)
-        const inset = diamond(at, .78 - (arrow ? .18 : .32) * progress)
-        this.ground.lineStyle(1, accent, .42 + .28 * progress).strokePoints(inset, true)
-        if (arrow) {
+      marked.push(...cast.tiles)
+      drawArea(this.ground, cast.tiles, progress, accent, !!arrow)
+      if (arrow) {
+        for (const [i, tile] of cast.tiles.entries()) {
+          const at = project(tile)
           const points = arrow(at)
           const heat = Math.max(0, 1 - Math.abs(progress * (cast.tiles.length - 1) - i))
           this.ground.lineStyle(5, 0xff492b, .48 + .24 * heat).strokePoints(points, false)

@@ -19,7 +19,7 @@ import { npcSnapshot, type NpcSnapshot } from './npcs'
 import { questSnapshots, savedQuests, type QuestSnapshot } from './quest-state'
 import type { Rates } from './rates'
 import { reputationTier } from './reputation'
-import { saveVersion, type SaveData } from './save'
+import { experienceCurveVersion, saveVersion, type SaveData } from './save'
 import { savedCompanions, savedForm } from './save-companions'
 import { attributesOf, bonusesFor, classOf, statsWith, type Session } from './session'
 import { captureResumeEffects } from './resume-effects'
@@ -183,6 +183,7 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
   const { x, y } = toLocal(s.world, s.mapId, tileOf(s.player.position))
   return {
     version: saveVersion,
+    experienceCurveVersion,
     savedAt: savedAt.toISOString(),
     character: { ...character, attributes: { ...character.attributes }, recoveryRecords: character.recoveryRecords.map(record => ({ ...record })) },
     player: { mapId: s.mapId, x, y },

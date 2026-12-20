@@ -2,9 +2,9 @@ import Phaser from 'phaser'
 import type { Snapshot } from '../core/game'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors, terrainArt } from '../data/art'
-import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, obscuresActor, paintInteriors, paintLandscape, paintPit, paintPitDepth, roomAt, summitTree } from './map-decor'
+import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, obscuresActor, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, roomAt, seaMarks, summitTree } from './map-decor'
 import { moored, paintSkiff, paintWaterfront } from './waterfront'
-import { paintWatercourses } from './watercourse'
+import { aboveSea, coastMaps, paintWatercourses } from './watercourse'
 import { paintEscarpments } from './escarpment'
 import { paintSlopes } from './slopes'
 import type { World } from '../core/world'
@@ -15,6 +15,7 @@ import { bleed, density, edge, LandscapeStream, pixels } from './landscape-strea
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
 import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize, underground } from './dungeon-terrain'
 import { paintVein, planVeins } from './veins'
+import { paintOutlook, paintTowerSigns } from './tower'
 import { Ambient } from './ambient'
 import { variantFor } from './art'
 import { depthOf, project, TILE } from './iso'
@@ -200,6 +201,7 @@ class MapSection {
     const halls = underground.has(this.mapId)
     const walls = dungeonWalls(this.map, this.mapId)
     const veins = planVeins(this.map, this.mapId)
+    const marks = seaMarks(this.mapId)
     const ground = strips.map(({ offset, width, pixelWidth, pixelHeight }) => {
       const canvas = document.createElement('canvas')
       canvas.width = pixelWidth
@@ -209,9 +211,8 @@ class MapSection {
       ctx.save()
       ctx.scale(pixelWidth / width, pixelHeight / height)
       ctx.translate(-offset, 0)
-      paintLandscape(this.scene, ctx, this.map, this.mapId, left, top)
+      paintLandscape(this.scene, ctx, this.map, this.mapId, left, top, () => this.paintTiles(ctx, tiles))
       ctx.translate(-left, -top)
-      this.paintTiles(ctx, tiles)
       if (halls) dungeonFloor(ctx, this.map, this.mapId, walls)
       for (const wall of walls) {
         if (!halls) {
@@ -225,13 +226,28 @@ class MapSection {
         if (wall.prop === 'watch-fire' || wall.prop === 'lamp') lightPool(ctx, wall, 120, '#ff8a2b98')
       }
       paintInteriors(ctx, this.map, this.mapId)
+      for (const mark of marks) {
+        if (mark.key === 'sea-lamp') lightPool(ctx, mark, 110, '#ffb454ac')
+      }
       this.paintDetails(ctx, tiles)
+      if (this.mapId === 'tower') {
+        paintTowerSigns(ctx)
+        for (const at of [{ x: 15, y: 11 }, { x: 8, y: 19 }, { x: 22, y: 19 }, { x: 12, y: 26 }, { x: 19, y: 26 }]) {
+          lightPool(ctx, at, 148, '#699bfc70')
+        }
+        paintOutlook(ctx, this.image('props/far-sail'))
+      }
       for (const bed of veins) {
         paintVein(ctx, bed, this.image('props/ore'))
         if (bed.altar) paintPlinth(ctx, bed.tiles, this.image('terrain/stone-1'), this.mapId)
       }
       return { ctx, offset, width }
     })
+    for (const mark of marks) {
+      const at = project(mark)
+      this.obstacle(this.scene.add.image(at.x, at.y, 'props/' + mark.key)
+        .setDisplaySize(mark.size, mark.size).setOrigin(.5, .84).setRotation(mark.tilt ?? 0).setDepth(depthOf(mark)), [])
+    }
     for (const bed of veins) {
       if (!bed.altar) continue
       const at = project(bed.center)
@@ -288,13 +304,14 @@ class MapSection {
 
   private paintTiles(ctx: CanvasRenderingContext2D, tiles: LandscapeSection['ground'], regions?: LandscapeSection['regions']) {
     ctx.save()
+    const coast = coastMaps.has(this.mapId)
     for (const { tile, local, terrain, city } of tiles) {
       if (terrain === 'water') continue
       const source = this.image(variantFor(terrainArt[blockFloors[terrain] ?? terrain], local))
       const { x: cx, y: cy } = project(tile)
       // 道路和碎石疊印不同尺寸的地磚。水域及岩壁在整片地表完成後再畫。
       if (terrain === 'road' || terrain === 'rubble') {
-        const strength = terrain === 'rubble' ? .12 : city ? .13 : .28
+        const strength = terrain === 'rubble' ? .12 : coast ? .62 : city ? .13 : .28
         for (const radius of [26, 34, 43]) {
           ctx.globalAlpha = strength / 2.5
           ctx.drawImage(source, cx - radius, cy - radius / 2, radius * 2, radius)
@@ -316,7 +333,7 @@ class MapSection {
     const { map } = this
     const pits: Tile[] = []
     for (const { tile, id, local, terrain } of tiles) {
-      if (terrain === 'pit') pits.push(tile)
+      if (terrain === 'pit' && !aboveSea(id, tile)) pits.push(tile)
       if (terrain === 'water' && moored(id, local)) paintSkiff(ctx, tile, this.image('props/boat'))
     }
     if (!pits.length) return
@@ -354,12 +371,12 @@ class MapSection {
       const coffin = path === 'props/sarcophagus'
       const scale = coffin ? .74 : wall && !room ? .72 : 1
       const w = tree?.width ?? (display ? 94 : TILE.width * size * scale)
-      const h = tree || size === 1 || path === 'props/tower' ? w : w * .8
+      const h = tree || size === 1 || path === 'props/tower' || path === 'props/beacon' ? w : w * .8
       const plinth = id === 'crypt' && terrain === 'ruin' && size > 1
       const footY = at.y - (tree?.rise ?? (wall && !display ? 26 : plinth ? 6 : 0))
       for (const ctx of contexts) {
         if (plinth) paintPlinth(ctx, footprint, this.image('terrain/stone-1'), id)
-        if (['props/forge', 'props/lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'].includes(path)) {
+        if (['props/forge', 'props/lamp', 'props/sea-lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'].includes(path)) {
           lightPool(ctx, center, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
         } else if (path === 'props/ore') lightPool(ctx, center, 105, '#cc76f469')
         if (!wall || display) {
@@ -383,11 +400,12 @@ class MapSection {
 
   private drawPortals(portals: GameMap['portals']) {
     for (const portal of portals) {
+      const warning = portalWarning(this.mapId, portal.to)
       const at = project(portal.at)
       const glow = this.track(this.scene.add.graphics().setDepth(-0.5))
-      glow.fillStyle(0x25cbd2, 0.38).fillPoints(diamond(at), true)
-      glow.fillStyle(0xb0ffff, 0.48).fillPoints(diamond(at, 0.45), true)
-      glow.lineStyle(1, 0x93fff6).strokePoints(diamond(at, .92), true)
+      glow.fillStyle(warning ? 0xe75928 : 0x25cbd2, 0.38).fillPoints(diamond(at), true)
+      glow.fillStyle(warning ? 0xffd477 : 0xb0ffff, 0.48).fillPoints(diamond(at, 0.45), true)
+      glow.lineStyle(1, warning ? 0xff9a55 : 0x93fff6).strokePoints(diamond(at, .92), true)
       // 並排的兩格保留各自光圈，共用一座門及一份地名。
       const adjacent = (dx: number) => this.map.portals.some(other =>
         other.to === portal.to && other.at.y === portal.at.y && other.at.x === portal.at.x + dx)
@@ -397,10 +415,15 @@ class MapSection {
       const size = city ? 90 : 75
       this.obstacle(this.scene.add.image(gate.x, gate.y, city ? 'props/gate' : 'props/portal')
         .setOrigin(.5, .86).setDisplaySize(size, size).setDepth(depthOf(portal.at) - .25), [])
+      // 船塢南門下方是海面。讓警示從門外往下排，避開兩欄進場路線與左上同伴欄。
+      const label = (warning ? '↑ ' : '→ ') + this.nameOfMap(portal.to) + (warning ? '　' + warning : '')
       this.track(
         this.scene.add
-          .text(gate.x, gate.y - size * .82, `→ ${this.nameOfMap(portal.to)}`, { ...panelLayout.labelFont, color: textColors.levelUp, stroke: textColors.outline, strokeThickness: 3 })
-          .setOrigin(0.5, 1)
+          .text(gate.x, gate.y + (warning ? TILE.height : -size * .82), label, {
+            ...panelLayout.labelFont, color: warning ? '#ffba74' : textColors.levelUp, stroke: textColors.outline, strokeThickness: 3,
+            ...(warning && { backgroundColor: '#311610e0', align: 'center', padding: { x: 6, y: 4 } }),
+          })
+          .setOrigin(.5, warning ? 0 : 1)
           .setDepth(panelDepth - 1),
       )
     }

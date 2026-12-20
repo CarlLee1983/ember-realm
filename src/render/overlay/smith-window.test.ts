@@ -93,7 +93,7 @@ function shop(npcId = 'hearth-smith') {
   return {inventory,storage,npcs,previewEquipment,equipment,character,root,view,find:root.find.bind(root), dispatch, render, frames}
 }
 
-it.each(['hearth-smith','ferry-chandler','keep-armorer'])('%s 能開製作並切回購買', id => {
+it.each(['hearth-smith','ferry-chandler','keep-armorer','port-merchant'])('%s 能開製作並切回購買', id => {
   const {find, render} = shop(id)
   expect(find('製作')).toBeDefined()
   find('製作')!.click()
@@ -149,6 +149,24 @@ it('職業限制只篩穿戴，能追蹤尚未集齊的燼紋配方，切換分�
   find('購買')!.click()
   next.click()
   expect(dispatch).toHaveBeenCalledTimes(1)
+})
+
+it('海岸可單獨篩選四區配方，與燼紋互斥，保留防具篩選', () => {
+  const {find, render} = shop('port-merchant')
+  for (const label of ['製作', '防具', '燼紋', '海岸']) {
+    find(label)!.click()
+    render()
+  }
+  expect(find('選擇鹽晶長弓')).toBeUndefined()
+  expect(find('選擇甲殼護胸')).toBeUndefined()
+  for (const set of ['鹽晶', '纜鋼', '閘銅', '鏡銀']) expect(find('選擇' + set + '板甲')).toBeDefined()
+  find('燼紋')!.click()
+  render()
+  expect(find('選擇鏡銀板甲')).toBeUndefined()
+  expect(find('選擇燼紋重甲')).toBeDefined()
+  find('燼紋')!.click()
+  render()
+  expect(find('選擇甲殼護胸')).toBeDefined()
 })
 
 it('工坊預設開啟購買，切到製作後重新開店仍從購買開始', () => {

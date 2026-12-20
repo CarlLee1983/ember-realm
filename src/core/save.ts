@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { savedId } from './save-id'
-import { growthRules } from '../data/character'
+import { experienceCurveRules, growthRules } from '../data/character'
 import { deathRules } from '../data/death'
 import { satietyRules } from '../data/satiety'
 import { shopRules } from '../data/shop'
@@ -10,7 +10,7 @@ import type { Classes } from '../data/classes'
 import { hotbarSize } from '../data/hotbar'
 import { hireRules } from '../data/mercenaries'
 import { isValidName } from './character'
-import { expToNextLevel, levelCap } from './experience'
+import { expToNextLevel, levelCap, totalExperience } from './experience'
 import { equipmentBonuses, type GearRules } from './equipment'
 import { isStackable } from './items'
 import { savedSlotsUsed } from './storage'
@@ -20,6 +20,7 @@ import { deriveStats } from './stats'
 
 /** 不相容的結構變動才遞增版本。v8 可缺性別與續玩效果，其他版本拒絕載入。 */
 export const saveVersion = 8
+export const experienceCurveVersion = 2
 
 // 正式配備最輕 0.5，負重上限約 800。預留換裝、掉落與舊存檔餘裕，
 // 防止少數合併紀錄在還原背包或拾取時展開成巨型陣列。倉庫另按實際格數檢查。
@@ -63,12 +64,10 @@ const characterSchemaFor = (classes: Classes) =>
       nextRecordId: z.int().min(1),
     })
     .check(ctx => {
-      const { level, highestLevel, exp, recoveryRecords, nextRecordId } = ctx.value
+      const { level, highestLevel, recoveryRecords, nextRecordId } = ctx.value
       const ids = recoveryRecords.map(record => record.id)
       if (new Set(ids).size !== ids.length || ids.some(id => id >= nextRecordId)) ctx.issues.push({ code: 'custom', message: '復原紀錄的編號重複或不小於下一個編號', input: ids, path: ['recoveryRecords'] })
       if (highestLevel < level) ctx.issues.push({ code: 'custom', message: 'highestLevel 低於目前等級', input: highestLevel, path: ['highestLevel'] })
-      // 已在等級上限時經驗恆為 0。
-      if (exp >= (expToNextLevel(level) ?? 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['exp'] })
     })
 
 /** 一件道具實例：道具 id 加強化階（非負整數，缺省 0）。強化階超過資料上限、掛在不可強化的欄位或道具上，載入時夾回合法值；堆疊型道具帶強化階大於 0 則整份拒絕（見 saveSchemaFor）。 */
@@ -129,6 +128,7 @@ const resumeEffectsSchema = z.strictObject({
 const saveObjectFor = (classes: Classes) =>
   z.object({
     version: z.literal(saveVersion),
+    experienceCurveVersion: z.literal(experienceCurveVersion).optional(),
     /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
     savedAt: z.iso.datetime(),
     character: characterSchemaFor(classes),
@@ -167,6 +167,17 @@ const saveObjectFor = (classes: Classes) =>
 const saveSchemaFor = (classes: Classes, gear: SaveGear) =>
   saveObjectFor(classes).check(ctx => {
     const { character, inventory, storage, groundItems, quests, companions, form } = ctx.value
+    const { level, exp } = character
+    const { fromLevel, multiplier } = experienceCurveRules.highLevel
+    const legacy = ctx.value.experienceCurveVersion === undefined
+    const cost = (at: number) => (expToNextLevel(at) ?? 0) / (legacy && at >= fromLevel ? multiplier : 1)
+    // 先按存檔自己的曲線驗證；滿級經驗恆為 0，死亡沿用最後一段需求。
+    if (exp >= (cost(level) || 1)) ctx.issues.push({ code: 'custom', message: 'exp 超過升級所需', input: exp, path: ['character', 'exp'] })
+    character.recoveryRecords.forEach((record, index) => {
+      if (record.expLost > cost(Math.min(record.level, levelCap - 1))) {
+        ctx.issues.push({ code: 'custom', message: '損失經驗超過整級需求', input: record.expLost, path: ['character', 'recoveryRecords', index, 'expLost'] })
+      }
+    })
     if (Object.values(quests).filter(state => state.state === 'active').length > 1) ctx.issues.push({ code: 'custom', message: '進行中的等級任務多於一個', input: quests, path: ['quests'] })
     if (companions.length > hireRules.limit) ctx.issues.push({ code: 'custom', message: '傭兵多於資料的同時上限', input: companions, path: ['companions'] })
     let expandedItems = 0
@@ -233,13 +244,40 @@ export type SaveParseResult =
 
 const versionProbe = z.object({ version: z.int() })
 
+// 海岸開放前，聖殿最南兩格可停留、記點或留下物品。新出口內側仍是原區、原欄。
+function migrateTempleExit(tile: SaveData['player']) {
+  if (tile.mapId === 'temple' && tile.y === 51 && (tile.x === 11 || tile.x === 12)) tile.y = 50
+}
+
+// 只改驗證後的副本。舊紀錄沒有死亡前的級內經驗，從目前進度往回推，
+// 若已練回 50 級，尚未復原的 50 級損失全按新比例計。
+function migrateExperience(character: SaveData['character']) {
+  const { fromLevel, multiplier } = experienceCurveRules.highLevel
+  let gap = Math.max(0, totalExperience(fromLevel, 0) - totalExperience(character.level, character.exp))
+  if (character.level >= fromLevel) character.exp *= multiplier
+  for (const record of [...character.recoveryRecords].reverse()) {
+    const loss = record.expLost
+    if (record.level === fromLevel) record.expLost += Math.max(0, loss - gap) * (multiplier - 1)
+    if (record.level > fromLevel) record.expLost *= multiplier
+    gap = Math.max(0, gap - loss)
+  }
+}
+
 /** 驗證任意值是否為目前版本的存檔（職業 id 以 classes 為準，HP／MP 上限含 gear 的裝備加成）；失敗時回報原因，不丟例外。 */
 export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveParseResult {
   const probe = versionProbe.safeParse(raw)
   if (probe.success && probe.data.version !== saveVersion) return { ok: false, reason: 'unsupported-version' }
   const result = saveSchemaFor(classes, gear).safeParse(raw)
-  if (result.success) return { ok: true, save: result.data }
-  return { ok: false, reason: 'invalid-structure', detail: result.error.issues[0]?.path.join('.') }
+  if (!result.success) return { ok: false, reason: 'invalid-structure', detail: result.error.issues[0]?.path.join('.') }
+  const save = result.data
+  if (save.experienceCurveVersion === undefined) {
+    migrateTempleExit(save.player)
+    if (save.resumeEffects?.hearthMark) migrateTempleExit(save.resumeEffects.hearthMark)
+    for (const drop of save.groundItems) migrateTempleExit(drop)
+    migrateExperience(save.character)
+    save.experienceCurveVersion = experienceCurveVersion
+  }
+  return { ok: true, save }
 }
 
 /** 從 JSON 文字讀入存檔（匯入檔案、localStorage 都走這裡）。 */

@@ -180,15 +180,56 @@ describe('復原紀錄：存檔', () => {
     return createGame({ world: singleMapWorld(arena), random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, deathRules: loadRules, save: parsed.save })
   }
 
+  it.each([
+    { level: 98, exp: 137_658_687, losses: [[99, 15_295_409]], converted: [61_181_636], restored: { level: 99, exp: 0 } },
+    // 死前 50 級又 100 點，降級後距 50 級差 1,470,432 點。
+    { level: 49, exp: 12_534_644, losses: [[50, 1_470_532]], converted: [1_470_832], restored: { level: 50, exp: 400 } },
+    { level: 49, exp: 11_134_137, losses: [[50, 1_470_532], [49, 1_400_507]], converted: [1_470_832, 1_400_507], restored: { level: 50, exp: 400 } },
+    { level: 50, exp: 10, losses: [[50, 1_470_532]], converted: [5_882_128], restored: { level: 50, exp: 5_882_168 } },
+  ])('舊存檔 $level 級 $exp 點經驗：保留復原價格、期限與跨級進度', ({ level, exp, losses, converted, restored }) => {
+    const save = start(1000).save(savedAt)
+    if (!save) throw new Error('存檔失敗')
+    delete save.experienceCurveVersion
+    const recoveryRecords = losses.map(([atLevel, expLost], i) => ({ id: i + 1, level: atLevel, expLost, price: 50, remainingMs: 123_000 }))
+    const character = { ...save.character, level, exp, highestLevel: restored.level, unspentPoints: 2, recoveryRecords, nextRecordId: losses.length + 1 }
+    const parsed = parseSave({ ...save, character }, testClasses, saveGear)
+    if (!parsed.ok) throw new Error('舊存檔應該能讀回')
+    const game = reload(createGame({ world: singleMapWorld(arena), random: mulberry32(1), monsterKinds: { wolf }, items: testItems, skills: testSkills, classes: testClasses, ...gearData, deathRules: rules, save: parsed.save }))
+    expect(recordsOf(game)).toEqual(recoveryRecords.map((record, i) => ({ ...record, expLost: converted[i] })))
+    for (const record of recoveryRecords) expect(game.dispatch({ type: 'restore-experience', recordId: record.id })).toEqual({ ok: true })
+    expect(game.snapshot().character).toMatchObject({ ...restored, highestLevel: restored.level, unspentPoints: 2, recoveryRecords: [] })
+    expect(game.snapshot().inventory.gold).toBe(1000 - 50 * losses.length)
+  })
+
+  it('拒絕超過該版整級需求或會造成溢位的經驗損失', () => {
+    const save = start(1000).save(savedAt)
+    if (!save) throw new Error('存檔失敗')
+    const record = { id: 1, level: 99, expLost: Number.MAX_SAFE_INTEGER, price: 1, remainingMs: 100 }
+    const character = { ...save.character, level: 98, highestLevel: 99, recoveryRecords: [record], nextRecordId: 2 }
+    const oversized = { ...character, recoveryRecords: [{ ...record, expLost: 152_954_097 }] }
+    expect(parseSave({ ...save, experienceCurveVersion: undefined, character: oversized }, testClasses, saveGear)).toMatchObject({ ok: false, reason: 'invalid-structure' })
+    for (const experienceCurveVersion of [undefined, 2]) {
+      expect(parseSave({ ...save, experienceCurveVersion, character }, testClasses, saveGear)).toMatchObject({ ok: false, reason: 'invalid-structure' })
+    }
+  })
+
   it('存出再讀入：三筆紀錄、編號計數與剩餘時間原樣保留，期限沒有被重置', () => {
     const game = start(0)
-    for (let times = 0; times < 3; times++) dieOnce(game)
+    const deathTimes: number[] = []
+    for (let id = 1; id <= 3; id++) {
+      expect(deathOf(dieOnce(game))).toMatchObject({ recordId: id })
+      deathTimes.push(game.snapshot().timeMs)
+      expect(recordsOf(game)?.at(-1)).toMatchObject({ id, remainingMs: 600_000 })
+    }
+    expect(deathTimes.slice(1).map((time, index) => time - deathTimes[index])).toEqual([1350, 1300])
+    expect(recordsOf(game)?.map(record => record.remainingMs)).toEqual([597_350, 598_700, 600_000])
     game.advance(100_000)
+    expect(recordsOf(game)?.map(record => record.remainingMs)).toEqual([497_350, 498_700, 500_000])
 
     const loaded = reload(game)
 
     expect(recordsOf(loaded)).toEqual(recordsOf(game))
-    expect(recordsOf(loaded)?.map(record => record.remainingMs)).toEqual([497_400, 498_700, 500_000])
+    expect(recordsOf(loaded)?.map(record => record.remainingMs)).toEqual([497_350, 498_700, 500_000])
     dieOnce(loaded)
     expect(recordsOf(loaded)?.map(record => record.id)).toEqual([2, 3, 4])
   })

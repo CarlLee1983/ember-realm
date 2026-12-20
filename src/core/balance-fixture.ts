@@ -1,6 +1,5 @@
 import { balanceStrategies, type BotStrategy } from '../data/balance-strategies'
 import { balanceTargets } from '../data/balance-targets'
-import { growthRules } from '../data/character'
 import { formRules } from '../data/forms'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
@@ -8,7 +7,7 @@ import { quests } from '../data/quests'
 import { teleportRules } from '../data/teleport'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
-import { gearScore, questTargetsZone, restores, usableBy } from './balance-bot-support'
+import { gearScore, pointPlan, questTargetsZone, restores, usableBy } from './balance-bot-support'
 import { targetsOf, wearRankOf } from './balance-bot-gear'
 import { balanceGear, createBalanceGame } from './balance-game'
 import { earnedLevelPoints } from './character'
@@ -107,12 +106,7 @@ export function zoneFixture(classId: string, zoneId: string, { strategy = balanc
     }),
   )
 
-  const attributes = { ...base.character.attributes }
-  const rotation = strategy.pointRotation
-  for (let index = 0; index < earnedLevelPoints(level); index += 1) {
-    const key = rotation[index % rotation.length] ?? 'str'
-    attributes[key] = Math.min(growthRules.attributeHardCap, attributes[key] + 1)
-  }
+  const { attributes, unspentPoints } = pointPlan(classDef, strategy, earnedLevelPoints(level))
 
   const charmMs = Math.max(0, teleportRules.charmDurationMs - zoneIndex * windowMidMs)
   const timed = (itemId: string) => items[itemId]?.timed !== undefined
@@ -135,7 +129,7 @@ export function zoneFixture(classId: string, zoneId: string, { strategy = balanc
   const visitedSettlements = visited.slice(0, visited.findIndex(settlement => settlement.id === zone.settlement) + 1).map(settlement => settlement.id)
   const save: SaveData = {
     ...base,
-    character: { ...base.character, level, highestLevel: level, exp: 0, attributes, hp: hpMax, mp: mpMax, unspentPoints: 0 },
+    character: { ...base.character, level, highestLevel: level, exp: 0, attributes, hp: hpMax, mp: mpMax, unspentPoints },
     inventory,
     hotbar,
     learnedSkills,

@@ -102,12 +102,12 @@ describe('等級任務的內容規則：正式資料', () => {
     expect(questProblems(formal)).toEqual([])
   })
 
-  it('節點等級對齊第二據點入口、第三據點入口與最後一區入口：15、27、41', () => {
-    expect(questRules.nodeLevels).toEqual([15, 27, 41])
+  it('保留原有三個節點，引燈港開放 50、65 級任務', () => {
+    expect(questRules.nodeLevels).toEqual([15, 27, 41, 50, 65])
   })
 
-  it('節點只在有練功區從該等級起時生效：15 級（第四區）、27 級（第六區）與 41 級（第八區）三個節點都生效', () => {
-    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from)).map(zone => zone.id)).toEqual(['rust-waste', 'grey-marsh', 'dim-temple'])
+  it('節點只在有練功區從該等級起時生效：回燈塔加入後五個節點都生效', () => {
+    expect(formalWorld.zones.filter(zone => questRules.nodeLevels.some(level => level === zone.levels.from)).map(zone => zone.id)).toEqual(['rust-waste', 'grey-marsh', 'dim-temple', 'shoal', 'tower'])
   })
 })
 

@@ -39,7 +39,7 @@ html #overlay .trade-shop.window.smith-open {
 #overlay .smith-open .shop-nav .trade-balances span { white-space:nowrap; }
 #overlay .smith-open .smith-tools {
   display:grid;
-  grid-template-columns:repeat(4,1fr) 1.55fr 1.33fr;
+  grid-template-columns:repeat(5,1fr) 1.65fr 1.33fr;
   gap:3px;
   margin:6px 0;
 }

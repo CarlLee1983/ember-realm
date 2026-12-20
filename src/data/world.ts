@@ -9,18 +9,23 @@ import { fieldMap } from './field-map'
 import { keepMap } from './keep-map'
 import { marshMap } from './marsh-map'
 import { mineMap } from './mine-map'
+import { portMap } from './port-map'
+import { shoalMap } from './shoal-map'
+import { dockMap } from './dock-map'
+import { sluiceMap } from './sluice-map'
+import { towerMap } from './tower-map'
 import { templeMap } from './temple-map'
 import { townMap } from './town-map'
 import { trainingZones } from './zones'
 import { wastesMap } from './wastes-map'
 
 /**
- * 沿一條路串起來的十張主線地圖：城鎮、野外、地城、第二據點餘燼渡、鏽蝕荒原、熄火礦坑、第三據點灰冠堡、灰沼、焦風峽谷、熄燈聖殿（據點與練功地圖交替）；
+ * 沿一條路串起來的主線地圖：城鎮、野外、地城、第二據點餘燼渡、鏽蝕荒原、熄火礦坑、第三據點灰冠堡、灰沼、焦風峽谷、熄燈聖殿、引燈港、鹽風灘、折桅船塢、逆潮水道、回燈塔；
  * 野外連向風鳴高地，地城可經沉鐘墓廊深入封印地庫。三張支線沿用各自練功區與回城點。
  * 新遊戲從第一個據點（城鎮）開始，回城與死亡重生去所在練功區綁定的據點（見 src/data/zones.ts）。
  */
 export const world: World = {
-  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
+  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, tower: towerMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
   start: 'town',
   zones: trainingZones,
 }

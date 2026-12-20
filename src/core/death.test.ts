@@ -77,13 +77,13 @@ describe('死亡懲罰：經驗與降級', () => {
     expect(game.snapshot().character).toMatchObject({ level: 1, exp: 0 })
   })
 
-  it('在等級上限（99 級，經驗恆為 0）死亡：以最後一段所需經驗 152,954,096 的 10% 計，降到 98 級', () => {
+  it('在等級上限（99 級，經驗恆為 0）死亡：以最後一段所需經驗 611,816,384 的 10% 計，降到 98 級', () => {
     const game = fight({ character: { level: 99, exp: 0, hp: 110 } })
 
     const events = dieOnce(game)
 
-    expect(deathOf(events)).toMatchObject({ expLost: 15_295_409, levelBefore: 99, levelAfter: 98 })
-    expect(game.snapshot().character).toMatchObject({ level: 98, highestLevel: 99, exp: 137_658_687 })
+    expect(deathOf(events)).toMatchObject({ expLost: 61_181_638, levelBefore: 99, levelAfter: 98 })
+    expect(game.snapshot().character).toMatchObject({ level: 98, highestLevel: 99, exp: 550_634_746 })
   })
 
   it('死亡後在出生點復活並發出 save-due，損失才撐得過重新載入', () => {

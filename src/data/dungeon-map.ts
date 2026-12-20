@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 地城（主廳，東側通往沉鐘墓廊）：石板地與牆隔出的幾個廳，上半是熔岩小鬼、下半是熔渣石像、東南角是首領熔鐵巨像；北端的出口回到野外，南端窄道的盡頭通往第二據點餘燼渡。 */
+/** 地城（主廳，東側通往沉鐘墓廊）：石板地與牆隔出的幾個廳，北廳是骷髏、中段是熔岩小鬼、下半是熔渣石像、東南角是首領熔鐵巨像；北端的出口回到野外，南端窄道的盡頭通往第二據點餘燼渡。 */
 export const dungeonMap = parseMap(
   [
     ',,,,,,,,,,,,,,,,,,,,,,,,############',
@@ -46,21 +46,26 @@ export const dungeonMap = parseMap(
   ],
   { x: 11, y: 1 },
   [
-    { kind: 'slag-bat', at: { x: 5, y: 10 } },
-    { kind: 'magma-imp', at: { x: 18, y: 10 } },
+    { kind: 'slag-bat', at: { x: 4, y: 12 } },
+    // 靠東廊的兩個哨位縮短巡邏，讓過路者能避開中廳的警戒範圍。
+    { kind: 'magma-imp', at: { x: 17, y: 14 }, patrolRadius: 1 },
     { kind: 'magma-imp', at: { x: 8, y: 17 } },
-    { kind: 'slag-bat', at: { x: 16, y: 17 } },
+    { kind: 'slag-bat', at: { x: 16, y: 17 }, patrolRadius: 1 },
     { kind: 'slag-golem', at: { x: 5, y: 24 } },
     { kind: 'slag-golem', at: { x: 18, y: 24 } },
     { kind: 'riveter', at: { x: 12, y: 29 } },
     { kind: 'anvil-back', at: { x: 3, y: 30 } },
-    { kind: 'chain-rat', at: { x: 4, y: 1 } },
-    { kind: 'tile-slime', at: { x: 19, y: 1 } },
+    { kind: 'bow-skeleton', at: { x: 4, y: 1 } },
+    { kind: 'bow-skeleton', at: { x: 19, y: 1 } },
+    { kind: 'rust-skeleton', at: { x: 8, y: 2 } },
+    { kind: 'rust-skeleton', at: { x: 15, y: 3 } },
+    { kind: 'rust-skeleton', at: { x: 7, y: 5 } },
+    { kind: 'rust-skeleton', at: { x: 22, y: 2 } },
     { kind: 'bellows-tick', at: { x: 1, y: 17 } },
     { kind: 'tallow-shade', at: { x: 22, y: 16 } },
     { kind: 'lock-jaw', at: { x: 4, y: 5 } },
-    { kind: 'grate-lurker', at: { x: 19, y: 5 } },
-    { kind: 'kiln-wasp', at: { x: 9, y: 7 } },
+    { kind: 'rust-skeleton', at: { x: 19, y: 5 } },
+    { kind: 'shield-skeleton', at: { x: 10, y: 7 } },
     { kind: 'salt-mummy', at: { x: 14, y: 7 } },
     { kind: 'chain-warden', at: { x: 8, y: 28 } },
     { kind: 'slag-seer', at: { x: 1, y: 22 } },

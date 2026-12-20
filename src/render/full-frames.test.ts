@@ -55,15 +55,15 @@ const sheets = new Set(framePaths(import.meta.glob('/public/frames/*/*.png')))
 it('高解析與備援圖集逐檔配對，每個戰鬥外觀都另有受擊圖', () => {
   const hd = framePaths(import.meta.glob('/public/frames-hd/*/*.png'))
   const impact = framePaths(import.meta.glob('/public/reactions/*/*.png'))
-  expect(sheets.size).toBe(318)
+  expect(sheets.size).toBe(349)
   expect(hd).toEqual([...sheets])
-  expect(impact).toHaveLength(292)
+  expect(impact).toHaveLength(317)
   expect(impact).toEqual(hd.filter(path => !path.startsWith('frames/npcs/')))
 })
 
-it('226 個基本外觀與可裝備武器都能取得整身圖集', () => {
+it('257 個基本外觀與可裝備武器都能取得整身圖集', () => {
   const actors = framePaths(import.meta.glob('/public/illustrations/{classes,forms,monsters,companions,npcs}/*.png'))
-  expect(actors).toHaveLength(226)
+  expect(actors).toHaveLength(257)
   for (const actor of actors) {
     expect(fullFrameKey(actor.replace('frames/', 'illustrations/'))).toBe(actor)
     expect(sheets.has(actor), actor).toBe(true)

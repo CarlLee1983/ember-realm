@@ -1,4 +1,6 @@
 import type Phaser from 'phaser'
+import { coastMaps } from './watercourse'
+import { beaconLamps } from './tower'
 import { trainingZones } from '../data/zones'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors } from '../data/art'
@@ -19,11 +21,37 @@ const scenery: Record<string, readonly string[]> = {
   marsh: ['willow', 'boat', 'shrine'],
   canyon: ['canyon-rock', 'watch-fire', 'campsite'],
   temple: ['shrine', 'ore', 'watch-fire'],
+  port: ['far-sail', 'boat'],
+  shoal: ['boat', 'far-sail'],
+  dock: ['far-sail', 'boat'],
+  sluice: ['boat', 'boat'],
+  tower: ['boat'],
+}
+
+/** 水面上的導引物只參與前景淡出，不把航道或可看穿的水格算成牆。 */
+export function seaMarks(id: string): readonly (Tile & { key: string, size: number, tilt?: number })[] {
+  if (id === 'tower') return beaconLamps
+  if (id === 'port') return [
+    { x: 9, y: 1, key: 'sea-lamp', size: 63 },
+    { x: 14, y: 1, key: 'sea-lamp', size: 63 },
+    { x: 14, y: 22, key: 'pennant', size: 82 },
+  ]
+  if (id === 'shoal') return [
+    { x: 10, y: 13, key: 'salt-post', size: 46 },
+    { x: 12, y: 21, key: 'pennant', size: 74 },
+    { x: 9, y: 36, key: 'pennant', size: 82 },
+  ]
+  return []
+}
+
+export function portalWarning(from: string, to: string) {
+  if (from === 'dock' && to === 'sluice') return '危險區\n死亡扣經驗、掉裝風險加倍\n休閒模式不掉裝'
 }
 
 export function decorImages(): readonly [string,string][] {
   const props = new Set([
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
+    'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
     'portal', 'gate', 'well', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
@@ -91,6 +119,55 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     }
     return 'terrain/ruin-0'
   }
+  if (id === 'tower') {
+    if (size === 2) return tile.y === 33 || tile.y === 12 || tile.y === 23 ? 'props/pillar' : 'props/stone-wall'
+    if (tile.x === 15 || tile.x === 22 && (tile.y === 14 || tile.y === 23)) return 'props/watch-fire'
+    if (tile.x === 11 || tile.x === 19 || tile.x === 26 && tile.y === 15) return 'props/pillar'
+    return 'terrain/ruin-0'
+  }
+  if (id === 'sluice') {
+    if (size === 3) {
+      if (tile.x === 12 || tile.x === 23 && tile.y === 11) return 'props/floodgate'
+      return tile.y === 11 ? 'props/stone-wall' : 'props/pillar'
+    }
+    if (size === 2) return tile.x === 32 ? tile.y === 19 ? 'props/bell' : 'props/pillar' : 'props/stone-wall'
+    if (tile.x === 9 && tile.y === 13 || tile.x === 16 && tile.y === 28) return 'props/sea-lamp'
+    return seed % 7 ? 'terrain/ruin-0' : 'props/watch-fire'
+  }
+  if (id === 'dock') {
+    if (size === 3) {
+      if (tile.x === 13 && tile.y === 11 || tile.x === 8 || tile.x === 4 && tile.y === 10) return 'props/hull'
+      if (tile.x === 16 && tile.y === 14) return 'props/net-rack'
+      return tile.x === 4 ? 'props/boathouse' : 'props/ferry-cargo'
+    }
+    if (size === 2) {
+      if (tile.x === 8 && tile.y === 14) return 'props/ballista'
+      if (tile.x === 23 && tile.y === 12 || tile.x === 11 && tile.y === 23) return 'props/anchor'
+      if (tile.x === 17 || tile.x === 4) return 'props/net-rack'
+      return tile.y % 5 === 0 ? 'props/sea-lamp' : 'props/ferry-cargo'
+    }
+    if (tile.x === 20 && tile.y === 28) return 'props/anchor'
+    return seed % 3 ? 'props/ferry-cargo' : 'props/sea-lamp'
+  }
+  if (id === 'shoal') {
+    if (tile.x === 4 || (tile.x === 9 && (tile.y === 15 || tile.y === 18))) return 'props/salt-post'
+    if (tile.x === 20 && tile.y === 8) return 'props/net-rack'
+    return size > 1 ? 'props/stone-wall' : 'terrain/ruin-0'
+  }
+  if (id === 'port') {
+    if (tile.x === 23) return 'props/sea-lamp'
+    const west = tile.x < 11, north = tile.y < 11
+    if (size === 3) return north ? west ? 'props/boathouse' : 'props/beacon'
+      : west ? 'props/shrine' : 'props/tent'
+    if (size === 2 && (tile.y === 3 || tile.y === 14)) return north
+      ? west ? 'props/net-rack' : 'props/well'
+      : west ? 'props/statue' : 'props/anvil'
+    if (size === 2) return north ? west ? 'props/stall' : 'props/bell'
+      : west ? 'props/altar' : 'props/weapon-rack'
+    if (tile.x === 16 && tile.y === 6) return 'props/chart'
+    if (tile.x === 7 || tile.x === 16) return 'props/sea-lamp'
+    return north === west ? 'props/ferry-cargo' : 'terrain/ruin-0'
+  }
   if (id === 'highlands') {
     if (tile.x >= 40 && tile.x <= 42 && tile.y >= 21 && tile.y <= 22) return size > 1 ? 'props/tent' : 'props/ferry-cargo'
     if (tile.x === 40 && tile.y === 26) return 'props/campsite'
@@ -136,7 +213,7 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (id === 'keep') return ['props/tower', 'props/statue', 'props/watch-fire', 'props/pillar'][seed % 4]
     return ['props/forge', 'props/stone-wall', 'props/watch-fire', 'props/ore', 'props/pillar'][seed % 5]
   }
-  if (!props || (size === 1 && seed % 3 === 0)) return native
+  if (!props?.length || (size === 1 && seed % 3 === 0)) return native
   return 'props/' + props[seed % props.length]
 }
 
@@ -213,10 +290,30 @@ export function paintMosaic(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, 
 }
 
 /** 以原畫中央無物件的區塊鏡射鋪底，避免重複畫出可穿過的建築。 */
-export function paintLandscape(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, map: GameMap, id: string, left: number, top: number) {
+export function paintLandscape(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, map: GameMap, id: string, left: number, top: number, paintTiles?: () => void) {
   const { width, height } = groundBounds(map)
   const image = (key: string) => scene.textures.get(key).getSourceImage() as HTMLImageElement
   const { fill, mend } = paintMosaic(scene, ctx, map, id)
+  if (coastMaps.has(id)) {
+    // 外海延伸到畫布邊緣，遠船必須在水面之後畫，朝北沿岸留出塔南側的回航視線。
+    ctx.save()
+    ctx.translate(-left, -top)
+    paintTiles?.()
+    ctx.shadowColor = '#061614bb'
+    ctx.shadowOffsetY = 3
+    ctx.shadowBlur = 5
+    for (const [i, key] of scenery[id].entries()) {
+      const at = project(i === 0 ? { x: 8, y: -2 } : { x: -3, y: 15 })
+      const size = i === 0 ? 54 : 42
+      ctx.save()
+      ctx.translate(at.x, at.y)
+      if (i) ctx.scale(-1, 1)
+      ctx.drawImage(image('props/' + key), -size / 2, -size * .86, size, size)
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
   if (id === 'field') {
     const from = project({ x: 0, y: deepStart })
     const mask = ctx.createLinearGradient(from.x - left + 32, from.y - top - 64, from.x - left - 32, from.y - top + 64)
@@ -268,7 +365,7 @@ export function paintLandscape(scene: Phaser.Scene, ctx: CanvasRenderingContext2
       if (gap < 10 || gap > 100) continue
       const at = project({ x, y })
       const list = scenery[biome(id, y)]
-      if (!list) continue
+      if (!list?.length) continue
       const key = id === 'field' && n % 8 ? 'ash-tree' : list[(n >>> 13) % list.length]
       const spacing = key === 'ash-tree' ? .36 : .4
       if (props.some(p => Math.hypot(p.x - at.x, p.y - at.y) <
@@ -305,6 +402,12 @@ export function paintLandscape(scene: Phaser.Scene, ctx: CanvasRenderingContext2
     ctx.save()
     ctx.fillStyle = shade
     ctx.fillRect(0, 0, width, height)
+    ctx.restore()
+  }
+  if (paintTiles) {
+    ctx.save()
+    ctx.translate(-left, -top)
+    paintTiles()
     ctx.restore()
   }
 }
@@ -365,8 +468,65 @@ export function lightPool(ctx: CanvasRenderingContext2D, tile: Tile, radius: num
   ctx.restore()
 }
 
+export function channelInlays(id: string): { teeth: Point[], lines: [Point, Point][] } {
+  if (id === 'dock') return { teeth: [{ x: 11.5, y: 36 }], lines: [] }
+  if (id !== 'sluice') return { teeth: [], lines: [] }
+  return {
+    teeth: [{ x: 23.5, y: 3 }, { x: 24, y: 17 }, { x: 24, y: 29 }],
+    lines: [
+      [{ x: 13, y: 8 }, { x: 24, y: 8 }],
+      [{ x: 13, y: 8 }, { x: 13, y: 17 }],
+      [{ x: 13, y: 17 }, { x: 19, y: 17 }],
+      [{ x: 30, y: 17 }, { x: 30, y: 27 }],
+      [{ x: 24, y: 27 }, { x: 30, y: 27 }],
+    ],
+  }
+}
+
+/** 銅邊水位線只標支渠；雙齒跨過入口兩格，進閘前後都能看見。 */
+function paintChannels(ctx: CanvasRenderingContext2D, id: string) {
+  const { teeth, lines } = channelInlays(id)
+  for (const [a, b] of lines) {
+    const at = project(a)
+    const span = (b.x - a.x + b.y - a.y) * TILE.width / 2
+    ctx.save()
+    ctx.transform(a.x === b.x ? -1 : 1, .5, a.x === b.x ? 1 : -1, .5, at.x, at.y)
+    ctx.fillStyle = '#132627b8'
+    ctx.fillRect(-3, -4, span + 6, 8)
+    ctx.fillStyle = '#65c8bca6'
+    ctx.fillRect(-3, -1, span + 6, 2)
+    ctx.fillStyle = '#edbd72bb'
+    for (let x = 0; x <= span; x += 8) ctx.fillRect(x, -5, 1.5, x % 32 === 0 ? 10 : 3)
+    ctx.restore()
+  }
+  for (const tile of teeth) {
+    const at = project(tile)
+    lightPool(ctx, tile, 102, '#e6532066')
+    ctx.save()
+    ctx.transform(1, .5, -1, .5, at.x, at.y)
+    for (const x of [-16, 16]) {
+      ctx.beginPath()
+      ctx.moveTo(x - 12, -10)
+      ctx.lineTo(x, -2)
+      ctx.lineTo(x + 12, -10)
+      ctx.lineTo(x, 14)
+      ctx.closePath()
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#30110c'
+      ctx.stroke()
+      ctx.fillStyle = '#bc441f'
+      ctx.fill()
+      ctx.lineWidth = 1
+      ctx.strokeStyle = '#ffc575'
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+}
+
 const regionalTint: Record<string, string> = {
   dungeon: '#2d0e0450',
+  sluice: '#0b243836',
   crypt: '#062c352c',
   vault: '#2609342c',
   highlands: '#c8832c17',
@@ -378,6 +538,7 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     const reach = (map.width + map.height) * TILE.width / 2
     ctx.fillRect(-reach, -TILE.height * 3, reach * 2, reach)
   }
+  if (id === 'dock' || id === 'sluice') paintChannels(ctx, id)
   for (const shop of shops) {
     if (shop.map !== id || shop.right >= map.width) continue
     const center = { x: (shop.x + shop.right) / 2, y: (shop.y + shop.bottom) / 2 }

@@ -2,6 +2,7 @@ import { gripConflict, usableBy } from '../../core/equipment'
 import type { Game, Snapshot } from '../../core/game'
 import { itemInfo } from '../../core/items'
 import { countMaterial, previewCraft } from '../../core/smith'
+import { coastGear } from '../../data/coast-gear'
 import { offhandSlotId, weaponSlotId } from '../../data/equipment'
 import { items } from '../../data/items'
 import { recipes } from '../../data/smith'
@@ -16,7 +17,7 @@ import './smith-window.css'
 
 export function createSmithWindow() {
   let category = '全部'
-  let brand = false
+  let series: '燼紋' | '海岸' | null = null
   let listTop = 0
   let detailTop = 0
   let own = false
@@ -41,11 +42,14 @@ export function createSmithWindow() {
       tools.append(toggle)
     }
     for (const label of ['全部','武器','防具']) filter(label, category === label, () => { category = label })
-    filter('燼紋', brand, () => { brand = !brand })
+    for (const label of ['燼紋','海岸'] as const) filter(label, series === label, () => {
+      series = series === label ? null : label
+    })
     filter('本職適用', own, () => { own = !own })
     filter('可製作', ready, () => { ready = !ready })
     const rows = recipes.flatMap(recipe => {
-      if (brand && !recipe.id.startsWith('brand-')) return []
+      if (series === '燼紋' && !recipe.id.startsWith('brand-')) return []
+      if (series === '海岸' && !Object.hasOwn(coastGear, recipe.itemId)) return []
       const item = itemInfo(items, recipe.itemId)!
       if (category !== '全部' && item.kind !== (category === '武器' ? 'weapon' : 'armor')) return []
       const classes = Object.entries(game.classes).filter(([classId, classDef]) =>

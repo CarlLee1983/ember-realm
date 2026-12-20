@@ -1,10 +1,13 @@
 import { connectionsFrom, outdoorRegions, physicalMap, regionAt, sameSpace, toWorld } from './core/overland'
 import { isWalkable, type GameMap, type Tile } from './core/map'
+import type { Landmark } from './atlas-chart'
+import { towerLookout } from './data/tower-map'
 import type { World } from './core/world'
 
 /** 保留地標的當地座標，地形則從實際可行走的世界裁出，含歸北方獵場的接道路段。 */
-export function atlasRegion(world: World, id: string): GameMap {
+export function atlasRegion(world: World, id: string): GameMap & { landmarks?: Landmark[] } {
   const area = world.maps[id]
+  if (id === 'tower') return { ...area, landmarks: [{ at: towerLookout, label: '船形刻痕 · 望海臺' }] }
   const region = outdoorRegions(world).find(r => r.id === id)
   if (!region) return area
   const map = physicalMap(world,id)

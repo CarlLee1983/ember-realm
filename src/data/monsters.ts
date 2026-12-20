@@ -1,3 +1,4 @@
+import { coastMonsterKinds } from './monsters-coast'
 import { wildlife } from './monsters-wildlife'
 import type { LootTable } from './loot'
 import type { SkillDef } from './skills'
@@ -350,7 +351,7 @@ const originalKinds: MonsterKinds = {
     defense: 8,
     hit: 22,
     dodge: 4,
-    magicResist: 3,
+    magicResist: 2,
     attackIntervalMs: 2200,
     exp: 5.5,
     reputation: 2,
@@ -468,7 +469,7 @@ const originalKinds: MonsterKinds = {
         { itemId: 'ember-gloves', ratio: 1 },
         { itemId: 'ember-boots', ratio: 1 },
         { itemId: 'ember-essence', ratio: 0.5 },
-        { itemId: 'slag-bow', ratio: 1.1 },
+        { itemId: 'slag-bow', ratio: 0.8 },
         { itemId: 'ember-scepter', ratio: 1.6 },
         { itemId: 'slag-hauberk', ratio: 1 },
         { itemId: 'ember-silk-robe', ratio: 1 },
@@ -616,7 +617,7 @@ const originalKinds: MonsterKinds = {
       boss: true,
       entries: [
         { itemId: 'packlord-maul', ratio: 1.5 },
-        { itemId: 'packlord-plate', ratio: 1.5 },
+        { itemId: 'packlord-plate', ratio: 1.15 },
         { itemId: 'wolf-fang', ratio: 1 },
         { itemId: 'charred-hide', ratio: 1 },
         { itemId: 'wolf-pelt', ratio: 3 },
@@ -677,4 +678,4 @@ const originalKinds: MonsterKinds = {
   ...keepMonsterKinds,
 }
 
-export const monsterKinds: MonsterKinds = { ...originalKinds, ...wildlife(originalKinds) }
+export const monsterKinds: MonsterKinds = { ...originalKinds, ...wildlife(originalKinds), ...coastMonsterKinds }

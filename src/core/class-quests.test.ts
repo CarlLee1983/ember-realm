@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { balanceStrategies } from '../data/balance-strategies'
 import { classes } from '../data/classes'
 import { items } from '../data/items'
+import { monsterKinds } from '../data/monsters'
 import { quests as formalQuests, type QuestDef } from '../data/quests'
 import { skills } from '../data/skills'
 import type { GameEvent } from './events'
-import type { Game } from './game'
-import { bossKind, collectUntil, createGameWithInventory, monsterKind, noGear, type PackFixture, type TestGameOptions } from './test-support'
+import { world } from '../data/world'
+import { createGame, type Game } from './game'
+import { parseSave } from './save'
+import { bossKind, collectUntil, createGameWithInventory, gameOptionsOf, monsterKind, noGear, saveGear, wearing, type PackFixture, type TestGameOptions } from './test-support'
 import { questWorld } from './test-quests'
 
 /**
@@ -117,4 +121,44 @@ describe('焰語者 27 級任務多給的高階召喚書', () => {
     expect(ready.dispatch({ type: 'use-item', itemId: 'book-call-forge-wraith' })).toEqual({ ok: true })
     expect(ready.snapshot().skills.map(skill => skill.id)).toContain('call-forge-wraith')
   })
+})
+
+describe('引燈港的等級任務', () => {
+  function reportAtPort(classId: string, level: number, itemId: string, quantity: number, reward: string) {
+    const quest = formalQuests.find(q => q.classId === classId && q.level === level)
+    expect(quest).toMatchObject({ npc: 'port-lamplighter', objective: { kind: 'collect', itemId, quantity } })
+    const questId = quest!.id
+    const options = { items, skills, classes, monsterKinds, quests: formalQuests, classId, points: balanceStrategies[classId]!.creation, character: { level } }
+    const base = createGameWithInventory(world, { gold: 0, pack: [{ itemId, quantity }], ...wearing({ ring: ['hearth-ring', null] }) }, options)
+    const save = base.save(new Date('2026-12-20T00:00:00Z'))!
+    const before = createGame({ ...gameOptionsOf(world, options), save: { ...save, player: { mapId: 'port', x: 13, y: 9 } } })
+    expect(before.dispatch({ type: 'accept-quest', questId })).toEqual({ ok: true })
+    const parsed = parseSave(before.save(new Date('2026-12-20T00:00:00Z')), classes, { ...saveGear, items })
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed))
+    const game = createGame({ ...gameOptionsOf(world, options), save: parsed.save })
+    expect(game.snapshot().mapId).toBe('port')
+    expect(game.dispatch({ type: 'report-quest', questId })).toEqual({ ok: true })
+    expect(packOf(game)).toEqual([[reward, 0, 1]])
+    expect(game.snapshot().inventory.pack[0]?.item).toMatchObject({ rarity: 'rare', classRestriction: [classId], minLevel: level })
+    return game
+  }
+
+  it.each([
+    ['warden', 'warden-salt-gauntlets'],
+    ['ashhunter', 'ashhunter-salt-bow'],
+    ['flamespeaker', 'flamespeaker-salt-staff'],
+    ['smokewalker', 'smokewalker-salt-daggers'],
+    ['bladedancer', 'bladedancer-salt-whirlblade'],
+    ['lampbearer', 'lampbearer-salt-lampstaff'],
+  ] as const)('%s 不必先完成舊任務，50 級交六片鹽玻璃換專屬裝備', (classId, reward) => {
+    reportAtPort(classId, 50, 'salt-glass', 6, reward)
+  })
+
+  it.each(['warden', 'ashhunter', 'flamespeaker', 'smokewalker', 'bladedancer', 'lampbearer'])(
+    '%s 65 級交八片舊燈鏡，重載後仍能領戒指並與歸途戒指同戴', classId => {
+      const itemId = classId + '-beacon-ring'
+      const game = reportAtPort(classId, 65, 'old-lens', 8, itemId)
+      expect(game.dispatch({ type: 'equip', itemId, slot: 'ring', index: 1 })).toEqual({ ok: true })
+      expect(game.snapshot().inventory.equipment.ring).toMatchObject([{ id: 'hearth-ring' }, { id: itemId }])
+    })
 })

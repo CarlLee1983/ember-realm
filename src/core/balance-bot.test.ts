@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { classes } from '../data/classes'
 import { rateRules } from '../data/rates'
 import { runBalanceBot } from './balance-bot'
 import { lowHpResponse } from './balance-bot-support'
@@ -27,6 +28,14 @@ describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
     expect(result.questsDone.map(entry => entry.questId)).toEqual(['bladedancer-marsh-dance'])
     expect(result.killsByKind['bog-bone-beast']).toBeGreaterThanOrEqual(30)
   }, 180_000)
+
+  for (const classId of Object.keys(classes)) {
+    it(classId + '：50 級穿聖殿裝備，付費傳送到引燈港後能在鹽風灘開始狩獵', () => {
+      const result = run(classId, 'shoal', 3)
+      expect(result.teleports).toEqual({ charm: 0, teleporter: 1, gold: 3000 })
+      expect(result.kills).toBeGreaterThan(0)
+    }, 60_000)
+  }
 
   it('第一個據點的區不必傳送', () => {
     expect(run('warden', 'near-field', 3).teleports).toEqual({ charm: 0, teleporter: 0, gold: 0 })
@@ -324,4 +333,19 @@ it('首領戰沒補血藥，即使站在預警內也只在血量低於四分之�
   expect(lowHpResponse(0.3, state)).toBeNull()
   expect(lowHpResponse(0.25, state)).toBeNull()
   expect(lowHpResponse(0.24, state)).toBe('escape')
+})
+
+it('焰語者讀取已跳過智力上限的進度，下一點照輪替分給精神', () => {
+  const save = zoneFixture('flamespeaker', 'dim-temple')
+  // 65 級可配 36 點。先配 35 點（智力 16、體質 10、精神 9），剩下一點。
+  const attributes = { str: 5, dex: 7, con: 20, int: 35, spi: 24 }
+  let allocated
+  runBalanceBot({
+    classId: 'flamespeaker', rates: rateRules.defaults, seed: 1, limitMs: MINUTE,
+    cell: { zone: 'dim-temple', save: { ...save, character: { ...save.character, level: 65, highestLevel: 65, attributes, unspentPoints: 1 } } },
+    onEvent(_event, snap) {
+      if (snap.character?.unspentPoints === 0) allocated ??= snap.character.attributes
+    },
+  })
+  expect(allocated).toEqual({ str: 5, dex: 7, con: 20, int: 35, spi: 25 })
 })

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { monsterKinds } from './data/monsters'
-import { monsters, searchEntries } from './bestiary-data'
+import { allies, monsters, residents, searchEntries } from './bestiary-data'
 
 it('織網蛛的防卷特產列在前面，圖鑑不會調動實際掉寶順序', () => {
   const loot = monsterKinds['web-spinner'].loot!.entries
@@ -28,4 +28,42 @@ it('搜尋武券會找到武卷特產，完整品名優先列出特產並保留�
   expect(searchEntries(pair, '武器強化卷軸', other.group)).toEqual([other])
   expect(searchEntries(pair, '武器強化卷軸', '', adder.zone)).toEqual([adder])
   expect(searchEntries(pair, '')).toEqual(pair)
+})
+
+it('在圖鑑查到引燈港傭兵的招募地點、港口傳送費與老引燈人的委託', () => {
+  for (const id of ['merc-port-pike', 'merc-port-arbalist']) {
+    expect(allies().find(entry => entry.id === id)?.lines).toContainEqual(['據點', '引燈港 · 招募官'])
+  }
+  const npcs = residents()
+  expect(npcs.find(entry => entry.id === 'port-teleporter')?.lines).toContainEqual(['傳送至此', '到訪後可從其他據點傳送至此，需 3000 金幣。'])
+  expect(npcs.find(entry => entry.id === 'port-lamplighter')?.lines).toContainEqual(['委託', expect.stringContaining('50')])
+})
+
+it('寄殼王的圖鑑顯示重生間隔', () => {
+  expect(monsters().find(entry => entry.id === 'shell-king')?.lines).toContainEqual(['重生', '擊敗後 16 分鐘'])
+})
+
+it('居民圖鑑能以任務物品反查老引燈人，並保留灰冠堡的委託', () => {
+  const npcs = residents()
+  expect(searchEntries(npcs, '舊燈鏡').map(entry => entry.id)).toEqual(['port-lamplighter'])
+  expect(searchEntries(npcs, '熄燈殘芯').map(entry => entry.id)).toEqual(['keep-marshal'])
+  const giver = npcs.find(entry => entry.id === 'port-lamplighter')!
+  expect(giver.lines).toContainEqual(['65 級', '收集舊燈鏡 × 8'])
+})
+
+it('按地城獵場或起始座標找一般怪，跨樓層的種類分開列出數量', () => {
+  const entries = monsters()
+  const north = searchEntries(entries, '地城北廳')
+  expect(north.map(e => e.id).sort()).toEqual(['bow-skeleton', 'rust-skeleton', 'shield-skeleton'])
+  for (const [id, count] of [['rust-skeleton', 5], ['shield-skeleton', 1], ['bow-skeleton', 2]] as const) {
+    expect(north.find(e => e.id === id)?.lines).toContainEqual(['獵場', expect.stringContaining('地城北廳 ' + count + ' 隻')])
+  }
+  const [ogre] = searchEntries(entries, '沉鐘墓廊東翼')
+  expect(ogre.id).toBe('kiln-ogre')
+  expect(ogre.lines).toContainEqual(['獵場', expect.stringContaining('沉鐘墓廊東翼 5 隻')])
+  expect(searchEntries(entries, '(36, 3)')).toContain(ogre)
+  const guard = entries.find(e => e.id === 'chain-warden')!
+  expect(guard.lines.filter(([label]) => label === '獵場').map(([,text]) => text)).toEqual([
+    expect.stringContaining('地城 2 隻'), expect.stringContaining('沉鐘墓廊 2 隻'), expect.stringContaining('封印地庫 3 隻'),
+  ])
 })

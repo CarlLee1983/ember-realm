@@ -32,7 +32,7 @@ test.describe('同伴列', () => {
     await expect(bar(page)).toBeVisible()
     await expect(page.getByTestId('companion-slots')).toHaveText('名額 1 / 1')
     const row = rowOf(page, '爐邊刀手')
-    await expect(row.getByTestId('companion-hp')).toHaveText('105 / 105')
+    await expect(row.getByTestId('companion-hp')).toHaveText('195 / 195')
     await expect(row.getByTestId('companion-minutes')).toHaveText('剩 30 分鐘')
     await expect(page.getByTestId('companion-all')).toHaveCount(0)
     for (const name of ['跟隨', '攻擊', '待命', '解散']) await expect(row.getByRole('button', { name: `${name}爐邊刀手` })).toBeVisible()

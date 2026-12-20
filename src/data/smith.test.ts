@@ -17,8 +17,8 @@ import { isMaterial, isSmith, recipeOf, recipes, reservedFor } from './smith'
 import { weaponTypes } from './weapons'
 import { trainingZones } from './zones'
 
-it('三城工坊可委託蛾翼短刃，追蹤只留一份材料', () => {
-  expect(['hearth-smith', 'ferry-chandler', 'keep-armorer'].every(isSmith)).toBe(true)
+it('四處工坊可委託蛾翼短刃，追蹤只留一份材料', () => {
+  expect(['hearth-smith', 'ferry-chandler', 'keep-armorer', 'port-merchant'].every(isSmith)).toBe(true)
   expect(isSmith('hearth')).toBe(false)
   expect(recipes[0]?.id).toBe('veil-fang')
   expect(recipeOf('veil-fang')).toEqual({
@@ -64,7 +64,7 @@ it('九件燼紋裝只在工坊取得，沿用職業的武器類型與防具材�
   })
 })
 
-it('八區都有各職慣用武器與三種護甲，武器類型齊全', () => {
+it('十二區都有各職慣用武器與三種護甲，武器類型齊全', () => {
   expect(new Set(recipes.flatMap(({ itemId }) => items[itemId]?.weaponType ?? []))).toEqual(new Set(Object.keys(weaponTypes)))
   for (const zone of trainingZones) {
     const gear = recipes.map(({ itemId }) => items[itemId]).filter(item =>
@@ -80,7 +80,7 @@ it('八區都有各職慣用武器與三種護甲，武器類型齊全', () => {
 
 it('成品能強化，每配方只用當前或先前獵場一般怪可農的材料，六職均可負重', () => {
   expect(new Set(recipes.map(recipe => recipe.id)).size).toBe(recipes.length)
-  expect(merchants.filter(npc => isSmith(npc.id))).toHaveLength(3)
+  expect(merchants.filter(npc => isSmith(npc.id))).toHaveLength(4)
   const capacity = Math.min(...Object.values(classes).map(def => def.base.carryCapacity))
   const routes = hopsFrom(huntWorld, huntWorld.start)
   const reachable = Object.entries(huntWorld.maps).flatMap(([mapId, map]) => {
@@ -114,6 +114,24 @@ it('成品能強化，每配方只用當前或先前獵場一般怪可農的材�
     }
     expect(Math.max(weight, gear.weight), id).toBeLessThan(capacity)
   }
+})
+
+it.each([
+  ['shoal', 'brine-shell', 'ray-fin'], ['dock', 'tar-rope', 'hull-rivet'],
+  ['sluice', 'sluice-scale', 'valve-tooth'], ['tower', 'mirror-wing', 'beacon-wick'],
+])('%s 的九張配方在當區就能湊齊，任務物不作鍛材', (id, first, second) => {
+  const zone = trainingZones.find(zone => zone.id === id)!
+  const local = recipes.filter(recipe => recipe.id.startsWith(id + '-'))
+  expect(local).toHaveLength(9)
+  for (const recipe of local) {
+    expect(recipe.materials.map(part => part.itemId)).toEqual([first, second])
+  }
+  for (const material of [first, second]) {
+    const sources = zoneMonsters(zone).filter(kind => huntKinds[kind].loot?.entries.some(entry => entry.itemId === material))
+    expect(sources).toHaveLength(2)
+  }
+  expect(isMaterial('salt-glass')).toBe(false)
+  expect(isMaterial('old-lens')).toBe(false)
 })
 
 it('每張配方的工錢不超過該區十隻普通怪的預期金幣，除入門兩件外製作轉賣不優於直接售料', () => {

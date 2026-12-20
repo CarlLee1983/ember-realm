@@ -50,7 +50,7 @@ export function monstersOnEntry(s: Session, arrival?: Tile): readonly MonsterSta
   const index = monsters.findIndex(({ home }) => home.x === arrival.x && home.y === arrival.y)
   if (index < 0) return monsters
   const monster = monsters[index]
-  const free = freeTileNear(s.map, monster.home, monsters.map(m => m.home))
+  const free = freeTileNear(s.map, monster.home, monsters.map(m => m.home), s.monsterPathfinder)
   if (free) {
     monsters[index] = { ...monster, position: free }
   } else {
@@ -66,7 +66,7 @@ export function respawnBossesDue(s: Session) {
   s.map.bossSpawns.forEach((spawn, index) => {
     const at = s.respawnAt[spawn.id]
     if (at === undefined || s.timeMs < at) return
-    const free = freeTileNear(s.map, spawn.at, occupiedTiles(s))
+    const free = freeTileNear(s.map, spawn.at, occupiedTiles(s), s.monsterPathfinder)
     if (!free) return
     const boss = spawnBoss(s.map, s.monsterKinds, index, free)
     s.monsters = [...s.monsters, boss].sort((a, b) => a.id - b.id)

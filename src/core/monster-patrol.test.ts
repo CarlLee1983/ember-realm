@@ -268,14 +268,81 @@ it('地城東側地獄犬先預警四格，獄火吐息命中後追近肉搏', (
   expect(collectUntil(game, found => found.some(melee), 5000).some(melee)).toBe(true)
 })
 
-it.each([0, 20_000])('等候 %i 毫秒後直走地城東側通往沉鐘墓廊的大路，不會引來地獄犬', delay => {
+it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城東側通往沉鐘墓廊的大路，不會引來中廳怪或地獄犬', delay => {
   const game = arrive('dungeon', 24, 18)
   game.advance(delay)
+  expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)
   expect(game.snapshot().monsters.find(m => m.kind === 'hellhound')).toMatchObject({ x: 28, y: 21 })
   game.dispatch({ type: 'move', to: { x: 33, y: 18 } })
   for (let step = 0; step < 30; step++) {
     game.advance(100)
+    expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)
     expect(game.snapshot().monsters.find(m => m.kind === 'hellhound')?.mode).toBe('idle')
   }
   expect(game.snapshot().player).toMatchObject({ x: 33, y: 18 })
+})
+
+it('東廊旁的小鬼與蝙蝠仍在一格內巡邏，玩家走近中廳時照常追擊', () => {
+  const game = arrive('dungeon', 24, 18, () => 0.5)
+  const guards = game.snapshot().monsters.filter(m => (m.kind === 'magma-imp' || m.kind === 'slag-bat') && m.x > 12)
+  expect(guards.map(m => m.kind).sort()).toEqual(['magma-imp', 'slag-bat'])
+  const moved = new Set<number>()
+  for (let i = 0; i < 100; i++) {
+    game.advance(100)
+    const { monsters } = game.snapshot()
+    for (const home of guards) {
+      const m = monsters.find(other => other.id === home.id)!
+      const distance = Math.hypot(m.x - home.x, m.y - home.y)
+      expect(m.mode).toBe('idle')
+      expect(distance).toBeLessThanOrEqual(1)
+      if (distance > 0) moved.add(m.id)
+    }
+  }
+  expect(moved.size).toBe(2)
+  game.dispatch({ type: 'move', to: { x: 21, y: 18 } })
+  game.advance(1200)
+  for (const home of guards) {
+    const guard = game.snapshot().monsters.find(m => m.id === home.id)!
+    expect(guard.mode).toBe('aggro')
+    expect(Math.hypot(guard.x - home.x, guard.y - home.y)).toBeGreaterThan(1)
+  }
+})
+
+it('同種怪的巡邏半徑各依生成點設定，未指定的仍能走到兩格外', () => {
+  const game = enter(parseMap(['.'.repeat(18)], { x: 0, y: 0 }, [
+    { kind: 'passive', at: { x: 5, y: 0 } },
+    { kind: 'passive', at: { x: 13, y: 0 }, patrolRadius: 1 },
+  ]))
+  const farthest = [0, 0]
+  for (let i = 0; i < 300; i++) {
+    game.advance(100)
+    const [ordinary, guard] = game.snapshot().monsters
+    farthest[0] = Math.max(farthest[0], Math.abs(ordinary.x - 5))
+    farthest[1] = Math.max(farthest[1], Math.abs(guard.x - 13))
+  }
+  expect(farthest).toEqual([2, 1])
+})
+
+it('玩家佔住生成點讓怪物在鄰格重生，讓開後仍以原生成點為巡邏中心', () => {
+  const home = { x: 5, y: 0 }
+  const game = enter(parseMap(['.'.repeat(11)], { x: 4, y: 0 }, [
+    { kind: 'passive', at: home, patrolRadius: 1 },
+  ]))
+  game.dispatch({ type: 'attack', monsterId: 1 })
+  collectUntil(game, events => events.some(e => e.type === 'killed'), 5000)
+  game.dispatch({ type: 'move', to: home })
+  const events = collectUntil(game, events => events.some(e => e.type === 'monster-respawned'), 12_000)
+  expect(events).toContainEqual({ type: 'monster-respawned', monsterId: 1 })
+  expect(game.snapshot().player).toMatchObject(home)
+  const respawnX = game.snapshot().monsters[0].x
+  expect(Math.abs(respawnX - home.x)).toBe(1)
+  game.dispatch({ type: 'move', to: { x: respawnX < home.x ? 10 : 0, y: 0 } })
+  const positions = new Set<number>()
+  for (let i = 0; i < 300; i++) {
+    game.advance(100)
+    const { x } = game.snapshot().monsters[0]
+    expect(Math.abs(x - home.x)).toBeLessThanOrEqual(1)
+    if (Number.isInteger(x)) positions.add(x)
+  }
+  expect(positions).toEqual(new Set([4, 5, 6]))
 })

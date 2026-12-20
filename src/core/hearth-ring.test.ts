@@ -221,6 +221,33 @@ it('卷軸回城不會留下記點', () => {
   expect(game.dispatch(back)).toEqual({ ok: false, reason: 'ring-no-mark' })
 })
 
+it.each([11, 12])('舊聖殿第 %i 欄的記點與掉落移到南門內，重存後仍可返獵一次並撿回', x => {
+  const keep = { mapId: 'keep', x: 13, y: 5 }
+  const old = { mapId: 'temple', x, y: 51 }
+  const inside = { ...old, y: 50 }
+  const legacy = arrive(keep, 0, zoneFixture('warden', 'dim-temple')).save(new Date(0))!
+  delete legacy.experienceCurveVersion
+  legacy.resumeEffects = { buffs: [], cooldowns: [], hearthMark: old }
+  legacy.groundItems = [{ ...old, remainingMs: 50_000, loot: { kind: 'gold', amount: 27 } }]
+  function reopen(save: SaveData) {
+    const parsed = parseSaveText(serializeSave(save), classes, balanceGear)
+    if (!parsed.ok) throw new Error(parsed.detail ?? parsed.reason)
+    return load(parsed.save)
+  }
+  const first = reopen(legacy)
+  expect(first.snapshot().hearthMark).toEqual(inside)
+  const game = reopen(first.save(new Date(0))!)
+  expect(game.dispatch(back)).toEqual({ ok: true })
+  expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: { x, y: 50 }, groundItems: [{ x, y: 50 }] })
+  expect(game.snapshot()).not.toHaveProperty('hearthMark')
+  const { inventory, groundItems } = game.snapshot()
+  expect(game.dispatch({ type: 'pick-up', groundItemId: groundItems[0].id })).toEqual({ ok: true })
+  game.advance(400)
+  expect(game.snapshot().inventory.gold).toBe(inventory.gold + 27)
+  expect(arrive(keep, 0, game.save(new Date(0))!).dispatch(back)).toEqual({ ok: false, reason: 'ring-no-mark' })
+  expect(validHearthMark(world, old)).toBe(false)
+})
+
 it('記點限自有三欄，不採用原型鏈座標或跨區座標', () => {
   const inherited = Object.assign(Object.create({ x: 9 }), { mapId: 'field', y: 58, extra: 9 })
   expect(validHearthMark(world, inherited)).toBe(false)

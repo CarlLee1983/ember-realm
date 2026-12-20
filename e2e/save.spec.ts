@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { experienceCurveVersion, saveVersion } from '../src/core/save'
 import { enterSelectedCharacter, worldPoint, addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
@@ -26,6 +26,7 @@ const legacyText = JSON.stringify({
   rates: { exp: 1, gold: 1, drop: 1 },
 })
 
+/** 這份舊檔沒有經驗曲線標記。3 級角色匯入後只需補上標記。 */
 const importedSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
@@ -270,7 +271,7 @@ test.describe('選項視窗', () => {
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     expect((await snapshotOf(page)).character).toMatchObject({ level: 3, exp: 7, unspentPoints: 2, hp: 130 })
     expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 11, y: 1 }) })
-    expect(await storedSave(page)).toEqual(importedSave)
+    expect(await storedSave(page)).toEqual({ ...importedSave, experienceCurveVersion })
 
     const reopened = await openOptions(page)
     const exportedTexts = await captureExports(page)
@@ -278,7 +279,7 @@ test.describe('選項視窗', () => {
     await reopened.getByRole('button', { name: '匯出存檔' }).click()
     expect((await downloading).suggestedFilename()).toMatch(/^ember-realm-\d{4}-\d{2}-\d{2}\.json$/)
     const [exported] = await exportedTexts()
-    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: saveVersion, character: importedSave.character, player: fieldEntrance })
+    expect(JSON.parse(exported ?? 'null')).toMatchObject({ version: saveVersion, experienceCurveVersion, character: importedSave.character, player: fieldEntrance })
   })
 
   test('匯入損壞或不相容的檔案：顯示明確錯誤，遊戲與 localStorage 的存檔都不變', async ({ page }) => {

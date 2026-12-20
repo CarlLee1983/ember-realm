@@ -14,7 +14,7 @@ import { isWantedLoot, ruleApplies } from './balance-bot-loot'
 import { learnPackBooks, shopTrip } from './balance-bot-shop'
 import { createTownActions } from './balance-bot-town'
 import { satietyRules } from '../data/satiety'
-import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, type Tile } from './balance-bot-support'
+import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, pointPlan, type Tile } from './balance-bot-support'
 import { createBalanceGame } from './balance-game'
 import { zoneFixture } from './balance-fixture'
 import { earnedLevelPoints } from './character'
@@ -98,7 +98,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   let currentMap: string = world.start
   let resting = false
   let shopped = false
-  let pointsSpent = start ? earnedLevelPoints(level) : 0
+  const points = pointPlan(classDef, strategy, start ? earnedLevelPoints(start.character.highestLevel) - start.character.unspentPoints : 0)
   const zoneEnteredMs: Record<string, number> = cellZone ? { [cellZone.id]: 0 } : {}
   const zoneLevelMs: Record<string, number> = {}
   const zoneGearMs: Record<string, number> = {}
@@ -220,9 +220,11 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (snap.player.target === null) dryFight = undefined
     for (const monster of snap.monsters) kindOf.set(snap.mapId + ':' + monster.id, monster.kind)
     if (c.unspentPoints > 0) {
-      send({ type: 'allocate-points', points: { [strategy.pointRotation[pointsSpent % strategy.pointRotation.length] ?? 'str']: 1 } })
-      pointsSpent += 1
-      return
+      const key = points.next(c.attributes)
+      if (key) {
+        send({ type: 'allocate-points', points: { [key]: 1 } })
+        return
+      }
     }
     const food = smallestFood(snap)
     const ate = food !== null && c.satiety < satietyRules.lowBelow + foodSatiety(food) && send({ type: 'use-item', itemId: food })

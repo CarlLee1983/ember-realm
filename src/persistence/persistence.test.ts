@@ -460,6 +460,23 @@ function twoHeroes() {
   return { storage, store, second }
 }
 
+it('舊名冊未選取的角色也會保留聖殿返獵點，換角前再次存檔不會重複換算經驗', () => {
+  const { store, second } = twoHeroes()
+  const raw = JSON.parse(store.exportText(second))
+  const idle = raw.characters[1].save
+  delete idle.experienceCurveVersion
+  Object.assign(idle.character, { level: 50, highestLevel: 50, exp: 123 })
+  idle.resumeEffects = { buffs: [], cooldowns: [], hearthMark: { mapId: 'temple', x: 12, y: 51 } }
+  const { storage } = memoryStorage({ 'ember-realm:roster': JSON.stringify(raw) })
+  const open = () => createSaveStore(storage, testClasses, saveGear)
+  const first = open()
+  first.write(first.choose(0)!)
+  expect(open().choose(1)).toMatchObject({
+    character: { name: '艾倫', level: 50, exp: 492 },
+    resumeEffects: { hearthMark: { mapId: 'temple', x: 12, y: 50 } },
+  })
+})
+
 it('匯出含尚未寫入的角色及共用倉庫，匯入前驗證所有角色，確認後才取代整份', () => {
   const { store, second } = twoHeroes()
   const changed = { ...second, muted: true, storage: [{ itemId: 'sword', enhancement: 3, quantity: 1 }] }

@@ -98,3 +98,59 @@ it('搜尋外觀名稱同時找到變身與卷軸獵物', () => {
     expect(matches.map(m => m.id), style).toEqual(expect.arrayContaining([formId, hunt.kind]))
   }
 })
+
+it('鹽風灘地區詳情指引聖殿南門與首領支路', () => {
+  const coast = catalog.zones.find(zone => zone.id === 'shoal')!
+  expect(coast.lines).toContainEqual(['探路', expect.stringMatching(/熄燈聖殿南門.*引燈港.*支路.*寄殼王/)])
+})
+
+it('查鹽玻璃能找到委託人、需求量與掉落怪物', () => {
+  const glass = catalog.items.find(entry => entry.id === 'salt-glass')!
+  expect(glass.lines).toContainEqual(['接取與回報', '引燈港 · 老引燈人（50 級，需 6 件）'])
+  expect(glass.lines).toContainEqual(['掉落', expect.stringContaining('背鹽螺')])
+})
+
+it('重置道具可查最高等級對應的商店原價', () => {
+  const reset = catalog.items.find(entry => entry.id === 'attribute-reset')!
+  expect(reset.lines).toContainEqual(['原價（依最高等級）', expect.stringContaining('50 級起 1620000 金幣')])
+})
+
+it('海岸沿途標出兩處危險區，回燈塔分清望海臺與首領方向', () => {
+  const coast = catalog.zones.filter(zone => zone.group === '引燈港')
+  expect(coast.map(zone => zone.name)).toEqual(['鹽風灘', '折桅船塢', '逆潮水道', '回燈塔'])
+  expect(coast.filter(zone => zone.lines.some(([key, value]) => key === '死亡分級' && value === '危險區')).map(zone => zone.id)).toEqual(['sluice', 'tower'])
+  expect(coast.at(-1)!.lines).toContainEqual(['探路', expect.stringMatching(/船形.*望海臺.*斷刃.*守夜人/)])
+})
+
+it('舊燈鏡連到四種塔內獵物與六職徽戒，41 級的回報地點仍是灰冠堡', () => {
+  const lens = catalog.items.find(entry => entry.id === 'old-lens')!
+  expect(lens.lines).toContainEqual(['接取與回報', '引燈港 · 老引燈人（65 級，需 8 件）'])
+  const sources = catalog.monsters.filter(entry => linksTo(lens, 'monsters', entry.id))
+  expect(sources.map(entry => entry.id).sort()).toEqual(['backlit-guard','beacon-hound','flameless-keeper','mirror-moth'])
+  for (const role of catalog.classes) {
+    const job = catalog.quests.find(entry => entry.id === role.id + '-old-lens')!
+    expect(linksTo(lens, 'quests', job.id)).toBe(true)
+    expect(linksTo(job, 'items', role.id + '-beacon-ring')).toBe(true)
+    const old = catalog.quests.find(entry => entry.id === role.id + '-temple-wick')!
+    expect(old.lines).toContainEqual(['接取與回報', '灰冠堡 · 堡衛長'])
+  }
+})
+
+it('地城北廳的骷髏只借用形態插圖，保留一般怪的掉落與連結', () => {
+  const north = filterBook(catalog.monsters, { q: '地城北廳', zone: '地城' })
+  for (const [id, form] of [['rust-skeleton', 'bone-swordsman'], ['shield-skeleton', 'bone-guard'], ['bow-skeleton', 'bone-archer']]) {
+    const entry = north.find(e => e.id === id)!
+    expect(entry.image).toBe('/illustrations/forms/' + form + '.png')
+    expect(entry.detailImage).toBe('/motion/forms/' + form + '.png')
+    expect(entry.group).not.toBe('卷軸獵物')
+    expect(linksTo(entry, 'forms', form)).toBe(false)
+    expect(entry.drops?.some(drop => drop.name.includes('變身卷軸'))).toBe(false)
+  }
+  expect(filterBook(catalog.monsters, { q: '東翼' }).map(m => m.id)).toEqual(['kiln-ogre'])
+})
+
+it('探路和食人魔圖卡都標明墓廊入口，避免在地城主廳找食人魔', () => {
+  const zone = catalog.zones.find(z => z.id === 'dungeon')!
+  expect(zone.lines).toContainEqual(['探路', expect.stringMatching(/地城北廳.*骷髏.*東廳.*34, 18.*沉鐘墓廊.*東翼.*爐腹食人魔/)])
+  expect(filterBook(catalog.monsters, { q: '34, 18' }).map(m => m.id)).toContain('kiln-ogre')
+})

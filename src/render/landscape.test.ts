@@ -11,6 +11,8 @@ test('備援地圖維持取景，外景不透明，原圖四角均在可走區�
     let state = { x: left, y: top, alpha: 1 }
     const stack: typeof state[] = []
     const feet: number[] = []
+    const coast = ['port', 'shoal', 'dock', 'sluice', 'tower'].includes(id)
+    let tilePasses = 0
     const noop = () => {}
     const ctx = {
       save() { stack.push({ ...state }) },
@@ -24,6 +26,7 @@ test('備援地圖維持取景，外景不透明，原圖四角均在可走區�
         if (key === 'maps/field') expect([x, y, w, h]).toEqual([465, 227, 405, 190])
         if (key === 'maps/meadow') expect([x, y, w, h]).toEqual([350, 174, 560, 248])
         if (!key.startsWith('props/')) return
+        if (coast) expect(tilePasses, id).toBe(1)
         expect(state.alpha, id).toBe(1)
         feet.push(state.y)
         for (const dx of [x, x + w]) for (const dy of [y, y + h]) {
@@ -32,7 +35,9 @@ test('備援地圖維持取景，外景不透明，原圖四角均在可走區�
         }
       },
     } as unknown as CanvasRenderingContext2D
-    paintLandscape(scene, ctx, map, id, left, top)
+    paintLandscape(scene, ctx, map, id, left, top, () => { tilePasses++ })
+    expect(tilePasses, id).toBe(1)
+    if (coast) expect(feet.length, id).toBeLessThanOrEqual(3)
     expect(feet.length, id).toBeGreaterThan(0)
     expect(feet, id).toEqual([...feet].sort((a, b) => a - b))
   }

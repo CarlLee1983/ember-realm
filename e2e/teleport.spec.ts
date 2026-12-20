@@ -47,6 +47,7 @@ test.describe('兩個據點（E2E 情境 towns）', () => {
       { id: 'cinder-ford', visited: true, here: true },
       { id: 'ember-ferry', visited: false, here: false },
       { id: 'ashen-keep', visited: false, here: false },
+      { id: 'port', visited: false, here: false },
     ])
     await expect.poll(() => messagesOf(page)).toContain('發現據點：灰渡')
 

@@ -1,5 +1,5 @@
 import { enhanceIcon } from './render/icon-detail'
-import { monsters, searchEntries, transformations, allies, residents, type Entry } from './bestiary-data'
+import { monsterIllustration, monsters, searchEntries, transformations, allies, residents, type Entry } from './bestiary-data'
 import { inventory } from './book-items'
 import { abilities, professions } from './book-abilities'
 import { classArtId, defaultGender } from './data/appearance'
@@ -21,7 +21,7 @@ export function mountBestiary(trigger: HTMLButtonElement): void {
     </header>
     <section>
       <div class="filters">
-        <input type="search" aria-label="搜尋圖鑑" placeholder="搜尋名稱、技能或掉落物">
+        <input type="search" aria-label="搜尋圖鑑" placeholder="搜尋名稱、獵場、技能或掉落物">
         <select aria-label="種類"></select><select aria-label="地區"></select>
       </div>
       <div class="sheet"><output></output><span>方向鍵選取</span></div>
@@ -56,7 +56,7 @@ export function mountBestiary(trigger: HTMLButtonElement): void {
   ] as const
   let current: (typeof volumes)[number] = volumes[0]
   const image = (e:Entry, folder = e.folder ?? (current.key === 'class' ? 'classes' : current.key + 's'), lazy = false, alt = '', id = e.id) =>
-    '<img decoding="async" alt="' + alt + '" ' + (lazy ? 'loading="lazy" ' : '') + 'src="/illustrations/' + folder + '/' + id + '.png">'
+    '<img decoding="async" alt="' + alt + '" ' + (lazy ? 'loading="lazy" ' : '') + 'src="/illustrations/' + (folder === 'monsters' ? monsterIllustration(id) : folder + '/' + id) + '.png">'
   let selected: HTMLButtonElement | undefined
   function select(e: Entry, button: HTMLButtonElement) {
     selected?.setAttribute('aria-pressed','false')
@@ -193,7 +193,7 @@ export function mountBestiary(trigger: HTMLButtonElement): void {
     current = volume
     query.value = ''
     note.textContent = current.key === 'monster' && quarry ? quarry + ' 種變身獵物另列於形態頁' : ''
-    query.placeholder = current.key === 'monster' ? '搜尋名稱、技能或掉落物' : current.key === 'npc' ? '搜尋居民、服務或商品' : current.key === 'item' ? '搜尋道具、用途或來源' : '搜尋名稱、職業或效果'
+    query.placeholder = current.key === 'monster' ? '搜尋名稱、獵場、技能或掉落物' : current.key === 'npc' ? '搜尋居民、服務或商品' : current.key === 'item' ? '搜尋道具、用途或來源' : '搜尋名稱、職業或效果'
     group.replaceChildren(new Option('全部種類',''))
     zone.replaceChildren(new Option('全部地區',''))
     zone.hidden = current.key !== 'monster' && current.key !== 'npc'

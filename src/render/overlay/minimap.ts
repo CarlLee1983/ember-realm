@@ -2,7 +2,7 @@ import type { Snapshot } from '../../core/game'
 import { isWalkable, tileOf, type Point, type Terrain } from '../../core/map'
 import { connectionsFrom, physicalMap, toLocal, toWorld } from '../../core/overland'
 import type { World } from '../../core/world'
-import { project } from '../iso'
+import { project, VIEW } from '../iso'
 import { el } from './dom'
 import './minimap.css'
 
@@ -18,7 +18,9 @@ function svg(tag: string, attributes: Record<string, string>) {
   return node
 }
 
-export function mountMinimap(world: World) {
+export type HudBounds = { left: number; right: number; top: number; bottom: number }
+
+export function mountMinimap(world: World, canvas: HTMLCanvasElement) {
   const label = el('span')
   const toggle = el('button', { type: 'button' })
   const root = el('section', { class: 'minimap', 'aria-label': '小地圖' }, label, toggle)
@@ -31,7 +33,27 @@ export function mountMinimap(world: World) {
   root.append(chart)
   document.getElementById('overlay')!.append(root)
 
+  // 右上區域資訊與小地圖共用畫布座標。跟著小地圖低頻更新，收合時立即失效。
+  let bounds: HudBounds[] | undefined
+  function cornerBounds() {
+    if (!bounds) {
+      const frame = canvas.getBoundingClientRect()
+      const scale = VIEW.width / frame.width
+      bounds = []
+      for (const panel of [root, document.querySelector('#overlay .premise')]) {
+        const box = panel?.getBoundingClientRect()
+        if (!box?.width) continue
+        bounds.push({
+          left: (box.left - frame.left) * scale, right: (box.right - frame.left) * scale,
+          top: (box.top - frame.top) * scale, bottom: (box.bottom - frame.top) * scale,
+        })
+      }
+    }
+    return bounds
+  }
+
   function expand(open: boolean) {
+    bounds = undefined
     toggle.textContent = open ? '−' : '＋'
     toggle.setAttribute('aria-expanded', String(open))
     toggle.setAttribute('aria-label', open ? '收合小地圖' : '展開小地圖')
@@ -52,6 +74,7 @@ export function mountMinimap(world: World) {
     const changed = lastMap !== mapId || previous?.x !== center.x || previous.y !== center.y
     // 原地時只需低頻追蹤首領，不必每幀掃過整個戶外空間。
     if (!changed && state.timeMs >= markerTime && state.timeMs - markerTime < 150) return
+    bounds = undefined
     markerTime = state.timeMs
     const map = physicalMap(world, mapId)
     // 每格 8×4，只重畫視窗內的地面。跨區落點不算行走方向。
@@ -123,5 +146,5 @@ export function mountMinimap(world: World) {
       ...bosses.map(b => mark(b, '#ff705b', 'M-5 -4L-2 0L0 -5L2 0L5 -4L4 4H-4Z')),
     )
   }
-  return { update, destroy: () => root.remove() }
+  return { update, cornerBounds, destroy: () => root.remove() }
 }

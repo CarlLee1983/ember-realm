@@ -1,4 +1,6 @@
 import { smithGear } from './smith-gear'
+import { portItems } from './port-items'
+import { coastGear } from './coast-gear'
 import type { BuffEffect } from './skills'
 import type { AmmoCategory, ArmorMaterial, EnhanceClass } from './equipment'
 import type { OnHitStatus } from './status'
@@ -428,11 +430,11 @@ export const items: Items = {
   'bastion-lampstaff': { name: '堡壘燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'uncommon', weight: 3, price: 1600, bonuses: { weaponAttack: 8, mpRegen: 3, healBonus: 7 } },
   'moth-lampstaff': { name: '蛾翼燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 3, price: 75, minLevel: 4, bonuses: { weaponAttack: 3, mpRegen: 1, healBonus: 3 } },
   'fang-lampstaff': { name: '狼牙燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 3, price: 140, minLevel: 8, bonuses: { weaponAttack: 6, mpRegen: 2, healBonus: 4 } },
-  'slag-lampstaff': { name: '熔渣燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 320, minLevel: 14, bonuses: { weaponAttack: 7, mpRegen: 2, healBonus: 5 } },
+  'slag-lampstaff': { name: '熔渣燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 320, minLevel: 13, bonuses: { weaponAttack: 7, mpRegen: 2, healBonus: 5 } },
   'batwing-lampstaff': { name: '蝠翼燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 720, minLevel: 20, bonuses: { weaponAttack: 10, mpRegen: 3, healBonus: 7 } },
   'shard-lampstaff': { name: '碎晶燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 1650, minLevel: 26, bonuses: { weaponAttack: 11, mpRegen: 3, healBonus: 9 } },
   'marsh-lampstaff': { name: '沼影燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 3000, minLevel: 34, bonuses: { weaponAttack: 16, mpRegen: 4, healBonus: 11 } },
-  'gale-lampstaff': { name: '疾風燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 6400, minLevel: 41, bonuses: { weaponAttack: 18, mpRegen: 5, healBonus: 13 } },
+  'gale-lampstaff': { name: '疾風燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 6400, minLevel: 40, bonuses: { weaponAttack: 18, mpRegen: 5, healBonus: 13 } },
   'vigil-lampstaff': { name: '守夜燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 12500, minLevel: 48, bonuses: { weaponAttack: 26, mpRegen: 6, healBonus: 16 } },
   'lampbearer-lampstaff': { name: '執燈者的引燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 3, price: 600, minLevel: 15, classRestriction: ['lampbearer'], bonuses: { weaponAttack: 10, mpRegen: 3, healBonus: 8 } },
   'lampbearer-lanternrobe': { name: '執燈者的長明袍', kind: 'armor', slot: 'body', armorMaterial: 'light', rarity: 'rare', weight: 4, price: 4800, minLevel: 27, classRestriction: ['lampbearer'], bonuses: { defense: 22, magicResist: 4, mpRegen: 3 } },
@@ -449,4 +451,6 @@ export const items: Items = {
   'book-all-lamps': { name: '技能書：眾燈齊明', kind: 'consumable', rarity: 'rare', weight: 1, price: 900, use: { kind: 'learn-skill', skillId: 'all-lamps' } },
   'book-call-forge-wraith': { name: '技能書：喚爐心幽魂', kind: 'consumable', rarity: 'rare', weight: 1, price: 850, use: { kind: 'learn-skill', skillId: 'call-forge-wraith' } },
   ...smithGear,
+  ...portItems,
+  ...coastGear,
 }

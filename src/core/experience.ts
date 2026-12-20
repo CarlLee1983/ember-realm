@@ -1,11 +1,11 @@
 import { experienceCurveRules } from '../data/character'
 
-function buildCurve({ start, early, turnLevel, late, nominalCap }: typeof experienceCurveRules): readonly number[] {
+function buildCurve({ start, early, turnLevel, late, highLevel, nominalCap }: typeof experienceCurveRules): readonly number[] {
   const needs: number[] = []
   let need = start
   for (let level = 1; level < nominalCap; level++) {
     if (level > 1) need *= level <= turnLevel ? early : late
-    needs.push(Math.round(need))
+    needs.push(Math.round(need) * (level >= highLevel.fromLevel ? highLevel.multiplier : 1))
   }
   return needs
 }

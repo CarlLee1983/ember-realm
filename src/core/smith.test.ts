@@ -191,8 +191,8 @@ it('缺第二種材料、工錢不足與連續送出失效的委託，預覽和�
   }
 })
 
-it('三地工坊通用所有配方，包含等級與職業尚不適合穿戴的燼紋裝', () => {
-  const smiths = [smith, 'ferry-chandler', 'keep-armorer']
+it('四地工坊通用所有配方，包含等級與職業尚不適合穿戴的燼紋裝', () => {
+  const smiths = [smith, 'ferry-chandler', 'keep-armorer', 'port-merchant']
   for (const [index, recipe] of recipes.entries()) {
     const npcId = smiths[index % smiths.length]
     const game = start({ gold: recipe.fee, pack: recipe.materials }, npcId)

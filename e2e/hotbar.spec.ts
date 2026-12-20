@@ -84,6 +84,7 @@ test('按數字鍵 4 喝 HP 藥水：HP 增加、數量歸零後格子仍在，�
 
 test('沒有目標時按技能鍵：訊息欄顯示被拒原因，MP 不扣', async ({ page }) => {
   await enterTown(page)
+  await expect(page.getByRole('log').getByText('Tab 背包')).toBeVisible()
 
   await page.keyboard.press('Digit1')
 

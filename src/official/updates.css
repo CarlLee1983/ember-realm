@@ -68,7 +68,7 @@
   z-index: -1;
   background: inherit;
 }
-#updates .wastes::after {
+#updates :is(.wastes, .tower)::after {
   content: "";
   position: absolute;
   right: 5%;
@@ -77,6 +77,10 @@
   height: 98%;
   background: url("/motion/forms/gray-werewolf.png") center bottom / contain no-repeat;
   filter: drop-shadow(-4px 7px 5px #090504bd);
+}
+#updates .tower::after { background-image: url("/motion/npcs/port-lamplighter.png"); }
+@media (min-width: 741px) {
+  #updates .tower p { max-width: min(25em, 62%); }
 }
 #updates h2 { color: #ffe6b4; font-size: clamp(25px, 4vw, 48px); margin: 8px 0 14px; }
 #updates p { margin: 0; line-height: 1.95; text-wrap: pretty; }
@@ -103,8 +107,8 @@
     padding: 120px 16px 22px;
     background: linear-gradient(transparent, #100906df 44%, #100906fa);
   }
-  #updates .wastes { padding-top: 154px; }
-  #updates .wastes::after { top: 0; right: 1%; width: 174px; height: 174px; }
+  #updates :is(.wastes, .tower) { padding-top: 154px; }
+  #updates :is(.wastes, .tower)::after { top: 0; right: 1%; width: 174px; height: 174px; }
   #updates h2 { letter-spacing: .02em; }
   #updates section { grid-template-columns: 1fr; padding: 24px 0; }
 }

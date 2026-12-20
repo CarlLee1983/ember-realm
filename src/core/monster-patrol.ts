@@ -1,5 +1,5 @@
 import { inSafeZone, isWalkable, type Tile } from './map'
-import { speedFactor, type MonsterState } from './monsters'
+import { occupiedByMonster, speedFactor, type MonsterState } from './monsters'
 import { walk, type Mover } from './movement'
 import { connectionsFrom, regionAt, spaceOf, toWorld } from './overland'
 import type { Session } from './session'
@@ -41,11 +41,6 @@ export function patrolExclusions(world: World) {
   return spaces
 }
 
-/** 巡邏只走相鄰的正交格；途中保留兩端，前方被玩家佔用還能原路折返。 */
-function origin(m: MonsterState, to: Tile): Tile {
-  return { x: to.x + Math.sign(m.position.x - to.x), y: to.y + Math.sign(m.position.y - to.y) }
-}
-
 function reservations(s: Session) {
   const occupied = new Map<number, number>()
   const index = (p: Tile) => Math.round(p.y) * s.map.width + Math.round(p.x)
@@ -63,11 +58,7 @@ function reservations(s: Session) {
   for (const m of s.monsters) {
     // 包含邊緣怪的下一格與可能走進該格的角色。
     if (Math.abs(m.position.y - s.player.position.y) > radius + 3) continue
-    if (m.mode !== 'idle') block(m)
-    else if (m.route[0]) {
-      reserve(origin(m, m.route[0]), m.id)
-      reserve(m.route[0], m.id)
-    } else reserve(m.position, m.id)
+    for (const tile of occupiedByMonster(m)) reserve(tile, m.id)
   }
   return {
     reserve,
@@ -85,11 +76,13 @@ function destination(s: Session, monster: MonsterState, tiles: Reservations): Ti
   const region = regionAt(s.world, s.mapId, home)
   const zone = zoneAt(s.world, region, home)
   const excluded = s.patrolExclusions?.get(spaceOf(s.world, region))
+  // 一般怪的 ID 依實體地圖生成點順序從 1 起算，首領排在一般怪之後。
+  const patrolRadius = s.map.monsterSpawns[monster.id - 1]?.patrolRadius ?? 2
   const start = rhythm(monster) % directions.length
   for (let i = 0; i < directions.length; i++) {
     const [dx, dy] = directions[(start + i) % directions.length]!
     const tile = { x: position.x + dx, y: position.y + dy }
-    if (Math.hypot(tile.x - home.x, tile.y - home.y) > 2) continue
+    if (Math.hypot(tile.x - home.x, tile.y - home.y) > patrolRadius) continue
     if (!isWalkable(s.map, tile) || inSafeZone(s.map, tile)) continue
     if (tiles.blocked(tile, monster.id)) continue
     const entry = excluded?.get(key(tile))
@@ -99,7 +92,7 @@ function destination(s: Session, monster: MonsterState, tiles: Reservations): Ti
 }
 
 function patrolStep(s: Session, m: MonsterState, tiles: Reservations): MonsterState {
-  if (m.mode !== 'idle' || m.kindData.idlePatrol === false) return m
+  if (m.mode !== 'idle' || m.retryAt !== undefined || m.kindData.idlePatrol === false) return m
   const boss = m.bossSpawnId !== null
   let next: Tile | undefined = m.route[0]
   if (!next) {
@@ -114,7 +107,7 @@ function patrolStep(s: Session, m: MonsterState, tiles: Reservations): MonsterSt
     next = destination(s, m, tiles)
     if (next) tiles.reserve(next, m.id)
   } else if (tiles.blocked(next, m.id)) {
-    next = origin(m, next)
+    next = occupiedByMonster(m)[0]
     if (tiles.blocked(next, m.id)) return m
   }
   const speed = boss ? 1 : Math.min(2, Math.max(1.2, m.kindData.moveSpeed * 0.48))

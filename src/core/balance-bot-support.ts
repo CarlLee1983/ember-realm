@@ -5,12 +5,34 @@ import type { BotStrategy } from '../data/balance-strategies'
 import type { QuestDef } from '../data/quests'
 import { world } from '../data/world'
 import type { TrainingZone } from '../data/zones'
-import type { DerivedStats } from './character'
+import { growthRules, mapAttributes, type Attributes, type DerivedStats } from './character'
 import type { Snapshot } from './game'
 import type { ItemInfo } from './items'
 import { zoneMonsters } from './zones'
 
 /** 平衡模擬腳本的純函式輔助（與 balance-bot.ts 同屬非遊戲規則，不計覆蓋率）。 */
+
+/** 進場夾具與整程共用輪替。重播已配的點數，讓跳過滿值屬性後的下一點也能接續。 */
+export function pointPlan(classDef: ClassDef, strategy: BotStrategy, points: number) {
+  const rotation = strategy.pointRotation
+  let cursor = 0
+  function next(current: Attributes) {
+    for (let tried = 0; tried < rotation.length; tried += 1) {
+      const key = rotation[cursor++ % rotation.length]
+      if (current[key] < growthRules.attributeHardCap) return key
+    }
+    return undefined
+  }
+  const attributes = { ...mapAttributes(key => classDef.attributes[key] + strategy.creation[key]) }
+  let unspentPoints = points
+  while (unspentPoints > 0) {
+    const key = next(attributes)
+    if (!key) break
+    attributes[key] += 1
+    unspentPoints -= 1
+  }
+  return { attributes, unspentPoints, next }
+}
 
 export type Tile = { readonly x: number; readonly y: number }
 export const distance = (a: Tile, b: Tile) => Math.hypot(a.x - b.x, a.y - b.y)

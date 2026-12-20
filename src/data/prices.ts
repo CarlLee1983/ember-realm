@@ -26,6 +26,10 @@ export const resetPrices: PriceTable = [
   { fromLevel: 27, price: 258_700 },
   { fromLevel: 34, price: 511_500 },
   { fromLevel: 41, price: 1_125_000 },
+  { fromLevel: 50, price: 1_620_000 },
+  { fromLevel: 55, price: 1_890_000 },
+  { fromLevel: 60, price: 2_229_000 },
+  { fromLevel: 65, price: 2_680_000 },
 ]
 
 /** 祭司贖罪每一步的價格（依最高等級）：每段 ≈ 該區每擊殺金幣期望的 4 倍，取整到十位。 */
@@ -38,4 +42,8 @@ export const atonePrices: PriceTable = [
   { fromLevel: 27, price: 12_930 },
   { fromLevel: 34, price: 25_580 },
   { fromLevel: 41, price: 56_250 },
+  { fromLevel: 50, price: 81_000 },
+  { fromLevel: 55, price: 94_500 },
+  { fromLevel: 60, price: 111_450 },
+  { fromLevel: 65, price: 134_000 },
 ]

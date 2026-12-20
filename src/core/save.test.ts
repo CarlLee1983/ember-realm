@@ -38,6 +38,7 @@ describe('存出', () => {
 
     expect(game.save(savedAt)).toEqual({
       version: saveVersion,
+      experienceCurveVersion: 2,
       savedAt: '2026-12-14T03:04:05.000Z',
       resumeEffects: { buffs: [], cooldowns: [] },
       character: { name: '艾倫', gender: 'male', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
@@ -74,6 +75,35 @@ describe('存檔時機', () => {
 
     expect(killFirst(levelsUp).filter(event => event.type === 'save-due')).toEqual([{ type: 'save-due' }])
     expect(killFirst(noLevelUp).filter(event => event.type === 'save-due')).toEqual([])
+  })
+})
+
+describe('v8 經驗曲線換算', () => {
+  it.each([
+    [1, 1499, 1499],
+    [49, 14_005_075, 14_005_075],
+    [50, 14_705_328, 58_821_312],
+    [69, 18_579_817, 74_319_268],
+    [70, 39_017_616, 156_070_464],
+  ])('舊 %i 級存檔保留進度與角色權益，續玩再存不重複換算', (level, exp, converted) => {
+    const save = validSave()
+    delete save.experienceCurveVersion
+    const character = { ...save.character, level, exp, highestLevel: level + 1, unspentPoints: 1, hp: 80, mp: 13 }
+    const old = { ...save, character, inventory: { ...save.inventory, gold: 2345 } }
+    const parsed = parseSaveText(JSON.stringify(old), testClasses, saveGear)
+    expect(parsed).toEqual({ ok: true, save: { ...old, experienceCurveVersion: 2, character: { ...character, exp: converted } } })
+    if (!parsed.ok) throw new Error('舊存檔應該能讀回')
+    const loaded = createGame({ world: singleMapWorld(parseMap([row], { x: 0, y: 0 })), random: mulberry32(1), monsterKinds: {}, items: testItems, skills: testSkills, classes: testClasses, ...gearData, save: parsed.save })
+    expect(parseSave(loaded.save(savedAt), testClasses, saveGear)).toEqual(parsed)
+  })
+
+  it('依曲線版本檢查級內經驗，拒絕未知版本', () => {
+    const save = validSave()
+    const parse = (experienceCurveVersion: unknown, exp: number) => parseSave({ ...save, experienceCurveVersion, character: { ...save.character, level: 50, highestLevel: 50, exp } }, testClasses, saveGear)
+    expect(parse(undefined, 14_705_329)).toMatchObject({ ok: false, detail: 'character.exp' })
+    expect(parse(2, 58_821_315).ok).toBe(true)
+    expect(parse(2, 58_821_316)).toMatchObject({ ok: false, detail: 'character.exp' })
+    expect(parse(3, 0)).toMatchObject({ ok: false, detail: 'experienceCurveVersion' })
   })
 })
 

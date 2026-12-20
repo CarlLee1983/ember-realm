@@ -101,7 +101,7 @@ export function step(s: Session) {
     const monster = hinted?.id === id ? hinted : s.monsters.find(other => other.id === id)
     if (!monster) continue
     // 只有完全閒置的怪可略過偵測。隱身偵測以格心計算，邊界多留一格。
-    if (s.world.overland && monster.mode === 'idle' && !monster.casting && !monster.status.entries.length) {
+    if (s.world.overland && monster.mode === 'idle' && monster.retryAt === undefined && !monster.casting && !monster.status.entries.length) {
       const range = Math.max(monster.kindData.sightRange, stealthRules.detectRange + 1)
       if (monster.kindData.behaviour === 'passive' || Math.abs(monster.position.y - s.player.position.y) > range || Math.abs(monster.position.x - s.player.position.x) > range) continue
     }

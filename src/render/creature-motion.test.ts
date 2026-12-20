@@ -3,12 +3,15 @@ import { huntForm, huntKinds } from '../data/hunts'
 import { companionKinds } from '../data/companions'
 import { gaitOf } from './creature-gaits'
 import { CreatureMotion } from './creature-motion'
-import { fullFrameIndex } from './full-frames'
+import { profiles } from '../data/impact-profiles'
+import { monsterTexture } from './art'
+import { monsterSizes } from './monster-size'
+import { fullFrameKey, fullFrameIndex } from './full-frames'
 
 const roster = [...Object.keys(huntKinds), ...Object.keys(companionKinds)]
 
 it('所有怪物、獵物和同伴都有依原畫挑選的步態', () => {
-  expect(roster).toHaveLength(187)
+  expect(roster).toHaveLength(215)
   expect(new CreatureMotion('hellhound', 1).gait).toBe('run')
   expect(new CreatureMotion('rift-drake', 1).gait).toBe('wing')
   expect(roster.filter(kind => !gaitOf(huntForm(kind) ?? kind))).toEqual([])
@@ -42,12 +45,35 @@ it('無論走多遠，攻擊都依同一個放弦點、命中點切換，收勢�
 import { hoverFrame } from './creature-motion'
 
 it('空中停留也有完整振翅或舒展的姿勢，同種錯開，減少動態時保持靜止',()=>{
-  for (const id of ['ash-moth','ember-dance','soot-bat','gale-vulture','lamp-wisp','mirror-wisp','sand-ray']){
+  for (const id of ['ash-moth','ember-dance','soot-bat','gale-vulture','lamp-wisp','mirror-wisp','sand-ray','surf-gull','lantern-ray','mirror-moth']){
     const phase=Array.from({length:150},(_,i)=>hoverFrame(id,i*16,0,false))
     expect(new Set(phase).size,id).toBe(8)
     expect(phase.every(x=>x>=0&&x<8)).toBe(true)
     expect(hoverFrame(id,0,0,false)).not.toBe(hoverFrame(id,0,1,false))
     expect(hoverFrame(id,900,0,true)).toBe(8)
   }
-  for(const id of ['warden','ash-wolf','merchant','knell-knight','altar-griffin']) expect(hoverFrame(id,400,1,false)).toBe(8)
+  for(const id of ['shore-plover','warden','ash-wolf','merchant','knell-knight','altar-griffin']) expect(hoverFrame(id,400,1,false)).toBe(8)
+})
+
+it.each([
+  ['rust-skeleton', 'bone-swordsman'],
+  ['shield-skeleton', 'bone-guard'],
+  ['bow-skeleton', 'bone-archer'],
+])('%s 沿用獵物的整身動作、身形和骨音，保留普通怪身分', (kind, form) => {
+  const hunt = 'hunt-' + form
+  expect(huntForm(kind)).toBeUndefined()
+  expect(fullFrameKey(monsterTexture(kind))).toBe('frames/forms/' + form)
+  expect(new CreatureMotion(kind, 1).gait).toBe(new CreatureMotion(hunt, 2).gait)
+  expect(monsterSizes.get(kind)).toBe(monsterSizes.get(hunt))
+  const { body, strike, cry, rate } = profiles[hunt]
+  expect(profiles[kind]).toMatchObject({ body, strike, cry })
+  expect(rate - profiles[kind].rate).toBeCloseTo(.01, 4)
+})
+
+it('爐腹食人魔以重踏步伐移動，身形大於盾兵，重擊配肉身與低吼', () => {
+  const kind = 'kiln-ogre'
+  expect(new CreatureMotion(kind, 1).gait).toBe('stomp')
+  expect(fullFrameKey(monsterTexture(kind))).toBe('frames/monsters/kiln-ogre')
+  expect(monsterSizes.get(kind)).toBeGreaterThan(monsterSizes.get('shield-skeleton')!)
+  expect(profiles[kind]).toEqual({ body: 'flesh', strike: 'blunt', rate: .78, cry: 'bellow' })
 })

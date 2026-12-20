@@ -1,7 +1,8 @@
 import { monsterRules, type MonsterKind, type MonsterKinds } from '../data/monsters'
 import type { HarmfulStatus } from '../data/status'
-import { inSafeZone, isWalkable, type GameMap, type Point, type Tile } from './map'
+import { inSafeZone, isWalkable, tileOf, type GameMap, type Point, type Tile } from './map'
 import type { Mover } from './movement'
+import type { Pathfinder } from './pathfinding'
 import { scaledInterval, speedMultiplier } from './speed'
 import { noStatus, slowPercent, statusSnapshots, type StatusSnapshot, type StatusState } from './status'
 
@@ -37,6 +38,8 @@ export interface MonsterState extends Mover {
   /** 暫態巡邏時鐘。0 表示遠處休眠，走到附近再錯開起步。 */
   readonly patrolAt: number
   readonly patrolStep: number
+  /** 沒有空位時等一小段再試；閒置時表示剛回家仍需讓位，完成後清除。 */
+  readonly retryAt?: number
   readonly nextAttackAt: number
   /** 生成後尚未嘗試開場技。放棄追擊不重置。 */
   readonly openingReady?: boolean
@@ -138,6 +141,14 @@ export function spawnMonsters(map: GameMap, kinds: MonsterKinds): MonsterState[]
   return map.monsterSpawns.map((_, index) => spawnMonster(map, kinds, index))
 }
 
+/** 移動中的怪物占住整段，即使被激怒、放棄追擊而清掉了路徑。 */
+export function occupiedByMonster({ position, route }: MonsterState): Tile[] {
+  if (Number.isInteger(position.x) && Number.isInteger(position.y)) return [position]
+  const to = route[0] ?? tileOf(position)
+  const from = { x: to.x + Math.sign(position.x - to.x), y: to.y + Math.sign(position.y - to.y) }
+  return [from, to]
+}
+
 interface FreeTileOptions {
   /** 搜尋半徑（格）；預設是怪物重生的半徑。 */
   readonly radius?: number
@@ -159,26 +170,26 @@ export function freeTilesNear(map: GameMap, home: Tile, occupied: readonly Tile[
   return candidates.sort((a, b) => away(a) - away(b) || a.y - b.y || a.x - b.x)
 }
 
-/** 離 home 最近的空格（含 home 本身）；半徑內都沒有就是 null。 */
-export function freeTileNear(map: GameMap, home: Tile, occupied: readonly Tile[]): Tile | null {
-  return freeTilesNear(map, home, occupied)[0] ?? null
+/** 生成時只取能走回家的空格，避免被擠到牆壁或安全區的另一側。 */
+export function freeTileNear(map: GameMap, home: Tile, occupied: readonly Tile[], pathfinder: Pathfinder): Tile | null {
+  return freeTilesNear(map, home, occupied).find(tile => pathfinder.reaches(tile, home)) ?? null
 }
 
 /** 被攻擊：idle 的怪鎖定玩家，並從此刻起算自己的出手間隔；已在追擊或正在回家的不變。 */
 export function provoke(monster: MonsterState, timeMs: number): MonsterState {
   if (monster.mode !== 'idle') return monster
   // 巡邏中途被拉走只丟棄舊路徑，保留實際位置讓追擊沿原格回到格心。
-  return { ...monster, mode: 'aggro', route: [], chaseGoal: null, patrolAt: 0, nextAttackAt: timeMs + monster.kindData.attackIntervalMs }
+  return { ...monster, mode: 'aggro', route: [], chaseGoal: null, retryAt: undefined, patrolAt: 0, nextAttackAt: timeMs + monster.kindData.attackIntervalMs }
 }
 
 /** 解除鎖定，停在原地。 */
 export function calm(monster: MonsterState): MonsterState {
-  return { ...monster, mode: 'idle', route: [], chaseGoal: null, target: null, hitBy: null }
+  return { ...monster, mode: 'idle', route: [], chaseGoal: null, retryAt: undefined, target: null, hitBy: null }
 }
 
 /** 放棄追擊：走回生成點，路上不理會玩家。 */
 export function giveUp(monster: MonsterState): MonsterState {
-  return { ...monster, mode: 'returning', openingReady: false, route: [], chaseGoal: null, target: null, hitBy: null }
+  return { ...monster, mode: 'returning', retryAt: undefined, openingReady: false, route: [], chaseGoal: null, target: null, hitBy: null }
 }
 
 export function damaged(monster: MonsterState, amount: number): MonsterState {

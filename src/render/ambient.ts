@@ -1,4 +1,5 @@
 import type Phaser from 'phaser'
+import { beaconLamps, replyLights } from './tower'
 import { softLight } from './soft-light'
 import type { GameMap, Point, Terrain } from '../core/map'
 import { PANEL_HEIGHT, project, VIEW } from './iso'
@@ -6,6 +7,12 @@ import { waterAccent } from './waterfront'
 
 export function ambientFrame(timeMs: number, reducedMotion: boolean) {
   return reducedMotion ? null : Math.floor(timeMs / 50)
+}
+
+export function signalGlow(seconds: number | null, index: number) {
+  if (seconds === null) return 0
+  const delay = (index >= 3 ? 3 : 0) + (index % 3) * .52
+  return (.5 + .5 * Math.cos((seconds - delay) * Math.PI / 3)) ** 10
 }
 
 type View = Pick<Phaser.Cameras.Scene2D.Camera, 'scrollX' | 'scrollY'>
@@ -17,7 +24,7 @@ export function visibleAccent({ x, y }: Point, view: View, feet: readonly Point[
 }
 
 type Kind = 'fire' | 'lamp' | 'portal' | 'water' | 'leaf' | 'ember'
-type Accent = Point & { kind: Kind; seed: number; source?: Phaser.GameObjects.Image; halo?: Phaser.GameObjects.Image }
+type Accent = Point & { kind: Kind; seed: number; signal?: number; source?: Phaser.GameObjects.Image; halo?: Phaser.GameObjects.Image }
 
 // 原畫裡的發光點，相對於圖像左上。城門和祭壇的燭火在兩側。
 const lights: Record<string, [Kind, number, number][]> = {
@@ -25,6 +32,7 @@ const lights: Record<string, [Kind, number, number][]> = {
   'props/watch-fire': [['fire', .50, .26]],
   'props/campsite': [['fire', .42, .56]],
   'props/anvil': [['fire', .55, .22]],
+  'props/sea-lamp': [['lamp', .5, .45]],
   'props/lamp': [['lamp', .39, .29], ['lamp', .61, .43]],
   'props/altar': [['lamp', .20, .47], ['lamp', .80, .47]],
   'props/portal': [['portal', .49, .56]],
@@ -65,7 +73,10 @@ export class Ambient {
     const seed = Math.abs(Math.sin(at.x * 37 + at.y * 113) * 1387) % 1
     const halo = source && softLight(this.scene, kind === 'portal' ? 'portal' : 'fire', Math.round(at.x), Math.round(at.y))
       .setDepth(this.fx.depth - .1).setVisible(false)
-    this.accents.push({ ...at, kind, seed, source, halo })
+    const signal = this.id === 'tower' && source?.texture.key === 'props/sea-lamp'
+      ? beaconLamps.findIndex(mark => project(mark).x === source.x)
+      : undefined
+    this.accents.push({ ...at, kind, seed, source, halo, signal })
   }
 
   register(image: Phaser.GameObjects.Image) {
@@ -88,6 +99,19 @@ export class Ambient {
     }
     const t = frame / 20
     const camera = this.scene.cameras.main
+    if (this.id === 'tower') {
+      for (const [i, point] of replyLights.entries()) {
+        if (!visibleAccent(point, camera, feet)) continue
+        const pulse = signalGlow(t, i + 3)
+        if (pulse < .01) continue
+        fx.fillStyle(0xffad43, pulse * .28).fillEllipse(point.x, point.y, 16, 16)
+        fx.fillStyle(0xfff4bd, pulse).fillEllipse(point.x, point.y, 5, 5)
+        for (let j = 0; j < 6; j++) {
+          const x = point.x + 2 * Math.sin(t * 3 + i + j), y = point.y + 20 + 4 * j
+          fx.lineStyle(1, 0xffd785, pulse * (.75 - j * .1)).lineBetween(x - 4, y, x + 4, y)
+        }
+      }
+    }
     for (const a of this.accents) {
       a.halo?.setVisible(false)
       if (a.source && a.source.alpha < 1) continue
@@ -129,7 +153,8 @@ export class Ambient {
           spark(fx, x + Math.sin(i * 8 + k * 3) * 12, y + 20 - k * 44, 0xe0ffff, Math.sin(k * Math.PI))
         }
       } else {
-        const glow = .56 + .22 * Math.sin(phase * 2) + .13 * Math.sin(phase * 5) + .09 * Math.cos(phase * 8)
+        const glow = a.signal !== undefined && a.signal >= 0 ? .28 + .92 * signalGlow(t, a.signal)
+          : .56 + .22 * Math.sin(phase * 2) + .13 * Math.sin(phase * 5) + .09 * Math.cos(phase * 8)
         const size = (kind === 'lamp' ? 13 : 26) + glow * 12
         a.halo?.setVisible(true).setDisplaySize(size * 2, size * 2).setAlpha(1 - (1 - .13 * glow) ** 4)
         fx.fillStyle(0xffeca5, glow * .5).fillEllipse(x, y, 2.5, 2 + 4 * glow)

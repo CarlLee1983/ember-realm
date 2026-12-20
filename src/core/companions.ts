@@ -1,7 +1,7 @@
 import type { CompanionKind } from '../data/companions'
 import { emit, type Session } from './session'
 import { tileOf, type Tile } from './map'
-import { freeTilesNear } from './monsters'
+import { freeTilesNear, occupiedByMonster } from './monsters'
 import type { Mover } from './movement'
 import type { ActiveBuff } from './skills'
 import { effectiveStats } from './companion-stats'
@@ -46,6 +46,8 @@ export interface CompanionState extends Mover {
   readonly mode: CompanionMode
   /** 正在打的怪物編號；攻擊指令的目標，或跟隨時自己選的目標。 */
   readonly target: number | null
+  /** 交戰中持續受阻才繞行。有剩餘路徑時只在格心複查，換指令、目標或地圖即失效。 */
+  readonly detour?: { readonly mode: CompanionMode; readonly target: number | null; readonly goal: Tile; readonly retryAt: number }
   readonly nextAttackAt: number
   /** 時限結束的模擬時間；沒有時限為 null。 */
   readonly expiresAt: number | null
@@ -99,7 +101,7 @@ export const companionRef = ({ id, kind, kindData }: CompanionState) => ({ compa
 
 /** 場上被占住的格子：玩家、怪物與已出現的同伴（except 這一隻除外）；一格只有一個單位。 */
 export function occupiedTiles(s: Session, except: number | null = null): Tile[] {
-  return [tileOf(s.player.position), ...s.monsters.map(monster => tileOf(monster.position)), ...s.companions.filter(other => other.placed && other.id !== except).map(other => tileOf(other.position))]
+  return [tileOf(s.player.position), ...s.monsters.flatMap(occupiedByMonster), ...s.companions.filter(other => other.placed && other.id !== except).map(other => tileOf(other.position))]
 }
 
 /** 玩家旁最近的空格：在搜尋半徑內、玩家走得到；沒有就是 null。 */
@@ -115,9 +117,9 @@ function openTileNear(s: Session, companion: CompanionState): Tile | null {
  */
 export function settleNear(s: Session, companion: CompanionState): CompanionState {
   const at = openTileNear(s, companion)
-  if (!at) return { ...companion, placed: false, route: [], chaseGoal: null, target: null }
+  if (!at) return { ...companion, placed: false, route: [], chaseGoal: null, detour: undefined, target: null }
   if (!companion.placed) emit(s, { type: 'companion-spawned', ...companionRef(companion), x: at.x, y: at.y })
-  return { ...companion, position: { x: at.x, y: at.y }, route: [], chaseGoal: null, target: null, placed: true }
+  return { ...companion, position: { x: at.x, y: at.y }, route: [], chaseGoal: null, detour: undefined, target: null, placed: true }
 }
 
 /** 依種類與強度造出一隻滿 HP、還沒放到場上的同伴（拿下一個編號）。 */

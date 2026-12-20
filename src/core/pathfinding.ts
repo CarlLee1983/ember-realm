@@ -36,8 +36,25 @@ function components(grid: number[][], tiles: Tile[]): number[][] {
   return labels
 }
 
+function createFinder(grid: number[][]) {
+  const finder = new EasyStar.js()
+  finder.setGrid(grid)
+  finder.setAcceptableTiles([open])
+  finder.enableDiagonals()
+  finder.disableCornerCutting()
+  finder.enableSync()
+  return finder
+}
+
+function findRoute(finder: EasyStar.js, from: Tile, to: Tile): Tile[] | null {
+  let route: Tile[] | null = null
+  finder.findPath(from.x, from.y, to.x, to.y, path => { route = path?.slice(1) ?? null })
+  finder.calculate()
+  return route
+}
+
 export class Pathfinder {
-  private readonly finder = new EasyStar.js()
+  private readonly finder: EasyStar.js
   private readonly labels: number[][]
   private readonly grid: number[][]
   private readonly entrances: Tile[] = []
@@ -56,11 +73,7 @@ export class Pathfinder {
       return open
     }))
     this.labels = components(this.grid, this.walkableTiles)
-    this.finder.setGrid(this.grid)
-    this.finder.setAcceptableTiles([open])
-    this.finder.enableDiagonals()
-    this.finder.disableCornerCutting()
-    this.finder.enableSync()
+    this.finder = createFinder(this.grid)
   }
 
   // EasyStar 允許自阻擋格出發，第一步可以進入任一相鄰的連通區。
@@ -76,19 +89,47 @@ export class Pathfinder {
     if (!terrainAt(this.map, from) || !terrainAt(this.map, to)) return null
     if (from.x === to.x && from.y === to.y) return []
     if (this.labels[to.y][to.x] > 0 && !this.accessible(from)(to)) return null
-    let route: Tile[] | null = null
     // EasyStar 同步使用同一份 grid，僅在本次搜尋開啟指定入口。
     const entrance = this.entrances.some(p => p.x === to.x && p.y === to.y)
     if (entrance) this.grid[to.y][to.x] = open
     try {
-      this.finder.findPath(from.x, from.y, to.x, to.y, path => {
-        route = path && path.filter(step => step.x !== from.x || step.y !== from.y)
-      })
-      this.finder.calculate()
-      return route
+      return findRoute(this.finder, from, to)
     } finally {
       if (entrance) this.grid[to.y][to.x] = blocked
     }
+  }
+
+  /** 臨時遇阻只在附近繞行，取路程最短的空位；不改動共用地圖或搜尋全圖後備格。 */
+  detour(from: Tile, goals: readonly Tile[], occupied: readonly Tile[]): Tile[] | null {
+    if (!goals.length) return null
+    const xs = goals.map(tile => tile.x), ys = goals.map(tile => tile.y)
+    const margin = 4
+    const left = Math.max(0, Math.min(from.x, ...xs) - margin), right = Math.max(from.x, ...xs) + margin + 1
+    const top = Math.max(0, Math.min(from.y, ...ys) - margin), bottom = Math.max(from.y, ...ys) + margin + 1
+    const grid = this.grid.slice(top, bottom).map(row => row.slice(left, right))
+    const finder = createFinder(grid)
+    // 角色只阻擋落腳，不算牆角；暫時占位不留在共用的 finder。
+    for (const { x, y } of occupied) {
+      if (x >= left && x < right && y >= top && y < bottom) finder.avoidAdditionalPoint(x - left, y - top)
+    }
+    const local = ({ x, y }: Tile) => ({ x: x - left, y: y - top })
+    const start = local(from)
+    let best: Tile[] | null = null
+    let shortest = Infinity
+    for (const goal of goals) {
+      if (Math.hypot(goal.x - from.x, goal.y - from.y) >= shortest) continue
+      const route = findRoute(finder, start, local(goal))
+      if (!route?.length) continue
+      let length = 0, previous = start
+      for (const next of route) {
+        length += Math.hypot(next.x - previous.x, next.y - previous.y)
+        previous = next
+      }
+      if (length >= shortest) continue
+      shortest = length
+      best = route
+    }
+    return best?.map(({ x, y }) => ({ x: x + left, y: y + top })) ?? null
   }
 
   /** from 走得到 to（同一格也算）。 */

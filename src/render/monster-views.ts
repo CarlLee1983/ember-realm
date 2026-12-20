@@ -3,19 +3,23 @@ import type { GameEvent } from '../core/events'
 import type { Point } from '../core/map'
 import type { MonsterSnapshot } from '../core/monsters'
 import { actorBounds, type ActorBounds } from './actor-bounds'
-import { monsterTexture } from './art'
+import { itemIcon, monsterTexture } from './art'
 import { ActorSprite, type Aim, type AttackKind, type Pose } from './actor-sprite'
 import { nearView } from './actor-window'
 import { BossAura } from './boss-aura'
 import { CreatureMotion } from './creature-motion'
-import { depthOf, project, TILE } from './iso'
+import { depthOf, project, TILE, VIEW } from './iso'
 import { reducedFieldMotion } from './field-motion'
 import { attackMs, contactMs } from './frame-clock'
 import { createMonsterRemains } from './monster-remains'
 import { monsterSizes } from './monster-size'
+import type { HudBounds } from './overlay/minimap'
 import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
 
 const targetBar = { width: 40, height: 5, gap: 8 }
+const swordRadius = 14
+// 旋轉後劍尖可超出圓底，預留整張方圖的半對角線。
+const swordMargin = Math.ceil(swordRadius * Math.SQRT2)
 
 /** 腳下紅圈略窄於輪廓，最多一格，維持原有的扁度與線寬。 */
 const aggressiveRing = { widthRatio: .9, aspect: 14 / 32, thickness: 2 }
@@ -111,14 +115,24 @@ export class MonsterViews {
   private readonly meleeContacts: { id: number; paint: () => void }[] = []
   targetBar: { id: number; hp: number; name: string } | null = null
   private readonly targetBars: Phaser.GameObjects.Graphics
+  private readonly sword: Phaser.GameObjects.Image
   private readonly targetName: Phaser.GameObjects.Text
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly cornerBounds?: () => readonly HudBounds[],
+  ) {
     this.targetBars = scene.add.graphics().setDepth(panelDepth - 1)
+    this.sword = scene.add.image(0, 0, itemIcon('iron-sword')).setDisplaySize(swordRadius * 2, swordRadius * 2).setDepth(panelDepth - 1).setVisible(false)
     this.targetName = scene.add
       .text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 })
       .setOrigin(0.5, 1)
       .setDepth(panelDepth - 1)
+  }
+
+  get targetSword() {
+    const { visible, x, y, texture } = this.sword
+    return visible ? { x, y, texture: texture.key } : null
   }
 
   get size() { return this.views.size }
@@ -231,7 +245,14 @@ export class MonsterViews {
       remains.destroy()
     }
     this.fading.clear()
+    this.hideTarget()
+  }
+
+  private hideTarget() {
     this.targetBar = null
+    this.targetBars.clear()
+    this.targetName.setVisible(false)
+    this.sword.setVisible(false)
   }
 
   sync(
@@ -303,9 +324,7 @@ export class MonsterViews {
     const prior = this.targetBar && this.views.get(this.targetBar.id)
     const target = targetId !== null ? this.views.get(targetId) : prior?.overkill !== undefined ? prior : undefined
     if (!target) {
-      this.targetBar = null
-      this.targetBars.clear()
-      this.targetName.setVisible(false)
+      this.hideTarget()
       return
     }
     // 只補回尚未落下的攻擊，毒傷、反擊等其他變化仍會立即反映。
@@ -343,7 +362,8 @@ export class MonsterViews {
     this.targetBars.clear()
     this.targetName.setVisible(true)
     const at = labelPoint(monster, player)
-    const top = at.y - this.heightOf(monster.id) - targetBar.gap
+    const height = this.heightOf(monster.id)
+    const top = at.y - height - targetBar.gap
     this.targetBars.fillStyle(palette.barBackground).fillRect(at.x - targetBar.width / 2, top, targetBar.width, targetBar.height)
     this.targetBars
       .fillStyle(palette.hpFill)
@@ -352,5 +372,42 @@ export class MonsterViews {
       .setText(monster.name)
       .setColor(monster.behaviour === 'aggressive' ? aggressiveMark.name : textColors.body)
       .setPosition(at.x, top - 2)
+    this.drawSword(monster, at, top, height, player)
+  }
+
+  private drawSword(monster: MonsterSnapshot, at: Point, top: number, height: number, player: Point) {
+    const { scrollX, scrollY } = this.scene.cameras.main
+    const foot = project(monster)
+    const halfWidth = this.halfWidthOf(monster.id)
+    if (foot.x + halfWidth < scrollX || foot.x - halfWidth > scrollX + VIEW.width ||
+        foot.y < scrollY || foot.y - height > scrollY + panelLayout.top) {
+      this.sword.setVisible(false)
+      return
+    }
+
+    // 以縮放前的畫布座標避開邊緣、首領提示和小地圖。名條右方留出烙痕的位置。
+    const edge = Math.max(this.targetName.width / 2, targetBar.width / 2)
+    const left = at.x - scrollX - edge - swordMargin
+    const right = at.x - scrollX + Math.max(edge, 42) + swordMargin
+    const fits = (x: number) => x >= swordMargin && x <= VIEW.width - swordMargin
+    const row = (x: number) => Math.max(top - scrollY - 10, swordMargin + (Math.abs(x - VIEW.width / 2) < 180 ? 30 : 2))
+    const preferLeft = at.x < project(player).x
+    let x = (preferLeft && fits(left)) || !fits(right) ? left : right
+    const panels = x > VIEW.width / 2 ? this.cornerBounds?.() : undefined
+    if (panels?.length) {
+      const blocked = (x: number) => panels.some(box =>
+        x + swordMargin > box.left && x - swordMargin < box.right &&
+        row(x) + swordMargin > box.top && row(x) - swordMargin < box.bottom)
+      if (blocked(x)) {
+        const other = x === left ? right : left
+        // 兩側都受擋時，將劍移到右上資訊區左緣之外。
+        x = fits(other) && !blocked(other) ? other : Math.min(...panels.map(box => box.left)) - swordMargin
+      }
+    }
+    const y = row(x) + scrollY
+    x += scrollX
+    const angle = Math.atan2(foot.y - height / 2 - y, foot.x - x) - 3 * Math.PI / 4
+    this.targetBars.fillStyle(0x180f09, .85).fillCircle(x, y, swordRadius)
+    this.sword.setPosition(x, y).setRotation(angle).setVisible(true)
   }
 }

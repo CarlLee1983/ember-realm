@@ -132,6 +132,18 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'quill-ape': species('針鬃猿', 'cinder-boar', 0, 'volley', '針鬃猿散擊'),
     'veil-hunter': species('霧披獵手', 'cinder-boar', 0, 'sniper'),
     // 地城
+    'rust-skeleton': {
+      ...species('鏽劍骷髏', 'slag-bat', 0, 'brawl'),
+      dodge: 5, moveSpeed: 4, exp: 16, respawnMs: 50_000,
+    },
+    'shield-skeleton': {
+      ...species('斷盾骷髏', 'magma-imp', 0, 'guard'),
+      dodge: 3, attackIntervalMs: 2000, exp: 20, respawnMs: 55_000,
+    },
+    'bow-skeleton': {
+      ...species('殘弓骷髏', 'slag-bat', 0, 'shot'),
+      dodge: 6, magicResist: 3, moveSpeed: 3, attackIntervalMs: 2200, exp: 16, respawnMs: 50_000,
+    },
     'chain-rat': species('鏈尾鼠', 'magma-imp', 0, 'swift'),
     'tile-slime': { ...species('釉磚泥怪', 'slag-bat', 0, 'slow', '釉泥'), magicResist: 2 },
     'bellows-tick': species('風箱蜱', 'magma-imp', 0, 'dot', '吸血'),
@@ -140,6 +152,11 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'grate-lurker': { ...species('柵下潛伏者', 'slag-bat', 0, 'reach'), magicResist: 2 },
     'kiln-wasp': species('窯蜂', 'magma-imp', 0, 'shot'),
     'salt-mummy': species('鹽封屍', 'slag-bat', 0, 'silence', '鹽封'),
+    'kiln-ogre': {
+      ...species('爐腹食人魔', 'slag-golem', 0, 'brawl'),
+      maxHp: 315, attack: 56, defense: 5, magicResist: 5,
+      moveSpeed: 2, attackIntervalMs: 3600, exp: 42, respawnMs: 50_000,
+    },
     'riveter': species('鉚釘射手', 'slag-golem', 3, 'sniper'),
     'anvil-back': species('砧背獸', 'slag-golem', 3, 'guard'),
     'chain-warden': species('鎖獄衛', 'slag-golem', 0, 'bind', '獄鏈'),

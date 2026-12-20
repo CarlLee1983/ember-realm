@@ -2,8 +2,9 @@ import { expect, test } from 'vitest'
 import { terrainAt } from '../core/map'
 import { physicalMap, toWorld, withOverland } from '../core/overland'
 import { world } from '../data/world'
+import { staticGround } from './landscape-layout'
 import { project } from './iso'
-import { isPier, landingSides, moored, waterAccent } from './waterfront'
+import { paintWaterfront, isPier, landingSides, moored, waterAccent } from './waterfront'
 
 test('棧橋的交叉口連續鋪板，只有臨水側露出承梁和繫纜柱', () => {
   const map = world.maps.ferry
@@ -43,4 +44,42 @@ test('合圖後船隻仍在原地。水光只落在水上，避開木板與船�
   }
   expect(boats).toBe(3)
   expect(points).toBeGreaterThan(10)
+})
+
+test('引燈港的船停在登船口外的水面，不壓住出口', () => {
+  const map = world.maps.port
+  const berth = { x: 7, y: 22 }
+  expect(moored('port', berth)).toBe(true)
+  expect(terrainAt(map, berth)).toBe('water')
+  expect(waterAccent(map, 'port', berth, berth)).toBeUndefined()
+})
+
+function woodAt(id: string) {
+  const map = world.maps[id]
+  const wood = {} as HTMLImageElement
+  const planks: { x: number, y: number }[] = []
+  let pos = { x: 0, y: 0 }
+  const noop = () => {}
+  const ctx = {
+    save: noop, restore: noop, transform: noop, rotate: noop,
+    translate: (x: number, y: number) => { pos = { x, y } },
+    drawImage: (image: HTMLImageElement) => { if (image === wood) planks.push(pos) },
+  } as unknown as CanvasRenderingContext2D
+  paintWaterfront(ctx, map, staticGround(map, id), key => key === 'terrain/pier-oak' ? wood : {} as HTMLImageElement)
+  return planks
+}
+
+test('船塢直橋十格木板直通兩個岔口，外舷保留原本的主路', () => {
+  const planks = woodAt('dock')
+  expect(planks).toHaveLength(10)
+  for (let y = 9; y < 19; y++) expect(planks).toContainEqual(project({ x: 11, y }))
+})
+
+test('潮橋木板由岔口沿另一岸連到匯合點，不鋪到鹽堤、水面或矮牆', () => {
+  const planks = woodAt('shoal')
+  expect(planks).toHaveLength(25)
+  for (const y of [10, 24]) {
+    for (let x = 12; x <= 17; x++) expect(planks).toContainEqual(project({ x, y }))
+  }
+  for (let y = 11; y < 24; y++) expect(planks).toContainEqual(project({ x: 17, y }))
 })

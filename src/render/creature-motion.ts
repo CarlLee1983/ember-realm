@@ -17,12 +17,12 @@ export class CreatureMotion {
 const flapping = new Set([
   'canary-ghost','canyon-vulture','ember-crow','ember-moth','flute-kite','glare-bat','ink-owl',
   'kiln-wasp','psalm-moth','reed-finch','slag-bat','soot-bat','ash-moth','cinder-crow','ember-dance',
-  'gale-vulture','lamp-wisp','silk-glider',
+  'gale-vulture','lamp-wisp','silk-glider','surf-gull','mirror-moth',
 ])
 const drifting = new Set([
   'choir-skull','dust-djinn','eclipse-scribe','gale-lord','ghost-orchid','lodestone-maw','mirror-wisp',
   'ore-bloom','pollen-puff','shaft-mourner','tallow-shade','willow-wraith','wind-sylph','cinder-wisp',
-  'forge-wraith','bog-lantern','sand-ray','storm-manta',
+  'forge-wraith','bog-lantern','sand-ray','storm-manta','lantern-ray',
 ])
 
 export function hoverFrame(id:string, now:number, instance:number, reduced:boolean) {

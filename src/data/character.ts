@@ -56,6 +56,8 @@ export const experienceCurveRules = {
   early: 1.25,
   turnLevel: 40,
   late: 1.05,
+  // 從指定等級升下一級起，將原本四捨五入後的需求乘一次。
+  highLevel: { fromLevel: 50, multiplier: 4 },
   nominalCap: 99,
 } as const
 

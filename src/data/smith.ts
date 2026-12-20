@@ -9,6 +9,20 @@ function recipe(itemId: string, fee: number, ...materials: [string, number][]): 
   return { id: itemId, itemId, fee, materials: materials.map(([itemId, quantity]) => ({ itemId, quantity })) }
 }
 
+function coastRecipes(zone: string, fee: number, base: string, trim: string): Recipe[] {
+  return [
+    recipe(zone + '-sword', fee, [base, 6], [trim, 4]),
+    recipe(zone + '-bow', fee, [base, 5], [trim, 5]),
+    recipe(zone + '-staff', fee, [base, 4], [trim, 6]),
+    recipe(zone + '-daggers', fee, [base, 6], [trim, 4]),
+    recipe(zone + '-whirl', fee, [base, 5], [trim, 5]),
+    recipe(zone + '-lampstaff', fee, [base, 4], [trim, 6]),
+    recipe(zone + '-robe', fee, [base, 4], [trim, 7]),
+    recipe(zone + '-mail', fee, [base, 6], [trim, 5]),
+    recipe(zone + '-plate', fee, [base, 8], [trim, 4]),
+  ]
+}
+
 export const recipes: readonly Recipe[] = [
   // 近野外
   recipe('veil-fang', 20, ['ash-shell', 3], ['moth-dust', 2]),
@@ -110,6 +124,11 @@ export const recipes: readonly Recipe[] = [
   recipe('chapel-silk-robe', 4700, ['lamp-wick-ash', 7], ['sanctum-wax', 3]),
   recipe('chapel-hauberk', 5000, ['lamp-wick-ash', 6], ['cinder-heart', 4]),
   recipe('emberknight-plate', 5400, ['sanctum-wax', 5], ['cinder-heart', 5]),
+
+  ...coastRecipes('shoal', 7600, 'brine-shell', 'ray-fin'),
+  ...coastRecipes('dock', 8600, 'tar-rope', 'hull-rivet'),
+  ...coastRecipes('sluice', 9600, 'sluice-scale', 'valve-tooth'),
+  ...coastRecipes('tower', 10600, 'mirror-wing', 'beacon-wick'),
 ]
 
 const byId = new Map(recipes.map(recipe => [recipe.id, recipe]))
@@ -120,7 +139,7 @@ export function recipeOf(id: string): Recipe | undefined {
 }
 
 export function isSmith(npcId: string): boolean {
-  return ['hearth-smith', 'ferry-chandler', 'keep-armorer'].includes(npcId)
+  return ['hearth-smith', 'ferry-chandler', 'keep-armorer', 'port-merchant'].includes(npcId)
 }
 
 export function isMaterial(itemId: string): boolean {

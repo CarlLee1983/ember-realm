@@ -42,7 +42,7 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('十三張地圖含高地與地下支線；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('十八張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
@@ -55,7 +55,12 @@ describe('世界資料', () => {
       ['keep', '灰冠堡', 4],
       ['marsh', '灰沼', 4],
       ['canyon', '焦風峽谷', 4],
-      ['temple', '熄燈聖殿', 2],
+      ['temple', '熄燈聖殿', 4],
+      ['port', '引燈港', 4],
+      ['shoal', '鹽風灘', 4],
+      ['dock', '折桅船塢', 4],
+      ['sluice', '逆潮水道', 4],
+      ['tower', '回燈塔', 2],
       ['highlands', '風鳴高地', 1],
       ['crypt', '沉鐘墓廊', 2],
       ['vault', '封印地庫', 1],

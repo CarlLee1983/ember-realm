@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { zoneFixture } from '../src/core/balance-fixture'
 import { selectPackItem, clickNpc, clickTile, loadSave, messagesOf, snapshotOf, wardenSave } from './support'
 
 /** 守爐衛 3 級：「清掃甲蟲」（1 級，擊殺 2 隻灰燼甲蟲）與「收集鱗粉」（3 級，收集 2 個飛蛾鱗粉）都能接。 */
@@ -108,4 +109,24 @@ test('收集夠了：可以回報，消耗任務道具、領到獎勵', async ({
 
   await expect(entryOf(page, 'dust-gathering')).toHaveAttribute('data-status', 'done')
   expect((await snapshotOf(page)).inventory.pack.map(({ item, quantity }) => ({ id: item.id, quantity }))).toEqual([{ id: 'mp-potion', quantity: 3 }])
+})
+
+test('跳過 41 級任務、收齊鹽玻璃時，J 指引玩家回引燈港找老引燈人', async ({ page }) => {
+  const save = zoneFixture('ashhunter', 'dim-temple')
+  await loadSave(page, {
+    ...save,
+    character: { ...save.character, level: 50, highestLevel: 50, unspentPoints: save.character.unspentPoints + 9 },
+    player: { mapId: 'port', x: 11, y: 11 },
+    visitedSettlements: [...save.visitedSettlements, 'port'],
+    inventory: { ...save.inventory, pack: [...save.inventory.pack, { itemId: 'salt-glass', quantity: 6 }] },
+    quests: { ...save.quests, 'ashhunter-salt-glass': { state: 'active', kills: 0 } },
+  })
+  expect((await snapshotOf(page)).quests.find(q => q.id === 'ashhunter-temple-wick')?.status).toBe('available')
+
+  await page.keyboard.press('KeyJ')
+  const log = page.getByRole('dialog', { name: '任務紀錄' })
+  await expect(log.getByTestId('quest-active')).toHaveAttribute('data-status', 'ready')
+  await expect(log.getByTestId('quest-objective')).toHaveText('收集 鹽玻璃　6／6')
+  await expect(log.getByText('回報地點', { exact: true })).toBeVisible()
+  await expect(log.getByText('引燈港　／　老引燈人', { exact: true })).toBeVisible()
 })

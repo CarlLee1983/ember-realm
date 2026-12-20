@@ -161,7 +161,12 @@ export function monsterAct(s: Session, state: CharacterState, current: MonsterSt
   const aim = aimOf(s, monster)
   const speed = speedFactor(monster)
   const playerHidden = aim.companion === null && hasStatus(s.playerStatus, 'stealth') && !seesThroughStealthOf(monster.kindData)
-  const turn = monsterTurn(monster, { held, map: s.map, pathfinder: s.monsterPathfinder, player: s.player.position, target: aim.point, timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden })
+  const turn = monsterTurn(monster, {
+    held: held || monster.casting !== null, monsters: s.monsters, companions: s.companions,
+    map: s.map, pathfinder: s.monsterPathfinder, player: s.player, target: aim.point,
+    timeMs: s.timeMs, stepDistance: base => distancePerStep(base * speed), playerHidden,
+  })
+  if (turn.makeWay) replaceMonster(s, turn.makeWay)
   if (monster.casting) return continueCast(s, state, monster, monster.casting, turn.monster)
   if (held) {
     replaceMonster(s, turn.monster)
@@ -190,7 +195,7 @@ export function monsterAct(s: Session, state: CharacterState, current: MonsterSt
 export function respawnDue(s: Session) {
   for (const entry of s.respawns.filter(({ at }) => s.timeMs >= at)) {
     const spawn = s.map.monsterSpawns[entry.id - 1]
-    const at = spawn && freeTileNear(s.map, spawn.at, occupiedTiles(s))
+    const at = spawn && freeTileNear(s.map, spawn.at, occupiedTiles(s), s.monsterPathfinder)
     if (!at) continue
     s.monsters = [...s.monsters, spawnMonster(s.map, s.monsterKinds, entry.id - 1, at)].sort((a, b) => a.id - b.id)
     s.respawns = s.respawns.filter(other => other !== entry)
