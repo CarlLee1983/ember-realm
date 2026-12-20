@@ -10,18 +10,22 @@
 
 | 遊戲資料夾 | 內容 |
 | --- | --- |
-| `public/illustrations/` | 880 張立繪、場景物件、圖鑑與示範素材 |
-| `public/art/`、`public/detail/` | 556 張標準尺寸圖與 672 張高解析圖，供場景、道具、裝備、技能及特效使用 |
-| `public/motion/` | 217 個基本外觀與 40 張附加姿勢預覽圖 |
-| `public/frames/`、`public/frames-hd/` | 309 組整身動作的標準、高解析雙版本，每組八格移動、八格出手或招呼 |
-| `public/reactions/` | 283 組受擊與回穩動作，涵蓋 100 組職業武器、41 組形態、132 種怪物、10 位同伴 |
+| `public/illustrations/` | 899 張立繪、場景物件、圖鑑與示範素材 |
+| `public/art/`、`public/detail/` | 557 張標準尺寸圖與 682 張高解析圖，供場景、道具、裝備、技能及特效使用 |
+| `public/motion/` | 226 個基本外觀與 40 張附加姿勢預覽圖 |
+| `public/frames/`、`public/frames-hd/` | 318 組整身動作的標準、高解析雙版本，每組八格移動、八格出手或招呼 |
+| `public/reactions/` | 292 組受擊與回穩動作，涵蓋 100 組職業武器、49 組形態、133 種怪物、10 位同伴 |
 | `public/sigils/` | 48 枚透明狀態圖示。14 種增益物品、21 種技能來源、3 種個人狀態、10 種負面狀態 |
 
 守爐衛的單手劍採用本作原畫作為參照，以專案 imagegen 重繪男女、持盾與空副手、正背面各八格的待機與揮砍。餘燼長劍沿用對應動作另繪發光劍身。每組保留前八格行走，依支撐腳對位後輸出高解析與普通圖集。普通鋼劍的劍根與尖端由 `src/render/warden-blade.ts` 逐格對位。
 
 裂風翼龍、九首澤蛇、噬岩巨蜈與墮翼石像鬼為本作原創。用專案 imagegen 的 `gpt-image-2.6-sunburst` 製作透明原畫，再以同一圖集為參照生成受擊與回穩姿勢。依輪廓切出各格，以腳點或飛行高度對齊動作，輸出八格移動、八格攻擊與兩格受擊。裂風吐息的雙股氣流由 `src/render/flight-spell.ts` 繪製。守爐衛普通單手劍的鋼面和金色劍根由 `src/render/warden-blade.ts` 依姿勢逐格定位。
 
-主角六職各有男女外觀。一般與變身角色、獵物、同伴及 26 位居民共用整身逐格繪製流程，每張圖集最多 16 格。受擊另用雙格原畫。36 種卷軸獵物採用對應形態的圖集。影子由 `src/render/actor-shadow.ts` 按當格透明輪廓和步態投在地表，劍光與弓箭則由畫面層另行繪製。
+主角六職各有男女外觀。一般與變身角色、獵物、同伴及 26 位居民共用整身逐格繪製流程，每張圖集最多 16 格。受擊另用雙格原畫。44 種卷軸獵物採用對應形態的圖集。影子由 `src/render/actor-shadow.ts` 按當格透明輪廓和步態投在地表，劍光與弓箭則由畫面層另行繪製。
+
+八種人型獵物與地獄犬的立繪、整身動作及受擊圖由專案的 imagegen（`gpt-image-2.6-sunburst`）生成。赤羽神射以本作的 `merc-keep-marksman` 為造型參考，加入紅羽與新服飾。其餘依原創描述繪製。以 Node 和 ImageMagick 分格、去背並對齊落腳點，整身圖集每組 4 × 4 格，高解析版 1280 × 1152、標準版 640 × 576，受擊雙格 640 × 288。
+
+敵方法術的火、冰、雷、毒、纏縛、風、催眠、沉默與奧術效果，以及地獄犬的六格吐焰圖集 `hellfire`，也由同一流程生成。地面預警、吐焰方向和雷電、毒液的飛行軌跡由畫面層繪製。地城的礦脈、石座、坑壁與牆燈沿用原地圖素材，依障礙格和通路決定位置。
 
 ### 地景取樣圖
 
@@ -69,14 +73,20 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 
 音訊由 `src/render/audio/` 播放，檔名與音量在 `src/data/audio.ts`。
 
-### 原創升級、打擊與傳送音效
+### 原創升級、打擊、施法與傳送音效
 
 `public/audio/level-up.ogg` 由 `tools/make-ascension.cjs` 合成。低鼓和敲鐵聲先響，接著出現和聲、風聲及火星尾韻。全長約 1.89 秒，48 kHz 立體聲。執行 `pnpm exec node tools/make-ascension.test.cjs` 可用 FFprobe 與 FFmpeg 核對實際封裝音檔的聲道、峰值、單聲道混音與尾音。
 
-`public/audio/strikes/` 的 96 段音效由 `tools/make-foley.cjs` 合成。14 種怪物受擊材質、3 種額外的角色受擊聲、8 種攻擊聲與 7 組受傷叫聲各有三種變化。肉身偏低沉，石塊有碎裂尾音，金屬保留短促共鳴。蜘蛛、亡者、巨獸、翼龍、蛇、石像鬼和蜈蚣各用不同叫聲。同批命中最多一聲，叫聲至少間隔 650 毫秒，同類至少間隔 1.8 秒。一般角色依穿戴選用未穿甲的悶響、輕甲的布料聲、中甲或盾牌的緩衝聲、重甲或重盾的短金屬聲。變身沿用該形態的材質。實戰會依武器、目標與怪物體型調整組合和音高，設定見 `src/data/impact-profiles.ts` 與 `src/render/audio/impacts.ts`。
+`public/audio/strikes/` 的 99 段音效由 `tools/make-foley.cjs` 合成。14 種怪物受擊材質、3 種額外的角色受擊聲、8 種命中攻擊聲、喪鐘騎士專用的揮刀聲與 7 組受傷叫聲各有三種變化。肉身偏低沉，石塊有碎裂尾音，金屬保留短促共鳴。蜘蛛、亡者、巨獸、翼龍、蛇、石像鬼和蜈蚣各用不同叫聲。同批命中最多一聲，叫聲至少間隔 650 毫秒，同類至少間隔 1.8 秒。一般角色依穿戴選用未穿甲的悶響、輕甲的布料聲、中甲或盾牌的緩衝聲、重甲或重盾的短金屬聲。變身沿用該形態的材質。實戰會依武器、目標與怪物體型調整組合和音高，設定見 `src/data/impact-profiles.ts` 與 `src/render/audio/impacts.ts`。
+
+`knell-swing-1` 到 `knell-swing-3` 是揮刀時的破風聲。每段約四分之一秒，48 kHz 單聲道。變身後與野生喪鐘騎士共用，預定接觸前 115 毫秒起音。命中時再依目標材質疊加撞擊聲，落空只留下揮刀聲。
+
+命中鎖獄衛、熔鐵巨像等金屬目標時，`metal-1` 到 `metal-3` 輪流播放。起音由短促的鋼刃碰撞和擦過裝甲的細響組成，尾音保留較高的泛音。測試會檢查前 20 毫秒的高頻能量和 90 到 110 毫秒之間的低頻共鳴。角色穿重甲挨打時仍用另一組 `plate` 音效。
 
 `public/audio/recall.ogg`（回城卷）、`hearth.ogg`（歸途戒指）、`waystone.ogg`（據點傳送）由 `tools/make-travel.cjs` 合成。三段皆為 48 kHz 立體聲，音色隨收光與落地變化。
 
 角色接近首領時播放的 `public/audio/boss-entrance.ogg` 由 `tools/make-boss-entrance.cjs` 合成。兩記低鼓相隔 360 毫秒，號角以五度疊奏，尾音加入立體聲殘響。全長約 2.15 秒，48 kHz 雙聲道。
 
-這四組音效為本作原創，沒有使用外部錄音或遊戲取樣。合成程式以 FFmpeg 或 VLC 編碼為 Ogg Vorbis。播放邏輯見 `src/render/audio/`，檔名與音量見 `src/data/audio.ts`。
+`public/audio/spells/` 下的 11 段音效由 `tools/make-spells.cjs` 以固定種子的振盪器、濾波噪音與立體聲反射合成，採 48 kHz 立體聲 Ogg Vorbis。八組施法聲分別對應奧術、火焰、冰霜、風雷、毒、治療、守護和咒術，另有敵方蓄力、地獄犬吸氣與噴火。執行 `pnpm exec node --test tools/make-spells.test.cjs` 可驗證音檔。
+
+這些音效為本作原創，沒有使用外部錄音或遊戲取樣。合成程式以 FFmpeg 或 VLC 編碼為 Ogg Vorbis。播放邏輯見 `src/render/audio/`，檔名與音量見 `src/data/audio.ts`。

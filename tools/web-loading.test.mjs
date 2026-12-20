@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { chromium, expect } from '@playwright/test'
 import { preview } from 'vite'
 
-test('網頁版入場素材分包與單圖備援', async t => {
+async function previewBrowser(t) {
   const server = await preview({
     build: { outDir: 'dist-web' },
     preview: { host: '127.0.0.1', port: 46209, strictPort: true },
@@ -11,6 +11,31 @@ test('網頁版入場素材分包與單圖備援', async t => {
   t.after(() => server.close())
   const browser = await chromium.launch()
   t.after(() => browser.close())
+  return browser
+}
+
+test('官網可直接開啟怪物資料，無需載入遊戲、取得存檔鎖或改寫存檔', async t => {
+  const browser = await previewBrowser(t)
+  const page = await browser.newPage({ locale: 'zh-TW' })
+  const origin = 'http://127.0.0.1:46209'
+  const requests = []
+  const errors = []
+  page.on('request', request => requests.push(request.url()))
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => localStorage.setItem('ember-realm:adventure', 'keep'))
+  await page.goto(origin + '/official.html#book/monsters/hellhound')
+  await expect(page.locator('#archive article h2')).toHaveText('地獄犬')
+  await expect(page.locator('#archive article')).toContainText('獄火吐息')
+  assert.equal(await page.evaluate(() => localStorage.getItem('ember-realm:adventure')), 'keep')
+  assert.deepEqual(await page.evaluate(async () => (await navigator.locks.query()).held), [])
+  assert.equal(await page.locator('canvas').count(), 0)
+  assert.ok(requests.every(url => url.startsWith(origin + '/') || url.startsWith('data:')))
+  assert.ok(!requests.some(url => url.endsWith('.bin') || url.endsWith('.ogg')))
+  assert.deepEqual(errors, [])
+})
+
+test('網頁版入場素材分包與單圖備援', async t => {
+  const browser = await previewBrowser(t)
   for (const mode of ['normal', 'invalid', 'stalled']) {
     const page = await browser.newPage({ locale: 'zh-TW', viewport: { width: 1440, height: 810 } })
     let requests = 0

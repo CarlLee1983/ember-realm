@@ -35,10 +35,10 @@ export function labelPoint(tile: Point, player: Point): Point {
 }
 
 // 跳撲、突咬和重撞只移動畫面腳點，步距與戰鬥一律取原本的地格。
-const preciseSilhouettes = new Set(['web-spinner', 'pit-weaver', 'rift-drake', 'marsh-hydra', 'fallen-gargoyle', 'rock-centipede'])
+const preciseSilhouettes = new Set(['web-spinner', 'pit-weaver', 'hellhound', 'rift-drake', 'marsh-hydra', 'fallen-gargoyle', 'rock-centipede'])
 const reach = new Map<string, number>([
   ['rift-drake', 16], ['fallen-gargoyle', 12], ['marsh-hydra', 10], ['rock-centipede', 9],
-  ...['ash-wolf', 'wire-hound', 'moon-lynx', 'marble-hound', 'hunt-saffron-tiger', 'hunt-scorch-fang'].map(id => [id, 12] as const),
+  ...['ash-wolf', 'wire-hound', 'hellhound', 'moon-lynx', 'marble-hound', 'hunt-saffron-tiger', 'hunt-scorch-fang'].map(id => [id, 12] as const),
   ...['web-spinner', 'pit-weaver', 'scorch-mantis', 'glass-scorpion', 'rust-claw', 'fork-adder', 'peat-python', 'mine-worm', 'shell-croc'].map(id => [id, 9] as const),
   ...['cinder-boar', 'thorn-buck', 'oxide-ram', 'quill-ape', 'bog-bone-beast', 'hunt-lotus-bear'].map(id => [id, 7] as const),
 ])
@@ -252,6 +252,10 @@ export class MonsterViews {
       if (dying) {
         view.overkill ??= added - view.monster.hp
         view.brand.setVisible(false)
+        // 等待玩家的致命一擊抵達時，讓已起手的喪鐘騎士在最後腳點揮完。
+        if (view.monster.kind === 'hunt-knell-knight' && view.sprite.hasMeleeSwing) {
+          view.sprite.update(now, project(view.monster), depthOf(view.monster))
+        }
         continue
       }
       // 只有實際播到擊殺才收勢。視野裁切和換圖不留殘骸。
@@ -278,12 +282,15 @@ export class MonsterViews {
       const at = project(view.monster)
       // 傷害事件已先出手，同幀只留第一次。狀態技或無人中招仍朝施法中心動作。
       const spell = spells.find(e => e.monsterId === monster.id)
-      if (spell) this.attackToward(monster.id, project(spell.center), now, 'spell', at)
+      if (spell) this.attackToward(monster.id, project(spell.tiles?.at(-1) ?? spell.center), now, 'spell', at)
       const duration = impacts?.get(monster.id)
       if (duration) view.sprite.receiveImpact(now, duration)
       view.offset = lungeOffset(view, now)
       const drawnAt = view.offset ? { x: at.x + view.offset.x, y: at.y + view.offset.y } : at
-      view.sprite.update(now, at, depthOf(view.monster), false, drawnAt)
+      const cast = monster.casting
+      const end = monster.kind === 'hellhound' && cast?.tiles.at(-1)
+      const breath = end && cast ? { toward: project(end), progress: 1 - cast.remainingMs / cast.castMs } : undefined
+      view.sprite.update(now, at, depthOf(view.monster), false, drawnAt, breath)
       view.aura?.update(at, now)
       view.sprite.tint(monster.statuses.map(({ kind }) => monsterStatusTints[kind]).find(color => color !== undefined) ?? null)
       const stacks = monster.statuses.find(({ kind }) => kind === 'brand')?.stacks ?? 0

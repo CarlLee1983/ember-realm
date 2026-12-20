@@ -27,6 +27,7 @@ export interface FormModifiers {
 export interface FormDef {
   readonly name: string
   readonly family?: string
+  readonly humanoid?: '人類' | '骷髏' | '狼人'
   /** 四階卷軸的傳奇分頁，沿用同階等級限制。 */
   readonly legendary?: boolean
   /** 變身階：道具來源的形態有（變身卷軸只列階不高於它的形態）；職業覺醒形態沒有，不出現在卷軸的選單。 */
@@ -62,7 +63,7 @@ const combat = ['melee'] as const
 const both = ['melee', 'ranged'] as const
 
 /**
- * 變身卷軸的形態：階 1 到 4，每階八個，四階另有四個傳奇形態；偏機動的可用武器類別含遠程，讓遠程職業每階都有形態可選。道具形態一律封鎖職業技能。
+ * 變身卷軸的形態：階 1 到 4，每階十個，四階另有四個傳奇形態；偏機動的可用武器類別含遠程，讓遠程職業每階都有形態可選。道具形態一律封鎖職業技能。
  * 封技期間靠普攻。燼爪形犧牲防禦換取爆發與追擊速度，第二階起增加防禦與命中，適合貼身迎戰主動怪。
  * 各階修正依平衡回歸校準，寫在形態本身，不隨使用者的等級或職業變動。
  * 職業覺醒形態（舞燼形）沒有變身階、保留職業技能，只由職業技能進入，不出現在卷軸的選單。
@@ -76,6 +77,8 @@ export const forms: Forms = {
   'bell-toad': { name: '鐘蟾形', family: '厚血', tier: 1, art: 'cinder-spitter', modifiers: { hpMax: 75, attackPercent: 16, defense: 5, attackSpeed: -5 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'silk-glider': { name: '綾鼯形', family: '游射', tier: 1, art: 'slag-bat', modifiers: { moveSpeed: 42, attackSpeed: 22, attackPercent: 26, defense: -4 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'wax-mask': { name: '蠟面形', family: '閃避', tier: 1, art: 'magma-imp', modifiers: { dodge: 10, attackSpeed: 16, attackPercent: 23, hit: -4 }, weaponClasses: both, skillRule: { kind: 'block' } },
+  'bone-swordsman': { name: '骷髏劍士形', family: '守備', humanoid: '骷髏', tier: 1, art: 'ember-miner', modifiers: { defense: 8, hit: 10, attackPercent: 32, attackSpeed: 12, dodge: -3 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'road-bandit': { name: '攔路弓匪形', family: '速射', humanoid: '人類', tier: 1, art: 'ember-crow', modifiers: { attackSpeed: 29, hit: 6, attackPercent: 19, moveSpeed: 45, defense: -6 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'scorch-fang': { name: '焦牙形', tier: 2, art: 'cinder-boar', modifiers: { attackPercent: 50, attackSpeed: 30, hit: 10, defense: 15 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'cinder-crow': { name: '燼鴉形', tier: 2, art: 'ember-crow', modifiers: { defense: 6, hpMax: 60, moveSpeed: 25, dodge: 7, attackPercent: 15, attackSpeed: 10 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'gilt-carapace': { name: '鎏螯形', family: '重甲', tier: 2, art: 'rust-claw', modifiers: { defense: 21, moveSpeed: -12, attackPercent: 24, hit: 6, attackSpeed: 10 }, weaponClasses: combat, skillRule: { kind: 'block' } },
@@ -84,6 +87,8 @@ export const forms: Forms = {
   'moss-tapir': { name: '苔貘形', family: '厚血', tier: 2, art: 'cinder-boar', modifiers: { hpMax: 108, attackPercent: 22, defense: 8, attackSpeed: -5 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'kite-rider': { name: '鳶羽形', family: '游射', tier: 2, art: 'canyon-vulture', modifiers: { moveSpeed: 34, attackSpeed: 17, attackPercent: 18, dodge: 3, defense: -5 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'shade-civet': { name: '暮狸形', family: '閃避', tier: 2, art: 'ash-wolf', modifiers: { dodge: 13, moveSpeed: 28, attackSpeed: 10, attackPercent: 12, hit: -3 }, weaponClasses: both, skillRule: { kind: 'block' } },
+  'gray-werewolf': { name: '灰鬃狼人形', family: '追擊', humanoid: '狼人', tier: 2, art: 'ash-wolf', modifiers: { moveSpeed: 26, attackPercent: 32, attackSpeed: 23, dodge: 4, defense: -6 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'bone-archer': { name: '骷髏弓手形', family: '速射', humanoid: '骷髏', tier: 2, art: 'ember-miner', modifiers: { attackSpeed: 30, hit: 13, attackPercent: 33, moveSpeed: -8 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'rust-talon': { name: '鏽爪形', tier: 3, art: 'rust-claw', modifiers: { attackPercent: 50, attackSpeed: 30, hit: 12, defense: 18 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'ember-gazelle': { name: '焦羚形', tier: 3, art: 'scorch-gazelle', modifiers: { defense: 8, hpMax: 80, moveSpeed: 30, dodge: 9, attackPercent: 15, attackSpeed: 10 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'basalt-ox': { name: '玄犢形', family: '重甲', tier: 3, art: 'ruin-golem', modifiers: { defense: 25, moveSpeed: -10, attackPercent: 28, hit: 7, attackSpeed: 14 }, weaponClasses: combat, skillRule: { kind: 'block' } },
@@ -92,6 +97,8 @@ export const forms: Forms = {
   'lotus-bear': { name: '蓮羆形', family: '厚血', tier: 3, art: 'cinder-giant', modifiers: { hpMax: 142, attackPercent: 31, defense: 11, moveSpeed: -6 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'tide-serpent': { name: '潮弦形', family: '游射', tier: 3, art: 'glare-bat', modifiers: { moveSpeed: 38, attackSpeed: 20, attackPercent: 20, hit: 3, defense: -6 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'smoke-orchid': { name: '霧蘭形', family: '閃避', tier: 3, art: 'ember-moth', modifiers: { dodge: 17, moveSpeed: 32, attackSpeed: 16, attackPercent: 15, hit: -3 }, weaponClasses: both, skillRule: { kind: 'block' } },
+  'exile-blade': { name: '流亡刀客形', family: '連擊', humanoid: '人類', tier: 3, art: 'wind-eroded-soldier', modifiers: { attackSpeed: 37, attackPercent: 39, hit: 13, dodge: 8, defense: -4 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'bone-guard': { name: '骷髏盾衛形', family: '守備', humanoid: '骷髏', tier: 3, art: 'wind-eroded-soldier', modifiers: { defense: 22, hpMax: 116, attackPercent: 24, moveSpeed: -12, attackSpeed: 6 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'cinder-titan': { name: '燼巨形', tier: 4, art: 'cinder-giant', modifiers: { attackPercent: 70, attackSpeed: 40, hit: 14, defense: 25 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'gale-vulture': { name: '風鷲形', tier: 4, art: 'canyon-vulture', modifiers: { defense: 10, hpMax: 100, moveSpeed: 35, dodge: 11, attackPercent: 16, attackSpeed: 20 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'iron-stupa': { name: '鐵塔形', family: '重甲', tier: 4, art: 'forge-colossus', modifiers: { defense: 33, moveSpeed: -16, attackPercent: 41, hpMax: 56, attackSpeed: 15 }, weaponClasses: combat, skillRule: { kind: 'block' } },
@@ -100,6 +107,8 @@ export const forms: Forms = {
   'banyan-heart': { name: '榕心形', family: '厚血', tier: 4, art: 'vein-colossus', modifiers: { hpMax: 190, attackPercent: 39, defense: 16, moveSpeed: -9, attackSpeed: 9 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'sun-plume': { name: '日翎形', family: '游射', tier: 4, art: 'canyon-vulture', modifiers: { moveSpeed: 44, attackSpeed: 36, attackPercent: 36, hit: 6, defense: -6 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'mirror-moon': { name: '鏡魄形', family: '閃避', tier: 4, art: 'glare-bat', modifiers: { dodge: 21, attackSpeed: 24, attackPercent: 36, hit: -3 }, weaponClasses: both, skillRule: { kind: 'block' } },
+  'frost-werewolf': { name: '霜牙狼王形', family: '追擊', humanoid: '狼人', tier: 4, art: 'ash-packlord', modifiers: { moveSpeed: 42, attackPercent: 57, attackSpeed: 45, hpMax: 66, defense: -8 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'ember-marksman': { name: '赤羽神射形', family: '狙擊', humanoid: '人類', tier: 4, art: 'canyon-vulture', modifiers: { hit: 24, attackPercent: 60, attackSpeed: 31, dodge: 5, moveSpeed: -6 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'harbor-bulwark': { name: '港灣盾將形', family: '守備', tier: 4, legendary: true, art: 'forge-colossus', modifiers: { defense: 37, hpMax: 110, attackPercent: 43, attackSpeed: 24, moveSpeed: -20 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'aurora-archer': { name: '極光弓衛形', family: '速射', tier: 4, legendary: true, art: 'canyon-vulture', modifiers: { attackSpeed: 68, attackPercent: 42, hit: 19, defense: -9 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'wind-duelist': { name: '逆風劍客形', family: '追擊', tier: 4, legendary: true, art: 'rust-claw', modifiers: { moveSpeed: 55, hit: 26, attackPercent: 6, attackSpeed: 15, dodge: 7 }, weaponClasses: combat, skillRule: { kind: 'block' } },

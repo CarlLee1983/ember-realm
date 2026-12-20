@@ -66,7 +66,7 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     settlement: 'ember-hearth',
     maps: [{ mapId: 'dungeon' }, { mapId: 'crypt' }, { mapId: 'vault' }],
     shallow: ['magma-imp', 'slag-bat', 'chain-rat', 'tile-slime', 'bellows-tick', 'tallow-shade', 'lock-jaw', 'grate-lurker', 'kiln-wasp', 'salt-mummy'],
-    deep: ['slag-golem', 'riveter', 'anvil-back', 'chain-warden', 'slag-seer'],
+    deep: ['slag-golem', 'riveter', 'anvil-back', 'chain-warden', 'slag-seer', 'hellhound'],
     tame: [],
     boss: 'forge-colossus',
     deathGrade: 'danger',

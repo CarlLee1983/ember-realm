@@ -114,5 +114,5 @@ test('預覽依角色標示使用限制，快賣售罄後鍵盤能從下一件�
   await expect(shop.getByRole('button', { name: '增加數量' })).toBeFocused()
   await essence.dblclick()
   await expect(preview).toHaveText('背包是空的')
-  await expect(shop.getByRole('searchbox', { name: '搜尋背包' })).toBeFocused()
+  await expect(shop.getByRole('button', { name: '賣出', exact: true })).toBeFocused()
 })

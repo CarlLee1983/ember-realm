@@ -18,6 +18,8 @@ export type MonsterBehaviour = 'passive' | 'aggressive'
  * 都沒成功就照一般的出手（近戰貼身、遠程在射程內）或等下一輪。
  */
 export interface MonsterSpell {
+  /** 每次生成後首次追擊時，先在原地嘗試施放一次；仍受射程、視線、沉默與冷卻限制。 */
+  readonly opening?: boolean
   readonly skill: SkillDef
   /** 每次出手機會施放的機率，0 到 1。 */
   readonly chance: number
@@ -64,6 +66,8 @@ interface MonsterBase {
   readonly moveSpeed: number
   /** 主動怪看得到玩家的距離（格）；被動怪不看，填 0。 */
   readonly sightRange: number
+  /** 設為 false 時待機守在生成點，追擊與返回照常。 */
+  readonly idlePatrol?: boolean
   /** 沒有掉寶表的怪物什麼都不掉。 */
   readonly loot?: LootTable
 }

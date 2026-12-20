@@ -24,6 +24,7 @@ class Package(unittest.TestCase):
         for folder in ("public", "dist"):
             self.put(folder + "/sigils/combo.png", b"\x89PNG\r\n\x1a\nimage")
             self.put(folder + "/audio/title.ogg", b"OggSmusic")
+            self.put(folder + "/audio/spells/cast-fire.ogg", b"OggSfire")
 
     def put(self, name, data):
         path = self.root / name
@@ -42,7 +43,8 @@ class Package(unittest.TestCase):
         with zipfile.ZipFile(self.output) as game:
             self.assertCountEqual(game.namelist(), [
                 "開始遊戲.command", "開始遊戲.txt", "dist/index.html",
-                "dist/assets/index-12345678.js", "dist/sigils/combo.png", "dist/audio/title.ogg"])
+                "dist/assets/index-12345678.js", "dist/sigils/combo.png", "dist/audio/title.ogg",
+                "dist/audio/spells/cast-fire.ogg"])
             self.assertEqual(game.getinfo("開始遊戲.command").external_attr >> 16, 0o100755)
             self.assertEqual(game.read("開始遊戲.txt"), b"manual")
         first = self.output.read_bytes()
@@ -53,6 +55,7 @@ class Package(unittest.TestCase):
     def test_refuses_stale_media_and_development_hooks_without_partial_output(self):
         for name, data in [("dist/assets/index-12345678.js", b"window.__ember = {}"),
                            ("dist/audio/title.ogg", b"OggSstale"),
+                           ("dist/audio/spells/cast-fire.ogg", None),
                            ("dist/sigils/combo.png", None)]:
             with self.subTest(name=name):
                 path = self.root / name

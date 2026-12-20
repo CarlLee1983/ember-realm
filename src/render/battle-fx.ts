@@ -13,7 +13,8 @@ import { bowString, flightMs, flyProjectile } from './projectile'
 import { contactMs, maxFrameMs, releaseMs } from './frame-clock'
 import { arrowLength, flightArrowTexture } from './flight-arrow'
 import { project } from './iso'
-import { drakeScale } from './monster-size'
+import { enemyArt, enemySpell } from './enemy-spell'
+import { enemyCast, lineContactMs, paintJet, type Jet } from './enemy-cast'
 import { actorHeadPadding } from './actor-bounds'
 import { nearView } from './actor-window'
 import { isTravel, travelTexture } from './travel-fx'
@@ -31,11 +32,19 @@ function milliseconds(delay: Delay) {
   return typeof delay === 'number' ? delay : delay.ms
 }
 
+interface ActiveEffect {
+  player: boolean
+  key: string
+  delay: Delay
+  jet?: Jet & { start: number; duration: number }
+}
+
 interface Pending {
   delay: Delay
   queued: number
   run: () => void
   player: boolean
+  swingMonsterId?: number
   hit?: { id: number; damage: number }
   result?: GameEvent
 }
@@ -48,7 +57,7 @@ export interface BattleFxReport {
 
 /** 效果只活在當前地圖，包含延遲播放中的飛行物和命中火星。 */
 export class BattleFx {
-  private readonly active = new Map<Phaser.GameObjects.Image, { player: boolean; key: string; delay: Delay }>()
+  private readonly active = new Map<Phaser.GameObjects.Image, ActiveEffect>()
   private readonly recent: string[] = []
 
   private clock = 0
@@ -60,6 +69,7 @@ export class BattleFx {
   private readonly delays = new Map<GameEvent, number>()
   private readonly departed = new Set<GameEvent>()
   private readonly strokes = new Map<GameEvent, { wait: number; contactAt: number; aim?: () => Point; pierceImpact?: Arrival; spell?: boolean; blade?: DanceTrail }>()
+  private readonly swings = new Set<string>()
   private nextStrokeAt = 0
 
   constructor(private readonly scene: Phaser.Scene, private readonly skills: Skills,
@@ -90,7 +100,7 @@ export class BattleFx {
   }
 
   /** 與角色共用場景時間。換圖或死亡清空排程，變身保留已放出的飛行物。 */
-  after(delay: Delay, run: () => void, owner: Pick<Pending, 'player' | 'hit' | 'result'>) {
+  after(delay: Delay, run: () => void, owner: Pick<Pending, 'player' | 'hit' | 'result' | 'swingMonsterId'>) {
     if (milliseconds(delay) <= 0) run()
     else this.pending.add({ delay, queued: this.clock, run, ...owner })
   }
@@ -122,12 +132,31 @@ export class BattleFx {
           }
         }
       }
+      const reveal = () => {
+        // 與收勢同步，致命反擊立即取消揮刀，在途攻擊則等擊殺實際呈現。
+        if (event.type === 'killed' && this.onCurrentMap(event)) {
+          for (const effect of this.pending) {
+            if (effect.swingMonsterId === event.monsterId) this.pending.delete(effect)
+          }
+        }
+        show(event, repeatedLevel)
+      }
       const statusArrival = event.type === 'status-applied' || event.type === 'status-ended' ? this.arrivals.get(event) : undefined
       if (statusArrival) {
-        this.after(statusArrival, () => show(event, repeatedLevel), { player: true, result: event })
+        this.after(statusArrival, reveal, { player: true, result: event })
       } else if (killingHit) {
-        this.after(killingHit.delay, () => show(event, repeatedLevel), { player: killingHit.player, result: event })
-      } else show(event, repeatedLevel)
+        this.after(killingHit.delay, reveal, { player: killingHit.player, result: event })
+      } else reveal()
+    }
+    if (events.some(event => event.type === 'killed')) this.flushMonsterSwings()
+  }
+
+  // 先呈現到期的擊殺；若本幀另有擊殺，等 present 判定是否需等致命一擊抵達。
+  private flushMonsterSwings() {
+    for (const effect of this.pending) {
+      if (effect.swingMonsterId === undefined || this.clock < effect.queued + milliseconds(effect.delay)) continue
+      this.pending.delete(effect)
+      effect.run()
     }
   }
 
@@ -208,6 +237,7 @@ export class BattleFx {
     player?: boolean; delay?: Delay; angle?: number; turn?: number; alpha?: number; to?: Point; rise?: number
     arrow?: 'normal' | 'cinder'
     spell?: string
+    jet?: Jet
     blade?: DanceTrail
     projectile?: boolean
     place?: () => { at: Point; to?: Point; angle?: number }
@@ -225,10 +255,14 @@ export class BattleFx {
     const { angle = 0, turn = 0, delay = 0, alpha = 0.8, rise = 0 } = options
     const height = blade === 'step' ? 56 : size
     image.setScale(size / image.width, height / image.width).setRotation(angle).setAlpha(delay ? 0 : alpha)
-    const effect = { player: !!options.player, key, delay }
+    const effect: ActiveEffect = { player: !!options.player, key, delay }
     this.active.set(image, effect)
     this.recent.push(key)
     if (this.recent.length > 32) this.recent.shift()
+    if (options.jet) {
+      effect.jet = { ...options.jet, start: this.clock + milliseconds(delay), duration }
+      return
+    }
     this.after(delay, () => {
       // 先建立隱藏的圖像，顯示當幀才定下出發點和方向，之後不再跟著出手者移動。
       const place = options.place?.()
@@ -264,8 +298,29 @@ export class BattleFx {
     return this.delay(event) + (this.stroke(event)?.wait ?? 0) + releaseMs
   }
 
+  /** 同一刀可能掃過多個目標，以攻擊者和接觸時間合併，保留連擊的各刀。 */
+  meleeSwing(event: Extract<GameEvent, { type: 'attack' }>, impact: Delay, run: (lateMs: number) => void) {
+    if (event.magic || event.ranged || event.lineHit) return
+    const { attacker } = event
+    const contact = milliseconds(impact)
+    const key = attacker.kind + '/' + (attacker.kind === 'player' ? '' : attacker.id) + '/' + contact
+    if (this.swings.has(key)) return
+    this.swings.add(key)
+    // 長幀跨過起音時從刀風的當前位置接上，抵達落點就不再補播。
+    const start = contact - 115
+    const queued = this.clock
+    this.after(Math.max(0, start), () => {
+      const elapsed = this.clock - queued
+      if (elapsed < contact) run(elapsed - start)
+    }, {
+      player: attacker.kind === 'player',
+      swingMonsterId: attacker.kind === 'monster' ? attacker.id : undefined,
+    })
+  }
+
   /** 音效、未命中提示和受擊共用落點時間。飛行物保留放弦當幀才更新的時間物件。 */
   impactDelay(event: Extract<GameEvent, { type: 'attack' }>): Delay {
+    if (event.lineHit) return this.delay(event) + lineContactMs(event.lineHit.step, event.lineHit.length)
     const stroke = this.stroke(event)
     if (stroke?.pierceImpact) return stroke.pierceImpact
     const previous = this.arrivals.get(event)
@@ -316,6 +371,7 @@ export class BattleFx {
     this.arrivals.clear()
     this.delays.clear()
     this.strokes.clear()
+    this.swings.clear()
     this.departed.clear()
     // 死亡先發事件再換圖，回城與傳送則在抵達後才發。舊地圖的箭矢不能跟著過來。
     let start = 0
@@ -338,11 +394,23 @@ export class BattleFx {
       for (const event of events.slice(0, start)) this.departed.add(event)
     }
     for (const effect of this.pending) {
-      if (clock < effect.queued + milliseconds(effect.delay)) continue
+      if (effect.swingMonsterId !== undefined || clock < effect.queued + milliseconds(effect.delay)) continue
       this.pending.delete(effect)
       // 已被拾取或到期的物品不能在命中時重新冒出提示。
       const { result } = effect
       if (result?.type !== 'loot-dropped' || now.groundItems.some(item => item.id === result.groundItemId)) effect.run()
+    }
+    if (!events.some(event => event.type === 'killed')) this.flushMonsterSwings()
+    // 噴流與張口畫格共用時鐘，追擊時只更新嘴的位置，目標仍是原預警格。
+    for (const [image, { jet }] of this.active) {
+      if (!jet || clock < jet.start) continue
+      const caster = now.monsters.find(m => m.id === jet.monsterId)
+      const progress = (clock - jet.start) / jet.duration
+      if (caster && progress < 1) paintJet(this.scene, image, jet, caster, progress)
+      else {
+        this.active.delete(image)
+        image.destroy()
+      }
     }
     if (events.some(e => e.type === 'player-died')) this.flash('revive', now.player, 88, 720)
     for (let i = start; i < events.length; i++) {
@@ -593,16 +661,18 @@ export class BattleFx {
         if (event.hp > 0) this.flash('heal', player)
         if (event.mp > 0) this.flash('mana', player)
         return
-      case 'monster-spell-started': return this.flash('monster-cast', monsterSite(event.monsterId, before, now), 68, Math.min(700, event.castMs), this.chestHeight(event.monsterId))
+      case 'monster-spell-started': {
+        const monster = monsterSite(event.monsterId, before, now)
+        if (!monster) return
+        const family = enemySpell(monster.kind, event.name)
+        if (!family || family === 'physical') return this.flash('monster-cast', monster, 68, Math.min(700, event.castMs), this.chestHeight(event.monsterId))
+        const at = this.chest(project(monster), event.monsterId)
+        return this.play(enemyArt(family === 'hellfire' ? 'fire' : family), at, 48, Math.min(760, event.castMs), { alpha: .7 })
+      }
       case 'monster-spell': {
         const monster = monsterSite(event.monsterId, before, now)
-        if (monster?.kind !== 'rift-drake' || reducedFieldMotion()) return this.flash('monster-burst', event.center, 89, 350, 12)
-        const source = project(monster)
-        const center = project(event.center)
-        const to = { x: center.x, y: center.y - 8 }
-        const mouth = { x: source.x + (center.x > source.x ? 34 : -34) * drakeScale, y: source.y - 27 * drakeScale }
-        const angle = Math.atan2(to.y - mouth.y, to.x - mouth.x)
-        return this.play('rift-breath', mouth, 102, flightMs, { spell: 'rift-breath', delay: releaseMs, to, angle })
+        if (monster && enemyCast(this, event, monster)) return
+        return this.flash('monster-burst', event.center, 89, 350, 12)
       }
       case 'counter-struck': return this.flash('counter', monsterSite(event.monsterId, before, now), 52, 240, this.chestHeight(event.monsterId))
       case 'companion-spawned': return this.flash('summon', event, 54, 460, 1, 3)

@@ -18,9 +18,9 @@ import { forms } from '../data/forms'
 import { Pathfinder } from './pathfinding'
 import { inSafeZone, isWalkable } from './map'
 
-it('原有 132 種與 13 張地圖保留，36 種卷軸形態各有一名可達的化身獵物', () => {
-  expect(Object.keys(monsterKinds)).toHaveLength(132)
-  expect(Object.keys(huntKinds)).toHaveLength(168)
+it('原有 133 種與 13 張地圖保留，44 種卷軸形態各有一名可達的化身獵物', () => {
+  expect(Object.keys(monsterKinds)).toHaveLength(133)
+  expect(Object.keys(huntKinds)).toHaveLength(177)
   for (const [id, original] of Object.entries(monsterKinds)) expect(huntKinds[id]).toBe(original)
   expect(hunts.map(h => h.formId).sort()).toEqual(Object.keys(forms).filter(id => forms[id].tier).sort())
   expect(huntForm('hunt-ember-dance')).toBeUndefined()
@@ -73,10 +73,15 @@ it('化身獵物被動反擊，遠程形態會射擊，1 倍下必掉一張對�
   expect(knight.attackIntervalMs).toBeLessThan(1500)
 })
 
-it.each(['knell-knight', 'aurora-archer'])('挑戰 %s，打倒後撿起卷軸變成對方', formId => {
+it.each([
+  'knell-knight', 'aurora-archer', 'bone-swordsman', 'road-bandit', 'gray-werewolf',
+  'bone-archer', 'exile-blade', 'bone-guard', 'frost-werewolf', 'ember-marksman',
+])('挑戰 %s，打倒後撿起卷軸變成對方', formId => {
   const hunt = hunts.find(h => h.formId === formId)!
-  const save = zoneFixture(formId === 'aurora-archer' ? 'ashhunter' : 'warden', 'dim-temple')
-  save.player = { mapId: hunt.mapId, x: hunt.at.x - (formId === 'aurora-archer' ? 3 : 1), y: hunt.at.y }
+  const archer = formId === 'aurora-archer'
+  // 攔路弓匪用初期裝備挑戰，讓它有機會在倒下前射箭。
+  const save = zoneFixture(archer ? 'ashhunter' : 'warden', formId === 'road-bandit' ? 'near-field' : 'dim-temple')
+  save.player = { mapId: hunt.mapId, x: hunt.at.x - (archer ? 3 : 1), y: hunt.at.y }
   const game = createGame({
     world: huntWorld, monsterKinds: huntKinds, random: mulberry32(17), save,
     items, classes, skills, weaponTypes, equipmentSlots, enhancement: enhancementData, quests,
@@ -90,7 +95,7 @@ it.each(['knell-knight', 'aurora-archer'])('挑戰 %s，打倒後撿起卷軸變
   const events = collectUntil(game, log => log.some(e => e.type === 'killed' && e.monsterId === enemy.id), 60000)
   const responses = events.filter(e => e.type === 'attack' && e.attacker.kind === 'monster' && e.attacker.id === enemy.id)
   expect(responses.length).toBeGreaterThan(0)
-  if (formId === 'aurora-archer') expect(responses[0]).toMatchObject({ ranged: true })
+  if (!forms[formId].weaponClasses.includes('melee')) expect(responses[0]).toMatchObject({ ranged: true })
   expect(events).toContainEqual({ type: 'killed', monsterId: enemy.id })
   const drop = game.snapshot().groundItems.find(g => g.loot.kind === 'item' && g.loot.itemId === hunt.scrollId)!
   expect(drop.loot).toMatchObject({ quantity: 1 })

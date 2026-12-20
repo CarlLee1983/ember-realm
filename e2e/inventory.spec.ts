@@ -87,7 +87,7 @@ test('穿戴後從裝備視窗仍能確認最低等級、加成和強化資訊',
   await expect(gear).toContainText(/風主羽氅.*最低 41 級.*防禦 \+5/)
   await expect(gear.getByTestId('item-next-step')).toContainText('下一階 +1')
   await gear.getByTestId('slot-weapon').click()
-  await expect(gear).toContainText(/刃舞者的燼舞迴旋刃.*最低 15 級.*武器攻擊 \+24/)
+  await expect(gear).toContainText(/刃舞者的燼舞迴旋刃.*最低 15 級.*武器攻擊 \+54/)
   await expect(gear.getByRole('button', { name: '卸下+10 刃舞者的燼舞迴旋刃' })).toBeInViewport({ ratio: 1 })
   await expect(gear.getByRole('status')).toBeInViewport({ ratio: 1 })
 })

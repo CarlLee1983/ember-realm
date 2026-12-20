@@ -38,6 +38,8 @@ export interface MonsterState extends Mover {
   readonly patrolAt: number
   readonly patrolStep: number
   readonly nextAttackAt: number
+  /** 生成後尚未嘗試開場技。放棄追擊不重置。 */
+  readonly openingReady?: boolean
   /** 各法術（依 kindData.spells 的順序）冷卻結束的時間；沒給的就是可以放。 */
   readonly spellReadyAt: readonly number[]
   /** 正在前搖的法術；沒有為 null。前搖期間怪物原地不動，被控制、被沉默（法術）或放棄追擊就取消。 */
@@ -122,6 +124,7 @@ function buildMonster(kinds: MonsterKinds, id: number, kind: string, home: Tile,
     patrolAt: 0,
     patrolStep: 0,
     nextAttackAt: 0,
+    openingReady: kindData.spells?.some(spell => spell.opening),
     spellReadyAt: [],
     casting: null,
     target: null,
@@ -175,7 +178,7 @@ export function calm(monster: MonsterState): MonsterState {
 
 /** 放棄追擊：走回生成點，路上不理會玩家。 */
 export function giveUp(monster: MonsterState): MonsterState {
-  return { ...monster, mode: 'returning', route: [], chaseGoal: null, target: null, hitBy: null }
+  return { ...monster, mode: 'returning', openingReady: false, route: [], chaseGoal: null, target: null, hitBy: null }
 }
 
 export function damaged(monster: MonsterState, amount: number): MonsterState {

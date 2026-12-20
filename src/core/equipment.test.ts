@@ -14,6 +14,19 @@ function build(pack: ReturnType<typeof entry>[], worn: Record<string, string | r
 }
 
 describe('十格裝備欄位', () => {
+  it.each([0, 1])('戒指兩格分別試穿，指定第 %i 格的預覽與實際換裝相同', index => {
+    const game = build([entry('ringA'), entry('cap')], { ring: ['ringA', 'ringB'] })
+    const [ring, cap] = game.snapshot().inventory.pack
+    const bySlot = ring.statsIfEquippedByIndex
+    expect(bySlot).toMatchObject([{ dodge: 11 }, { dodge: 12 }])
+    expect(Object.isFrozen(bySlot)).toBe(true)
+    expect(Object.isFrozen(bySlot?.[index])).toBe(true)
+    expect(ring.statsIfEquipped).toEqual(bySlot?.[0])
+    expect(cap.statsIfEquippedByIndex).toBeUndefined()
+    expect(game.dispatch({ type: 'equip', itemId: 'ringA', slot: 'ring', index })).toEqual({ ok: true })
+    expect(derivedOf(game)).toEqual(bySlot?.[index])
+  })
+
   const everything = { weapon: 'blade', offhand: 'buckler', head: 'cap', body: 'vest', hands: 'gloves', feet: 'boots', cloak: 'cloak', necklace: 'charm', ring: ['ringA', 'ringB'] }
 
   it('每個欄位各自可穿、可卸（戒指兩格），穿上與卸下都發出事件與存檔時機', () => {

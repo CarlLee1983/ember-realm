@@ -1,5 +1,6 @@
 import { roundWeight, type InventorySnapshot } from '../core/inventory'
 import { encumbranceRules } from '../data/character'
+import { satietyRules } from '../data/satiety'
 import { loadBand, expeditionLoadPercent, type LoadBand } from '../core/encumbrance'
 import type { ItemKind, Rarity } from '../core/items'
 
@@ -45,6 +46,12 @@ function displayPercent(weight: number, capacity: number): string {
     return text
   }
   return String(ratio)
+}
+
+export function satietyHint(value: number, casual: boolean): string {
+  const { max, lowBelow, deathLoss } = satietyRules
+  const rule = casual ? '休閒模式死亡不扣飽食度' : `只在死亡時扣 ${deathLoss} 點`
+  return `飽食度 ${value} / ${max}。${rule}。低於 ${lowBelow * 100 / max}% 時停止自然回復 HP 和 MP，吃食物可補回。`
 }
 
 /** 例如「46 / 90（51.1%）」；背包視窗、角色視窗與底部面板共用。 */

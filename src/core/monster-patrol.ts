@@ -99,7 +99,7 @@ function destination(s: Session, monster: MonsterState, tiles: Reservations): Ti
 }
 
 function patrolStep(s: Session, m: MonsterState, tiles: Reservations): MonsterState {
-  if (m.mode !== 'idle') return m
+  if (m.mode !== 'idle' || m.kindData.idlePatrol === false) return m
   const boss = m.bossSpawnId !== null
   let next: Tile | undefined = m.route[0]
   if (!next) {

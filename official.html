@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121010">
+  <meta name="description" content="從爐火鎮出發，走進餘燼之地。探索六大職業、各地獵場與任務，查閱遊戲圖鑑，或直接開始冒險。">
+  <link rel="icon" href="/illustrations/emblems/warden.png">
+  <title>餘燼之地 · Ember Realm 官方網站</title>
+</head>
+<body>
+  <header class="masthead">
+    <a class="realm-mark" href="#home">
+      <img src="/illustrations/emblems/warden.png" width="44" height="44" alt="">
+      餘燼之地
+    </a>
+    <button id="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="導覽選單"></button>
+    <nav id="site-nav" aria-label="主選單">
+      <a href="#updates">版本更新</a>
+      <a href="#story">世界故事</a>
+      <a href="#classes">六大職業</a>
+      <a href="#play">玩法指南</a>
+      <a href="#regions">地區探索</a>
+      <a href="#book">遊戲圖鑑</a>
+    </nav>
+    <form id="site-search" role="search">
+      <input type="search" name="q" aria-label="全站圖鑑搜尋" placeholder="搜尋圖鑑" autocomplete="off">
+      <button type="submit" aria-label="搜尋"></button>
+    </form>
+  </header>
+  <main id="landing">
+    <section id="home" aria-labelledby="realm-title">
+      <img class="knight" src="./art-source/knell-knight/portrait.png" fetchpriority="high" width="1024" height="1024" alt="">
+      <div class="sparks" aria-hidden="true"></div>
+      <div class="prologue">
+        <h1 id="realm-title">餘燼之地</h1>
+        <div class="realm-name" lang="en">EMBER REALM</div>
+        <p>熄燈聖殿的燈已熄滅，殘芯仍有餘溫。<br>從爐火鎮出發，尋回最後的火種。</p>
+        <div class="realm-actions">
+          <a href="/"><img alt="" src="/illustrations/ui/guard.png">開始遊戲</a>
+          <a href="#book"><img alt="" src="/illustrations/ui/quest.png">探索圖鑑</a>
+        </div>
+      </div>
+      <a class="to-story" href="#story" aria-label="閱讀世界故事"></a>
+    </section>
+    <a id="latest-update" href="#updates">
+      <img alt="" src="/illustrations/ui/enhance.png" width="48" height="48">
+      <span>最新消息</span>
+      <strong></strong>
+    </a>
+    <section id="story" aria-labelledby="story-heading">
+      <img src="/illustrations/props/altar.png" loading="lazy" alt="">
+      <div>
+        <h2 id="story-heading">世界故事</h2>
+        <p>爐火鎮外，路越走越遠。到了餘燼渡，老船工要你去鏽蝕荒原收集鏽爪碎片。再往前，灰沼深處有沼骨獸出沒。</p>
+        <p>越過焦風峽谷，便是熄燈聖殿。守燈傀儡與灰燼祭司身上，還藏著沒燒盡的燈芯。你能帶回十枚殘芯，回到灰冠堡嗎？</p>
+        <a href="#book/quests">查看任務圖鑑</a>
+      </div>
+    </section>
+    <div id="journey"></div>
+  </main>
+  <main id="archive" hidden></main>
+  <main id="updates" hidden></main>
+  <footer class="realm-footer">
+    <a href="#home">回首頁</a>
+    <a href="#book/items">道具圖鑑</a>
+    <a href="#book/monsters">怪物圖鑑</a>
+    <a href="/">開始遊戲</a>
+  </footer>
+  <script type="module" src="/src/official/main.ts"></script>
+</body>
+</html>

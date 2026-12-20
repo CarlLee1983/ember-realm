@@ -4,6 +4,7 @@ import type { SkillDef, TargetShape } from '../data/skills'
 import type { GameEvent } from './events'
 import type { Game } from './game'
 import { parseMap } from './map'
+import { cast, createCompanionGame } from './test-companions'
 import { collect, collectUntil, createGameWithInventory, monsterKind, noGear, statusSkillIds, wearing } from './test-support'
 
 const isCast = (event: GameEvent) => event.type === 'monster-spell'
@@ -269,5 +270,104 @@ describe('怪物範圍技能的物理與魔法', () => {
 
     expect(events.some(event => event.type === 'counter-struck')).toBe(false)
     expect(hpOf(game)).toBe(80)
+  })
+})
+
+describe('直線魔法吐息', () => {
+  const breath = caster({ ...sure(burst({ castMs: 1200, range: 4, shape: { kind: 'line', length: 4, width: 1, maxTargets: 4 } })), opening: true })
+
+  it.each(['bind', 'hush'])('開場吐息受到 %s 就中斷，冷卻期間不會重放', skill => {
+    const game = hero(arena(), breath)
+    expect(untilStarted(game).find(isStarted)).toBeDefined()
+    expect(game.snapshot().timeMs).toBe(10)
+    strikeWith(game, skill)
+    const events = collect(game, 4500)
+    expect(events.some(isCast)).toBe(false)
+    expect(events.some(isStarted)).toBe(false)
+    expect(game.snapshot().monsters[0]?.casting).toBeNull()
+  })
+
+  it('隔牆索敵不能搶先施法', () => {
+    const map = parseMap(['.....', '..#..'], { x: 3, y: 1 }, [{ kind: 'wolf', at: { x: 1, y: 1 } }])
+    const game = hero(map, breath)
+    expect(collect(game, 500).some(isStarted)).toBe(false)
+    expect(game.snapshot().monsters[0]?.mode).toBe('aggro')
+  })
+
+  it('第一格就是安全區時不會空放，轉到有火道的一側仍能施法', () => {
+    const map = parseMap(['.....', '.....'], { x: 3, y: 1 }, [{ kind: 'wolf', at: { x: 1, y: 1 } }],
+      { safeZone: [{ x: 2, y: 1, width: 1, height: 1 }] })
+    const game = hero(map, { ...breath, range: 3 })
+    expect(collect(game, 500).some(isStarted)).toBe(false)
+    game.dispatch({ type: 'move', to: { x: 1, y: 0 } })
+    expect(collect(game, 1600).find(isStarted)).toMatchObject({ tiles: [{ x: 1, y: 0 }] })
+  })
+
+  it('先束縛再脫離的怪物回家後不能補放開場吐息', () => {
+    const game = hero(arena([], { safeZone: [{ x: 1, y: 2, width: 1, height: 1 }] }), breath)
+    strikeWith(game, 'bind')
+    game.dispatch({ type: 'move', to: { x: 1, y: 2 } })
+    expect(collect(game, 6000).some(isStarted)).toBe(false)
+    expect(game.snapshot().monsters[0]?.mode).toBe('idle')
+    game.dispatch({ type: 'move', to: { x: 2, y: 2 } })
+    expect(collect(game, 500).some(isStarted)).toBe(false)
+    expect(collect(game, 1000).some(isStarted)).toBe(true)
+  })
+
+  it('開場時退到安全區再回來，準備好的吐息也要等普通出手間隔', () => {
+    const map = arena([], { safeZone: [{ x: 1, y: 2, width: 1, height: 1 }] })
+    const game = hero(map, { ...breath, spells: breath.spells!.map(spell => ({ ...spell, cooldownMs: 100 })) })
+    expect(untilStarted(game).find(isStarted)).toBeDefined()
+    game.dispatch({ type: 'move', to: { x: 1, y: 2 } })
+    game.advance(500)
+    expect(game.snapshot().monsters[0]?.mode).toBe('idle')
+    game.dispatch({ type: 'move', to: { x: 2, y: 2 } })
+    expect(collect(game, 500).some(isStarted)).toBe(false)
+    expect(game.snapshot().monsters[0]?.mode).toBe('aggro')
+    expect(collect(game, 1000).some(isStarted)).toBe(true)
+  })
+
+  it.each([
+    ['牆壁', '...#.', []],
+    ['安全區', '.....', [{ x: 3, y: 1, width: 1, height: 1 }]],
+    ['邊界', '...', []],
+  ] as const)('預警在%s之前停止，側移閃避後結算仍保留原來的格子', (_, row, safeZone) => {
+    const map = parseMap(['.'.repeat(row.length), row], { x: 1, y: 1 }, [{ kind: 'wolf', at: { x: 0, y: 1 } }], { safeZone })
+    const game = hero(map, breath)
+    const tiles = [{ x: 1, y: 1 }, { x: 2, y: 1 }]
+    expect(untilStarted(game).find(isStarted)).toMatchObject({ tiles })
+    game.dispatch({ type: 'move', to: { x: 1, y: 0 } })
+    expect(untilCast(game).find(isCast)).toMatchObject({ tiles, targets: [] })
+  })
+
+  it('吐息命中記錄結算當下的格序，玩家走近時不沿用起手時的距離', () => {
+    const map = parseMap(['.....'], { x: 2, y: 0 }, [{ kind: 'wolf', at: { x: 0, y: 0 } }])
+    const game = hero(map, { ...breath, range: 2 })
+    expect(untilStarted(game).find(isStarted)).toBeDefined()
+    game.dispatch({ type: 'move', to: { x: 1, y: 0 } })
+    expect(untilCast(game).find(isMonsterAttack)).toMatchObject({ target: { kind: 'player' }, lineHit: { step: 1, length: 4 } })
+  })
+
+  it('玩家側移後只打到留在預警格內的同伴', () => {
+    const map = parseMap(['#....', '.....', '#....'], { x: 0, y: 1 }, [{ kind: 'wolf', at: { x: 3, y: 1 } }])
+    const game = createCompanionGame(map, { monsterKinds: { wolf: { ...breath, range: 3 } }, random: () => 0.5 })
+    cast(game, 'conjure')
+    game.dispatch({ type: 'companion-command', companionId: 1, order: { kind: 'hold' } })
+    const tiles = [2, 1, 0].map(x => ({ x, y: 1 }))
+    expect(untilStarted(game).find(isStarted)).toMatchObject({ tiles })
+    game.dispatch({ type: 'move', to: { x: 1, y: 0 } })
+    const resolved = untilCast(game)
+    expect(resolved.find(isCast)).toMatchObject({ tiles, targets: [{ target: { kind: 'companion', id: 1 }, damage: 30 }] })
+    expect(resolved.find(isMonsterAttack)).toMatchObject({ target: { kind: 'companion', id: 1 }, lineHit: { step: 2, length: 3 } })
+  })
+
+  it('玩家繞到同一條直線上的牆後也不受傷', () => {
+    const map = parseMap(['.....', '..#..'], { x: 1, y: 1 }, [{ kind: 'wolf', at: { x: 0, y: 1 } }])
+    const game = hero(map, breath)
+    const tiles = [{ x: 1, y: 1 }]
+    expect(untilStarted(game).find(isStarted)).toMatchObject({ tiles })
+    game.dispatch({ type: 'move', to: { x: 3, y: 1 } })
+    expect(untilCast(game).find(isCast)).toMatchObject({ tiles, targets: [] })
+    expect(game.snapshot().player).toMatchObject({ x: 3, y: 1 })
   })
 })

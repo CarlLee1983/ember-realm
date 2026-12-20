@@ -1,4 +1,4 @@
-import { enhanceClassOf, previewEnhance, type EnhancePreview } from '../../core/enhancement'
+import { effectiveBonuses, enhanceClassOf, previewEnhance, type EnhancePreview } from '../../core/enhancement'
 import type { Game } from '../../core/game'
 import type { ItemInfo } from '../../core/items'
 import { bonusKeys, hearthRingHint } from '../../data/items'
@@ -7,6 +7,15 @@ import { bonusLabels, enhanceClassLabels } from './labels'
 
 /** 成功率的百分比文字，例如 0.45 → 「45%」。 */
 export const percentText = (rate: number) => `${Math.round(rate * 100)}%`
+
+/** 從實際加成找出強化會改變的數值，熾燃卷軸依可能的階數逐一列出。 */
+export function weaponPowerText(game: Game, item: ItemInfo, preview: EnhancePreview): string | null {
+  if (item.kind !== 'weapon' || !preview.ok) return null
+  const outcomes = preview.gains.map(({ gain }) => effectiveBonuses(game.enhancementRules, { itemId: item.id, enhancement: preview.level + gain }))
+  const key = bonusKeys.find(key => outcomes.some(after => after[key] !== item.bonuses[key]))
+  if (!key) return null
+  return `${bonusLabels[key]} ${item.bonuses[key] ?? 0} → ${outcomes.map(after => after[key]).join('／')}`
+}
 
 /** 這件裝備下一階的強化預覽（用同類別的普通卷軸算，成功率與卷軸種類無關）；不能強化的道具回傳 null。 */
 export function nextEnhancement(game: Game, item: ItemInfo): EnhancePreview | null {

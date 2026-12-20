@@ -10,7 +10,7 @@ import { createGameWithInventory, testItems, wearing } from './test-support'
 import { selectableForms } from './form-gear'
 
 /**
- * 形態與變身卷軸的正式資料（見 GLOSSARY「形態」「變身卷軸」）：階 1 到 4 各八個形態，修正與來源分層守住；
+ * 形態與變身卷軸的正式資料（見 GLOSSARY「形態」「變身卷軸」）：階 1 到 4 各十個一般形態，修正與來源分層守住；
  * 沒有孤兒卷軸（每個卷軸都拿得到）與每個形態都有美術。
  */
 const scrolls = Object.entries(items).flatMap(([id, item]) => (item.use?.kind === 'transform' ? [{ id, item, use: item.use }] : []))
@@ -69,10 +69,10 @@ describe('形態資料（正式）', () => {
     }
   })
 
-  it('每階八種不同修正，含近戰、遠程、兩者通用，沒有全面優於同階另一種的形態', () => {
+  it('每階十種不同修正，含近戰、遠程、兩者通用，沒有全面優於同階另一種的形態', () => {
     for (const tier of [1, 2, 3, 4]) {
       const choices = byTier(tier).map(([, form]) => form)
-      expect(choices).toHaveLength(8)
+      expect(choices).toHaveLength(10)
       expect(new Set(choices.map(form => form.weaponClasses.join()))).toEqual(new Set(['melee', 'ranged', 'melee,ranged']))
       for (const form of choices) {
         for (const other of choices) {
@@ -101,18 +101,32 @@ describe('形態資料（正式）', () => {
     expect(Object.values(forms).filter(form => !(form.art in monsterArt)).map(form => form.name)).toEqual([])
   })
 
+  it('每階新增兩個人型選項，依種族及武器類別區分', () => {
+    const options = selectableForms(forms, formRules, 4, 41).filter(form => form.humanoid)
+    expect(options.map(form => [form.tier, form.humanoid, form.id, ...form.weaponClasses])).toEqual([
+      [1, '骷髏', 'bone-swordsman', 'melee'],
+      [1, '人類', 'road-bandit', 'ranged'],
+      [2, '狼人', 'gray-werewolf', 'melee'],
+      [2, '骷髏', 'bone-archer', 'ranged'],
+      [3, '人類', 'exile-blade', 'melee'],
+      [3, '骷髏', 'bone-guard', 'melee', 'ranged'],
+      [4, '狼人', 'frost-werewolf', 'melee'],
+      [4, '人類', 'ember-marksman', 'ranged'],
+    ])
+  })
+
   it('卷軸選單：階不高於卷軸、等級達標的形態，依資料表的順序', () => {
     const ids = (tier: number, level: number) => selectableForms(forms, formRules, tier, level).map(form => form.id)
 
-    const first = ['ember-claw', 'ash-moth', 'clay-shell', 'reed-eye', 'thorn-marten', 'bell-toad', 'silk-glider', 'wax-mask']
+    const first = ['ember-claw', 'ash-moth', 'clay-shell', 'reed-eye', 'thorn-marten', 'bell-toad', 'silk-glider', 'wax-mask', 'bone-swordsman', 'road-bandit']
     expect(ids(4, 1)).toEqual(first)
     expect(ids(1, 99)).toEqual(first)
     expect(ids(2, 14)).toEqual(first)
-    expect(ids(2, 15)).toHaveLength(16)
-    expect(ids(4, 26)).toHaveLength(16)
-    expect(ids(4, 27)).toHaveLength(24)
-    expect(ids(4, 40)).toHaveLength(24)
-    expect(ids(4, 41)).toHaveLength(36)
+    expect(ids(2, 15)).toHaveLength(20)
+    expect(ids(4, 26)).toHaveLength(20)
+    expect(ids(4, 27)).toHaveLength(30)
+    expect(ids(4, 40)).toHaveLength(30)
+    expect(ids(4, 41)).toHaveLength(44)
     expect(ids(4, 41)).toEqual(Object.entries(forms).filter(([, form]) => form.tier !== undefined).map(([id]) => id))
   })
 })

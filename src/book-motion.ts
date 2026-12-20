@@ -10,6 +10,7 @@ import { hoverFrame } from './render/creature-motion'
 import { gaitOf } from './render/creature-gaits'
 import { fullFrameIndex, fullFrameKey, fullFrameRegion } from './render/full-frames'
 import { flightMs, type Flight } from './render/projectile'
+import { knellFrame } from './render/knell-motion'
 import { attackMs, contactMs, releaseMs } from './render/frame-clock'
 import { hitArt } from './render/melee-fx'
 import type { Entry } from './bestiary-data'
@@ -122,11 +123,12 @@ export function bookMotion(root:HTMLElement) {
       const walked = moving ? Math.max(0.001,distance) : 0
       if (ctx) {
         const index = ms < idleMs && !still ? hoverFrame(id,ms,0,false)
+          : knell && striking ? knellFrame(elapsed-contactMs)
           : fullFrameIndex(gait,walked,striking ? elapsed : undefined,flight ?? 'melee')
         if (index !== previous || knell) {
           const {width,height} = canvas
           ctx.clearRect(0,0,width,height)
-          drawCell(ctx,sheet,index,width,height,knell ? {now:ms,reduced:still} : undefined)
+          drawCell(ctx,sheet,index,width,height,knell ? {now:ms,reduced:still,swingMs:striking ? elapsed-contactMs : undefined} : undefined)
           previous = index
         }
       }

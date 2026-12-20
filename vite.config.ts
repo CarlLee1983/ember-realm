@@ -51,8 +51,12 @@ function webImagePacks(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
   plugins: [webImagePacks()],
+  // 離線封裝只含遊戲。網頁版保留原本的 /，官網另有獨立入口。
+  build: command === 'build' && mode === 'web'
+    ? { rolldownOptions: { input: ['index.html', 'official.html'] } }
+    : undefined,
   server: { host: '127.0.0.1' },
   test: {
     include: ['src/**/*.test.ts'],
@@ -65,4 +69,4 @@ export default defineConfig({
       reporter: ['text-summary', 'text'],
     },
   },
-})
+}))

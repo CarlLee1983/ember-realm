@@ -10,6 +10,27 @@ const hashes = new Set()
 let bytes = 0
 const db = x => 20 * Math.log10(x)
 const peak = samples => Math.max(...samples.map(Math.abs))
+// 20 ms gives 50 Hz bins. Measure energy shares relative to the entire window.
+function metalSpectrum(samples, ms) {
+  const window = samples.slice(ms*48, (ms+20)*48)
+  const power = rms(window)**2
+  let low=0, edge=0, strongest=0
+  for(let hz=0; hz<=24000; hz+=50) {
+    // Goertzel recurrence for one frequency bin.
+    const c = 2*Math.cos(2*Math.PI*hz/48000)
+    let a=0, b=0
+    for(const x of window) {
+      const next=x+c*a-b
+      b=a
+      a=next
+    }
+    const share=(hz && hz<24000 ? 2 : 1)*(a*a+b*b-c*a*b)/(window.length**2*power)
+    if(hz<1200) low+=share
+    if(hz>=2400 && hz<8000) edge+=share
+    strongest=Math.max(strongest,share)
+  }
+  return {low, edge, strongest}
+}
 function read(id, take, target) {
   const path = 'public/audio/strikes/' + id + '-' + take + '.ogg'
   const input = readFileSync(path)
@@ -25,7 +46,22 @@ function read(id, take, target) {
   const cry = cries.includes(id)
   assert.ok(cry ? ms >= 300 && ms <= 560 : ms >= 70 && ms <= 330, info)
   assert.ok(Math.abs(target-level) < 2, info)
-  if (cry) {
+  if (id === 'knell-swing') {
+    // Broad wind pressure gives way to a bright scrape and then a darker steel resonance.
+    const intake = metalSpectrum(samples,10)
+    const blade = metalSpectrum(samples,50)
+    const wake = metalSpectrum(samples,160)
+    const detail = info+' '+JSON.stringify({intake,blade,wake})
+    assert.ok(blade.edge > .23 && blade.edge > intake.edge*1.5 && blade.strongest < .2, detail)
+    assert.ok(blade.low > .3 && blade.low < .67 && wake.low > .72 && wake.edge < .14, detail)
+    assert.ok(ms >= 295 && ms <= 320, info)
+    const body = rms(samples.slice(48*55,48*90))
+    const relative = (from,to=ms) => rms(samples.slice(48*from,48*to))/body
+    assert.ok(body > .14 && body < .24 && relative(0,25) > .20 && relative(0,25) < .38, info)
+    assert.ok(relative(95,125) < .5, info)
+    assert.ok(relative(125) < .2 && relative(180) > .06 && relative(180) < .13, info)
+    assert.ok(relative(260) < .055, info)
+  } else if (cry) {
     assert.ok(peak(samples.slice(0,48*40)) < .01, info)
     assert.ok(peak(samples.slice(48*180)) > .05, info)
   } else assert.ok(peak(samples.slice(0,144)) > .04 && Math.abs(samples[0]) < .03, info)
@@ -36,7 +72,14 @@ function read(id, take, target) {
     assert.ok(rms(samples.slice(48*100)) > .2*rms(samples), info)
     assert.ok(rms(samples.slice(48*200)) < .08*rms(samples), info)
   }
-  if (id === 'metal') assert.ok(rms(samples.slice(48*200)) > .13*rms(samples), info)
+  if (id === 'metal') {
+    const attack = metalSpectrum(samples,0)
+    const ring = metalSpectrum(samples,90)
+    const detail = path+' '+JSON.stringify({attack,ring})
+    assert.ok(attack.low < .2 && attack.edge > .4 && attack.strongest < .4, detail)
+    assert.ok(ring.low < .03 && ring.strongest < .45, detail)
+    assert.ok(rms(samples.slice(48*200)) > .13*rms(samples), info)
+  }
   return samples
 }
 function bank(ids, target) {
@@ -79,7 +122,8 @@ const gear = [...playerBank('thud',127,80), ...playerBank('padded',165,105), ...
 const surfaces = [...bank(materials,-5), ...gear]
 const weapons = bank(actions,-8)
 bank(cries,-7)
-assert.equal(hashes.size,96)
+const swings = bank(['knell-swing'],-6)
+assert.equal(hashes.size,99)
 assert.ok(bytes < 930000)
 let maximum = 0
 for (const a of surfaces) for (const b of weapons) {
@@ -89,3 +133,8 @@ for (const a of surfaces) for (const b of weapons) {
 }
 assert.ok(maximum < .5)
 console.log({bytes, unique: hashes.size, pairs: surfaces.length*weapons.length, maxMixDb: db(maximum)})
+
+// Bound any alignment from 105 ms onward, including every swing and contact take.
+for (const swing of swings) {
+  assert.ok(maximum + .55*peak(swing.slice(48*105)) < .55)
+}

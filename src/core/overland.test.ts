@@ -132,7 +132,7 @@ it('真副本門依世界座標落地，不落入 NPC 或另一道門', () => {
 
 it('戶外獵物與首領生成點可達、跨區留距，近深野外首領仍比一般怪更遠', () => {
   const spawns = [...map.monsterSpawns, ...map.bossSpawns]
-  expect(spawns).toHaveLength(164)
+  expect(spawns).toHaveLength(168)
   let closest = Infinity
   const placed = spawns.map(({ at }) => ({ at, region: owner(at) }))
   for (const [i, { at, region }] of placed.entries()) {

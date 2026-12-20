@@ -93,6 +93,7 @@ export const monsterArt: Readonly<Record<string, string>> = {
   'riveter': 'monsters/riveter',
   'anvil-back': 'monsters/anvil-back',
   'chain-warden': 'monsters/chain-warden',
+  hellhound: 'monsters/hellhound',
   'slag-seer': 'monsters/slag-seer',
   'tin-scarab': 'monsters/tin-scarab',
   'sand-ray': 'monsters/sand-ray',

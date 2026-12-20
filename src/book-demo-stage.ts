@@ -48,7 +48,7 @@ export function openDemo(root:HTMLElement, name:string, demo:BookDemo, stop:()=>
     if(options.flip)ctx.scale(-1,1)
     ctx.globalAlpha*=Math.min(1,Math.max(0,options.opacity??1))
     if(key.startsWith('frames-hd/') || key.startsWith('frames/'))drawFrame(ctx,image,size,options.frame,
-      key==='frames-hd/forms/knell-knight'?{now,reduced:reduced.matches}:undefined)
+      key==='frames-hd/forms/knell-knight'?{now,reduced:reduced.matches,swingMs:options.swingMs}:undefined)
     else ctx.drawImage(image,-w/2,-h/2,w,h)
     ctx.restore()
   }

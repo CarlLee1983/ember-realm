@@ -12,7 +12,7 @@ test('Phaser 每個紋理鍵只載入一張高解析特效、道具或技能圖�
     loaded.set(key, url)
   } } } as unknown as Phaser.Scene)
   const files = Object.keys(import.meta.glob('/public/detail/{effects,casts,items,skills}/*.png'))
-  expect(files).toHaveLength(468)
+  expect(files).toHaveLength(478)
   expect(loaded.get('items/galelord-mantle')).toBe('/detail/items/galelord-mantle.png')
   for (const file of files) {
     const path = file.slice('/public/detail/'.length, -4)

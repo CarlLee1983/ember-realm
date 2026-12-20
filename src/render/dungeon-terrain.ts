@@ -4,24 +4,74 @@ import { paintHallFloor } from './hall-floor'
 import { project } from './iso'
 import { lightPool } from './map-decor'
 
-type Wall = Tile & { torch?: Tile; height: number; pier: boolean; edges: number }
+// 主廳兩道獨立牆段沿用實牆占格。留空的台面仍然擋路，兩端才放火盆與器械。
+export const fixtureSize = {
+  lamp: 54, ore: 54, pillar: 83, statue: 76, 'watch-fire': 42, anvil: 46, 'weapon-rack': 61,
+}
+type Fixture = keyof typeof fixtureSize
+// 以主道兩旁（x=11、12）為對稱軸，由外往內排。
+const benches: { y: number; start: number; props: (Fixture | undefined)[] }[] = [
+  { y: 10, start: 9, props: ['watch-fire', 'statue'] },
+  { y: 26, start: 4, props: ['weapon-rack', undefined, 'anvil', undefined, 'watch-fire'] },
+]
+type Wall = Tile & { plinth?: boolean; prop?: Fixture; torch?: Tile; height: number; pier: boolean; edges: number }
 export const underground = new Set(['dungeon', 'crypt', 'vault'])
 
+// 礦坑與聖殿橫跨全圖的廢牆保留實際缺口，雙排牆只在前排點燈。
+function partitions(map: GameMap, id: string): Wall[] {
+  const walls: Wall[] = []
+  for (const [y, row] of map.terrain.entries()) {
+    if (row[0] !== 'ruin' || row.at(-1) !== 'ruin') continue
+    for (const [x, kind] of row.entries()) {
+      if (kind !== 'ruin') continue
+      const front = isWalkable(map, { x, y: y + 1 })
+      const right = isWalkable(map, { x: x + 1, y })
+      const post = front && (right || isWalkable(map, { x: x - 1, y }))
+      // 在長牆留出柱距，短牆只標缺口。礦坑的晶石沿岩頂成簇，聖殿則由石柱分段。
+      const span = front && x >= 3 && x + 3 < row.length && row.slice(x - 3, x + 4).every(t => t === 'ruin')
+      let prop: Fixture | undefined
+      if (post) prop = id === 'mine' ? 'lamp' : 'watch-fire'
+      else if (span && x % 6 === 3) prop = id === 'mine' ? 'ore' : 'pillar'
+      const height = post ? 40 : prop ? 32 : 24
+      walls.push({ x, y, prop, plinth: !!prop, height, pier: false, edges: (front ? 1 : 0) | (right ? 2 : 0) })
+    }
+  }
+  return walls
+}
+
 // 只向遠側補一層邊牆，近側留給鏡頭。火盆懸在有路可走的牆面，不佔地格。
-export function dungeonWalls(map: GameMap): Wall[] {
+export function dungeonWalls(map: GameMap, id: string): Wall[] {
+  if (id === 'mine' || id === 'temple') return partitions(map, id)
+  if (!underground.has(id)) return []
   const walls: Wall[] = []
   for (let y = -1; y < map.height; y++) for (let x = -1; x < map.width; x++) {
     const faces = [{ x: x + 1, y }, { x, y: y + 1 }].filter(p => isWalkable(map,p))
     if (x < 0 || y < 0) {
       if (!faces.length) continue
     } else if (map.terrain[y][x] !== 'building') continue
+    const offset = Math.min(x, 23 - x)
+    const bench = id === 'dungeon' && benches.find(b =>
+      b.y === y && offset >= b.start && offset < b.start + b.props.length)
+    const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
+    if (bench) {
+      walls.push({ x, y, plinth: true, prop: bench.props[offset - bench.start], height: 24, pier: false, edges })
+      continue
+    }
+    // 前景牆若蓋住傳送門，沿門口切低。保留實牆與碰撞，不靠玩家走近才淡出。
+    const threshold = map.portals.some(({ at }) => {
+      const dx = x - at.x, dy = y - at.y
+      return dx + dy > 0 && dx + dy <= 4 && Math.abs(dx - dy) <= 1
+    })
+    if (threshold) {
+      walls.push({ x, y, height: 8, pier: false, edges })
+      continue
+    }
     // 避開前方有牆的凹槽，壁燈的光暈才不會浮在前景牆頂上。
     const torch = faces.find(p => isWalkable(map, { x: x + 1, y: y + 1 }) &&
       isWalkable(map, { x: p.x + 1, y: p.y + 1 }) && (x + y * 3 + (p.x === x ? x * 2 : 0)) % 5 === 0 &&
       !map.portals.some(portal => Math.hypot(portal.at.x - p.x,portal.at.y - p.y) < 1.6))
     // 遠側提高天際線；內牆保留原高度，避免擋住背後的通道。
     const height = x <= 0 || y <= 0 ? 96 : 56
-    const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
     const pier = faces.length === 2
     walls.push({ x, y, torch, height, pier, edges })
   }
@@ -126,15 +176,9 @@ export function dungeonFloor(ctx: CanvasRenderingContext2D, map: GameMap, id: st
     }
     ctx.restore()
   }
-  for (const {torch} of walls) if (torch) lightPool(ctx,torch,130,'#ff8a2b87')
-  // 不可走的坑底吃掉鋪面與火光，岩緣由 paintPit 補上。
-  ctx.transform(1,.5,-1,.5,0,-16)
-  ctx.fillStyle = '#080710'
-  ctx.beginPath()
-  for (const [y,row] of map.terrain.entries()) for (const [x,kind] of row.entries()) {
-    if (kind === 'pit') ctx.rect(x*32,y*32,32,32)
+  for (const wall of walls) {
+    if (wall.torch) lightPool(ctx, wall.torch, 130, '#ff8a2b87')
   }
-  ctx.fill()
   ctx.restore()
 }
 
@@ -142,7 +186,8 @@ export function dungeonFloor(ctx: CanvasRenderingContext2D, map: GameMap, id: st
 export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
   const variant = Math.abs(wall.x*7+wall.y*11)%5
   const { height: wallHeight, pier } = wall
-  const key = ['underwall', variant, wallHeight, wall.edges].join('-')
+  const plinth = wall.plinth
+  const key = ['underwall', variant, wallHeight, wall.edges, !!plinth, !!wall.prop].join('-')
   if (scene.textures.exists(key)) return key
   const surface = scene.textures.createCanvas(key,256,(wallHeight+32)*4)!
   const ctx = surface.getContext()
@@ -168,7 +213,7 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
         ctx.fillRect(left,y+6.1,width,1.6)
       }
     }
-    if (!pier && variant === (side > 0 ? 2 : 3)) {
+    if (wallHeight >= 56 && !pier && (wall.edges & (side < 0 ? 1 : 2)) && variant === (side > 0 ? 2 : 3)) {
       ctx.save()
       ctx.scale(1, wallHeight / 56)
       ctx.fillStyle = '#121016'
@@ -218,8 +263,34 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
   ctx.lineTo(32,32)
   ctx.lineTo(0,16)
   ctx.closePath()
-  ctx.fillStyle = '#0d0d15'
+  ctx.fillStyle = plinth ? '#544640' : wallHeight === 24 ? '#292628' : '#0d0d15'
   ctx.fill()
+  if (plinth) {
+    ctx.save()
+    ctx.clip()
+    ctx.globalAlpha = .46
+    ctx.drawImage(stone, 0, 0, 64, 32)
+    ctx.restore()
+    ctx.strokeStyle = '#937655'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    if (wall.prop) {
+      const shadow = ctx.createRadialGradient(32, 16, 0, 32, 16, 26)
+      shadow.addColorStop(0, '#120c0ac9')
+      shadow.addColorStop(1, '#120c0a00')
+      ctx.fillStyle = shadow
+      ctx.fill()
+    }
+    surface.refresh()
+    return key
+  }
+  if (wallHeight === 24) {
+    ctx.save()
+    ctx.clip()
+    ctx.globalAlpha = .18 + variant * .025
+    ctx.drawImage(stone, 0, 0, 64, 32)
+    ctx.restore()
+  }
   // 牆頂只沿走道露出壓頂石，內側沒入陰影。
   ctx.save()
   ctx.clip()

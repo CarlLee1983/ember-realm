@@ -46,5 +46,7 @@ export function withExpeditionCapacity(classes: Classes): Classes {
   ]))
 }
 
-/** 補給只在新建角色時加入。載入已有裝備時只套用力體負重規則。 */
-export const adventureClasses = withExpeditionCapacity(withExpeditionGear(classes))
+/** 補給只在建角時加入，負重規則與步行節奏也適用於舊角色。 */
+export const adventureClasses: Classes = Object.fromEntries(
+  Object.entries(withExpeditionCapacity(withExpeditionGear(classes))).map(([id, def]) => [id, { ...def, walkStepMs: 240 }]),
+)

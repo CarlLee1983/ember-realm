@@ -7,7 +7,7 @@ import { describeEvent, type Message } from '../messages'
 import { textColors } from '../theme'
 import { confirmDialog } from './confirm-dialog'
 import { button, el } from './dom'
-import { percentText, scrollText } from './enhance-info'
+import { percentText, scrollText, weaponPowerText } from './enhance-info'
 import { itemName } from './item-parts'
 import { rejectMessages } from './labels'
 import { createLiveWindow, windowHeader } from './live-window'
@@ -92,9 +92,10 @@ export function createEnhanceWindow(root: HTMLElement, game: Game): EnhanceWindo
       if (!result.ok) message = { text: rejectMessages[result.reason], color: textColors.damageTaken }
     }
     if (preview.safe) return run()
+    const power = weaponPowerText(game, candidate.item, preview)
     confirmDialog(root, {
       label: '確認強化',
-      text: `${enhancedName(candidate.item)} → +${preview.nextLevel}：成功率 ${percentText(preview.successRate)}，失敗會毀損（從${candidate.where}消失、卷軸照樣消耗）。確定要強化嗎？`,
+      text: `${enhancedName(candidate.item)} → ${nextLabel(preview)}：成功率 ${percentText(preview.successRate)}，失敗會毀損（從${candidate.where}消失、卷軸照樣消耗）。${power ? `成功時${power}。` : ''}確定要強化嗎？`,
       onConfirm: run,
     })
   }
@@ -122,6 +123,7 @@ export function createEnhanceWindow(root: HTMLElement, game: Game): EnhanceWindo
     if (!info) throw new Error('卷軸用完時不該重建視窗')
     const list = candidates()
     const current = chosen(list)
+    const power = current && weaponPowerText(game, current.item, current.preview)
     const go = button('強化', '強化', () => current && attempt(current))
     go.disabled = !current
     return el(
@@ -129,7 +131,7 @@ export function createEnhanceWindow(root: HTMLElement, game: Game): EnhanceWindo
       { class: 'window enhance-window', role: 'dialog', 'aria-label': '強化' },
       windowHeader(`強化：${info.scroll.name}`, close),
       el('p', { class: 'scroll-info' }, scrollText(game, info.scroll) ?? ''),
-      el('p', { class: 'scroll-count' }, '剩餘 ', el('span', { 'data-testid': 'enhance-scrolls' }, String(info.quantity)), ' 張'),
+      el('p', { class: 'scroll-count' }, '剩餘 ', el('span', { 'data-testid': 'enhance-scrolls' }, String(info.quantity)), ' 張', power ? el('strong', {}, `　成功時${power}`) : ''),
       el('p', { class: 'message', role: 'status', 'data-testid': 'enhance-message', ...(message ? { style: `color: ${message.color}` } : {}) }, message?.text ?? ''),
       el('ul', { class: 'items' }, ...(list.length > 0 ? list.map(candidate => row(candidate, candidate === current)) : [el('li', { class: 'empty' }, '（沒有可以強化的裝備）')])),
       el('div', { class: 'actions' }, go),

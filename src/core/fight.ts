@@ -167,6 +167,14 @@ export function monsterAct(s: Session, state: CharacterState, current: MonsterSt
     replaceMonster(s, turn.monster)
     return state
   }
+  if (monster.openingReady && turn.monster.mode === 'aggro') {
+    // 玩家或同伴先出手時，這一步的追擊可能已算出位移。開場技仍從移動前的位置起手。
+    const opener = { ...turn.monster, openingReady: false, position: monster.position, route: [], chaseGoal: null }
+    const cast = monsterCast(s, state, opener, false, aim.point, true)
+    if (cast) return cast
+    replaceMonster(s, { ...turn.monster, openingReady: false })
+    return state
+  }
   const cast = monster.kindData.spells ? monsterCast(s, state, turn.monster, turn.attack, aim.point) : null
   if (cast) return cast
   if (turn.attack && aim.companion) {

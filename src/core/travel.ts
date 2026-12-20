@@ -4,7 +4,7 @@ import { HitReactions } from './hit-reactions'
 import { placeLoot } from './ground-items'
 import { itemLoot } from './loot'
 import { itemRef } from './items'
-import { satietyAfterRespawn } from './satiety'
+import { isLowSatiety, satietyAfterDeath } from './satiety'
 import { addRecord } from './recovery'
 import { tierRule } from './reputation'
 import { monstersOnEntry } from './bosses'
@@ -62,7 +62,7 @@ export function travelTo(s: Session, mapId: MapId, at: Tile) {
 }
 
 /**
- * 死亡：先結算懲罰（扣經驗、可能降級、可能掉一件裝備在死亡地點），再回綁定據點的重生點，HP/MP 依新等級與剩下的裝備補滿；
+ * 死亡：先結算懲罰（扣經驗、一般模式扣飽食度、可能降級、可能掉一件裝備在死亡地點），再回綁定據點的重生點，HP/MP 依新等級與剩下的裝備補滿；
  * 損失經驗留一筆復原紀錄；損失與掉落要撐過重新載入，所以最後發 save-due。
  */
 export function die(s: Session, state: CharacterState): CharacterState {
@@ -76,11 +76,13 @@ export function die(s: Session, state: CharacterState): CharacterState {
   s.playerStatus = noStatus
   s.buffs = []
   dismissOnOwnerDeath(s)
+  const satiety = satietyAfterDeath(death.state.satiety, s.casualMode)
   const { dropped } = death
   if (dropped) placeLoot(s, itemLoot(dropped, 1), at, s.deathRules.gearLifetimeMs)
   emit(s, {
     type: 'player-died',
     expLost: death.expLost,
+    satietyLost: death.state.satiety - satiety,
     levelBefore: state.level,
     levelAfter: death.state.level,
     dropped: dropped && itemRef(dropped),
@@ -89,10 +91,11 @@ export function die(s: Session, state: CharacterState): CharacterState {
     mapId: s.mapId,
     tile: at,
   })
+  if (!isLowSatiety(death.state.satiety) && isLowSatiety(satiety)) emit(s, { type: 'satiety-low', satiety })
   moveToSettlement(s)
   emit(s, { type: 'save-due' })
   const stats = playerStats(s, death.state)
-  return { ...death.state, hp: stats.hpMax, mp: stats.mpMax, satiety: satietyAfterRespawn(death.state.satiety) }
+  return { ...death.state, hp: stats.hpMax, mp: stats.mpMax, satiety }
 }
 
 /** 傳送：直接站到目的據點的出生點（清掉路徑與鎖定）；不算戰鬥，不動自然回復的計時。 */

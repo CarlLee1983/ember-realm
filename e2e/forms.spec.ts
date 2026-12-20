@@ -32,16 +32,71 @@ async function openMenuFromBag(page: Page, scroll: string) {
 
 async function becomeEmberClaw(page: Page) {
   await openMenuFromBag(page, '一階變身卷軸')
+  await formDialog(page).getByRole('button', { name: '階 1' }).click()
   await formDialog(page).getByRole('button', { name: '變身為燼爪形' }).click()
   await expect.poll(async () => (await snapshotOf(page)).form?.id).toBe('ember-claw')
 }
 
 test.describe('形態選單', () => {
+  test('人型預設依階排列，同階優先目前武器，預覽警告後可改選並確認', async ({ page }) => {
+    const save = scrollSave(15)
+    await loadSave(page, {
+      ...save,
+      character: { ...save.character, classId: 'ashhunter', attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 } },
+      learnedSkills: ['precise-shot', 'cinder-arrow'],
+      inventory: { ...save.inventory, equipment: { ...noGear.equipment, weapon: [{ itemId: 'ash-bow', enhancement: 0 }] } },
+      hotbar: emptyHotbar,
+    })
+    await openMenuFromBag(page, '二階變身卷軸')
+    const menu = formDialog(page)
+    await expect(menu.getByRole('button', { name: '人型' })).toHaveAttribute('aria-pressed', 'true')
+    const cards = menu.getByTestId('form-option')
+    await expect(cards).toHaveText([/骷髏弓手形.*骷髏.*遠程/, /灰鬃狼人形.*狼人.*近戰/, /攔路弓匪形.*人類.*遠程/, /骷髏劍士形.*骷髏.*近戰/])
+    await expect(cards.first()).toHaveAttribute('aria-pressed', 'true')
+    await expect(menu.getByTestId('form-tier')).toHaveText('階 2　15 級')
+    await expect(menu).toContainText('出沒於熄火礦坑')
+    await expect(menu.getByTestId('form-modifiers').locator('em')).toHaveText(['攻擊 +33%', '攻速 +30%', '移速 -8%', '命中 +13'])
+    await cards.nth(1).click()
+    await expect(menu).toContainText('不適用，視為徒手')
+    expect(await quantityOf(page, 'transform-scroll-2')).toBe(1)
+    await cards.first().click()
+    await menu.getByRole('button', { name: '變身為骷髏弓手形' }).click()
+    expect((await snapshotOf(page)).form?.id).toBe('bone-archer')
+    expect(await quantityOf(page, 'transform-scroll-2')).toBe(0)
+  })
+
+  test('四階卷軸可預覽八款人型並切回一般與傳奇，小畫面也看得到確認鈕', async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 540 })
+    const save = scrollSave(41)
+    const itemId = 'transform-scroll-4'
+    await loadSave(page, {
+      ...save,
+      inventory: { ...save.inventory, pack: [{ itemId, quantity: 1 }] },
+      hotbar: emptyHotbar.map((_, i) => i === 0 ? { kind: 'item', itemId } : null),
+    })
+    await page.keyboard.press('F5')
+    const menu = formDialog(page)
+    const cards = menu.getByTestId('form-option')
+    await expect(cards).toHaveCount(8)
+    await expect(cards.first()).toContainText('霜牙狼王形')
+    await expect(cards.last()).toBeInViewport({ ratio: 1 })
+    await expect(menu.getByRole('button', { name: '變身為霜牙狼王形' })).toBeInViewport({ ratio: 1 })
+    await menu.getByRole('button', { name: '階 4' }).click()
+    await expect(cards).toHaveCount(8)
+    await menu.getByRole('button', { name: '傳奇' }).click()
+    await expect(cards).toHaveCount(4)
+    await menu.getByRole('button', { name: '人型' }).click()
+    await menu.getByRole('button', { name: '選擇骷髏盾衛形' }).click()
+    await expect(menu).toContainText('可用武器：近戰、遠程')
+    expect(await quantityOf(page, itemId)).toBe(1)
+  })
+
   test('背包使用變身卷軸：先開選單、不消耗；選形態後才變身、消耗一張，狀態圖示與玩家外觀跟著換', async ({ page }) => {
     await loadSave(page, scrollSave(1))
     expect((await artOf(page)).playerTexture).toBe('illustrations/classes/warden')
 
     await openMenuFromBag(page, '一階變身卷軸')
+    await formDialog(page).getByRole('button', { name: '階 1' }).click()
     const options = formDialog(page).getByTestId('form-option')
     await expect(options).toHaveCount(8)
     await expect(options.nth(0)).toHaveAttribute('data-form-id', 'ember-claw')
@@ -73,6 +128,8 @@ test.describe('形態選單', () => {
   test('選單只列階不高於卷軸、等級也達標的形態：1 級用二階卷軸只能選階 1，15 級才可切換階 2', async ({ page }) => {
     await loadSave(page, scrollSave(1))
     await openMenuFromBag(page, '二階變身卷軸')
+    await expect(formDialog(page).getByTestId('form-option')).toHaveCount(2)
+    await formDialog(page).getByRole('button', { name: '階 1' }).click()
     await expect(formDialog(page).getByTestId('form-option')).toHaveCount(8)
 
     await expect(formDialog(page).getByRole('button', { name: '階 2' })).toHaveCount(0)

@@ -192,6 +192,8 @@ export interface PackEntrySnapshot {
   readonly remainingMs: number | null
   /** 穿上這件裝備後的衍生數值（取代它的欄位原有的裝備）；不是欄位裝備（含彈藥）的道具為 null。 */
   readonly statsIfEquipped: DerivedStats | null
+  /** 同一欄有多格時，另列指定每一格替換後的數值。預設試穿仍取第一個空格或第一格。 */
+  readonly statsIfEquippedByIndex?: readonly (DerivedStats | null)[]
 }
 
 export interface AmmoSnapshot {
@@ -225,11 +227,12 @@ export function targetCell(inventory: InventoryState, slotId: string): number {
   return Math.max(0, cells.indexOf(null))
 }
 
-export function statsIfEquipped(inventory: InventoryState, statsFor: StatsFor | null, info: ItemInfo): DerivedStats | null {
+export function statsIfEquipped(inventory: InventoryState, statsFor: StatsFor | null, info: ItemInfo, index?: number): DerivedStats | null {
   const slotId = info.kind === 'ammo' ? null : slotIdOf(info)
   const cells = slotId === null ? undefined : inventory.equipment[slotId]
   if (slotId === null || !cells || !statsFor) return null
-  const at = targetCell(inventory, slotId)
+  const at = index ?? targetCell(inventory, slotId)
+  if (!Number.isInteger(at) || at < 0 || at >= cells.length) return null
   const swapped = { ...inventory, equipment: { ...inventory.equipment, [slotId]: cells.map((cell, index) => (index === at ? { itemId: info.id, enhancement: info.enhancement } : cell)) } }
   return Object.freeze(statsFor(swapped))
 }
@@ -244,7 +247,16 @@ export function inventorySnapshot(inventory: InventoryState, rules: GearRules, s
   const { items } = rules
   const entries = inventory.pack.flatMap(({ itemId, enhancement, quantity, remainingMs }) => {
     const item = instanceInfo(rules, { itemId, enhancement })
-    return item ? [Object.freeze({ item: freezeDeep(item), quantity, learn: learnOf && freezeDeep(learnOf(itemId)), remainingMs: remainingMs ?? null, statsIfEquipped: statsIfEquipped(inventory, statsFor, item) })] : []
+    if (!item) return []
+    const slot = slotIdOf(item)
+    const cells = slot && inventory.equipment[slot]
+    const byIndex = cells && cells.length > 1 && statsFor
+      ? Object.freeze(cells.map((_, index) => statsIfEquipped(inventory, statsFor, item, index))) : undefined
+    return [Object.freeze({
+      item: freezeDeep(item), quantity, learn: learnOf && freezeDeep(learnOf(itemId)), remainingMs: remainingMs ?? null,
+      statsIfEquipped: byIndex && slot ? byIndex[targetCell(inventory, slot)] : statsIfEquipped(inventory, statsFor, item),
+      ...(byIndex && { statsIfEquippedByIndex: byIndex }),
+    })]
   })
   const worn = (cell: ItemInstance | null) => {
     const info = cell && instanceInfo(rules, cell)

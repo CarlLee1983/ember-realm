@@ -19,10 +19,10 @@ export function ease(t:number, start:number, end:number) {
   return p*p*(3-2*p)
 }
 
-export function actor(f:DemoFrame, key:string, x:number, feet:number, size:number, flip=false, opacity=1, frame=8) {
+export function actor(f:DemoFrame, key:string, x:number, feet:number, size:number, flip=false, opacity=1, frame=8, swingMs?:number) {
   if (opacity <= 0) return
   if (opacity > 0.35) f.shadow(x,feet,size*0.52)
-  f.art(key,x,feet-size*0.45,size,{flip,opacity,frame})
+  f.art(key,x,feet-size*0.45,size,{flip,opacity,frame,swingMs})
 }
 
 export function caster(f:DemoFrame, role:string, x:number, opacity=1) {

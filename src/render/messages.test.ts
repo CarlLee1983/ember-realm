@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { cueFor } from './audio/cues'
-import { describeEvent } from './messages'
+import { describeDeathLoss, describeEvent } from './messages'
 
 const nameOf = (id: number) => (id === 4 ? '熔鐵巨像' : '怪物')
 
 describe('世界階段新事件的訊息欄文字', () => {
+  it('死亡只有飽食度損失時顯示實扣值，沒有損失才顯示豁免', () => {
+    const death = {
+      type: 'player-died', expLost: 0, levelBefore: 2, levelAfter: 2, dropped: null,
+      grade: 'normal', recordId: null, mapId: 'field', tile: { x: 0, y: 0 },
+    } as const
+    expect(describeDeathLoss({ ...death, satietyLost: 25 }).map(line => line.text)).toEqual(['飽食度減少 25 點'])
+    expect(describeDeathLoss({ ...death, satietyLost: 0 }).map(line => line.text)).toEqual(['這次死亡沒有任何損失'])
+  })
+
   it('首領被擊殺：說明幾分鐘後再現', () => {
     expect(describeEvent({ type: 'boss-killed', monsterId: 4, kind: 'forge-colossus', spawnId: 'dungeon-boss', respawnMs: 600_000 }, nameOf)?.text).toBe('熔鐵巨像被擊倒了，10 分鐘後再現')
   })

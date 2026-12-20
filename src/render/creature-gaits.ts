@@ -20,11 +20,12 @@ const groups = {
   ],
   run: [
     'moss-badger', 'thorn-buck', 'shell-pangolin', 'moon-lynx', 'quill-ape', 'chain-rat', 'lock-jaw',
-    'wire-hound', 'oxide-ram', 'quartz-mole', 'razor-ibis', 'gorge-lancer', 'marble-hound', 'ash-fawn',
+    'wire-hound', 'hellhound', 'oxide-ram', 'quartz-mole', 'razor-ibis', 'gorge-lancer', 'marble-hound', 'ash-fawn',
     'scorch-gazelle', 'ash-wolf', 'cinder-boar', 'ash-packlord', 'bog-bone-beast', 'marsh-egret', 'scorch-goat',
     'scorch-kid', 'scorch-fang', 'shade-civet', 'moss-tapir', 'storm-gibbon', 'ember-gazelle',
   ],
   stomp: [
+    'bone-guard', 'frost-werewolf',
     'shaggy-fern', 'root-sentry', 'anvil-back', 'chain-warden', 'wheel-reaver', 'blind-driller',
     'pyrite-knight', 'shale-roller', 'basalt-ogre', 'bell-titan', 'slag-golem', 'ash-broodmother',
     'forge-colossus', 'ruin-golem', 'rust-crown-lord', 'vein-colossus', 'snuffed-overseer', 'lamp-golem',
@@ -38,11 +39,13 @@ const groups = {
     'smoke-orchid', 'mirror-moon', 'cinder-wisp', 'forge-wraith', 'lamp-wisp',
   ],
   walk: [
+    'bone-swordsman', 'exile-blade', 'gray-werewolf',
     'salt-mummy', 'slag-seer', 'mirage-witch', 'eel-knave', 'wax-acolyte', 'relic-thief', 'ember-miner',
     'wind-eroded-soldier', 'ash-priest', 'dimlight-knight', 'dimlight-highpriest',
     'lotus-bear', 'wind-duelist', 'knell-knight', 'saffron-tiger', 'merc-hearth-blade', 'merc-ferry-spear',
   ],
   draw: [
+    'road-bandit', 'bone-archer', 'ember-marksman',
     'nut-slinger', 'veil-hunter', 'riveter', 'scrap-scout', 'sedge-archer', 'cliff-slinger',
     'reed-eye', 'kite-rider', 'ivory-quill', 'coral-stalker', 'aurora-archer', 'moon-horn', 'sun-plume',
     'merc-hearth-bow', 'merc-ferry-crossbow', 'merc-keep-marksman',

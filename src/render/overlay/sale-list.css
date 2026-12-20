@@ -42,7 +42,7 @@ html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-row button[data-tes
 #overlay .sale-row[data-selected=true] .sale-price { color:#24455c; }
 #overlay .sale-row .sale-stepper {
   display:grid;
-  grid-template-columns:28px 48px 28px 38px 28px;
+  grid-template-columns:27px 44px 27px 36px 27px 48px;
   align-items:center;
   gap:3px;
 }
@@ -56,6 +56,11 @@ html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button {
   color:#ffdf9b;
   font-size:15px;
   font-weight:600;
+}
+html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button.sale-quick {
+  margin-left:4px;
+  background:linear-gradient(#953e23,#602111);
+  color:#fff5d8;
 }
 html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button:disabled {
   background:#d6c8af;
@@ -78,8 +83,8 @@ html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button:disa
   box-shadow:inset 0 1px 4px #45200d40;
 }
 #overlay .sale-row .sale-stepper input::-webkit-inner-spin-button { appearance:none; }
-@container sales (max-width:404px) {
-  #overlay .sale-row .sale-stepper { grid-template-columns:26px 43px 26px 26px; gap:2px; }
+@container sales (max-width:430px) {
+  #overlay .sale-row .sale-stepper { grid-template-columns:26px 43px 26px 26px 44px; gap:2px; }
   html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button.sale-ten { display:none; }
   #overlay .trade-shop .sale-list .sale-row button .icon { width:34px; height:34px; }
   #overlay .sale-row .sale-label { font-size:15px; }
@@ -90,7 +95,7 @@ html[data-ui=b] #overlay .window.trade-shop .sale-list .sale-stepper button:disa
 html:root #overlay .window.trade-shop.sale-open {
   display:grid;
   container-type:size;
-  grid-template-columns:minmax(0,55%) minmax(0,1fr);
+  grid-template-columns:minmax(0,61%) minmax(0,1fr);
   grid-template-rows:auto auto auto minmax(90px,1fr) auto;
   column-gap:8px;
 }
@@ -138,6 +143,12 @@ html #overlay .window.trade-shop .sale-list button[data-testid=sell-item]:focus-
   outline:2px solid #873c1d;
   outline-offset:-2px;
 }
+#overlay .sale-row[data-selected=true] .sale-stepper :is(input,.sale-value) {
+  color:#fff;
+  background:#24455c;
+  border-color:#18344a;
+}
+#overlay .sale-row[data-selected=true] button[data-testid=sell-item]::after,
 #overlay .sale-row[data-inspected=true] button[data-testid=sell-item]::after {
   content:'預覽';
   grid-area:1/1;
@@ -148,7 +159,11 @@ html #overlay .window.trade-shop .sale-list button[data-testid=sell-item]:focus-
   background:#873c1d;
   pointer-events:none;
 }
-#overlay .sale-row[data-inspected=true] button[data-testid=sell-item] .icon { grid-area:1/1; }
+#overlay .sale-row[data-selected=true] button[data-testid=sell-item]::after {
+  content:'已選';
+  background:#24455c;
+}
+#overlay .sale-row button[data-testid=sell-item] .icon { grid-area:1/1; }
 #overlay .sale-preview .sale-unit { margin-block:3px; font-weight:600; }
 #overlay .sale-preview .sale-usage { margin-top:6px; padding-top:6px; border-top:1px solid #98764f; }
 #overlay .sale-open .sale-list .trade-empty { color:#634722; }

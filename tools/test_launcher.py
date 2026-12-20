@@ -70,6 +70,18 @@ class Launcher(unittest.TestCase):
         self.assertEqual(self.request("/")[:2], (200, self.index))
         self.assertEqual(self.request("/assets/index-12345678.js")[:2], (200, b"game()"))
 
+    def test_spell_sounds_use_only_the_named_audio_directory(self):
+        for folder in ("spells", "strikes", "other", "spells/other"):
+            path = self.dist / "audio" / folder
+            path.mkdir(parents=True)
+            (path / "cast-fire.ogg").write_bytes(b"OggSfire")
+        self.start()
+        for folder in ("spells", "strikes"):
+            status, data, headers = self.request(f"/audio/{folder}/cast-fire.ogg")
+            self.assertEqual((status, data, headers.get_content_type()), (200, b"OggSfire", "audio/ogg"))
+        for folder in ("other", "spells/other"):
+            self.assertEqual(self.request(f"/audio/{folder}/cast-fire.ogg")[0], 404)
+
     def test_local_only_and_no_filesystem_fallback(self):
         (self.dist / ".env").write_text("secret")
         self.start()

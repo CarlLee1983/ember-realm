@@ -9,7 +9,7 @@ import { visibleLoot } from '../../play-session'
 import { itemIcon, skillIcon, npcTexture } from '../art'
 import { targetsEnemySpell } from '../../core/skills'
 import { companionTargeting, spellTargeting } from '../companion-targeting'
-import { carryReadout } from '../item-labels'
+import { carryReadout, satietyHint } from '../item-labels'
 import { placeLabel } from '../place-name'
 import { hotbarPages } from '../hotbar-page'
 import { deathGradeLabels, rejectMessages } from './labels'
@@ -288,7 +288,7 @@ export function mountControls(root:HTMLElement,game:Game,toggles:Bindings,onReje
     if(lastRefreshMs>=0 && now-lastRefreshMs<65 && lastPage===hotbarPages.current()) return
     lastRefreshMs=now
     const {inventory,shield:points}=state
-    const signature=[c.name,c.className,c.level,c.hp,c.mp,c.derived.hpMax,c.derived.mpMax,c.exp,c.satiety,points,inventory.gold,inventory.weight,inventory.capacity,inventory.ammo?.quantity,state.deathGrade].join('/')
+    const signature=[c.name,c.className,c.level,c.hp,c.mp,c.derived.hpMax,c.derived.mpMax,c.exp,c.satiety,state.casualMode,points,inventory.gold,inventory.weight,inventory.capacity,inventory.ammo?.quantity,state.deathGrade].join('/')
     if(signature!==previous){
       previous=signature
       inscribe(safety,deathGradeLabels[state.deathGrade])
@@ -315,6 +315,7 @@ export function mountControls(root:HTMLElement,game:Game,toggles:Bindings,onReje
       gold.title='金幣 '+gold.textContent
       gold.setAttribute('aria-label',gold.title)
       inscribe(food,'飽食 '+Math.floor(c.satiety*100/c.satietyMax)+'%'+(inventory.ammo?'　箭矢 '+inventory.ammo.quantity:''))
+      food.title=satietyHint(c.satiety,state.casualMode)
       food.classList.toggle('warn',c.satietyLow)
       inscribe(hp,c.hp+' / '+c.derived.hpMax)
       inscribe(mp,c.mp+' / '+c.derived.mpMax)

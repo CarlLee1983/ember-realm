@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import type { GameEvent } from '../../core/events'
 import { describeEvent } from '../messages'
-import { cueFor } from './cues'
+import { skills } from '../../data/skills'
+import { cueFor, enemyCastCue, playerCastCue } from './cues'
+
+describe('施法音色', () => {
+  it('所有可施放的法術都有聲音，物理招式保留原有的弓箭與刀刃聲', () => {
+    for (const [id, skill] of Object.entries(skills)) {
+      expect(!!playerCastCue(skill), id).toBe(!!skill.spell)
+    }
+    expect(playerCastCue(skills.firebolt)).toBe('cast-fire')
+    expect(playerCastCue(skills.frostbind)).toBe('cast-ice')
+    expect(playerCastCue(skills.hush)).toBe('cast-hex')
+    expect(playerCastCue(skills.mend)).toBe('cast-heal')
+    expect(playerCastCue(skills['lamp-ward'])).toBe('cast-ward')
+    expect(playerCastCue(skills['lamp-wisp'])).toBe('cast-arcane')
+    expect(playerCastCue(undefined)).toBeNull()
+  })
+
+  it('前搖和出招分開，地獄犬有專屬的吸氣和吐火聲，物理踐踏沒有咒語聲', () => {
+    expect(enemyCastCue('hellhound', '獄火吐息', true)).toBe('hound-inhale')
+    expect(enemyCastCue('hellhound', '獄火吐息', false)).toBe('hound-fire')
+    expect(enemyCastCue('forge-colossus', '熔鐵崩震', true)).toBe('cast-warning')
+    expect(enemyCastCue('forge-colossus', '熔鐵崩震', false)).toBe('cast-fire')
+    expect(enemyCastCue('forge-colossus', '鐵足踐踏', true)).toBeNull()
+    expect(enemyCastCue('marsh-hydra', '九首毒涎', false)).toBe('cast-venom')
+    expect(enemyCastCue('storm-manta', '驚雷', false)).toBe('cast-storm')
+    expect(enemyCastCue('ash-priest', '滯燼詛咒', false)).toBe('cast-ice')
+    expect(enemyCastCue('ink-owl', '鴞鳴', false)).toBe('cast-hex')
+  })
+})
 
 const dropped = (rarity: 'common' | 'rare' | 'epic'): GameEvent => ({
   type: 'loot-dropped',

@@ -4,19 +4,21 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Snapshot } from '../core/game'
 import { BattleFx } from './battle-fx'
 import { SceneClock } from './frame-clock'
+import { project } from './iso'
 import * as frames from './full-frames'
+import * as knell from './knell-light'
 import { ActorSprite, FrameDisplay } from './actor-sprite'
 import { artPaths, playerTexture } from './art'
 import { CreatureMotion, playerIdentity } from './creature-motion'
 import { bladeContact } from './melee-fx'
 
 // 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
-vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {} }) }))
+vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {}, fade() {} }) }))
 
 afterEach(() => { vi.restoreAllMocks() })
 
 // 不載入 DOM 圖片，觀察 Phaser 收到的底圖位置、方向和角度。
-function waitingActor() {
+function waitingActor(texture = 'illustrations/monsters/ash-beetle') {
   const drawImage = vi.fn(), fillRect = vi.fn()
   const transform = vi.fn(), lineTo = vi.fn()
   const path = { transform, lineTo, clip() {}, beginPath() {}, moveTo() {}, fill() {} }
@@ -25,7 +27,7 @@ function waitingActor() {
     setDisplaySize() { return this },
     scene: { textures: { createCanvas: (_: string, width: number, height: number) => { surface = { ...surface, canvas: {width, height} }; return surface }, remove() {} } },
     once() {}, flipX: false, rotation: 0, x: 0, y: 0,
-    texture: { key: 'illustrations/monsters/ash-beetle' },
+    texture: { key: texture },
     setTexture(key: string) { this.texture = key === surface.key ? surface : { key }; return this },
     scaleY: 1, displayOriginY: 0,
     setOrigin(_: number, y: number) { this.displayOriginY = y * surface.canvas.height; return this },
@@ -37,8 +39,74 @@ function waitingActor() {
   const container = { setPosition() { return this }, setDepth() { return this } }
   const scene = { textures: { exists: () => true }, add: { image: () => image, container: () => container } } as unknown as Phaser.Scene
   const actor = new ActorSprite(scene, image.texture.key, [], .54, new CreatureMotion('ash-beetle', 1))
-  return { actor, image, drawImage, fillRect, transform, lineTo }
+  return { actor, image, container, drawImage, fillRect, transform, lineTo }
 }
+
+function knightActor() {
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue({ width: 1280, height: 1152 } as HTMLImageElement)
+  vi.spyOn(frames, 'reactionImage').mockReturnValue(
+    Object.assign({ width: 640, height: 288 } as HTMLImageElement, { sourceSheet: 'reactions/forms/knell-knight' }))
+  const draw = vi.spyOn(knell, 'drawKnellLight').mockImplementation(() => {})
+  const { actor, image, container } = waitingActor('illustrations/forms/knell-knight')
+  const layers = [image]
+  const setAlpha = vi.fn()
+  Object.assign(container, {
+    setAlpha, getIndex: () => layers.indexOf(image),
+    addAt: (light: typeof image, i: number) => layers.splice(i, 0, light),
+    add: (light: typeof image) => layers.push(light),
+  })
+  Object.assign(image.scene, { add: { image: () => ({ ...image, setBlendMode() { return this } }) } })
+  return { actor, draw, layers, setAlpha }
+}
+
+it.each([160, 320])('喪鐘騎士預備與高舉配合攻速，接觸前最後重斬固定時長，命中時間 %i', contactAt => {
+  const { actor, draw } = knightActor()
+  const at = { x: 0, y: 0 }
+  actor.update(0, at, 0)
+  actor.attackToward(0, { x: -20, y: 0 }, 'melee', at, contactAt)
+  for (const [elapsed, index] of [[0,9], [contactAt*.25,10], [contactAt*.5,11], [contactAt-46,11],
+    [contactAt-45,12], [contactAt-20,12], [contactAt,13], [contactAt+40,13], [contactAt+75,14], [contactAt+150,15]]) {
+    actor.update(elapsed, at, 0)
+    expect(actor.frame(elapsed)?.index).toBe(index)
+    if (index === 12 || index === 13) {
+      expect(draw).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ index, swingMs: elapsed-contactAt }))
+    }
+  }
+})
+
+it('喪鐘騎士越過命中點的長幀仍畫出接觸劍弧，死亡受擊格不沿用', () => {
+  const { actor, draw } = knightActor()
+  const at = { x: 0, y: 0 }
+  actor.update(0, at, 0)
+  actor.attackToward(0, { x: 20, y: -20 })
+  actor.update(245, at, 0)
+  expect(draw).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ index: 13, rear: true, swingMs: 0 }))
+  actor.update(285, at, 0)
+  expect(draw).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ index: 13, swingMs: 40 }))
+  actor.finish(290, at, 0)
+  expect(draw).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ index: 16, swingMs: null }))
+})
+
+it('缺受擊圖時保留最後姿勢，死亡不會重播該格的劍弧', () => {
+  const { actor, draw } = knightActor()
+  vi.mocked(frames.reactionImage).mockReturnValue(undefined)
+  const at = { x: 0, y: 0 }
+  actor.update(0, at, 0)
+  actor.attackToward(0, { x: 20, y: 0 })
+  actor.update(160, at, 0)
+  actor.finish(165, at, 0)
+  expect(draw).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ index: 13, swingMs: null }))
+})
+
+it('喪鐘騎士死亡時，前後光層隨受擊原畫下沉，共用容器淡出', () => {
+  const { actor, layers, setAlpha } = knightActor()
+  actor.finish(100, { x: 0, y: 0 }, 0)
+  for (const [alpha, sink] of [[.5, 1.25], [0, 5]]) {
+    actor.fade(alpha, sink)
+    expect(setAlpha).toHaveBeenLastCalledWith(alpha)
+    expect(layers.map(layer => layer.y)).toEqual([sink, sink, sink])
+  }
+})
 
 it('鏈尾鼠移動第 4 格的軀幹中央有透明缺口，近戰接觸只取樣一次並移到最近的實色像素', () => {
   const { actor, image } = waitingActor()
@@ -484,4 +552,39 @@ it.each([
     actor.update(now, {x:0,y:0}, 0)
     expect(actor.frame(now)).toMatchObject({reactionFrame: now < change ? 0 : 1, reactionMs: 100 - now})
   }
+})
+
+it('地獄犬蓄力時朝預警格抬頭，取消就收回，吐息時嘴保持張開至火道延伸完', () => {
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue(Object.assign({ width: 1280, height: 1152 } as HTMLImageElement, { sourceSheet: 'frames-hd/monsters/hellhound' }))
+  const { actor, image } = waitingActor()
+  actor.creature = new CreatureMotion('hellhound', 1)
+  const at = { x: 0, y: 0 }, toward = { x: 96, y: 48 }
+  actor.update(0, at, 0, false, at, { toward, progress: .15 })
+  expect(actor.frame(0)?.index).toBe(9)
+  expect(image.flipX).toBe(true)
+  actor.update(730, at, 0, false, at, { toward, progress: .8 })
+  expect(actor.frame(730)?.index).toBe(11)
+  actor.update(750, at, 0)
+  expect(actor.frame(750)?.index).toBe(8)
+  actor.attackToward(1000, toward, 'spell')
+  for (const [ms, index] of [[1000, 11], [1110, 12], [1145, 13], [1300, 13], [1360, 8]]) {
+    actor.update(ms, at, 0)
+    expect(actor.frame(ms)?.index, String(ms)).toBe(index)
+  }
+})
+
+it('地獄犬垂直吐息後往左追擊，張口前和噴火中都保持火道起點在左側', () => {
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue(Object.assign({ width: 1280, height: 1152 } as HTMLImageElement, { sourceSheet: 'frames-hd/monsters/hellhound' }))
+  const { actor } = waitingActor()
+  actor.creature = new CreatureMotion('hellhound', 1)
+  const at = project({ x: 28, y: 21 }), toward = project({ x: 24, y: 17 })
+  actor.update(0, at, 0, false, at, { toward, progress: .95 })
+  actor.attackToward(60, toward, 'spell', at)
+  // 玩家從 (27,20) 躲到 (26,21)，地獄犬向左追，原本垂直的火道末端落在牠右側。
+  for (const [now, x, index] of [[160, 27.8, 12], [205, 27.7, 13], [390, 27.3, 13]]) {
+    actor.update(now, project({ x, y: 21 }), 0)
+    expect(actor.frame(now), String(now)).toMatchObject({ index, flipX: false })
+  }
+  actor.update(420, at, 0)
+  expect(actor.frame(420)?.flipX).toBe(true)
 })

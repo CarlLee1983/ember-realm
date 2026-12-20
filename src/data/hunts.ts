@@ -12,28 +12,34 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['ash-moth', 'field', 2, 5, 'scorch-mantis'],
   ['reed-eye', 'field', 15, 14, 'scorch-mantis'],
   ['bell-toad', 'field', 2, 18, 'scorch-mantis'],
+  ['road-bandit', 'field', 26, 5, 'scorch-mantis'],
   ['ember-claw', 'highlands', 21, 2, 'cinder-boar'],
   ['silk-glider', 'highlands', 32, 43, 'cinder-boar'],
   ['clay-shell', 'dungeon', 33, 5, 'slag-golem'],
   ['thorn-marten', 'dungeon', 7, 13, 'slag-golem'],
+  ['bone-swordsman', 'dungeon', 26, 24, 'slag-golem'],
   ['wax-mask', 'crypt', 21, 26, 'slag-golem'],
 
   ['scorch-fang', 'wastes', 17, 4, 'ruin-golem'],
   ['cinder-crow', 'wastes', 17, 27, 'ruin-golem'],
   ['moss-tapir', 'wastes', 7, 40, 'ruin-golem'],
   ['kite-rider', 'wastes', 25, 41, 'ruin-golem'],
+  ['gray-werewolf', 'wastes', 18, 35, 'ruin-golem'],
   ['glass-mantis', 'mine', 8, 25, 'vein-colossus'],
   ['shade-civet', 'mine', 5, 9, 'vein-colossus'],
   ['gilt-carapace', 'mine', 25, 9, 'vein-colossus'],
+  ['bone-archer', 'mine', 25, 3, 'vein-colossus'],
   ['ivory-quill', 'mine', 25, 43, 'vein-colossus'],
 
   ['lotus-bear', 'marsh', 18, 12, 'bog-bone-beast'],
   ['tide-serpent', 'marsh', 18, 31, 'bog-bone-beast'],
   ['smoke-orchid', 'marsh', 6, 26, 'bog-bone-beast'],
   ['coral-stalker', 'marsh', 25, 39, 'bog-bone-beast'],
+  ['bone-guard', 'marsh', 22, 28, 'bog-bone-beast'],
   ['basalt-ox', 'canyon', 5, 26, 'wind-eroded-soldier'],
   ['rust-talon', 'canyon', 2, 15, 'wind-eroded-soldier'],
   ['storm-gibbon', 'canyon', 17, 32, 'wind-eroded-soldier'],
+  ['exile-blade', 'canyon', 5, 7, 'wind-eroded-soldier'],
   ['ember-gazelle', 'canyon', 7, 2, 'wind-eroded-soldier'],
 
   ['gale-vulture', 'canyon', 2, 36, 'dimlight-knight'],
@@ -47,6 +53,8 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['banyan-heart', 'temple', 22, 20, 'dimlight-knight'],
   ['sun-plume', 'temple', 24, 34, 'dimlight-knight'],
   ['mirror-moon', 'temple', 24, 11, 'dimlight-knight'],
+  ['frost-werewolf', 'temple', 2, 49, 'dimlight-knight'],
+  ['ember-marksman', 'temple', 6, 20, 'dimlight-knight'],
   ['harbor-bulwark', 'temple', 2, 19, 'dimlight-knight'],
 ]
 
@@ -98,6 +106,7 @@ export const huntKinds: MonsterKinds = {
 
 // 依原地圖入口的最短步數配置，淺處群的最遠距離必須小於深處群的最近距離。
 const shallow = new Set([
+  'road-bandit', 'bone-archer', 'exile-blade', 'ember-marksman',
   'ash-moth', 'reed-eye', 'thorn-marten', 'scorch-fang', 'cinder-crow',
   'glass-mantis', 'shade-civet', 'gilt-carapace', 'lotus-bear', 'smoke-orchid',
   'basalt-ox', 'rust-talon', 'ember-gazelle', 'iron-stupa', 'moon-horn',

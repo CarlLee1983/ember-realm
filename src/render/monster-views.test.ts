@@ -11,7 +11,9 @@ import { NpcViews } from './npc-views'
 import { MonsterViews } from './monster-views'
 import { monsterSizes } from './monster-size'
 import * as frames from './full-frames'
+import * as knell from './knell-light'
 import * as motion from './field-motion'
+import { project } from './iso'
 import { bladeContact } from './melee-fx'
 
 // 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
@@ -344,6 +346,58 @@ it.each(['web-spinner', 'pit-weaver', 'rift-drake', 'rock-centipede', 'marsh-hyd
     expect(views.monsterAt(at, () => false)).toBe(1)
   },
 )
+
+it.each([260, 500])('野生喪鐘騎士先出手，等待玩家致命一擊時仍在原地落刃、退火，%i 毫秒命中後清理', arrival => {
+  const scene = stage(96, 26, 43)
+  const image = scene.add.image(0, 0, '')
+  const destroy = vi.spyOn(image, 'destroy')
+  const position = vi.spyOn(image, 'setPosition')
+  const light = vi.spyOn(knell, 'drawKnellLight').mockImplementation(() => {})
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue({ width: 1280, height: 1152 } as HTMLImageElement)
+  vi.spyOn(frames, 'reactionImage').mockReturnValue(
+    Object.assign({ width: 640, height: 288 } as HTMLImageElement, { sourceSheet: 'reactions/forms/knell-knight' }))
+  const surface = { key: 'pose', canvas: { width: 320, height: 288 },
+    getContext: () => ({ clearRect() {}, drawImage() {} }) }
+  Object.assign(scene.textures, { createCanvas: () => surface })
+  Object.assign(image, {
+    scene, addAt() {}, add() {}, getIndex() { return 0 }, setBlendMode() { return this },
+    setTexture() { return Object.assign(image, { texture: surface }) },
+  })
+  const views = new MonsterViews(scene)
+  const knight = { id: 1, kind: 'hunt-knell-knight', x: 1, y: 0, hp: 5, statuses: [] } as unknown as MonsterSnapshot
+  const player = { x: 0, y: 0 }
+  const draw = (now: number, dying = false) => views.sync(now < 80 ? [knight] : [], null, now, player,
+    () => ({ total: dying ? 8 : 0, added: dying ? 8 : 0, dying }))
+  draw(0)
+  views.attackToward(1, player, 0, 'melee')
+  draw(40)
+  const foot = project(knight)
+  expect(views.monsterAt(foot, () => false)).toBe(1)
+  for (const [now, index] of [[80, 11], [120, 12], [160, 13], [200, 13], [240, 14]]) {
+    position.mockClear()
+    draw(now, true)
+    expect(views.frames(now)[1]?.index).toBe(index)
+    expect(position).toHaveBeenCalledWith(foot.x, foot.y)
+    expect(views.monsterAt(foot, () => false)).toBeNull()
+    expect(remains).not.toHaveBeenCalled()
+  }
+  if (arrival > 360) {
+    draw(410, true)
+    expect(views.frames(410)[1]?.index).toBe(8)
+    position.mockClear()
+    draw(450, true)
+    expect(position).not.toHaveBeenCalled()
+  }
+  views.finish(1)
+  draw(arrival)
+  expect(light).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ index: 16, swingMs: null }))
+  expect(views.size).toBe(0)
+  expect(remains).toHaveBeenCalledOnce()
+  draw(arrival + 210)
+  expect(destroy).toHaveBeenCalled()
+  views.reset()
+  expect(remains.mock.results[0].value.destroy).toHaveBeenCalledOnce()
+})
 
 it('最後一擊落下才收勢，立即讓出點選，離開視野的活怪不播放倒下', () => {
   const scene = stage()

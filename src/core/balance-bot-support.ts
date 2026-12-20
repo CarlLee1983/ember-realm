@@ -104,3 +104,11 @@ export function arrowCount(snap: Snapshot, strategy: BotStrategy): number {
   const held = snap.inventory.ammo
   return (held && held.item.id === itemId ? held.quantity : 0) + packCount(snap, itemId ?? '')
 }
+
+/** 已低於職業喝藥門檻。首領戰不因預警提早撤退，沒鎖定目標時也不預先喝藥。 */
+export function lowHpResponse(hpRatio: number, state: { boss: boolean; targeted: boolean; exposed: boolean; hasPotion: boolean }) {
+  const danger = !state.boss && state.exposed
+  if (!state.targeted && !danger) return null
+  if (state.hasPotion) return 'drink'
+  return hpRatio < 0.25 || danger ? 'escape' : null
+}

@@ -10,6 +10,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 | --- | --- |
 | `pnpm run dev` | 開發伺服器（綁 127.0.0.1） |
 | `pnpm run build` | `tsc --noEmit` 型別檢查後 `vite build` |
+| `pnpm run build:web` | 建置遊戲與官網兩個入口到 `dist-web/`，再跑 `pnpm exec node --test tools/web-loading.test.mjs` 驗證直接開啟、載入及錯誤處理 |
 | `pnpm test` | Vitest，只跑 `src/**/*.test.ts` |
 | `pnpm run test:balance-chain` | 整程平衡回歸（`balance-chain-<職業>.slow.test.ts` 六個：每職業固定種子 1 從 1 級走完八區；`balance-chain-extras.slow.test.ts`：守爐衛種子 1–4 的復原價格、據點抵達、強化、聲望），不在 `pnpm test`；調曲線、怪物、掉寶、價目之後與發布前跑 |
 | `pnpm run test:balance-full` | 完整平衡回歸（`balance-full-<職業>.slow.test.ts` 六個：每格 10 個種子，另含上界組：變身卷軸加傭兵，縮短 10% 到 40% 且不比基準慢），不在 `pnpm test`；校準收尾與發布前跑，牆鐘遠超 `pnpm test`（見「平衡」） |
@@ -18,6 +19,10 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 | `pnpm run test:e2e` | Playwright，測試在 `e2e/`，自動啟動 dev server（port 46201） |
 
 ## 分層（ADR 0002）
+
+`/` 進遊戲，`/official.html` 進官網。官網從 `src/official/` 讀取共用資料與純計算，不啟動 Phaser、不讀寫存檔或占用遊戲鎖。圖鑑的道具、掉落、地點與強化預覽都要跟隨遊戲資料。改入口或圖鑑時，驗 `e2e/official-{home,book,journey}.spec.ts` 的直連、返回、搜尋與跨頁操作。
+
+正式冒險的 `adventureClasses` 設定每格 240 毫秒。綠色藥水或職業加速生效時改用每秒 5 格的跑速基準，再套用同一條速度通道。基礎平衡組沿用各區設定。`tick.ts` 只對設有 `walkStepMs` 的玩家呼叫 `settleTimedStep`，消除格心及半格邊界浮點尾差，讓跨區、存檔、互動與途中切換加速的判格一致。定時步行時連點同一個落腳點、怪物、掉落物或 NPC 會沿用路徑。換目標與取消施法追擊時要重算。變更時同驗 `core/elixirs.test.ts`、`core/repeat-target.test.ts`、`render/status-chips.test.ts` 與官網教學。
 
 正式入口 `src/main.ts` 使用 `adventureClasses`、`withOverland(huntWorld)`、`huntKinds`、自動收取與受擊硬直。新守爐衛起手有生鏽短劍，各職業有歸途戒指、綠色藥水及職業加速道具。舊存檔不補發。化身獵物以唯一 `timerId` 沿用 v8 的 `bossRespawns` 保存重生剩餘時間。舊的基礎平衡測試使用各區獨立資料。要驗正式冒險，另跑 `e2e/expedition.spec.ts` 和 `e2e/official-options.spec.ts`。
 
@@ -37,7 +42,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
   - 武器類別限制在 `form-gear.ts wornGear`：手上武器的傷害類別不在形態的 `weaponClasses` 就把武器那一格當空（武器加成不算、出手方式視為徒手、防具照算，身上與背包不動）；所有「手上武器」的判斷走 `playerWeapon(s)`，不要在核心直接呼叫 `weaponProfile(s.inventory, …)`。
   - 技能集規則 `skillRule`：`block`（道具形態：職業技能被拒 `form-blocked`、扣資源之前就拒，消耗品照常）、`keep`（職業覺醒形態）、`replace`（快捷欄第 n 格改放 `skillIds[n]`、沒列的格子被封鎖，存檔的快捷欄不動，解除就還原；`commands/hotbar.ts`）；技能效果 `enter-form` 不受封鎖、已有形態時直接取代。
   - 變身卷軸是道具效果 `transform`（階與持續時間，10 分鐘遊戲時間、不隨倍率縮放）：`use-item` 帶 `formId`；沒帶回 `needs-form`，選不到（階高過卷軸、角色等級低於 `formRules.tierMinLevels` 該階、沒有變身階的覺醒形態、資料表沒有）回 `form-unavailable`，卷軸都不消耗。可選形態清單是純函式 `selectableForms`（畫面不自己判斷階與等級）。指令 `end-form` 手動解除（不退還卷軸，沒形態回 `no-form`）；死亡解除（`travel.ts die`），換地圖與進安全區不解除。開局 `checkFormData`（`form-check.ts`）檢查階表、形態欄位、替換技能、進入形態的技能與卷軸引用。
-  - 正式資料：形態八個（階 1 到 4 各一個偏攻擊、一個偏機動，公式寫在 `forms.ts`，偏機動的可用武器類別含遠程）借用現有怪物圖塊；卷軸階 1 爐火鎮商人賣、階 2 與 3 由鏽蝕荒原的廢墟傀儡與灰沼的沼骨獸掉（優良）、階 4 由熄燈大祭司掉（稀有；等級任務獎勵留給任務片）。職業覺醒形態舞燼形（`ember-dance`，沒有變身階、`keep`）見刃舞者那一片。
+  - 正式資料：卷軸形態共 44 種，每階 8 種一般、2 種人型，四階另有 4 種傳奇。形態與武器限制見 `src/data/forms.ts`，同階卷軸獵物和地點見 `src/data/hunts.ts`。卷軸階 1 爐火鎮商人賣、階 2 與 3 由鏽蝕荒原的廢墟傀儡與灰沼的沼骨獸掉（優良）、階 4 由熄燈大祭司掉（稀有；等級任務獎勵留給任務片）。職業覺醒形態舞燼形（`ember-dance`，沒有變身階、`keep`）見刃舞者那一片。
   - 測試：`forms.test.ts`、`form-skills.test.ts`、`forms-content.test.ts`（正式資料：公式、階表、卷軸來源分層、選單），共用輔助在 `test-forms.ts`（`createFormGame`、`transform`）。
 - 刃舞者（切片 E，職業 `bladedancer`，`src/data/classes.ts`、`skills.ts`、`weapons.ts`、`forms.ts`、`quests.ts`）：
   - 迴旋刃 `whirl-blade`：武器類型表加一筆（單手近戰、攻擊間隔 850 毫秒），核心不改；每個練功區都有一把目標迴旋刃，三家商店各賣一把入門款（`ash-whirlblade`、`steel-whirlblade`、`bastion-whirlblade`）；專屬裝備（15 級武器、27 級輕甲、41 級披風）只由三個等級任務給。
@@ -65,7 +70,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 存檔
 
-- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`（目前 8：`character` 帶 `satiety`（飽食度，0 到 `satietyRules.max` 的整數，超出整筆拒絕）、`reputation`（整數，絕對值不得超過 `reputationRules.limit`，超出整筆拒絕）、`recoveryRecords`（復原紀錄，每筆 id、損失經驗、死亡時等級、價格、剩餘毫秒；編號不重複且小於 `nextRecordId`、筆數不得超過上限，載入時剩餘時間夾到期限）、`nextRecordId`；道具實例＝道具 id 加強化階 `enhancement`（非負整數，缺省 0）；背包與倉庫的條目、身上各欄位的格子（戒指兩格各一個實例）、地上道具都帶它，堆疊型道具帶強化階大於 0 整筆拒絕，載入時強化階超過資料上限夾到上限、掛在不可強化的欄位或道具上歸零；另有五項屬性、`classId`、`essenceUsed`、裝備為欄位 id 對道具實例陣列（戒指兩格）加獨立的 `ammo`（道具 id 與數量，彈藥欄整疊存（載入時數量夾到該彈藥的堆疊上限））、`learnedSkills`（已學技能 id：載入時資料表沒有的、不在該職業技能清單裡的丟掉、重複的只留一個，快捷欄引用沒學會或不存在的技能那格清成空格）；`parseSave`／`parseSaveText` 要傳入職業資料表與裝備資料（`SaveGear`：與 `GearRules` 同形，含道具、欄位、武器類型與強化資料），`classId` 必須在表內，屬性不得超過硬上限 35，HP/MP 不得超過該職業算出的上限加身上裝備的 HP／MP 上限加成（載入時裝備對不上被丟掉的，建立遊戲時再把 HP／MP 夾到實際上限），`highestLevel` 不得低於 `level`；版本 1 到 7 一律拒為 `unsupported-version`，不遷移；`hotbar` 固定 `hotbarSize`（16）格、長度不符整筆拒絕；`companions`（雇用的傭兵，每筆 `{ kind, power, hp, remainingMs }`：同伴種類 id、生成時的強度參數、目前 HP、契約剩餘毫秒，HP 與剩餘毫秒為正整數；數量超過 `hireRules.limit` 整筆拒絕，載入時沒有雇用條目引用的種類（資料表沒有，或是召喚物的種類）丟掉、HP 夾在 1 到有效最大值（含同伴強化）、剩餘毫秒夾在條目的整份契約內，不重驗名額與最低等級；位置不存，生成在玩家旁最近的空格且不發生成事件；召喚物與同伴的增益、護盾、模式、目標都不存）；`form`（`{ formId, remainingMs }` 或 `null`：資料表沒有、或沒有任何變身卷軸（階不低於形態的階）與職業技能（進入該形態）進得去的形態載入時丟掉，剩餘毫秒夾在這些來源中最長的持續時間內；有形態時 `character.hp` 不做上限檢查，因為形態的最大 HP 加成要看形態資料，載入時再夾到實際上限）；契約與形態的時間都接在新遊戲的時鐘上，載入由 `save-companions.ts` 還原；`inventory.gold` 超過金幣上限（`shopRules.goldCap`，20 億）或倉庫格數超過 `storageRules.slotLimit`（先依存檔內容計格、再丟資料表沒有的道具）整筆拒絕；負重階、倉庫已用格數、價格、飽食度累積時間都不存、載入時重新推導）；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成，活著的首領滿 HP）；首領的重生計時存在 `bossRespawns`（首領生成點 id 對剩餘毫秒，非負整數，載入時接在新遊戲的時鐘上；資料裡沒有的 id 丟掉、超過該首領重生間隔的夾到間隔），；等級任務的狀態存在 `quests`（任務 id 對 `{ state: 'active', kills }`（擊殺計數，非負整數，收集型恆為 0、進度看背包）或 `{ state: 'done' }`；進行中的任務多於一個、計數為負或非整數整筆拒絕，載入時資料表沒有的任務丟掉、擊殺計數夾到需要的量）；到訪過的據點存在 `visitedSettlements`（據點 id 清單，只驗形狀；載入時資料表沒有的據點丟掉，玩家所在地圖是據點而清單沒有它就補進，新遊戲只有第一個據點）；限時道具的背包條目帶 `remainingMs`（非負整數；限時道具缺少、為負或非整數整份拒絕，不補整段期限，載入時超過期限夾回期限、0 丟掉）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與強化階與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到第一個據點的出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id、欄位與存放欄位不符的裝備載入時丟掉（不退回背包）。
+- 存檔結構與驗證（zod）在 `src/core/save.ts`，帶 `version`（目前 8：`character` 帶 `satiety`（飽食度，0 到 `satietyRules.max` 的整數，超出整筆拒絕）、`reputation`（整數，絕對值不得超過 `reputationRules.limit`，超出整筆拒絕）、`recoveryRecords`（復原紀錄，每筆 id、損失經驗、死亡時等級、價格、剩餘毫秒；編號不重複且小於 `nextRecordId`、筆數不得超過上限，載入時剩餘時間夾到期限）、`nextRecordId`；道具實例＝道具 id 加強化階 `enhancement`（非負整數，缺省 0）；背包與倉庫的條目、身上各欄位的格子（戒指兩格各一個實例）、地上道具都帶它，堆疊型道具帶強化階大於 0 整筆拒絕，載入時強化階超過資料上限夾到上限、掛在不可強化的欄位或道具上歸零；另有五項屬性、`classId`、`essenceUsed`、裝備為欄位 id 對道具實例陣列（戒指兩格）加獨立的 `ammo`（道具 id 與數量，彈藥欄整疊存（載入時數量夾到該彈藥的堆疊上限））、`learnedSkills`（已學技能 id：載入時資料表沒有的、不在該職業技能清單裡的丟掉、重複的只留一個，快捷欄引用沒學會或不存在的技能那格清成空格）；`parseSave`／`parseSaveText` 要傳入職業資料表與裝備資料（`SaveGear`：與 `GearRules` 同形，含道具、欄位、武器類型與強化資料），`classId` 必須在表內，屬性不得超過硬上限 35，HP/MP 不得超過該職業算出的上限加身上裝備的 HP／MP 上限加成（載入時裝備對不上被丟掉的，建立遊戲時再把 HP／MP 夾到實際上限），`highestLevel` 不得低於 `level`；版本 1 到 7 一律拒為 `unsupported-version`，不遷移；`hotbar` 固定 `hotbarSize`（16）格、長度不符整筆拒絕；`companions`（雇用的傭兵，每筆 `{ kind, power, hp, remainingMs }`：同伴種類 id、生成時的強度參數、目前 HP、契約剩餘毫秒，HP 與剩餘毫秒為正整數；數量超過 `hireRules.limit` 整筆拒絕，載入時沒有雇用條目引用的種類（資料表沒有，或是召喚物的種類）丟掉、HP 夾在 1 到有效最大值（含同伴強化）、剩餘毫秒夾在條目的整份契約內，不重驗名額與最低等級；位置不存，生成在玩家旁最近的空格且不發生成事件；召喚物與同伴的增益、護盾、模式、目標都不存）；`form`（`{ formId, remainingMs }` 或 `null`：資料表沒有、或沒有任何變身卷軸（階不低於形態的階）與職業技能（進入該形態）進得去的形態載入時丟掉，剩餘毫秒夾在這些來源中最長的持續時間內；有形態時 `character.hp` 不做上限檢查，因為形態的最大 HP 加成要看形態資料，載入時再夾到實際上限）；契約與形態的時間都接在新遊戲的時鐘上，載入由 `save-companions.ts` 還原；`inventory.gold` 超過金幣上限（`shopRules.goldCap`，20 億）或倉庫格數超過 `storageRules.slotLimit`（先依存檔內容計格、再丟資料表沒有的道具）整筆拒絕；負重階、倉庫已用格數、價格都不存、載入時重新推導）；讀入一律經 `parseSave`／`parseSaveText`，被拒時回報原因，不丟例外，也不動 localStorage 現有的存檔。怪物不存（載入時依地圖重新生成，活著的首領滿 HP）；首領的重生計時存在 `bossRespawns`（首領生成點 id 對剩餘毫秒，非負整數，載入時接在新遊戲的時鐘上；資料裡沒有的 id 丟掉、超過該首領重生間隔的夾到間隔），；等級任務的狀態存在 `quests`（任務 id 對 `{ state: 'active', kills }`（擊殺計數，非負整數，收集型恆為 0、進度看背包）或 `{ state: 'done' }`；進行中的任務多於一個、計數為負或非整數整筆拒絕，載入時資料表沒有的任務丟掉、擊殺計數夾到需要的量）；到訪過的據點存在 `visitedSettlements`（據點 id 清單，只驗形狀；載入時資料表沒有的據點丟掉，玩家所在地圖是據點而清單沒有它就補進，新遊戲只有第一個據點）；限時道具的背包條目帶 `remainingMs`（非負整數；限時道具缺少、為負或非整數整份拒絕，不補整段期限，載入時超過期限夾回期限、0 丟掉）；地上的道具存在 `groundItems`（地圖 id、格子、道具 id 與強化階與數量或金幣數量、還剩多少毫秒；載入時接在新遊戲的時鐘上，道具名稱與稀有度依資料表重建，對不上的丟掉），死亡掉落的裝備因此撐得過重新載入；玩家位置存成 `player: { mapId, x, y }`，地圖 id 不在世界資料裡、或那格在該地圖上走不到時，載入回到第一個據點的出生點，金幣、背包、身上裝備存在 `inventory`，倉庫內容存在 `storage`；存檔裡資料表沒有的道具 id、欄位與存放欄位不符的裝備載入時丟掉（不退回背包）。
 - **之後的 ticket 新增任何需要保留的狀態（背包、金幣、倍率、快捷欄、死亡與回城相關設定等）時，必須擴充存檔結構（必要時遞增版本）並補「存出再讀入」的往返測試**；不存的狀態要在 ticket 裡寫明理由。
 - 同一來源只允許一個分頁持有 `ember-realm:adventure` 鎖。單角色主檔同名，無主檔和名冊時才從 `ember-realm:save` 複製，原件保留。v8 可缺 `character.gender` 和 `resumeEffects`。v1–7 的原文放在 `.legacy`，已保留不同舊檔時，建角和匯入都要先確認取代。其他讀不出的單角原文放在 `.corrupt`。備份與匯入錯誤情境見 `e2e/progress-owner.spec.ts`。
 - 建立第二個角色或匯入名冊後，以 `ember-realm:roster` 為準。名冊 v1 包含版本、修訂號、選中角色 ID、各角色的 v8 資料和唯一一份 `storage`。存取時將背包和倉庫放在同一次寫入中。名冊損壞時保留原文並提供復原，禁止回退到舊主檔。匯入與匯出以整份進度為單位。結構見 `src/persistence/roster.ts`，瀏覽器驗收見 `e2e/character-select.spec.ts`。
@@ -96,6 +101,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 世界階段切片 7（批次一）：第二據點餘燼渡（`ferry`，`ember-ferry`，名字不要和情境的灰渡混；據點必備角色清單在 `src/data/settlement-roles.ts`，`checkWorld` 第四參數與 `GameOptions.settlementRoles` 傳入，測試小世界預設不要求、`main.ts` 正式世界才傳）、第四區鏽蝕荒原 `rust-waste`（15–21，一般）與第五區熄火礦坑 `dead-mine`（21–27，危險），怪物在 `src/data/monsters-ferry.ts`（`monsters.ts` 展開進 `monsterKinds`），新地形灰燼地 `:`、碎石 `;`、廢牆 `%`（不可走、擋視線，地面畫成灰燼地，`blockFloors`）與深坑 `O`（不可走、不擋視線）。典型玩家對怪物的限制：`canKill` 以 `meleeDamage` 為準（守爐衛從 10 級到 25 級只有 33／42 上下，不隨裝備明顯成長），所以正式怪的 HP／防禦要壓在 HP ≤ 40 ×（傷害 − 防禦），第四區 HP 430–480／防禦 ≤ 20、第五區 HP 500–700／防禦 ≤ 10；玩家 HP 在 20 級以上只有 320–360，第五區單隻攻擊壓在 48–72、餘火礦工法術威力 80，否則一般怪群就把玩家打死；背包 `heavy` 時撿到 `minLevel` 未到的裝備會觸發 `bagTrip`，往返兩張長地圖要好幾分鐘，所以第四五區裝備重量壓低（板甲 13–14、重武器 8–10）、掉率別往上限堆。實測（4 個種子平均，預設倍率）：鏽蝕荒原等級段 1.12 小時、裝備 1.13 小時，熄火礦坑等級段 1.27、裝備 1.26 小時，主流程 0 死亡；首領史詩窗口與死亡上限由 `balance-boss.test.ts` 把關（熄火監工攻擊 82、震爆威力 120 才壓到死亡 ≤3）。第二據點在 `balance-chain.slow.test.ts` 斷言於限時傳送道具到期（6 小時）前走到（`BotRun.settlementArrivalMs`）。商店：第二據點商人賣更高階的回復藥水 `superior-hp-potion`／`superior-mp-potion`（新增）、入門技能書、箭、鋼製入門裝備（`steel-*`，uncommon、不是目標裝備），所以 `zones-content.test.ts` 的「第一區目標裝備強過商店」只比第一據點的商店。15 級任務：老船工（`ferry-boatman`）四個職業各一個，收集鏽爪蜥與煙塵蝠掉的鏽爪碎片（`rust-claw-shard`，任務道具）八片，獎勵各職業專屬稀有武器（`warden-cleaver`、`ashhunter-longbow`、`flamespeaker-rod`、`smokewalker-knives`）。價格表（`prices.ts` 的重置與贖罪、`death.ts` 的復原單價）各加 15、21 級兩段。
 - 世界階段切片 8（批次二）：第三據點灰冠堡（`keep`，`ashen-keep`，28×26 的堡壘式手刻佈局，NPC 在 `src/data/keep-map.ts`，商人賣藥水、食物、卷軸與入門裝備 `bastion-*`，不賣目標裝備）與第六到第八區：灰沼 `grey-marsh`（27–34，一般，`marsh-map.ts`）、焦風峽谷 `scorch-canyon`（34–41，一般，`canyon-map.ts`）、熄燈聖殿 `dim-temple`（41–50，危險，`temple-map.ts`，沒有溫馴生物、南端是死路），怪物在 `src/data/monsters-keep.ts`，首領重生 13／14／15 分鐘，各帶一個預備施放的大型自身圓形法術（熄燈大祭司另有貼身的範圍重擊）。新地形泥沼 `-`（可走）、斷崖 `^`（不可走、擋視線，畫成方塊）、餘燼脈 `*`（不可走、不擋視線）；熄火礦坑南端新增通往灰冠堡的切換點。27 級任務（擊殺沼骨獸三十隻，專屬身體防具；獵燼者與煙行者另得箭雨與耗血重擊的書）與 41 級任務（收集熄燈殘芯 `dead-wick` 十枚，專屬項鍊或披風；守爐衛與焰語者另得回燼反擊與焚燼天降的書）由堡衛長 `keep-marshal` 發；招牌書搬家完成，`ItemDef.interimDrop` 與掉寶表裡的招牌書都已移除，`classes-content.test.ts` 改檢查四本只由任務給。中階書（20 級以上）的掉落規則改為「可掉在等級段上緣不低於學習等級減 1 的區」，煙幕、火雨、血換魔、爐壁、不滅餘燼落在沼骨獸。價格表（重置、贖罪、復原單價）各加 27、34、41 級三段。指標二拆成兩支：`balance-boss.test.ts`（pnpm test，前三區，`BotOptions.zoneLimit`）與 `balance-boss-all.slow.test.ts`（`pnpm run test:slow`，八區），共用 `balance-boss-metric.ts`（八區的首領挑戰要 72 小時上限，前面運氣差的區會吃掉時間）。傳送費寫在各據點資料（`Settlement.teleportFee`，見「城鎮與 NPC」），所以 E2E 情境 `towns` 不必拿掉灰冠堡。
 - 機器人只在負重正常（`load === 'normal'`）時等自然回復。平衡測試沿用基礎職業的負重規則，超過 45% 就會停止回復。正式冒險另用力體負重規則，達 50% 才停止回復。
+- 練功時低於職業喝藥門檻，機器人會先喝補血藥。沒藥、有回城卷軸且腳下出現敵方施法預警，就用卷軸撤退。挑戰首領時仍只在沒藥且 HP 低於 25% 時用卷軸逃生。玩家角色不會自動撤退。
 - 以法術為主攻的機器人在偏重、用完 MP 藥水且魔力不足時開始計時。即使喝補血藥後恢復正常負重，連續出手仍會中斷回魔。同一張地圖持續打同一目標 40 秒仍無法施放主力法術，且敵人仍有過半 HP，估計再普攻 40 秒仍打不倒，才考慮回城。需要有回城卷軸和足以補回卷軸與預定普通 MP 藥水的金幣。預算按當下聲望調整各商品單價，逐件四捨五入後加總。挑戰首領時不採用這項策略，玩家角色也不會因此自動回城。
 - 封技變身與傭兵契約都在計時時，機器人若仍在目的地圖、無須休息、藥水與箭矢都已補足，且賣掉雜物仍然偏重，就延後這次賣貨。超重、滿載、雜物達回城門檻與其他補給需求仍照常處理。
 - 封技變身期間，機器人已有三份口糧時，只在撿完仍是正常負重的情況下撿額外的食物。未補足三份時仍正常撿取。若當步已進食，撿取時以吃完後的口糧份數與負重判斷。
@@ -105,7 +111,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 ## 死亡懲罰與休閒模式
 
 - 規則數值在 `src/data/death.ts`（扣經驗比例 `expLossFraction`、掉裝基準機率 `gearDropChance` 與停留時間 `gearLifetimeMs`、豁免等級 `exemptLevel` 10、三級分級倍率 `grades`、復原規則 `recovery`），計算在 `src/core/death.ts`：經驗損失 = 「目前等級升下一級所需經驗」（在等級上限沿用最後一段）× `expLossFraction` × 分級的經驗倍率（向下取整），不夠扣就降級，屬性與未分配點數不動、HP/MP 依新等級補滿；重生時狀態效果與增益（`buffs`）一併清掉；掉裝機率 = min(1, `gearDropChance` × 分級的掉裝倍率 × 聲望級的掉裝倍率)，抽一件身上裝備掉在死亡格（`gearLifetimeMs` 後消失）。亂數順序固定：死亡前的攻擊兩個，死亡結算「掉不掉」「掉哪件」兩個（休閒模式不取；豁免與安全區倍率為 0 但兩個亂數照取）。
-- 死亡分級（`safe`／`normal`／`danger`，倍率 0／0、1／1、2／2）：死亡當下由純函式 `deathGradeAt(world, mapId, point)`（`src/core/zones.ts`）決定：站在地圖 `safeZone` 內一律安全，否則取所在練功區的 `deathGrade`（共用地圖依區域矩形判定），不在任何區的地圖（據點）算一般。分級的唯一來源是 `src/data/zones.ts` 每區的 `deathGrade`（地城、熄火礦坑、熄燈聖殿危險，其餘一般），地圖資料本身不帶分級；`checkWorld` 只檢查分級合法。死亡當下等級在 `exemptLevel` 以下（含）完全豁免：不扣經驗、不掉裝備、不留復原紀錄。
+- 死亡分級（`safe`／`normal`／`danger`，倍率 0／0、1／1、2／2）：死亡當下由純函式 `deathGradeAt(world, mapId, point)`（`src/core/zones.ts`）決定：站在地圖 `safeZone` 內一律安全，否則取所在練功區的 `deathGrade`（共用地圖依區域矩形判定），不在任何區的地圖（據點）算一般。分級的唯一來源是 `src/data/zones.ts` 每區的 `deathGrade`（地城、熄火礦坑、熄燈聖殿危險，其餘一般），地圖資料本身不帶分級；`checkWorld` 只檢查分級合法。死亡當下等級在 `exemptLevel` 以下（含）不扣經驗、不掉裝備、不留復原紀錄。飽食度另計。
 - 復原紀錄（`src/core/recovery.ts`，狀態在 `CharacterState.recoveryRecords`、`nextRecordId`）：實際損失經驗才留一筆（休閒模式也留），最多 `recovery.maxRecords` 筆（第 4 筆進來丟最舊的），期限 `recovery.durationMs` 以遊戲時間每步長遞減（到期發 `recovery-expired`）。價格 = 向上取整（損失 × 死亡時等級查階梯表 `pricePerExp`（段起點對齊練功區表，每區一段）的單價），死亡當下算好寫進紀錄，不受倍率與聲望影響。祭司指令 `restore-experience { recordId }`（要站在祭司旁；拒絕原因 `out-of-reach`、`record-not-found`、`insufficient-gold`）扣金幣、把損失加回（不乘經驗倍率、不豁免，升級照 ADR 0003 的 `highestLevel` 規則）、刪紀錄並發 `experience-restored`＋`save-due`。
 - 聲望（`src/data/reputation.ts`、`src/core/reputation.ts`，`CharacterState.reputation`）：擊殺依怪物資料的 `reputation` 加減（歸屬與經驗相同，持續傷害與反擊也算；不受經驗、金幣、掉寶倍率影響，休閒模式照常加減），夾在 ±`limit`；超過 `respectedAbove`（500）為受敬重、0 到 500 平凡、負數惡名；跨級發 `reputation-changed`。聲望級影響死亡掉裝倍率（0.5／1／2）、商人購買價（0.9／1／1.2，四捨五入至少 1）與賣出價（1.1／1／0.8，向下取整；強化階仍不計價），倉庫管理員與祭司不受影響，守衛對惡名換 `infamousLine` 但從不攻擊。溫馴生物（`MonsterKind.tame`，聲望 −300，被動）：範圍技能與自動選目標排除，只有明確選中才打；balance-bot 一律不打。祭司指令 `atone`（贖罪，成交發 `reputation-changed`、`atoned`（花費、實際補量、新數值）與 `save-due`，訊息欄顯示新聲望）依最高等級查 `atonePrices`（`src/data/prices.ts`，段起點對齊練功區表（每區一段），約該區每擊殺金幣期望的 4 倍，內容測試守 2 到 8 倍）付金幣補 100 點聲望、最多補到 `respectedAbove`（拒絕原因 `out-of-reach`、`insufficient-gold`、`reputation-maxed`）。
 - `highestLevel`（存在存檔的 `character`）記錄到過的最高等級：降級後升回去只在超過它時才給屬性點，`level-up` 事件的 `pointsGained` 反映這點（刻意偏離「每升一級給一點」，見 ADR 0003）。
@@ -129,6 +135,8 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 強化
 
+- 武器的 `cumulativeLevels` 是各階累計份數。+0 至 +6 等於強化階數，+7 至 +10 依序為 10、16、25、40。法杖加魔法傷害，其他武器加武器攻擊。裝備、強化確認與圖鑑共用 `effectiveBonuses`。舊存檔保留強化階數，載入重新計算。以 `e2e/wastes-weapon.spec.ts` 驗 40 級守爐衛持 +10 餘燼長劍在鏽蝕荒原的實際傷害。
+
 - 資料在 `src/data/enhancement.ts`（上限、各類別安全線與每階加成、成功率表、熾燃權重），規則在 `src/core/enhancement.ts`（有效加成、純函式 `previewEnhance`、`safeLevelOf`、`blazeGain`）與 `src/core/enhance.ts`（指令 `enhance` 的結算）。強化卷軸是消耗品，`use: { kind: 'enhance', enhanceClass, blaze? }`；快照的卷軸道具資訊帶 `enhanceClass` 與 `blaze`，`use-item`／`use-hotbar` 回 `needs-target`（不消耗），由 `enhance` 指定目標。
 - 指令 `enhance`（`scrollId`、`target`：`{ kind: 'pack', itemId, enhancement? }` 或 `{ kind: 'slot', slot, index? }`）判定順序：`no-scroll`、`no-target`、`not-enhanceable`、`scroll-mismatch`、`max-enhancement`，被拒不消耗卷軸、不取亂數、不發事件。成立後消耗一張卷軸，目標階 = 目前 + 1；目標階不超過安全線（道具的 `safeLevel` 可覆寫類別的安全線）必成功，過線查成功率表。亂數順序固定：先一個「成功與否」（安全線內也取），熾燃成功後再一個「加幾階」（權重抽 1 到 3，夾在上限）；失敗＝毀損，實例從背包或身上移除，衍生數值重算、HP／MP 夾到新上限。
 - 每次嘗試後依序發 `enhanced`（`item` 是強化前的實例、`after` 是強化後的階或毀損時的 null、`scroll`、`blaze`、`result`、`place`）與 `save-due`。超重、戰鬥中、隱身中、休閒模式都照常可用，強化不算出手、不解除隱身。普通卷軸商人賣（武器 500、防具 350），普通與熾燃卷軸都從練功區表第二區起的怪物與首領掉；掉率依稀有度基準加條目比例（見「平衡」的「掉寶機率與稀有度」）。
@@ -149,7 +157,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 正式冒險由 `src/adventure.ts` 擴充建角配備。守爐衛有生鏽短劍，獵燼者的彈藥欄有一疊 500 支灰燼箭，焰語者有 40 瓶 MP 藥水。載入舊檔不補發。圖鑑起始來源用 `adventureClasses`，基礎平衡模擬保留 `classes`。近野外一般怪的三份基礎掉寶表不掉生鏽短劍和皮背心，仍保留材料、稀有裝備與金幣。灰燼甲殼與飛蛾鱗粉單重為 0.5 與 0.2。
 
 - 負重四階（`src/core/encumbrance.ts`，正式冒險採 `expeditionLoadPercent`，基礎平衡模擬採 `encumbranceRules`）：正常、偏重（達 50%）、超重（達 83%）、滿載（達 100% 以上）；效果累計。偏重起停止自然回復；超重起攻擊與技能（含快捷欄、點擊怪物、自動追擊）被拒為 `overloaded`（在 `attack` 指令與 `checkCasting` 最前面，不消耗 MP、冷卻、箭矢），移動、用藥、進食、回城、丟棄、賣出、存入、強化、重置照常；滿載起撿取物品、買入、領取被拒（`overweight`，撿金幣照常）。`encumbrance-changed` 帶 `from` 與 `load`；跨進超重時進行中的攻擊鎖定與待施放技能中止。正式上限由力體決定，下降時道具不丟。
-- 飽食度（`src/data/satiety.ts`、`src/core/satiety.ts`，`CharacterState.satiety`）：新角色 1000，遊戲時間每 3000 毫秒掉 1 點（只在 `advance` 推進時累積，載入不補扣，不受倍率影響），降到 0 停住；低於 150 停止 HP／MP 自然回復（與負重是兩道獨立的閘），往下越過時發一次 `satiety-low`。食物是 `use: { kind: 'eat', satiety }` 的消耗品（爐邊麵餅 300、煙燻肉乾 600、野味肉塊 250；商人賣前兩者、野狼與野豬掉肉、新角色附 3 份麵餅），已滿拒絕 `satiety-full` 不消耗，`item-used` 事件帶實際恢復量；死亡重生時低於門檻補到 220。快照角色帶 `satietyMax`、`satietyLow`。
+- 飽食度（`src/data/satiety.ts`、`src/core/satiety.ts`，`CharacterState.satiety`）：新角色 1000，平時不扣，一般模式每次死亡扣 100（最低為 0），休閒模式免扣。低於 150 停止 HP／MP 自然回復（與負重是兩道獨立的閘），往下越過時發一次 `satiety-low`。食物是 `use: { kind: 'eat', satiety }` 的消耗品（爐邊麵餅 300、煙燻肉乾 600、野味肉塊 250；商人賣前兩者、野狼與野豬掉肉、新角色附 3 份麵餅），已滿拒絕 `satiety-full` 不消耗，`item-used` 事件帶實際恢復量。`player-died` 帶實扣的 `satietyLost`。快照角色帶 `satietyMax`、`satietyLow`。
 
 ## 快捷欄、技能與消耗品
 
@@ -178,6 +186,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 隱身（`stealth` 狀態，`stealthRules.detectRange` = 1）：閒置的怪物只在貼身（切比雪夫距離 ≤ 1）時發現玩家，追擊中的怪物在玩家隱身且距離 > 1 時放棄鎖定（`returning`），已鎖定而且相鄰的不放棄；怪物資料 `seesThroughStealth`（石像）不受影響。玩家出手攻擊（含對敵人的狀態技能）或受到傷害（減傷後 > 0）解除，解除時觸發該技能的 `onBreak` 增益（`statusBonus` 的條件加成先讀再解除，所以突襲吃得到倍率）；移動、用藥、耗 HP、時間到期不觸發 `onBreak`。
 - 位移 `dash`：需要已鎖定的目標，朝它走最多 `distance` 格，遇牆、水、被占的格子（怪物、NPC）或斜角穿牆就停在前一格；沒移動就不發 `dashed`，不解除隱身。
 - 被動技能（`src/core/passives.ts`）：學會就生效，不能放快捷欄（`passive-skill`），載入存檔時快捷欄裡的被動清成空格。效果：條件（`hpBelow`、`weaponTypes`）下的 `bonuses`、反應機率加成、物理傷害加成百分比（`damagePercent`）、命中附帶狀態（`onHit`，與彈藥同形、同一個資料檢查）、雙倍傷害機率。亂數順序：命中、傷害浮動、被動附帶狀態（免疫不取）、雙倍傷害、彈藥附帶狀態；沒有對應被動時一個都不多取。
+- 地獄犬以 `idlePatrol: false` 守住支路，進入交戰後首先嘗試施放 `opening` 法術。吐焰在蓄力時鎖定最多四格，遇牆、地圖邊界或安全區截止。結算與預警共用格子，`monster-spell.tiles` 在落空時也保留火道。命中的 `attack.lineHit` 記錄當時格序與火道長度，供餘燼、受擊與音效同步。
 - 怪物遠程與法術（`src/core/monster-spells.ts`、`monster-ai.ts`）：`MonsterKind.range` > 1 是遠程，追擊時走到射程內且看得到就停下出手（事件帶 `ranged`，不算近戰所以不觸發反擊）；`spells` 內嵌 `SkillDef`（不放進 `skills` 表，因為那張表每個技能都要屬於職業且有美術），出手時間到時依序各抽一次 `chance`，第一個成功的施放（冷卻 `cooldownMs`、沉默擋 `spell`、射程與視線與玩家同規則）；怪物法術支援物理重擊（`strike`，走命中、迴避與防禦，傷害乘 `damageMultiplier`，不觸發反擊）、魔法傷害（走魔法抗性、必中、不吃防禦）與對敵人的狀態，狀態成功率用玩家的魔法抗性判；`skill.shape` 用玩家同一套目標形狀（`area.ts` 的 `membersOf` 選對象、`areaTiles` 給預警格子），自身圓可省略 `range`（用半徑）。目前的敵方目標只有玩家（玩家在形狀裡才受影響，物理與狀態各取一次亂數、落空不取，同伴階段再擴成多目標），其他怪物不被波及、安全區內不計入，範圍的中心是開始施放時鎖定的目標所在格、不改鎖定。`skill.castMs` 是前搖（預設 0 立刻結算）：開始發 `monster-spell-started`（形狀、中心、預警格子、`castMs`）、`MonsterSnapshot.casting` 帶同樣的格子與剩餘毫秒，期間怪物原地不動，被暈眩類控制、被沉默（只擋 `spell`）或放棄追擊（玩家進安全區等）就取消（冷卻不退），時間到才依「當時」位置用同一個形狀重選目標，結算發單一 `monster-spell`（`targets` 列實際受影響的目標與傷害，傷害另有 `attack` 事件）；前搖與冷卻都不存檔。`magma-imp` 會吐熔火彈，`cinder-spitter`（灼喉蜥）是野外深處的遠程怪，熔鐵巨像（地城首領）有 2 秒前搖的自身圓大範圍魔法技能「熔鐵崩震」與貼身的物理「鐵足踐踏」；第一、二區首領只近戰（內容測試 `zones-content.test.ts` 依區序規定第三區以後的首領範圍技能）。
 - 事件：`recovered`、`dashed`、`monster-spell`，`attack` 多 `magic`、`ranged` 旗標；新的拒絕理由 `not-enough-hp`、`casting`、`passive-skill` 在 `labels.ts` 的 `rejectMessages` 有中文。
 - 測試：`magic.test.ts`、`stealth.test.ts`（含位移）、`hp-cost.test.ts`、`passives.test.ts`、`monster-ranged.test.ts`、`skill-data.test.ts`；測試技能在 `test-support.ts` 的 `spellSkillIds`（被動不在內，要個別學）。四個職業的正式技能資料、技能書來源與 UI 不在這個切片。
@@ -213,8 +222,10 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 背包視窗：裝備欄與清單顯示「+N 名稱」、含強化的有效加成、下一階成功率（`enhance-info.ts` 的 `itemDetails`，兩處共用）、等級不足寫明最低等級（`level-requirement`）、強化卷軸寫明可強化類別、安全線與熾燃加幾階（`scroll-info`）；丟棄與賣出強化階大於 0 的裝備前彈 `confirm-dialog.ts` 的確認。測試識別：`enhance-target`（`data-selected`）、`enhance-scrolls`、`enhance-message`、`item-bonuses`、`item-next-step`。
 - 強化成功與毀損在角色身上冒浮動文字（`強化成功 +N`、`毀損！`）。`window.__ember.hud().floats` 回報最近 50 則浮動文字（Phaser 畫的，DOM 看不到，E2E 靠它）。
 
-- `forge-bag.ts` 支援雙擊使用補給或裝備，`forge-gear.ts` 提供獨立裝備視窗。穿卸一律送 `equip`／`unequip` 指令。
-- 商店的「賣出」頁單擊勾選，雙擊只出售該列一件。批次賣單保留其他品項的數量和報價。收銀前檢查是否仍在同一交易、庫存與保留材料是否足夠，強化品另行確認。用 `e2e/quick-sale.spec.ts` 驗證實際點擊及篩選。
+- `forge-bag.ts` 支援移入或聚焦預覽、雙擊使用補給或裝備，`forge-gear.ts` 提供獨立裝備視窗。指定戒指格時用 `statsIfEquippedByIndex` 比較該格。穿卸一律送 `equip`／`unequip` 指令。`e2e/pack-direct.spec.ts` 驗證預覽與連續替換。
+- `forge-trade.ts` 讓購買和倉庫列按顯示數量直接成交。預設買一件、存取整疊，手動調整數量同步到該列，快捷存入避開配方保留量。雙擊品名僅可免費存一件，購買與取出必須按明示的按鈕。驗收見 `e2e/transfer-direct.spec.ts`。
+- `trade-pointer.ts` 防止連點同一位置時誤買、誤賣或誤取補位物品。快捷鈕的鍵盤操作不受滑鼠防連點影響，成交後仍可用上下鍵移動焦點。
+- 商店的「賣出」頁單擊品名勾選，雙擊或按「賣 1」只出售該列一件。批次賣單保留其他品項的數量和報價。收銀前檢查是否仍在同一交易、庫存與保留材料是否足夠，強化品另行確認。用 `e2e/quick-sale.spec.ts` 和 `e2e/sale-direct.spec.ts` 驗證實際點擊及篩選。
 - `sale-preview.ts` 在滑鼠移入或鍵盤聚焦時顯示用途與單價，不更改勾選。裝備比較依背包的道具 ID 與強化階取出 `statsIfEquipped`。同名異階、售罄接續與窄版由 `e2e/sale-preview.spec.ts` 驗證。
 
 ## 世界畫面
@@ -227,20 +238,23 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 戰鬥畫面
 
+- 喪鐘騎士的近戰動畫以接觸時間為準。`knell-motion.ts` 決定幀序，`knell-light.ts` 依正背面與鏡像畫隨劍光軌。玩家變身與野外騎士共用揮刀聲，揮空也播。玩家普攻命中才在目標處補刀光與材質聲。驗 `e2e/knell-swing.spec.ts`、`e2e/form-preview.spec.ts` 與 `pnpm exec node tools/make-foley.test.cjs`。
+
 - `overlay/status-bar.ts` 在右上顯示半透明彩色圖示與倒數。`status-chips.ts` 依形態、負面狀態、增益排序，最多顯示 12 個，餘量以 `+N` 表示。指向或用鍵盤聚焦可看提示。普通圖示不攔截場景點擊，形態圖示經確認後送 `end-form`，不退還卷軸。
 - 裝有彈藥時，底部角色欄會顯示箭矢數量。
 - 戰鬥傷害數字只在訊息欄出現。浮動提示包含未命中、反擊成功（`counter-struck`）、護盾吸收（`shield-absorbed`）。飛行動畫（`projectile.ts`）由畫面自己畫：`attack` 事件帶 `magic` 畫法術球、帶 `ranged` 畫箭，從出手的一方飛到被打的格子。
 - 範圍預覽（`skill-preview.ts`）：滑鼠停在快捷欄的範圍技能（技能資料有 `shape`）上時，畫出圓形的格子或直線，受影響的怪物腳下加圈；誰會被打到由核心的 `affectedMonsters` 算，畫面不重寫範圍規則。
-- 形態選單（`overlay/form-window.ts`，左槽）：背包的「使用」或快捷欄按變身卷軸，核心回 `needs-form`（不消耗）時開啟（背包視窗直接呼叫，快捷欄經 `tapRejections` 轉給 `overlay.onRejected`，與強化視窗同一條路）。列出核心純函式 `selectableForms`（階不高於卷軸、角色等級達標）給的形態，每列外觀（借用怪物圖塊）、階數、修正（`form-text.ts describeModifiers`，取形態資料不換算）、可用武器類別與技能集規則；按「變身」才送 `use-item` 帶 `formId`，成功關窗、被拒顯示在視窗訊息行。測試識別 `form-option`（`data-form-id`）、`form-tier`、`form-modifiers`。`e2e/forms.spec.ts` 驗收。
+- 形態選單（`overlay/form-window.ts`，左槽）：背包的「使用」或快捷欄按變身卷軸，核心回 `needs-form`（不消耗）時開啟（背包視窗直接呼叫，快捷欄經 `tapRejections` 轉給 `overlay.onRejected`，與強化視窗同一條路）。列出核心純函式 `selectableForms`（階不高於卷軸、角色等級達標）給的形態。先列人型，由高階到低階，同階優先列出符合手中武器的形態。詳情含獵場位置、外觀、階數、修正（`form-text.ts describeModifiers`，取形態資料不換算）、可用武器類別與技能集規則；按「變身」才送 `use-item` 帶 `formId`，成功關窗、被拒顯示在視窗訊息行。測試識別 `form-option`（`data-form-id`）、`form-tier`、`form-modifiers`。`e2e/forms.spec.ts` 驗收。
 - E2E 觀察入口：`window.__ember.hud()`（`HudReport`：HP 文字、箭數、畫過的飛行動畫數、預覽的怪物 id、快捷欄目前頁與被形態封鎖的格子、怪物頭上的烙痕層數）與 `clientPointOfHotbarSlot(index)`（把滑鼠移到目前頁的某格）；這些內容是 Phaser 畫的、DOM 看不到，所以走場景的報告（狀態圖示列是 DOM，直接看測試識別）。`art().playerTexture` 回報玩家目前畫的圖（形態換外觀）。
 
 ## 音效與靜音
 
 - `tools/make-ascension.cjs` 合成升級音，`tools/make-ascension.test.cjs` 驗證遊戲內的 Ogg。一次 `gainExperience` 連續發出的各級事件共用一次聲光。不同擊殺仍按各自的命中時間呈現，逐級訊息保留。見 `battle-fx.test.ts` 與 `e2e/audio.spec.ts`。
 
+- `src/render/audio/cues.ts` 依成功施放的技能與敵方招式選聲。地獄犬蓄力時吸氣，張嘴時吐焰。未解碼的蓄力聲最多等到前搖一半，離場或靜音清除。原創音效由 `tools/make-spells.cjs` 合成，`tools/make-spells.test.cjs` 驗證。
 - `src/render/audio/impacts.ts` 疊合攻擊方式和目標材質的音效。玩家依身上護甲與副手決定受擊聲，變身後採用形態的材質。合成來源與驗收見 `tools/make-foley.cjs` 和 `tools/make-foley.test.cjs`。
 
-- 播放只在畫面層（`src/render/audio/`）：`cues.ts` 把核心事件對到音效（玩家打中 `hit`、被打中 `hurt`、升級 `level-up`、撿金幣 `coin`、稀有度達 `lootRules.notableRarity` 的道具掉落 `rare-drop`、史詩道具掉落 `epic-drop`（比稀有更厚重的鐘聲，判定在 `notable.ts` 的 `epicDrop`）、死亡 `death`；未命中不出聲），`sound-player.ts` 用 Phaser 的 sound manager 播放並管理背景音樂，核心不碰音訊。檔名與音量在 `src/data/audio.ts`，檔案放 `public/audio/`。
+- 播放只在畫面層（`src/render/audio/`）：`cues.ts` 把核心事件對到音效（玩家打中 `hit`、被打中 `hurt`、升級 `level-up`、撿金幣 `coin`、稀有度達 `lootRules.notableRarity` 的道具掉落 `rare-drop`、史詩道具掉落 `epic-drop`（比稀有更厚重的鐘聲，判定在 `notable.ts` 的 `epicDrop`）、死亡 `death`，未命中不播命中音。玩家變身及野生喪鐘騎士近戰另在預定命中前 115 毫秒播放揮刀聲，揮空也播。同刀多目標只播一次，死亡與換圖清除尚未開始的排程），`sound-player.ts` 用 Phaser 的 sound manager 播放並管理背景音樂，核心不碰音訊。檔名與音量在 `src/data/audio.ts`，檔案放 `public/audio/`。
 - 音訊含第三方 CC0 音檔與本作合成音效。來源、作者、授權與合成方式在 `docs/assets.md`。新增或替換素材時同步更新，第三方素材先確認授權。
 - 靜音是存檔層級的 `muted`（指令 `set-muted`，快照 `muted`，變更時發出 `save-due`；建角前也能下，因為建角畫面就有音樂）。選項視窗有勾選框，`M` 鍵切換；場景每幀把快照的 `muted` 套到 sound manager，靜音時音效不播、輸出歸零。
 - 瀏覽器自動播放限制：背景音樂在第一次點擊或按鍵之後才開始，環境還沒解鎖就等 Phaser 的 `unlocked` 事件。E2E 經 `window.__ember.audio()` 看各音效播過幾次與音樂是否在播，不斷言實際聲音。

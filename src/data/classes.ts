@@ -15,6 +15,8 @@ export interface ClassSkill {
 export interface ClassDef {
   /** 冒險採力量、體質共同決定負重及專用階段，不寫進存檔。 */
   readonly expeditionCarry?: true
+  /** 未使用加速組或職業加速組時，直走一格所需毫秒。省略時沿用基本步速。 */
+  readonly walkStepMs?: number
   readonly name: string
   /** 一句話定位（建角的職業清單顯示）。 */
   readonly role: string

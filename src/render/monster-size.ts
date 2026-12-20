@@ -1,6 +1,7 @@
 import { monsterScale } from '../data/art'
 
 export const drakeScale = 1.5
+export const houndScale = .85
 
 // 以單手劍守爐衛（待機高約 52 世界像素）為參照，保留原畫的身形和各姿勢的伸展。
 // 同一物種的底圖、整身動作與受擊共用一個比例。獵物用自己的圖，與玩家變身分開。
@@ -34,6 +35,7 @@ const sizes: readonly [scale: number, kinds: string[]][] = [
   ]],
   // 大型四足獸、高挑的人形與相近體態。
   [.67, [
+    'hunt-bone-swordsman', 'hunt-road-bandit', 'hunt-bone-archer', 'hunt-exile-blade', 'hunt-ember-marksman',
     'shale-roller',
     'rot-vine', 'rail-haunt', 'dust-djinn', 'ember-miner',
     'mirage-witch', 'eclipse-scribe', 'dimlight-knight', 'shroud-dancer', 'willow-wraith',
@@ -42,6 +44,7 @@ const sizes: readonly [scale: number, kinds: string[]][] = [
     'hunt-wind-duelist', 'hunt-knell-knight', 'hunt-gale-vulture', 'wind-eroded-soldier',
   ]],
   [.72, [
+    'hunt-gray-werewolf', 'hunt-bone-guard',
     'sedge-archer', 'veil-hunter', 'gale-warlock', 'ash-priest',
     'slag-seer', 'eel-knave', 'gorge-lancer', 'riveter', 'cliff-slinger',
     'wheel-reaver', 'blind-driller', 'pyrite-knight',
@@ -50,6 +53,7 @@ const sizes: readonly [scale: number, kinds: string[]][] = [
   ]],
   // 重獸、石像與巨靈。
   [.80, [
+    'hunt-frost-werewolf',
     'slag-golem', 'ruin-golem', 'lamp-golem', 'root-sentry', 'anvil-back', 'basalt-ogre',
     'vein-colossus', 'cinder-giant', 'bell-titan', 'hunt-basalt-ox',
     'hunt-cinder-titan', 'hunt-iron-stupa', 'hunt-banyan-heart',
@@ -59,6 +63,7 @@ const sizes: readonly [scale: number, kinds: string[]][] = [
   // 掠食獸依輪廓分級。兩種蛛原畫低矮，展足要能跨過一格。
   [.73, ['ash-wolf', 'wire-hound', 'lock-jaw', 'fork-adder', 'coal-centipede', 'canyon-vulture', 'cinder-spitter']],
   [.79, ['scorch-mantis', 'moon-lynx', 'rust-claw', 'peat-python', 'mine-worm', 'marble-hound', 'razor-ibis', 'pearl-serpent', 'hunt-ember-claw', 'hunt-rust-talon']],
+  [houndScale, ['hellhound']],
   [.85, ['cinder-boar', 'thorn-buck', 'quill-ape', 'oxide-ram', 'bog-bone-beast', 'altar-griffin', 'hunt-saffron-tiger', 'hunt-scorch-fang', 'hunt-lotus-bear']],
   [.93, ['glass-scorpion', 'shell-croc', 'hunt-gilt-carapace']],
   [1.25, ['web-spinner', 'rock-centipede']],

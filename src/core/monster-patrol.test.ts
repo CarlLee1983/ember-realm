@@ -244,3 +244,38 @@ it.each([
   const events = collectUntil(game, found => found.some(started))
   expect(events.find(started)).toMatchObject({ name, shape })
 })
+
+it('地城東側地獄犬先預警四格，獄火吐息命中後追近肉搏', () => {
+  const game = arrive('dungeon', 28, 23, () => 0.5)
+  const hound = game.snapshot().monsters.find(m => m.kind === 'hellhound')
+  expect(hound).toMatchObject({ x: 28, y: 21, behaviour: 'aggressive' })
+  const tiles = [22, 23, 24, 25].map(y => ({ x: 28, y }))
+  game.advance(10)
+  const events = game.drainEvents()
+  expect(events.find(e => e.type === 'monster-spell-started')).toMatchObject({
+    monsterId: hound!.id, name: '獄火吐息', castMs: 1200, center: { x: 28, y: 21 }, tiles,
+    shape: { kind: 'line', length: 4, width: 1 },
+  })
+  game.advance(1190)
+  expect(game.snapshot().monsters.find(m => m.id === hound!.id)?.casting).toMatchObject({ remainingMs: 10, tiles })
+  expect(game.snapshot().monsters.find(m => m.id === hound!.id)).toMatchObject({ x: 28, y: 21 })
+  game.advance(10)
+  const hits = game.drainEvents()
+  expect(hits.find(e => e.type === 'monster-spell')).toMatchObject({ tiles, targets: [{ target: { kind: 'player' } }] })
+  expect(hits.find(e => e.type === 'attack')).toMatchObject({ magic: true, hit: true })
+  const melee = (e: GameEvent) => e.type === 'attack' && e.attacker.kind === 'monster' &&
+    e.attacker.id === hound!.id && !e.magic && !e.ranged
+  expect(collectUntil(game, found => found.some(melee), 5000).some(melee)).toBe(true)
+})
+
+it.each([0, 20_000])('等候 %i 毫秒後直走地城東側通往沉鐘墓廊的大路，不會引來地獄犬', delay => {
+  const game = arrive('dungeon', 24, 18)
+  game.advance(delay)
+  expect(game.snapshot().monsters.find(m => m.kind === 'hellhound')).toMatchObject({ x: 28, y: 21 })
+  game.dispatch({ type: 'move', to: { x: 33, y: 18 } })
+  for (let step = 0; step < 30; step++) {
+    game.advance(100)
+    expect(game.snapshot().monsters.find(m => m.kind === 'hellhound')?.mode).toBe('idle')
+  }
+  expect(game.snapshot().player).toMatchObject({ x: 33, y: 18 })
+})

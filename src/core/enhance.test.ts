@@ -176,6 +176,7 @@ describe('強化：熾燃卷軸', () => {
     game.dispatch({ type: 'enhance', scrollId: 'blazeWeaponScroll', target: onPack('sword', 5) })
 
     expect(packEntries(game).slice(0, 1)).toEqual([['sword', 8, 1]])
+    expect(game.snapshot().inventory.pack[0].item.bonuses).toEqual({ weaponAttack: 20 })
     expect(random.drawn).toEqual([0.999, 0.9])
   })
 

@@ -66,6 +66,21 @@ export function canApproach(pathfinder: Pathfinder, position: Point, goal: Tile,
   return planRoute(pathfinder, position, goal).some(inReach)
 }
 
+// 只消除累加至格心或半格判定線的浮點尾差，其餘位置保留原值。
+function snapStepCoordinate(value: number): number {
+  const boundary = Math.round(value * 2) / 2
+  return Math.abs(value - boundary) < 1e-10 ? boundary : value
+}
+
+/** 定時步行在格心要同時走完該路徑節點，否則出手會多等一幀。 */
+export function settleTimedStep(mover: Mover): Mover {
+  const { position, route } = mover
+  const x = snapStepCoordinate(position.x), y = snapStepCoordinate(position.y)
+  const arrived = route[0]?.x === x && route[0].y === y
+  if (!arrived && x === position.x && y === position.y) return mover
+  return { ...mover, position: { x, y }, route: arrived ? route.slice(1) : route }
+}
+
 /** 沿路徑前進 distance 格。 */
 export function walk(mover: Mover, distance: number): Mover {
   let { position } = mover

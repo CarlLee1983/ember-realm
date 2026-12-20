@@ -35,3 +35,17 @@ it('四階卷軸和變身狀態使用與喪鐘刀光相同的全身圖集',()=>{
     expect(demo.assets).toContain('frames-hd/forms/knell-knight')
   }
 })
+
+it('喪鐘劍光示範在同一落刃姿勢中連續取樣，接觸時停在第 13 格',()=>{
+  const demo=effectDemo({id:'slash-knell',name:'',group:'',subtitle:'',lines:[]})
+  const noop=()=>{}
+  for(const [t,frame,ms] of [[.43,12,-40],[.455,12,-20],[.4795,12,-.4],[.48,13,0]]) {
+    let pose, spark=false
+    demo.draw({ctx:{} as CanvasRenderingContext2D,t,shadow:noop,arrow:noop,art(key,_x,_y,_size,options){
+      if(key==='frames-hd/forms/knell-knight')pose=options
+      if(key==='illustrations/effects/hit')spark=true
+    }})
+    expect(pose).toMatchObject({frame,swingMs:expect.closeTo(ms)})
+    expect(spark).toBe(t>=.48)
+  }
+})

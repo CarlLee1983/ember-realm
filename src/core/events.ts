@@ -33,9 +33,10 @@ export function isTravel(event: GameEvent): event is Extract<GameEvent, { type: 
 /**
  * 自上次讀取後發生的事；miss 時 damage 為 0。ranged 只在遠程出手（遠程武器或怪物的遠程普攻）時帶（true）、
  * magic 只在魔法傷害（玩家的攻擊法術、怪物的法術）時帶（true），畫面據此畫飛行動畫。玩家物理技能的每一擊都帶 skillId，普通攻擊不帶。
+ * lineHit 是結算時所在的吐息格序（從 1 起）和實際火道長度，不能用之後移動的位置反推。
  */
 export type GameEvent =
-  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number; readonly ranged?: true; readonly magic?: true; readonly skillId?: string }
+  | { readonly type: 'attack'; readonly attacker: Actor; readonly target: Actor; readonly hit: boolean; readonly damage: number; readonly ranged?: true; readonly magic?: true; readonly skillId?: string; readonly lineHit?: { readonly step: number; readonly length: number } }
   /** 玩家的自動追擊中斷了，目標已清掉；訊息欄據此提示原因。 */
   | { readonly type: 'attack-stopped'; readonly reason: AttackStopReason }
   /** 出手扣了彈藥（命中與否都扣）；remaining 是彈藥欄剩下的支數。 */
@@ -54,6 +55,7 @@ export type GameEvent =
   | {
       readonly type: 'player-died'
       readonly expLost: number
+      readonly satietyLost: number
       readonly levelBefore: number
       readonly levelAfter: number
       readonly dropped: ItemRef | null
@@ -111,9 +113,9 @@ export type GameEvent =
   | { readonly type: 'monster-spell-started'; readonly monsterId: number; readonly name: string; readonly castMs: number; readonly shape: TargetShape; readonly center: Tile; readonly tiles: readonly Tile[] }
   /**
    * 怪物的法術或技能結算了（單一事件，範圍技能的多個目標都在 targets；傷害另有 attack、狀態另有 status-applied 事件）：name 是技能名稱、
-   * center 是範圍的中心格、targets 是實際受影響的目標（物理沒打中、狀態沒中的不列）與各自的傷害（狀態技能為 0）；沒有人被波及時 targets 為空。
+   * center 是範圍的中心格、targets 是實際受影響的目標（物理沒打中、狀態沒中的不列）與各自的傷害（狀態技能為 0）；沒有人被波及時 targets 為空。直線吐息的 tiles 保留預警時鎖定的格子，落空也有。
    */
-  | { readonly type: 'monster-spell'; readonly monsterId: number; readonly name: string; readonly center: Tile; readonly targets: readonly { readonly target: Actor; readonly damage: number }[] }
+  | { readonly type: 'monster-spell'; readonly monsterId: number; readonly name: string; readonly center: Tile; readonly tiles?: readonly Tile[]; readonly targets: readonly { readonly target: Actor; readonly damage: number }[] }
   | { readonly type: 'buff-started'; readonly skillId: string; readonly name: string; readonly durationMs: number }
   | { readonly type: 'buff-ended'; readonly skillId: string; readonly name: string }
   /** 用技能書學會了一個技能（技能書同時以 item-used 回報消耗）。 */

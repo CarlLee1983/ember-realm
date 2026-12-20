@@ -105,6 +105,15 @@ describe('存檔：道具實例與經驗復原', () => {
     expect(rejects({ inventory: { ...save.inventory, pack: [entry('potion', 0, 2)] } })).toMatchObject({ ok: true })
   })
 
+  it('既有版本 8 的 +10 武器載入後套用新加成，存回仍只記階數', () => {
+    const inventory = { gold: 0, pack: [], ...wearing({ weapon: { itemId: 'blade', enhancement: 10 } }) }
+    const parsed = parseSaveText(JSON.stringify({ ...validSave(), version: 8, inventory }), testClasses, saveGear)
+    if (!parsed.ok) throw new Error('版本 8 的存檔應該能讀回')
+    const game = load(parsed.save)
+    expect(game.snapshot().character?.derived.meleeDamage).toBe(64)
+    expect(game.save(savedAt)?.inventory).toEqual(inventory)
+  })
+
   it('強化階超過資料上限載入時夾到上限；掛在不可強化的欄位或道具上歸零；不拒絕整筆', () => {
     const base = validSave()
     const save: SaveData = {
@@ -122,7 +131,7 @@ describe('存檔：道具實例與經驗復原', () => {
     const loaded = load(save).snapshot()
 
     expect(loaded.inventory.pack.map(({ item }) => [item.id, item.enhancement])).toEqual([['sword', 10], ['ringA', 0]])
-    expect(loaded.inventory.equipment).toMatchObject({ weapon: [{ id: 'blade', enhancement: 10, bonuses: { weaponAttack: 19 } }], necklace: [{ id: 'charm', enhancement: 0 }], ring: [{ id: 'ringA', enhancement: 0 }, { id: 'ringB', enhancement: 0 }] })
+    expect(loaded.inventory.equipment).toMatchObject({ weapon: [{ id: 'blade', enhancement: 10, bonuses: { weaponAttack: 49 } }], necklace: [{ id: 'charm', enhancement: 0 }], ring: [{ id: 'ringA', enhancement: 0 }, { id: 'ringB', enhancement: 0 }] })
     expect(loaded.storage.map(({ item }) => [item.id, item.enhancement])).toEqual([['vest', 10], ['charm', 0]])
     expect(loaded.groundItems.map(({ loot }) => loot.kind === 'item' && loot.enhancement)).toEqual([10, 0])
   })

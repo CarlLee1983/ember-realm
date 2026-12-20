@@ -150,7 +150,33 @@ test('只勾選篩選出的雜物，賣單保留隱藏項目且只賣多餘材�
   ])
   await shop.getByRole('button',{name:'購買',exact:true}).click()
   await sell.click()
-  await expect(search).toHaveValue('')
+  await expect(search).toHaveValue('甲殼')
+})
+
+test('切回賣出時保留搜尋、分類與清單捲動位置', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 })
+  await loadSave(page, wardenSave({ inventory: { ...noGear, gold: 20, pack: [
+    { itemId: 'ash-shell', quantity: 3 },
+    ...Array.from({ length: 9 }, (_, i) => ({ itemId: 'rusty-sword', enhancement: i + 1, quantity: 1 })),
+  ] } }))
+  await clickNpc(page, 'merchant')
+  const shop = page.getByRole('dialog', { name: '商店' })
+  const sell = shop.getByRole('button', { name: '賣出', exact: true })
+  await sell.click()
+  const search = shop.getByRole('searchbox', { name: '搜尋背包' })
+  const filter = shop.getByRole('combobox', { name: '賣出分類' })
+  const list = shop.getByRole('group', { name: '背包' })
+  await filter.selectOption({ label: '可售' })
+  await search.fill('短劍')
+  await shop.getByRole('button', { name: '選擇+9 生鏽短劍' }).scrollIntoViewIfNeeded()
+  const top = await list.evaluate(node => node.scrollTop)
+  expect(top).toBeGreaterThan(0)
+  await shop.getByRole('button', { name: '購買', exact: true }).click()
+  await sell.click()
+  await expect(search).toHaveValue('短劍')
+  await expect(filter).toHaveValue('可售')
+  await expect(list).toHaveJSProperty('scrollTop', top)
+  await expect(shop.getByRole('button', { name: '選擇灰燼甲殼' })).toBeHidden()
 })
 
 test('強化快賣確認期間限時道具到期，確認仍只賣該件，接近金幣上限可再賣一件', async ({page}) => {

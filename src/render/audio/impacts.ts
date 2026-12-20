@@ -4,7 +4,7 @@ import { cueFor } from './cues'
 import type { GameEvent } from '../../core/events'
 import { bodies, cries, type Cry, playerBodies, profiles, strikes, type Body, type Profile, type Strike } from '../../data/impact-profiles'
 
-export const impactKeys = [...bodies, ...playerBodies, ...strikes, ...cries].flatMap(id => [1, 2, 3].map(take => id + '-' + take))
+export const impactKeys = [...bodies, ...playerBodies, ...strikes, ...cries, 'knell-swing'].flatMap(id => [1, 2, 3].map(take => id + '-' + take))
 type Attack = Extract<GameEvent, { type: 'attack' }>
 type Gear = { body?: ArmorMaterial; offhand?: ArmorMaterial }
 

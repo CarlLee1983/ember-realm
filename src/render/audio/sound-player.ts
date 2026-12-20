@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
-import type { GameEvent } from '../../core/events'
-import { audioFiles, audioRules, musicFile, soundCues, type SoundCue } from '../../data/audio'
+import { isTravel, type GameEvent } from '../../core/events'
+import type { MonsterSnapshot } from '../../core/monsters'
+import { audioFiles, audioRules, musicFile, soundCues, type SoundCue, type SpellCue } from '../../data/audio'
 import { impactKeys, ImpactMix } from './impacts'
 import type { Profile } from '../../data/impact-profiles'
 import { cueFor } from './cues'
@@ -32,6 +33,8 @@ export class SoundPlayer {
   private readonly sound: Phaser.Sound.BaseSoundManager
   private readonly mix = new ImpactMix()
   private readonly samples = new Map<string, number>()
+  private readonly swingOffsets: number[] = []
+  private swingTake = 1
   private muted = false
   private musicWanted = false
   private musicStarted = false
@@ -59,10 +62,15 @@ export class SoundPlayer {
   setMuted(muted: boolean) {
     if (muted === this.muted) return
     this.muted = muted
+    if (muted) {
+      this.swingOffsets.length = 0
+      this.warnings.clear()
+    }
     this.sound.mute = muted
   }
 
   play(event: GameEvent) {
+    if (isTravel(event) || event.type === 'player-died' || event.type === 'map-changed') this.warnings.clear()
     const cue = cueFor(event)
     if (cue) this.playCue(cue)
   }
@@ -76,30 +84,77 @@ export class SoundPlayer {
   }
 
   private readonly lastPickup = new Map<SoundCue, number>()
+  private readonly lastEnemyCast = new Map<SpellCue, number>()
+  private readonly warnings = new Map<number, { name: string; cue: SpellCue }>()
 
-  private playCue(cue: SoundCue) {
+  warn(id: number, name: string, cue: SpellCue) {
+    if (!this.muted) this.warnings.set(id, { name, cue })
+  }
+
+  /** 讀檔後第一幀可能已經遇敵，音效還在解碼。只在同一招的前半段補上預警。 */
+  flushWarnings(monsters: readonly Pick<MonsterSnapshot, 'id' | 'casting'>[]) {
+    for (const [id, { name, cue }] of this.warnings) {
+      const cast = monsters.find(m => m.id === id)?.casting
+      if (cast?.name === name && cast.remainingMs >= cast.castMs / 2) {
+        if (this.sound.locked || !this.isLoaded(cue)) continue
+        this.cast(cue, 'enemy')
+      }
+      this.warnings.delete(id)
+    }
+  }
+
+  /** 群怪同時出招時合併同音色，玩家的咒語與不同的警告仍能聽清。 */
+  cast(cue: SpellCue, actor: 'player' | 'enemy') {
+    if (this.sound.locked || this.muted) return
+    const enemy = actor === 'enemy'
+    const now = performance.now()
+    if (enemy && now - (this.lastEnemyCast.get(cue) ?? -Infinity) < 120) return
+    const rate = [1, .975, 1.025][(this.played.get(cue) ?? 0) % 3]
+    if (this.playCue(cue, enemy ? .85 : 1, rate) && enemy) this.lastEnemyCast.set(cue, now)
+  }
+
+  private playCue(cue: SoundCue, gain = 1, rate = 1) {
     if (this.muted || !this.isLoaded(cue)) return
     // 大範圍擊殺仍能聽到稀有掉寶，零錢聲輕一點，讓出刀刃和怪物叫聲。
     const pickup = cue === 'coin' || cue === 'rare-drop'
     const now = performance.now()
     if (pickup && now - (this.lastPickup.get(cue) ?? -Infinity) < 160) return
-    const volume = audioRules.sfxVolume * (cue === 'coin' ? .45 : 1)
-    if (!this.sound.play(cue, { volume })) return
+    const volume = audioRules.sfxVolume * (cue === 'coin' ? .45 : gain)
+    if (!this.sound.play(cue, { volume, rate })) return
     if (pickup) this.lastPickup.set(cue, now)
     this.played.set(cue, (this.played.get(cue) ?? 0) + 1)
+    return true
   }
 
   contact(event: Extract<GameEvent, { type: 'attack' }>, source: Profile, target: Profile) {
     if (!this.muted) this.mix.queue(event, source, target)
   }
 
+  knellSwing(lateMs = 0) {
+    if (!this.muted && !this.sound.locked) this.swingOffsets.push(lateMs / 1000)
+  }
+
   flushContacts() {
-    this.mix.flush(key => this.isLoaded(key), (key, volume, rate, cue) => {
-      if (this.muted || !this.sound.play(key, { volume, rate })) return false
+    const play = (key: string, volume: number, rate: number, cue?: SoundCue, seek = 0) => {
+      if (this.muted || !this.sound.play(key, seek ? { volume, rate, seek } : { volume, rate })) return false
       this.samples.set(key, (this.samples.get(key) ?? 0) + 1)
       if (cue) this.played.set(cue, (this.played.get(cue) ?? 0) + 1)
       return true
-    })
+    }
+    // 同幀多把劍共用一刀的音量，與接觸音分開計算。
+    for (const seek of this.swingOffsets) {
+      if (this.sound.locked) break
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const key = 'knell-swing-' + this.swingTake
+        this.swingTake = this.swingTake % 3 + 1
+        // Web Audio 快取的是 AudioBuffer。HTML5 備援會把仍鎖定的標籤排隊補播。
+        const audio = this.scene.cache.audio.get(key)
+        if (!audio || (Array.isArray(audio) && audio[0]?.dataset.locked === 'true')) continue
+        if (play(key, .48 / this.swingOffsets.length, 1, undefined, seek)) break
+      }
+    }
+    this.swingOffsets.length = 0
+    this.mix.flush(key => this.isLoaded(key), play)
   }
 
   report(): AudioReport {

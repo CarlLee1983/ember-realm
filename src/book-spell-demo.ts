@@ -1,3 +1,4 @@
+import { knellFrame } from './render/knell-motion'
 import { attackMs, contactMs, releaseMs } from './render/frame-clock'
 import { sheet, stride, strike } from './book-demo-frames'
 import type { BookDemo, DemoFactory } from './book-demo'
@@ -109,7 +110,7 @@ function attack(role:string,light:string,id?:string) {
   const count=e?.kind==='strike' ? e.hits??e.shots??1 : 1
   const start=count>1 ? (shot ? .1 : .34) : (shot ? .08 : .28)
   const beat=count>1 ? .125 : (shot ? .56 : .73)-start
-  const launch=start+beat*(shot ? releaseMs : contactMs)/attackMs
+  const launch=start+beat*((shot ? releaseMs : contactMs)/attackMs)
   const projectile=shot&&!group
   const arrow=projectile&&role==='ashhunter'
   const contact=projectile ? (count>1 ? launch+.25 : .69) : launch
@@ -137,9 +138,10 @@ function attack(role:string,light:string,id?:string) {
     const elapsed=t-start
     const active=elapsed>=0 && elapsed<count*beat
     const local=active ? elapsed%beat : 0
-    let frame=active ? strike(local,0,beat,kind) : 8
+    const swingMs=knell && active ? (t-contact)*attackMs/beat : undefined
+    let frame=swingMs!==undefined ? knellFrame(swingMs) : active ? strike(local,0,beat,kind) : 8
     if(close && t<.28)frame=stride(sourceArt,advance)
-    actor(f,sourceArt,source,knell?236:232,knell?193:148,true,id==='ambush' ? 0.3+0.7*impact : 1,frame)
+    actor(f,sourceArt,source,knell?236:232,knell?193:148,true,id==='ambush' ? 0.3+0.7*impact : 1,frame,swingMs)
     targets.forEach((at,i)=>{
       const dx=at<source?-1:1
       const y=group&&i ? 196 : 231

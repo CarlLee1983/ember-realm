@@ -1,3 +1,4 @@
+import * as motion from './field-motion'
 import type Phaser from 'phaser'
 import { expect, it, vi } from 'vitest'
 import type { Snapshot } from '../core/game'
@@ -5,7 +6,8 @@ import type { GameEvent } from '../core/events'
 import { totalExperience } from '../core/experience'
 import { skills } from '../data/skills'
 import { BattleFx } from './battle-fx'
-import { contactMs, maxFrameMs } from './frame-clock'
+import { contactMs, maxFrameMs, releaseMs } from './frame-clock'
+import { flightMs } from './projectile'
 
 it('穿透箭依怪物身高命中且不產生火花，尺寸不改變放弦與接觸時間', () => {
   const add = vi.fn()
@@ -404,4 +406,253 @@ it('裂風翼龍朝原預警中心吐息，玩家已離開仍看得到氣流且�
   expect(play).toHaveBeenCalledWith('rift-breath', { x: -51, y: 87.5 }, expect.any(Number), expect.any(Number),
     expect.objectContaining({ to: { x: -96, y: 72 } }))
   expect(play).toHaveBeenCalledTimes(1)
+})
+
+it('地獄犬朝已鎖定的火道噴火，落空仍逐格留下餘燼，空火道不越牆', () => {
+  const fx = new BattleFx({ events: { once() {} } } as unknown as Phaser.Scene, skills)
+  const play = vi.spyOn(fx, 'play').mockImplementation(() => {})
+  const center = { x: 4, y: 4 }
+  const field = { mapId: 'dungeon', player: { x: 6, y: 5 }, companions: [],
+    monsters: [{ id: 7, kind: 'hellhound', ...center }] } as unknown as Snapshot
+  const breath = { type: 'monster-spell', monsterId: 7, name: '獄火吐息', center, targets: [],
+    tiles: [{ x: 5, y: 4 }, { x: 6, y: 4 }] } as const
+  fx.begin([breath], field, 0)
+  expect(play.mock.calls.map(([key]) => key)).toEqual(['hellfire', 'illustrations/effects/enemy-fire', 'illustrations/effects/enemy-fire'])
+  expect(play.mock.calls[0][1].x).toBeGreaterThan(0)
+  expect(play.mock.calls[1][1].x).toBe(32)
+  expect(play.mock.calls[2][1].x).toBe(64)
+  expect(play.mock.calls[2][4]?.delay).toBeGreaterThan(play.mock.calls[1][4]?.delay as number)
+  play.mockClear()
+  fx.begin([{ ...breath, tiles: [] }], field, 1000)
+  expect(play).not.toHaveBeenCalled()
+})
+
+it.each([false, true])('獄火首格與末格的受擊和音效跟落點同幀，減少動態 %s', reduced => {
+  const motionSetting = vi.spyOn(motion, 'reducedFieldMotion').mockReturnValue(reduced)
+  try {
+    let clock = 0
+    const contacts: [string, number][] = []
+    const fx = new BattleFx({ events: { once() {} } } as unknown as Phaser.Scene, skills, undefined,
+      event => { if (event.type === 'attack') contacts.push([event.target.kind, clock]) })
+    const play = vi.spyOn(fx, 'play').mockImplementation(() => {})
+    const center = { x: 4, y: 4 }
+    const field = { mapId: 'dungeon', player: { x: 5, y: 4 }, companions: [{ id: 1, x: 8, y: 4 }],
+      monsters: [{ id: 7, kind: 'hellhound', ...center }] } as unknown as Snapshot
+    const tiles = [5, 6, 7, 8].map(x => ({ x, y: 4 }))
+    const hit = { type: 'attack', attacker: { kind: 'monster', id: 7 }, hit: true, damage: 30, magic: true } as const
+    const first = { ...hit, target: { kind: 'player' }, lineHit: { step: 1, length: 4 } } as const
+    const last = { ...hit, target: { kind: 'companion', id: 1 }, lineHit: { step: 4, length: 4 } } as const
+    fx.begin([{ type: 'monster-spell', monsterId: 7, name: '獄火吐息', center, targets: [first, last], tiles }, first, last], field, 0)
+    const sparks = play.mock.calls.filter(([key]) => key === 'illustrations/effects/enemy-fire')
+    const delays = [fx.impactDelay(first), fx.impactDelay(last)]
+    for (clock = 10; clock <= 350; clock += 10) fx.begin([], field, clock)
+    expect(contacts).toEqual([['player', reduced ? 340 : 200], ['companion', 340]])
+    expect(delays).toEqual([sparks[0][4]?.delay, sparks[3][4]?.delay])
+  } finally {
+    motionSetting.mockRestore()
+  }
+})
+
+it('敵人熔火彈和驚雷會朝原本預警格釋放各自的飛行與落點效果', () => {
+  const fx = new BattleFx({ events: { once() {} } } as unknown as Phaser.Scene, skills)
+  const play = vi.spyOn(fx, 'play').mockImplementation(() => {})
+  for (const [kind, name, flight] of [['magma-imp', '熔火彈', 'fireball'], ['storm-manta', '驚雷', 'thunder']]) {
+    const field = { mapId: 'test', player: { x: 6, y: 5 }, companions: [],
+      monsters: [{ id: 7, kind, x: 4, y: 4 }] } as unknown as Snapshot
+    fx.begin([{ type: 'monster-spell', monsterId: 7, name, center: { x: 6, y: 4 }, targets: [] }], field, 0)
+    expect(play.mock.calls[0][4]).toMatchObject({ spell: flight, to: { x: 64 } })
+    expect(play.mock.calls[1][1].x).toBe(64)
+    expect(play.mock.calls[1][4]?.delay).toBe(335)
+    play.mockClear()
+  }
+})
+
+it('減少動態保留獄火落點，沒有噴流或逐格閃爍', () => {
+  vi.spyOn(motion, 'reducedFieldMotion').mockReturnValue(true)
+  try {
+    const fx = new BattleFx({ events: { once() {} } } as unknown as Phaser.Scene, skills)
+    const play = vi.spyOn(fx, 'play').mockImplementation(() => {})
+    const center = { x: 1, y: 2 }
+    const field = { mapId: 'dungeon', player: { x: 2, y: 2 }, companions: [],
+      monsters: [{ id: 1, kind: 'hellhound', ...center }] } as unknown as Snapshot
+    fx.begin([{ type: 'monster-spell', monsterId: 1, name: '獄火吐息', center, targets: [],
+      tiles: [{ x: 2, y: 2 }, { x: 3, y: 2 }] }], field, 0)
+    expect(play.mock.calls.map(([key]) => key)).toEqual(['illustrations/effects/enemy-fire', 'illustrations/effects/enemy-fire'])
+    expect(play.mock.calls.map(call => call[4]?.delay)).toEqual([335, 335])
+  } finally {
+    vi.restoreAllMocks()
+  }
+})
+
+it('噴流在追擊時跟著地獄犬嘴尖，末端留在最後一格，收嘴後立刻消失', () => {
+  const jets: Array<{x: number; y: number; width: number; scale: number; rotation: number; alpha: number}> = []
+  const scene = {
+    events: { once() {} }, textures: { exists: () => true }, tweens: { add() {} },
+    add: { image: (x: number, y: number, key: string) => {
+      const img = {
+        x, y, width: 192, scale: 1, rotation: 0, alpha: 1,
+        setDepth() { return this }, setOrigin() { return this }, setTexture() { return this }, destroy() {},
+        setRotation(angle: number) { this.rotation = angle; return this },
+        setAlpha(alpha: number) { this.alpha = alpha; return this },
+        setPosition(x: number, y: number) { this.x = x; this.y = y; return this },
+        setScale(scale: number) { this.scale = scale; return this },
+      }
+      if (key.startsWith('spell-hellfire')) jets.push(img)
+      return img
+    } },
+  } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const field = (x: number) => ({ mapId: 'dungeon', player: { x: 7, y: 5 }, companions: [],
+    monsters: [{ id: 7, kind: 'hellhound', x, y: 4 }] }) as unknown as Snapshot
+  fx.begin([{ type: 'monster-spell', monsterId: 7, name: '獄火吐息', center: { x: 4, y: 4 }, targets: [],
+    tiles: [5, 6, 7, 8].map(x => ({ x, y: 4 })) }], field(4), 0)
+  expect(jets).toHaveLength(1)
+  expect(jets[0].alpha).toBe(0)
+  fx.begin([], field(4.25), 150)
+  const first = jets[0].x
+  fx.begin([], field(4.75), 300)
+  const jet = jets[0]
+  expect(jet.x - first).toBeCloseTo(16)
+  expect(jet.x + Math.cos(jet.rotation) * jet.width * jet.scale * .89).toBeCloseTo(128)
+  expect(jet.y + Math.sin(jet.rotation) * jet.width * jet.scale * .89).toBeCloseTo(183)
+  fx.begin([], field(5), 360)
+  expect(fx.report().active).not.toContain('hellfire')
+})
+
+it('揮刀聲比接觸早 115ms，揮空也響，同刀多目標合併，不同攻擊者與連擊分開', () => {
+  const scene = { events: { once() {} }, textures: { exists: () => false } } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const world = { mapId: 'field', player: { x: 0, y: 0 }, monsters: [], companions: [] } as unknown as Snapshot
+  const heard: number[] = []
+  const miss = { type: 'attack', attacker: { kind: 'monster', id: 1 }, target: { kind: 'player' }, hit: false, damage: 0 } as const
+  const schedule = (event: Extract<GameEvent, { type: 'attack' }>, id: number) =>
+    fx.meleeSwing(event, fx.impactDelay(event), () => heard.push(id))
+  const cuts = [1, 2, 3].map(() => ({
+    type: 'attack', skillId: 'triple-edge', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 1,
+  } as const))
+  fx.begin([{ type: 'skill-used', skillId: 'triple-edge', name: '三連刃' }, ...cuts], world, 0, 320)
+  schedule(miss, 1)
+  schedule({ ...miss, target: { kind: 'companion', id: 4 } }, 4)
+  schedule({ ...miss, attacker: { kind: 'monster', id: 2 } }, 2)
+  cuts.forEach((cut, index) => schedule(cut, 10 + index))
+  fx.begin([], world, 44)
+  expect(heard).toEqual([])
+  fx.begin([], world, 45)
+  expect(heard).toEqual([1, 2])
+  fx.begin([], world, 204)
+  expect(heard).toEqual([1, 2])
+  fx.begin([], world, 205)
+  expect(heard).toEqual([1, 2, 10])
+  fx.begin([], world, 310)
+  expect(heard).toEqual([1, 2, 10, 11])
+  fx.begin([], world, 415)
+  expect(heard).toEqual([1, 2, 10, 11, 12])
+})
+
+it('投射物與直線吐息不揮刀，換圖清空前一張圖的揮刀排程', () => {
+  const scene = { events: { once() {} } } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const field = { mapId: 'field' } as Snapshot
+  const attack = { type: 'attack', attacker: { kind: 'monster', id: 1 }, target: { kind: 'player' }, hit: true, damage: 2 } as const
+  const play = vi.fn()
+  fx.begin([], field, 0)
+  fx.meleeSwing({ ...attack, ranged: true }, 210, play)
+  fx.meleeSwing({ ...attack, magic: true }, 220, play)
+  fx.meleeSwing({ ...attack, lineHit: { step: 1, length: 3 } }, 230, play)
+  fx.begin([], field, 300)
+  expect(play).not.toHaveBeenCalled()
+  fx.meleeSwing(attack, 160, play)
+  fx.begin([], { mapId: 'town' } as Snapshot, 400)
+  expect(play).not.toHaveBeenCalled()
+  fx.meleeSwing(attack, 160, play)
+  fx.begin([], field, 500)
+  expect(play).not.toHaveBeenCalled()
+  fx.meleeSwing(attack, 160, play)
+  fx.begin([], field, 550)
+  expect(play).toHaveBeenCalledTimes(1)
+})
+
+it('致命反擊只取消被擊倒者待播的揮刀聲，保留其他攻擊者與原落點', () => {
+  const scene = { events: { once() {} }, textures: { exists: () => false } } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const field = { mapId: 'field', monsters: [], player: { x: 2, y: 3 } } as unknown as Snapshot
+  const attack = (id: number) => ({
+    type: 'attack', attacker: { kind: 'monster', id }, target: { kind: 'player' }, hit: false, damage: 0,
+  } as const)
+  const events: GameEvent[] = [
+    attack(2), attack(1), { type: 'counter-struck', monsterId: 1, damage: 10 }, { type: 'killed', monsterId: 1 },
+  ]
+  const swings: number[] = [], contacts: number[] = []
+  fx.begin(events, field, 0)
+  fx.present(events, () => 10, event => {
+    if (event.type !== 'attack' || event.attacker.kind !== 'monster') return
+    const id = event.attacker.id
+    const impact = fx.impactDelay(event)
+    fx.meleeSwing(event, impact, () => swings.push(id))
+    fx.after(impact, () => contacts.push(id), { player: false })
+  })
+  fx.begin([], field, 45)
+  expect(swings).toEqual([2])
+  fx.begin([], field, 160)
+  expect(contacts).toEqual([2, 1])
+})
+
+it('長幀跨過破風起點只播放剩餘片段，已到落點則只保留接觸', () => {
+  const scene = { events: { once() {} } } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const field = { mapId: 'field' } as Snapshot
+  const swing = vi.fn(), contact = vi.fn()
+  const attack = { type: 'attack', attacker: { kind: 'monster', id: 1 }, target: { kind: 'player' }, hit: false, damage: 0 } as const
+  const queue = () => {
+    const impact = fx.impactDelay(attack)
+    fx.meleeSwing(attack, impact, swing)
+    fx.after(impact, contact, { player: false })
+  }
+  fx.begin([], field, 0)
+  queue()
+  fx.begin([], field, 40)
+  expect(swing).not.toHaveBeenCalled()
+  fx.begin([], field, 140)
+  expect(swing).toHaveBeenCalledWith(95)
+  expect(contact).not.toHaveBeenCalled()
+  fx.begin([], field, 160)
+  expect(contact).toHaveBeenCalledTimes(1)
+  queue()
+  fx.begin([], field, 320)
+  expect(swing).toHaveBeenCalledTimes(1)
+  expect(contact).toHaveBeenCalledTimes(2)
+  queue()
+  fx.begin([], field, 365)
+  expect(swing).toHaveBeenLastCalledWith(0)
+})
+
+it.each(['近戰', '弓箭'])('破風聲到期當幀中毒身亡就取消，等候玩家致命%s的另一隻仍揮刀', kind => {
+  const scene = { events: { once() {} } } as unknown as Phaser.Scene
+  const fx = new BattleFx(scene, skills)
+  const field = { mapId: 'field', monsters: [], player: { x: 2, y: 3 } } as unknown as Snapshot
+  const heard: number[] = [], died: number[] = []
+  fx.begin([], field, 0)
+  for (const id of [1, 2]) {
+    fx.meleeSwing({ type: 'attack', attacker: { kind: 'monster', id }, target: { kind: 'player' }, hit: false, damage: 0 },
+      160, () => heard.push(id))
+  }
+  const events: GameEvent[] = [
+    { type: 'killed', monsterId: 1 },
+    { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 2 }, hit: true, damage: 10, ranged: kind === '弓箭' ? true : undefined },
+    { type: 'killed', monsterId: 2 },
+  ]
+  fx.begin(events, field, 60)
+  fx.present(events, () => 10, event => {
+    if (event.type === 'killed') died.push(event.monsterId)
+    if (event.type === 'attack') fx.after(fx.impactDelay(event), () => {}, { player: true, hit: { id: 2, damage: 10 } })
+  })
+  expect(died).toEqual([1])
+  expect(heard).toEqual([2])
+  const arrival = 60 + (kind === '弓箭' ? releaseMs + flightMs : contactMs)
+  if (kind === '弓箭') fx.begin([], field, 60 + releaseMs)
+  fx.begin([], field, arrival - 1)
+  expect(died).toEqual([1])
+  fx.begin([], field, arrival)
+  expect(died).toEqual([1, 2])
+  expect(heard).toEqual([2])
 })

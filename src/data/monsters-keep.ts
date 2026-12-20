@@ -27,7 +27,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 100000,
     loot: {
       entries: [
-        { itemId: 'marsh-whirl', ratio: 0.6 },
+        { itemId: 'marsh-whirl', ratio: 0.65 },
         { itemId: 'marsh-lampstaff', ratio: 1.5 },
         { itemId: 'marsh-hide', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
@@ -72,7 +72,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 110000,
     loot: {
       entries: [
-        { itemId: 'marsh-whirl', ratio: 0.6 },
+        { itemId: 'marsh-whirl', ratio: 0.65 },
         { itemId: 'marsh-lampstaff', ratio: 1.5 },
         { itemId: 'rot-fiber', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
@@ -118,7 +118,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 120000,
     loot: {
       entries: [
-        { itemId: 'marsh-whirl', ratio: 0.6 },
+        { itemId: 'marsh-whirl', ratio: 0.65 },
         { itemId: 'marsh-lampstaff', ratio: 1.5 },
         { itemId: 'bog-marrow', ratio: 1.2 },
         { itemId: 'bogiron-falchion', ratio: 1.5 },
@@ -323,7 +323,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 125000,
     loot: {
       entries: [
-        { itemId: 'gale-whirl', ratio: 0.9 },
+        { itemId: 'gale-whirl', ratio: 1.2 },
         { itemId: 'gale-lampstaff', ratio: 0.9 },
         { itemId: 'windstone-core', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
@@ -374,7 +374,7 @@ export const keepMonsterKinds: MonsterKinds = {
     respawnMs: 115000,
     loot: {
       entries: [
-        { itemId: 'gale-whirl', ratio: 0.9 },
+        { itemId: 'gale-whirl', ratio: 1.2 },
         { itemId: 'gale-lampstaff', ratio: 0.9 },
         { itemId: 'windstone-core', ratio: 1.2 },
         { itemId: 'galeforged-scimitar', ratio: 1.9 },
@@ -516,7 +516,7 @@ export const keepMonsterKinds: MonsterKinds = {
         { itemId: 'lamplord-greatsword', ratio: 1.9 },
         { itemId: 'snuffer-flail', ratio: 1.9 },
         { itemId: 'vigil-crossbow', ratio: 1.9 },
-        { itemId: 'ashen-litany-staff', ratio: 1.9 },
+        { itemId: 'ashen-litany-staff', ratio: 1.5 },
         { itemId: 'wickblade-rapiers', ratio: 1.4 },
         { itemId: 'vigil-hood', ratio: 1.9 },
         { itemId: 'vigil-gloves', ratio: 1.9 },
@@ -573,7 +573,7 @@ export const keepMonsterKinds: MonsterKinds = {
         { itemId: 'lamplord-greatsword', ratio: 1.9 },
         { itemId: 'snuffer-flail', ratio: 1.9 },
         { itemId: 'vigil-crossbow', ratio: 1.9 },
-        { itemId: 'ashen-litany-staff', ratio: 1.9 },
+        { itemId: 'ashen-litany-staff', ratio: 1.5 },
         { itemId: 'wickblade-rapiers', ratio: 1.4 },
         { itemId: 'vigil-hood', ratio: 1.9 },
         { itemId: 'vigil-gloves', ratio: 1.9 },

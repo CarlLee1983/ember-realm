@@ -25,8 +25,8 @@ class ElementStub {
   attrs = new Map<string, string>()
   getAttribute(key: string) { return this.attrs.get(key) }
   setAttribute(key: string, value: string) { this.attrs.set(key, value); if (key === 'value') this.value = value }
-  addEventListener(event: string, fn: (event: { detail: number }) => void) {
-    if (event === 'click') this.click = () => fn({ detail: 1 })
+  addEventListener(event: string, fn: (event: { detail: number; timeStamp: number; clientX: number; clientY: number }) => void) {
+    if (event === 'click') this.click = () => fn({ detail: 1, timeStamp: performance.now(), clientX: 20, clientY: 40 })
   }
   click = () => {}
   contains() { return false }
@@ -358,6 +358,35 @@ it('回血只更新換裝差異，保留中文組字和商品說明的捲動位�
   expect(find('商品說明') === detail).toBe(true)
   expect(detail.scrollTop).toBe(43)
   expect(detail.textContent).toContain('近戰傷害 21 → 16 (-5)')
+})
+
+it('切換商品分類後可立即選品，上一個分類的購買按鈕不能成交', () => {
+  const {find, dispatch} = shop()
+  const oldSubmit = find('購買HP 藥水')!
+  find('裝備')!.click()
+  oldSubmit.click()
+  expect(dispatch).not.toHaveBeenCalled()
+  expect(find('選擇HP 藥水')).toBeUndefined()
+  find('選擇煙燼雙刃')!.click()
+  expect(find('購買煙燼雙刃')).toBeDefined()
+})
+
+it('倉庫取出後立刻切到存入，同位置第一下可成交，同頁重複點擊仍只存一次', () => {
+  const {find, render, dispatch} = shop('storekeeper')
+  let time = 100
+  vi.stubGlobal('performance', {now: () => time})
+  find('取出')!.click()
+  find('取出鍛鐵長劍')!.click()
+  render()
+  expect(dispatch).toHaveBeenNthCalledWith(1, {type:'withdraw',itemId:'iron-sword',enhancement:0,quantity:1})
+  time += 200
+  find('存入')!.click()
+  find('存入灰燼甲殼')!.click()
+  render()
+  expect(dispatch).toHaveBeenNthCalledWith(2, {type:'deposit',itemId:'ash-shell',enhancement:0,quantity:1})
+  time += 100
+  find('存入灰燼甲殼')!.click()
+  expect(dispatch).toHaveBeenCalledTimes(2)
 })
 
 it.each(['賣出','存入','取出'])('%s 時回血跨過背包裝備的被動門檻，不重建明細或重設捲動', mode => {

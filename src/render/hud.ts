@@ -96,7 +96,7 @@ export class Hud {
     this.expText.setText(needed === null ? '已達上限' : `${exp} / ${needed}（${((exp / needed) * 100).toFixed(1)}%）`)
     this.levelText.setText(`Lv ${level}`)
     this.goldText.setText(`金幣 ${inventory.gold}`)
-    this.satietyText.setText(`飽食 ${Math.floor((character.satiety / character.satietyMax) * 100)}%`).setColor(character.satietyLow ? textColors.levelUp : textColors.body)
+    this.satietyText.setText(`飽食 ${Math.floor(character.satiety * 100 / character.satietyMax)}%`).setColor(character.satietyLow ? textColors.levelUp : textColors.body)
     const carry = carryReadout(inventory)
     this.loadText.setText(`負重 ${carry.percent} · 剩 ${carry.remaining}`).setColor(loadColors[inventory.load])
   }

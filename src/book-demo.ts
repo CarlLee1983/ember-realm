@@ -7,7 +7,7 @@ export interface DemoFrame {
   readonly t: number
   /** 圖像以中心定位，等比縮放至指定方框。鍵是 public 下的路徑，省略前導斜線和副檔名。 */
   art(key: string, x: number, y: number, size: number,
-      options?: { frame?:number; angle?: number; flip?: boolean; opacity?: number }): void
+      options?: { frame?:number; swingMs?:number; angle?: number; flip?: boolean; opacity?: number }): void
   arrow(x:number,y:number,length:number,angle:number,cinder?:boolean,opacity?:number):void
   /** 畫出角色腳下的橢圓陰影。 */
   shadow(x:number, y:number, width:number):void

@@ -19,6 +19,7 @@ import { mountMinimap } from './overlay/minimap'
 import { paintHearthRing } from './overlay/hearth-ring'
 import { companionTargeting, spellTargeting } from './companion-targeting'
 import { bindMuteKey } from './audio/mute-key'
+import { enemyCastCue, playerCastCue } from './audio/cues'
 import { CastWarning } from './cast-warning'
 import { profiles, type Profile } from '../data/impact-profiles'
 import { playerProfile } from './audio/impacts'
@@ -42,7 +43,7 @@ import { epicDrop, notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { characterRules } from '../data/character'
-import { maxFrameMs, meleeContact, SceneClock } from './frame-clock'
+import { maxFrameMs, meleeContact, releaseMs, SceneClock } from './frame-clock'
 import { frameStats, fullFrameFailures } from './full-frames'
 import { flyProjectile, type Flight } from './projectile'
 import { SkillPreview } from './skill-preview'
@@ -329,6 +330,7 @@ export class WorldScene extends Phaser.Scene {
       offhand: inventory.equipment.offhand?.[0]?.armorMaterial,
     }, form, weapon)
     this.battleFx.present(events, id => this.monsters.hpOf(id), (event, repeatedLevel) => this.show(event, snapshot, repeatedLevel))
+    this.audio.flushWarnings(snapshot.monsters)
     this.audio.flushContacts()
     const { player } = snapshot
     const at = project(player)
@@ -470,13 +472,25 @@ export class WorldScene extends Phaser.Scene {
     const drop = notableDrop(event)
     // 自動入袋已有音效、金額與訊息，避免讓金幣數字蓋住同一擊的升級提示。
     const gold = event.type === 'picked-up' ? goldPickup(event) : null
-    if (event.type === 'skill-used') {
+    if (event.type === 'skill-used' && current) {
       const stroke = this.battleFx.stroke(event)
+      const cue = playerCastCue(this.sim.skills[event.skillId])
+      if (cue && !snapshot.muted) {
+        this.battleFx.after(stroke?.wait ?? 0, () => this.audio.cast(cue, 'player'), { player: true })
+      }
       if (stroke?.aim) {
         this.playerStroke(event, stroke.aim, stroke.spell ? 'spell' : 'arrow')
         if (stroke.spell) this.flights.spell++
         if (event.skillId === 'pierce-shot') this.flights.arrow++
       }
+    } else if ((event.type === 'monster-spell-started' || event.type === 'monster-spell') && current && !snapshot.muted) {
+      const caster = snapshot.monsters.find(m => m.id === event.monsterId)
+      if (!caster || (this.outdoorScroll && !nearView(project(caster), this.outdoorScroll) && !nearView(project(event.center), this.outdoorScroll))) return
+      const cue = enemyCastCue(caster.kind, event.name, event.type === 'monster-spell-started')
+      // 一般咒語自帶起手，犬吼在張嘴的那一格才響。
+      if (!cue) return
+      if (event.type === 'monster-spell-started') this.audio.warn(caster.id, event.name, cue)
+      else this.battleFx.after(cue === 'hound-fire' ? releaseMs : 0, () => this.audio.cast(cue, 'enemy'), { player: false })
     } else if (event.type === 'killed' && current) {
       this.monsters.finish(event.monsterId)
     } else if (event.type === 'boss-killed') {
@@ -514,6 +528,9 @@ export class WorldScene extends Phaser.Scene {
       // 排程時固定音色，致命箭落地時原怪物可能已從快照和視圖消失。
       const sourceVoice = this.voiceOf(event.attacker, snapshot)
       const targetVoice = this.voiceOf(event.target, snapshot)
+      if (sourceVoice.strike === 'knell' && !snapshot.muted) {
+        this.battleFx.meleeSwing(event, impact, lateMs => this.audio.knellSwing(lateMs))
+      }
       // 傷害量留在訊息欄。只有未命中才需要預留頭上的提示位置。
       const missHeight = event.hit ? undefined : event.target.kind === 'monster'
         ? this.monsters.heightOf(event.target.id) + 30
@@ -584,8 +601,8 @@ export class WorldScene extends Phaser.Scene {
     const impact = this.battleFx.impactDelay(event)
     const stroke = this.battleFx.stroke(event)
     if (stroke?.pierceImpact || stroke?.spell) return impact
-    // 翼龍由 monster-spell 統一朝預警中心吐息，各受擊者只保留命中排程。
-    if (event.magic && attacker.kind === 'monster' && from && 'kind' in from && from.kind === 'rift-drake') return impact
+    // 怪物術法由 monster-spell 對鎖定格施放一次。各受擊者只保留命中排程，不再補射追蹤彈。
+    if (event.magic && attacker.kind === 'monster') return impact
     if (attacker.kind === 'player') this.playerStroke(event, toward, kind)
     else if (attacker.kind === 'monster') this.monsters.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)
     else this.companions.attackToward(attacker.id, toward, this.now, kind, from ? project(from) : undefined)
@@ -604,6 +621,8 @@ export class WorldScene extends Phaser.Scene {
       if (blade === 'whirl') return impact
       const style = snapshot.form?.id === 'knell-knight' ? 'knell' : 'steel'
       this.lastSlash = style
+      // 騎士劍身自帶刀風。空揮不在對手身上補接觸光，劍技仍照自己的軌跡播放。
+      if (style === 'knell' && !blade && !event.hit) return impact
       const width = event.target.kind === 'monster' ? this.monsters.halfWidthOf(event.target.id) : 0
       const shape = event.skillId ? this.sim.skills[event.skillId]?.shape : undefined
       const start = snapshot.player, aim = target()

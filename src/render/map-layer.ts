@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import type { Snapshot } from '../core/game'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors, terrainArt } from '../data/art'
-import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, obscuresActor, paintInteriors, paintLandscape, paintPit, roomAt, summitTree } from './map-decor'
+import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, obscuresActor, paintInteriors, paintLandscape, paintPit, paintPitDepth, roomAt, summitTree } from './map-decor'
 import { moored, paintSkiff, paintWaterfront } from './waterfront'
 import { paintWatercourses } from './watercourse'
 import { paintEscarpments } from './escarpment'
@@ -12,8 +12,9 @@ import { regionAt, spaceOf } from '../core/overland'
 import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type LandscapeSection } from './landscape-layout'
 import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
-import { hallCenters, skylightTexture } from './hall-floor'
-import { dungeonFloor, dungeonWalls, dungeonWallTexture, underground } from './dungeon-terrain'
+import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
+import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize, underground } from './dungeon-terrain'
+import { paintVein, planVeins } from './veins'
 import { Ambient } from './ambient'
 import { variantFor } from './art'
 import { depthOf, project, TILE } from './iso'
@@ -196,7 +197,9 @@ class MapSection {
   private drawGround() {
     const { left, top, height, strips } = groundBounds(this.map)
     const tiles = staticGround(this.map, this.mapId)
-    const walls = underground.has(this.mapId) ? dungeonWalls(this.map) : undefined
+    const halls = underground.has(this.mapId)
+    const walls = dungeonWalls(this.map, this.mapId)
+    const veins = planVeins(this.map, this.mapId)
     const ground = strips.map(({ offset, width, pixelWidth, pixelHeight }) => {
       const canvas = document.createElement('canvas')
       canvas.width = pixelWidth
@@ -209,32 +212,60 @@ class MapSection {
       paintLandscape(this.scene, ctx, this.map, this.mapId, left, top)
       ctx.translate(-left, -top)
       this.paintTiles(ctx, tiles)
-      if (walls) dungeonFloor(ctx,this.map,this.mapId,walls)
+      if (halls) dungeonFloor(ctx, this.map, this.mapId, walls)
+      for (const wall of walls) {
+        if (!halls) {
+          const p = project(wall)
+          const shade = ctx.createRadialGradient(p.x, p.y, 8, p.x, p.y, 48)
+          shade.addColorStop(0, '#100c14c9')
+          shade.addColorStop(1, '#100c1400')
+          ctx.fillStyle = shade
+          ctx.fillRect(p.x - 48, p.y - 48, 96, 96)
+        }
+        if (wall.prop === 'watch-fire' || wall.prop === 'lamp') lightPool(ctx, wall, 120, '#ff8a2b98')
+      }
       paintInteriors(ctx, this.map, this.mapId)
       this.paintDetails(ctx, tiles)
+      for (const bed of veins) {
+        paintVein(ctx, bed, this.image('props/ore'))
+        if (bed.altar) paintPlinth(ctx, bed.tiles, this.image('terrain/stone-1'), this.mapId)
+      }
       return { ctx, offset, width }
     })
+    for (const bed of veins) {
+      if (!bed.altar) continue
+      const at = project(bed.center)
+      this.obstacle(this.scene.add.image(at.x, at.y - 6, 'props/altar')
+        .setDisplaySize(98, 79).setOrigin(.5, .83).setDepth(depthOf(bed.center)), bed.tiles)
+    }
     const buildings = staticBuildings(this.map,this.mapId)
-    if (walls) {
+    if (halls) {
       for (const center of hallCenters(this.map)) {
         const at = project(center)
         this.track(this.scene.add.image(at.x, at.y, skylightTexture(this.scene))
           .setOrigin(.375, .85).setDepth(depthOf(center) + .1))
       }
-      for (const wall of walls) {
-        const foot = project(wall)
-        const height = wall.height + TILE.height
-        this.obstacle(this.scene.add.image(foot.x,foot.y,dungeonWallTexture(this.scene,wall))
-          .setDisplaySize(TILE.width,height).setOrigin(.5,1-16/height).setDepth(depthOf(wall)),[wall])
-        if (wall.torch) {
-          const side = wall.torch.x > wall.x ? 1 : -1
-          this.obstacle(this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
-            .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1),[wall])
-        }
+    }
+    const occupied = new Set<number>()
+    for (const wall of walls) {
+      if (wall.x >= 0 && wall.y >= 0) occupied.add(wall.y * this.map.width + wall.x)
+      const foot = project(wall)
+      const height = wall.height + TILE.height
+      this.obstacle(this.scene.add.image(foot.x,foot.y,dungeonWallTexture(this.scene,wall))
+        .setDisplaySize(TILE.width,height).setOrigin(.5,1-16/height).setDepth(depthOf(wall)),[wall])
+      if (wall.prop) {
+        const size = fixtureSize[wall.prop]
+        this.obstacle(this.scene.add.image(foot.x, foot.y - wall.height, 'props/' + wall.prop)
+          .setDisplaySize(size, size).setOrigin(.5, .84).setDepth(depthOf(wall) + .1), [wall])
+      }
+      if (wall.torch) {
+        const side = wall.torch.x > wall.x ? 1 : -1
+        this.obstacle(this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
+          .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1),[wall])
       }
     }
-    this.drawBuildings(ground.map(({ ctx }) => ctx), walls
-      ? buildings.filter(b => terrainAt(this.map,b.tile) !== 'building') : buildings)
+    this.drawBuildings(ground.map(({ ctx }) => ctx), buildings.filter(({ tile }) =>
+      !occupied.has(tile.y * this.map.width + tile.x)))
     for (const { ctx, offset, width } of ground) {
       ctx.restore()
       this.install(ctx.canvas, left + offset, top, width, height)
@@ -283,17 +314,15 @@ class MapSection {
 
   private paintDetails(ctx: CanvasRenderingContext2D, tiles: LandscapeSection['ground']) {
     const { map } = this
+    const pits: Tile[] = []
     for (const { tile, id, local, terrain } of tiles) {
-      if (terrain === 'pit') paintPit(ctx, map, tile, this.image('terrain/cliff-0'))
+      if (terrain === 'pit') pits.push(tile)
       if (terrain === 'water' && moored(id, local)) paintSkiff(ctx, tile, this.image('props/boat'))
-      if (terrain !== 'vein') continue
-      const at = project(tile)
-      ctx.drawImage(this.image('props/ore'), at.x - 26, at.y - 22, 52, 34)
     }
-    if (this.mapId === 'vault') {
-      const altar = project({ x: 29, y: 26.5 })
-      ctx.drawImage(this.image('props/altar'), altar.x - 55, altar.y - 68, 110, 85)
-    }
+    if (!pits.length) return
+    paintPitDepth(ctx, map, pits, this.image('terrain/strata'))
+    const rock = this.image('terrain/cliff-0')
+    for (const tile of pits) paintPit(ctx, map, tile, rock)
   }
 
   private drawBuildings(contexts: CanvasRenderingContext2D[], buildings: LandscapeSection['buildings']) {
@@ -321,10 +350,15 @@ class MapSection {
       const path = tree?.path ?? landmark(id, local, size, native)
       const prop = path.startsWith('props/')
       if (wall && (!prop || (!room && size === 1 && (local.x + local.y) % 3))) continue
-      const w = tree?.width ?? (display ? 94 : TILE.width * size * (wall && !room ? .72 : 1))
+      // 棺槨斜向伸展，棺底中心在原畫約 72% 處。四角須落在同一塊石座上。
+      const coffin = path === 'props/sarcophagus'
+      const scale = coffin ? .74 : wall && !room ? .72 : 1
+      const w = tree?.width ?? (display ? 94 : TILE.width * size * scale)
       const h = tree || size === 1 || path === 'props/tower' ? w : w * .8
-      const footY = at.y - (tree?.rise ?? (wall && !display ? 26 : 0))
+      const plinth = id === 'crypt' && terrain === 'ruin' && size > 1
+      const footY = at.y - (tree?.rise ?? (wall && !display ? 26 : plinth ? 6 : 0))
       for (const ctx of contexts) {
+        if (plinth) paintPlinth(ctx, footprint, this.image('terrain/stone-1'), id)
         if (['props/forge', 'props/lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'].includes(path)) {
           lightPool(ctx, center, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
         } else if (path === 'props/ore') lightPool(ctx, center, 105, '#cc76f469')
@@ -343,7 +377,7 @@ class MapSection {
         }
       }
       if (owned) this.obstacle(this.scene.add.image(at.x, footY, path)
-        .setDisplaySize(w, h).setOrigin(.5, prop ? .84 : .75).setDepth(depthOf(center)), footprint)
+        .setDisplaySize(w, h).setOrigin(.5, coffin ? .72 : prop ? .84 : .75).setDepth(depthOf(center)), footprint)
     }
   }
 

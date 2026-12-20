@@ -1,5 +1,6 @@
 import { balanceLowerBounds, balanceStrategies } from '../data/balance-strategies'
 import { items } from '../data/items'
+import { tileOf } from './map'
 import { loadBand } from './encumbrance'
 import { roundWeight } from './inventory'
 import { reputationRules } from '../data/reputation'
@@ -13,7 +14,7 @@ import { isWantedLoot, ruleApplies } from './balance-bot-loot'
 import { learnPackBooks, shopTrip } from './balance-bot-shop'
 import { createTownActions } from './balance-bot-town'
 import { satietyRules } from '../data/satiety'
-import { KILL_WITHIN_MS, arrowCount, bestPotion, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, type Tile } from './balance-bot-support'
+import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, type Tile } from './balance-bot-support'
 import { createBalanceGame } from './balance-game'
 import { zoneFixture } from './balance-fixture'
 import { earnedLevelPoints } from './character'
@@ -41,8 +42,6 @@ export type { BossTimes, BotCell, BotOptions, BotRun, ZoneTimes } from './balanc
 /** 每隔多久做一次決策（遊戲毫秒）；戰鬥與走路由核心自己推進。 */
 const DECISION_MS = 250
 
-/** 血低到這個比例，沒藥時改用回城卷軸逃命。 */
-const ESCAPE_HP = 0.25
 const BAG_TRIP_AT = 0.4
 const PICKUP_RADIUS = 10
 /** 挑戰首領前備的藥水是平常補給的幾倍（長時間的硬仗要多帶藥）。 */
@@ -155,6 +154,21 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     return boss ? mapOfKind(boss.boss) : (huntZone(snap, playerLevel).maps[0]?.mapId ?? '')
   }
 
+  /** 已回城就停止這一步。超重時鎖定不了敵人，仍要看腳下的施法預警。 */
+  function tryEscape(snap: Snapshot, hpRatio: number): boolean {
+    if (hpRatio >= strategy.drinkBelow.hp) return false
+    const here = tileOf(snap.player)
+    const exposed = snap.monsters.some(enemy => enemy.casting?.tiles.some(tile => tile.x === here.x && tile.y === here.y))
+    const potion = bestPotion(snap, 'hp')
+    const response = lowHpResponse(hpRatio, {
+      boss: bossZone() !== undefined, targeted: snap.player.target !== null, exposed, hasPotion: potion !== null,
+    })
+    if (response === 'drink' && potion) send({ type: 'use-item', itemId: potion })
+    return response === 'escape' &&
+      snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement') &&
+      send({ type: 'return-to-settlement' })
+  }
+
   function fight(snap: Snapshot) {
     const c = snap.character
     if (!c) return
@@ -172,11 +186,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       }
     } else dryFight = undefined
     const hpRatio = c.hp / c.derived.hpMax
-    if (hpRatio < strategy.drinkBelow.hp) {
-      const potion = bestPotion(snap, 'hp')
-      if (potion) send({ type: 'use-item', itemId: potion })
-      else if (hpRatio < ESCAPE_HP && snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) send({ type: 'return-to-settlement' })
-    }
+    if (tryEscape(snap, hpRatio)) return
     if (strategy.drinkBelow.mp !== undefined && c.mp / c.derived.mpMax < strategy.drinkBelow.mp) {
       const potion = bestPotion(snap, 'mp')
       if (potion) send({ type: 'use-item', itemId: potion })
@@ -234,13 +244,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       fight(snap)
       return
     }
+    const hpRatio = c.hp / c.derived.hpMax
+    if (tryEscape(snap, hpRatio)) return
     const hostile = snap.monsters.filter(monster => monster.mode === 'aggro' && !monster.tame)
     const attacker = nearest(hostile)
     if (attacker) {
       send({ type: 'attack', monsterId: attacker.id })
       return
     }
-    const hpRatio = c.hp / c.derived.hpMax
     const mpRatio = c.mp / c.derived.mpMax
     let peeked: TrainingZone | undefined
     const peek = () => (peeked ??= peekZone(snap, c.level))

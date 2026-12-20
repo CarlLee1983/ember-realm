@@ -193,8 +193,6 @@ export interface Session {
   /** 身上的隱身是哪個技能施放的（解除時觸發它的 onBreak）；沒有隱身時沒有意義。 */
   stealthSource: string | null
   nextRegenAt: number
-  /** 飽食度下降的累積時間（遊戲毫秒）；不存檔，載入從 0 起算。 */
-  satietyClockMs: number
   events: GameEvent[]
   monsters: readonly MonsterState[]
   /** 同伴清單（依編號由小到大）；只有雇用來源的傭兵存檔（見 save-companions.ts），召喚物不存。 */
@@ -296,7 +294,6 @@ export function createSession({ idlePatrol = false, hitReactions = false, autoCo
     castEndsAt: 0,
     stealthSource: null,
     nextRegenAt: 0,
-    satietyClockMs: 0,
     events: [],
     monsters: [],
     companions: [],

@@ -173,10 +173,14 @@ function render(name,take,ms,db) {
       modes(0,[970,2130,2670,3980,5710],18,.74)
       grit(17,6,72,4010,4,.36,8); break
     case 'metal':
-      body(161,.42); voice(0,4170,7,.85,1.2)
-      modes(0,[562,961,1564,2254,2880,3720,5231],108,.69)
-      modes(13,[756,1295,2670,3481],49,.26)
-      grit(7,6,50,3100,7,.22,6); break
+      // A hard edge bites, then skips. Only the upper steel modes keep ringing.
+      voice(0,780,6,.54,1.9,.5)
+      voice(0,5480,5,.93,1.8)
+      modes(0,[1740,3210,4840,6930,8520],17,.61)
+      modes(12,[2040,3720,5630],8,.32)
+      grit(7,2,25,4700,5,.21,5)
+      for(const f of [1870,2560,2960,3820,4670]) voice(0,f,114,.21,0,.004)
+      break
     case 'stone':
       body(71,1.15); voice(0,380,19,.76,1.8)
       grit(17,3,84,804,9,.44,4); grit(19,0,112,3540,4,.29)
@@ -248,6 +252,31 @@ function render(name,take,ms,db) {
     case 'fist':
       body(111); voice(0,1120,7,.72,1,1)
       voice(3,310,17,.73,1.2); break
+    case 'knell-swing': {
+      // Air gathers along the edge before the broad, rough slicing pass.
+      const pass = [72,76,68][take-1]
+      voice(0,760,93,.89,1.8,-.55,28)
+      voice(0,2760,74,.74,1.6,-.57,35)
+      voice(5,5500,72,.52,2.4,-.63,34)
+      voice(9,195,102,1.05,1.3,1.75,54)
+      voice(28,475,77,.94,1.65,1.21,41)
+      voice(28,1130,84,.91,2,1.57,42)
+      voice(39,2110,62,.96,2.4,1.27,30)
+      voice(43,3260,49,.79,3.8,1.04,23)
+      grit(23,43,46,3040,10,.18,9,.27)
+      for(let i=0;i<out.length;i++) {
+        const t=i/48
+        out[i]*=t<pass ? .42+.58*(t/pass)**1.6 : Math.exp(-(t-pass)/23)
+      }
+      // A cold scrape settles into a soft, low shiver after the cut.
+      voice(66,195,79,.25,2,.44,27)
+      voice(69,461,81,.16,4,.21,28)
+      for (const [hz,level] of [[167,.1],[317,.11],[530,.1],[948,.083],[1473,.077],[2354,.068],[3482,.054]]) {
+        voice(65,hz,86,level,0,.019,37)
+        voice(61,hz*1.027,70,level*1.75,19,.09,32)
+      }
+      break
+    }
     case 'knell':
       voice(0,1790,19,.93,1,1.37)
       modes(0,[194,399,513,916,1440,2130,3690],78,.58)
@@ -272,13 +301,13 @@ const durations = {
   flesh:180, fur:190, hide:154, bone:156, shell:155, metal:275, stone:220,
   wood:164, glass:254, spirit:270, slime:190, cloth:162, flame:225, wing:178,
   ...attacks,
-  thud:127, padded:165, plate:163, ...cries,
+  thud:127, padded:165, plate:163, ...cries, 'knell-swing':298,
 }
 for(const [index,[name,ms]] of Object.entries(durations).entries()) {
   for(let take=1;take<=3;take++) {
     const id=name+'-'+take
     if(process.argv.length>2 && !process.argv.slice(2).includes(id)) continue
-    const data=render(name,take,ms,name in attacks ? -8.35 : name in cries ? -7.25 : -5.35)
+    const data=render(name,take,ms,name in attacks ? -8.35 : name in cries ? -7.25 : name === 'knell-swing' ? -6.2 : -5.35)
     writeFileSync(dir+'/'+id+'.ogg',encode(data,index*3+take))
   }
 }

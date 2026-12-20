@@ -159,11 +159,13 @@ test('過線的嘗試先彈確認，寫明成功率與失敗會毀損；取消�
   const window = await openEnhanceFromInventory(page)
   await window.getByRole('button', { name: '選擇+6 生鏽短劍', exact: true }).click()
   await expect(window.locator('[data-testid="enhance-target"][data-selected="true"]')).toHaveText(/\+6 生鏽短劍/)
+  await expect(window).toContainText('武器攻擊 8 → 12')
   const confirm = page.getByRole('dialog', { name: '確認強化' })
 
   await window.getByRole('button', { name: '強化', exact: true }).click()
 
   await expect(confirm).toBeVisible()
+  await expect(confirm).toContainText('武器攻擊 8 → 12')
   await expect(confirm).toContainText('+6 生鏽短劍 → +7：成功率 45%，失敗會毀損')
   await confirm.getByRole('button', { name: '取消' }).click()
   await expect(confirm).toHaveCount(0)
@@ -182,6 +184,25 @@ test('過線的嘗試先彈確認，寫明成功率與失敗會毀損；取消�
   // 結果與快照一致：成功就多一把 +7，毀損就少一把 +6。
   expect(await swordLevels(page)).toEqual(shown?.startsWith('強化成功') ? [0, 5, 7] : [0, 5])
   await expect.poll(() => floatsOf(page)).toContain(shown?.startsWith('強化成功') ? '強化成功 +7' : '毀損！')
+})
+
+test('窄版熾燃武器卷軸列出法杖成功後的魔法傷害，確認時保留毀損警告', async ({ page }) => {
+  await page.setViewportSize({ width: 1152, height: 648 })
+  await loadSave(page, {
+    ...save,
+    inventory: { ...save.inventory, pack: [{ itemId: 'blaze-weapon-scroll', quantity: 1 }, { itemId: 'ember-staff', enhancement: 8, quantity: 1 }] },
+    hotbar: [{ kind: 'item', itemId: 'blaze-weapon-scroll' }, ...emptyHotbar.slice(1)],
+  })
+  await page.keyboard.press('Digit1')
+  const window = page.getByRole('dialog', { name: '強化', exact: true })
+  const power = '魔法傷害 19 → 28／43'
+  await expect(window.getByText(power)).toBeInViewport({ ratio: 1 })
+  await expect(window.getByTestId('enhance-scrolls')).toHaveText('1')
+  await window.getByRole('button', { name: '強化', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: '確認強化' })
+  await expect(confirm).toContainText('+8 餘燼法杖 → +9～+10：成功率 25%，失敗會毀損')
+  await expect(confirm).toContainText(power)
+  await expect(confirm).toBeInViewport({ ratio: 1 })
 })
 
 test('卷軸用完，強化視窗跟著關閉；快捷欄上的卷軸按數字鍵也是開視窗，不直接消耗', async ({ page }) => {

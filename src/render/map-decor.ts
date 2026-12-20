@@ -118,9 +118,18 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (size === 3) return tile.x < 18 ? 'props/ash-tree' : 'props/shrine'
     return ['props/stall', 'props/ash-tree', 'props/ferry-cargo'][Math.floor((tile.x - 15) / 2)] ?? 'props/stall'
   }
-  if (region === 'field' || region === 'meadow') return seed % 5 ? (tile.x > 24 ? 'props/pine' : 'props/ash-tree') : 'props/willow'
+  if (region === 'field' || region === 'meadow') return tile.x > 24 || seed % 5 === 0 ? 'props/pine' : 'props/ash-tree'
+  if (id === 'wastes') {
+    const isolated = (tile.x + tile.y) % 2 === 1 && seed % 3 === 1
+    return isolated ? 'props/canyon-rock' : 'terrain/ruin-0'
+  }
   if (id === 'canyon') return seed % 5 ? 'props/canyon-rock' : size === 1 ? native : 'props/watch-fire'
-  if (id === 'mine' && size > 1) return ['props/ore', 'props/minecart', 'props/ore', 'props/canyon-rock'][seed % 4]
+  if (id === 'mine') {
+    // 礦車只靠採掘點停放，避免整排礦車和照明混在一起。
+    const cart = (tile.x === 8 && tile.y === 18) || (tile.x === 16 && tile.y === 31)
+      || (tile.x === 19 && tile.y === 43) || (tile.x === 9 && tile.y === 48)
+    return cart ? 'props/minecart' : 'props/ore'
+  }
   if (id === 'keep' || id === 'dungeon') {
     if (size === 1) return seed % 5 ? 'terrain/ruin-0' : 'props/watch-fire'
     if (id === 'keep' && size === 3 && tile.y < 6 && tile.x < 9) return 'props/tower'
@@ -497,6 +506,39 @@ export function pitEdges(map: GameMap, at: Tile) {
   return edgeDirections.filter(([dx, dy]) => terrainAt(map, { x: at.x + dx, y: at.y + dy }) !== 'pit')
 }
 
+/** 共用坑口裁切，岩層沿同一側連續取樣，分區繪製也保持相同紋理。 */
+export function paintPitDepth(ctx: CanvasRenderingContext2D, map: GameMap, pits: readonly Tile[], strata: HTMLImageElement) {
+  if (!pits.length) return
+  ctx.save()
+  ctx.beginPath()
+  ctx.save()
+  ctx.transform(1, .5, -1, .5, 0, -16)
+  for (const { x, y } of pits) ctx.rect(x * 32, y * 32, 32, 32)
+  ctx.restore()
+  ctx.clip()
+  ctx.fillStyle = '#080710'
+  ctx.fill()
+  for (const tile of pits) {
+    const p = project(tile)
+    for (const [dx, dy] of pitEdges(map, tile)) {
+      if (dx + dy >= 0) continue
+      const along = dx ? tile.y : tile.x
+      const across = dx ? tile.x : tile.y
+      ctx.save()
+      ctx.transform(dx - dy, .5, 0, 1, p.x, p.y - 16)
+      ctx.drawImage(strata, along % 8 * 192, across % 4 * 192, 192, 192, 0, 0, 32, 32)
+      const shade = ctx.createLinearGradient(0, 0, 0, 32)
+      shade.addColorStop(0, dx ? '#08071055' : '#08071088')
+      shade.addColorStop(.55, '#080710cc')
+      shade.addColorStop(1, '#080710')
+      ctx.fillStyle = shade
+      ctx.fillRect(0, 0, 32, 32)
+      ctx.restore()
+    }
+  }
+  ctx.restore()
+}
+
 /** 只在深坑外圈露出下陷的岩層。遠側顯示內壁，近側保留狹窄的斷面。 */
 export function paintPit(ctx: CanvasRenderingContext2D, map: GameMap, tile: Tile, rock: HTMLImageElement) {
   for (const [dx, dy] of pitEdges(map, tile)) rockyEdge(ctx, tile, dx, dy, rock)
@@ -515,12 +557,13 @@ function rockyEdge(ctx: CanvasRenderingContext2D, tile: Tile, dx: number, dy: nu
     const t = (down < 0 ? i + .5 : 5.5 - i) / 6
     const x = at.x + across * TILE.width / 2 * t + (n % 7 - 3) * .45
     const y = at.y + down * TILE.height / 2 * (1 - t) + (n % 11 - 5) * .32
-    const w = 10 + n % 8
-    const h = deep ? 14 + n % 9 : w * (.46 + n % 5 * .06)
+    const w = 7 + (n >>> 8) % 12
+    const h = deep ? 12 + (n >>> 3) % 9 : w * (.45 + n % 5 * .04)
     const base = y + (deep ? h * .38 : 1)
     const shadow = ctx.createRadialGradient(x, base, 0, x, base, w * .7)
     shadow.addColorStop(0, '#120911f8')
     shadow.addColorStop(1, 'transparent')
+    ctx.globalAlpha = .54 + (n >>> 14) % 27 / 100
     ctx.fillStyle = shadow
     ctx.beginPath()
     ctx.ellipse(x, base, w * .7, w * .54, 0, 0, Math.PI * 2)

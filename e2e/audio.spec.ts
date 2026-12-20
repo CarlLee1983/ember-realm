@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enterSelectedCharacter, defeatNearestMonster, enterField, openGame, snapshotOf, startNearLevelUp, useBaseRates } from './support'
+import { enterSelectedCharacter, defeatNearestMonster, enterField, openGame, snapshotOf, startNearLevelUp, useBaseRates, loadSave, wardenSave, emptyHotbar } from './support'
 
 const storageKey = 'ember-realm:adventure'
 
@@ -7,6 +7,18 @@ const storageKey = 'ember-realm:adventure'
 const audioOf = (page: Page) => page.evaluate(() => window.__ember!.audio())
 const waitUntilLoaded = (page: Page) => expect.poll(async () => (await audioOf(page)).loaded).toBe(true)
 const hitsOf = async (page: Page) => (await audioOf(page)).cues.hit ?? 0
+
+test('治療不用命中怪物也會出聲，靜音施法時技能仍然生效', async ({ page }) => {
+  const character = { ...wardenSave().character, classId: 'flamespeaker', attributes: { str: 5, dex: 9, con: 8, int: 17, spi: 17 }, hp: 5, mp: 40, satiety: 0 }
+  const hotbar = [{ kind: 'skill', skillId: 'mend' }, ...emptyHotbar.slice(1)]
+  for (const muted of [false, true]) {
+    await loadSave(page, wardenSave({ character, learnedSkills: ['firebolt', 'mend'], hotbar, muted }))
+    await waitUntilLoaded(page)
+    await page.keyboard.press('Digit1')
+    await expect.poll(async () => (await snapshotOf(page)).character?.hp).toBeGreaterThan(5)
+    expect((await audioOf(page)).cues['cast-heal'] ?? 0).toBe(muted ? 0 : 1)
+  }
+})
 
 async function openOptions(page: Page) {
   await page.keyboard.press('KeyO')

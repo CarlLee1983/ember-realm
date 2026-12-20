@@ -101,10 +101,10 @@ test.describe('地城入口', () => {
 
     const dungeon = await snapshotOf(page)
     expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat', 'slag-golem', 'forge-colossus', 'hunt-clay-shell', 'hunt-thorn-marten',
-      'anvil-back', 'bellows-tick', 'chain-rat', 'chain-warden', 'grate-lurker', 'kiln-wasp', 'lock-jaw', 'riveter', 'salt-mummy', 'slag-seer', 'tallow-shade', 'tile-slime',
+    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat', 'slag-golem', 'forge-colossus', 'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
+      'anvil-back', 'bellows-tick', 'chain-rat', 'chain-warden', 'grate-lurker', 'hellhound', 'kiln-wasp', 'lock-jaw', 'riveter', 'salt-mummy', 'slag-seer', 'tallow-shade', 'tile-slime',
     ]))
-    const aggressive = new Set(['magma-imp', 'slag-bat', 'slag-golem', 'riveter', 'anvil-back'])
+    const aggressive = new Set(['magma-imp', 'slag-bat', 'slag-golem', 'riveter', 'anvil-back', 'hellhound'])
     for (const monster of dungeon.monsters) {
       expect(monster.behaviour, monster.kind).toBe(aggressive.has(monster.kind) ? 'aggressive' : 'passive')
     }
@@ -144,7 +144,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     await walkThroughPortal(page, { x: 11, y: 23 }, 'wastes')
     const wastes = await inRegion(page)
     expect(wastes.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(wastes.monsters.map(monster => monster.kind))).toEqual(new Set(['rust-claw', 'soot-bat', 'rust-jerboa', 'ruin-golem', 'rust-crown-lord', 'hunt-scorch-fang', 'hunt-cinder-crow', 'hunt-moss-tapir', 'hunt-kite-rider',
+    expect(new Set(wastes.monsters.map(monster => monster.kind))).toEqual(new Set(['rust-claw', 'soot-bat', 'rust-jerboa', 'ruin-golem', 'rust-crown-lord', 'hunt-scorch-fang', 'hunt-cinder-crow', 'hunt-moss-tapir', 'hunt-kite-rider', 'hunt-gray-werewolf',
       'cactus-hen', 'dust-djinn', 'glass-scorpion', 'jar-hermit', 'mirage-witch', 'oxide-ram', 'sand-ray', 'scrap-scout', 'tin-scarab', 'wheel-reaver', 'wire-hound',
     ]))
     expect(wastes.monsters.find(monster => monster.kind === 'rust-crown-lord')).toMatchObject({ x: 3, y: 50, behaviour: 'passive', boss: true })

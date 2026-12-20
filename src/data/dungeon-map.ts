@@ -67,6 +67,7 @@ export const dungeonMap = parseMap(
     { kind: 'grate-lurker', at: { x: 25, y: 8 } },
     { kind: 'slag-seer', at: { x: 30, y: 10 } },
     { kind: 'chain-warden', at: { x: 26, y: 16 } },
+    { kind: 'hellhound', at: { x: 28, y: 21 } },
   ],
   {
     name: '地城',

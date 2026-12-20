@@ -39,6 +39,7 @@ describe('死亡懲罰：經驗與降級', () => {
     expect(deathOf(events)).toEqual({
       type: 'player-died',
       expLost: 1397,
+      satietyLost: 100,
       levelBefore: 11,
       levelAfter: 11,
       dropped: null,

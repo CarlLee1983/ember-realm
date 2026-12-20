@@ -15,7 +15,8 @@ const roster: Record<typeof bodies[number], readonly [string, Strike, number, Cr
     ['ember-miner', 'blunt', 1.02], ['grate-lurker', 'arrow', 1.06],
   ],
   fur: [
-    ['ash-wolf', 'bite', 1], ['ash-packlord', 'bite', .79], ['rust-jerboa', 'bite', 1.22],
+    ['hunt-gray-werewolf', 'claw', .9, 'rasp'], ['hunt-frost-werewolf', 'claw', .74, 'bellow'],
+    ['hellhound', 'bite', .81, 'rasp'], ['ash-wolf', 'bite', 1], ['ash-packlord', 'bite', .79], ['rust-jerboa', 'bite', 1.22],
     ['canyon-hare', 'bite', 1.17], ['burr-mouse', 'bite', 1.24], ['moss-badger', 'claw', 1.03],
     ['moon-lynx', 'claw', .96], ['wire-hound', 'bite', .92], ['chain-rat', 'bite', 1.13],
     ['hunt-thorn-marten', 'claw', 1.15], ['hunt-ember-claw', 'claw', .99], ['hunt-shade-civet', 'claw', 1.08],
@@ -33,6 +34,8 @@ const roster: Record<typeof bodies[number], readonly [string, Strike, number, Cr
     ['merc-keep-marksman', 'arrow', .93],
   ],
   bone: [
+    ['hunt-bone-swordsman', 'blade', 1.02, 'rattle'], ['hunt-bone-archer', 'arrow', 1.12, 'rattle'],
+    ['hunt-bone-guard', 'blunt', .88, 'rattle'],
     ['bog-bone-beast', 'bite', .84], ['choir-skull', 'spell', 1.16], ['salt-mummy', 'fist', .95, 'moan'],
     ['hunt-ivory-quill', 'arrow', 1.09],
   ],
@@ -82,6 +85,7 @@ const roster: Record<typeof bodies[number], readonly [string, Strike, number, Cr
     ['lotus-leech', 'bite', .99], ['bog-lantern', 'spell', 1.09], ['hunt-bell-toad', 'blunt', .89],
   ],
   cloth: [
+    ['hunt-road-bandit', 'arrow', 1.09], ['hunt-exile-blade', 'blade', 1.11], ['hunt-ember-marksman', 'arrow', .96],
     ['gale-warlock', 'spell', .98], ['ash-priest', 'spell', 1.02], ['dimlight-highpriest', 'spell', .85],
     ['veil-hunter', 'arrow', .95], ['scrap-scout', 'arrow', 1.12], ['mirage-witch', 'spell', 1.06],
     ['sedge-archer', 'arrow', 1.03], ['cliff-slinger', 'arrow', .93], ['wax-acolyte', 'blunt', 1.16],

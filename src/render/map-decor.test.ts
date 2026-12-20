@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import type Phaser from 'phaser'
 import { world } from '../data/world'
 import { blockFloors } from '../data/art'
-import { groundBounds, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
+import { groundBounds, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, paintPitDepth, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
 import { isPier } from './waterfront'
 
 test('每張地圖和近野外都有獨立地景，換區前已排入載入佇列', () => {
@@ -209,6 +209,7 @@ test('石牆用高密度畫布，從四倍石板中央取材，牆帽保持單�
 test('深坑遠側與近側沿用有透明輪廓的完整岩石', () => {
   const rock = { width: 256, height: 256 } as HTMLImageElement
   const stones: number[][] = []
+  const opacity: number[] = []
   const noop = () => {}
   const ctx = {
     save: noop, restore: noop, translate: noop, scale: noop, beginPath: noop,
@@ -217,6 +218,7 @@ test('深坑遠側與近側沿用有透明輪廓的完整岩石', () => {
     drawImage: (image: HTMLImageElement, ...args: number[]) => {
       expect(image).toBe(rock)
       expect(args).toHaveLength(4)
+      opacity.push(ctx.globalAlpha)
       stones.push(args)
     },
   } as unknown as CanvasRenderingContext2D
@@ -224,5 +226,55 @@ test('深坑遠側與近側沿用有透明輪廓的完整岩石', () => {
   expect(stones).toHaveLength(12)
   paintPit(ctx, world.maps.wastes, { x: 9, y: 49 }, rock)
   expect(stones).toHaveLength(24)
+  expect(opacity.every(a => a > .4 && a < .9)).toBe(true)
+  expect(new Set(stones.map(args => args[2])).size).toBeGreaterThan(8)
   expect(Math.max(...stones.slice(12).map(args => args[3]))).toBeLessThan(Math.min(...stones.slice(0,12).map(args => args[3])))
+})
+
+test('鏽蝕荒原的斷牆只留下牆段和崩落的岩石，沒有成排營火或可穿越的拱門', () => {
+  const map = world.maps.wastes
+  const ruins = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
+  const paths = ruins.map(p => landmark('wastes', p, p.size, 'terrain/ruin-1'))
+  expect(new Set(paths)).toEqual(new Set(['terrain/ruin-0', 'props/canyon-rock']))
+  const rocks = ruins.filter((_, i) => paths[i] === 'props/canyon-rock')
+  for (const rock of rocks) {
+    expect(rocks.some(p => Math.abs(p.x - rock.x) + Math.abs(p.y - rock.y) === 1), JSON.stringify(rock)).toBe(false)
+  }
+})
+
+test('近野外和野外深處的旱地樹叢混生闊葉樹與松樹，岸柳留給水邊', () => {
+  const map = world.maps.field
+  const groves = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'building')
+  const paths = groves.map(p => landmark('field', p, p.size, 'terrain/building-0'))
+  expect(new Set(paths)).toEqual(new Set(['props/ash-tree', 'props/pine']))
+})
+
+test('礦坑的零散障礙是採掘設備或礦石，沒有可通行的拱門或孤立的路燈', () => {
+  const map = world.maps.mine
+  const loose = planLandmarks(map).filter(p => map.terrain[p.y][0] !== 'ruin')
+  const props = loose.map(p => landmark('mine', p, p.size, 'terrain/ruin-1'))
+  expect(new Set(props)).toEqual(new Set(['props/minecart', 'props/ore']))
+})
+
+test('四格深坑共用一個坑口，只在兩側各畫兩段向下的岩層', () => {
+  const pits = [{ x: 8, y: 48 }, { x: 9, y: 48 }, { x: 8, y: 49 }, { x: 9, y: 49 }]
+  const stone = { width: 1536, height: 768 } as HTMLImageElement
+  const noop = () => {}
+  let clips = 0, cells = 0
+  const faces: number[][] = []
+  const ctx = {
+    save: noop, restore: noop, beginPath: noop, transform: noop, fill: noop, fillRect: noop,
+    rect: () => cells++, clip: () => clips++, createLinearGradient: () => ({ addColorStop: noop }),
+    drawImage: (image: HTMLImageElement, ...args: number[]) => {
+      expect(image).toBe(stone)
+      faces.push(args)
+    },
+  } as unknown as CanvasRenderingContext2D
+  paintPitDepth(ctx, world.maps.wastes, pits, stone)
+  expect(cells).toBe(4)
+  expect(clips).toBe(1)
+  expect(faces).toHaveLength(4)
+  const first = faces.splice(0)
+  paintPitDepth(ctx, world.maps.wastes, pits.slice(1), stone)
+  expect(faces).toEqual(first.slice(2))
 })

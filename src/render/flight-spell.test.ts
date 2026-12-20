@@ -7,12 +7,12 @@ const warmScene = { textures: { exists: () => true } } as unknown as Phaser.Scen
 
 test('各法術的飛行各有六幀，未知法術共用一套紋理', () => {
   const keys = new Set<string>()
-  for (const id of ['firebolt', 'fireball', 'firestorm', 'frostbind', 'lull', 'hush', 'other']) {
+  for (const id of ['firebolt', 'fireball', 'firestorm', 'frostbind', 'lull', 'hush', 'thunder', 'venom', 'rift-breath', 'hellfire', 'other']) {
     for (let frame = 0; frame < 6; frame++) {
       const key = flightSpellTexture(warmScene, id, frame)
       keys.add(key)
       if (id === 'other') expect(flightSpellTexture(warmScene, 'unknown', frame)).toBe(key)
     }
   }
-  expect(keys.size).toBe(42)
+  expect(keys.size).toBe(66)
 })

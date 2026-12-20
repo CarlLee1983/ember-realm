@@ -1,6 +1,7 @@
 import { classes } from '../data/classes'
 import { items } from '../data/items'
-import type { BuffEffect } from '../data/skills'
+import { enablesRunning } from '../core/speed'
+import { runningHint, type BuffEffect } from '../data/skills'
 import { attributeLabels, statLabels } from './overlay/labels'
 
 const groups: Record<string,string> = {
@@ -17,7 +18,8 @@ export function buffStats(effect: BuffEffect): string {
 
 export function buffUse(effect: BuffEffect): string {
   const group = effect.group && groups[effect.group]
-  return [buffStats(effect), effect.durationMs/1000 + ' 秒', group ? group + '組，後用取代前者' : '重複使用刷新時間'].join(' · ')
+  const rule = group ? group + '組，後用取代前者' : '重複使用刷新時間'
+  return [buffStats(effect), effect.durationMs/1000 + ' 秒', enablesRunning(effect.group) ? rule + '。' + runningHint : rule].join(' · ')
 }
 
 export function buffItemHint(id: string): string {

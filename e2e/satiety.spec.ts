@@ -27,20 +27,23 @@ test('餓了：底部面板與角色視窗顯示飽食度並用警示色，自�
   await loadSave(page, save)
   const food = page.getByRole('region', { name: '冒險狀態' }).getByText(/^飽食 /)
   await expect(food).toHaveText('飽食 10%')
+  await expect(food).toHaveAttribute('title', /100 \/ 1000.*死亡.*100 點.*低於 15%/)
   await expect(food).toHaveCSS('color', 'rgb(255, 155, 130)')
   await page.keyboard.press('KeyC')
   await expect(page.getByTestId('info-satiety')).toHaveText('10%')
+  await expect(page.getByTestId('info-satiety')).toHaveAttribute('title', /死亡.*100 點/)
 
   const before = (await snapshotOf(page)).timeMs
   await expect.poll(async () => (await snapshotOf(page)).timeMs, { timeout: 15_000 }).toBeGreaterThan(before + 6000)
   expect((await snapshotOf(page)).character?.hp).toBe(50)
+  expect((await snapshotOf(page)).character?.satiety).toBe(100)
 
   await page.keyboard.press('KeyC')
   await page.keyboard.press('Tab')
   await selectPackItem(page, '爐邊麵餅')
   await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name: '使用爐邊麵餅' }).click()
 
-  await expect(food).toHaveText(/^飽食 (39|40)%$/)
+  await expect(food).toHaveText('飽食 40%')
   await expect(food).toHaveCSS('color', 'rgb(209, 191, 162)')
   await expect.poll(async () => (await snapshotOf(page)).character?.hp, { timeout: 15_000 }).toBeGreaterThan(50)
 })

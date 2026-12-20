@@ -237,13 +237,17 @@ export async function clickNearestMonster(page: Page) {
   return target
 }
 
-/** 點離角色最近的怪，等到同一隻被打倒。 */
+/** 點最近的怪，等到同一隻被打倒且畫面已呈現最後一刀。 */
 export async function defeatNearestMonster(page: Page) {
+  const kills = async () => (await messagesOf(page)).filter(line => line.startsWith('你擊倒了')).length
+  const before = await kills()
   const target = await clickNearestMonster(page)
   await expect.poll(async () => {
     const { monsters } = await snapshotOf(page)
     return { count: monsters.length, alive: monsters.some(m => m.id === target.id) }
   }, { timeout: 30_000 }).toEqual({ count: target.count - 1, alive: false })
+  // 核心先移除怪物。命中聲、擊倒訊息與升級提示要到接觸幀才出現。
+  await expect.poll(kills).toBeGreaterThan(before)
 }
 
 /** 點地上的掉落物（走過去撿起）；點擊位置由畫面提供，同格多件掉落物時才不會點錯。 */

@@ -49,6 +49,27 @@ export function paintHallFloor(ctx: CanvasRenderingContext2D, map: GameMap, id: 
   }
 }
 
+// 祭壇和棺槨的石階只占用原本的長方形阻擋格，第一格和末格是相對的兩角。
+export function paintPlinth(ctx: CanvasRenderingContext2D, tiles: readonly Tile[], stone: HTMLImageElement, id: string) {
+  const first = tiles[0], last = tiles[tiles.length - 1]
+  const at = project(first)
+  const w = (last.x - first.x + 1) * 32, h = (last.y - first.y + 1) * 32
+  ctx.save()
+  ctx.transform(1, .5, -1, .5, at.x, at.y - 16)
+  for (const edge of [1, 5]) {
+    const width = w - 2 * edge, height = h - 2 * edge
+    ctx.fillStyle = '#100e18'
+    ctx.fillRect(edge, edge, width, height)
+    ctx.translate(-3, -3)
+    ctx.drawImage(stone, stone.width / 4, stone.height / 4, stone.width / 2, stone.height / 2, edge, edge, width, height)
+    ctx.fillStyle = id === 'vault' ? '#2c1d3abb' : '#0f2629b8'
+    ctx.fillRect(edge, edge, width, height)
+    ctx.strokeStyle = id === 'vault' ? '#d4ac6f9c' : '#aeb4a482'
+    ctx.strokeRect(edge, edge, width, height)
+  }
+  ctx.restore()
+}
+
 // 斜光以大廳地坪為錨點，前方的牆和角色照常遮住光束。
 export function skylightTexture(scene: Phaser.Scene) {
   const key = 'hall-skylight'

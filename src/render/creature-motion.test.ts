@@ -8,7 +8,8 @@ import { fullFrameIndex } from './full-frames'
 const roster = [...Object.keys(huntKinds), ...Object.keys(companionKinds)]
 
 it('所有怪物、獵物和同伴都有依原畫挑選的步態', () => {
-  expect(roster).toHaveLength(178)
+  expect(roster).toHaveLength(187)
+  expect(new CreatureMotion('hellhound', 1).gait).toBe('run')
   expect(new CreatureMotion('rift-drake', 1).gait).toBe('wing')
   expect(roster.filter(kind => !gaitOf(huntForm(kind) ?? kind))).toEqual([])
   const profiles = new Set(roster.map(kind => new CreatureMotion(kind, 1).gait))

@@ -9,16 +9,16 @@ import { monsterAct, respawnDue } from './fight'
 import { expireGround, pickUp } from './ground-items'
 import { inSafeZone } from './map'
 import { patrol } from './monster-patrol'
-import { canStrike, chase, walk } from './movement'
-import { isLowSatiety, tickSatiety } from './satiety'
+import { canStrike, chase, settleTimedStep, walk } from './movement'
+import { isLowSatiety } from './satiety'
 import { tickRecords } from './recovery'
 import { castPending, pursue } from './pursuit'
-import { emit, playerStats, reportLoad, type Session } from './session'
+import { classOf, emit, playerStats, reportLoad, type Session } from './session'
 import { isControlled } from './status'
 import { tickStatuses } from './status-tick'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
 import { syncZone } from './places'
-import { speedMultiplier } from './speed'
+import { enablesRunning, speedMultiplier } from './speed'
 import { expireTimedItems } from './timed-items'
 import { takePortal } from './travel'
 
@@ -35,7 +35,12 @@ function playerAct(s: Session, state: CharacterState): CharacterState {
   if (s.pendingSkill?.waitFor === 'recovery') return castPending(s, state, s.pendingSkill.skillId)
   const target = s.pendingSkill?.monsterId ?? s.target
   const monster = s.monsters.find(other => other.id === target)
-  const distance = () => distancePerStep(WALK_SPEED * speedMultiplier(playerStats(s, state).moveSpeed - 100))
+  const distance = () => {
+    const walkStepMs = classOf(s, state).walkStepMs
+    const running = s.buffs.some(({ effect }) => enablesRunning(effect.group))
+    const baseSpeed = walkStepMs && !running ? 1000 / walkStepMs : WALK_SPEED
+    return distancePerStep(baseSpeed * speedMultiplier(playerStats(s, state).moveSpeed - 100))
+  }
   const wanted = s.ground.find(item => item.id === s.pickupTarget)
   if (!monster && wanted) {
     if (canStrike(s.map, s.player, wanted.tile)) pickUp(s, wanted, state)
@@ -77,12 +82,14 @@ export function step(s: Session) {
   const packSize = s.inventory.pack.length
   expireTimedItems(s)
   const aged = s.inventory
-  s.character = tickStatuses(s, expireRecords(s, tickSatiety(s, s.character, STEP_MS)))
+  s.character = tickStatuses(s, expireRecords(s, s.character))
   // playerStats 已快取。限時道具每步都換參照，只有移除、入袋或上限改變才重算負重。
   const beforeAct = playerStats(s, s.character).carryCapacity
   const held = s.inventory
   if (packSize !== aged.pack.length || aged !== held || initialCapacity !== beforeAct) reportLoad(s)
   const moved = playerAct(s, s.character)
+  // 依每格毫秒數步行時，跨步中途加速也會帶著浮點尾差。切區、存檔與互動須判成同一格。
+  if (s.player.route.length && classOf(s, moved).walkStepMs !== undefined) s.player = settleTimedStep(s.player)
   if (s.world.overland) syncZone(s)
   let state = regenFromBuffs(s, companionsAct(s, moved), buffs, companions)
   respawnDue(s)

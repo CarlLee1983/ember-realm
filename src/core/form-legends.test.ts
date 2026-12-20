@@ -63,7 +63,7 @@ describe('四階變身卷軸的傳奇形態', () => {
   it('41 級喪鐘騎士形提供最快攻速，解除後復原', () => {
     const game = start(41)
     const choices = selectableForms(forms, formRules, 4, 41)
-    expect(choices).toHaveLength(36)
+    expect(choices).toHaveLength(44)
     expect(choices.filter(form => (form.modifiers.attackSpeed ?? 0) >= 85).map(form => form.id)).toEqual(['knell-knight'])
     const base = game.snapshot().character!.derived
     expect(game.dispatch({ type: 'use-item', formId: 'knell-knight', itemId })).toEqual({ ok: true })

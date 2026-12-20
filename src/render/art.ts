@@ -8,6 +8,7 @@ import { companionKinds } from '../data/companions'
 import { forms } from '../data/forms'
 import { huntForm } from '../data/hunts'
 import { world } from '../data/world'
+import { enemyArt, enemyElements, hellfireArt } from './enemy-spell'
 import { hitArt } from './melee-fx'
 
 const npcIds = new Set(Object.values(world.maps).flatMap(map => map.npcs.map(npc => npc.id)))
@@ -49,7 +50,7 @@ export const artPaths: readonly string[] = [
     ...Object.keys(monsterArt).map(monsterTexture),
     ...Object.values(itemArt),
     goldArt,
-    hitArt,
+    hitArt, hellfireArt, ...enemyElements.map(enemyArt),
     'illustrations/effects/arrow', 'illustrations/effects/bolt', 'illustrations/effects/recall',
     ...['transform','revert','teleport','level-up','revive','absorb','counter','monster-cast','monster-burst',
       'summon','dismiss','heal','mana','enhance','shatter','boss-fall','slash-steel','slash-knell'].map(id => 'illustrations/effects/' + id),

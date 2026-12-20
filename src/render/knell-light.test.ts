@@ -7,20 +7,22 @@ import { ActorSprite } from './actor-sprite'
 // 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
 vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {} }) }))
 
-function render(index: number, rear: boolean, layer: 'front' | 'back', reduced = false, now = 0) {
+function render(index: number, rear: boolean, layer: 'front' | 'back', reduced = false, now = 0, swingMs?:number|null) {
   const ends: number[][] = [], lights: number[][] = []
   const gradients: number[][] = [], curves: number[][] = []
-  const gradient = () => ({ addColorStop() {} })
+  const strokes: number[][] = [], curls: number[][] = [], stops: string[] = []
+  const gradient = () => ({ addColorStop(offset:number,color:string) { stops.push(offset+color) } })
   const ctx = {
     globalAlpha: 1, globalCompositeOperation: 'source-over',
     save() {}, restore() {}, scale() {}, beginPath() {}, fillRect() {}, fill() {}, closePath() {},
     createLinearGradient(...args:number[]) { gradients.push(args); return gradient() },
     createRadialGradient(x:number, y:number) { lights.push([x,y]); return gradient() },
-    moveTo() {}, lineTo(x:number,y:number) { ends.push([x,y]) }, stroke() {},
+    moveTo() {}, lineTo(x:number,y:number) { ends.push([x,y]) }, lineWidth: 1, stroke() { strokes.push([this.lineWidth,this.globalAlpha]) },
+    bezierCurveTo(...args:number[]) { curls.push(args) },
     quadraticCurveTo(...args:number[]) { curves.push(args); ends.push(args.slice(2)) },
   }
-  drawKnellLight(ctx as unknown as CanvasRenderingContext2D, {index,rear,layer,reduced,now,width:320,height:288})
-  return {ends,lights,gradients,curves,alpha:ctx.globalAlpha}
+  drawKnellLight(ctx as unknown as CanvasRenderingContext2D, {index,rear,layer,reduced,now,swingMs,width:320,height:288})
+  return {ends,lights,gradients,curves,strokes,curls,stops,alpha:ctx.globalAlpha}
 }
 
 it('待機的劍光止於原畫劍尖，背面沒有眼光', () => {
@@ -156,4 +158,68 @@ it.each([
   if (eye) expect(front.lights).toContainEqual(eye)
   else expect(front.lights).toHaveLength(5)
   expect(render(index,rear,'back').gradients).toEqual([blade])
+})
+
+it('正面胸甲裂縫與背面披風領口分別跟隨待機和受擊偏移', () => {
+  for (const [index,x,y,bx,by] of [[8,142,145,163,116],[16,145,136,172,122],[17,134,162,142,128]]) {
+    const front = render(index,false,'front',true)
+    const rear = render(index,true,'front',true)
+    expect(front.lights).toContainEqual([x,y])
+    expect(rear.lights).not.toContainEqual([x,y])
+    expect(rear.ends).toContainEqual([bx,by])
+  }
+})
+
+it('肩焰從頭盔兩側升起，隨時間流動，減少動態時只留固定甲光與劍光', () => {
+  for (const rear of [false,true]) {
+    const {curls} = render(8,rear,'back')
+    expect(curls.some(([,,,,x,y]) => x<125 && y<97)).toBe(true)
+    expect(curls.some(([,,,,x,y]) => x>177 && y<90)).toBe(true)
+    expect(render(8,rear,'back',false,400).curls).not.toEqual(curls)
+    expect(render(8,rear,'back').curls).toEqual(curls)
+    for (let i=0;i<18;i++) {
+      expect(render(i,rear,'back',true).curls).toHaveLength(0)
+      expect(render(i,rear,'front',true)).toEqual(render(i,rear,'front',true,800))
+    }
+  }
+})
+
+it('劈砍劍弧有寬火光和亮邊，落刃最強，收勢時減弱', () => {
+  for (const rear of [false,true]) {
+    const intensity = (index:number) => render(index,rear,'back').strokes
+      .reduce((sum,[width,opacity]) => sum+width*opacity,0)
+    expect(intensity(12)).toBeGreaterThan(5)
+    expect(intensity(12)).toBeGreaterThan(intensity(11))
+    expect(intensity(12)).toBeGreaterThan(intensity(13))
+    expect(intensity(13)).toBeGreaterThan(intensity(14))
+    expect(intensity(15)).toBe(0)
+  }
+})
+
+it('正面熔光沿胸甲裂紋移動，但光源不會滑出甲片', () => {
+  const idle = render(8,false,'front')
+  const later = render(8,false,'front',false,450)
+  expect(later.stops).not.toEqual(idle.stops)
+  expect(later.lights).toEqual(idle.lights)
+})
+
+it.each([
+  [false,[187,57],[81,83],[27,175]],
+  [true,[209,65],[72,77],[50,166]],
+] as const)('背面 %s 的前景劍弧由高舉繞過頭頂，穿過第 12 格劍尖到命中點，隨後熄滅', (rear,high,mid,hit) => {
+  const arc = (index:number,ms:number,reduced=false) => render(index,rear,'front',reduced,1000,ms)
+  const contact = arc(13,0)
+  expect(contact.gradients).toContainEqual([...high,...hit])
+  expect(contact.ends).toContainEqual(mid)
+  expect(contact.ends).toContainEqual(hit)
+  const lead = (ms:number) => arc(12,ms).gradients.find(g => g[0]===high[0] && g[1]===high[1])!
+  expect(lead(-45).slice(2)).toEqual(mid)
+  expect(lead(-25).slice(2)).toEqual(mid)
+  expect(lead(-5).slice(2)).toEqual(mid)
+  expect(arc(12,-25).stops).not.toEqual(arc(12,-5).stops)
+  expect(arc(11,-65).gradients.some(([x,y]) => x===high[0] && y===high[1])).toBe(false)
+  expect(arc(12,-5).ends.every(([x,y]) => x>=mid[0]-16 || y>hit[1])).toBe(true)
+  expect(render(13,rear,'front',false,1000,null).gradients).not.toContainEqual([...high,...hit])
+  expect(arc(13,0,true).gradients).not.toContainEqual([...high,...hit])
+  expect(arc(14,105).gradients).not.toContainEqual([...high,...hit])
 })

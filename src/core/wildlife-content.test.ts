@@ -8,14 +8,14 @@ import { scaledExp } from './rates'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 
-it('前四區各有十六種獨有生物，後四區各有十七種（含首領與溫馴生物）', () => {
+it('地城和後四區各有十七種獨有生物，其餘各有十六種（含首領與溫馴生物）', () => {
   const roster = trainingZones.flatMap(zone => {
     const kinds = [...zone.shallow, ...zone.deep, ...zone.tame, zone.boss]
-    expect(kinds, zone.name).toHaveLength(['dead-mine', 'grey-marsh', 'scorch-canyon', 'dim-temple'].includes(zone.id) ? 17 : 16)
+    expect(kinds, zone.name).toHaveLength(['dungeon', 'dead-mine', 'grey-marsh', 'scorch-canyon', 'dim-temple'].includes(zone.id) ? 17 : 16)
     return kinds
   })
-  expect(new Set(roster).size).toBe(132)
-  expect(new Set(roster.map(id => monsterKinds[id]!.name)).size).toBe(132)
+  expect(new Set(roster).size).toBe(133)
+  expect(new Set(roster.map(id => monsterKinds[id]!.name)).size).toBe(133)
   expect(new Set(roster)).toEqual(new Set(Object.keys(monsterKinds)))
 })
 
@@ -32,9 +32,16 @@ it('經由任一切換點進入練功地圖，落腳格都在主動怪初始視�
   }
 })
 
-it('地城淺處的新怪也能掉落雙刃與迴旋刃，深處保有較高掉率', () => {
+it.each(['tallow-shade', 'salt-mummy'])('地城淺處的 %s 掉落熔渣燈杖，保留另一欄迴旋刃', kind => {
+  const drops = monsterKinds[kind]!.loot!.entries.map(entry => entry.itemId)
+  expect(drops).toContain('slag-lampstaff')
+  expect(drops).toContain('slag-whirl')
+  expect(drops).not.toContain('slag-knives')
+})
+
+it('地城淺處也能掉落雙刃、燈杖與迴旋刃，深處保有較高掉率', () => {
   const dungeon = trainingZones.find(zone => zone.id === 'dungeon')!
-  for (const weapon of ['slag-knives', 'slag-whirl']) {
+  for (const weapon of ['slag-knives', 'slag-lampstaff', 'slag-whirl']) {
     const bestRatio = (kinds: readonly string[]) => Math.max(...kinds.map(id =>
       monsterKinds[id].loot?.entries.find(entry => entry.itemId === weapon)?.ratio ?? 0))
     expect(bestRatio(dungeon.shallow)).toBeGreaterThan(0)

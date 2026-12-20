@@ -1,7 +1,10 @@
 import type Phaser from 'phaser'
+import { hellfireArt } from './enemy-spell'
 
 const palettes = {
   'rift-breath': ['#087478', '#65eed8', '#ffebb1'],
+  thunder: ['#3d2caa', '#a088ff', '#ecfaff'],
+  venom: ['#3c740b', '#abeb23', '#ffffb5'],
   firebolt: ['#ed3610', '#ff9a15', '#fff896'],
   fireball: ['#c41d06', '#ff650a', '#ffdf44'],
   firestorm: ['#ba083e', '#ff3728', '#ffb63c'],
@@ -104,7 +107,25 @@ function draw(ctx: CanvasRenderingContext2D, spell: Spell, frame: number) {
       ctx.fillRect(-distance, y, i % 3 + 1, 1.5)
     }
   }
-  if (fire) {
+  if (spell === 'thunder') {
+    for (const side of [-1, 1]) {
+      const bend = side * (6 + 4 * wave)
+      shape(mid, -40, -bend, -20, 2, -23, bend, -6, -4, -7, -10, 9, 0, -11, 9, -10, 3, -28, bend + 2)
+      shape(light, -38, -bend, -16, 4, -12, -5, 9, 0, -10, 0, -15, 7)
+    }
+    star(3, 0, 9)
+  } else if (spell === 'venom') {
+    for (let i = 0; i < 7; i++) {
+      const x = i ? -(i * 5 + frame * 2) % 34 : 0
+      const y = i ? Math.sin(i * 4 + angle) * 9 : 0
+      const radius = i ? 2 + i % 3 : 8
+      ctx.fillStyle = mid
+      ctx.beginPath()
+      ctx.arc(x, y, radius, 0, turn)
+      ctx.fill()
+      star(x - 1, y - 1, radius / 2)
+    }
+  } else if (fire) {
     for (const sign of [-1, 1]) {
       const h = size * sign
       const tip = -34 + 5 * wave * sign
@@ -153,6 +174,17 @@ function draw(ctx: CanvasRenderingContext2D, spell: Spell, frame: number) {
 }
 
 export function flightSpellTexture(scene: Phaser.Scene, id: string, frame: number): string {
+  if (id === 'hellfire') {
+    const key = 'spell-hellfire-' + frame
+    if (!scene.textures.exists(key)) {
+      const source = scene.textures.get(hellfireArt).getSourceImage() as HTMLImageElement
+      const w = source.width / 2, h = source.height / 3
+      const texture = scene.textures.createCanvas(key, w, h)!
+      texture.getContext().drawImage(source, frame % 2 * w, Math.floor(frame / 2) * h, w, h, 0, 0, w, h)
+      texture.refresh()
+    }
+    return key
+  }
   const spell = Object.hasOwn(palettes, id) ? id as Spell : 'arcane'
   const key = `spell-${spell}-${frame}`
   if (!scene.textures.exists(key)) {

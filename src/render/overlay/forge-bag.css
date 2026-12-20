@@ -279,3 +279,41 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
 #overlay .forge-bag .fb-tile[data-enhance=safe] { border-color: #f4cc78; box-shadow: inset 0 0 8px #e9ac425e; }
 #overlay .forge-bag .fb-tile[data-enhance=risk] { border-color: #ff8169; box-shadow: inset 0 0 8px #d83d3066; }
 #overlay .forge-bag .fb-tile[data-enhance=invalid] { opacity: .5; cursor: not-allowed; }
+
+#overlay .fb-tip {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(264px, 42vw);
+  padding: 8px 12px;
+  border: 1px solid #815328;
+  box-shadow: inset 0 0 0 2px #fff0ca, 0 3px 10px #15090399;
+  background: var(--paper, #faedce);
+  color: #402614;
+  font: 14px/1.5 system-ui;
+  text-shadow: none;
+}
+#overlay .fb-tip .item-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: bold 18px/1.3 var(--serif);
+  color: #592414;
+}
+#overlay .fb-tip .gain { color: #125138; }
+#overlay .fb-tip .loss { color: #842118; }
+#overlay .fb-deltas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+html[data-ui=b] #overlay .window.forge-bag .fb-status:has(.fb-deltas) {
+  padding-inline: 10px 2px;
+  line-height: 18px;
+}
+#overlay .forge-bag:not(.fb-expanded) .fb-wear > :not([data-testid=item-bonuses],.fb-wearing) {
+  display: none;
+}

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { classes } from '../data/classes'
 import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
+import { items } from '../data/items'
+import { monsterKinds } from '../data/monsters'
+import { skills } from '../data/skills'
+import { effectiveBonuses } from './enhancement'
 import { createGame, type Game } from './game'
 import { enhancedName } from './items'
 import { parseMap, type NpcDef } from './map'
 import { mulberry32 } from './random'
-import { collectUntil, createGameWithInventory, gearData, noGear, singleMapWorld, testClasses, testItems, testSkills, wearing, type InventoryFixture } from './test-support'
+import { collectUntil, createGameWithInventory, gearData, noGear, scriptedRandom, singleMapWorld, testClasses, testItems, testSkills, wearing, type InventoryFixture } from './test-support'
 
 const baseStats = { meleeDamage: 15, meleeHit: 21, rangedDamage: 10, rangedHit: 11, dodge: 10, defense: 6, hpMax: 110, hpRegen: 6, magicDamage: 0, mpMax: 34, mpRegen: 4, magicResist: 0, attackSpeed: 100, moveSpeed: 100, damageReduction: 0, companionPowerPct: 0, healBonus: 0, carryCapacity: 90 }
 
@@ -24,7 +29,45 @@ const derivedOf = (game: Game) => game.snapshot().character?.derived
 const packOf = (game: Game) => game.snapshot().inventory.pack.map(({ item }) => [item.id, item.enhancement])
 
 describe('實例的有效加成', () => {
-  it('武器每階加武器攻擊：短劍 +3 身上時近戰傷害 15 + 4 + 3', () => {
+  it('餘燼長劍從 +0 到 +10 的攻擊，過 +6 後每階增幅提高', () => {
+    const rules = { items, slots: equipmentSlots, enhancement: enhancementData }
+    const attack = Array.from({ length: 11 }, (_, enhancement) => effectiveBonuses(rules, { itemId: 'cinder-blade', enhancement }).weaponAttack)
+    expect(attack).toEqual([10, 11, 12, 13, 14, 15, 16, 20, 26, 35, 50])
+  })
+
+  it('所有武器 +10 只加 40 武器攻擊，法杖改加 40 魔法傷害；防具仍每階加 1 防禦', () => {
+    const rules = { items, slots: equipmentSlots, enhancement: enhancementData }
+    for (const [itemId, def] of Object.entries(items)) {
+      if (def.kind !== 'weapon') continue
+      const key = def.weaponType === 'staff' ? 'magicDamage' : 'weaponAttack'
+      expect(effectiveBonuses(rules, { itemId, enhancement: 10 }), itemId).toEqual({ ...def.bonuses, [key]: (def.bonuses?.[key] ?? 0) + 40 })
+    }
+    expect(effectiveBonuses({ ...rules, items: testItems }, { itemId: 'vest', enhancement: 10 })).toEqual({ defense: 13 })
+  })
+
+  it('未設定累計表時沿用每階加成', () => {
+    const weapon = { safeLevel: 6, perLevel: { key: 'weaponAttack', amount: 2 } } as const
+    const enhancement = { ...enhancementData, classes: { ...enhancementData.classes, weapon } }
+    const game = createGameWithInventory(parseMap(rows, { x: 0, y: 0 }), { gold: 0, pack: [entry('sword', 10)], ...noGear }, { enhancement })
+    expect(game.snapshot().inventory.pack[0].item.bonuses).toEqual({ weaponAttack: 24 })
+  })
+
+  it('40 級守爐衛試穿與實裝 +10 餘燼長劍，對鏽爪蜥的攻擊事件與實扣 HP 相符', () => {
+    const map = parseMap(rows, { x: 0, y: 0 }, [{ kind: 'rust-claw', at: { x: 1, y: 0 } }])
+    const game = createGameWithInventory(map, { gold: 0, pack: [entry('cinder-blade', 10)], ...noGear }, {
+      items, skills, classes, monsterKinds, character: { level: 40 }, random: scriptedRandom(0.5),
+    })
+    const preview = game.snapshot().inventory.pack[0].statsIfEquipped
+    expect(preview).toMatchObject({ meleeDamage: 66 })
+    expect(game.dispatch({ type: 'equip', itemId: 'cinder-blade', enhancement: 10, slot: 'weapon' })).toEqual({ ok: true })
+    expect(derivedOf(game)).toEqual(preview)
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    const attacks = collectUntil(game, events => events.some(event => event.type === 'attack' && event.attacker.kind === 'player'))
+    expect(attacks).toContainEqual(expect.objectContaining({ type: 'attack', attacker: { kind: 'player' }, hit: true, damage: 46 }))
+    expect(game.snapshot().monsters[0].hp).toBe(394)
+  })
+
+  it('武器強化加武器攻擊：短劍 +3 身上時近戰傷害 15 + 4 + 3', () => {
     const game = townGame({ ...wearing({ weapon: { itemId: 'sword', enhancement: 3 } }) })
 
     expect(derivedOf(game)).toEqual({ ...baseStats, meleeDamage: 22 })
@@ -168,6 +211,20 @@ describe('強化資料的檢查', () => {
     expect([enhancementData.classes.weapon.safeLevel, enhancementData.classes.armor.safeLevel]).toEqual([6, 4])
     expect([5, 6, 7, 8, 9, 10].map(level => enhancementData.successRates[level])).toEqual([0.6, 0.5, 0.45, 0.35, 0.25, 0.15])
     expect(enhancementData.blazeWeights).toEqual([1, 1, 1])
+  })
+
+  it('累計表從零起算，直到上限都要有嚴格遞增的整數；下調上限可保留後段', () => {
+    const { weapon, armor } = enhancementData.classes
+    const createWith = (cumulativeLevels: number[]) => create({ ...enhancementData, maxLevel: 7, classes: { armor, weapon: { ...weapon, cumulativeLevels } } })
+    const valid = [0, 1, 2, 3, 4, 5, 6, 10]
+    expect(() => create({ ...enhancementData, maxLevel: 7 })).not.toThrow()
+    const sparse = valid.slice()
+    delete sparse[3]
+    const short = valid.slice(0, 7)
+    const invalidEnds = [5, 6, 7.5, Infinity, NaN].map(value => [...short, value])
+    for (const invalid of [sparse, short, [-1, ...valid.slice(1)], ...invalidEnds]) {
+      expect(() => createWith(invalid)).toThrow('累計')
+    }
   })
 
   it('欄位資料標明強化類別與必要旗標', () => {

@@ -2,7 +2,7 @@ import { huntingSpecialties } from './hunting-specialties'
 import type { MonsterKinds, MonsterSpell, OrdinaryMonsterKind } from './monsters'
 
 type Hex = 'slow' | 'sleep' | 'bind' | 'dot' | 'silence'
-type Tactic = 'guard' | 'swift' | 'brawl' | 'shot' | 'reach' | 'sniper' | 'ambush' | 'volley' | 'pierce' | 'slam' | 'breath' | 'cast' | Hex
+type Tactic = 'guard' | 'swift' | 'brawl' | 'shot' | 'reach' | 'sniper' | 'ambush' | 'volley' | 'pierce' | 'slam' | 'breath' | 'fire-breath' | 'cast' | Hex
 const hexes = { slow: '減速', sleep: '睡眠', bind: '束縛', dot: '持續傷害', silence: '沉默' }
 
 function tactics(base: OrdinaryMonsterKind, tactic: Tactic, skillName: string): Partial<OrdinaryMonsterKind> {
@@ -34,6 +34,16 @@ function tactics(base: OrdinaryMonsterKind, tactic: Tactic, skillName: string): 
         range: 2, castMs: 1200, shape: { kind: 'self-circle', radius: 2, maxTargets: 3 },
         effect: { kind: 'strike', damageMultiplier: 1.2, hitBonus: 5 },
       }),
+    }
+    case 'fire-breath': return {
+      spells: [{
+        opening: true, chance: 1, cooldownMs: 7200,
+        skill: {
+          ...cast, name: skillName, description: '朝鎖定的方向噴出四格獄火，側移可避開吐息',
+          castMs: 1200, spell: true, shape: { kind: 'line', length: 4, width: 1, maxTargets: 4 },
+          effect: { kind: 'magic-damage', power: Math.round(base.attack * 1.2) },
+        },
+      }],
     }
     case 'breath': return {
       moveSpeed: base.moveSpeed + 1,
@@ -83,9 +93,10 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     const base = kinds[template]
     if (!base || base.boss || base.tame || !base.loot) throw new Error(name + ' 需要同區的一般怪資料')
     const entries = base.loot.entries.filter(({ itemId }) => itemId !== 'rust-claw-shard' && itemId !== 'dead-wick' && !itemId.startsWith('transform-scroll-'))
-    // 地城淺處的施法者（獸脂燭魂）掉燈杖，其他新怪掉雙刃。深處保有較高掉率。
+    // 地城淺處的獸脂燭魂與鹽封屍掉燈杖，其餘掉雙刃。兩者共用同一個掉落欄位。
     if (template === 'magma-imp' || template === 'slag-bat') {
-      entries.push({ itemId: tactic === 'cast' ? 'slag-lampstaff' : 'slag-knives', ratio: 0.5 }, { itemId: 'slag-whirl', ratio: 0.7 })
+      const weapon = tactic === 'cast' || tactic === 'silence' ? 'slag-lampstaff' : 'slag-knives'
+      entries.push({ itemId: weapon, ratio: 0.5 }, { itemId: 'slag-whirl', ratio: 0.7 })
     }
     return {
       ...base, name, behaviour: sightRange ? 'aggressive' : 'passive', sightRange,
@@ -132,6 +143,7 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'riveter': species('鉚釘射手', 'slag-golem', 3, 'sniper'),
     'anvil-back': species('砧背獸', 'slag-golem', 3, 'guard'),
     'chain-warden': species('鎖獄衛', 'slag-golem', 0, 'bind', '獄鏈'),
+    hellhound: { ...species('地獄犬', 'slag-golem', 2, 'fire-breath', '獄火吐息'), exp: 60, idlePatrol: false },
     'slag-seer': species('渣晶先知', 'slag-golem', 0, 'cast', '碎晶'),
     // 鏽蝕荒原
     'tin-scarab': { ...species('錫翅金龜', 'rust-claw', 0, 'guard'), defense: 17, magicResist: 10 },

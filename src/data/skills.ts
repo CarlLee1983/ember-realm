@@ -261,6 +261,8 @@ export interface SkillDef {
 
 export type Skills = Readonly<Record<string, SkillDef>>
 
+export const runningHint = '任一加速組生效即跑步，兩組共用跑步基速'
+
 /**
  * 各職業的技能；鍵是快捷欄與存檔引用的 id。哪個職業幾級學得會、怎麼取得，見職業資料的技能清單與技能書（src/data/items.ts）。
  * 數值是初始建議，由平衡測試與試玩調整。
@@ -760,7 +762,7 @@ export const skills: Skills = {
   },
   'swift-wind': {
     name: '疾行術',
-    description: '180 秒內攻擊與移動速度各 +25。與綠色藥水、強效綠色藥水只保留最後一次效果，時間重算',
+    description: '180 秒內攻擊與移動速度各 +25。與綠色藥水、強效綠色藥水只保留最後一次效果，時間重算。' + runningHint,
     mpCost: 12,
     cooldownMs: 10_000,
     spell: true,

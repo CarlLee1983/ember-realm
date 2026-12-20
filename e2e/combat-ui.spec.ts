@@ -199,6 +199,7 @@ test.describe('飛行動畫', () => {
     await expect(hint).toBeHidden()
     await expect(canvas).toHaveCSS('cursor', normal)
     expect((await snapshotOf(page)).character?.mp).toBe(before.character?.mp)
+    expect(await page.evaluate(() => window.__ember!.audio().cues['cast-fire'] ?? 0)).toBe(0)
 
     await page.keyboard.press('Digit1')
     await expect(hint).toBeVisible()
@@ -207,6 +208,7 @@ test.describe('飛行動畫', () => {
     expect((await snapshotOf(page)).player.target).toBeNull()
     await expect.poll(async () => (await hudOf(page)).flights.spell, { timeout: 15_000 }).toBe(1)
 
+    await expect.poll(() => page.evaluate(() => window.__ember!.audio().cues['cast-fire'])).toBe(1)
     const locked = await clickNearestMonster(page)
     await expect.poll(async () => (await snapshotOf(page)).player.target).toBe(locked.id)
     await page.keyboard.press('Digit1')

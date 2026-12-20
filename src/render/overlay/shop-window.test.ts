@@ -273,13 +273,15 @@ it.each(['數量','價格','距離','追蹤','頁籤','捲動','不同列'])('�
   const {click,dispatch,pack,npcs,tracking,button} = shop(4)
   const label = '選擇灰燼甲殼'
   click(label,1)
+  const second = button(kind === '不同列' ? '選擇+1 鐵頂盔' : label)!
   if (kind === '數量') pack[0].quantity--
   if (kind === '價格') npcs[0].sellFactor = 2
   if (kind === '距離') npcs[0].inReach = false
   if (kind === '追蹤') tracking.trackedRecipeId = 'veil-fang'
   if (kind === '頁籤') click('購買')
   if (kind === '捲動') button(label)!.parent!.parent!.scrollTop++
-  click(kind === '不同列' ? '選擇+1 鐵頂盔' : label,2)
+  // 切頁會同步重繪，直接投遞第二下到事件原本指向的按鈕。
+  second.onclick!({ detail:2 })
   if (button('確認賣出')) click('確認賣出')
   expect(dispatch).not.toHaveBeenCalled()
 })

@@ -7,7 +7,7 @@ import type { Game, Snapshot } from '../../core/game'
 import { hotbarPageSize } from '../../core/hotbar'
 import type { ClassSkillSnapshot } from '../../core/learning'
 import { hotbarPages } from '../hotbar-page'
-import { loadLabels, loadSummary } from '../item-labels'
+import { loadLabels, loadSummary, satietyHint } from '../item-labels'
 import { reputationColors, textColors } from '../theme'
 import { createAllocator, type Allocator } from './allocator'
 import { button, el } from './dom'
@@ -129,7 +129,7 @@ export function createForgeCharacter(root: HTMLElement, game: Game, showEquipped
     else preview.remove()
     actions()
   }
-  function refresh({ character: c, inventory, companionSlots, form: active }: Snapshot, opening: boolean) {
+  function refresh({ character: c, inventory, companionSlots, form: active, casualMode }: Snapshot, opening: boolean) {
     if (!c) return
     const key = JSON.stringify([c.level, c.unspentPoints, c.attributes, c.classId])
     if (opening || key !== shape) {
@@ -156,7 +156,9 @@ export function createForgeCharacter(root: HTMLElement, game: Game, showEquipped
     write(rep, c.reputation + '（' + reputationLabels[c.reputationTier] + '）')
     rep.style.color = reputationColors[c.reputationTier]
     write(load, loadSummary(inventory.weight, inventory.capacity) + ' ' + loadLabels[inventory.load])
-    write(hunger, Math.floor(c.satiety / c.satietyMax * 100) + '%')
+    write(hunger, Math.floor(c.satiety * 100 / c.satietyMax) + '%')
+    const hint = satietyHint(c.satiety, casualMode)
+    if (hunger.title !== hint) hunger.title = hint
     hunger.style.color = c.satietyLow ? textColors.levelUp : ''
     write(party, companionSlots.used + ' / ' + companionSlots.total)
     write(essence, c.essenceUsed + ' / ' + c.essenceLimit)

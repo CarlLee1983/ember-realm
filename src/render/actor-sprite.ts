@@ -1,6 +1,7 @@
 import { profiles } from '../data/impact-profiles'
 import { drawWardenBlade } from './warden-blade'
 import type Phaser from 'phaser'
+import { knellFrame } from './knell-motion'
 import { drawKnellLight } from './knell-light'
 import { createActorShadow } from './actor-shadow'
 import type { Gait } from './creature-gaits'
@@ -10,6 +11,7 @@ import { actorAlphaThreshold, feetOrigin } from './actor-bounds'
 import { CreatureMotion, hoverFrame } from './creature-motion'
 import { TILE } from './iso'
 import { fullFrameImage, fullFrameIndex, fullFrameKey, fullFrameRegion, reactionImage } from './full-frames'
+import { flightMs } from './projectile'
 import { attackMs, contactMs, releaseMs, poseTime, maxFrameMs } from './frame-clock'
 
 export type Pose = 'idle' | 'move' | 'attack'
@@ -167,7 +169,7 @@ export class ActorSprite {
   }
 
   /** 每幀呼叫：at 是腳底的世界像素座標。 */
-  update(now: number, at: Point, depth: number, dashed = false, drawnAt = at) {
+  update(now: number, at: Point, depth: number, dashed = false, drawnAt = at, breath?: { toward: Point; progress: number }) {
     const { last } = this
     if (this.attackElapsed(now) === undefined) this.attack = undefined
     if (last && (last.x !== at.x || last.y !== at.y)) {
@@ -191,10 +193,13 @@ export class ActorSprite {
         if (!this.attack) this.face(dx, dy)
       }
     }
-    if (this.attack && this.attack.presentedAt === undefined) this.aimAt(this.attack.toward, at)
+    // 火道在出招時已固定嘴尖偏移。追擊中重新瞄準會讓嘴翻到火道另一側。
+    const fixedJet = this.creature.kind === 'hellhound' && this.attack?.kind === 'spell' && !reducedFieldMotion()
+    if (this.attack && this.attack.presentedAt === undefined && !fixedJet) this.aimAt(this.attack.toward, at)
     this.last = at
     this.container.setPosition(drawnAt.x, drawnAt.y).setDepth(depth)
-    this.applyPose(now)
+    if (breath) this.aimAt(breath.toward, at)
+    this.applyPose(now, breath?.progress)
     this.display.project(drawnAt, this.creature.gait)
   }
 
@@ -266,6 +271,7 @@ export class ActorSprite {
   fade(alpha: number, sink: number) {
     this.container.setAlpha(alpha)
     this.image.y = sink
+    this.lights?.setY(sink)
     this.display.fade(alpha)
   }
 
@@ -324,7 +330,7 @@ export class ActorSprite {
   private aimAt(toward: Aim, from: Point) {
     const target = typeof toward === 'function' ? toward() : toward
     // 正上或正下的吐息使用朝左的原畫，與氣流起點一致。
-    if (this.creature.kind === 'rift-drake' && target.x === from.x) this.image.setFlipX(false)
+    if ((this.creature.kind === 'rift-drake' || this.creature.kind === 'hellhound') && target.x === from.x) this.image.setFlipX(false)
     this.face(target.x - from.x, target.y - from.y)
   }
 
@@ -338,6 +344,11 @@ export class ActorSprite {
     if (!this.reactionMs(now)) this.impact = undefined
     this.aimAt(toward, from)
     this.attack = { start: now, kind, toward, contactAt, ...look }
+  }
+
+  // 包含長幀跨過收勢、尚待 update 清掉最後一格的情況。
+  get hasMeleeSwing() {
+    return this.attack?.kind === 'melee'
   }
 
   pose(now: number): Pose {
@@ -375,21 +386,31 @@ export class ActorSprite {
     return impact.frame === null || age < impact.duration * hold ? 0 : 1
   }
 
-  private applyPose(now: number) {
+  private applyPose(now: number, charge?: number) {
     const { attack } = this
     const elapsed = this.attackElapsed(now)
     const time = attack && elapsed !== undefined ? poseTime(elapsed, attack.contactAt) : undefined
     const sheet = fullFrameKey(this.texture, attack?.appearance ?? this.appearance, attack?.kind, this.rear)
     const contact = attack && attack.presentedAt === undefined && now - attack.start >= attack.contactAt
+    const knell = sheet === 'frames/forms/knell-knight' || sheet === 'frames/forms/knell-knight-rear'
     const walked = this.steps(now)
     const reduced = reducedFieldMotion()
-    const index = contact || attack?.presentedAt === now ? 13 : !attack && !walked
+    let index = contact || attack?.presentedAt === now ? 13 : !attack && !walked
       ? hoverFrame(this.creature.form ?? this.creature.kind, now, this.creature.instance, reduced)
       : fullFrameIndex(this.creature.gait, walked, time, attack?.kind, reduced)
+    // 長幀補畫接觸時，從看見第 13 格才開始退火，不延長攻擊本身。
+    const swingMs = knell && !reduced && attack?.kind === 'melee' && elapsed !== undefined
+      ? attack.presentedAt === undefined ? Math.min(0, elapsed - attack.contactAt) : now - attack.presentedAt
+      : undefined
+    if (swingMs !== undefined) index = knellFrame(swingMs, attack?.contactAt)
+    // 地獄犬的 9～11 格是吸氣、抬頭。噴火期間保持嘴張開，側移落空時也播完。
+    if (!reduced && charge !== undefined) index = charge < .35 ? 9 : charge < .7 ? 10 : 11
+    if (!reduced && this.creature.kind === 'hellhound' && attack?.kind === 'spell' && time !== undefined) {
+      index = time < releaseMs - 50 ? 11 : time < releaseMs ? 12 : time < releaseMs + flightMs || contact ? 13 : 14
+    }
     const reaction = this.impactPose(now, sheet)
     const shown = this.display.show(this.texture, sheet, index, reaction, reduced)
     if (shown && contact) attack.presentedAt = now
-    const knell = sheet === 'frames/forms/knell-knight' || sheet === 'frames/forms/knell-knight-rear'
     const displayedReaction = shown ? this.display.shownReaction : null
     if (this.impact && displayedReaction !== null) {
       this.impact.frame = displayedReaction
@@ -399,7 +420,7 @@ export class ActorSprite {
       this.lights ??= this.createLights()
       // 16、17 僅用來查光位，角色圖集仍維持原本 16 格。
       const lightIndex = displayedReaction === null ? this.display.shownIndex : 16 + displayedReaction
-      this.lights.show(lightIndex,this.rear,now,reduced)
+      this.lights.show(lightIndex,this.rear,now,reduced,lightIndex === index ? swingMs : undefined)
     } else if (this.lights) {
       this.lights.destroy()
       this.lights = undefined
@@ -420,16 +441,20 @@ export class ActorSprite {
     })
     let previous = ''
     return {
-      show(index:number,rear:boolean,now:number,reduced:boolean) {
+      show(index:number,rear:boolean,now:number,reduced:boolean,swingMs?:number) {
         // 光層與姿勢同步換格，只有緩慢明暗變化時降低重畫頻率。
-        const key = [index,rear,reduced ? 'still' : Math.floor(now/80)].join('/')
+        const sweeping = swingMs !== undefined && swingMs >= -95 && swingMs <= 100
+        const key = [index,rear,reduced ? 'still' : sweeping ? 's'+swingMs : Math.floor(now/80)].join('/')
         for (const { light, layer, ctx } of layers) {
           light.setScale(image.displayWidth/width).setFlipX(image.flipX)
           if (previous === key) continue
           ctx.clearRect(0,0,width,height)
-          drawKnellLight(ctx,{index,rear,now,reduced,width,height,layer})
+          drawKnellLight(ctx,{index,rear,now,reduced,width,height,layer,swingMs:swingMs ?? null})
         }
         previous = key
+      },
+      setY(y: number) {
+        for (const { light } of layers) light.y = y
       },
       destroy() {
         for (const { light } of layers) light.destroy()

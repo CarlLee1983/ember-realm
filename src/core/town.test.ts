@@ -212,7 +212,7 @@ describe('世界資料', () => {
     expect(kindsOf(field)).toHaveLength(28)
     expect(kindsOf(field)).toEqual(expect.arrayContaining(fieldOriginals))
     expect(behaviours(fieldOriginals)).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
-    expect(kindsOf(dungeon)).toHaveLength(15)
+    expect(kindsOf(dungeon)).toHaveLength(16)
     expect(kindsOf(dungeon)).toEqual(expect.arrayContaining(dungeonOriginals))
     expect(behaviours(dungeonOriginals)).toEqual(['aggressive', 'aggressive', 'aggressive'])
     expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(bosses.map(() => 'passive'))

@@ -10,6 +10,7 @@ import { artIcon, itemName } from './item-parts'
 import { rejectMessages } from './labels'
 import { saleFilter, type SaleFilter } from './sale-filter'
 import { showSalePreview } from './sale-preview'
+import { pointerPress, repeatedPress, type PointerPress } from './trade-pointer'
 import type { RefreshComparison } from './trade-preview'
 import { saleRows } from './trade-selection'
 
@@ -20,7 +21,7 @@ interface SaleView {
   inventory: InventorySnapshot
   factor: number
   lines: Map<string, SaleLine>
-  filterSale: SaleFilter & { inspected?: string }
+  filterSale: SaleFilter & { inspected?: string; lastQuickClick?: PointerPress }
   list: HTMLElement
   notice: string
   isCurrentSale: () => boolean
@@ -65,8 +66,14 @@ export function showSale({root, game, npcId, inventory, factor, lines, list, not
   const summary = el('div',{class:'trade-summary'})
   type Row = typeof rows[number]
   const submit = button('賣出所選', '賣出所選道具', () => checkout())
-  function checkout(quick?: Row) {
+  function checkout(quick?: Row, direct = false) {
     if ((!quick && submit.disabled) || !isCurrentSale() || root.querySelector('.confirm-scrim')) return
+    if (quick) {
+      const line = lines.get(quick.key)
+      if (line && (!Number.isSafeInteger(line.quantity) || line.quantity < 1 ||
+          line.quantity > quick.available || line.unitPrice !== sellPrice(quick.item, factor) ||
+          line.itemId !== quick.item.id || line.enhancement !== quick.item.enhancement)) return
+    }
     const selected = [...lines.entries()]
     const batch = quick ? [quote(quick,1)] : selected.map(([,line]) => line)
     const preview = previewSale(inventory, batch, factor)
@@ -104,15 +111,16 @@ export function showSale({root, game, npcId, inventory, factor, lines, list, not
           if (previous.quantity === 1) lines.delete(quick.key)
           else lines.set(quick.key, {...previous, quantity:previous.quantity - 1})
         }
-        let focus = quick.key
+        let focusRow: Row | undefined = quick
         if (result.ok && quick.available === 1) {
           // 售罄或只剩保留量時，從下一個可操作列接續，末列才往前找。
           const index = rows.indexOf(quick)
           const available = (row: Row) => filter.visible.has(row.key) && filter.entries.get(row.key)?.sellable
-          const next = rows.slice(index + 1).find(available) ?? rows.slice(0,index).reverse().find(available)
-          filterSale.inspected = next?.key
-          focus = next?.key ?? 'sale-search'
+          focusRow = rows.slice(index + 1).find(available) ?? rows.slice(0,index).reverse().find(available)
+          filterSale.inspected = focusRow?.key
         }
+        const focus = focusRow ? (direct ? 'quick-' : '') + focusRow.key
+          : filterSale.query.trim() ? 'sale-search' : 'sell'
         redraw(focus, result.ok ? '已賣出 ' + enhancedName(quick.item) + ' ×1，獲得 ' + preview.gold + ' 金幣' : rejectMessages[result.reason])
         return
       }
@@ -137,7 +145,7 @@ export function showSale({root, game, npcId, inventory, factor, lines, list, not
       finished = true
       restore.disconnect()
       if (!isCurrentSale()) return
-      const target = quick ? root.querySelector<HTMLElement>('.trade-shop [data-control="' + CSS.escape(quick.key) + '"]') :
+      const target = quick ? root.querySelector<HTMLElement>('.trade-shop [data-control="' + CSS.escape((direct ? 'quick-' : '') + quick.key) + '"]') :
         root.querySelector<HTMLElement>('.trade-shop .trade-submit')
       target?.focus({preventScroll:true})
     })
@@ -213,10 +221,6 @@ export function showSale({root, game, npcId, inventory, factor, lines, list, not
         if (start.before) lines.set(key, start.before)
         else lines.delete(key)
         update()
-        const original = start.before
-        if (original && (!Number.isSafeInteger(original.quantity) || original.quantity < 1 ||
-            original.quantity > quantity || original.unitPrice !== price ||
-            original.itemId !== item.id || original.enhancement !== item.enhancement)) return
         checkout(row)
         return
       }
@@ -285,6 +289,25 @@ export function showSale({root, game, npcId, inventory, factor, lines, list, not
       controls.forEach((control,i) => { control.dataset.control = key+'-'+i })
       const stepper = el('div',{class:'sale-stepper'},...controls)
       editor = stepper
+      const quick = el('button', {type:'button', class:'sale-quick', 'aria-label':'快賣一件 '+label,
+        'data-control':'quick-'+key}, '賣 1')
+      quick.addEventListener('click', event => {
+        // 售罄重繪後，第二下可能落在遞補上來的另一件道具。
+        if (!quick.isConnected || group.hidden || quick.disabled || !isCurrentSale()) return
+        if (repeatedPress(filterSale.lastQuickClick, event)) return
+        filterSale.lastQuickClick = pointerPress(event)
+        first = undefined
+        checkout(row, true)
+      })
+      quick.onkeydown = event => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+        event.preventDefault()
+        event.stopPropagation()
+        if (!isCurrentSale() || group.hidden || quick.disabled || !quick.isConnected) return
+        const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('.sale-row:not([hidden]) .sale-quick:enabled'))
+        buttons[buttons.indexOf(quick) + (event.key === 'ArrowUp' ? -1 : 1)]?.focus()
+      }
+      stepper.append(quick)
       group.append(stepper)
       if (field) {
         const selectZero = () => { if (field.value === '0') field.select() }
@@ -327,6 +350,7 @@ export function showSale({root, game, npcId, inventory, factor, lines, list, not
           entry.remove()
           entry = undefined
         }
+        quick.disabled = !!blocked || !quantity || (!!line && (!Number.isSafeInteger(n) || n < 1 || n > quantity))
         less.disabled = !line
         more.disabled = ten.disabled = !quantity || !!blocked || n>=quantity
         all.disabled = !quantity || !!blocked || n===quantity

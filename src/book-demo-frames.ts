@@ -21,14 +21,14 @@ export function strike(t:number,start:number,end:number,kind:'melee'|'arrow'|'sp
 }
 
 // 保持教學圖的 96 像素方框與腳點，畫整格，讓伸出的武器落在留白處。
-export function drawFrame(ctx:CanvasRenderingContext2D,image:HTMLImageElement,size:number,index=8,light?:{now:number;reduced:boolean}) {
+export function drawFrame(ctx:CanvasRenderingContext2D,image:HTMLImageElement,size:number,index=8,light?:{now:number;reduced:boolean;swingMs?:number}) {
   const {width,height,originX,originY}=fullFrameRegion(image,index)
   const scale=size/96
   ctx.translate(-160*scale*originX/width,(46-144*originY/height)*scale)
   drawCell(ctx,image,index,160*scale,144*scale,light)
 }
 
-export function drawCell(ctx:CanvasRenderingContext2D,image:HTMLImageElement,index:number,w:number,h:number,light?:{now:number;reduced:boolean}) {
+export function drawCell(ctx:CanvasRenderingContext2D,image:HTMLImageElement,index:number,w:number,h:number,light?:{now:number;reduced:boolean;swingMs?:number}) {
   const {x,y,width,height}=fullFrameRegion(image,index)
   const frame=light && {...light,index,width:w,height:h,rear:false}
   if(frame)drawKnellLight(ctx,{...frame,layer:'back'})

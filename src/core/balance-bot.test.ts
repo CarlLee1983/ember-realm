@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { rateRules } from '../data/rates'
 import { runBalanceBot } from './balance-bot'
+import { lowHpResponse } from './balance-bot-support'
+import { tileOf } from './map'
 import { zoneFixture } from './balance-fixture'
 
 /**
@@ -252,4 +254,74 @@ it('封技變身中剛吃掉第三份口糧，同一步就撿起腳下的野味�
     },
   })
   expect(sequence).toEqual(['hearth-cake', 'game-meat'])
+})
+
+it.each([
+  { y: 21, hp: 55, stocked: false, expected: ['預警', '回城'] },
+  { y: 22, hp: 55, stocked: false, expected: ['預警', '施放'] },
+  { y: 21, hp: 180, stocked: false, expected: ['預警', '施放'] },
+  { y: 21, hp: 55, stocked: true, expected: ['預警', '喝藥', '施放'] },
+])('練功時低血先喝藥，沒藥又在吐息路徑內才提前回城（起點 y=$y、HP=$hp、有藥=$stocked）', ({ y, hp, stocked, expected }) => {
+  const save = zoneFixture('warden', 'dungeon')
+  const sequence: string[] = []
+  runBalanceBot({
+    classId: 'warden', rates: rateRules.defaults, seed: 1, limitMs: 2000,
+    cell: {
+      zone: 'dungeon',
+      save: {
+        ...save,
+        player: { mapId: 'dungeon', x: 27, y },
+        character: { ...save.character, hp },
+        inventory: { ...save.inventory, pack: save.inventory.pack.filter(entry => stocked || entry.itemId !== 'hp-potion') },
+      },
+    },
+    onEvent(event) {
+      if (event.type === 'monster-spell-started') sequence.push('預警')
+      if (event.type === 'returned-to-settlement') sequence.push('回城')
+      if (event.type === 'monster-spell') sequence.push('施放')
+      if (event.type === 'item-used' && event.hp > 0) sequence.push('喝藥')
+      if (event.type === 'player-died') sequence.push('死亡')
+    },
+  })
+  expect(sequence).toEqual(expected)
+})
+
+it('超重無法鎖定目標時，低血沒藥而腳下有預警，選敵前就用卷軸回城', () => {
+  const save = zoneFixture('warden', 'dungeon')
+  const sequence: string[] = []
+  runBalanceBot({
+    classId: 'warden', rates: rateRules.defaults, seed: 1, limitMs: 500,
+    cell: {
+      zone: 'dungeon',
+      save: {
+        ...save,
+        player: { mapId: 'dungeon', x: 27, y: 20 },
+        character: { ...save.character, hp: 55 },
+        inventory: {
+          ...save.inventory,
+          pack: [
+            { itemId: 'return-scroll', quantity: 1, enhancement: 0 },
+            { itemId: 'ash-shell', quantity: 90, enhancement: 0 },
+          ],
+        },
+      },
+    },
+    onEvent(event, snap) {
+      if (event.type === 'monster-spell-started') {
+        expect(snap.inventory.load).toBe('overloaded')
+        expect(snap.player.target).toBeNull()
+        expect(event.tiles).toContainEqual(tileOf(snap.player))
+        sequence.push('預警')
+      }
+      if (event.type === 'returned-to-settlement') sequence.push('回城')
+    },
+  })
+  expect(sequence).toEqual(['預警', '回城'])
+})
+
+it('首領戰沒補血藥，即使站在預警內也只在血量低於四分之一時回城', () => {
+  const state = { boss: true, targeted: true, exposed: true, hasPotion: false }
+  expect(lowHpResponse(0.3, state)).toBeNull()
+  expect(lowHpResponse(0.25, state)).toBeNull()
+  expect(lowHpResponse(0.24, state)).toBe('escape')
 })

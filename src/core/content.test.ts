@@ -141,8 +141,7 @@ describe('內容資料', () => {
     expect(encumbranceRules.heavyAbove).toBeLessThan(encumbranceRules.overloadedAbove)
     expect(encumbranceRules.overloadedAbove).toBeLessThan(1)
     expect(storageRules).toEqual({ slotLimit: 80, withdrawFee: 50 })
-    expect(satietyRules.lowBelow).toBeLessThan(satietyRules.respawnAt)
-    expect(satietyRules.respawnAt).toBeLessThan(satietyRules.max)
+    expect(satietyRules).toEqual({ max: 1000, lowBelow: 150, deathLoss: 100 })
   })
 
   it('各職業的起始配備與快捷欄引用的道具、技能都存在，快捷欄的技能都是該職業的起手技能', () => {

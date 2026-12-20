@@ -66,6 +66,8 @@ test('在地城（危險區）倒下：訊息帶區域分級與經驗損失，�
   const died = await snapshotOf(page)
   expect(died.character).toMatchObject({ level: 11, exp: 5000 - 2794, recoveryRecords: [{ expLost: 2794, level: 11 }] })
   expect(await messagesOf(page)).toContain('你倒下了（危險區），在城鎮重生')
+  expect(await messagesOf(page)).toContain('飽食度減少 100 點')
+  await expect(page.getByRole('region', { name: '冒險狀態' }).getByText('飽食 90%')).toBeVisible()
 
   await clickNpc(page, 'priest')
   const priest = page.getByRole('dialog', { name: '祭司' })
@@ -78,7 +80,7 @@ test('在地城（危險區）倒下：訊息帶區域分級與經驗損失，�
 
   await expect(priest.getByTestId('recovery-record')).toHaveCount(0)
   const after = await snapshotOf(page)
-  expect(after.character).toMatchObject({ exp: 5000, recoveryRecords: [] })
+  expect(after.character).toMatchObject({ exp: 5000, recoveryRecords: [], satiety: 900 })
   expect(after.inventory.gold).toBe(50_000 - 17_323)
   expect((await messagesOf(page)).some(line => line.startsWith('祭司為你復原了 2794 點經驗'))).toBe(true)
 })
