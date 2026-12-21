@@ -18,6 +18,8 @@ const scenery: Record<string, readonly string[]> = {
   dungeon: ['stone-wall', 'watch-fire', 'pillar'],
   wastes: ['willow', 'canyon-rock', 'campsite'],
   mine: ['minecart', 'ore', 'lamp'],
+  shaft: ['minecart', 'ore', 'lamp'],
+  core: ['ore', 'forge', 'watch-fire', 'anvil'],
   marsh: ['willow', 'boat', 'shrine'],
   canyon: ['canyon-rock', 'watch-fire', 'campsite'],
   temple: ['shrine', 'ore', 'watch-fire'],
@@ -53,6 +55,7 @@ export function decorImages(): readonly [string,string][] {
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
     'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
     'portal', 'gate', 'well', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
+    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'iron-grate', 'wall-sconce', 'dungeon-bones',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
   return keys.map(key => [key, `${import.meta.env.BASE_URL}detail/${key}.png`])
@@ -201,11 +204,13 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     return isolated ? 'props/canyon-rock' : 'terrain/ruin-0'
   }
   if (id === 'canyon') return seed % 5 ? 'props/canyon-rock' : size === 1 ? native : 'props/watch-fire'
-  if (id === 'mine') {
+  if (id === 'mine' || id === 'shaft') {
     // 礦車只靠採掘點停放，避免整排礦車和照明混在一起。
-    const cart = (tile.x === 8 && tile.y === 18) || (tile.x === 16 && tile.y === 31)
-      || (tile.x === 19 && tile.y === 43) || (tile.x === 9 && tile.y === 48)
+    const cart = (tile.x + tile.y) % 3 === 0
     return cart ? 'props/minecart' : 'props/ore'
+  }
+  if (id === 'core') {
+    return ['props/forge', 'props/anvil', 'props/watch-fire', 'props/ore'][seed % 4]
   }
   if (id === 'keep' || id === 'dungeon') {
     if (size === 1) return seed % 5 ? 'terrain/ruin-0' : 'props/watch-fire'
@@ -566,11 +571,19 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     inlay(ctx, { x: 29, y: 27 }, 5, 4, '#4b205059', '#d4ad67ac')
     lightPool(ctx, { x: 29, y: 27 }, 210, '#bc6dff82')
   }
+  if (id === 'shaft') {
+    inlay(ctx, { x: 17, y: 18 }, 4, 4, '#0c233468', '#6fb6d890')
+    lightPool(ctx, { x: 17, y: 18 }, 190, '#5cc2ff58')
+  }
+  if (id === 'core') {
+    inlay(ctx, { x: 29, y: 29 }, 5, 4, '#42191268', '#e08a4ab0')
+    lightPool(ctx, { x: 29, y: 29 }, 220, '#ff7d3a78')
+  }
   if (!outdoors) for (const portal of map.portals) lightPool(ctx, portal.at, 88, '#4ef6ff68')
 }
 
 export function hasMasonry(id: string, tile: Tile, terrain: string) {
-  return terrain === 'building' && (['vault', 'crypt', 'dungeon', 'keep'].includes(id) || !!roomAt(id, tile))
+  return terrain === 'building' && (['vault', 'crypt', 'dungeon', 'mine', 'shaft', 'core', 'keep'].includes(id) || !!roomAt(id, tile))
 }
 
 /** 把原有石板投影成兩面磚牆與石帽，仍沿用 64×64 的單格深度和遮擋外框。 */
@@ -583,7 +596,7 @@ export function masonry(scene: Phaser.Scene, id: string) {
   ctx.scale(density, density)
   const source = scene.textures.get('terrain/stone-1').getSourceImage() as HTMLImageElement
   const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height
-  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', keep: '#37394577', dungeon: '#3e251e88' }
+  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', mine: '#3b2b2099', shaft: '#1c2b3c99', core: '#3c1e1a99', keep: '#37394577', dungeon: '#3e251e88' }
   for (const side of [-1, 1]) {
     ctx.save()
     ctx.translate(32, 32)

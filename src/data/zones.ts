@@ -88,7 +88,7 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     name: '熄火礦坑',
     levels: { from: 21, to: 27 },
     settlement: 'ember-ferry',
-    maps: [{ mapId: 'mine' }],
+    maps: [{ mapId: 'mine' }, { mapId: 'shaft' }, { mapId: 'core' }],
     shallow: ['mine-worm', 'glare-bat', 'quartz-mole', 'coal-centipede', 'canary-ghost', 'ore-bloom', 'brine-newt', 'rail-haunt', 'pit-weaver'],
     deep: ['vein-colossus', 'ember-miner', 'blind-driller', 'pyrite-knight', 'shaft-mourner', 'lodestone-maw', 'rock-centipede'],
     tame: [],

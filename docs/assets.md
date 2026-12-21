@@ -45,6 +45,8 @@
 
 19 張 1792 × 840 高解析地景原圖與 SHA-256 清單保存在 [art-source/maps](../art-source/maps/README.md)。遊戲的 `public/detail/maps/` 僅保留實際取景及四周至少 4 像素的原畫，無損裁切後沿用原檔名。`public/illustrations/maps/` 保留完整 1280 × 600 備援圖。重建和 RGB 驗證指令見上述說明。
 
+熄火礦坑擴建層 `public/detail/maps/shaft.png` 與 `core.png`（792 × 356，備援圖 `public/illustrations/maps/` 1280 × 600）以 `public/illustrations/maps/mine.png` 為參照，透過專案 imagegen（`gpt-image-2.6-sunburst`）原創生成潮濕石板晶粉礦道（深井礦軌）與玄武岩熔渣（熔核監工層）地景，並以 ImageMagick Lanczos 縮製。
+
 ### 裂燼披風
 
 角色立繪、正背面動作、受擊共四張獨立原稿，以及重建腳本和 SHA-256 清單，收在 [art-source/knell-knight](../art-source/knell-knight/README.md)。每一格都包含完整的角色、披風、甲冑與劍。更新圖集後，核對 `src/render/knell-light.ts` 的正反面劍刃位置。
@@ -70,6 +72,27 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 | `spring-water`、`riverbed`、`bank-flora` | 水面、淺灘、池底、岸草與蓮葉。河床碎石也用於野外土路 |
 | `pier-oak`、`mooring` | 餘燼渡木棧道與繫纜柱 |
 | `strata`、`ridge-growth` | 岩壁層理、山脊、灌木、草石與乾地岩叢 |
+
+### 地下城石構與道具
+
+地城、沉鐘墓廊與封印地庫共用的七張原創等角素材，由專案 imagegen（`gpt-image-2.6-sunburst`）獨立生成後，以 ImageMagick Lanczos 縮製為 `public/detail/props/` 與 `public/illustrations/props/` 兩套尺寸（高解析與回退圖）。
+
+| 素材 | 尺寸（高解析／標準） | 畫面用途 |
+| --- | --- | --- |
+| `dungeon-masonry`、`dungeon-cap` | 512×512／256×256 | 無縫石砌牆面與岩土斷面牆頂 |
+| `stairs-down`、`stairs-up` | 384×384／192×192 | 地城層間下行／上行石階入口 |
+| `iron-grate` | 384×384／192×192 | 監牢鐵柵石窗（斜投至牆面） |
+| `wall-sconce` | 384×384／192×192 | 鍛鐵壁燈火把 |
+| `dungeon-bones` | 384×384／192×192 | 牆角碎石、骸骨與鏽蝕鐵鍊地貼 |
+
+```sh
+# 無縫牆面與牆頂紋理
+magick <src>.png -filter Lanczos -resize 512x512 -strip PNG32:public/detail/props/<name>.png
+magick <src>.png -filter Lanczos -resize 256x256 -strip PNG32:public/illustrations/props/<name>.png
+# 透明道具
+magick <src>.png -filter Lanczos -resize 384x384 -strip PNG32:public/detail/props/<name>.png
+magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustrations/props/<name>.png
+```
 
 ## 音訊
 

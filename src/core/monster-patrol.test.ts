@@ -233,7 +233,7 @@ it('焦風峽谷東崖的裂風翼龍先預告吐息範圍，冷卻時追近肉�
 })
 
 it.each([
-  ['mine', 12, 38, 'rock-centipede', '碎岩穿刺', { kind: 'line', length: 4, width: 1 }],
+  ['core', 28, 4, 'rock-centipede', '碎岩穿刺', { kind: 'line', length: 4, width: 1 }],
   ['marsh', 14, 38, 'marsh-hydra', '九首毒涎', { kind: 'single' }],
   ['temple', 5, 44, 'fallen-gargoyle', '墜翼震地', { kind: 'self-circle', radius: 2 }],
 ] as const)('%s 深處支路（%i, %i）能看到 %s 的攻擊預告', (mapId, x, y, kind, name, shape) => {
@@ -245,20 +245,20 @@ it.each([
   expect(events.find(started)).toMatchObject({ name, shape })
 })
 
-it('地城東側地獄犬先預警四格，獄火吐息命中後追近肉搏', () => {
-  const game = arrive('dungeon', 28, 23, () => 0.5)
-  const hound = game.snapshot().monsters.find(m => m.kind === 'hellhound')
-  expect(hound).toMatchObject({ x: 28, y: 21, behaviour: 'aggressive' })
-  const tiles = [22, 23, 24, 25].map(y => ({ x: 28, y }))
+it('封印地庫地獄犬先預警四格，獄火吐息命中後追近肉搏', () => {
+  const game = arrive('vault', 18, 27, () => 0.5)
+  const hound = game.snapshot().monsters.find(m => m.kind === 'hellhound' && m.x === 18 && m.y === 25)
+  expect(hound).toMatchObject({ x: 18, y: 25, behaviour: 'aggressive' })
+  const tiles = [26, 27, 28, 29].map(y => ({ x: 18, y }))
   game.advance(10)
   const events = game.drainEvents()
   expect(events.find(e => e.type === 'monster-spell-started')).toMatchObject({
-    monsterId: hound!.id, name: '獄火吐息', castMs: 1200, center: { x: 28, y: 21 }, tiles,
+    monsterId: hound!.id, name: '獄火吐息', castMs: 1200, center: { x: 18, y: 25 }, tiles,
     shape: { kind: 'line', length: 4, width: 1 },
   })
   game.advance(1190)
   expect(game.snapshot().monsters.find(m => m.id === hound!.id)?.casting).toMatchObject({ remainingMs: 10, tiles })
-  expect(game.snapshot().monsters.find(m => m.id === hound!.id)).toMatchObject({ x: 28, y: 21 })
+  expect(game.snapshot().monsters.find(m => m.id === hound!.id)).toMatchObject({ x: 18, y: 25 })
   game.advance(10)
   const hits = game.drainEvents()
   expect(hits.find(e => e.type === 'monster-spell')).toMatchObject({ tiles, targets: [{ target: { kind: 'player' } }] })
@@ -268,23 +268,21 @@ it('地城東側地獄犬先預警四格，獄火吐息命中後追近肉搏', (
   expect(collectUntil(game, found => found.some(melee), 5000).some(melee)).toBe(true)
 })
 
-it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城東側通往沉鐘墓廊的大路，不會引來中廳怪或地獄犬', delay => {
+it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城東側通往沉鐘墓廊的大路，不會引來中廳怪', delay => {
   const game = arrive('dungeon', 24, 18)
   game.advance(delay)
   expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)
-  expect(game.snapshot().monsters.find(m => m.kind === 'hellhound')).toMatchObject({ x: 28, y: 21 })
   game.dispatch({ type: 'move', to: { x: 33, y: 18 } })
   for (let step = 0; step < 30; step++) {
     game.advance(100)
     expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)
-    expect(game.snapshot().monsters.find(m => m.kind === 'hellhound')?.mode).toBe('idle')
   }
   expect(game.snapshot().player).toMatchObject({ x: 33, y: 18 })
 })
 
 it('東廊旁的小鬼與蝙蝠仍在一格內巡邏，玩家走近中廳時照常追擊', () => {
   const game = arrive('dungeon', 24, 18, () => 0.5)
-  const guards = game.snapshot().monsters.filter(m => (m.kind === 'magma-imp' || m.kind === 'slag-bat') && m.x > 12)
+  const guards = game.snapshot().monsters.filter(m => (m.kind === 'magma-imp' || m.kind === 'slag-bat') && m.x > 12 && m.y <= 18)
   expect(guards.map(m => m.kind).sort()).toEqual(['magma-imp', 'slag-bat'])
   const moved = new Set<number>()
   for (let i = 0; i < 100; i++) {

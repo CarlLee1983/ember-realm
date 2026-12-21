@@ -40,7 +40,10 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
   const status = dialog.querySelector('output')!
   const world = game.world
   const {maps} = world
-  const dungeonMaps = world.zones.find(z => z.id === 'dungeon')?.maps.map(m => m.mapId) ?? []
+  const floorGroups = world.zones
+    .filter(z => z.maps.length > 1 && z.maps.every(m => !m.rect))
+    .map(z => z.maps.map(m => m.mapId))
+  const groupOf = (id:string) => floorGroups.find(group => group.includes(id))
   const zonesFor = (id:string) => world.zones.filter(z => z.maps.some(m => m.mapId === id))
   const levelRange = (from:number, to:number) => 'Lv.' + from + '–' + to
   const name = (id:string) => maps[id].settlement?.name ?? maps[id].name
@@ -109,10 +112,11 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       title.textContent = name(id)
       locate.hidden = local
       const zones = zonesFor(id)
-      const dungeon = dungeonMaps.includes(id)
+      const group = groupOf(id)
+      const dungeon = !!group
       title.hidden = dungeon
       floors.hidden = !dungeon
-      floors.replaceChildren(...(dungeon ? dungeonMaps : []).map(levelId => {
+      floors.replaceChildren(...(group ?? []).map(levelId => {
         const floor = button(name(levelId),() => browse(levelId))
         floor.setAttribute('aria-pressed',String(levelId === id))
         if (levelId === mapId) floor.setAttribute('aria-current','location')
@@ -179,8 +183,8 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         if (i === firstHunt) heading(grounds,'變身獵物')
         const row = button(m.label,() => !accessible && hunt ? highlight(i) : choose(m))
         row.setAttribute('aria-label', (accessible ? (m.exit ? '' : '前往') : '預覽') + m.label)
-        const index = dungeon && m.exit ? dungeonMaps.indexOf(m.exit) : -1
-        const via = index >= 0 ? (index > dungeonMaps.indexOf(id) ? '深入' : '返回') : m.crossing ? '步行' : '換圖'
+        const index = group && m.exit ? group.indexOf(m.exit) : -1
+        const via = index >= 0 ? (index > group!.indexOf(id) ? '深入' : '返回') : m.crossing ? '步行' : '換圖'
         const meta = m.exit ? via : m.at.x + ', ' + m.at.y
         row.innerHTML = '<b>' + (i+1) + '</b>' + (m.exitName ?? m.label) + '<small>' + meta + '</small>'
         if (hunt) {
@@ -231,7 +235,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
     }
     nav.replaceChildren()
     const regions = [...new Set(Object.keys(maps).flatMap(id =>
-      dungeonMaps.includes(id) ? dungeonMaps : [id]))]
+      groupOf(id) ?? [id]))]
     for (const id of regions) {
       const tab = button(name(id),() => browse(id))
       const zones = zonesFor(id)

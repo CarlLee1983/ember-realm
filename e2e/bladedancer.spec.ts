@@ -9,7 +9,7 @@ async function startDancer(page: Page, x: number, y: number) {
       ...wardenSave().character, classId: 'bladedancer', level: 41, highestLevel: 41, hp: 400, mp: 160,
       attributes: { str: 16, dex: 14, con: 14, int: 5, spi: 5 },
     },
-    player: { mapId: 'dungeon', x, y },
+    player: { mapId: 'vault', x, y },
     inventory: { gold: 0, pack: [], ...noGear, equipment: { ...noGear.equipment, weapon: [{ itemId: 'ash-whirlblade', enhancement: 0 }] } },
     learnedSkills: skills,
     hotbar: emptyHotbar.map((_, slot) => skills[slot] ? { kind: 'skill', skillId: skills[slot] } : null),
@@ -33,7 +33,7 @@ async function lockColossus(page: Page) {
 }
 
 test('迅刃一斬，三連刃依序正斬、反斬、突刺，再用終幕舞引爆烙痕', async ({ page }) => {
-  await startDancer(page, 22, 30)
+  await startDancer(page, 32, 28)
   const boss = await lockColossus(page)
   const brands = () => page.evaluate(id => window.__ember!.hud().brands[id] ?? 0, boss)
 
@@ -53,7 +53,7 @@ test('迅刃一斬，三連刃依序正斬、反斬、突刺，再用終幕舞�
 
 test('迴旋斬同時命中多隻怪物，只畫一次旋斬', async ({ page }) => {
   // 站在熔渣石像與砧背獸的視野交會處，等兩隻都走進範圍才出手。
-  await startDancer(page, 3, 27)
+  await startDancer(page, 7, 13)
   await page.getByRole('region', { name: '快捷欄' }).locator('[data-index="2"]').hover()
   await expect.poll(() => page.evaluate(() => window.__ember!.hud().preview.length)).toBeGreaterThanOrEqual(2)
   await page.keyboard.press('Digit2')
@@ -62,7 +62,7 @@ test('迴旋斬同時命中多隻怪物，只畫一次旋斬', async ({ page }) 
 })
 
 test('步影衝向首領，接著施放刃舞狂熱與舞燼覺醒', async ({ page }) => {
-  await startDancer(page, 16, 31)
+  await startDancer(page, 28, 29)
   await lockColossus(page)
   await page.keyboard.press('Digit5')
   await expectDance(page, ['dance/step'])

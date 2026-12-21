@@ -14,7 +14,8 @@ import { isWantedLoot, ruleApplies } from './balance-bot-loot'
 import { learnPackBooks, shopTrip } from './balance-bot-shop'
 import { createTownActions } from './balance-bot-town'
 import { satietyRules } from '../data/satiety'
-import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, pointPlan, type Tile } from './balance-bot-support'
+import { monsterKinds } from '../data/monsters'
+import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, pointPlan, usableBy, type Tile } from './balance-bot-support'
 import { createBalanceGame } from './balance-game'
 import { zoneFixture } from './balance-fixture'
 import { earnedLevelPoints } from './character'
@@ -148,10 +149,52 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     return zone
   }
 
-  /** 現在要去的地圖：主流程是練功區的地圖，挑戰首領時是首領所在的地圖。 */
+  /** 多層地下城（maps 無區域矩形）依等級往深處推進；若該層沒有打得動的怪或完全不掉尚未湊齊的目標裝備，退回能打且能掉該裝備的最深層。 */
+  function mapHasPrey(mapId: string, snap: Snapshot): boolean {
+    const derived = snap.character?.derived
+    const map = world.maps[mapId]
+    if (!map || !derived) return false
+    return map.monsterSpawns.some(spawn => {
+      const def = monsterKinds[spawn.kind]
+      return def !== undefined && !def.tame && canKill({ kind: spawn.kind, hp: def.maxHp }, strategy.damage, derived)
+    })
+  }
+
+  function mapDropsAny(mapId: string, itemIds: ReadonlySet<string>): boolean {
+    const map = world.maps[mapId]
+    if (!map) return false
+    return map.monsterSpawns.some(spawn => monsterKinds[spawn.kind]?.loot?.entries.some(entry => itemIds.has(entry.itemId)))
+  }
+
+  function huntMapFor(zone: TrainingZone, snap: Snapshot, playerLevel: number): string {
+    if (zone.maps.length <= 1 || zone.maps[0]?.rect !== undefined) return zone.maps[0]?.mapId ?? ''
+    const span = Math.max(1, zone.levels.to - zone.levels.from)
+    let index = Math.min(zone.maps.length - 1, Math.floor(Math.max(0, playerLevel - zone.levels.from) / span * zone.maps.length))
+    while (index > 0 && !mapHasPrey(zone.maps[index]?.mapId ?? '', snap)) index -= 1
+    const zoneIndex = trainingZones.indexOf(zone)
+    const uncovered = zoneIndex >= 0 ? gear.slots.filter(slot => !gear.slotCovered(zoneIndex, slot, snap)) : []
+    if (uncovered.length > 0) {
+      const needed = new Set(targetsOf(zone).filter(id => {
+        const def = items[id]
+        return def !== undefined && def.rarity === 'rare' && def.slot !== undefined && uncovered.includes(def.slot) && usableBy(classDef, strategy, def)
+      }))
+      if (needed.size > 0 && !mapDropsAny(zone.maps[index]?.mapId ?? '', needed)) {
+        for (let i = index - 1; i >= 0; i -= 1) {
+          const candidate = zone.maps[i]?.mapId ?? ''
+          if (mapHasPrey(candidate, snap) && mapDropsAny(candidate, needed)) {
+            index = i
+            break
+          }
+        }
+      }
+    }
+    return zone.maps[index]?.mapId ?? zone.maps[0]?.mapId ?? ''
+  }
+
+  /** 現在要去的地圖：主流程是練功區的地圖（多層地下城會隨等級深入），挑戰首領時是首領所在的地圖。 */
   const destinationMap = (snap: Snapshot, playerLevel: number) => {
     const boss = bossZone()
-    return boss ? mapOfKind(boss.boss) : (huntZone(snap, playerLevel).maps[0]?.mapId ?? '')
+    return boss ? mapOfKind(boss.boss) : huntMapFor(huntZone(snap, playerLevel), snap, playerLevel)
   }
 
   /** 已回城就停止這一步。超重時鎖定不了敵人，仍要看腳下的施法預警。 */
@@ -308,7 +351,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const deferSale = snap.inventory.load === 'heavy' && junkWeight > 0 &&
       snap.form?.skillRule === 'block' && snap.companions.some(companion => companion.hireId !== null) &&
       !resting && hpStocked && mpStocked && (!ammo || arrowCount(snap, strategy) >= ammo.target) &&
-      snap.mapId === peek().maps[0]?.mapId &&
+      peek().maps.some(entry => entry.mapId === snap.mapId) &&
       loadBand(roundWeight(snap.inventory.weight - junkWeight), snap.inventory.capacity) === 'heavy'
     // 挑戰首領時不為了背包重量回城，只在補給用完或剛換區時回城。
     const bagTrip = !boss && (

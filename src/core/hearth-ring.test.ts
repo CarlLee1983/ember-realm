@@ -66,7 +66,7 @@ it('擊殺甲蟲後從生成點回城，返獵後重開保留玩家原位，甲�
   expect(reopened.monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: 24 }])
 })
 
-const boss = { mapId: 'dungeon', x: 21, y: 31 }
+const boss = { mapId: 'vault', x: 33, y: 29 }
 
 it('封印地庫獵物被擊倒後，回城、重開與立即返獵都不能提早取得下一張卷軸', () => {
   const kind = 'hunt-knell-knight'
@@ -150,16 +150,16 @@ it('返獵傭兵站在甲蟲生成點，甲蟲重生到鄰格', () => {
 })
 
 it('回城重開後返獵，首領倒數到期避開生成點上的傭兵', () => {
-  const game = arrive({ ...boss, y: 32 }, 0, { ...base, companions, bossRespawns: { 'dungeon-boss': 500 } })
+  const game = arrive({ ...boss, y: 30 }, 0, { ...base, companions, bossRespawns: { 'dungeon-boss': 500 } })
   expect(game.dispatch(home).ok).toBe(true)
   const reopened = load(game.save(new Date())!)
   expect(reopened.dispatch(back).ok).toBe(true)
   reopened.advance(490)
   expect(reopened.snapshot().monsters.some(m => m.boss)).toBe(false)
-  expect(reopened.snapshot().companions).toMatchObject([{ x: 21, y: 31 }])
+  expect(reopened.snapshot().companions).toMatchObject([{ x: 33, y: 29 }])
   reopened.advance(10)
-  expect(reopened.snapshot().companions).toMatchObject([{ x: 21, y: 31 }])
-  expect(reopened.snapshot().monsters.filter(m => m.boss)).toMatchObject([{ x: 21, y: 30 }])
+  expect(reopened.snapshot().companions).toMatchObject([{ x: 33, y: 29 }])
+  expect(reopened.snapshot().monsters.filter(m => m.boss)).toMatchObject([{ x: 33, y: 28 }])
 })
 
 it('首領未到重生時間可回原格，倒數照舊', () => {
@@ -167,15 +167,15 @@ it('首領未到重生時間可回原格，倒數照舊', () => {
   expect(game.dispatch(home).ok).toBe(true)
   game.advance(1000)
   expect(game.dispatch(back).ok).toBe(true)
-  expect(game.snapshot().player).toMatchObject({ x: 21, y: 31 })
+  expect(game.snapshot().player).toMatchObject({ x: 33, y: 29 })
   expect(game.save(new Date())!.bossRespawns['dungeon-boss']).toBe(4000)
 })
 
 it('首領重生，周圍隔牆時不穿牆、不換圖也不清除記點', () => {
   const { regions, maps } = world.overland!
-  const dungeon = maps.dungeon
-  const terrain = dungeon.terrain.map((row, y) => row.map((t, x) => Math.max(Math.abs(x - boss.x), Math.abs(y - boss.y)) === 1 ? 'cliff' as const : t))
-  const scene = { ...world, overland: { regions, maps: { ...maps, dungeon: { ...dungeon, terrain } } } }
+  const vault = maps.vault
+  const terrain = vault.terrain.map((row, y) => row.map((t, x) => Math.max(Math.abs(x - boss.x), Math.abs(y - boss.y)) === 1 ? 'cliff' as const : t))
+  const scene = { ...world, overland: { regions, maps: { ...maps, vault: { ...vault, terrain } } } }
   const game = arrive(boss, 0, { ...base, bossRespawns: { 'dungeon-boss': 500 } }, scene)
   expect(game.dispatch(home).ok).toBe(true)
   game.advance(1000)

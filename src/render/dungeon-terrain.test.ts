@@ -3,7 +3,7 @@ import { world } from '../data/world'
 import { isWalkable, terrainAt } from '../core/map'
 import { dungeonWalls } from './dungeon-terrain'
 
-for (const id of ['dungeon','crypt','vault']) {
+for (const id of ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
   test(id + ' 的牆體只落在實牆或外緣，壁燈面向走道，保留入口與深坑', () => {
     const map = world.maps[id]
     const walls = dungeonWalls(map, id)
@@ -46,10 +46,10 @@ test('主廳狹口以成對守衛像界定通道，南廳鍛造台不混入壁�
   }
 })
 
-test('地城東廳與墓廊的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
-  for (const id of ['dungeon', 'crypt']) {
+test('地城、墓廊、礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
+  for (const [id, target] of [['dungeon', 'crypt'], ['crypt', 'vault'], ['mine', 'shaft'], ['shaft', 'core']] as const) {
     const map = world.maps[id]
-    const exit = map.portals.find(p => p.to === (id === 'dungeon' ? 'crypt' : 'vault'))!.at
+    const exit = map.portals.find(p => p.to === target)!.at
     const front = dungeonWalls(map, id).filter(w => w.x > exit.x && w.y > exit.y &&
       w.x - exit.x === w.y - exit.y)
     expect(front.length).toBeGreaterThan(0)
@@ -60,20 +60,37 @@ test('地城東廳與墓廊的前景牆避開傳送門，從遠處就能看見�
   }
 })
 
-for (const id of ['mine', 'temple']) {
+for (const id of ['temple']) {
   test(id + ' 的隔牆連成整段，每個通道兩側各有一盞燈，獨立陳設不接牆', () => {
     const map = world.maps[id]
     const walls = dungeonWalls(map, id)
-    const partitions = id === 'mine' ? [11, 12, 27, 28, 40, 41] : [13, 27, 41]
+    const partitions = [13, 27, 41]
     const expected = partitions.flatMap(y => map.terrain[y].flatMap((t, x) => t === 'ruin' ? [{ x, y }] : []))
     expect(walls.map(({ x, y }) => ({ x, y }))).toEqual(expected)
     const lights = walls.filter(w => w.prop === 'lamp' || w.prop === 'watch-fire')
-    const posts = id === 'mine' ? [[9, 12], [14, 12], [21, 28], [26, 28], [1, 41], [6, 41]]
-      : [[7, 13], [14, 13], [5, 27], [10, 27], [14, 27], [17, 27], [8, 41], [11, 41], [13, 41], [18, 41]]
+    const posts = [[7, 13], [14, 13], [5, 27], [10, 27], [14, 27], [17, 27], [8, 41], [11, 41], [13, 41], [18, 41]]
     expect(lights.map(w => [w.x, w.y])).toEqual(posts)
     for (const w of lights) {
-      expect(w.prop).toBe(id === 'mine' ? 'lamp' : 'watch-fire')
+      expect(w.prop).toBe('watch-fire')
       expect([-1, 1].some(dx => isWalkable(map, { x: w.x + dx, y: w.y }))).toBe(true)
+    }
+  })
+}
+
+for (const id of ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const) {
+  test(id + ' 的牆面帶樓層主題、四向鄰接遮罩，且鐵窗或壁龕只落在一般實牆上', () => {
+    const walls = dungeonWalls(world.maps[id], id)
+    expect(walls.every(w => w.floorId === id)).toBe(true)
+    expect(walls.every(w => Number.isInteger(w.mask) && w.mask >= 0 && w.mask <= 15)).toBe(true)
+    const alcoves = walls.filter(w => w.alcove)
+    expect(alcoves.length).toBeGreaterThan(0)
+    for (const wall of alcoves) {
+      expect(wall.alcove).toBe(id === 'dungeon' || id === 'mine' ? 'grate' : 'niche')
+      expect(wall.pier).toBe(false)
+      expect(wall.plinth).toBeFalsy()
+      expect(wall.torch).toBeUndefined()
+      expect(wall.pilaster).toBeFalsy()
+      expect(wall.height).toBeGreaterThanOrEqual(56)
     }
   })
 }

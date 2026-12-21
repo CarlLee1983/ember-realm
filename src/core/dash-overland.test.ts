@@ -18,7 +18,7 @@ function dashAtPortal(overland: boolean, mapId: 'wastes' | 'crypt') {
     ...balanceGear, equipmentSlots: balanceGear.slots, world, monsterKinds: huntKinds, skills, classes, quests, random: mulberry32(1),
     save: { ...zoneFixture('smokewalker', 'scorch-canyon'), player: mapId === 'crypt' ? { mapId, x: 3, y: 3 } : { mapId, x: 15, y: 51 } },
   })
-  const golem = session.monsters.find(m => m.kind === (mapId === 'crypt' ? 'slag-golem' : 'ruin-golem'))!
+  const golem = session.monsters.find(m => m.kind === (mapId === 'crypt' ? 'anvil-back' : 'ruin-golem'))!
   replaceMonster(session, { ...golem, position: mapId === 'crypt' ? { x: 1, y: 3 } : toWorld(world, 'wastes', { x: 11, y: 51 }) })
   expect(executeCommand(session, { type: 'attack', monsterId: golem.id })).toEqual({ ok: true })
   expect(executeCommand(session, { type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'shadow-step' } })).toEqual({ ok: true })

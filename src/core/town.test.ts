@@ -42,7 +42,7 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('十八張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('二十張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
@@ -51,7 +51,9 @@ describe('世界資料', () => {
       ['dungeon', '地城', 5],
       ['ferry', '餘燼渡', 4],
       ['wastes', '鏽蝕荒原', 4],
-      ['mine', '熄火礦坑', 4],
+      ['mine', '熄火礦坑', 5],
+      ['shaft', '深井礦軌', 2],
+      ['core', '熔核監工層', 1],
       ['keep', '灰冠堡', 4],
       ['marsh', '灰沼', 4],
       ['canyon', '焦風峽谷', 4],
@@ -214,17 +216,19 @@ describe('世界資料', () => {
 
     const fieldOriginals = ['ash-beetle', 'ember-moth', 'scorch-mantis', 'ash-wolf', 'ember-crow', 'cinder-spitter', 'cinder-boar']
     const dungeonOriginals = ['slag-bat', 'magma-imp', 'slag-golem']
+    const dungeonKinds = [...new Set(['dungeon', 'crypt', 'vault'].flatMap(id => kindsOf(world.maps[id])))]
     expect(kindsOf(field)).toHaveLength(28)
     expect(kindsOf(field)).toEqual(expect.arrayContaining(fieldOriginals))
     expect(behaviours(fieldOriginals)).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
-    expect(kindsOf(dungeon)).toHaveLength(16)
-    expect(kindsOf(dungeon)).toEqual(expect.arrayContaining(dungeonOriginals))
+    expect(dungeonKinds).toHaveLength(20)
+    expect(dungeonKinds).toEqual(expect.arrayContaining(dungeonOriginals))
     expect(behaviours(dungeonOriginals)).toEqual(['aggressive', 'aggressive', 'aggressive'])
     expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(bosses.map(() => 'passive'))
     expect(field.bossSpawns.map(spawn => spawn.kind)).toEqual(['ash-broodmother', 'ash-packlord'])
-    expect(dungeon.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
+    expect(dungeon.bossSpawns).toEqual([])
+    expect(world.maps.vault.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
     const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))
-    expect(Math.min(...kindsOf(dungeon).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
+    expect(Math.min(...dungeonKinds.map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
     // 入口附近（離城門落腳點 10 格內）沒有主動怪，主動怪的視野也碰不到落腳點。
     for (const spawn of field.monsterSpawns) {
       const kind = monsterKinds[spawn.kind]

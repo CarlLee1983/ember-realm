@@ -29,10 +29,12 @@ it.each([
 })
 
 it.each([
-  ['field', 'highlands', 'deep-field', 'normal', 'nut-slinger'],
-  ['dungeon', 'crypt', 'dungeon', 'danger', 'chain-rat'],
-  ['crypt', 'vault', 'dungeon', 'danger', 'salt-mummy'],
-])('%s 與 %s 能雙向行走，抵達後可以選怪交戰', (from, id, zoneId, grade, prey) => {
+  ['field', 'highlands', 'deep-field', 'normal', 'nut-slinger', 'ember-hearth'],
+  ['dungeon', 'crypt', 'dungeon', 'danger', 'salt-mummy', 'ember-hearth'],
+  ['crypt', 'vault', 'dungeon', 'danger', 'slag-golem', 'ember-hearth'],
+  ['mine', 'shaft', 'dead-mine', 'danger', 'rail-haunt', 'ember-ferry'],
+  ['shaft', 'core', 'dead-mine', 'danger', 'vein-colossus', 'ember-ferry'],
+])('%s 與 %s 能雙向行走，抵達後可以選怪交戰', (from, id, zoneId, grade, prey, settlement) => {
   const map = world.maps[id]
   const enter = world.maps[from].portals.find(p => p.to === id)!
   const leave = map.portals.find(p => p.to === from)!
@@ -44,7 +46,7 @@ it.each([
     expect(game.snapshot()).toMatchObject({ mapId: portal.to, player: portal.arrival })
   }
   expect(deathGradeAt(world, id, enter.arrival)).toBe(grade)
-  expect(boundSettlement(world, id, enter.arrival).id).toBe('ember-hearth')
+  expect(boundSettlement(world, id, enter.arrival).id).toBe(settlement)
   const target = game.snapshot().monsters.find(m => m.kind === prey)!
   expect(game.dispatch({ type: 'attack', monsterId: target.id }).ok).toBe(true)
   const events = collectUntil(game, log => log.some(e => e.type === 'attack'))
@@ -53,16 +55,25 @@ it.each([
   expect(zone.id).toBe(zoneId)
   const steps = distancesFrom(map, [enter.arrival])
   const depth = (kinds: readonly string[]) => map.monsterSpawns.filter(s => kinds.includes(s.kind)).map(s => steps.get(key(s.at))!)
-  expect(depth(zone.shallow).length).toBeGreaterThanOrEqual(6)
-  expect(depth(zone.deep).length).toBeGreaterThanOrEqual(8)
-  expect(Math.min(...depth(zone.deep))).toBeGreaterThan(Math.max(...depth(zone.shallow)))
+  if (id === 'vault' || id === 'core') {
+    expect(depth(zone.shallow)).toEqual([])
+    expect(depth(zone.deep).length).toBeGreaterThanOrEqual(12)
+    const boss = map.bossSpawns[0]!
+    expect(steps.get(key(boss.at))!).toBeGreaterThan(Math.max(...depth(zone.deep)))
+  } else {
+    expect(depth(zone.shallow).length).toBeGreaterThanOrEqual(6)
+    expect(depth(zone.deep).length).toBeGreaterThanOrEqual(8)
+    expect(Math.min(...depth(zone.deep))).toBeGreaterThan(Math.max(...depth(zone.shallow)))
+  }
 })
 
 it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均不受 NPC 阻擋', () => {
   expect(world.maps.highlands.portals.map(p => p.to)).toEqual(['field'])
   expect(world.maps.crypt.portals.map(p => p.to)).toEqual(['dungeon', 'vault'])
   expect(world.maps.vault.portals.map(p => p.to)).toEqual(['crypt'])
-  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'highlands', 'crypt', 'vault']) {
+  expect(world.maps.shaft.portals.map(p => p.to)).toEqual(['mine', 'core'])
+  expect(world.maps.core.portals.map(p => p.to)).toEqual(['shaft'])
+  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
     const map = world.maps[id]
     const occupied = new Set(map.npcs.map(n => key(n.at)))
     const terrain = map.terrain.map((row, y) => row.map((t, x) => occupied.has(key({ x, y })) ? 'building' as const : t))

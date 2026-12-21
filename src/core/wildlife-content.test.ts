@@ -108,8 +108,8 @@ it('特產沿用原掉落表，不重複抽選。蛛偏防卷、蛇偏武卷，�
 it('地城北廳以近戰骷髏為主，中央留通路，入口兩側可以逐隻打', () => {
   const hall = world.maps.dungeon.monsterSpawns.filter(({ at }) => at.y <= 7)
   expect(hall.map(s => s.kind).sort()).toEqual([
-    'bow-skeleton', 'bow-skeleton', 'lock-jaw', 'rust-skeleton', 'rust-skeleton',
-    'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'salt-mummy', 'shield-skeleton',
+    'bow-skeleton', 'bow-skeleton', 'chain-rat', 'lock-jaw', 'rust-skeleton', 'rust-skeleton',
+    'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'shield-skeleton',
   ])
   for (const { kind, at } of hall) {
     expect(monsterKinds[kind].behaviour).toBe('passive')
@@ -169,7 +169,31 @@ it('骷髏與食人魔低閃避、正常重生，有區域掉落但不搶化身�
   expect(ogre.attackIntervalMs).toBeGreaterThan(monsterKinds['slag-golem'].attackIntervalMs)
 })
 
-it('北廳換群落後，墓廊仍有鏈尾鼠、釉磚泥怪與窯蜂，地城仍有渣晶先知與砧背獸', () => {
-  expect(world.maps.crypt.monsterSpawns.map(s => s.kind)).toEqual(expect.arrayContaining(['chain-rat', 'tile-slime', 'kiln-wasp']))
-  expect(world.maps.dungeon.monsterSpawns.map(s => s.kind)).toEqual(expect.arrayContaining(['slag-seer', 'anvil-back']))
+it('地城三層生態分層：1F 骷髏與牢房怪、2F 亡靈法系與食人魔重裝、3F 純深層精銳與首領', () => {
+  const dungeonZone = trainingZones.find(zone => zone.id === 'dungeon')!
+  const f1 = new Set(world.maps.dungeon.monsterSpawns.map(s => s.kind))
+  const f2 = new Set(world.maps.crypt.monsterSpawns.map(s => s.kind))
+  const f3 = new Set(world.maps.vault.monsterSpawns.map(s => s.kind))
+  for (const kind of dungeonZone.deep) expect(f1.has(kind), '1F 不放深層 ' + kind).toBe(false)
+  expect(world.maps.dungeon.bossSpawns).toEqual([])
+  expect([...f1]).toEqual(expect.arrayContaining(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'chain-rat', 'tile-slime', 'bellows-tick', 'lock-jaw', 'grate-lurker', 'magma-imp', 'slag-bat']))
+  for (const weak of ['chain-rat', 'tile-slime', 'bellows-tick', 'grate-lurker', 'magma-imp', 'slag-bat', 'slag-golem']) expect(f2.has(weak), '2F 不混弱怪或石像 ' + weak).toBe(false)
+  expect([...f2]).toEqual(expect.arrayContaining(['salt-mummy', 'tallow-shade', 'kiln-wasp', 'kiln-ogre', 'anvil-back', 'riveter', 'chain-warden']))
+  for (const kind of dungeonZone.shallow) expect(f3.has(kind), '3F 不放淺層 ' + kind).toBe(false)
+  expect([...f3]).toEqual(expect.arrayContaining(['slag-golem', 'hellhound', 'slag-seer', 'chain-warden']))
+  expect(world.maps.vault.bossSpawns.map(s => s.kind)).toEqual(['forge-colossus'])
+})
+
+it('熄火礦坑三層生態分層：1F 表層礦道、2F 深井礦軌、3F 純深層精銳與首領', () => {
+  const mineZone = trainingZones.find(zone => zone.id === 'dead-mine')!
+  const f1 = new Set(world.maps.mine.monsterSpawns.map(s => s.kind))
+  const f2 = new Set(world.maps.shaft.monsterSpawns.map(s => s.kind))
+  const f3 = new Set(world.maps.core.monsterSpawns.map(s => s.kind))
+  expect([...f1].sort()).toEqual(['brine-newt', 'canary-ghost', 'glare-bat', 'mine-worm', 'pit-weaver', 'quartz-mole'])
+  expect(world.maps.mine.bossSpawns).toEqual([])
+  expect([...f2].sort()).toEqual(['blind-driller', 'coal-centipede', 'ore-bloom', 'pyrite-knight', 'rail-haunt', 'shaft-mourner'])
+  expect(world.maps.shaft.bossSpawns).toEqual([])
+  for (const kind of mineZone.shallow) expect(f3.has(kind), '3F 不放淺層 ' + kind).toBe(false)
+  expect([...f3].sort()).toEqual(['ember-miner', 'lodestone-maw', 'rock-centipede', 'vein-colossus'])
+  expect(world.maps.core.bossSpawns.map(s => s.kind)).toEqual(['snuffed-overseer'])
 })

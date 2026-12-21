@@ -76,7 +76,7 @@ function huntingRewards(template: string, base: OrdinaryMonsterKind): Partial<Or
     case 'ash-wolf': case 'ember-crow': case 'cinder-spitter': case 'cinder-boar':
       return { exp: base.exp * 0.7, respawnMs: 80_000 }
     case 'magma-imp': case 'slag-bat': return { exp: base.exp * 0.7, respawnMs: 100_000 }
-    case 'slag-golem': return { exp: 46, respawnMs: 100_000 }
+    case 'slag-golem': return { exp: 72, respawnMs: 100_000 }
     case 'mine-worm': case 'glare-bat': case 'vein-colossus': case 'ember-miner':
       return { exp: base.exp * 0.7 }
     case 'canyon-vulture': case 'scorch-goat': return { exp: base.exp * 0.6 }
@@ -147,20 +147,20 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'chain-rat': species('鏈尾鼠', 'magma-imp', 0, 'swift'),
     'tile-slime': { ...species('釉磚泥怪', 'slag-bat', 0, 'slow', '釉泥'), magicResist: 2 },
     'bellows-tick': species('風箱蜱', 'magma-imp', 0, 'dot', '吸血'),
-    'tallow-shade': species('獸脂燭魂', 'slag-bat', 0, 'cast', '冷燭'),
+    'tallow-shade': { ...species('獸脂燭魂', 'slag-bat', 0, 'cast', '冷燭'), maxHp: 210, attack: 42, defense: 11, magicResist: 8, exp: 50 },
     'lock-jaw': species('鎖齒獸', 'magma-imp', 0, 'guard'),
     'grate-lurker': { ...species('柵下潛伏者', 'slag-bat', 0, 'reach'), magicResist: 2 },
-    'kiln-wasp': species('窯蜂', 'magma-imp', 0, 'shot'),
-    'salt-mummy': species('鹽封屍', 'slag-bat', 0, 'silence', '鹽封'),
+    'kiln-wasp': { ...species('窯蜂', 'magma-imp', 0, 'shot'), maxHp: 200, attack: 42, defense: 11, exp: 46 },
+    'salt-mummy': { ...species('鹽封屍', 'slag-bat', 0, 'silence', '鹽封'), maxHp: 230, attack: 44, defense: 12, magicResist: 7, exp: 54 },
     'kiln-ogre': {
       ...species('爐腹食人魔', 'slag-golem', 0, 'brawl'),
       maxHp: 315, attack: 56, defense: 5, magicResist: 5,
-      moveSpeed: 2, attackIntervalMs: 3600, exp: 42, respawnMs: 50_000,
+      moveSpeed: 2, attackIntervalMs: 3600, exp: 68, respawnMs: 50_000,
     },
     'riveter': species('鉚釘射手', 'slag-golem', 3, 'sniper'),
     'anvil-back': species('砧背獸', 'slag-golem', 3, 'guard'),
     'chain-warden': species('鎖獄衛', 'slag-golem', 0, 'bind', '獄鏈'),
-    hellhound: { ...species('地獄犬', 'slag-golem', 2, 'fire-breath', '獄火吐息'), exp: 60, idlePatrol: false },
+    hellhound: { ...species('地獄犬', 'slag-golem', 2, 'fire-breath', '獄火吐息'), exp: 80, idlePatrol: false },
     'slag-seer': species('渣晶先知', 'slag-golem', 0, 'cast', '碎晶'),
     // 鏽蝕荒原
     'tin-scarab': { ...species('錫翅金龜', 'rust-claw', 0, 'guard'), defense: 17, magicResist: 10 },
@@ -176,17 +176,17 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'mirage-witch': species('蜃影女巫', 'ruin-golem', 0, 'sleep', '蜃夢'),
     // 熄火礦坑
     'quartz-mole': species('晶爪鼴', 'mine-worm', 3, 'swift'),
-    'coal-centipede': species('煤節蜈蚣', 'glare-bat', 3, 'dot', '螯毒'),
+    'coal-centipede': { ...species('煤節蜈蚣', 'glare-bat', 3, 'dot', '螯毒'), maxHp: 560, attack: 50, defense: 20, magicResist: 16, exp: 1400 },
     'canary-ghost': species('礦雀亡魂', 'mine-worm', 3, 'silence', '悲鳴'),
-    'ore-bloom': species('礦脈花', 'glare-bat', 3, 'shot'),
+    'ore-bloom': { ...species('礦脈花', 'glare-bat', 3, 'shot'), maxHp: 560, attack: 50, defense: 20, magicResist: 16, exp: 1400 },
     'brine-newt': species('鹵水蠑螈', 'mine-worm', 0, 'slow', '鹵霧'),
-    'rail-haunt': species('軌道幽車', 'glare-bat', 0, 'bind', '鬼手'),
+    'rail-haunt': { ...species('軌道幽車', 'glare-bat', 0, 'bind', '鬼手'), maxHp: 580, attack: 52, defense: 21, magicResist: 16, exp: 1460 },
     'pit-weaver': species('坑道縫蛛', 'mine-worm', 0, 'bind', '縫絲'),
-    'blind-driller': species('盲眼鑽工', 'vein-colossus', 3, 'reach'),
-    'pyrite-knight': species('愚金衛士', 'ember-miner', 3, 'guard'),
-    'shaft-mourner': species('礦井哭女', 'vein-colossus', 0, 'cast', '井哭'),
-    'rock-centipede': species('噬岩巨蜈', 'vein-colossus', 4, 'pierce', '碎岩穿刺'),
-    'lodestone-maw': species('磁石巨口', 'ember-miner', 0, 'volley', '磁石巨口散擊'),
+    'blind-driller': { ...species('盲眼鑽工', 'vein-colossus', 3, 'reach'), exp: 2000 },
+    'pyrite-knight': { ...species('愚金衛士', 'ember-miner', 3, 'guard'), magicResist: 18, exp: 1760 },
+    'shaft-mourner': { ...species('礦井哭女', 'vein-colossus', 0, 'cast', '井哭'), exp: 2000 },
+    'rock-centipede': { ...species('噬岩巨蜈', 'vein-colossus', 4, 'pierce', '碎岩穿刺'), magicResist: 20, exp: 2150 },
+    'lodestone-maw': { ...species('磁石巨口', 'ember-miner', 0, 'volley', '磁石巨口散擊'), magicResist: 20, exp: 1860 },
     // 灰沼
     'mudskipper': { ...species('泥跳魚', 'marsh-frog', 3, 'swift'), magicResist: 8 },
     'lotus-leech': species('蓮瓣蛭', 'rot-vine', 3, 'dot', '蛭毒'),

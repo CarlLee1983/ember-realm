@@ -4,7 +4,7 @@ import { planVeins } from './veins'
 import { world } from '../data/world'
 import { hallCenters, paintPlinth } from './hall-floor'
 
-for (const id of ['dungeon', 'crypt', 'vault']) {
+for (const id of ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
   test(id + ' 的大廳石環留在開闊地面，不跨牆或深坑', () => {
     const map = world.maps[id]
     const centers = hallCenters(map)

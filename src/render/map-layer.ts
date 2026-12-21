@@ -93,6 +93,7 @@ class MapSection {
 
   /** 建築所在的格子，給點擊判定算遮擋。 */
   private readonly foreground: { image: Phaser.GameObjects.Image; tiles: Tile[] }[] = []
+  private readonly attachments: { parent: Phaser.GameObjects.Image; child: Phaser.GameObjects.Image }[] = []
 
   get foregroundCount() { return this.foreground.length }
 
@@ -100,6 +101,9 @@ class MapSection {
     for (const { image } of this.foreground) {
       const alpha = feet.some(point => obscuresActor(image, point)) ? .25 : 1
       if (image.alpha !== alpha) image.setAlpha(alpha)
+    }
+    for (const { parent, child } of this.attachments) {
+      if (child.alpha !== parent.alpha) child.setAlpha(parent.alpha)
     }
     this.ambient.update(timeMs, feet)
   }
@@ -213,7 +217,9 @@ class MapSection {
       ctx.translate(-offset, 0)
       paintLandscape(this.scene, ctx, this.map, this.mapId, left, top, () => this.paintTiles(ctx, tiles))
       ctx.translate(-left, -top)
-      if (halls) dungeonFloor(ctx, this.map, this.mapId, walls)
+      if (halls) dungeonFloor(ctx, this.map, this.mapId, walls, {
+        bones: this.scene.textures.exists('props/dungeon-bones') ? this.image('props/dungeon-bones') : undefined,
+      })
       for (const wall of walls) {
         if (!halls) {
           const p = project(wall)
@@ -267,17 +273,29 @@ class MapSection {
       if (wall.x >= 0 && wall.y >= 0) occupied.add(wall.y * this.map.width + wall.x)
       const foot = project(wall)
       const height = wall.height + TILE.height
-      this.obstacle(this.scene.add.image(foot.x,foot.y,dungeonWallTexture(this.scene,wall))
-        .setDisplaySize(TILE.width,height).setOrigin(.5,1-16/height).setDepth(depthOf(wall)),[wall])
+      const wallImage = this.scene.add.image(foot.x,foot.y,dungeonWallTexture(this.scene,wall))
+        .setDisplaySize(TILE.width,height).setOrigin(.5,1-16/height).setDepth(depthOf(wall))
+      this.obstacle(wallImage,[wall])
       if (wall.prop) {
         const size = fixtureSize[wall.prop]
-        this.obstacle(this.scene.add.image(foot.x, foot.y - wall.height, 'props/' + wall.prop)
-          .setDisplaySize(size, size).setOrigin(.5, .84).setDepth(depthOf(wall) + .1), [wall])
+        const propImage = this.scene.add.image(foot.x, foot.y - wall.height, 'props/' + wall.prop)
+          .setDisplaySize(size, size).setOrigin(.5, .84).setDepth(depthOf(wall) + .1)
+        this.obstacle(propImage, [wall])
+        this.attachments.push({ parent: wallImage, child: propImage })
       }
       if (wall.torch) {
         const side = wall.torch.x > wall.x ? 1 : -1
-        this.obstacle(this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
-          .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1),[wall])
+        if (halls && this.scene.textures.exists('props/wall-sconce')) {
+          const sconce = this.scene.add.image(foot.x + side * 15, foot.y - Math.round(wall.height * .4), 'props/wall-sconce')
+            .setDisplaySize(34, 34).setOrigin(.5, .78).setFlipX(side > 0).setDepth(depthOf(wall) + .1)
+          this.obstacle(sconce, [wall])
+          this.attachments.push({ parent: wallImage, child: sconce })
+        } else {
+          const fire = this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
+            .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1)
+          this.obstacle(fire,[wall])
+          this.attachments.push({ parent: wallImage, child: fire })
+        }
       }
     }
     this.drawBuildings(ground.map(({ ctx }) => ctx), buildings.filter(({ tile }) =>
@@ -399,28 +417,40 @@ class MapSection {
   }
 
   private drawPortals(portals: GameMap['portals']) {
+    const isUnderground = underground.has(this.mapId)
     for (const portal of portals) {
       const warning = portalWarning(this.mapId, portal.to)
       const at = project(portal.at)
+      const down = (this.mapId === 'dungeon' && portal.to === 'crypt') || (this.mapId === 'crypt' && portal.to === 'vault')
+        || (this.mapId === 'mine' && portal.to === 'shaft') || (this.mapId === 'shaft' && portal.to === 'core')
       const glow = this.track(this.scene.add.graphics().setDepth(-0.5))
-      glow.fillStyle(warning ? 0xe75928 : 0x25cbd2, 0.38).fillPoints(diamond(at), true)
-      glow.fillStyle(warning ? 0xffd477 : 0xb0ffff, 0.48).fillPoints(diamond(at, 0.45), true)
-      glow.lineStyle(1, warning ? 0xff9a55 : 0x93fff6).strokePoints(diamond(at, .92), true)
+      if (isUnderground) {
+        const tint = down ? 0xffa642 : 0x8cd0e8
+        glow.fillStyle(tint, 0.22).fillPoints(diamond(at, 0.80), true)
+        glow.fillStyle(down ? 0xffdf99 : 0xd4f4ff, 0.26).fillPoints(diamond(at, 0.44), true)
+        glow.lineStyle(1, tint, 0.65).strokePoints(diamond(at, 0.78), true)
+      } else {
+        glow.fillStyle(warning ? 0xe75928 : 0x25cbd2, 0.38).fillPoints(diamond(at), true)
+        glow.fillStyle(warning ? 0xffd477 : 0xb0ffff, 0.48).fillPoints(diamond(at, 0.45), true)
+        glow.lineStyle(1, warning ? 0xff9a55 : 0x93fff6).strokePoints(diamond(at, .92), true)
+      }
       // 並排的兩格保留各自光圈，共用一座門及一份地名。
       const adjacent = (dx: number) => this.map.portals.some(other =>
         other.to === portal.to && other.at.y === portal.at.y && other.at.x === portal.at.x + dx)
       if (adjacent(-1)) continue
       const gate = project({ x: portal.at.x + (adjacent(1) ? .5 : 0), y: portal.at.y })
       const city = this.world ? !!this.world.maps[regionAt(this.world, this.mapId, portal.at)].settlement : !!this.map.settlement
-      const size = city ? 90 : 75
-      this.obstacle(this.scene.add.image(gate.x, gate.y, city ? 'props/gate' : 'props/portal')
-        .setOrigin(.5, .86).setDisplaySize(size, size).setDepth(depthOf(portal.at) - .25), [])
+      const stairKey = down ? 'props/stairs-down' : 'props/stairs-up'
+      const useStairs = isUnderground && this.scene.textures.exists(stairKey)
+      const size = useStairs ? (down ? 104 : 92) : city ? 90 : 75
+      this.obstacle(this.scene.add.image(gate.x, gate.y, useStairs ? stairKey : city ? 'props/gate' : 'props/portal')
+        .setOrigin(.5, useStairs ? (down ? .78 : .80) : .86).setDisplaySize(size, size).setDepth(depthOf(portal.at) - .25), [])
       // 船塢南門下方是海面。讓警示從門外往下排，避開兩欄進場路線與左上同伴欄。
-      const label = (warning ? '↑ ' : '→ ') + this.nameOfMap(portal.to) + (warning ? '　' + warning : '')
+      const label = (warning ? '↑ ' : useStairs ? (down ? '↓ ' : '↑ ') : '→ ') + this.nameOfMap(portal.to) + (warning ? '　' + warning : '')
       this.track(
         this.scene.add
-          .text(gate.x, gate.y + (warning ? TILE.height : -size * .82), label, {
-            ...panelLayout.labelFont, color: warning ? '#ffba74' : textColors.levelUp, stroke: textColors.outline, strokeThickness: 3,
+          .text(gate.x, gate.y + (warning ? TILE.height : -size * (useStairs ? .72 : .82)), label, {
+            ...panelLayout.labelFont, color: warning ? '#ffba74' : useStairs ? (down ? '#ffdc9e' : '#b7e7f5') : textColors.levelUp, stroke: textColors.outline, strokeThickness: 3,
             ...(warning && { backgroundColor: '#311610e0', align: 'center', padding: { x: 6, y: 4 } }),
           })
           .setOrigin(.5, warning ? 0 : 1)

@@ -15,7 +15,7 @@ test('首領狀態一行字：在首領所在的地圖顯示「在場」或「N 
 })
 
 test('計時中的地城首領不在場，只顯示再現時間', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 11, y: 1 }, bossRespawns: { 'dungeon-boss': 400_000 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'vault', x: 3, y: 3 }, bossRespawns: { 'dungeon-boss': 400_000 } }))
 
   await expect.poll(async () => (await hud(page)).boss).toBe('首領 熔鐵巨像：7 分鐘後再現')
   expect((await snapshotOf(page)).monsters.some(monster => monster.boss)).toBe(false)
@@ -24,7 +24,7 @@ test('計時中的地城首領不在場，只顯示再現時間', async ({ page 
 test('首領前搖的範圍預警：開始施法時地面標出格子、訊息欄提示，結算後標記消失', async ({ page }) => {
   test.setTimeout(90_000)
   const strong = { ...wardenSave().character, level: 15, highestLevel: 15 }
-  await loadSave(page, wardenSave({ character: strong, player: { mapId: 'dungeon', x: 22, y: 30 } }))
+  await loadSave(page, wardenSave({ character: strong, player: { mapId: 'vault', x: 32, y: 28 } }))
   await page.evaluate(() => window.__ember!.forceRandom(0))
 
   await clickTile(page, (await snapshotOf(page)).monsters.find(m => m.kind === 'forge-colossus')!)

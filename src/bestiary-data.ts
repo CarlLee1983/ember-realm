@@ -61,7 +61,7 @@ export function monsters(): Entry[] {
       ['體質', 'HP ' + m.maxHp + '　攻 ' + m.attack + '　防 ' + m.defense + '　魔抗 ' + m.magicResist],
       ['普攻', (m.range ?? 1) + ' 格　每 ' + m.attackIntervalMs / 1000 + ' 秒出手'],
     ]
-    if (zone?.id === 'dungeon') {
+    if (zone && zone.maps.length > 1 && zone.maps.every(entry => !entry.rect)) {
       for (const { mapId } of zone.maps) {
         const map = huntWorld.maps[mapId]
         const spawns = (m.boss ? map.bossSpawns : map.monsterSpawns).filter(s => s.kind === id)

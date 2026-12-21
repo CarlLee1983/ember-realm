@@ -3,6 +3,7 @@ import { beaconLamps, replyLights } from './tower'
 import { softLight } from './soft-light'
 import type { GameMap, Point, Terrain } from '../core/map'
 import { PANEL_HEIGHT, project, VIEW } from './iso'
+import { panelDepth } from './theme'
 import { waterAccent } from './waterfront'
 
 export function ambientFrame(timeMs: number, reducedMotion: boolean) {
@@ -30,6 +31,8 @@ type Accent = Point & { kind: Kind; seed: number; signal?: number; source?: Phas
 const lights: Record<string, [Kind, number, number][]> = {
   'props/forge': [['fire', .47, .61]],
   'props/watch-fire': [['fire', .50, .26]],
+  'props/wall-sconce': [['fire', .42, .25]],
+  'props/stairs-down': [['lamp', .22, .28], ['lamp', .40, .26]],
   'props/campsite': [['fire', .42, .56]],
   'props/anvil': [['fire', .55, .22]],
   'props/sea-lamp': [['lamp', .5, .45]],
@@ -37,6 +40,24 @@ const lights: Record<string, [Kind, number, number][]> = {
   'props/altar': [['lamp', .20, .47], ['lamp', .80, .47]],
   'props/portal': [['portal', .49, .56]],
   'props/gate': [['lamp', .18, .65], ['lamp', .82, .65], ['portal', .5, .72]],
+}
+
+const vignetteMaps = new Set(['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'])
+
+function vignetteTexture(scene: Phaser.Scene) {
+  const key = 'dungeon-vignette'
+  if (scene.textures.exists(key)) return key
+  const w = 480, h = 270
+  const texture = scene.textures.createCanvas(key, w, h)!
+  const ctx = texture.getContext()
+  const shade = ctx.createRadialGradient(w / 2, h / 2, w * .24, w / 2, h / 2, w * .62)
+  shade.addColorStop(0, 'rgba(6,6,14,0)')
+  shade.addColorStop(.68, 'rgba(6,6,14,0.12)')
+  shade.addColorStop(1, 'rgba(4,5,12,0.38)')
+  ctx.fillStyle = shade
+  ctx.fillRect(0, 0, w, h)
+  texture.refresh()
+  return key
 }
 
 function spark(fx: Phaser.GameObjects.Graphics, x: number, y: number, color: number, strength: number) {
@@ -49,10 +70,16 @@ export class Ambient {
   private readonly accents: Accent[] = []
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   private readonly fx: Phaser.GameObjects.Graphics
+  private readonly vignette?: Phaser.GameObjects.Image
   private last: number | null = null
 
   constructor(private readonly scene: Phaser.Scene, private readonly map: GameMap, private readonly id: string, streamed = false) {
     this.fx = scene.add.graphics().setDepth(map.width + map.height + 1)
+    if (vignetteMaps.has(id) && typeof scene.textures?.createCanvas === 'function') {
+      const height = VIEW.height - PANEL_HEIGHT
+      this.vignette = scene.add.image(VIEW.width / 2, height / 2, vignetteTexture(scene))
+        .setDisplaySize(VIEW.width, height).setScrollFactor(0).setDepth(panelDepth - 2)
+    }
     if (streamed) return
     for (const [y, row] of map.terrain.entries()) {
       for (const [x, terrain] of row.entries()) this.terrain({ x, y }, terrain, id, !!map.settlement)
@@ -65,7 +92,7 @@ export class Ambient {
       const spot = waterAccent(this.map, id, tile, local)
       if (spot) this.add('water', spot)
     } else if (terrain === 'grass' && n % (city ? 29 : 15) === 0) this.add('leaf', project(tile))
-    else if (n % 21 === 0 && ['crypt', 'vault', 'dungeon', 'mine', 'temple', 'wastes', 'canyon'].includes(id))
+    else if (n % 21 === 0 && ['crypt', 'vault', 'dungeon', 'mine', 'shaft', 'core', 'temple', 'wastes', 'canyon'].includes(id))
       this.add('ember', project(tile))
   }
 
@@ -81,8 +108,9 @@ export class Ambient {
 
   register(image: Phaser.GameObjects.Image) {
     for (const [kind, x, y] of lights[image.texture.key] ?? []) {
+      const fx = image.flipX ? 1 - x : x
       this.add(kind, {
-        x: image.x + (x - image.originX) * image.displayWidth,
+        x: image.x + (fx - image.originX) * image.displayWidth,
         y: image.y + (y - image.originY) * image.displayHeight,
       }, image)
     }
@@ -135,7 +163,7 @@ export class Ambient {
           .lineTo(x, y - tilt).fillPath()
         fx.lineStyle(.45, 0x885528, fade * .7).lineBetween(x - .7, y - tilt, x + w * .6, y)
       } else if (rise) {
-        const color = this.id === 'crypt' ? 0x72eece : this.id === 'vault' ? 0xe1b2ff : 0xffb45c
+        const color = this.id === 'crypt' ? 0x72eece : this.id === 'vault' ? 0xe1b2ff : this.id === 'shaft' ? 0x76d6ff : this.id === 'core' ? 0xff7a3c : 0xffb45c
         fx.fillStyle(color, .09 * fade).fillEllipse(x, y, 6, 7, 16)
         spark(fx, x, y, color, fade * .9)
       } else if (kind === 'water') {
@@ -169,6 +197,7 @@ export class Ambient {
   }
 
   destroy() {
+    this.vignette?.destroy()
     for (const accent of this.accents) accent.halo?.destroy()
     this.fx.destroy()
   }

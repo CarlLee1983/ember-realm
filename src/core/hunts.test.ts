@@ -34,8 +34,8 @@ it('保留原有 133 種怪物並加入海岸 22 種與地城 4 種，44 種卷�
   expect(hunts.map(h => h.formId).sort()).toEqual(Object.keys(forms).filter(id => forms[id].tier).sort())
   expect(huntForm('hunt-ember-dance')).toBeUndefined()
   expect(huntForm('ash-wolf')).toBeUndefined()
-  expect(Object.keys(huntWorld.maps)).toHaveLength(18)
-  expect(new Set(hunts.map(h => h.mapId))).toEqual(new Set(['field', 'highlands', 'dungeon', 'crypt', 'wastes', 'mine', 'marsh', 'canyon', 'vault', 'temple']))
+  expect(Object.keys(huntWorld.maps)).toHaveLength(20)
+  expect(new Set(hunts.map(h => h.mapId))).toEqual(new Set(['field', 'highlands', 'dungeon', 'crypt', 'wastes', 'mine', 'shaft', 'core', 'marsh', 'canyon', 'vault', 'temple']))
   for (const [id, map] of Object.entries(world.maps)) {
     const additions = hunts.filter(h => h.mapId === id)
     const spawns = huntWorld.maps[id].monsterSpawns

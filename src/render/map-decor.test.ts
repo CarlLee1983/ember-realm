@@ -22,7 +22,7 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const prop of ['far-sail', 'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'hull', 'anchor', 'floodgate']) {
     expect(urls).toContain(`/detail/props/${prop}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(46)
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(53)
   expect(new Set(urls).size).toBe(urls.length)
 })
 
@@ -73,7 +73,7 @@ test('擴建店舖有各自的室內裝飾，原有廣場不會套用室內配�
 })
 
 test('高地獵營、墓廊和封印地庫不會誤用民宅圖', () => {
-  for (const id of ['highlands', 'crypt', 'vault']) {
+  for (const id of ['highlands', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
     const key = landmark(id, { x: 40, y: 21 }, 2, 'terrain/building-0')
     expect(key, id).not.toBe('terrain/building-0')
   }
@@ -256,7 +256,7 @@ test('近野外和野外深處的旱地樹叢混生闊葉樹與松樹，岸柳�
 
 test('礦坑的零散障礙是採掘設備或礦石，沒有可通行的拱門或孤立的路燈', () => {
   const map = world.maps.mine
-  const loose = planLandmarks(map).filter(p => map.terrain[p.y][0] !== 'ruin')
+  const loose = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
   const props = loose.map(p => landmark('mine', p, p.size, 'terrain/ruin-1'))
   expect(new Set(props)).toEqual(new Set(['props/minecart', 'props/ore']))
 })

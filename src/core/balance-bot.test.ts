@@ -266,10 +266,10 @@ it('封技變身中剛吃掉第三份口糧，同一步就撿起腳下的野味�
 })
 
 it.each([
-  { y: 21, hp: 55, stocked: false, expected: ['預警', '回城'] },
-  { y: 22, hp: 55, stocked: false, expected: ['預警', '施放'] },
-  { y: 21, hp: 180, stocked: false, expected: ['預警', '施放'] },
-  { y: 21, hp: 55, stocked: true, expected: ['預警', '喝藥', '施放'] },
+  { y: 25, hp: 55, stocked: false, expected: ['預警', '回城'] },
+  { y: 26, hp: 55, stocked: false, expected: ['預警', '施放'] },
+  { y: 25, hp: 180, stocked: false, expected: ['預警', '施放'] },
+  { y: 25, hp: 55, stocked: true, expected: ['預警', '喝藥', '施放', '喝藥'] },
 ])('練功時低血先喝藥，沒藥又在吐息路徑內才提前回城（起點 y=$y、HP=$hp、有藥=$stocked）', ({ y, hp, stocked, expected }) => {
   const save = zoneFixture('warden', 'dungeon')
   const sequence: string[] = []
@@ -279,7 +279,7 @@ it.each([
       zone: 'dungeon',
       save: {
         ...save,
-        player: { mapId: 'dungeon', x: 27, y },
+        player: { mapId: 'vault', x: 17, y },
         character: { ...save.character, hp },
         inventory: { ...save.inventory, pack: save.inventory.pack.filter(entry => stocked || entry.itemId !== 'hp-potion') },
       },
@@ -304,7 +304,7 @@ it('超重無法鎖定目標時，低血沒藥而腳下有預警，選敵前就�
       zone: 'dungeon',
       save: {
         ...save,
-        player: { mapId: 'dungeon', x: 27, y: 20 },
+        player: { mapId: 'vault', x: 18, y: 24 },
         character: { ...save.character, hp: 55 },
         inventory: {
           ...save.inventory,

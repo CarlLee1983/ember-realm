@@ -24,27 +24,88 @@ export function hallCenters(map: GameMap): Tile[] {
 }
 
 export function paintHallFloor(ctx: CanvasRenderingContext2D, map: GameMap, id: string) {
-  const color = id === 'vault' ? '#aa9ce83d' : id === 'crypt' ? '#90c9ca40' : '#9bbdee45'
+  const glow = id === 'vault' ? '#b38eff48' : id === 'crypt' ? '#7fd6cb44' : id === 'shaft' ? '#6ec8ff46' : id === 'core' ? '#ff8b4248' : id === 'mine' ? '#ffbd6840' : '#9ebce842'
+  const trim = id === 'vault' ? '#d4ad636e' : id === 'crypt' ? '#8abdb058' : id === 'shaft' ? '#7ab2d462' : id === 'core' ? '#df8e4e6e' : id === 'mine' ? '#c49d6458' : '#b8a98a52'
   for (const tile of hallCenters(map)) {
-    lightPool(ctx, tile, 145, color)
+    lightPool(ctx, tile, 150, glow)
     const center = project(tile)
     ctx.save()
     ctx.translate(center.x, center.y)
     ctx.scale(1, .5)
-    // 分塊鑲石，沿用底下石板的顆粒與裂紋。
+
+    // 內圈石圓盤暗底，烘托雕刻石環層次。
+    const disc = ctx.createRadialGradient(0, 0, 12, 0, 0, 102)
+    disc.addColorStop(0, '#0909127a')
+    disc.addColorStop(.86, '#0909122e')
+    disc.addColorStop(1, '#09091200')
+    ctx.fillStyle = disc
+    ctx.beginPath()
+    ctx.arc(0, 0, 102, 0, Math.PI * 2)
+    ctx.fill()
+
+    // 放射狀石板接縫，讓石環像真正鑿進地板而非畫上去的線。
+    ctx.strokeStyle = '#090912aa'
+    ctx.lineWidth = 2.2
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4
+      ctx.beginPath()
+      ctx.moveTo(Math.cos(a) * 28, Math.sin(a) * 28)
+      ctx.lineTo(Math.cos(a) * 90, Math.sin(a) * 90)
+      ctx.stroke()
+    }
+
+    // 分塊鑲石外環與內環
     for (const radius of [53, 95]) {
       const step = Math.PI / (radius === 53 ? 8 : 16)
       for (let i = 0; i * step < Math.PI * 2; i++) {
         ctx.beginPath()
-        ctx.arc(0, 0, radius, i * step, (i + .94) * step)
-        ctx.lineWidth = radius === 53 ? 5 : 13
-        ctx.strokeStyle = '#0b0c16a0'
+        ctx.arc(0, 0, radius, i * step, (i + .93) * step)
+        ctx.lineWidth = radius === 53 ? 6 : 14
+        ctx.strokeStyle = '#090a12b8'
         ctx.stroke()
-        ctx.lineWidth -= 3
-        ctx.strokeStyle = ['#b9ad8d54', '#bdb49942', '#948f8045', '#a8a69c31'][i % 4]
+        ctx.lineWidth -= 3.2
+        ctx.strokeStyle = id === 'vault'
+          ? ['#8d759e50', '#c4a26046', '#6b5e8048', '#89749638'][i % 4]
+          : id === 'crypt'
+            ? ['#6d8c834c', '#889e9240', '#5875704a', '#7c8f8636'][i % 4]
+            : id === 'shaft'
+              ? ['#5d7f9c50', '#7ca6c444', '#4e69804a', '#688ea838'][i % 4]
+              : id === 'core'
+                ? ['#9e634652', '#cf844848', '#7848364a', '#9c5a3e38'][i % 4]
+                : ['#b8aa8a56', '#b8b09542', '#908b7c46', '#a4a09234'][i % 4]
         ctx.stroke()
       }
     }
+
+    // 依樓層主題刻劃中央紋章：地城齒輪十字、墓廊葬鐘雙環、地庫八芒封印。
+    ctx.strokeStyle = trim
+    ctx.lineWidth = 1.6
+    if (id === 'vault' || id === 'core') {
+      for (const rot of [0, Math.PI / 4]) {
+        ctx.save()
+        ctx.rotate(rot)
+        ctx.strokeRect(-26, -26, 52, 52)
+        ctx.restore()
+      }
+      ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke()
+    } else if (id === 'crypt' || id === 'shaft') {
+      ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.stroke()
+      ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke()
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + Math.PI / 4
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(a) * 19, Math.sin(a) * 19)
+        ctx.lineTo(Math.cos(a) * 32, Math.sin(a) * 32)
+        ctx.stroke()
+      }
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(-40, 0); ctx.lineTo(40, 0)
+      ctx.moveTo(0, -40); ctx.lineTo(0, 40)
+      ctx.stroke()
+    }
+
     ctx.restore()
   }
 }

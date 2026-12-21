@@ -96,20 +96,21 @@ test.describe('地城入口', () => {
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   })
 
-  test('走進野外最南端的切換點到達地城：區分主動怪與被動獵物、最南端有被動的首領，腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
+  test('走進野外最南端的切換點到達地城：區分主動怪與被動獵物（首領移至三樓封印地庫），腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)
     expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat', 'slag-golem', 'forge-colossus', 'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
-      'anvil-back', 'bellows-tick', 'chain-warden', 'grate-lurker', 'hellhound', 'lock-jaw', 'riveter', 'salt-mummy', 'slag-seer', 'tallow-shade',
+    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat',
+      'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
+      'bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', 'tile-slime',
       'rust-skeleton', 'shield-skeleton', 'bow-skeleton',
     ]))
-    const aggressive = new Set(['magma-imp', 'slag-bat', 'slag-golem', 'riveter', 'anvil-back', 'hellhound'])
+    const aggressive = new Set(['magma-imp', 'slag-bat'])
     for (const monster of dungeon.monsters) {
       expect(monster.behaviour, monster.kind).toBe(aggressive.has(monster.kind) ? 'aggressive' : 'passive')
     }
-    expect(dungeon.monsters.find(monster => monster.kind === 'forge-colossus')).toMatchObject({ x: 21, y: 31, behaviour: 'passive', boss: true })
+    expect(dungeon.monsters.some(monster => monster.boss)).toBe(false)
     expect((await page.evaluate(() => window.__ember!.messages())).slice(-3)).toEqual(['進入地城', '進入地城（10 到 15 級）', '進入地城　·　危險區'])
   })
 })

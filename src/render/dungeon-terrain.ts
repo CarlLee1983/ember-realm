@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { isWalkable, type GameMap, type Tile } from '../core/map'
+import { isWalkable, terrainAt, type GameMap, type Tile } from '../core/map'
 import { paintHallFloor } from './hall-floor'
 import { project } from './iso'
 import { lightPool } from './map-decor'
@@ -14,8 +14,32 @@ const benches: { y: number; start: number; props: (Fixture | undefined)[] }[] = 
   { y: 10, start: 9, props: ['watch-fire', 'statue'] },
   { y: 26, start: 4, props: ['weapon-rack', undefined, 'anvil', undefined, 'watch-fire'] },
 ]
-type Wall = Tile & { plinth?: boolean; prop?: Fixture; torch?: Tile; height: number; pier: boolean; edges: number }
-export const underground = new Set(['dungeon', 'crypt', 'vault'])
+
+export type DungeonFloorId = 'dungeon' | 'crypt' | 'vault' | 'mine' | 'shaft' | 'core'
+export type WallAlcove = 'grate' | 'niche'
+
+export type Wall = Tile & {
+  floorId?: DungeonFloorId
+  plinth?: boolean
+  prop?: Fixture
+  torch?: Tile
+  alcove?: WallAlcove
+  pilaster?: boolean
+  mask: number
+  height: number
+  pier: boolean
+  edges: number
+}
+
+export const underground = new Set(['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'])
+
+const isWallCell = (map: GameMap, x: number, y: number) => {
+  if (x < 0 || y < 0 || x >= map.width || y >= map.height) {
+    // 地圖外緣視為實牆，但貼邊出口旁不要連成封閉邊緣。
+    return !map.portals.some(p => Math.abs(p.at.x - x) + Math.abs(p.at.y - y) <= 1)
+  }
+  return map.terrain[y][x] === 'building'
+}
 
 // 礦坑與聖殿橫跨全圖的廢牆保留實際缺口，雙排牆只在前排點燈。
 function partitions(map: GameMap, id: string): Wall[] {
@@ -33,7 +57,7 @@ function partitions(map: GameMap, id: string): Wall[] {
       if (post) prop = id === 'mine' ? 'lamp' : 'watch-fire'
       else if (span && x % 6 === 3) prop = id === 'mine' ? 'ore' : 'pillar'
       const height = post ? 40 : prop ? 32 : 24
-      walls.push({ x, y, prop, plinth: !!prop, height, pier: false, edges: (front ? 1 : 0) | (right ? 2 : 0) })
+      walls.push({ x, y, prop, plinth: !!prop, height, pier: false, mask: 0, edges: (front ? 1 : 0) | (right ? 2 : 0) })
     }
   }
   return walls
@@ -41,20 +65,29 @@ function partitions(map: GameMap, id: string): Wall[] {
 
 // 只向遠側補一層邊牆，近側留給鏡頭。火盆懸在有路可走的牆面，不佔地格。
 export function dungeonWalls(map: GameMap, id: string): Wall[] {
-  if (id === 'mine' || id === 'temple') return partitions(map, id)
+  if (id === 'temple') return partitions(map, id)
   if (!underground.has(id)) return []
+  const floorId = id as DungeonFloorId
   const walls: Wall[] = []
   for (let y = -1; y < map.height; y++) for (let x = -1; x < map.width; x++) {
-    const faces = [{ x: x + 1, y }, { x, y: y + 1 }].filter(p => isWalkable(map,p))
+    const faces = [{ x: x + 1, y }, { x, y: y + 1 }].filter(p => isWalkable(map, p))
     if (x < 0 || y < 0) {
       if (!faces.length) continue
     } else if (map.terrain[y][x] !== 'building') continue
+
+    // 4-bit 鄰接遮罩：1=北(y-1)、2=東(x+1)、4=南(y+1)、8=西(x-1)
+    const mask =
+      (isWallCell(map, x, y - 1) ? 1 : 0) |
+      (isWallCell(map, x + 1, y) ? 2 : 0) |
+      (isWallCell(map, x, y + 1) ? 4 : 0) |
+      (isWallCell(map, x - 1, y) ? 8 : 0)
+
     const offset = Math.min(x, 23 - x)
     const bench = id === 'dungeon' && benches.find(b =>
       b.y === y && offset >= b.start && offset < b.start + b.props.length)
     const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
     if (bench) {
-      walls.push({ x, y, plinth: true, prop: bench.props[offset - bench.start], height: 24, pier: false, edges })
+      walls.push({ x, y, floorId, plinth: true, prop: bench.props[offset - bench.start], height: 24, pier: false, mask, edges })
       continue
     }
     // 前景牆若蓋住傳送門，沿門口切低。保留實牆與碰撞，不靠玩家走近才淡出。
@@ -63,17 +96,31 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
       return dx + dy > 0 && dx + dy <= 4 && Math.abs(dx - dy) <= 1
     })
     if (threshold) {
-      walls.push({ x, y, height: 8, pier: false, edges })
+      walls.push({ x, y, floorId, height: 8, pier: false, mask, edges })
       continue
     }
     // 避開前方有牆的凹槽，壁燈的光暈才不會浮在前景牆頂上。
     const torch = faces.find(p => isWalkable(map, { x: x + 1, y: y + 1 }) &&
-      isWalkable(map, { x: p.x + 1, y: p.y + 1 }) && (x + y * 3 + (p.x === x ? x * 2 : 0)) % 5 === 0 &&
-      !map.portals.some(portal => Math.hypot(portal.at.x - p.x,portal.at.y - p.y) < 1.6))
+      isWalkable(map, { x: p.x + 1, y: p.y + 1 }) && (x + y * 3 + (p.x === x ? x * 2 : 0)) % 4 === 0 &&
+      !map.portals.some(portal => Math.hypot(portal.at.x - p.x, portal.at.y - p.y) < 2.1))
+
     // 遠側提高天際線；內牆保留原高度，避免擋住背後的通道。
     const height = x <= 0 || y <= 0 ? 96 : 56
     const pier = faces.length === 2
-    walls.push({ x, y, torch, height, pier, edges })
+
+    // 直牆每 5 格立一處壁柱增加立體韻律，避免長走廊單調平整。
+    const pilaster = !pier && !torch && faces.length === 1 && height >= 56 &&
+      ((x + y * 2) % 5 === 1) && x > 0 && y > 0
+
+    // 監牢鐵窗與墓室壁龕只放在面向走道的實牆上，避開轉角柱、壁燈與壁柱。
+    let alcove: WallAlcove | undefined
+    if (!pier && !torch && !pilaster && faces.length === 1 && height >= 56) {
+      const hash = Math.abs(Math.imul(x + 17, 73856093) ^ Math.imul(y + 29, 19349663)) >>> 8
+      if ((floorId === 'dungeon' || floorId === 'mine') && hash % 4 === 0) alcove = 'grate'
+      else if ((floorId === 'crypt' || floorId === 'vault' || floorId === 'shaft' || floorId === 'core') && hash % 5 === 0) alcove = 'niche'
+    }
+
+    walls.push({ x, y, floorId, torch, alcove, pilaster, height, pier, mask, edges })
   }
   return walls
 }
@@ -81,267 +128,589 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
 // 兩段烘焙共用地圖座標和亂數序列，石板與碎石在分段處接續。
 function noise(seed: number) {
   return () => {
-    seed = (Math.imul(1664525,seed) + 1013904223) >>> 0
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     return seed / 4294967296
   }
 }
 
-export function dungeonFloor(ctx: CanvasRenderingContext2D, map: GameMap, id: string, walls: Wall[]) {
+export interface DungeonFloorAssets {
+  bones?: HTMLImageElement
+}
+
+const floorPalettes: Record<DungeonFloorId, { wash: string; road: string; curb: string; inlay: string; warm: string; cool: string }> = {
+  dungeon: { wash: '#16111362', road: '#2d241f88', curb: '#100c0b', inlay: '#5a4e4266', warm: '#ff963488', cool: '#7898b028' },
+  crypt: { wash: '#0c1b1d70', road: '#1d2d2c88', curb: '#091213', inlay: '#56786b66', warm: '#ff9b4070', cool: '#58d4c85a' },
+  vault: { wash: '#140f2475', road: '#241a3299', curb: '#0b0812', inlay: '#c99f5488', warm: '#ff9c3b7a', cool: '#b078ff58' },
+  mine: { wash: '#1a140f66', road: '#30251c8c', curb: '#120d0a', inlay: '#7d654666', warm: '#ffa03c8a', cool: '#6ea2c42a' },
+  shaft: { wash: '#0d162472', road: '#1d2a3a8c', curb: '#09101a', inlay: '#6b9ab868', warm: '#ffaa4872', cool: '#68c8ff56' },
+  core: { wash: '#1c101078', road: '#2c18169a', curb: '#0e0707', inlay: '#cf7d4688', warm: '#ff7a308e', cool: '#d9683850' },
+}
+
+export function dungeonFloor(
+  ctx: CanvasRenderingContext2D,
+  map: GameMap,
+  id: string,
+  walls: Wall[],
+  assets: DungeonFloorAssets = {},
+) {
+  const floorId: DungeonFloorId = id === 'crypt' || id === 'vault' || id === 'mine' || id === 'shaft' || id === 'core' ? id : 'dungeon'
+  const palette = floorPalettes[floorId]
   const random = noise(826)
   ctx.save()
-  // 原畫保留岩面顆粒，空間外側則沉入黑暗。
-  ctx.fillStyle = '#090912ea'
+
+  // 原畫保留岩面顆粒，空間外側沉入深邃地下黑暗。
+  ctx.fillStyle = '#07070ef4'
   const reach = 64 * (map.width + map.height)
   ctx.beginPath()
-  ctx.rect(-reach,-reach,2*reach,2*reach)
-  for (const p of [{x:0,y:0},{x:map.width,y:0},{x:map.width,y:map.height},{x:0,y:map.height}]) {
+  ctx.rect(-reach, -reach, 2 * reach, 2 * reach)
+  for (const p of [{ x: 0, y: 0 }, { x: map.width, y: 0 }, { x: map.width, y: map.height }, { x: 0, y: map.height }]) {
     const at = project(p)
-    if (!p.x && !p.y) ctx.moveTo(at.x,at.y-16)
-    else ctx.lineTo(at.x,at.y-16)
+    if (!p.x && !p.y) ctx.moveTo(at.x, at.y - 16)
+    else ctx.lineTo(at.x, at.y - 16)
   }
   ctx.closePath()
   ctx.fill('evenodd')
+
+  // 地表石板紋理與不規則裂紋。
   ctx.save()
-  ctx.transform(1,.5,-1,.5,0,-16)
-  ctx.fillStyle = id === 'crypt' ? '#17192375' : id === 'vault' ? '#19172983' : '#10182785'
-  ctx.fillRect(0,0,map.width*32,map.height*32)
-  // 交錯鋪砌的舊石板，不把通行格的邊界畫成棋盤。
-  for (let y = 0; y < map.height*32; y += 16) {
-    for (let x = 0; x < map.width*32;) {
-      const w = Math.min(map.width*32-x,16*(1+Math.floor(random()*3)))
-      const nick = 1 + random()*3
+  ctx.transform(1, .5, -1, .5, 0, -16)
+  ctx.fillStyle = palette.wash
+  ctx.fillRect(0, 0, map.width * 32, map.height * 32)
+  for (let y = 0; y < map.height * 32; y += 16) {
+    for (let x = 0; x < map.width * 32;) {
+      const w = Math.min(map.width * 32 - x, 16 * (1 + Math.floor(random() * 3)))
+      const nick = .8 + random() * 2.6
       ctx.beginPath()
-      ctx.moveTo(x+nick,y)
-      ctx.lineTo(x+w-1,y+.3)
-      ctx.lineTo(x+w,y+2)
-      ctx.lineTo(x+w-.4,y+14)
-      ctx.lineTo(x+w-2,y+16)
-      ctx.lineTo(x+.4,y+15.6)
-      ctx.lineTo(x,y+nick)
+      ctx.moveTo(x + nick, y)
+      ctx.lineTo(x + w - 1, y + .3)
+      ctx.lineTo(x + w, y + 2)
+      ctx.lineTo(x + w - .4, y + 14)
+      ctx.lineTo(x + w - 2, y + 16)
+      ctx.lineTo(x + .4, y + 15.6)
+      ctx.lineTo(x, y + nick)
       ctx.closePath()
-      ctx.fillStyle = random() < .45 ? '#0e0c1590' : '#b9b6a259'
-      ctx.globalAlpha = .1 + random()*.4
+      ctx.fillStyle = random() < .48 ? '#0a0910a8' : floorId === 'crypt' ? '#7a9e9540' : floorId === 'vault' ? '#8c7da838' : floorId === 'shaft' ? '#6b8eb03c' : floorId === 'core' ? '#7d504438' : '#b3a38d42'
+      ctx.globalAlpha = .1 + random() * .34
       ctx.fill()
-      ctx.globalAlpha = .65
-      ctx.lineWidth = 1
-      ctx.strokeStyle = '#090913a6'
+      ctx.globalAlpha = .62
+      ctx.lineWidth = .9
+      ctx.strokeStyle = '#07070eb0'
       ctx.stroke()
-      ctx.fillStyle = '#dbd6bf42'
-      ctx.fillRect(x+nick,y+.8,random()*(w-nick),.9)
-      if (random() < .14) {
+      ctx.fillStyle = '#ddd4bc32'
+      ctx.fillRect(x + nick, y + .7, random() * (w - nick), .8)
+      if (random() < .18) {
         ctx.beginPath()
-        ctx.moveTo(x+nick,y)
-        ctx.lineTo(x+w*.4,y+6)
-        ctx.lineTo(x+w*.33,y+8)
-        ctx.lineTo(x+w*.57,y+13)
+        ctx.moveTo(x + nick, y)
+        ctx.lineTo(x + w * .38, y + 5.5)
+        ctx.lineTo(x + w * .31, y + 8.5)
+        ctx.lineTo(x + w * .6, y + 14)
         ctx.stroke()
       }
       x += w
     }
   }
+
+  // 雕鑿主通道（road）、磨損暗室（ash/rubble）與牆腳環境遮蔽（Baked AO）。
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const t = map.terrain[y][x]
+      const tx = x * 32, ty = y * 32
+      if (t === 'road') {
+        ctx.fillStyle = palette.road
+        ctx.fillRect(tx, ty, 32, 32)
+        // 石磚接縫
+        ctx.strokeStyle = '#0a081080'
+        ctx.lineWidth = 1
+        ctx.strokeRect(tx + 1, ty + 1, 30, 30)
+        ctx.beginPath()
+        ctx.moveTo(tx + 16, ty + 1); ctx.lineTo(tx + 16, ty + 31)
+        ctx.moveTo(tx + 1, ty + 16); ctx.lineTo(tx + 31, ty + 16)
+        ctx.stroke()
+        // 主通道邊緣石緣壓邊
+        const adj = (dx: number, dy: number) => map.terrain[y + dy]?.[x + dx] !== 'road'
+        ctx.fillStyle = palette.curb
+        if (adj(0, -1)) ctx.fillRect(tx, ty, 32, 3)
+        if (adj(0, 1)) ctx.fillRect(tx, ty + 29, 32, 3)
+        if (adj(-1, 0)) ctx.fillRect(tx, ty, 3, 32)
+        if (adj(1, 0)) ctx.fillRect(tx + 29, ty, 3, 32)
+        ctx.fillStyle = palette.inlay
+        if (adj(0, -1)) ctx.fillRect(tx + 1, ty + 3, 30, 1.4)
+        if (adj(0, 1)) ctx.fillRect(tx + 1, ty + 27.6, 30, 1.4)
+        if (adj(-1, 0)) ctx.fillRect(tx + 3, ty + 1, 1.4, 30)
+        if (adj(1, 0)) ctx.fillRect(tx + 27.6, ty + 1, 1.4, 30)
+        // 地庫金箔鑲線 / 熔核青銅爐線 / 礦道鐵軌枕木 / 墓廊青苔石邊 / 地城鐵釘
+        if (floorId === 'vault' || floorId === 'core') {
+          ctx.fillStyle = floorId === 'core' ? '#e08d4b58' : '#d4aa5a55'
+          ctx.fillRect(tx + 6, ty + 6, 20, 1)
+          ctx.fillRect(tx + 6, ty + 25, 20, 1)
+        } else if (floorId === 'mine' || floorId === 'shaft') {
+          ctx.fillStyle = floorId === 'shaft' ? '#60788c66' : '#4a3a2a66'
+          ctx.fillRect(tx + 5, ty + 14, 22, 4)
+          ctx.fillStyle = floorId === 'shaft' ? '#90b4cc48' : '#85786c48'
+          ctx.fillRect(tx + 8, ty + 2, 2, 28)
+          ctx.fillRect(tx + 22, ty + 2, 2, 28)
+        } else if (floorId === 'dungeon' && (x + y) % 3 === 0) {
+          ctx.fillStyle = '#141114aa'
+          ctx.fillRect(tx + 4, ty + 4, 2, 2)
+          ctx.fillRect(tx + 26, ty + 4, 2, 2)
+          ctx.fillRect(tx + 4, ty + 26, 2, 2)
+          ctx.fillRect(tx + 26, ty + 26, 2, 2)
+        } else if (floorId === 'crypt' && (x * 7 + y * 13) % 5 === 0) {
+          ctx.fillStyle = '#2d4d3a55'
+          ctx.fillRect(tx + 2, ty + 2, 7, 4)
+        }
+      } else if (t === 'ash' || t === 'rubble') {
+        // 凹陷暗角與灰燼塵堆，讓監室與偏室和主道拉開層次。
+        const dust = ctx.createRadialGradient(tx + 16, ty + 16, 2, tx + 16, ty + 16, 22)
+        dust.addColorStop(0, t === 'ash' ? '#100c0cd8' : '#1b1615c0')
+        dust.addColorStop(1, '#100c0c00')
+        ctx.fillStyle = dust
+        ctx.fillRect(tx - 4, ty - 4, 40, 40)
+        ctx.strokeStyle = '#07060cb8'
+        ctx.lineWidth = .9
+        ctx.beginPath()
+        ctx.moveTo(tx + 5, ty + 8); ctx.lineTo(tx + 14, ty + 17); ctx.lineTo(tx + 24, ty + 14)
+        ctx.moveTo(tx + 14, ty + 17); ctx.lineTo(tx + 18, ty + 27)
+        ctx.stroke()
+      }
+
+      if (!isWalkable(map, { x, y })) continue
+      // 每一條緊貼牆體的等角邊緣都烘焙深色接觸陰影（Baked Wall-Foot AO）。
+      const blocked = (dx: number, dy: number) => {
+        const nt = terrainAt(map, { x: x + dx, y: y + dy })
+        return nt === undefined || nt === 'building' || nt === 'ruin'
+      }
+      if (blocked(0, -1)) {
+        const g = ctx.createLinearGradient(0, ty, 0, ty + 16)
+        g.addColorStop(0, '#04040ad8'); g.addColorStop(1, '#04040a00')
+        ctx.fillStyle = g; ctx.fillRect(tx, ty, 32, 16)
+      }
+      if (blocked(0, 1)) {
+        const g = ctx.createLinearGradient(0, ty + 32, 0, ty + 18)
+        g.addColorStop(0, '#04040aa8'); g.addColorStop(1, '#04040a00')
+        ctx.fillStyle = g; ctx.fillRect(tx, ty + 18, 32, 14)
+      }
+      if (blocked(-1, 0)) {
+        const g = ctx.createLinearGradient(tx, 0, tx + 16, 0)
+        g.addColorStop(0, '#04040ad4'); g.addColorStop(1, '#04040a00')
+        ctx.fillStyle = g; ctx.fillRect(tx, ty, 16, 32)
+      }
+      if (blocked(1, 0)) {
+        const g = ctx.createLinearGradient(tx + 32, 0, tx + 18, 0)
+        g.addColorStop(0, '#04040aa0'); g.addColorStop(1, '#04040a00')
+        ctx.fillStyle = g; ctx.fillRect(tx + 18, ty, 14, 32)
+      }
+    }
+  }
   ctx.restore()
+
   paintHallFloor(ctx, map, id)
-  // 用地圖外框裁掉牆外的碎石。
+
+  // 用地圖外框裁掉牆外的碎石與地貼。
   ctx.beginPath()
-  ctx.moveTo(0,-16)
-  ctx.lineTo(map.width*32,map.width*16-16)
-  ctx.lineTo((map.width-map.height)*32,(map.width+map.height)*16-16)
-  ctx.lineTo(-map.height*32,map.height*16-16)
+  ctx.moveTo(0, -16)
+  ctx.lineTo(map.width * 32, map.width * 16 - 16)
+  ctx.lineTo((map.width - map.height) * 32, (map.width + map.height) * 16 - 16)
+  ctx.lineTo(-map.height * 32, map.height * 16 - 16)
   ctx.closePath()
   ctx.clip()
+
+  // 牆角碎石與暗部投射陰影。
   for (const wall of walls) {
     const at = project(wall)
     ctx.save()
-    // 牆腳的短陰影之外，讓高牆在走道上投下更長的冷色陰影。
-    const reach = wall.height * .85
-    const shade = ctx.createRadialGradient(at.x, at.y + 13, 4, at.x, at.y + 13, reach)
-    shade.addColorStop(0, '#08091698')
-    shade.addColorStop(1, '#08091600')
+    const shadeReach = wall.height * .95
+    const shade = ctx.createRadialGradient(at.x, at.y + 13, 4, at.x, at.y + 13, shadeReach)
+    shade.addColorStop(0, '#060711aa')
+    shade.addColorStop(1, '#06071100')
     ctx.fillStyle = shade
-    ctx.fillRect(at.x - reach, at.y + 13 - reach, reach * 2, reach * 2)
-    ctx.translate(at.x,at.y+5)
-    ctx.scale(1,.52)
-    const contact = ctx.createRadialGradient(0,0,14,0,0,67)
-    contact.addColorStop(0,'#070610df')
-    contact.addColorStop(.42,'#0a081178')
-    contact.addColorStop(1,'#0a081100')
+    ctx.fillRect(at.x - shadeReach, at.y + 13 - shadeReach, shadeReach * 2, shadeReach * 2)
+    ctx.translate(at.x, at.y + 5)
+    ctx.scale(1, .52)
+    const contact = ctx.createRadialGradient(0, 0, 14, 0, 0, 70)
+    contact.addColorStop(0, '#05050de8')
+    contact.addColorStop(.45, '#09071080')
+    contact.addColorStop(1, '#09071000')
     ctx.fillStyle = contact
-    ctx.fillRect(-67,-67,134,134)
-    for (let i = 0; i < 23; i++) {
-      const x = random()*80-40, y = random()*82-41, size = 1+random()*4
-      ctx.fillStyle = '#0b0911b0'
-      ctx.fillRect(x,y,size,size)
-      ctx.fillStyle = random() < .5 ? '#726555' : '#514a47'
-      ctx.fillRect(x,y-1.4,size*.8,size*.65)
+    ctx.fillRect(-70, -70, 140, 140)
+    for (let i = 0; i < 16; i++) {
+      const rx = random() * 76 - 38, ry = random() * 76 - 38, size = 1 + random() * 3.4
+      ctx.fillStyle = '#09080fb8'
+      ctx.fillRect(rx, ry, size, size)
+      ctx.fillStyle = floorId === 'crypt' ? '#4a5a52' : floorId === 'vault' ? '#574e63' : floorId === 'shaft' ? '#4a5868' : floorId === 'core' ? '#59423c' : random() < .5 ? '#6d5e4e' : '#4a433e'
+      ctx.fillRect(rx, ry - 1.2, size * .8, size * .65)
     }
     ctx.restore()
   }
-  for (const wall of walls) {
-    if (wall.torch) lightPool(ctx, wall.torch, 130, '#ff8a2b87')
+
+  // 非阻擋地面敘事細節：骸骨鐵鍊、潮濕水窪、青苔與鐵柵排水口。
+  const torchPositions = walls.filter(w => w.torch).map(w => w.torch!)
+  for (let y = 1; y < map.height - 1; y++) {
+    for (let x = 1; x < map.width - 1; x++) {
+      const t = map.terrain[y][x]
+      if (!isWalkable(map, { x, y }) || t === 'road') continue
+      if (map.portals.some(p => Math.hypot(p.at.x - x, p.at.y - y) < 2.4)) continue
+      const adjWalls = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+        .filter(([dx, dy]) => !isWalkable(map, { x: x + dx, y: y + dy })).length
+      const seed = Math.abs(Math.imul(x + 31, 73856093) ^ Math.imul(y + 47, 19349663)) >>> 4
+      const at = project({ x, y })
+
+      // 遠離火把的死角略加冷暗遮罩，讓受光走道和陰影偏室形成探索張力。
+      if (adjWalls >= 2 && torchPositions.every(tp => Math.hypot(tp.x - x, tp.y - y) > 4.2)) {
+        ctx.save()
+        ctx.translate(at.x, at.y)
+        ctx.scale(1, .52)
+        const gloom = ctx.createRadialGradient(0, 0, 4, 0, 0, 48)
+        gloom.addColorStop(0, '#04050c7a')
+        gloom.addColorStop(1, '#04050c00')
+        ctx.fillStyle = gloom
+        ctx.fillRect(-48, -48, 96, 96)
+        ctx.restore()
+      }
+
+      // 地城排水鐵柵
+      if (floorId === 'dungeon' && adjWalls === 0 && seed % 29 === 0) {
+        ctx.save()
+        ctx.translate(at.x, at.y)
+        ctx.transform(1, .5, -1, .5, 0, 0)
+        ctx.fillStyle = '#09090fe8'
+        ctx.fillRect(-8, -8, 16, 16)
+        ctx.strokeStyle = '#3f3834'
+        ctx.lineWidth = 1.6
+        ctx.strokeRect(-8, -8, 16, 16)
+        ctx.lineWidth = 1.1
+        for (const o of [-4, 0, 4]) {
+          ctx.beginPath()
+          ctx.moveTo(o, -8); ctx.lineTo(o, 8)
+          ctx.stroke()
+        }
+        ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke()
+        ctx.restore()
+      }
+
+      // 墓廊／深井積水窪與青苔邊斑（地城東蓄水池一帶亦少量出現）
+      if (((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) || (floorId === 'dungeon' && x >= 25 && y <= 14 && seed % 11 === 0)) {
+        ctx.save()
+        ctx.translate(at.x + (seed % 9 - 4), at.y + ((seed >>> 3) % 5 - 2))
+        ctx.scale(1, .5)
+        const rx = 14 + (seed % 10)
+        const pool = ctx.createRadialGradient(-2, -2, 2, 0, 0, rx)
+        pool.addColorStop(0, '#0f272ec8')
+        pool.addColorStop(.72, '#0a1b22aa')
+        pool.addColorStop(1, '#0a1b2200')
+        ctx.fillStyle = pool
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, rx * .85, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = '#7bb9c430'
+        ctx.lineWidth = .9
+        ctx.beginPath(); ctx.ellipse(-rx * .2, -rx * .18, rx * .45, rx * .25, -.3, Math.PI, Math.PI * 1.9); ctx.stroke()
+        ctx.restore()
+      }
+
+      // 牆角碎骨與鏽蝕鐵鍊
+      if (assets.bones && adjWalls >= 2 && (t === 'ash' || t === 'rubble' || seed % 5 === 0)) {
+        const size = 28 + (seed >>> 5) % 16
+        const flip = (seed & 1) ? -1 : 1
+        ctx.save()
+        ctx.translate(at.x + ((seed >>> 2) % 9 - 4), at.y + ((seed >>> 6) % 5 - 2))
+        ctx.globalAlpha = .86
+        ctx.scale(flip, 1)
+        ctx.drawImage(assets.bones, -size / 2, -size * .62, size, size)
+        ctx.restore()
+      }
+    }
   }
+
+  // 雙層暖色壁火光暈（內圈明亮金橘、外圈柔和擴散）。
+  for (const wall of walls) {
+    if (!wall.torch) continue
+    lightPool(ctx, wall.torch, 165, palette.warm)
+    lightPool(ctx, wall.torch, 72, '#ffd07870')
+  }
+  // 墓廊、地庫、深井與熔核補充冷暖對比的環境光暈。
+  if (floorId === 'crypt') {
+    for (const p of [{ x: 16, y: 5 }, { x: 20, y: 18 }, { x: 6, y: 28 }]) lightPool(ctx, p, 145, palette.cool)
+  } else if (floorId === 'vault') {
+    for (const p of [{ x: 33, y: 3 }, { x: 18, y: 17 }, { x: 29, y: 26 }]) lightPool(ctx, p, 160, palette.cool)
+  } else if (floorId === 'shaft') {
+    for (const p of [{ x: 17, y: 18 }, { x: 17, y: 8 }, { x: 29, y: 10 }]) lightPool(ctx, p, 150, palette.cool)
+  } else if (floorId === 'core') {
+    for (const p of [{ x: 16, y: 17 }, { x: 29, y: 29 }, { x: 6, y: 3 }]) lightPool(ctx, p, 165, palette.cool)
+  }
+
   ctx.restore()
 }
 
-// 單格等角牆，兩側石塊在同一高度交錯咬合。只快取少量外觀，避免逐格建立畫布。
+const wallGlaze: Record<DungeonFloorId, { left: string; right: string; trim: string; moss: string }> = {
+  dungeon: { left: 'rgba(42,27,21,.34)', right: 'rgba(18,16,24,.58)', trim: '#9c8364', moss: 'rgba(44,58,34,.22)' },
+  crypt: { left: 'rgba(20,42,44,.42)', right: 'rgba(10,20,26,.64)', trim: '#7b8c80', moss: 'rgba(40,78,52,.36)' },
+  vault: { left: 'rgba(30,20,44,.46)', right: 'rgba(14,10,26,.68)', trim: '#c7a15a', moss: 'rgba(36,24,52,.22)' },
+  mine: { left: 'rgba(48,34,22,.36)', right: 'rgba(20,16,18,.60)', trim: '#a68256', moss: 'rgba(48,40,26,.24)' },
+  shaft: { left: 'rgba(20,34,50,.44)', right: 'rgba(10,16,28,.66)', trim: '#789cb8', moss: 'rgba(36,64,74,.34)' },
+  core: { left: 'rgba(48,22,18,.48)', right: 'rgba(20,10,12,.70)', trim: '#d4824a', moss: 'rgba(56,22,18,.26)' },
+}
+
+export interface DungeonWallAssets {
+  masonry?: HTMLImageElement
+  cap?: HTMLImageElement
+  grate?: HTMLImageElement
+}
+
+function loadWallAssets(scene: Phaser.Scene): DungeonWallAssets {
+  const get = (key: string) => scene.textures.exists(key)
+    ? scene.textures.get(key).getSourceImage() as HTMLImageElement
+    : undefined
+  return {
+    masonry: get('props/dungeon-masonry'),
+    cap: get('props/dungeon-cap'),
+    grate: get('props/iron-grate'),
+  }
+}
+
+// 單格等角牆，優先使用手繪無縫石砌、岩土斷面與鐵柵石窗，僅快取少量外觀變體。
 export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
-  const variant = Math.abs(wall.x*7+wall.y*11)%5
-  const { height: wallHeight, pier } = wall
-  const plinth = wall.plinth
-  const key = ['underwall', variant, wallHeight, wall.edges, !!plinth, !!wall.prop].join('-')
+  const floorId: DungeonFloorId = wall.floorId ?? 'dungeon'
+  const variant = Math.abs(wall.x * 7 + wall.y * 11) % 4
+  const { height: wallHeight, pier, plinth, alcove, pilaster, mask } = wall
+  const key = ['underwall2', floorId, variant, wallHeight, wall.edges, mask, !!plinth, !!wall.prop, alcove ?? 'none', !!pilaster].join('-')
   if (scene.textures.exists(key)) return key
-  const surface = scene.textures.createCanvas(key,256,(wallHeight+32)*4)!
+
+  const surface = scene.textures.createCanvas(key, 256, (wallHeight + 32) * 4)!
   const ctx = surface.getContext()
-  const stone = scene.textures.get('terrain/stone-1').getSourceImage() as HTMLImageElement
-  const random = noise(variant+482)
-  ctx.scale(4,4)
-  for (const side of [-1,1]) {
+  const assets = loadWallAssets(scene)
+  const fallbackStone = scene.textures.get('terrain/stone-1').getSourceImage() as HTMLImageElement
+  const stone = assets.masonry ?? fallbackStone
+  const cap = assets.cap
+  const glaze = wallGlaze[floorId]
+  const random = noise(variant + 482 + floorId.length * 37)
+
+  ctx.scale(4, 4)
+
+  // 左右兩面牆面（side=-1 左亮面、side=1 右暗面）
+  for (const side of [-1, 1]) {
     ctx.save()
-    ctx.translate(32,32)
-    ctx.transform(side,-.5,0,1,0,0)
-    ctx.fillStyle = '#140f10'
-    ctx.fillRect(0,0,32,wallHeight)
-    for (let row = 0; row < wallHeight / 8; row++) {
-      const y = row*8
-      for (let x = row%2 ? -8 : 0; x < 32; x+=16) {
-        const left = Math.max(0,x), width = Math.min(32,x+16)-left
-        ctx.drawImage(stone,stone.width*(.23+random()*.14),stone.height*.33,stone.width*.36,stone.height*.32,left,y,width-.5,7.5)
-        ctx.fillStyle = 'rgba(22,23,31,' + ((side>0 ? .52 : .32)+random()*.24) + ')'
-        ctx.fillRect(left,y,width-.5,7.5)
-        ctx.fillStyle = '#edd8b34a'
-        ctx.fillRect(left+.5,y+.2,width-1.5,.7)
-        ctx.fillStyle = '#100e1477'
-        ctx.fillRect(left,y+6.1,width,1.6)
+    ctx.translate(32, 32)
+    ctx.transform(side, -.5, 0, 1, 0, 0)
+    ctx.fillStyle = '#120e12'
+    ctx.fillRect(0, 0, 32, wallHeight)
+
+    // 從無縫石砌紋理依變體偏移連續取樣，避免每格機械重複。
+    const sw = stone.width || 512, sh = stone.height || 512
+    const cropW = assets.masonry ? sw * .34 : sw * .42
+    const cropH = assets.masonry ? Math.min(sh, sh * (wallHeight / 96)) : sh * .65
+    const sx = (variant * sw * .23 + (side > 0 ? sw * .31 : 0)) % (sw - cropW)
+    const sy = (variant * sh * .17) % Math.max(1, sh - cropH)
+    ctx.drawImage(stone, sx, sy, cropW, cropH, 0, 0, 32, wallHeight)
+
+    // 分層色調釉層（左面受火把與環境微光較暖、右面沉入冷暗）。
+    ctx.fillStyle = side < 0 ? glaze.left : glaze.right
+    ctx.fillRect(0, 0, 32, wallHeight)
+
+    // 牆腳濕氣與青苔漸層 + 基座裙石（Plinth Skirting）。
+    const damp = ctx.createLinearGradient(0, wallHeight - 20, 0, wallHeight)
+    damp.addColorStop(0, 'rgba(0,0,0,0)')
+    damp.addColorStop(1, glaze.moss)
+    ctx.fillStyle = damp
+    ctx.fillRect(0, wallHeight - 20, 32, 20)
+
+    if (wallHeight >= 24) {
+      // 頂部檐影
+      const cornice = ctx.createLinearGradient(0, 0, 0, 9)
+      cornice.addColorStop(0, '#07060ce0')
+      cornice.addColorStop(1, '#07060c00')
+      ctx.fillStyle = cornice
+      ctx.fillRect(0, 0, 32, 9)
+      // 牆頂壓邊條
+      ctx.fillStyle = side < 0 ? glaze.trim : '#564d4a'
+      ctx.globalAlpha = side < 0 ? .65 : .42
+      ctx.fillRect(0, 0, 32, 1.8)
+      ctx.globalAlpha = 1
+      ctx.fillStyle = '#0c0a10c8'
+      ctx.fillRect(0, 2.1, 32, 1.4)
+      // 封印地庫與熔核監工層專屬青銅裝飾腰線
+      if ((floorId === 'vault' || floorId === 'core') && wallHeight >= 56) {
+        ctx.fillStyle = floorId === 'core' ? '#d984484d' : '#cfa75a45'
+        ctx.fillRect(0, 12, 32, 1.4)
+        ctx.fillStyle = '#090710aa'
+        ctx.fillRect(0, 13.4, 32, 1.2)
       }
+      // 底部踢腳石座
+      ctx.fillStyle = '#08070ec0'
+      ctx.fillRect(0, wallHeight - 7, 32, 1.4)
+      ctx.fillStyle = side < 0 ? 'rgba(155,140,120,.26)' : 'rgba(90,88,96,.18)'
+      ctx.fillRect(0, wallHeight - 5.6, 32, 5.6)
     }
-    if (wallHeight >= 56 && !pier && (wall.edges & (side < 0 ? 1 : 2)) && variant === (side > 0 ? 2 : 3)) {
-      ctx.save()
-      ctx.scale(1, wallHeight / 56)
-      ctx.fillStyle = '#121016'
-      ctx.beginPath()
-      ctx.arc(16,27,8,Math.PI,Math.PI*2)
-      ctx.lineTo(24,45)
-      ctx.lineTo(8,45)
-      ctx.fill()
-      ctx.strokeStyle = '#231d20'
-      ctx.lineWidth = 5
-      ctx.stroke()
-      for (let i = 0; i < 9; i++) {
-        ctx.beginPath()
-        ctx.arc(16,27,10,Math.PI+i*Math.PI/9, Math.PI+(i+.91)*Math.PI/9)
-        ctx.lineWidth = 4
-        ctx.strokeStyle = i%2 ? '#776858' : '#938067'
-        ctx.stroke()
-      }
-      for (const x of [11,16,21]) {
-        ctx.fillStyle='#50443a'
-        ctx.fillRect(x,22,1,22)
-        ctx.fillStyle='#231d1a'
-        ctx.fillRect(x+1,22,1.5,22)
-      }
-      ctx.restore()
-    }
-    const falloff = ctx.createLinearGradient(0,0,0,wallHeight)
-    falloff.addColorStop(0,'#070813f2')
-    falloff.addColorStop(.42,'#15152531')
-    falloff.addColorStop(.8,'#0f0c1433')
-    falloff.addColorStop(1,'#06060aea')
+
+    // 垂直暗部衰減，強化上暗下沉的地下壓迫感。
+    const falloff = ctx.createLinearGradient(0, 0, 0, wallHeight)
+    falloff.addColorStop(0, '#060710cc')
+    falloff.addColorStop(.35, '#12122018')
+    falloff.addColorStop(.78, '#0b091228')
+    falloff.addColorStop(1, '#05050ae0')
     ctx.fillStyle = falloff
-    ctx.fillRect(0,0,32,wallHeight)
-    ctx.fillStyle = '#887764'
-    ctx.fillRect(0,0,32,1.6)
-    ctx.fillStyle = '#100e13'
-    ctx.fillRect(0,3,32,1.8)
+    ctx.fillRect(0, 0, 32, wallHeight)
+
+    // 監牢鐵柵石窗 / 墓室石刻壁龕（只畫在面向走道的一側）
+    if (wallHeight >= 56 && !pier && (wall.edges & (side < 0 ? 1 : 2))) {
+      if (alcove === 'grate' && assets.grate) {
+        const gh = 28, gw = 24, gy = Math.round(wallHeight * .32)
+        ctx.fillStyle = '#050508b8'
+        ctx.fillRect(4, gy + 1, gw, gh)
+        ctx.drawImage(assets.grate, (32 - gw) / 2, gy, gw, gh)
+        // 鐵窗下緣微弱暗影
+        ctx.fillStyle = '#07060ab0'
+        ctx.fillRect(4, gy + gh - 1, gw, 2.2)
+      } else if (alcove === 'niche') {
+        const ny = Math.round(wallHeight * .36)
+        ctx.fillStyle = '#08070de6'
+        ctx.beginPath()
+        ctx.arc(16, ny + 8, 7.5, Math.PI, Math.PI * 2)
+        ctx.lineTo(23.5, ny + 24)
+        ctx.lineTo(8.5, ny + 24)
+        ctx.closePath()
+        ctx.fill()
+        ctx.strokeStyle = floorId === 'vault' ? '#8c7246aa' : floorId === 'core' ? '#a6623eaa' : floorId === 'shaft' ? '#587890aa' : '#616e6699'
+        ctx.lineWidth = 2.2
+        ctx.stroke()
+        // 壁龕內弱燭反光
+        const g = ctx.createRadialGradient(16, ny + 18, 1, 16, ny + 18, 9)
+        g.addColorStop(0, floorId === 'vault' ? '#b37dff40' : floorId === 'core' ? '#ff8b4a42' : floorId === 'shaft' ? '#70caff38' : '#7ae2d236')
+        g.addColorStop(1, '#0000')
+        ctx.fillStyle = g
+        ctx.fillRect(8, ny + 8, 16, 16)
+      }
+    }
+
+    // 微妙隨機石塊邊角磨損線
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = 'rgba(235,215,180,.08)'
+      ctx.fillRect(random() * 24, random() * (wallHeight - 10) + 4, 4 + random() * 6, .7)
+    }
+
     ctx.restore()
   }
-  // 牆頂沉入暗部，連續牆體不顯示逐格拼接的屋頂。
+
+  // 牆頂：改用手繪岩土斷面紋理，搭配四面壓頂石緣（mask）。
   ctx.beginPath()
-  ctx.moveTo(0,15)
-  ctx.lineTo(30,0)
-  ctx.lineTo(34,0)
-  ctx.lineTo(64,15)
-  ctx.lineTo(64,16)
-  ctx.lineTo(32,32)
-  ctx.lineTo(0,16)
+  ctx.moveTo(0, 15.5)
+  ctx.lineTo(31, 0)
+  ctx.lineTo(33, 0)
+  ctx.lineTo(64, 15.5)
+  ctx.lineTo(64, 16.5)
+  ctx.lineTo(32, 32)
+  ctx.lineTo(0, 16.5)
   ctx.closePath()
-  ctx.fillStyle = plinth ? '#544640' : wallHeight === 24 ? '#292628' : '#0d0d15'
-  ctx.fill()
+
   if (plinth) {
+    ctx.fillStyle = '#4e423c'
+    ctx.fill()
     ctx.save()
     ctx.clip()
-    ctx.globalAlpha = .46
-    ctx.drawImage(stone, 0, 0, 64, 32)
+    ctx.globalAlpha = .58
+    ctx.drawImage(stone, 0, 0, stone.width || 512, (stone.height || 512) * .5, 0, 0, 64, 32)
     ctx.restore()
-    ctx.strokeStyle = '#937655'
-    ctx.lineWidth = 1.5
+    ctx.strokeStyle = '#9c7e5a'
+    ctx.lineWidth = 1.6
     ctx.stroke()
     if (wall.prop) {
       const shadow = ctx.createRadialGradient(32, 16, 0, 32, 16, 26)
-      shadow.addColorStop(0, '#120c0ac9')
-      shadow.addColorStop(1, '#120c0a00')
+      shadow.addColorStop(0, '#100a08d0')
+      shadow.addColorStop(1, '#100a0800')
       ctx.fillStyle = shadow
       ctx.fill()
     }
     surface.refresh()
     return key
   }
-  if (wallHeight === 24) {
-    ctx.save()
-    ctx.clip()
-    ctx.globalAlpha = .18 + variant * .025
-    ctx.drawImage(stone, 0, 0, 64, 32)
-    ctx.restore()
-  }
-  // 牆頂只沿走道露出壓頂石，內側沒入陰影。
+
+  ctx.fillStyle = '#121017'
+  ctx.fill()
   ctx.save()
   ctx.clip()
-  for (const side of [-1, 1]) {
-    if (!(wall.edges & (side < 0 ? 1 : 2))) continue
-    ctx.save()
-    ctx.translate(32, 32)
-    ctx.transform(side, -.5, 0, 1, 0, 0)
-    const lip = ctx.createLinearGradient(0, -14, 0, 0)
-    lip.addColorStop(0, '#201e2200')
-    lip.addColorStop(.68, '#383131')
-    lip.addColorStop(.7, '#17141a')
-    lip.addColorStop(.77, '#55493e')
-    lip.addColorStop(1, '#332c2a')
-    ctx.fillStyle = lip
-    ctx.fillRect(-14, -14, 60, 14)
-    ctx.restore()
+
+  if (cap) {
+    const cw = cap.width || 512, ch = cap.height || 512
+    const ox = (variant * cw * .27) % (cw - 128)
+    const oy = (variant * ch * .19) % (ch - 96)
+    ctx.drawImage(cap, ox, oy, 128, 96, 0, 0, 64, 32)
+    // 實心內牆（四面皆牆）適度壓暗，保留岩層與碎石紋理層次。
+    ctx.fillStyle = mask === 15 ? 'rgba(8,7,14,.42)' : 'rgba(10,9,16,.20)'
+    ctx.fillRect(0, 0, 64, 32)
+  } else if (wallHeight === 24) {
+    ctx.globalAlpha = .2 + variant * .025
+    ctx.drawImage(stone, 0, 0, 64, 32)
+    ctx.globalAlpha = 1
+  }
+
+  // 依據 4-bit mask，在每一條面向走道的邊界畫立體壓頂石緣（N=1, E=2, S=4, W=8）。
+  const copingEdges: [number, [number, number], [number, number], string, string][] = [
+    [1, [32, 0], [64, 16], '#4d4642', '#9c8c78'],   // N (y-1)
+    [2, [64, 16], [32, 32], '#3f3838', '#8b7b68'],  // E (x+1)
+    [4, [32, 32], [0, 16], '#524943', '#b39e82'],   // S (y+1)
+    [8, [0, 16], [32, 0], '#47403c', '#998975'],    // W (x-1)
+  ]
+  for (const [bit, [x1, y1], [x2, y2], body, rim] of copingEdges) {
+    if (mask & bit) continue
+    ctx.strokeStyle = '#07060cd8'
+    ctx.lineWidth = 7
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+    ctx.strokeStyle = body
+    ctx.lineWidth = 4.2
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+    ctx.strokeStyle = floorId === 'crypt' ? '#7b8c80b0' : floorId === 'vault' ? '#b89658b0' : floorId === 'shaft' ? '#789cb8b0' : floorId === 'core' ? '#c87e4ab0' : rim
+    ctx.lineWidth = 1.15
+    ctx.globalAlpha = .68
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+    ctx.globalAlpha = 1
   }
   ctx.restore()
-  if (pier) {
-    // 柱頭、柱身和柱礎沿兩側牆面轉折，正面亮、側面背光。
-    for (const side of [-1, 1]) {
+
+  // 轉角柱（pier）與直牆壁柱（pilaster）：取石砌貼圖立出柱頭、柱身、柱礎。
+  if (pier || pilaster) {
+    const sw = stone.width || 512, sh = stone.height || 512
+    const drawCourse = (y: number, width: number, height: number, side: number) => {
+      ctx.fillStyle = '#08070f96'
+      ctx.fillRect(0, y + 1.5, width + 1.5, height)
+      ctx.drawImage(stone, (variant * 64 + y * 3) % (sw - 48), (y * 5) % (sh - 32), 48, 32, 0, y, width, height - .5)
+      ctx.fillStyle = side < 0 ? 'rgba(200,175,138,.22)' : 'rgba(18,16,26,.46)'
+      ctx.fillRect(0, y, width, height - .5)
+      ctx.fillStyle = side < 0 ? '#cfb48970' : '#7c6e6058'
+      ctx.fillRect(0, y, width, .9)
+      ctx.fillStyle = '#0d0b1280'
+      ctx.fillRect(0, y + height - 1.6, width, 1.3)
+    }
+    if (pier) {
+      for (const side of [-1, 1]) {
+        ctx.save()
+        ctx.translate(32, 32)
+        ctx.transform(side, -.5, 0, 1, 0, 0)
+        for (let y = 8; y < wallHeight - 8; y += 8) drawCourse(y, 8, 8, side)
+        drawCourse(-2, 11.5, 6, side)
+        drawCourse(4, 9.5, 4, side)
+        drawCourse(wallHeight - 8, 9.5, 3, side)
+        drawCourse(wallHeight - 5, 11.5, 5, side)
+        ctx.restore()
+      }
+      ctx.beginPath()
+      ctx.moveTo(20, 24); ctx.lineTo(32, 18); ctx.lineTo(44, 24); ctx.lineTo(32, 30)
+      ctx.closePath()
+      ctx.fillStyle = floorId === 'vault' ? '#584852' : floorId === 'core' ? '#543c38' : floorId === 'shaft' ? '#3f4f5c' : '#4f463e'
+      ctx.fill()
+      ctx.strokeStyle = glaze.trim
+      ctx.lineWidth = .7
+      ctx.stroke()
+    } else if (pilaster) {
+      const side = (wall.edges & 1) ? -1 : 1
       ctx.save()
       ctx.translate(32, 32)
       ctx.transform(side, -.5, 0, 1, 0, 0)
-      const course = (y: number, width: number, height: number) => {
-        ctx.fillStyle = '#09081288'
-        ctx.fillRect(0, y + 2, width + 2, height)
-        ctx.fillStyle = side < 0 ? '#776956' : '#403b3a'
-        ctx.fillRect(0, y, width, height - .7)
-        ctx.fillStyle = side < 0 ? '#c7ac817a' : '#89776370'
-        ctx.fillRect(0, y, width, 1)
-        ctx.fillStyle = '#13101a70'
-        ctx.fillRect(0, y + height - 2, width, 1.5)
-      }
-      for (let y = 8; y < wallHeight - 8; y += 8) course(y, 8, 8)
-      course(-2, 12, 6)
-      course(4, 10, 4)
-      course(wallHeight - 8, 10, 3)
-      course(wallHeight - 5, 12, 5)
+      ctx.translate(12, 0)
+      for (let y = 8; y < wallHeight - 8; y += 8) drawCourse(y, 6, 8, side)
+      drawCourse(-1, 8, 5, side)
+      drawCourse(wallHeight - 5, 8, 5, side)
       ctx.restore()
     }
-    ctx.beginPath()
-    ctx.moveTo(20, 24)
-    ctx.lineTo(32, 18)
-    ctx.lineTo(44, 24)
-    ctx.lineTo(32, 30)
-    ctx.closePath()
-    ctx.fillStyle = '#50473f'
-    ctx.fill()
   }
+
   surface.refresh()
   return key
 }
