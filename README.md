@@ -4,6 +4,12 @@
 
 [開始遊戲](https://ember.gravito.dev/) · [官方網站](https://ember.gravito.dev/official) · [版本更新](https://ember.gravito.dev/official#updates) · [GitHub 發行區](https://github.com/CarlLee1983/ember-realm/releases)
 
+## v0.5.0 地城圍獵
+
+地城北廳的骷髏會成群撲上來，南段多了成群的褐鬃蠻妖。牠高舉木棒時，趁地面亮紅走出範圍就躲得掉。打擊手感、背包與商店也一起翻新，熄火礦坑擴建為三層，首領搬到最底層。指到怪物就會顯示名稱。
+
+第 8 版存檔可以沿用。野外、地城和礦坑的地形有變，更新前請先撿起掉在地上的裝備並匯出備份。
+
 ## v0.4.0 引燈海岸
 
 穿過熄燈聖殿南門就到引燈港。首次到訪後，可花 3,000 金幣從其他據點傳送回港。先向[老引燈人](https://ember.gravito.dev/official#book/npcs/port-lamplighter)接任務，再去獵場找材料。50 級收齊 6 片鹽玻璃可換職業裝備，65 級帶回 8 片舊燈鏡可換專屬戒指。沒接過聖殿任務也能入港。若已有任務在身，先回原據點交件。
@@ -19,7 +25,7 @@
 
 ## 官網與圖鑑
 
-官網的「版本更新」可切換新舊版本，也能從更新內容直接查閱相關圖鑑。分享 [v0.4.0 引燈海岸](https://ember.gravito.dev/official#updates/v0.4.0) 時，在官網網址尾端加上 `#updates/v0.4.0` 即可。詳細數值見[更新紀錄](CHANGELOG.md)。
+官網的「版本更新」可切換新舊版本，也能從更新內容直接查閱相關圖鑑。分享 [v0.5.0 地城圍獵](https://ember.gravito.dev/official#updates/v0.5.0) 時，在官網網址尾端加上 `#updates/v0.5.0` 即可。詳細數值見[更新紀錄](CHANGELOG.md)。
 
 在遊戲目錄執行 `pnpm run dev --open /official.html`。首頁可讀故事、認識職業、查看玩法與獵場，按「開始遊戲」進入同一個網站的遊戲。網址 `/` 仍可直接開遊戲。
 
