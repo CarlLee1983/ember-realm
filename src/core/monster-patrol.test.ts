@@ -10,7 +10,7 @@ import { createGame } from './game'
 import { parseMap, type GameMap } from './map'
 import { allySkills, castOn } from './test-allies'
 import { bossKind, collectUntil, createGameWithCharacter, gameOptionsOf, monsterKind, testSkills } from './test-support'
-import { withOverland } from './overland'
+import { toWorld, withOverland } from './overland'
 
 const world = withOverland(huntWorld)
 
@@ -343,4 +343,91 @@ it('玩家佔住生成點讓怪物在鄰格重生，讓開後仍以原生成點�
     if (Number.isInteger(x)) positions.add(x)
   }
   expect(positions).toEqual(new Set([4, 5, 6]))
+})
+
+it('生態習性表覆蓋所有正式怪物與獵物，並正確區分輕快、掠食、重型與首領', async () => {
+  const { patrolProfileOf } = await import('../data/patrol-profiles')
+  for (const kind of Object.keys(huntKinds)) {
+    const isBoss = !!huntKinds[kind]!.boss
+    const profile = patrolProfileOf(kind, isBoss)
+    if (isBoss) expect(profile.habit).toBe('boss')
+    else expect(['flutter', 'critter', 'prowl', 'sentry', 'heavy']).toContain(profile.habit)
+  }
+  const moth = patrolProfileOf('ember-moth', false)
+  const wolf = patrolProfileOf('ash-wolf', false)
+  const golem = patrolProfileOf('slag-golem', false)
+  expect(moth.pauseMinMs).toBeLessThan(wolf.pauseMinMs)
+  expect(wolf.pauseMinMs).toBeLessThan(golem.pauseMinMs)
+  expect(wolf.maxSteps).toBe(3)
+  expect(golem.diagonal).toBe(false)
+})
+
+it('開放大陸野外怪物能自然漫步超過 2 格，且嚴守半徑上限與傳送落腳安全線', () => {
+  const game = arrive('field', 11, 14)
+  const start = game.snapshot().monsters
+  const maxDist = new Map<number, number>()
+  const arrivals = Object.values(world.maps).flatMap(m =>
+    m.portals.filter(p => p.to === 'field' || p.to === 'town').map(p => toWorld(world, p.to, p.arrival)))
+  for (let i = 0; i < 400; i++) {
+    game.advance(100)
+    for (const m of game.snapshot().monsters) {
+      const home = start.find(s => s.id === m.id)!
+      const d = Math.hypot(m.x - home.x, m.y - home.y)
+      if (d > (maxDist.get(m.id) ?? 0)) maxDist.set(m.id, d)
+      if (m.mode === 'idle' && !m.boss) {
+        const cap = m.behaviour === 'aggressive' ? 3 : 4
+        expect(d, `${m.kind}#${m.id}`).toBeLessThanOrEqual(cap + 1e-6)
+      }
+      if (m.mode === 'idle' && m.behaviour === 'aggressive') {
+        const sight = huntKinds[m.kind]!.sightRange
+        for (const a of arrivals) {
+          if (Math.max(Math.abs(home.x - a.x), Math.abs(home.y - a.y)) > sight) {
+            expect(Math.max(Math.abs(m.x - a.x), Math.abs(m.y - a.y)), m.kind).toBeGreaterThan(sight)
+          }
+        }
+      }
+    }
+  }
+  expect([...maxDist.values()].some(d => d > 2.01)).toBe(true)
+})
+
+it('斜向漫步不切牆角', () => {
+  // (0,0) 的東側 (1,0) 與南側 (0,1) 皆為牆，東南 (1,1) 雖可走但不得斜切穿過牆角
+  const map = parseMap([
+    '.#...',
+    '#....',
+    '.....',
+  ], { x: 4, y: 2 }, [{ kind: 'wolf', at: { x: 0, y: 0 } }])
+  const monsterKinds = {
+    wolf: { ...huntKinds['ash-wolf']!, behaviour: 'passive' as const, loot: undefined },
+  }
+  const options = { monsterKinds, random: () => 0, skills: testSkills }
+  const save = createGameWithCharacter(map, options).save(new Date())!
+  const game = createGame({ ...gameOptionsOf(map, options), save, idlePatrol: true })
+  for (let i = 0; i < 150; i++) {
+    game.advance(100)
+    expect(game.snapshot().monsters[0]).toMatchObject({ x: 0, y: 0 })
+  }
+})
+
+it('開闊空間的漫步偏好遠離其他怪物與避免連續原地折返', () => {
+  const game = arrive('field', 11, 6)
+  const beetles = game.snapshot().monsters.filter(m => m.kind === 'ash-beetle')
+  const history = new Map<number, { x: number; y: number }[]>()
+  for (let i = 0; i < 200; i++) {
+    game.advance(100)
+    for (const b of beetles) {
+      const m = game.snapshot().monsters.find(o => o.id === b.id)!
+      if (Number.isInteger(m.x) && Number.isInteger(m.y)) {
+        const list = history.get(b.id) ?? []
+        const last = list.at(-1)
+        if (!last || last.x !== m.x || last.y !== m.y) {
+          list.push({ x: m.x, y: m.y })
+          history.set(b.id, list)
+        }
+      }
+    }
+  }
+  const visitedVariety = [...history.values()].filter(list => new Set(list.map(p => `${p.x},${p.y}`)).size >= 3)
+  expect(visitedVariety.length).toBeGreaterThanOrEqual(2)
 })

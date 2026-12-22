@@ -147,7 +147,7 @@ it('落劍時移動的怪物用新腳點，已擊殺的用最後位置和身高�
   const paint = vi.fn()
   for (const id of [1, 2]) views.onMeleeContact(id, () => paint(id, views.positionOf(id)?.x, views.heightOf(id)))
   views.sync([{ ...kid, x: 2 }], null, 160, kid, damage)
-  expect(paint).toHaveBeenCalledWith(1, 2, 30)
+  expect(paint).toHaveBeenCalledWith(1, 2, 33)
   expect(paint).toHaveBeenCalledWith(2, 3, 30)
   expect(views.positionOf(2)).toBeNull()
   views.onMeleeContact(1, paint)

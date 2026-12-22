@@ -94,6 +94,32 @@ magick <src>.png -filter Lanczos -resize 384x384 -strip PNG32:public/detail/prop
 magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustrations/props/<name>.png
 ```
 
+### 開放地圖環境與荒原斷牆（野外、鏽蝕荒原）
+
+野外與鏽蝕荒原視覺標竿翻修新增七張原創等角素材，由專案 imagegen（`gpt-image-2.6-sunburst`）獨立生成後，以 ImageMagick Lanczos 縮製為 `public/detail/props/` 與 `public/illustrations/props/` 雙尺寸（高解析與回退圖）。
+
+| 素材 | 尺寸（高解析／標準） | 畫面用途 |
+| --- | --- | --- |
+| `field-ground-details` | 1536×768／768×384 | 3×2 野外地表細節圖集（野花草叢、苔石、倒木、路標木樁、蕨草枯葉、焦枯樹樁） |
+| `oak-tree` | 384×384／192×192 | 野外暖綠老橡樹 |
+| `dead-pine` | 384×384／192×192 | 野外深處暗色半枯冷杉 |
+| `wastes-ruin-masonry` | 512×512／256×256 | 無縫風化鏽蝕斷牆材質（斜投至等角連續牆面） |
+| `wastes-relics` | 1536×768／768×384 | 3×2 鏽蝕荒原殘骸圖集（巨齒輪、傾倒礦車架、路標火盆柱、瓦礫堆、玄武岩、巨獸肋骨與鏽鏈） |
+| `dungeon-entrance` | 384×384／192×192 | 野外南端地城石砌拱門入口 |
+| `mine-entrance` | 384×384／192×192 | 鏽蝕荒原南端熄火礦坑木樑坑口 |
+
+```sh
+# 無縫斷牆材質
+magick <src>.png -filter Lanczos -resize 512x512 -strip PNG32:public/detail/props/<name>.png
+magick <src>.png -filter Lanczos -resize 256x256 -strip PNG32:public/illustrations/props/<name>.png
+# 透明單體道具
+magick <src>.png -filter Lanczos -resize 384x384 -strip PNG32:public/detail/props/<name>.png
+magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustrations/props/<name>.png
+# 3×2 透明圖集
+magick <src>.png -filter Lanczos -resize 1536x768 -strip PNG32:public/detail/props/<name>.png
+magick <src>.png -filter Lanczos -resize 768x384 -strip PNG32:public/illustrations/props/<name>.png
+```
+
 ## 音訊
 
 下表七段音訊的取得日期都是 2026-12-14。Kenney 的三個素材包隨附的 License.txt 寫明 Creative Commons Zero, CC0（http://creativecommons.org/publicdomain/zero/1.0/）。背景音樂的 OpenGameArt 頁面授權欄標為 CC0（`license-name` 為 CC0）。檔案由原始素材包原封複製，未轉檔、未剪輯，只改了檔名。

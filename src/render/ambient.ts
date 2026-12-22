@@ -33,6 +33,8 @@ const lights: Record<string, [Kind, number, number][]> = {
   'props/watch-fire': [['fire', .50, .26]],
   'props/wall-sconce': [['fire', .42, .25]],
   'props/stairs-down': [['lamp', .22, .28], ['lamp', .40, .26]],
+  'props/dungeon-entrance': [['fire', .44, .65], ['fire', .79, .56]],
+  'props/mine-entrance': [['lamp', .62, .52]],
   'props/campsite': [['fire', .42, .56]],
   'props/anvil': [['fire', .55, .22]],
   'props/sea-lamp': [['lamp', .5, .45]],

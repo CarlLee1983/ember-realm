@@ -11,12 +11,12 @@ const scenery: Record<string, readonly string[]> = {
   ferry: ['boathouse', 'willow', 'ferry-cargo', 'lamp'],
   keep: ['tower', 'watch-fire', 'shrine', 'lamp'],
   meadow: ['ash-tree', 'campsite', 'town-sign'],
-  field: ['ash-tree', 'willow', 'shrine'],
+  field: ['ash-tree', 'oak-tree', 'willow', 'shrine'],
   highlands: ['pine', 'canyon-rock', 'pine', 'ash-tree'],
   crypt: ['pillar', 'stone-wall', 'shrine'],
   vault: ['ore', 'watch-fire', 'statue', 'pillar'],
   dungeon: ['stone-wall', 'watch-fire', 'pillar'],
-  wastes: ['willow', 'canyon-rock', 'campsite'],
+  wastes: ['willow', 'campsite'],
   mine: ['minecart', 'ore', 'lamp'],
   shaft: ['minecart', 'ore', 'lamp'],
   core: ['ore', 'forge', 'watch-fire', 'anvil'],
@@ -56,6 +56,7 @@ export function decorImages(): readonly [string,string][] {
     'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
     'portal', 'gate', 'well', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
     'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'iron-grate', 'wall-sconce', 'dungeon-bones',
+    'field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
   return keys.map(key => [key, `${import.meta.env.BASE_URL}detail/${key}.png`])
@@ -102,7 +103,9 @@ export function summitTree(id: string, tile: Tile, size: number) {
   const seed = Math.abs(Math.imul(tile.x + 13, 73856093) ^ Math.imul(tile.y + 71, 19349663)) >>> 9
   if (seed % 10 >= (id === 'field' ? 6 : 5)) return
   return {
-    path: id === 'field' && seed % 3 === 1 ? 'props/ash-tree' : 'props/pine',
+    path: id === 'field'
+      ? (seed % 4 === 0 ? 'props/oak-tree' : seed % 4 === 1 ? 'props/dead-pine' : seed % 4 === 2 ? 'props/ash-tree' : 'props/pine')
+      : 'props/pine',
     width: 68 + (seed >>> 5) % 40,
     rise: 19 + (seed >>> 2) % 9,
   }
@@ -198,11 +201,18 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (size === 3) return tile.x < 18 ? 'props/ash-tree' : 'props/shrine'
     return ['props/stall', 'props/ash-tree', 'props/ferry-cargo'][Math.floor((tile.x - 15) / 2)] ?? 'props/stall'
   }
-  if (region === 'field' || region === 'meadow') return tile.x > 24 || seed % 5 === 0 ? 'props/pine' : 'props/ash-tree'
-  if (id === 'wastes') {
-    const isolated = (tile.x + tile.y) % 2 === 1 && seed % 3 === 1
-    return isolated ? 'props/canyon-rock' : 'terrain/ruin-0'
+  if (region === 'meadow') {
+    if (tile.x > 24 && seed % 3 !== 0) return 'props/pine'
+    return seed % 2 === 0 ? 'props/ash-tree' : 'props/oak-tree'
   }
+  if (region === 'field') {
+    const deepPick = seed % 10
+    if (deepPick < 3) return 'props/pine'
+    if (deepPick < 6) return 'props/dead-pine'
+    if (deepPick < 8) return 'props/oak-tree'
+    return 'props/ash-tree'
+  }
+  if (id === 'wastes') return 'terrain/ruin-0'
   if (id === 'canyon') return seed % 5 ? 'props/canyon-rock' : size === 1 ? native : 'props/watch-fire'
   if (id === 'mine' || id === 'shaft') {
     // 礦車只靠採掘點停放，避免整排礦車和照明混在一起。

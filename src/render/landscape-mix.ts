@@ -81,6 +81,10 @@ export class LandscapePaint {
       if (id === 'highlands') {
         target.fillStyle = '#c8832c17'
         target.fillRect(x, y, edge, edge)
+      } else if (id === 'field') {
+        // 野外深處微冷幽蔭色罩，與陽光草坡（meadow）在混色帶自然過渡
+        target.fillStyle = 'rgba(18, 30, 26, 0.14)'
+        target.fillRect(x, y, edge, edge)
       }
       target.restore()
       // 依序疊色，各層透明度為該區佔目前累計權重的比例。

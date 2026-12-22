@@ -12,7 +12,7 @@ import { depthOf, project, TILE, VIEW } from './iso'
 import { reducedFieldMotion } from './field-motion'
 import { attackMs, contactMs } from './frame-clock'
 import { createMonsterRemains } from './monster-remains'
-import { monsterSizes } from './monster-size'
+import { instanceScale } from './monster-size'
 import type { HudBounds } from './overlay/minimap'
 import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
 
@@ -335,7 +335,7 @@ export class MonsterViews {
 
   private create(monster: MonsterSnapshot): View {
     const texture = monsterTexture(monster.kind)
-    const scale = monsterSizes.get(monster.kind) ?? 0.54
+    const scale = instanceScale(monster.kind, monster.id, monster.boss)
     const bounds = actorBounds(this.scene, texture, scale)
     const width = Math.min(TILE.width, Math.round(2 * bounds.halfWidth * aggressiveRing.widthRatio))
     const aura = monster.boss ? new BossAura(this.scene, bounds.halfWidth) : undefined

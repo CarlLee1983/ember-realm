@@ -114,25 +114,105 @@ function wall(ctx: Brush, { a, b, lit, edge }: Face, stone: CanvasPattern, dry: 
   shade.addColorStop(0, lit ? '#ffe6b457' : '#d0bb9536')
   shade.addColorStop(.11, lit ? (dry ? '#bb4c163d' : '#38221938') : (dry ? '#6a2a1366' : '#17141c7d'))
   shade.addColorStop(.47, lit ? (dry ? '#d760205e' : '#5060711a') : (dry ? '#66250155' : '#11182957'))
-  shade.addColorStop(1, '#140f12ba')
+  shade.addColorStop(.72, dry ? '#4a2a1a40' : '#2d2d1d34')
+  shade.addColorStop(1, dry ? 'rgba(74, 42, 26, 0.56)' : 'rgba(56, 48, 28, 0.58)')
   ctx.fillStyle = shade
   ctx.fill(path)
 }
 
 type ImageSource = (key: string) => HTMLImageElement
 
-function outcrop(ctx: Brush, atlas: HTMLImageElement, x: number, y: number, w: number, h: number,
-  secondRow: boolean, variant: number, seed: number) {
-  const sw = atlas.width / 3, sh = atlas.height / 2
+type OutcropTone = 'green' | 'dry' | 'flora'
+
+const outcropToneStyle: Readonly<Record<OutcropTone, { readonly glaze: string; readonly bed: string; readonly overlap: string; readonly shadow: string; readonly fadeFrom: number; readonly fadeAlpha: number }>> = {
+  green: { glaze: 'rgba(64, 68, 36, 0.44)', bed: 'rgba(68, 70, 36, 0.46)', overlap: 'rgba(72, 74, 38, 0.38)', shadow: 'rgba(18, 20, 12, 0.42)', fadeFrom: 0.72, fadeAlpha: 0.78 },
+  dry: { glaze: 'rgba(116, 62, 34, 0.34)', bed: 'rgba(104, 64, 38, 0.46)', overlap: 'rgba(116, 70, 40, 0.36)', shadow: 'rgba(26, 16, 10, 0.40)', fadeFrom: 0.72, fadeAlpha: 0.76 },
+  flora: { glaze: 'rgba(58, 66, 34, 0.24)', bed: 'rgba(58, 64, 32, 0.36)', overlap: 'rgba(66, 72, 36, 0.30)', shadow: 'rgba(16, 20, 11, 0.32)', fadeFrom: 0.76, fadeAlpha: 0.68 },
+}
+
+const outcropAtlasCache = new WeakMap<HTMLImageElement, Partial<Record<OutcropTone, HTMLCanvasElement>>>()
+
+function harmonizedOutcropAtlas(atlas: HTMLImageElement, dry: boolean, isFlora: boolean): HTMLImageElement | HTMLCanvasElement {
+  if (typeof document === 'undefined' || typeof HTMLImageElement === 'undefined' || !(atlas instanceof HTMLImageElement)) {
+    return atlas
+  }
+  const tone: OutcropTone = isFlora ? 'flora' : dry ? 'dry' : 'green'
+  let cache = outcropAtlasCache.get(atlas)
+  if (!cache) {
+    cache = {}
+    outcropAtlasCache.set(atlas, cache)
+  }
+  const hit = cache[tone]
+  if (hit) return hit
+
+  const w = atlas.width || 1536, h = atlas.height || 768
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const tctx = canvas.getContext('2d')
+  if (!tctx) return atlas
+
+  const style = outcropToneStyle[tone]
+  tctx.drawImage(atlas, 0, 0, w, h)
+  tctx.save()
+  tctx.globalCompositeOperation = 'source-atop'
+  tctx.fillStyle = style.glaze
+  tctx.fillRect(0, 0, w, h)
+  tctx.restore()
+
+  const rowH = h / 2
+  tctx.save()
+  tctx.globalCompositeOperation = 'destination-out'
+  for (let row = 0; row < 2; row++) {
+    const ry = row * rowH
+    const g = tctx.createLinearGradient(0, ry + rowH * style.fadeFrom, 0, ry + rowH * 0.98)
+    g.addColorStop(0, 'rgba(0,0,0,0)')
+    g.addColorStop(1, `rgba(0,0,0,${style.fadeAlpha})`)
+    tctx.fillStyle = g
+    tctx.fillRect(0, ry + rowH * style.fadeFrom, w, rowH * (1 - style.fadeFrom))
+  }
+  tctx.restore()
+
+  cache[tone] = canvas
+  return canvas
+}
+
+function softOval(ctx: Brush, x: number, y: number, rx: number, ry: number, color: string) {
+  if (typeof ctx.createRadialGradient !== 'function') return
   ctx.save()
   ctx.translate(x, y)
-  ctx.fillStyle = secondRow && !variant ? '#190e0d3c' : '#190e0d6b'
-  ctx.beginPath()
-  ctx.ellipse(w * .04, -h * .16, w * .41, h * .18, 0, 0, 2 * Math.PI)
-  ctx.fill()
-  if (seed % 5 < 2) ctx.scale(-1, 1)
-  ctx.drawImage(atlas, variant * sw, secondRow ? sh : 0, sw, sh, -w / 2, -h * .89, w, h)
+  ctx.scale(1, ry / Math.max(1, rx))
+  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, rx)
+  g.addColorStop(0, color)
+  g.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(-rx, -rx, rx * 2, rx * 2)
   ctx.restore()
+}
+
+function outcrop(ctx: Brush, atlas: HTMLImageElement, x: number, y: number, w: number, h: number,
+  secondRow: boolean, variant: number, seed: number, dry = false, isFlora = false) {
+  const tone: OutcropTone = isFlora ? 'flora' : dry ? 'dry' : 'green'
+  const style = outcropToneStyle[tone]
+  const sw = atlas.width / 3, sh = atlas.height / 2
+
+  // 1. 左上 → 右下斜向投射影，對齊主光源
+  softOval(ctx, x + w * .12, y + h * .04 - h * .10, w * .48, h * .20, style.shadow)
+  // 2. 山坡色羽化土床
+  softOval(ctx, x, y - h * .08, w * .56, h * .26, style.bed)
+
+  // 3. 預著色＋底緣羽化融合岩塊
+  const src = harmonizedOutcropAtlas(atlas, dry, isFlora)
+  ctx.save()
+  ctx.translate(x, y)
+  if (seed % 5 < 2) ctx.scale(-1, 1)
+  ctx.globalAlpha = isFlora ? 0.84 : 0.86
+  ctx.drawImage(src, variant * sw, secondRow ? sh : 0, sw, sh, -w / 2, -h * .89, w, h)
+  ctx.restore()
+
+  // 4. 底緣草土回蓋筆觸，讓露岩真正埋進山坡
+  softOval(ctx, x - w * .14, y - h * .06, w * .26, h * .12, style.overlap)
+  softOval(ctx, x + w * .14, y - h * .05, w * .24, h * .11, style.overlap)
 }
 
 /** 只在地面建立時烘焙。外緣貼近谷底，較高的岩階退到山體內，保留後方角色和道路的點擊空間。 */
@@ -151,21 +231,22 @@ export function paintEscarpments(ctx: Brush, map: GameMap, tiles: Ground, image:
       const z = sheltered ? 10 + seed % 9 : 7 + seed % 6
       const h = Math.min(w * .77, (sheltered ? 56 : 30) - z)
       const variant = (seed >>> 3) % 3
-      outcrop(ctx, rocks, at.x + seed % 13 - 6, at.y - z, w, h, dry, variant, seed)
+      outcrop(ctx, rocks, at.x + seed % 13 - 6, at.y - z, w, h, dry, variant, seed, dry, false)
     }
     if (!dry && (seed >>> 5) % 7 < (sheltered ? 1 : 2)) {
       const flowers = seed % 3 > 0
       const w = (flowers ? 16 : 22) + seed % 14
       const offset = growth ? (seed % 2 ? 14 : -14) : 0
-      outcrop(ctx, flora, at.x + offset, at.y - (sheltered ? 13 : 6), w, w * .72, flowers, flowers ? 0 : 1, seed)
+      outcrop(ctx, flora, at.x + offset, at.y - (sheltered ? 13 : 6), w, w * .72, flowers, flowers ? 0 : 1, seed, false, true)
     }
     for (const { edge, lit } of faces) {
       const fissure = seed ^ (lit ? 713 : 2777)
-      if (fissure % 5 < 2) continue
+      // 適度收斂山腳散置露岩（60% → 40%），避免坡腳排滿碎石貼紙
+      if (fissure % 5 < 3) continue
       const foot = edge[1 + fissure % 7]
-      const w = 9 + fissure % 30
+      const w = 9 + fissure % 26
       outcrop(ctx, rocks, foot.x, foot.y + 3, w, w * .68,
-        dry, [0, 1, 1, 1, 2][(fissure >>> 3) % 5], fissure)
+        dry, [0, 1, 1, 1, 2][(fissure >>> 3) % 5], fissure, dry, false)
     }
   }
 }
@@ -209,30 +290,42 @@ function terrace(ctx: Brush, ridge: ReturnType<typeof planEscarpments>, image: I
     cap.closePath()
   }
 
+  // 坡腳草土過渡裙腳：沿外露岩壁底部鋪上寬幅羽化土色，讓小山堆真正長出谷地
+  for (const { faces, id } of ridge) {
+    const dry = id === 'canyon'
+    const apronColor = dry ? 'rgba(104, 64, 38, 0.36)' : 'rgba(72, 68, 38, 0.38)'
+    for (const { edge } of faces) {
+      for (let i = 1; i < edge.length; i += 3) {
+        const pt = edge[i]
+        softOval(ctx, pt.x + 2, pt.y + 3, upper ? 18 : 26, upper ? 9 : 13, apronColor)
+      }
+    }
+  }
+
   ctx.save()
   ctx.fillStyle = '#211714'
-  ctx.shadowColor = '#100c10c4'
-  ctx.shadowBlur = upper ? 6 : 11
-  ctx.shadowOffsetX = upper ? 4 : 9
-  ctx.shadowOffsetY = upper ? 5 : 12
+  ctx.shadowColor = '#18130d92'
+  ctx.shadowBlur = upper ? 8 : 14
+  ctx.shadowOffsetX = upper ? 5 : 10
+  ctx.shadowOffsetY = upper ? 6 : 12
   ctx.fill(base)
-  ctx.shadowBlur = 5
-  ctx.shadowOffsetX = 2
-  ctx.shadowOffsetY = 4
+  ctx.shadowBlur = 6
+  ctx.shadowOffsetX = 3
+  ctx.shadowOffsetY = 5
   ctx.fill(base)
   ctx.restore()
 
   for (const cap of [green, rust]) {
     ctx.fillStyle = crown
     ctx.fill(cap)
-    ctx.fillStyle = cap === rust ? (upper ? '#f6a56178' : '#d9723c4f') : (upper ? '#cfc17b57' : '#8b9b5925')
+    ctx.fillStyle = cap === rust ? (upper ? '#f6a56178' : '#d9723c4f') : (upper ? '#7d854648' : '#62723846')
     ctx.fill(cap)
   }
   for (const cap of [green, rust]) {
     ctx.save()
     ctx.clip(cap)
     const dry = cap === rust
-    ctx.globalAlpha = dry ? .26 : upper ? .49 : .35
+    ctx.globalAlpha = dry ? .30 : upper ? .62 : .56
     for (const { id, at, back, front } of ridge) {
       if ((id === 'canyon') !== dry) continue
       const v = Math.abs(Math.floor(at.x / 32)) % 3

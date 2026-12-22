@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import type { Snapshot } from '../core/game'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors, terrainArt } from '../data/art'
-import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, obscuresActor, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, roomAt, seaMarks, summitTree } from './map-decor'
+import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, obscuresActor, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, roomAt, seaMarks, summitTree, deepStart } from './map-decor'
 import { moored, paintSkiff, paintWaterfront } from './waterfront'
 import { aboveSea, coastMaps, paintWatercourses } from './watercourse'
 import { paintEscarpments } from './escarpment'
@@ -14,6 +14,8 @@ import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
 import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize, underground } from './dungeon-terrain'
+import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
+import { drawEmbeddedSprite, fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
 import { paintOutlook, paintTowerSigns } from './tower'
 import { Ambient } from './ambient'
@@ -174,7 +176,10 @@ class MapSection {
         paintInteriors(ctx, world.maps[r.id], r.id, true)
         ctx.restore()
       }
-      for (const p of map.portals) lightPool(ctx, p.at, 88, '#4ef6ff68')
+      for (const p of map.portals) {
+        const isDungeonGate = p.to === 'dungeon' || p.to === 'mine'
+        lightPool(ctx, p.at, 88, isDungeonGate ? '#e8983c52' : '#4ef6ff68')
+      }
       this.paintDetails(ctx, ground)
       this.drawBuildings([ctx], buildings)
       this.install(ctx.canvas, left, top, edge, edge)
@@ -349,6 +354,13 @@ class MapSection {
 
   private paintDetails(ctx: CanvasRenderingContext2D, tiles: LandscapeSection['ground']) {
     const { map } = this
+    const maybeImage = (key: string) => this.scene.textures.exists(key) ? this.image(key) : undefined
+    const groundDetails = maybeImage(fieldGroundDetailsKey)
+    const wastesRelics = maybeImage(wastesRelicsKey)
+    paintOverlandRuinFoot(ctx, map, tiles, wastesRelics)
+    paintFieldDetails(ctx, map, tiles, deepStart, groundDetails)
+    paintWastesDetails(ctx, map, tiles, wastesRelics)
+    paintEntranceApron(ctx, map, map.portals, { fieldDetails: groundDetails, wastesRelics })
     const pits: Tile[] = []
     for (const { tile, id, local, terrain } of tiles) {
       if (terrain === 'pit' && !aboveSea(id, tile)) pits.push(tile)
@@ -358,6 +370,51 @@ class MapSection {
     paintPitDepth(ctx, map, pits, this.image('terrain/strata'))
     const rock = this.image('terrain/cliff-0')
     for (const tile of pits) paintPit(ctx, map, tile, rock)
+    paintWastesPitAccents(ctx, map, tiles, wastesRelics)
+  }
+
+  private blendedTreeTexture(key: string, tone: 'meadow' | 'field' | 'summit'): string {
+    const cacheKey = `${key}-tree-${tone}`
+    if (this.scene.textures.exists(cacheKey)) return cacheKey
+    if (typeof this.scene.textures.createCanvas !== 'function' || typeof HTMLImageElement === 'undefined') return key
+    const src = this.image(key)
+    if (!(src instanceof HTMLImageElement)) return key
+    const w = src.width || 384, h = src.height || 384
+    const surface = this.scene.textures.createCanvas(cacheKey, w, h)
+    if (!surface) return key
+    const ctx = surface.getContext()
+    ctx.drawImage(src, 0, 0, w, h)
+
+    // 1. 大氣色溫釉層：使樹冠色溫與所在草坡／深野／山丘一致
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.fillStyle = tone === 'summit'
+      ? 'rgba(44, 54, 34, 0.28)'
+      : tone === 'field'
+        ? 'rgba(32, 46, 36, 0.24)'
+        : 'rgba(96, 88, 40, 0.14)'
+    ctx.fillRect(0, 0, w, h)
+
+    // 2. 樹根泥苔覆底：壓深並染入泥苔色，消除亮褐裸根浮在草地上的感覺
+    const rootShade = ctx.createLinearGradient(0, h * 0.72, 0, h * 0.90)
+    rootShade.addColorStop(0, 'rgba(38, 42, 22, 0)')
+    rootShade.addColorStop(1, 'rgba(38, 42, 22, 0.62)')
+    ctx.fillStyle = rootShade
+    ctx.fillRect(0, h * 0.72, w, h * 0.28)
+    ctx.restore()
+
+    // 3. 根尖微羽化淡出，讓最底端根尖自然溶入苔草
+    ctx.save()
+    ctx.globalCompositeOperation = 'destination-out'
+    const rootFade = ctx.createLinearGradient(0, h * 0.80, 0, h * 0.93)
+    rootFade.addColorStop(0, 'rgba(0,0,0,0)')
+    rootFade.addColorStop(1, 'rgba(0,0,0,0.68)')
+    ctx.fillStyle = rootFade
+    ctx.fillRect(0, h * 0.80, w, h * 0.20)
+    ctx.restore()
+
+    surface.refresh()
+    return cacheKey
   }
 
   private drawBuildings(contexts: CanvasRenderingContext2D[], buildings: LandscapeSection['buildings']) {
@@ -365,6 +422,47 @@ class MapSection {
       const terrain = terrainAt(this.map, { x, y })!
       const tree = terrain === 'cliff' ? summitTree(id, local, size) : undefined
       if (terrain === 'cliff' && !tree) continue
+      if (isOverlandRuinWall(id, terrain)) {
+        const hasRelics = this.scene.textures.exists(wastesRelicsKey)
+        const relicTex = hasRelics ? this.scene.textures.get(wastesRelicsKey) : undefined
+        for (let j = y; j < y + size; j++) {
+          for (let i = x; i < x + size; i++) {
+            const tile = { x: i, y: j }
+            const localTile = { x: local.x + (i - x), y: local.y + (j - y) }
+            const mask = wastesRuinMask(this.map, tile)
+            const profile = wastesRuinProfile(localTile, mask)
+            if (owned) {
+              const foot = project(tile)
+              const texKey = wastesRuinTexture(this.scene, mask, profile.height, profile.variant)
+              const totalH = profile.height + TILE.height
+              const wallImg = this.scene.add.image(foot.x, foot.y, texKey)
+                .setDisplaySize(TILE.width, totalH)
+                .setOrigin(.5, 1 - 16 / totalH)
+                .setDepth(depthOf(tile))
+              this.obstacle(wallImg, [tile])
+              // 偶爾在孤立殘墩或端點牆頂疊出風化玄武岩或鏽鐵件，透過 attachments 與牆體同步淡出
+              if (relicTex && profile.relicCell !== undefined) {
+                const frameName = `relic-${profile.relicCell}`
+                if (!relicTex.has(frameName)) {
+                  const src = this.image(wastesRelicsKey)
+                  const sw = (src.width || 1536) / 3, sh = (src.height || 768) / 2
+                  relicTex.add(frameName, 0, (profile.relicCell % 3) * sw, Math.floor(profile.relicCell / 3) * sh, sw, sh)
+                }
+                const capImg = this.scene.add.image(foot.x, foot.y - profile.height + 6, wastesRelicsKey, frameName)
+                  .setDisplaySize(32, 24)
+                  .setOrigin(.5, .74)
+                  .setFlipX((localTile.x + localTile.y) % 2 === 1)
+                  .setTint(0xd8bf9f)
+                  .setAlpha(0.92)
+                  .setDepth(depthOf(tile) + .05)
+                this.obstacle(capImg, [tile])
+                this.attachments.push({ parent: wallImg, child: capImg })
+              }
+            }
+          }
+        }
+        continue
+      }
       const wall = hasMasonry(id, local, terrain)
       const room = roomAt(id, local)
       const display = room && local.y === room.y && (local.x === room.x + 2 || local.x === room.right - 2)
@@ -392,28 +490,120 @@ class MapSection {
       const h = tree || size === 1 || path === 'props/tower' || path === 'props/beacon' ? w : w * .8
       const plinth = id === 'crypt' && terrain === 'ruin' && size > 1
       const footY = at.y - (tree?.rise ?? (wall && !display ? 26 : plinth ? 6 : 0))
+      const isOverlandTree = (id === 'field' || id === 'highlands') && ['props/ash-tree', 'props/oak-tree', 'props/pine', 'props/dead-pine'].includes(path)
+      const isDeepTree = id === 'field' && local.y >= deepStart
+      const treeTone: 'meadow' | 'field' | 'summit' = tree ? 'summit' : isDeepTree ? 'field' : 'meadow'
+      const groundDetails = isOverlandTree && this.scene.textures.exists(fieldGroundDetailsKey) ? this.image(fieldGroundDetailsKey) : undefined
       for (const ctx of contexts) {
         if (plinth) paintPlinth(ctx, footprint, this.image('terrain/stone-1'), id)
         if (['props/forge', 'props/lamp', 'props/sea-lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'].includes(path)) {
           lightPool(ctx, center, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
         } else if (path === 'props/ore') lightPool(ctx, center, 105, '#cc76f469')
         if (!wall || display) {
-          ctx.save()
-          ctx.translate(at.x, footY + 1)
-          ctx.scale(1, .4)
-          const radius = w * .57
-          const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
-          shadow.addColorStop(0, '#180d09a6')
-          shadow.addColorStop(.52, '#1a110e66')
-          shadow.addColorStop(1, '#1a110e00')
-          ctx.fillStyle = shadow
-          ctx.fillRect(-radius, -radius, radius * 2, radius * 2)
-          ctx.restore()
+          if (isOverlandTree) {
+            // 1. 左上 → 右下斜向樹蔭投影
+            ctx.save()
+            ctx.translate(at.x + w * 0.18, footY + w * 0.06)
+            ctx.scale(1, .38)
+            const rCast = w * .58
+            const cast = ctx.createRadialGradient(0, 0, 2, 0, 0, rCast)
+            cast.addColorStop(0, treeTone === 'meadow' ? 'rgba(20, 16, 10, 0.46)' : 'rgba(10, 14, 10, 0.56)')
+            cast.addColorStop(.55, treeTone === 'meadow' ? 'rgba(24, 18, 12, 0.18)' : 'rgba(12, 16, 12, 0.24)')
+            cast.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = cast
+            ctx.fillRect(-rCast, -rCast, rCast * 2, rCast * 2)
+            ctx.restore()
+            // 2. 樹根草苔土床，消除樹幹與草地／山頭間的硬切邊
+            ctx.save()
+            ctx.translate(at.x, footY + 2)
+            ctx.scale(1, .44)
+            const rBed = w * .40
+            const bed = ctx.createRadialGradient(0, 0, 1, 0, 0, rBed)
+            bed.addColorStop(0, treeTone === 'meadow' ? 'rgba(72, 66, 36, 0.56)' : 'rgba(34, 38, 24, 0.64)')
+            bed.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = bed
+            ctx.fillRect(-rBed, -rBed, rBed * 2, rBed * 2)
+            ctx.restore()
+            // 3. 樹根左右兩側嵌入低對比苔草／蕨叢，包住裸露根尖
+            if (groundDetails) {
+              const tSeed = Math.abs(Math.imul(local.x + 23, 73856093) ^ Math.imul(local.y + 37, 19349663)) >>> 4
+              const brushCell = treeTone === 'meadow' ? 0 : 4
+              const embedBiome = treeTone === 'meadow' ? 'meadow' : 'field'
+              drawEmbeddedSprite(ctx, groundDetails, brushCell, at.x - w * 0.14, footY + 2, {
+                width: Math.max(22, w * 0.28), height: Math.max(16, w * 0.20), biome: embedBiome, flip: (tSeed & 1) === 1, alpha: 0.74, anchorY: 0.80, seed: tSeed,
+              })
+              if (tSeed % 2 === 0 || tree) {
+                drawEmbeddedSprite(ctx, groundDetails, tSeed % 3 === 0 ? 1 : brushCell, at.x + w * 0.15, footY + 4, {
+                  width: Math.max(20, w * 0.24), height: Math.max(15, w * 0.18), biome: embedBiome, flip: (tSeed & 2) === 0, alpha: 0.72, anchorY: 0.80, seed: tSeed + 7,
+                })
+              }
+            }
+          } else {
+            ctx.save()
+            ctx.translate(at.x, footY + 1)
+            ctx.scale(1, .4)
+            const radius = w * .57
+            const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
+            shadow.addColorStop(0, '#180d09a6')
+            shadow.addColorStop(.52, '#1a110e66')
+            shadow.addColorStop(1, '#1a110e00')
+            ctx.fillStyle = shadow
+            ctx.fillRect(-radius, -radius, radius * 2, radius * 2)
+            ctx.restore()
+          }
         }
       }
-      if (owned) this.obstacle(this.scene.add.image(at.x, footY, path)
-        .setDisplaySize(w, h).setOrigin(.5, coffin ? .72 : prop ? .84 : .75).setDepth(depthOf(center)), footprint)
+      if (owned) {
+        const treeSeed = Math.abs(Math.imul(local.x + 19, 73856093) ^ Math.imul(local.y + 43, 19349663)) >>> 5
+        const isFieldTree = id === 'field' && isOverlandTree
+        const scaleVar = isFieldTree ? 0.90 + (treeSeed % 23) / 100 : 1
+        const jitterX = isFieldTree ? (treeSeed % 9) - 4 : 0
+        const jitterY = isFieldTree ? ((treeSeed >>> 4) % 5) - 2 : 0
+        const spriteKey = isOverlandTree ? this.blendedTreeTexture(path, treeTone) : path
+        const img = this.scene.add.image(at.x + jitterX, footY + jitterY, spriteKey)
+          .setDisplaySize(w * scaleVar, h * scaleVar)
+          .setOrigin(.5, coffin ? .72 : prop ? .84 : .75)
+          .setDepth(depthOf(center))
+        if (isOverlandTree) {
+          img.setFlipX((treeSeed & 1) === 1)
+          // 僅疊加極細微 ±3% 個體色差，大氣色溫由 blendedTreeTexture 統一處理
+          if (treeSeed % 3 === 0) img.setTint(0xf4f2eb)
+          else if (treeSeed % 3 === 1) img.setTint(0xecf0e8)
+        }
+        this.obstacle(img, footprint)
+      }
     }
+  }
+
+  private blendedEntranceTexture(key: string, isMine: boolean): string {
+    const cacheKey = `${key}-blended`
+    if (this.scene.textures.exists(cacheKey)) return cacheKey
+    if (typeof this.scene.textures.createCanvas !== 'function' || typeof HTMLImageElement === 'undefined') return key
+    const src = this.image(key)
+    if (!(src instanceof HTMLImageElement)) return key
+    const w = src.width || 384, h = src.height || 384
+    const surface = this.scene.textures.createCanvas(cacheKey, w, h)
+    if (!surface) return key
+    const ctx = surface.getContext()
+    ctx.drawImage(src, 0, 0, w, h)
+    // 暖荒原褐灰 / 草苔色溫釉層，消除冷黑玄武岩與地面的色差
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.fillStyle = isMine ? 'rgba(128, 88, 52, 0.34)' : 'rgba(88, 84, 42, 0.16)'
+    ctx.fillRect(0, 0, w, h)
+    ctx.restore()
+    // 底部柔和弧形羽化，消除坑口岩堆底緣硬切感
+    ctx.save()
+    ctx.globalCompositeOperation = 'destination-out'
+    const startY = h * (isMine ? 0.80 : 0.83)
+    const g = ctx.createLinearGradient(0, startY, 0, h * 0.96)
+    g.addColorStop(0, 'rgba(0,0,0,0)')
+    g.addColorStop(1, isMine ? 'rgba(0,0,0,0.68)' : 'rgba(0,0,0,0.58)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, startY, w, h - startY)
+    ctx.restore()
+    surface.refresh()
+    return cacheKey
   }
 
   private drawPortals(portals: GameMap['portals']) {
@@ -423,12 +613,24 @@ class MapSection {
       const at = project(portal.at)
       const down = (this.mapId === 'dungeon' && portal.to === 'crypt') || (this.mapId === 'crypt' && portal.to === 'vault')
         || (this.mapId === 'mine' && portal.to === 'shaft') || (this.mapId === 'shaft' && portal.to === 'core')
+      const city = this.world ? !!this.world.maps[regionAt(this.world, this.mapId, portal.at)].settlement : !!this.map.settlement
+      const isDungeonEntrance = !city && !isUnderground && portal.to === 'dungeon' && this.scene.textures.exists('props/dungeon-entrance')
+      const isMineEntrance = !city && !isUnderground && portal.to === 'mine' && this.scene.textures.exists('props/mine-entrance')
+      const useWildEntrance = isDungeonEntrance || isMineEntrance
       const glow = this.track(this.scene.add.graphics().setDepth(-0.5))
       if (isUnderground) {
         const tint = down ? 0xffa642 : 0x8cd0e8
         glow.fillStyle(tint, 0.22).fillPoints(diamond(at, 0.80), true)
         glow.fillStyle(down ? 0xffdf99 : 0xd4f4ff, 0.26).fillPoints(diamond(at, 0.44), true)
         glow.lineStyle(1, tint, 0.65).strokePoints(diamond(at, 0.78), true)
+      } else if (useWildEntrance) {
+        // 野外／荒原入口完全移除幾何菱形框線，改由地面土裙與柔和暖光自然引導
+      } else if (city && (portal.to === 'dungeon' || portal.to === 'mine')) {
+        // 據點城門使用收斂暖金光紋，消除刺眼青藍衝突
+        const tint = 0xe2a856
+        glow.fillStyle(tint, 0.24).fillPoints(diamond(at, 0.82), true)
+        glow.fillStyle(0xffe0aa, 0.28).fillPoints(diamond(at, 0.42), true)
+        glow.lineStyle(1, tint, 0.52).strokePoints(diamond(at, 0.80), true)
       } else {
         glow.fillStyle(warning ? 0xe75928 : 0x25cbd2, 0.38).fillPoints(diamond(at), true)
         glow.fillStyle(warning ? 0xffd477 : 0xb0ffff, 0.48).fillPoints(diamond(at, 0.45), true)
@@ -439,18 +641,21 @@ class MapSection {
         other.to === portal.to && other.at.y === portal.at.y && other.at.x === portal.at.x + dx)
       if (adjacent(-1)) continue
       const gate = project({ x: portal.at.x + (adjacent(1) ? .5 : 0), y: portal.at.y })
-      const city = this.world ? !!this.world.maps[regionAt(this.world, this.mapId, portal.at)].settlement : !!this.map.settlement
       const stairKey = down ? 'props/stairs-down' : 'props/stairs-up'
       const useStairs = isUnderground && this.scene.textures.exists(stairKey)
-      const size = useStairs ? (down ? 104 : 92) : city ? 90 : 75
-      this.obstacle(this.scene.add.image(gate.x, gate.y, useStairs ? stairKey : city ? 'props/gate' : 'props/portal')
-        .setOrigin(.5, useStairs ? (down ? .78 : .80) : .86).setDisplaySize(size, size).setDepth(depthOf(portal.at) - .25), [])
+      const basePropKey = useStairs ? stairKey : isDungeonEntrance ? 'props/dungeon-entrance' : isMineEntrance ? 'props/mine-entrance' : city ? 'props/gate' : 'props/portal'
+      const propKey = useWildEntrance ? this.blendedEntranceTexture(basePropKey, isMineEntrance) : basePropKey
+      const size = useStairs ? (down ? 104 : 92) : useWildEntrance ? 108 : city ? 90 : 75
+      const originY = useStairs ? (down ? .78 : .80) : useWildEntrance ? .84 : .86
+      const portalImg = this.scene.add.image(gate.x, gate.y, propKey)
+        .setOrigin(.5, originY).setDisplaySize(size, size).setDepth(depthOf(portal.at) - .25)
+      this.obstacle(portalImg, [])
       // 船塢南門下方是海面。讓警示從門外往下排，避開兩欄進場路線與左上同伴欄。
       const label = (warning ? '↑ ' : useStairs ? (down ? '↓ ' : '↑ ') : '→ ') + this.nameOfMap(portal.to) + (warning ? '　' + warning : '')
       this.track(
         this.scene.add
-          .text(gate.x, gate.y + (warning ? TILE.height : -size * (useStairs ? .72 : .82)), label, {
-            ...panelLayout.labelFont, color: warning ? '#ffba74' : useStairs ? (down ? '#ffdc9e' : '#b7e7f5') : textColors.levelUp, stroke: textColors.outline, strokeThickness: 3,
+          .text(gate.x, gate.y + (warning ? TILE.height : -size * (useStairs ? .76 : useWildEntrance ? .66 : .82)), label, {
+            ...panelLayout.labelFont, color: warning ? '#ffba74' : useStairs ? (down ? '#ffdc9e' : '#b7e7f5') : useWildEntrance ? '#ffe0a8' : textColors.levelUp, stroke: textColors.outline, strokeThickness: 3,
             ...(warning && { backgroundColor: '#311610e0', align: 'center', padding: { x: 6, y: 4 } }),
           })
           .setOrigin(.5, warning ? 0 : 1)

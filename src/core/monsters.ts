@@ -38,6 +38,8 @@ export interface MonsterState extends Mover {
   /** 暫態巡邏時鐘。0 表示遠處休眠，走到附近再錯開起步。 */
   readonly patrolAt: number
   readonly patrolStep: number
+  /** 上一段巡邏離開的格子（純暫態、不存檔），用來避免機械性原地來回折返。 */
+  readonly patrolFrom?: Tile
   /** 沒有空位時等一小段再試；閒置時表示剛回家仍需讓位，完成後清除。 */
   readonly retryAt?: number
   readonly nextAttackAt: number
@@ -179,17 +181,17 @@ export function freeTileNear(map: GameMap, home: Tile, occupied: readonly Tile[]
 export function provoke(monster: MonsterState, timeMs: number): MonsterState {
   if (monster.mode !== 'idle') return monster
   // 巡邏中途被拉走只丟棄舊路徑，保留實際位置讓追擊沿原格回到格心。
-  return { ...monster, mode: 'aggro', route: [], chaseGoal: null, retryAt: undefined, patrolAt: 0, nextAttackAt: timeMs + monster.kindData.attackIntervalMs }
+  return { ...monster, mode: 'aggro', route: [], chaseGoal: null, retryAt: undefined, patrolAt: 0, patrolFrom: undefined, nextAttackAt: timeMs + monster.kindData.attackIntervalMs }
 }
 
 /** 解除鎖定，停在原地。 */
 export function calm(monster: MonsterState): MonsterState {
-  return { ...monster, mode: 'idle', route: [], chaseGoal: null, retryAt: undefined, target: null, hitBy: null }
+  return { ...monster, mode: 'idle', route: [], chaseGoal: null, retryAt: undefined, patrolFrom: undefined, target: null, hitBy: null }
 }
 
 /** 放棄追擊：走回生成點，路上不理會玩家。 */
 export function giveUp(monster: MonsterState): MonsterState {
-  return { ...monster, mode: 'returning', retryAt: undefined, openingReady: false, route: [], chaseGoal: null, target: null, hitBy: null }
+  return { ...monster, mode: 'returning', retryAt: undefined, openingReady: false, route: [], chaseGoal: null, patrolFrom: undefined, target: null, hitBy: null }
 }
 
 export function damaged(monster: MonsterState, amount: number): MonsterState {

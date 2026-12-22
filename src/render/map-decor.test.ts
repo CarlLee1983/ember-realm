@@ -22,7 +22,10 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const prop of ['far-sail', 'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'hull', 'anchor', 'floodgate']) {
     expect(urls).toContain(`/detail/props/${prop}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(53)
+  for (const prop of ['field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance']) {
+    expect(urls).toContain(`/detail/props/${prop}.png`)
+  }
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(60)
   expect(new Set(urls).size).toBe(urls.length)
 })
 
@@ -236,22 +239,18 @@ test('深坑遠側與近側沿用有透明輪廓的完整岩石', () => {
   expect(Math.max(...stones.slice(12).map(args => args[3]))).toBeLessThan(Math.min(...stones.slice(0,12).map(args => args[3])))
 })
 
-test('鏽蝕荒原的斷牆只留下牆段和崩落的岩石，沒有成排營火或可穿越的拱門', () => {
+test('鏽蝕荒原的斷牆交由連續斷牆管線繪製，不再穿插突兀的橘紅砂岩或拱門', () => {
   const map = world.maps.wastes
   const ruins = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
   const paths = ruins.map(p => landmark('wastes', p, p.size, 'terrain/ruin-1'))
-  expect(new Set(paths)).toEqual(new Set(['terrain/ruin-0', 'props/canyon-rock']))
-  const rocks = ruins.filter((_, i) => paths[i] === 'props/canyon-rock')
-  for (const rock of rocks) {
-    expect(rocks.some(p => Math.abs(p.x - rock.x) + Math.abs(p.y - rock.y) === 1), JSON.stringify(rock)).toBe(false)
-  }
+  expect(new Set(paths)).toEqual(new Set(['terrain/ruin-0']))
 })
 
-test('近野外和野外深處的旱地樹叢混生闊葉樹與松樹，岸柳留給水邊', () => {
+test('近野外和野外深處的旱地樹叢混生闊葉樹、老橡樹、松樹與暗色冷杉，岸柳留給水邊', () => {
   const map = world.maps.field
   const groves = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'building')
   const paths = groves.map(p => landmark('field', p, p.size, 'terrain/building-0'))
-  expect(new Set(paths)).toEqual(new Set(['props/ash-tree', 'props/pine']))
+  expect(new Set(paths)).toEqual(new Set(['props/ash-tree', 'props/oak-tree', 'props/pine', 'props/dead-pine']))
 })
 
 test('礦坑的零散障礙是採掘設備或礦石，沒有可通行的拱門或孤立的路燈', () => {
