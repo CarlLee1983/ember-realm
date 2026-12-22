@@ -29,3 +29,10 @@
   - 下一廳怪加入北廳戰鬥。分支 `combat-feel/north-hall` 的 f21e509 已把熔渣蝙蝠移到 (2, 13) 並加測試，未併入，因為焰語者 3 種子湊裝平均變 1.78 小時（10 種子 1.42）。重排南段後重量。(14, 8) 仍會引到熔岩小鬼 (17, 14)。
   - 審查整理：`town.test.ts`、`north-hall.test.ts` 用 `endsWith('-skeleton')` 判斷北廳骷髏，改成共用明確清單，避免同字尾的新怪被豁免；`monsters-wildlife.ts:92`、`mercenaries.ts:44` 的改版歷史註解刪掉；`scaledLoot` 單一呼叫端可簡化；`surrounded` 回傳的 `game` 沒人用。
 - 測試規則：日常只跑 `pnpm test` 與 `pnpm run test:balance -t 地城`，不反覆試倍率或挑種子。整程平衡只在收尾跑一次。
+
+2026-12-22 第一步美術完成，等使用者審圖：
+
+- 分支 `combat-feel/brute` 的 b9e3e1b，未併入。含六種圖檔、原稿、提示文、收據與打包腳本。預覽頁在 `.scratch/combat-feel/brute-motion/index.html`。
+- 建議 monster-size 0.74，嫌矮可用 0.78。
+- 已知瑕疵：行走左右腳不對稱，後腳撐地 5 格、前腳 3 格，第 7、8 格幾乎相同；下揮第一格（第 13 格）棒子先豎到身側。
+- 接資料時要更新的測試：`art.test.ts`，以及 `full-frames.test.ts` 寫死的數量（349/317/257 各加 1）。
