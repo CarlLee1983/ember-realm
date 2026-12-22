@@ -1,0 +1,175 @@
+{
+  "version": 8,
+  "experienceCurveVersion": 2,
+  "savedAt": "2026-01-01T00:00:00.000Z",
+  "character": {
+    "gender": "female",
+    "name": "艾倫",
+    "classId": "ashhunter",
+    "level": 12,
+    "highestLevel": 12,
+    "exp": 0,
+    "unspentPoints": 0,
+    "essenceUsed": 0,
+    "hp": 167,
+    "mp": 80,
+    "attributes": {
+      "str": 10,
+      "dex": 15,
+      "con": 11,
+      "int": 6,
+      "spi": 10
+    },
+    "satiety": 1000,
+    "reputation": 0,
+    "recoveryRecords": [],
+    "nextRecordId": 1
+  },
+  "resumeEffects": {
+    "buffs": [],
+    "cooldowns": []
+  },
+  "player": {
+    "mapId": "dungeon",
+    "x": 11,
+    "y": 26
+  },
+  "inventory": {
+    "gold": 400,
+    "pack": [
+      {
+        "itemId": "hp-potion",
+        "enhancement": 0,
+        "quantity": 30
+      },
+      {
+        "itemId": "hearth-cake",
+        "enhancement": 0,
+        "quantity": 3
+      },
+      {
+        "itemId": "mp-potion",
+        "enhancement": 0,
+        "quantity": 1
+      },
+      {
+        "itemId": "return-scroll",
+        "enhancement": 0,
+        "quantity": 1
+      },
+      {
+        "itemId": "ember-waymark",
+        "enhancement": 0,
+        "quantity": 1,
+        "remainingMs": 12600000
+      }
+    ],
+    "equipment": {
+      "weapon": [
+        {
+          "itemId": "fang-bow",
+          "enhancement": 0
+        }
+      ],
+      "offhand": [
+        null
+      ],
+      "head": [
+        {
+          "itemId": "wolf-hood",
+          "enhancement": 0
+        }
+      ],
+      "body": [
+        {
+          "itemId": "charred-hide",
+          "enhancement": 0
+        }
+      ],
+      "hands": [
+        {
+          "itemId": "wolf-gloves",
+          "enhancement": 0
+        }
+      ],
+      "feet": [
+        {
+          "itemId": "wolf-boots",
+          "enhancement": 0
+        }
+      ],
+      "cloak": [
+        null
+      ],
+      "necklace": [
+        null
+      ],
+      "ring": [
+        null,
+        null
+      ]
+    },
+    "ammo": {
+      "itemId": "ash-arrow",
+      "quantity": 350
+    }
+  },
+  "groundItems": [],
+  "visitedSettlements": [
+    "ember-hearth"
+  ],
+  "bossRespawns": {},
+  "quests": {},
+  "storage": [],
+  "hotbar": [
+    {
+      "kind": "skill",
+      "skillId": "precise-shot"
+    },
+    {
+      "kind": "skill",
+      "skillId": "cinder-arrow"
+    },
+    null,
+    {
+      "kind": "item",
+      "itemId": "hp-potion"
+    },
+    {
+      "kind": "item",
+      "itemId": "mp-potion"
+    },
+    {
+      "kind": "item",
+      "itemId": "return-scroll"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "companions": [],
+  "form": null,
+  "learnedSkills": [
+    "precise-shot",
+    "cinder-arrow",
+    "cats-grace",
+    "swift-wind",
+    "ember-sight",
+    "blade-blessing",
+    "ash-stride"
+  ],
+  "casualMode": false,
+  "muted": false,
+  "rates": {
+    "exp": 10,
+    "gold": 10,
+    "drop": 3
+  }
+}

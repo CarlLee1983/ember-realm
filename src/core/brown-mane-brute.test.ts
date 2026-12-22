@@ -215,7 +215,7 @@ it('單隻獎勵高於骷髏，武器強化卷軸列為特產，機率在稀有�
   }
   for (const itemId of ['weapon-enhance-scroll', 'blaze-weapon-scroll']) {
     const entry = brute.loot!.entries.find(entry => entry.itemId === itemId)!
-    expect(entryChance(items, entry)).toBeCloseTo(itemId === 'weapon-enhance-scroll' ? 0.075 : 0.015)
+    expect(entryChance(items, entry)).toBeCloseTo(itemId === 'weapon-enhance-scroll' ? 0.075 : 0.015, 8)
   }
 })
 

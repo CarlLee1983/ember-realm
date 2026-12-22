@@ -104,9 +104,9 @@ test.describe('地城入口', () => {
     expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat',
       'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
       'bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', 'tile-slime',
-      'rust-skeleton', 'shield-skeleton', 'bow-skeleton',
+      'rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'brown-mane-brute',
     ]))
-    const aggressive = new Set(['magma-imp', 'slag-bat', 'rust-skeleton', 'shield-skeleton', 'bow-skeleton'])
+    const aggressive = new Set(['magma-imp', 'slag-bat', 'rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'brown-mane-brute'])
     for (const monster of dungeon.monsters) {
       expect(monster.behaviour, monster.kind).toBe(aggressive.has(monster.kind) ? 'aggressive' : 'passive')
     }

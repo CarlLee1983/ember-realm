@@ -1,0 +1,174 @@
+{
+  "version": 8,
+  "experienceCurveVersion": 2,
+  "savedAt": "2026-01-01T00:00:00.000Z",
+  "character": {
+    "gender": "male",
+    "name": "艾倫",
+    "classId": "warden",
+    "level": 12,
+    "highestLevel": 12,
+    "exp": 0,
+    "unspentPoints": 0,
+    "essenceUsed": 0,
+    "hp": 200,
+    "mp": 61,
+    "attributes": {
+      "str": 13,
+      "dex": 10,
+      "con": 12,
+      "int": 8,
+      "spi": 9
+    },
+    "satiety": 1000,
+    "reputation": 0,
+    "recoveryRecords": [],
+    "nextRecordId": 1
+  },
+  "resumeEffects": {
+    "buffs": [],
+    "cooldowns": []
+  },
+  "player": {
+    "mapId": "dungeon",
+    "x": 11,
+    "y": 26
+  },
+  "inventory": {
+    "gold": 400,
+    "pack": [
+      {
+        "itemId": "hp-potion",
+        "enhancement": 0,
+        "quantity": 30
+      },
+      {
+        "itemId": "hearth-cake",
+        "enhancement": 0,
+        "quantity": 3
+      },
+      {
+        "itemId": "mp-potion",
+        "enhancement": 0,
+        "quantity": 1
+      },
+      {
+        "itemId": "return-scroll",
+        "enhancement": 0,
+        "quantity": 1
+      },
+      {
+        "itemId": "ember-waymark",
+        "enhancement": 0,
+        "quantity": 1,
+        "remainingMs": 12600000
+      }
+    ],
+    "equipment": {
+      "weapon": [
+        {
+          "itemId": "tusk-greatsword",
+          "enhancement": 0
+        }
+      ],
+      "offhand": [
+        null
+      ],
+      "head": [
+        {
+          "itemId": "wolf-hood",
+          "enhancement": 0
+        }
+      ],
+      "body": [
+        {
+          "itemId": "tusk-plate",
+          "enhancement": 0
+        }
+      ],
+      "hands": [
+        {
+          "itemId": "wolf-gloves",
+          "enhancement": 0
+        }
+      ],
+      "feet": [
+        {
+          "itemId": "wolf-boots",
+          "enhancement": 0
+        }
+      ],
+      "cloak": [
+        null
+      ],
+      "necklace": [
+        null
+      ],
+      "ring": [
+        null,
+        null
+      ]
+    },
+    "ammo": null
+  },
+  "groundItems": [],
+  "visitedSettlements": [
+    "ember-hearth"
+  ],
+  "bossRespawns": {},
+  "quests": {},
+  "storage": [],
+  "hotbar": [
+    {
+      "kind": "skill",
+      "skillId": "flame-strike"
+    },
+    {
+      "kind": "skill",
+      "skillId": "ash-ward"
+    },
+    {
+      "kind": "skill",
+      "skillId": "battle-fervor"
+    },
+    {
+      "kind": "item",
+      "itemId": "hp-potion"
+    },
+    {
+      "kind": "item",
+      "itemId": "mp-potion"
+    },
+    {
+      "kind": "item",
+      "itemId": "return-scroll"
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "companions": [],
+  "form": null,
+  "learnedSkills": [
+    "flame-strike",
+    "ash-ward",
+    "giant-strength",
+    "battle-fervor",
+    "stone-skin",
+    "blade-blessing"
+  ],
+  "casualMode": false,
+  "muted": false,
+  "rates": {
+    "exp": 10,
+    "gold": 10,
+    "drop": 3
+  }
+}
