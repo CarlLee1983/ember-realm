@@ -63,8 +63,8 @@ export const dungeonMap = parseMap(
     { kind: 'shield-skeleton', at: { x: 21, y: 8 } },
     { kind: 'lock-jaw', at: { x: 9, y: 1 } },
     { kind: 'chain-rat', at: { x: 14, y: 1 } },
-    // 中段牢房與東側蓄水迷廊：靠東廊的兩個哨位縮短巡邏，讓過路者能避開中廳的警戒範圍。
-    { kind: 'slag-bat', at: { x: 4, y: 12 } },
+    // 中段牢房與東側蓄水迷廊：靠北與靠東廊的哨位縮短巡邏，讓過路者能避開中廳的警戒範圍，北廳的戰鬥也不會把牠們引來。
+    { kind: 'slag-bat', at: { x: 2, y: 13 }, patrolRadius: 1 },
     { kind: 'magma-imp', at: { x: 17, y: 14 }, patrolRadius: 1 },
     { kind: 'magma-imp', at: { x: 8, y: 17 } },
     { kind: 'slag-bat', at: { x: 16, y: 17 }, patrolRadius: 1 },

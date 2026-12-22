@@ -144,7 +144,8 @@ it.each(others)('%s 被 3 隻圍住時喝水撐得住，站著不處理會死', 
     expect(surrounded(classId, seed, { fight: true, drinkBelow: 0.5 }), String(seed)).toMatchObject({ died: false, killed: 3 })
     expect(surrounded(classId, seed, { fight: false, drinkBelow: 0 }), String(seed)).toMatchObject({ died: true })
   }
-})
+  // 站著等死要模擬一分鐘以上、乘上 8 個種子，整套並行時會超過預設逾時。
+}, 30_000)
 
 it.each(classIds)('%s 被圍時退回樓梯走得掉，再下樓時沒有骷髏追著', classId => {
   const game = enter(classId, 1, { x: 11, y: 4 })
@@ -159,6 +160,45 @@ it.each(classIds)('%s 被圍時退回樓梯走得掉，再下樓時沒有骷髏�
   for (let elapsed = 0; elapsed < 10_000 && game.snapshot().mapId === 'field'; elapsed += stepMs) game.advance(stepMs)
   expect(game.snapshot().mapId).toBe('dungeon')
   expect(chasing(game)).toEqual([])
+})
+
+/** 正式地圖上打 30 秒，把追擊或攻擊玩家的非北廳怪記進 outsiders。 */
+function fightInNorthHall(game: Game, outsiders: Set<string>) {
+  const spawns = huntWorld.maps.dungeon.monsterSpawns
+  function note(id: number) {
+    const { kind, at } = spawns[id - 1]!
+    if (at.y > 8 || at.x > 22) outsiders.add(kind + ' ' + at.x + ',' + at.y)
+  }
+  for (let elapsed = 0; elapsed < 30_000; elapsed += stepMs) {
+    const chasers = game.snapshot().monsters.filter(monster => monster.mode === 'aggro')
+    for (const chaser of chasers) note(chaser.id)
+    if (chasers[0] && game.snapshot().player.target === null) game.dispatch({ type: 'attack', monsterId: chasers[0].id })
+    const { hp, derived } = playerOf(game)
+    if (hp < derived.hpMax * 0.5) game.dispatch({ type: 'use-item', itemId: 'hp-potion' })
+    game.advance(stepMs)
+    for (const event of game.drainEvents()) {
+      if (event.type === 'attack' && event.attacker.kind === 'monster') note(event.attacker.id)
+      expect(event.type).not.toBe('player-died')
+    }
+  }
+}
+
+// 各種子在樓梯口停留的時間不同，下一廳的巡邏走到的位置也就不同。
+it.each(seeds)('種子 %i：下樓後在中央與深處各打 30 秒，追擊與攻擊玩家的只有北廳怪', seed => {
+  const game = enter('warden', seed, { x: 11, y: 1 })
+  run(game, (seed - 1) * 5000)
+  const outsiders = new Set<string>()
+  for (const at of [{ x: 11, y: 4 }, { x: 11, y: 8 }]) {
+    walkTo(game, at)
+    fightInNorthHall(game, outsiders)
+  }
+  expect([...outsiders]).toEqual([])
+})
+
+it('在西側斷盾哨位打 30 秒，不引到下一廳', () => {
+  const outsiders = new Set<string>()
+  fightInNorthHall(enter('warden', 1, { x: 8, y: 8 }), outsiders)
+  expect([...outsiders]).toEqual([])
 })
 
 it('跑遠後骷髏照規則放棄追擊', () => {
