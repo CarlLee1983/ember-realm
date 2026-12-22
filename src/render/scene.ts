@@ -219,6 +219,7 @@ export class WorldScene extends Phaser.Scene {
       const actor = { kind: 'monster', id } as const
       return this.positionOf(actor, snapshot) ?? this.spawnOf(actor, snapshot)?.at
     }, event => {
+      this.monsters.takeHit(event, this.now, this.frameSnapshot.player, this.player)
       const duration = this.sim.receiveImpact?.(event) ?? 0
       if (duration <= 0) return
       if (event.type === 'counter-struck') this.monsterImpacts.set(event.monsterId, duration)

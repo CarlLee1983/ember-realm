@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import type { GameEvent } from '../core/events'
+import type { ImpactEvent } from '../core/hit-reactions'
 import type { Point } from '../core/map'
 import type { MonsterSnapshot } from '../core/monsters'
 import { actorBounds, type ActorBounds } from './actor-bounds'
@@ -11,6 +12,7 @@ import { CreatureMotion } from './creature-motion'
 import { depthOf, project, TILE, VIEW } from './iso'
 import { reducedFieldMotion } from './field-motion'
 import { attackMs, contactMs } from './frame-clock'
+import { bossRecoilPx, recoilPx } from './hit-feel'
 import { createMonsterRemains } from './monster-remains'
 import { instanceScale } from './monster-size'
 import type { HudBounds } from './overlay/minimap'
@@ -109,7 +111,18 @@ export class MonsterViews {
       }
       const t = Math.max(0, (age - 45) / 165)
       sprite.fade(1 - t * t * (3 - 2 * t), reducedFieldMotion() ? 0 : 5 * t * t)
+      sprite.settle(now)
     }
+  }
+
+  /** 命中抵達時的手感：只認玩家打中怪物。被打中的頓挫並後仰，近戰的出手者一起停。 */
+  takeHit(event: ImpactEvent, now: number, player: Point, attacker: Pick<ActorSprite, 'holdSwing'>) {
+    if (event.type !== 'attack' || !event.hit || event.attacker.kind !== 'player' || event.target.kind !== 'monster') return
+    const view = this.views.get(event.target.id)
+    if (!view || reducedFieldMotion()) return
+    view.sprite.hold(now)
+    view.sprite.recoil(now, project(player), project(view.monster), view.monster.boss ? bossRecoilPx : recoilPx)
+    if (!event.magic && !event.ranged) attacker.holdSwing(now)
   }
 
   private readonly meleeContacts: { id: number; paint: () => void }[] = []

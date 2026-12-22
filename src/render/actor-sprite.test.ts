@@ -59,6 +59,106 @@ function knightActor() {
   return { actor, draw, layers, setAlpha }
 }
 
+function swinging(texture?: string) {
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue({ width: 1280, height: 1152 } as HTMLImageElement & { sourceSheet: string })
+  vi.spyOn(frames, 'reactionImage').mockReturnValue(undefined)
+  const stage = waitingActor(texture)
+  const at = { x: 0, y: 0 }
+  const show = (now: number) => { stage.actor.update(now, at, 0); return stage.actor.frame(now)?.index }
+  show(0)
+  stage.actor.attackToward(0, { x: 20, y: 0 })
+  return { ...stage, show, at }
+}
+
+it('頓挫從命中當幀的接觸格起停住約 60 毫秒，結束後直接接回當下時間', () => {
+  const { actor, show } = swinging()
+  actor.hold(160)
+  expect([show(160), show(200), show(219)]).toEqual([13, 13, 13])
+  expect(show(240)).toBe(14)
+})
+
+it('頓挫期間到期的接觸格在解除後補畫，長幀也不跳過', () => {
+  const { actor, show } = swinging()
+  show(120)
+  actor.hold(120)
+  const held = show(120)
+  expect(show(170)).toBe(held)
+  expect(show(270)).toBe(13)
+})
+
+it('同一次出手打中多個目標或多段，出手者只停第一次', () => {
+  const { actor, show } = swinging()
+  actor.holdSwing(160)
+  expect([show(160), show(219)]).toEqual([13, 13])
+  show(230)
+  actor.holdSwing(230)
+  expect(show(270)).toBe(14)
+  // 下一招重新取得一次頓挫。
+  actor.attackToward(500, { x: 20, y: 0 })
+  show(500)
+  actor.holdSwing(660)
+  expect([show(660), show(710)]).toEqual([13, 13])
+})
+
+it('後仰只偏移圖像，腳點不動，約 160 毫秒後歸位', () => {
+  const { actor, image, container, show } = swinging()
+  const moved = vi.spyOn(container, 'setPosition')
+  actor.recoil(0, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
+  show(0)
+  expect([image.x, image.y]).toEqual([0, 0])
+  show(40)
+  expect([image.x, image.y]).toEqual([6, 0])
+  show(100)
+  expect(image.x).toBe(3)
+  show(160)
+  expect(image.x).toBe(0)
+  expect(moved.mock.calls.map(String)).toEqual(Array(4).fill('0,0'))
+})
+
+it('減少動態效果關閉頓挫與後仰位移，遊戲內要求完整動作時恢復', () => {
+  const reduced = vi.spyOn(fieldMotion, 'reducedFieldMotion').mockReturnValue(true)
+  const { actor, image, show } = swinging()
+  actor.holdSwing(160)
+  actor.hold(160)
+  actor.recoil(160, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
+  show(160)
+  show(200)
+  expect(image.x).toBe(0)
+  reduced.mockReturnValue(false)
+  actor.hold(200)
+  actor.recoil(200, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
+  const held = show(200)
+  expect(show(240)).toBe(held)
+  expect(image.x).toBe(6)
+})
+
+it('換圖、死亡與變身重置後不殘留頓挫或偏移', () => {
+  const { actor, image, show } = swinging()
+  show(100)
+  actor.hold(100)
+  actor.recoil(60, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
+  show(100)
+  actor.resetMotion()
+  show(120)
+  expect([image.x, image.y]).toEqual([0, 0])
+  actor.attackToward(120, { x: 20, y: 0 })
+  expect(show(280)).toBe(13)
+})
+
+it('變身外觀的出手同樣停在接觸格，後仰時光層跟著圖像', () => {
+  const { actor, layers } = knightActor()
+  const at = { x: 0, y: 0 }
+  const show = (now: number) => { actor.update(now, at, 0); return actor.frame(now)?.index }
+  show(0)
+  actor.attackToward(0, { x: 20, y: 0 })
+  actor.holdSwing(160)
+  expect([show(160), show(219)]).toEqual([13, 13])
+  expect(show(240)).not.toBe(13)
+  actor.recoil(240, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
+  show(280)
+  expect(layers.map(layer => layer.x)).toEqual([6, 6, 6])
+})
+
 it.each([160, 320])('喪鐘騎士預備與高舉配合攻速，接觸前最後重斬固定時長，命中時間 %i', contactAt => {
   const { actor, draw } = knightActor()
   const at = { x: 0, y: 0 }
