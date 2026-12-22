@@ -20,6 +20,7 @@ const roster: Record<MonsterBody, readonly [string, Strike, number, Cry?][]> = {
   fur: [
     ['dock-otter', 'bite', 1.14], ['beacon-hound', 'bite', .88, 'rasp'],
     ['hunt-gray-werewolf', 'claw', .9, 'rasp'], ['hunt-frost-werewolf', 'claw', .74, 'bellow'],
+    ['brown-mane-brute', 'blunt', .8, 'bellow'],
     ['hellhound', 'bite', .81, 'rasp'], ['ash-wolf', 'bite', 1], ['ash-packlord', 'bite', .79], ['rust-jerboa', 'bite', 1.22],
     ['canyon-hare', 'bite', 1.17], ['burr-mouse', 'bite', 1.24], ['moss-badger', 'claw', 1.03],
     ['moon-lynx', 'claw', .96], ['wire-hound', 'bite', .92], ['chain-rat', 'bite', 1.13],

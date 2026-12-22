@@ -4,6 +4,7 @@ import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
+import { crowdSkeletons } from '../data/monsters-wildlife'
 import { skills } from '../data/skills'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
@@ -220,7 +221,7 @@ describe('世界資料', () => {
     expect(kindsOf(field)).toHaveLength(28)
     expect(kindsOf(field)).toEqual(expect.arrayContaining(fieldOriginals))
     expect(behaviours(fieldOriginals)).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
-    expect(dungeonKinds).toHaveLength(20)
+    expect(dungeonKinds).toHaveLength(21)
     expect(dungeonKinds).toEqual(expect.arrayContaining(dungeonOriginals))
     expect(behaviours(dungeonOriginals)).toEqual(['aggressive', 'aggressive', 'aggressive'])
     expect(bosses.map(boss => monsterKinds[boss]?.behaviour)).toEqual(bosses.map(() => 'passive'))
@@ -229,7 +230,7 @@ describe('世界資料', () => {
     expect(world.maps.vault.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
     const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))
     // 北廳骷髏是刻意做脆的成群怪（打怪體感規格「骷髏強度」），不比血量。
-    expect(Math.min(...dungeonKinds.filter(kind => !kind.endsWith('-skeleton')).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
+    expect(Math.min(...dungeonKinds.filter(kind => !crowdSkeletons.includes(kind)).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
     // 入口附近（離城門落腳點 10 格內）沒有主動怪，主動怪的視野也碰不到落腳點。
     for (const spawn of field.monsterSpawns) {
       const kind = monsterKinds[spawn.kind]

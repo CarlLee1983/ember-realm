@@ -75,6 +75,7 @@ export const skeletonForms: ReadonlyMap<string, string> = new Map([
 /** 怪物種類 id（src/data/monsters.ts）對到的圖。 */
 export const monsterArt: Readonly<Record<string, string>> = {
   'kiln-ogre': 'monsters/kiln-ogre',
+  'brown-mane-brute': 'monsters/brown-mane-brute',
   'rust-skeleton': 'monsters/rust-skeleton',
   'shield-skeleton': 'monsters/shield-skeleton',
   'bow-skeleton': 'monsters/bow-skeleton',

@@ -4,6 +4,7 @@ import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
 import { huntKinds, huntWorld } from '../data/hunts'
 import { items } from '../data/items'
+import { crowdSkeletons } from '../data/monsters-wildlife'
 import { quests } from '../data/quests'
 import { skills } from '../data/skills'
 import { weaponTypes } from '../data/weapons'
@@ -33,7 +34,7 @@ function enter(classId: string, seed: number, at: Tile, spawns?: readonly Monste
 }
 
 const playerOf = (game: Game) => game.snapshot().character!
-const chasing = (game: Game) => game.snapshot().monsters.filter(monster => monster.mode === 'aggro' && monster.kind.endsWith('-skeleton'))
+const chasing = (game: Game) => game.snapshot().monsters.filter(monster => monster.mode === 'aggro' && crowdSkeletons.includes(monster.kind))
 
 function run(game: Game, ms: number) {
   for (let elapsed = 0; elapsed < ms; elapsed += stepMs) game.advance(stepMs)
@@ -126,10 +127,10 @@ function surrounded(classId: string, seed: number, { fight, drinkBelow }: { figh
     lowest = Math.min(lowest, playerOf(game).hp / derived.hpMax)
     for (const event of game.drainEvents()) {
       if (event.type === 'killed') killed++
-      if (event.type === 'player-died') return { died: true, killed, lost: 1, game }
+      if (event.type === 'player-died') return { died: true, killed, lost: 1 }
     }
   }
-  return { died: false, killed, lost: 1 - lowest, game }
+  return { died: false, killed, lost: 1 - lowest }
 }
 
 it.each(seeds)('種子 %i：守爐衛被 3 隻圍住，只用普攻站得住但明顯掉血', seed => {
@@ -202,7 +203,7 @@ it('在西側斷盾哨位打 30 秒，不引到下一廳', () => {
 })
 
 it('跑遠後骷髏照規則放棄追擊', () => {
-  const skeletons = huntWorld.maps.dungeon.monsterSpawns.filter(spawn => spawn.kind.endsWith('-skeleton'))
+  const skeletons = huntWorld.maps.dungeon.monsterSpawns.filter(spawn => crowdSkeletons.includes(spawn.kind))
   const game = enter('warden', 1, { x: 11, y: 8 }, skeletons)
   run(game, 1000)
   expect(chasing(game).length).toBeGreaterThan(0)

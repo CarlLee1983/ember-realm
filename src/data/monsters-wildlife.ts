@@ -89,11 +89,25 @@ function huntingRewards(template: string, base: OrdinaryMonsterKind): Partial<Or
   }
 }
 
-// 北廳骷髏成群主動追擊；單挑約 3 秒收掉（原本約 7 秒），單隻收穫跟著調低。
+// 北廳骷髏成群主動追擊；單挑約 3 秒收掉，單隻收穫跟著調低。
+export const crowdSkeletons: readonly string[] = ['rust-skeleton', 'shield-skeleton', 'bow-skeleton']
 // 站定守位：巡邏會把靠入口的哨位帶進出生點視野。
 const skeletonBase = { respawnMs: 35_000, idlePatrol: false, reputation: 3 } as const
 // 掉寶比例減半，多數裝備剛好停在稀有度機率帶下緣。
 const skeletonDropScale = 0.5
+
+// 褐鬃蠻妖約 5.3 秒打倒，牠替下的南段淺處怪平均約 8.6 秒，經驗、金幣與掉寶照這個比例給。
+const bruteDropScale = 0.62
+
+const bruteSmash: MonsterSpell = {
+  chance: 0.3,
+  cooldownMs: 8000,
+  skill: {
+    name: '掄棒重砸', description: '高舉釘鐵木棒砸向身周，重擊周圍一格的敵人；走出紅色範圍就躲得掉，暈眩可以打斷',
+    mpCost: 0, cooldownMs: 0, castMs: 1000, shape: { kind: 'self-circle', radius: 1, maxTargets: 3 },
+    effect: { kind: 'strike', damageMultiplier: 1.8, hitBonus: 10 },
+  },
+}
 
 // 掉寶比例同乘一個倍數，低到稀有度機率帶下緣就停住。
 function scaledLoot({ entries, gold }: LootTable, scale: number, coins: { min: number; max: number }): LootTable {
@@ -131,6 +145,15 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     return { ...base, ...skeletonBase, ...stats, loot: scaledLoot(base.loot!, skeletonDropScale, coins) }
   }
 
+  function brute(): OrdinaryMonsterKind {
+    const base = species('褐鬃蠻妖', 'magma-imp', 5, 'brawl')
+    return {
+      ...base, spells: [bruteSmash], maxHp: 130, attack: 44, defense: 2, dodge: 5, magicResist: 6,
+      moveSpeed: 3, attackIntervalMs: 2200, leashRange: 12, exp: 16, reputation: 3, respawnMs: 80_000,
+      loot: scaledLoot(base.loot!, bruteDropScale, { min: 11, max: 21 }),
+    }
+  }
+
   const roster: Record<string, OrdinaryMonsterKind> = {
     // 近野外
     'dewcap': species('露珠菇', 'ash-beetle', 0, 'guard'),
@@ -165,6 +188,7 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'bow-skeleton': skeleton('殘弓骷髏', 'slag-bat', 'shot', { min: 6, max: 10 }, {
       maxHp: 60, attack: 37, defense: 3, dodge: 6, magicResist: 10, moveSpeed: 3, attackIntervalMs: 2200, exp: 5.4,
     }),
+    'brown-mane-brute': brute(),
     'chain-rat': species('鏈尾鼠', 'magma-imp', 0, 'swift'),
     'tile-slime': { ...species('釉磚泥怪', 'slag-bat', 0, 'slow', '釉泥'), magicResist: 2 },
     'bellows-tick': species('風箱蜱', 'magma-imp', 0, 'dot', '吸血'),

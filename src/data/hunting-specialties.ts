@@ -6,6 +6,7 @@ export const huntingSpecialties: Readonly<Record<string, readonly string[]>> = {
   'fork-adder': weapon,
   'veil-hunter': ['book-multishot'],
   'root-sentry': ['book-frostbind'],
+  'brown-mane-brute': weapon,
   'salt-mummy': ['ember-essence'],
   'chain-warden': armor,
   'glass-scorpion': ['rustfang-saber'],

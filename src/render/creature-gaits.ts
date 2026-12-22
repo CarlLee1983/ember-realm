@@ -32,7 +32,7 @@ const groups = {
     'drowned-sailor', 'gear-guard', 'valve-colossus', 'backlit-guard', 'last-watchman',
     'bone-guard', 'frost-werewolf',
     'shaggy-fern', 'root-sentry', 'anvil-back', 'chain-warden', 'wheel-reaver', 'blind-driller',
-    'pyrite-knight', 'shale-roller', 'basalt-ogre', 'kiln-ogre', 'bell-titan', 'slag-golem', 'ash-broodmother',
+    'pyrite-knight', 'shale-roller', 'basalt-ogre', 'kiln-ogre', 'brown-mane-brute', 'bell-titan', 'slag-golem', 'ash-broodmother',
     'forge-colossus', 'ruin-golem', 'rust-crown-lord', 'vein-colossus', 'snuffed-overseer', 'lamp-golem',
     'cinder-giant', 'clay-shell', 'basalt-ox', 'cinder-titan', 'iron-stupa', 'banyan-heart', 'harbor-bulwark',
     'ash-thrall', 'merc-keep-halberd',

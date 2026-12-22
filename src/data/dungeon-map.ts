@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 地城 1F（石磚監牢與骷髏外廊，東側通往沉鐘墓廊）：北廳是主動骷髏群、中段與東側是牢房魔物與熔渣蝙蝠／熔岩小鬼，全為淺層入門生態；北端回野外，南端通往第二據點餘燼渡。 */
+/** 地城 1F（石磚監牢與骷髏外廊，東側通往沉鐘墓廊）：北廳是主動骷髏群、中段與東側是牢房魔物與熔渣蝙蝠／熔岩小鬼、南段是成群的褐鬃蠻妖，全為淺層入門生態；北端回野外，南端通往第二據點餘燼渡。 */
 export const dungeonMap = parseMap(
   [
     '#::#,,,,,,==,,,,#,,,,,,#,,,###OOOOO#',
@@ -75,14 +75,14 @@ export const dungeonMap = parseMap(
     { kind: 'chain-rat', at: { x: 1, y: 22 } },
     { kind: 'chain-rat', at: { x: 26, y: 16 } },
     { kind: 'lock-jaw', at: { x: 28, y: 21 } },
-    // 南段舊鍛坊外圍：熔岩小鬼、熔渣蝙蝠與牢房害蟲。
-    { kind: 'magma-imp', at: { x: 5, y: 24 } },
-    { kind: 'magma-imp', at: { x: 18, y: 24 } },
-    { kind: 'magma-imp', at: { x: 21, y: 31 } },
-    { kind: 'slag-bat', at: { x: 8, y: 28 } },
-    { kind: 'slag-bat', at: { x: 12, y: 29 } },
-    { kind: 'tile-slime', at: { x: 3, y: 30 } },
-    { kind: 'bellows-tick', at: { x: 16, y: 30 } },
+    // 南段舊鍛坊外圍：三群褐鬃蠻妖，群與群隔開到不會一次引到兩群，也離中央通道夠遠。
+    { kind: 'brown-mane-brute', at: { x: 3, y: 27 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 4, y: 30 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 2, y: 33 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 18, y: 27 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 19, y: 30 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 28, y: 29 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 26, y: 32 }, patrolRadius: 1 },
   ],
   {
     name: '地城',

@@ -66,7 +66,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 測試
 
-- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下一隻甲蟲得 7 點經驗）、`src/core/north-hall.test.ts` 用進場夾具驗地城北廳骷髏群的節奏（擊殺下數與耗時、引怪數、被圍與撤退，多個固定種子、範圍斷言；這三種骷髏刻意做脆，不列入「怪物隨區域成長」）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、每個掉寶條目的機率落在稀有度的機率帶內、史詩只在首領掉寶表、無孤兒道具、每個練功區有目標裝備、怪物隨區域成長）、`src/core/zones-content.test.ts` 驗證目標裝備的覆蓋與成長規則與首領資料、`src/core/boss.test.ts` 用小型資料驗證首領的重生間隔與經驗、金幣、掉寶結算、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致、`src/core/stats.test.ts` 直接驗證畫面也會呼叫的純函式 `nextThreshold`（門檻提示的查表結果）、`src/core/enhance.test.ts` 的預覽段直接驗證 `previewEnhance` 與 `src/core/enhancement.test.ts` 驗證 `enhancedName`、`effectiveBonuses`（畫面的強化點選與背包資訊也會呼叫這幾個純函式，成功率、安全與否與顯示名稱必須與核心一致，所以直接對字面值斷言；強化動作本身仍只走 `createGame`）。
+- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下一隻甲蟲得 7 點經驗）、`src/core/brown-mane-brute.test.ts` 用進場夾具驗地城南段褐鬃蠻妖（分群、擊殺下數、重擊前搖的躲避與取消、獎勵）、`src/core/north-hall.test.ts` 用進場夾具驗地城北廳骷髏群的節奏（擊殺下數與耗時、引怪數、被圍與撤退，多個固定種子、範圍斷言；這三種骷髏刻意做脆，不列入「怪物隨區域成長」）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、每個掉寶條目的機率落在稀有度的機率帶內、史詩只在首領掉寶表、無孤兒道具、每個練功區有目標裝備、怪物隨區域成長）、`src/core/zones-content.test.ts` 驗證目標裝備的覆蓋與成長規則與首領資料、`src/core/boss.test.ts` 用小型資料驗證首領的重生間隔與經驗、金幣、掉寶結算、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致、`src/core/stats.test.ts` 直接驗證畫面也會呼叫的純函式 `nextThreshold`（門檻提示的查表結果）、`src/core/enhance.test.ts` 的預覽段直接驗證 `previewEnhance` 與 `src/core/enhancement.test.ts` 驗證 `enhancedName`、`effectiveBonuses`（畫面的強化點選與背包資訊也會呼叫這幾個純函式，成功率、安全與否與顯示名稱必須與核心一致，所以直接對字面值斷言；強化動作本身仍只走 `createGame`）。
 - E2E 只測瀏覽器行為（載入、點擊、狀態改變）。開發／測試模式下 `window.__ember` 提供快照與格子座標換算，另有 `forceRandom(value|null)` 把核心亂數固定成某個值（掉寶等抽選要確定結果時用），正式建置不存在。
 
 ## 存檔
@@ -242,6 +242,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 - 喪鐘騎士的近戰動畫以接觸時間為準。`knell-motion.ts` 決定幀序，`knell-light.ts` 依正背面與鏡像畫隨劍光軌。玩家變身與野外騎士共用揮刀聲，揮空也播。玩家普攻命中才在目標處補刀光與材質聲。驗 `e2e/knell-swing.spec.ts`、`e2e/form-preview.spec.ts` 與 `pnpm exec node tools/make-foley.test.cjs`。
 
+- 舉棒過頂的物理重擊（褐鬃蠻妖）由 `monster-views.ts` 的 `overheadSmashes` 指定：前搖照剩餘時間取第 10 到 12 格，結算當下從下揮格接到觸地。瀏覽器驗收見 `e2e/brown-mane-brute.spec.ts`。
 - `overlay/status-bar.ts` 在右上顯示半透明彩色圖示與倒數。`status-chips.ts` 依形態、負面狀態、增益排序，最多顯示 12 個，餘量以 `+N` 表示。指向或用鍵盤聚焦可看提示。普通圖示不攔截場景點擊，形態圖示經確認後送 `end-form`，不退還卷軸。
 - 裝有彈藥時，底部角色欄會顯示箭矢數量。
 - 戰鬥傷害數字只在訊息欄出現。浮動提示包含未命中、反擊成功（`counter-struck`）、護盾吸收（`shield-absorbed`）。飛行動畫（`projectile.ts`）由畫面自己畫：`attack` 事件帶 `magic` 畫法術球、帶 `ranged` 畫箭，從出手的一方飛到被打的格子。

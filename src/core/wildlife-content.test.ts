@@ -6,20 +6,21 @@ import { huntWorld } from '../data/hunts'
 import { entryChance } from './loot'
 import { expect, it } from 'vitest'
 import { monsterKinds } from '../data/monsters'
+import { crowdSkeletons } from '../data/monsters-wildlife'
 import { rateRules } from '../data/rates'
 import { scaledExp } from './rates'
 import { world } from '../data/world'
 import { trainingZones } from '../data/zones'
 
-it('原八區的地城有二十一種、後四區各有十七種獨有生物，其餘各有十六種（含首領與溫馴生物）', () => {
+it('原八區的地城有二十二種、後四區各有十七種獨有生物，其餘各有十六種（含首領與溫馴生物）', () => {
   const roster = trainingZones.slice(0, 8).flatMap(zone => {
     const kinds = [...zone.shallow, ...zone.deep, ...zone.tame, zone.boss]
-    const count = zone.id === 'dungeon' ? 21 : ['dead-mine', 'grey-marsh', 'scorch-canyon', 'dim-temple'].includes(zone.id) ? 17 : 16
+    const count = zone.id === 'dungeon' ? 22 : ['dead-mine', 'grey-marsh', 'scorch-canyon', 'dim-temple'].includes(zone.id) ? 17 : 16
     expect(kinds, zone.name).toHaveLength(count)
     return kinds
   })
-  expect(new Set(roster).size).toBe(137)
-  expect(new Set(roster.map(id => monsterKinds[id]!.name)).size).toBe(137)
+  expect(new Set(roster).size).toBe(138)
+  expect(new Set(roster.map(id => monsterKinds[id]!.name)).size).toBe(138)
 })
 
 it('引燈港各區有四種一般怪與首領，一般區另有溫馴生物，所有區域物種不重複或遺漏', () => {
@@ -110,7 +111,6 @@ it('特產沿用原掉落表，不重複抽選。蛛偏防卷、蛇偏武卷，�
 })
 
 const inNorthHall = ({ at }: { at: { x: number; y: number } }) => at.x <= 22 && at.y <= 8
-const skeletonIds = ['rust-skeleton', 'shield-skeleton', 'bow-skeleton']
 
 it('地城北廳是 14 隻主動骷髏，中央留通路，弓手只有 2 隻且守在兩翼', () => {
   const hall = world.maps.dungeon.monsterSpawns.filter(inNorthHall)
@@ -119,7 +119,7 @@ it('地城北廳是 14 隻主動骷髏，中央留通路，弓手只有 2 隻且
     'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'shield-skeleton', 'shield-skeleton', 'shield-skeleton',
   ])
   for (const { kind, at } of hall) {
-    expect(monsterKinds[kind].behaviour).toBe(skeletonIds.includes(kind) ? 'aggressive' : 'passive')
+    expect(monsterKinds[kind].behaviour).toBe(crowdSkeletons.includes(kind) ? 'aggressive' : 'passive')
     expect([11, 12]).not.toContain(at.x)
   }
   expect(hall.filter(s => s.kind === 'bow-skeleton').map(s => s.at.x).sort((a, b) => a - b)).toEqual([1, 21])
@@ -127,7 +127,7 @@ it('地城北廳是 14 隻主動骷髏，中央留通路，弓手只有 2 隻且
 
 it('從入口側貼近北廳每一隻骷髏，都在下一廳主動怪的初始警戒距離外', () => {
   const map = world.maps.dungeon
-  const skeletons = map.monsterSpawns.filter(s => inNorthHall(s) && skeletonIds.includes(s.kind))
+  const skeletons = map.monsterSpawns.filter(s => inNorthHall(s) && crowdSkeletons.includes(s.kind))
   const threats = map.monsterSpawns.filter(s => !inNorthHall(s) && monsterKinds[s.kind].behaviour === 'aggressive')
   for (const { at } of skeletons) {
     const front = [-1, 0, 1].map(dx => ({ x: at.x + dx, y: at.y - 1 })).filter(tile => isWalkable(map, tile))

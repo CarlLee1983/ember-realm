@@ -11,7 +11,7 @@ import { BossAura } from './boss-aura'
 import { CreatureMotion } from './creature-motion'
 import { depthOf, project, TILE, VIEW } from './iso'
 import { reducedFieldMotion } from './field-motion'
-import { attackMs, contactMs } from './frame-clock'
+import { attackMs, contactMs, releaseMs } from './frame-clock'
 import { bossRecoilPx, hitPauseMs, lethalPauseMs, recoilPx } from './hit-feel'
 import { createMonsterRemains } from './monster-remains'
 import { Debris } from './debris'
@@ -43,6 +43,8 @@ export function labelPoint(tile: Point, player: Point): Point {
 
 // 跳撲、突咬和重撞只移動畫面腳點，步距與戰鬥一律取原本的地格。
 const preciseSilhouettes = new Set(['web-spinner', 'pit-weaver', 'hellhound', 'rift-drake', 'marsh-hydra', 'fallen-gargoyle', 'rock-centipede'])
+/** 前搖中舉棒過頂、結算時砸下的物理重擊怪。 */
+const overheadSmashes: ReadonlySet<string> = new Set(['brown-mane-brute'])
 const reach = new Map<string, number>([
   ['rift-drake', 16], ['fallen-gargoyle', 12], ['marsh-hydra', 10], ['rock-centipede', 9],
   ...['ash-wolf', 'wire-hound', 'hellhound', 'moon-lynx', 'marble-hound', 'hunt-saffron-tiger', 'hunt-scorch-fang'].map(id => [id, 12] as const),
@@ -336,14 +338,17 @@ export class MonsterViews {
       const at = project(view.monster)
       // 傷害事件已先出手，同幀只留第一次。狀態技或無人中招仍朝施法中心動作。
       const spell = spells.find(e => e.monsterId === monster.id)
-      if (spell) this.attackToward(monster.id, project(spell.tiles?.at(-1) ?? spell.center), now, 'spell', at)
+      const overhead = overheadSmashes.has(monster.kind)
+      // 舉棒蓄力的重擊在結算當下從下揮格接起，不退回起手。
+      if (spell) this.attackToward(monster.id, project(spell.tiles?.at(-1) ?? spell.center), overhead ? now - (releaseMs - 40) : now, 'spell', at)
       const duration = impacts?.get(monster.id)
       if (duration) view.sprite.receiveImpact(now, duration)
       view.offset = lungeOffset(view, now)
       const drawnAt = view.offset ? { x: at.x + view.offset.x, y: at.y + view.offset.y } : at
       const cast = monster.casting
       const end = monster.kind === 'hellhound' && cast?.tiles.at(-1)
-      const breath = end && cast ? { toward: project(end), progress: 1 - cast.remainingMs / cast.castMs } : undefined
+      const aim = end ? project(end) : overhead ? at : undefined
+      const breath = aim && cast ? { toward: aim, progress: 1 - cast.remainingMs / cast.castMs } : undefined
       view.sprite.update(now, at, depthOf(view.monster), false, drawnAt, breath)
       view.aura?.update(at, now)
       view.sprite.tint(monster.statuses.map(({ kind }) => monsterStatusTints[kind]).find(color => color !== undefined) ?? null)

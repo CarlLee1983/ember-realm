@@ -151,7 +151,7 @@ const habitMembers: Readonly<Partial<Record<PatrolHabitId, readonly string[]>>> 
   ],
   heavy: [
     'slag-golem', 'ruin-golem', 'lamp-golem', 'root-sentry', 'anvil-back',
-    'basalt-ogre', 'kiln-ogre', 'vein-colossus', 'cinder-giant', 'bell-titan',
+    'basalt-ogre', 'kiln-ogre', 'brown-mane-brute', 'vein-colossus', 'cinder-giant', 'bell-titan',
     'shale-roller', 'shaggy-fern', 'clay-shell', 'basalt-ox', 'cinder-titan',
     'iron-stupa', 'banyan-heart', 'harbor-bulwark',
   ],

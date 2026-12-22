@@ -18,18 +18,18 @@ import { forms } from '../data/forms'
 import { Pathfinder } from './pathfinding'
 import { inSafeZone, isWalkable } from './map'
 
-it('保留原有 133 種怪物並加入海岸 22 種與地城 4 種，44 種卷軸形態各有一名可達的化身獵物', () => {
+it('保留原有 133 種怪物並加入海岸 22 種與地城 5 種，44 種卷軸形態各有一名可達的化身獵物', () => {
   const coast = new Set([
     'salt-snail', 'surf-gull', 'wick-crab', 'lantern-ray', 'shell-king', 'shore-plover',
     'hook-raider', 'pier-arbalist', 'pitch-burner', 'drowned-sailor', 'severed-captain', 'dock-otter',
     'moss-lizard', 'whistle-conch', 'tide-caller', 'gear-guard', 'valve-colossus',
     'beacon-hound', 'mirror-moth', 'backlit-guard', 'flameless-keeper', 'last-watchman',
   ])
-  const residents = new Set(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'kiln-ogre'])
+  const residents = new Set(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'kiln-ogre', 'brown-mane-brute'])
   expect(Object.keys(monsterKinds).filter(id => !coast.has(id) && !residents.has(id))).toHaveLength(133)
-  expect(Object.keys(monsterKinds)).toHaveLength(159)
+  expect(Object.keys(monsterKinds)).toHaveLength(160)
   expect(hunts).toHaveLength(44)
-  expect(Object.keys(huntKinds)).toHaveLength(203)
+  expect(Object.keys(huntKinds)).toHaveLength(204)
   for (const [id, original] of Object.entries(monsterKinds)) expect(huntKinds[id]).toBe(original)
   expect(hunts.map(h => h.formId).sort()).toEqual(Object.keys(forms).filter(id => forms[id].tier).sort())
   expect(huntForm('hunt-ember-dance')).toBeUndefined()

@@ -58,6 +58,8 @@ const sizes: readonly [scale: number, kinds: string[]][] = [
   ]],
   // 矮身或前傾輪廓的人形補償檔。
   [.84, ['salt-mummy', 'chain-warden', 'shaft-mourner', 'relic-thief', 'scrap-scout', 'wax-acolyte']],
+  // 比守爐衛高一個頭的壯漢，站姿不含木棒約 64 世界像素。
+  [.74, ['brown-mane-brute']],
   // 掠食獸依輪廓分級；野狼底標 0.78 確保即使 -7% 個體仍維持名牌退讓間距。
   [.78, ['ash-wolf', 'beacon-hound', 'wire-hound', 'lock-jaw', 'fork-adder', 'coal-centipede', 'canyon-vulture', 'cinder-spitter']],
   [.83, ['scorch-mantis', 'moon-lynx', 'rust-claw', 'peat-python', 'mine-worm', 'marble-hound', 'razor-ibis', 'pearl-serpent', 'hunt-ember-claw', 'hunt-rust-talon']],

@@ -67,6 +67,7 @@ export function monsters(): Entry[] {
         const spawns = (m.boss ? map.bossSpawns : map.monsterSpawns).filter(s => s.kind === id)
         if (!spawns.length) continue
         const room = mapId === 'dungeon' && skeletonForms.has(id) ? '北廳'
+          : mapId === 'dungeon' && id === 'brown-mane-brute' ? '南段'
           : mapId === 'crypt' && id === 'kiln-ogre' ? '東翼' : ''
         const { x, y } = spawns[0].at
         lines.push(['獵場', map.name + room + ' ' + spawns.length + ' 隻，從 (' + x + ', ' + y + ') 找起'])

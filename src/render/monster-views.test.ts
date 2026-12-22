@@ -614,3 +614,27 @@ it('後仰途中進入等待，偏移不會停住', () => {
   show(200, [], () => ({ total: 15, added: 15, dying: true }))
   expect(image.x).toBe(3)
 })
+
+it('褐鬃蠻妖的重砸前搖依序舉棒過頂，結算時從過頂接著下揮到觸地', () => {
+  const scene = stage(96, 26, 43)
+  const image = scene.add.image(0, 0, '')
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue({ width: 1280, height: 1152 } as HTMLImageElement)
+  const surface = { key: 'pose', canvas: { width: 320, height: 288 },
+    getContext: () => ({ clearRect() {}, drawImage() {} }) }
+  Object.assign(scene.textures, { createCanvas: () => surface })
+  Object.assign(image, { scene, setTexture() { return Object.assign(image, { texture: surface }) } })
+  const views = new MonsterViews(scene)
+  const still = { id: 1, kind: 'brown-mane-brute', x: 1, y: 0, hp: 130, statuses: [], casting: null } as unknown as MonsterSnapshot
+  const casting = (remainingMs: number): MonsterSnapshot => ({ ...still, casting: { name: '掄棒重砸', castMs: 1000, remainingMs, tiles: [{ x: 0, y: 0 }] } })
+  const draw = (now: number, monster: MonsterSnapshot, spells: Extract<GameEvent, { type: 'monster-spell' }>[] = []) => {
+    views.sync([monster], null, now, { x: 0, y: 0 }, () => ({ total: 0, added: 0, dying: false }), spells)
+    return views.frames(now)[1]?.index
+  }
+  expect(draw(0, casting(900))).toBe(9)
+  expect(draw(400, casting(500))).toBe(10)
+  expect(draw(800, casting(100))).toBe(11)
+  const smash: Extract<GameEvent, { type: 'monster-spell' }> = { type: 'monster-spell', monsterId: 1, name: '掄棒重砸', center: { x: 1, y: 0 }, targets: [] }
+  expect(draw(1000, still, [smash])).toBe(12)
+  expect(draw(1040, still)).toBe(13)
+  expect(draw(1400, still)).toBe(8)
+})
