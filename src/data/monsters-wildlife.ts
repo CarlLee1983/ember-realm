@@ -1,4 +1,6 @@
 import { huntingSpecialties } from './hunting-specialties'
+import { items } from './items'
+import { rarityRules, type LootTable } from './loot'
 import type { MonsterKinds, MonsterSpell, OrdinaryMonsterKind } from './monsters'
 
 type Hex = 'slow' | 'sleep' | 'bind' | 'dot' | 'silence'
@@ -87,6 +89,23 @@ function huntingRewards(template: string, base: OrdinaryMonsterKind): Partial<Or
   }
 }
 
+// 北廳骷髏成群主動追擊；單挑約 3 秒收掉（原本約 7 秒），單隻收穫跟著調低。
+// 站定守位：巡邏會把靠入口的哨位帶進出生點視野。
+const skeletonBase = { respawnMs: 35_000, idlePatrol: false, reputation: 3 } as const
+// 掉寶比例減半，多數裝備剛好停在稀有度機率帶下緣。
+const skeletonDropScale = 0.5
+
+// 掉寶比例同乘一個倍數，低到稀有度機率帶下緣就停住。
+function scaledLoot({ entries, gold }: LootTable, scale: number, coins: { min: number; max: number }): LootTable {
+  return {
+    entries: entries.map(entry => {
+      const { baseChance, band } = rarityRules[items[entry.itemId]!.rarity]
+      return { ...entry, ratio: Math.max((entry.ratio ?? 1) * scale, band.min / baseChance) }
+    }),
+    gold: gold && { ...gold, ...coins },
+  }
+}
+
 // 任務道具與變身卷軸仍由原本的指定種類掉落。
 export function wildlife(kinds: MonsterKinds): MonsterKinds {
   function species(name: string, template: string, sightRange: number, tactic: Tactic, skillName = ''): OrdinaryMonsterKind {
@@ -105,6 +124,11 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
       ...tactics(base, tactic, skillName),
       ...huntingRewards(template, base),
     }
+  }
+
+  function skeleton(name: string, template: string, tactic: Tactic, coins: { min: number; max: number }, stats: Partial<OrdinaryMonsterKind>): OrdinaryMonsterKind {
+    const base = species(name, template, 4, tactic)
+    return { ...base, ...skeletonBase, ...stats, loot: scaledLoot(base.loot!, skeletonDropScale, coins) }
   }
 
   const roster: Record<string, OrdinaryMonsterKind> = {
@@ -132,18 +156,15 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     'quill-ape': species('針鬃猿', 'cinder-boar', 0, 'volley', '針鬃猿散擊'),
     'veil-hunter': species('霧披獵手', 'cinder-boar', 0, 'sniper'),
     // 地城
-    'rust-skeleton': {
-      ...species('鏽劍骷髏', 'slag-bat', 0, 'brawl'),
-      dodge: 5, moveSpeed: 4, exp: 16, respawnMs: 50_000,
-    },
-    'shield-skeleton': {
-      ...species('斷盾骷髏', 'magma-imp', 0, 'guard'),
-      dodge: 3, attackIntervalMs: 2000, exp: 20, respawnMs: 55_000,
-    },
-    'bow-skeleton': {
-      ...species('殘弓骷髏', 'slag-bat', 0, 'shot'),
-      dodge: 6, magicResist: 3, moveSpeed: 3, attackIntervalMs: 2200, exp: 16, respawnMs: 50_000,
-    },
+    'rust-skeleton': skeleton('鏽劍骷髏', 'slag-bat', 'brawl', { min: 6, max: 10 }, {
+      maxHp: 60, attack: 40, defense: 3, dodge: 5, magicResist: 10, moveSpeed: 4, exp: 5.4,
+    }),
+    'shield-skeleton': skeleton('斷盾骷髏', 'magma-imp', 'guard', { min: 8, max: 16 }, {
+      maxHp: 72, attack: 41, defense: 5, dodge: 3, magicResist: 10, attackIntervalMs: 2000, exp: 6.8,
+    }),
+    'bow-skeleton': skeleton('殘弓骷髏', 'slag-bat', 'shot', { min: 6, max: 10 }, {
+      maxHp: 60, attack: 37, defense: 3, dodge: 6, magicResist: 10, moveSpeed: 3, attackIntervalMs: 2200, exp: 5.4,
+    }),
     'chain-rat': species('鏈尾鼠', 'magma-imp', 0, 'swift'),
     'tile-slime': { ...species('釉磚泥怪', 'slag-bat', 0, 'slow', '釉泥'), magicResist: 2 },
     'bellows-tick': species('風箱蜱', 'magma-imp', 0, 'dot', '吸血'),

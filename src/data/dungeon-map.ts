@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 地城 1F（石磚監牢與骷髏外廊，東側通往沉鐘墓廊）：北廳是被動骷髏、中段與東側是牢房魔物與熔渣蝙蝠／熔岩小鬼，全為淺層入門生態；北端回野外，南端通往第二據點餘燼渡。 */
+/** 地城 1F（石磚監牢與骷髏外廊，東側通往沉鐘墓廊）：北廳是主動骷髏群、中段與東側是牢房魔物與熔渣蝙蝠／熔岩小鬼，全為淺層入門生態；北端回野外，南端通往第二據點餘燼渡。 */
 export const dungeonMap = parseMap(
   [
     '#::#,,,,,,==,,,,#,,,,,,#,,,###OOOOO#',
@@ -46,17 +46,23 @@ export const dungeonMap = parseMap(
   ],
   { x: 11, y: 1 },
   [
-    // 北廳（y <= 7）：被動骷髏與牢房入口怪，中央留通路。
-    { kind: 'bow-skeleton', at: { x: 4, y: 1 } },
-    { kind: 'bow-skeleton', at: { x: 19, y: 1 } },
-    { kind: 'rust-skeleton', at: { x: 8, y: 2 } },
-    { kind: 'rust-skeleton', at: { x: 15, y: 3 } },
-    { kind: 'rust-skeleton', at: { x: 7, y: 5 } },
-    { kind: 'rust-skeleton', at: { x: 22, y: 2 } },
-    { kind: 'rust-skeleton', at: { x: 19, y: 5 } },
-    { kind: 'shield-skeleton', at: { x: 10, y: 7 } },
-    { kind: 'lock-jaw', at: { x: 4, y: 5 } },
-    { kind: 'chain-rat', at: { x: 14, y: 7 } },
+    // 北廳（y <= 8）：主動骷髏越往南越密，弓手守兩翼，中央留通路。
+    { kind: 'bow-skeleton', at: { x: 1, y: 5 } },
+    { kind: 'bow-skeleton', at: { x: 21, y: 5 } },
+    { kind: 'rust-skeleton', at: { x: 10, y: 5 } },
+    { kind: 'rust-skeleton', at: { x: 1, y: 1 } },
+    { kind: 'rust-skeleton', at: { x: 6, y: 1 } },
+    { kind: 'rust-skeleton', at: { x: 17, y: 2 } },
+    { kind: 'rust-skeleton', at: { x: 20, y: 2 } },
+    { kind: 'rust-skeleton', at: { x: 4, y: 4 } },
+    { kind: 'rust-skeleton', at: { x: 7, y: 4 } },
+    { kind: 'rust-skeleton', at: { x: 14, y: 5 } },
+    { kind: 'rust-skeleton', at: { x: 18, y: 7 } },
+    { kind: 'shield-skeleton', at: { x: 8, y: 8 } },
+    { kind: 'shield-skeleton', at: { x: 14, y: 8 } },
+    { kind: 'shield-skeleton', at: { x: 21, y: 8 } },
+    { kind: 'lock-jaw', at: { x: 9, y: 1 } },
+    { kind: 'chain-rat', at: { x: 14, y: 1 } },
     // 中段牢房與東側蓄水迷廊：靠東廊的兩個哨位縮短巡邏，讓過路者能避開中廳的警戒範圍。
     { kind: 'slag-bat', at: { x: 4, y: 12 } },
     { kind: 'magma-imp', at: { x: 17, y: 14 }, patrolRadius: 1 },

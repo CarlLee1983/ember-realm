@@ -106,7 +106,7 @@ test.describe('地城入口', () => {
       'bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', 'tile-slime',
       'rust-skeleton', 'shield-skeleton', 'bow-skeleton',
     ]))
-    const aggressive = new Set(['magma-imp', 'slag-bat'])
+    const aggressive = new Set(['magma-imp', 'slag-bat', 'rust-skeleton', 'shield-skeleton', 'bow-skeleton'])
     for (const monster of dungeon.monsters) {
       expect(monster.behaviour, monster.kind).toBe(aggressive.has(monster.kind) ? 'aggressive' : 'passive')
     }

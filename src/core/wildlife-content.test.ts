@@ -1,6 +1,8 @@
 import { huntingSpecialties } from '../data/hunting-specialties'
 import { items } from '../data/items'
 import { isWalkable } from './map'
+import { Pathfinder } from './pathfinding'
+import { huntWorld } from '../data/hunts'
 import { entryChance } from './loot'
 import { expect, it } from 'vitest'
 import { monsterKinds } from '../data/monsters'
@@ -37,7 +39,9 @@ it('經由任一切換點進入練功地圖，落腳格都在主動怪初始視�
       for (const { kind, at } of world.maps[to]!.monsterSpawns) {
         const monster = monsterKinds[kind]!
         if (monster.behaviour !== 'aggressive') continue
-        const distance = Math.max(Math.abs(arrival.x - at.x), Math.abs(arrival.y - at.y))
+        // 會巡邏的主動怪照巡邏守線的格距算；站定的（idlePatrol: false）照核心索敵的直線距離算。
+        const [dx, dy] = [Math.abs(arrival.x - at.x), Math.abs(arrival.y - at.y)]
+        const distance = monster.boss || monster.idlePatrol !== false ? Math.max(dx, dy) : Math.hypot(dx, dy)
         expect(distance, to + ' ' + kind).toBeGreaterThan(monster.sightRange)
       }
     }
@@ -105,24 +109,26 @@ it('特產沿用原掉落表，不重複抽選。蛛偏防卷、蛇偏武卷，�
   expect(chance('ash-wolf', 'armor-enhance-scroll')).toBeCloseTo(.03)
 })
 
-it('地城北廳以近戰骷髏為主，中央留通路，入口兩側可以逐隻打', () => {
-  const hall = world.maps.dungeon.monsterSpawns.filter(({ at }) => at.y <= 7)
+const inNorthHall = ({ at }: { at: { x: number; y: number } }) => at.x <= 22 && at.y <= 8
+const skeletonIds = ['rust-skeleton', 'shield-skeleton', 'bow-skeleton']
+
+it('地城北廳是 14 隻主動骷髏，中央留通路，弓手只有 2 隻且守在兩翼', () => {
+  const hall = world.maps.dungeon.monsterSpawns.filter(inNorthHall)
   expect(hall.map(s => s.kind).sort()).toEqual([
-    'bow-skeleton', 'bow-skeleton', 'chain-rat', 'lock-jaw', 'rust-skeleton', 'rust-skeleton',
-    'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'shield-skeleton',
+    'bow-skeleton', 'bow-skeleton', 'chain-rat', 'lock-jaw', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton',
+    'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'shield-skeleton', 'shield-skeleton', 'shield-skeleton',
   ])
   for (const { kind, at } of hall) {
-    expect(monsterKinds[kind].behaviour).toBe('passive')
+    expect(monsterKinds[kind].behaviour).toBe(skeletonIds.includes(kind) ? 'aggressive' : 'passive')
     expect([11, 12]).not.toContain(at.x)
   }
-  const near = hall.filter(({ kind, at }) => kind === 'rust-skeleton' && at.y <= 4 && at.x >= 7 && at.x <= 16)
-  expect(near.length).toBeGreaterThanOrEqual(2)
+  expect(hall.filter(s => s.kind === 'bow-skeleton').map(s => s.at.x).sort((a, b) => a - b)).toEqual([1, 21])
 })
 
 it('從入口側貼近北廳每一隻骷髏，都在下一廳主動怪的初始警戒距離外', () => {
   const map = world.maps.dungeon
-  const skeletons = map.monsterSpawns.filter(s => s.at.y <= 7 && s.kind.endsWith('-skeleton'))
-  const threats = map.monsterSpawns.filter(s => monsterKinds[s.kind].behaviour === 'aggressive')
+  const skeletons = map.monsterSpawns.filter(s => inNorthHall(s) && skeletonIds.includes(s.kind))
+  const threats = map.monsterSpawns.filter(s => !inNorthHall(s) && monsterKinds[s.kind].behaviour === 'aggressive')
   for (const { at } of skeletons) {
     const front = [-1, 0, 1].map(dx => ({ x: at.x + dx, y: at.y - 1 })).filter(tile => isWalkable(map, tile))
     expect(front.length).toBeGreaterThan(0)
@@ -136,6 +142,20 @@ it('從入口側貼近北廳每一隻骷髏，都在下一廳主動怪的初始�
   }
 })
 
+it('北廳的生成點與同圖其他生成點至少相隔 3 格，且都能從入口走到', () => {
+  const map = huntWorld.maps.dungeon
+  const finder = new Pathfinder(map)
+  const spawns = map.monsterSpawns
+  for (const spawn of spawns.filter(inNorthHall)) {
+    const name = spawn.kind + ' ' + spawn.at.x + ',' + spawn.at.y
+    expect(finder.reaches(map.spawn, spawn.at), name).toBe(true)
+    for (const other of spawns) {
+      if (other === spawn) continue
+      expect(Math.max(Math.abs(other.at.x - spawn.at.x), Math.abs(other.at.y - spawn.at.y)), name + ' → ' + other.kind).toBeGreaterThanOrEqual(3)
+    }
+  }
+})
+
 it('墓廊東翼兩廳各有食人魔，保留鎖獄衛', () => {
   const east = world.maps.crypt.monsterSpawns.filter(({ at }) => at.x >= 28 && at.y <= 21)
   expect(east.filter(s => s.kind === 'chain-warden')).toHaveLength(1)
@@ -145,26 +165,26 @@ it('墓廊東翼兩廳各有食人魔，保留鎖獄衛', () => {
   expect(east).toHaveLength(6)
 })
 
-it('骷髏與食人魔低閃避、正常重生，有區域掉落但不搶化身獵物的卷軸', () => {
+it('骷髏與食人魔低閃避，有區域掉落但不搶化身獵物的卷軸；骷髏主動、約 35 秒重生、單隻收穫較少', () => {
   const sword = monsterKinds['rust-skeleton']
   const shield = monsterKinds['shield-skeleton']
   const bow = monsterKinds['bow-skeleton']
   const ogre = monsterKinds['kiln-ogre']
   for (const monster of [sword, shield, bow, ogre]) {
-    expect(monster.behaviour).toBe('passive')
+    const skeleton = monster !== ogre
+    expect(monster.behaviour).toBe(skeleton ? 'aggressive' : 'passive')
     expect(monster.dodge).toBeLessThanOrEqual(6)
-    expect(monster.respawnMs).toBeGreaterThanOrEqual(50_000)
-    expect(monster.respawnMs).toBeLessThanOrEqual(65_000)
+    expect(monster.respawnMs).toBe(skeleton ? 35_000 : 50_000)
     const drops = monster.loot!.entries.map(entry => entry.itemId)
-    expect(drops).toContain(monster === ogre ? 'golem-core' : 'imp-horn')
+    expect(drops).toContain(skeleton ? 'imp-horn' : 'golem-core')
     expect(drops).not.toContainEqual(expect.stringMatching(/^transform-scroll-/))
   }
+  expect([sword.exp, shield.exp, bow.exp]).toEqual([5.4, 6.8, 5.4])
   expect([sword.range, shield.range, bow.range, ogre.range]).toEqual([1, 1, 3, 1])
   expect(shield.defense).toBeGreaterThan(sword.defense)
   expect(shield.moveSpeed).toBeLessThan(sword.moveSpeed)
   expect(bow.attackIntervalMs).toBeGreaterThan(sword.attackIntervalMs)
   expect(ogre.maxHp).toBeGreaterThan(2 * shield.maxHp)
-  expect(ogre.defense).toBeLessThan(sword.defense)
   expect(ogre.attack).toBeGreaterThan(monsterKinds['slag-golem'].attack)
   expect(ogre.attackIntervalMs).toBeGreaterThan(monsterKinds['slag-golem'].attackIntervalMs)
 })

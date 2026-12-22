@@ -3,10 +3,10 @@ import { loadSave, wardenSave } from './support'
 
 const floors = [
   {
-    player: { mapId: 'dungeon', x: 11, y: 1 }, query: '地城北廳', destination: { x: 8, y: 2 },
+    player: { mapId: 'dungeon', x: 11, y: 1 }, query: '地城北廳', destination: { x: 10, y: 5 },
     residents: [
-      ['鏽劍骷髏', 5, 'forms/bone-swordsman'],
-      ['斷盾骷髏', 1, 'forms/bone-guard'],
+      ['鏽劍骷髏', 9, 'forms/bone-swordsman'],
+      ['斷盾骷髏', 3, 'forms/bone-guard'],
       ['殘弓骷髏', 2, 'forms/bone-archer'],
     ],
   },

@@ -55,7 +55,7 @@ it('按地城獵場或起始座標找一般怪，跨樓層的種類分開列出�
   const entries = monsters()
   const north = searchEntries(entries, '地城北廳')
   expect(north.map(e => e.id).sort()).toEqual(['bow-skeleton', 'rust-skeleton', 'shield-skeleton'])
-  for (const [id, count] of [['rust-skeleton', 5], ['shield-skeleton', 1], ['bow-skeleton', 2]] as const) {
+  for (const [id, count] of [['rust-skeleton', 9], ['shield-skeleton', 3], ['bow-skeleton', 2]] as const) {
     expect(north.find(e => e.id === id)?.lines).toContainEqual(['獵場', expect.stringContaining('地城北廳 ' + count + ' 隻')])
   }
   const [ogre] = searchEntries(entries, '沉鐘墓廊東翼')

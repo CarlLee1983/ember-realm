@@ -228,7 +228,8 @@ describe('世界資料', () => {
     expect(dungeon.bossSpawns).toEqual([])
     expect(world.maps.vault.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
     const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))
-    expect(Math.min(...dungeonKinds.map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
+    // 北廳骷髏是刻意做脆的成群怪（打怪體感規格「骷髏強度」），不比血量。
+    expect(Math.min(...dungeonKinds.filter(kind => !kind.endsWith('-skeleton')).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
     // 入口附近（離城門落腳點 10 格內）沒有主動怪，主動怪的視野也碰不到落腳點。
     for (const spawn of field.monsterSpawns) {
       const kind = monsterKinds[spawn.kind]
