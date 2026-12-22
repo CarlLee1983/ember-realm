@@ -102,7 +102,8 @@ python3 tools/package_game.py ../Ember-Realm.zip
 ### 測試
 
 ```sh
-pnpm test                         # Vitest 一般測試，含每職業每區 3 個種子的平衡測試
+pnpm test                         # Vitest 一般測試，不含平衡模擬
+pnpm test:balance -t 地城          # 六職業在指定練功區各跑 3 個種子；不加 -t 跑全部練功區
 pnpm exec playwright install chromium  # 第一次跑瀏覽器測試前
 pnpm test:e2e                     # Playwright 自動在 46201 啟動測試伺服器
 python3 -B -m unittest discover -s tools -v  # 本機啟動器與封裝

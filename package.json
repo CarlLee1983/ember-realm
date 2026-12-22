@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:slow": "vitest run --config vite.slow.config.ts",
+    "test:balance": "vitest run --config vite.slow.config.ts src/core/balance-cells",
     "test:balance-chain": "vitest run --config vite.slow.config.ts src/core/balance-chain",
     "test:balance-full": "vitest run --config vite.slow.config.ts src/core/balance-full",
     "test:coverage": "vitest run --coverage",

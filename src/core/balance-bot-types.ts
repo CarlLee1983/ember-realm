@@ -91,7 +91,7 @@ export interface BotOptions {
   readonly untilLevel?: number
   /** 量完兩項時間後，再逐區挑戰首領量指標二。 */
   readonly bosses?: true
-  /** 只量練功區表的前幾區（兩項時間與首領都只算這幾區，後面的區不練）：首領史詩的指標跑八區太慢，pnpm test 只放前三區。 */
+  /** 只量練功區表的前幾區（兩項時間與首領都只算這幾區，後面的區不練）：首領史詩的指標跑八區太慢，前三區另成一支。 */
   readonly zoneLimit?: number
   /** 格子模式：從這一區的夾具存檔起跑、釘在這一區；不能和 bosses 同時用。 */
   readonly cell?: BotCell

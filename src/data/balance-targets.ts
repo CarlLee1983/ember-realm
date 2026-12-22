@@ -13,14 +13,14 @@ export const balanceTargets = {
   seedCapFactor: 2,
   /** 同一區各職業平均耗時（兩項指標分開比）的最大比：最慢的除以最快的不得超過它。 */
   classRatioMax: 1.5,
-  /** 種子數：格子模式（pnpm test）每格 3 個，完整組（pnpm run test:balance-full）每格 10 個；種子從 1 起編。 */
+  /** 種子數：格子模式（pnpm run test:balance）每格 3 個，完整組（pnpm run test:balance-full）每格 10 個；種子從 1 起編。 */
   seeds: { cell: 3, full: 10 },
   /** 上界組（輔助全開：變身卷軸加傭兵）練過等級段的時間相對基準縮短的幅度。 */
   assistReduction: { min: 0.1, max: 0.4 },
   /** 傭兵契約價格佔「契約時限內該階適用練功區金幣收入」的比例。 */
   hirePriceShare: { min: 0.1, max: 0.2 },
-  /** 首領史詩（指標二，長線時間）：四個種子平均要落在這個窗口內，每區每個種子的死亡次數不得超過 deathLimit。 */
-  bossEpic: { minMs: 0.25 * HOUR, maxMs: 3 * HOUR, deathLimit: 3 },
+  /** 首領史詩（指標二，長線時間）：種子平均要落在這個窗口內，每區每個種子的死亡次數不得超過 deathLimit。seeds.front 是前三區、seeds.all 是整程終點的種子數。 */
+  bossEpic: { minMs: 0.25 * HOUR, maxMs: 3 * HOUR, deathLimit: 3, seeds: { front: 24, all: 4 } },
   /** 一次一般損失的復原價格相當於該區幾分鐘的金幣收入。 */
   recoveryMinutes: { min: 5, max: 15 },
   /** 進場夾具的起始金幣（起始補給之外，讓機器人第一趟補給不必空手）。 */

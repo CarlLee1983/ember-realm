@@ -150,9 +150,9 @@ describe('平衡目標與測試檔', () => {
     expect(hirePriceShare).toEqual({ min: 0.1, max: 0.2 })
   })
 
-  it('每個職業各有格子（pnpm test）、完整組與整程三個測試檔', () => {
+  it('每個職業各有格子（pnpm run test:balance）、完整組與整程三個測試檔', () => {
     const names = (modules: Record<string, unknown>, pattern: RegExp) => Object.keys(modules).map(path => pattern.exec(path)?.[1])
-    const cells = names(import.meta.glob('./balance-cells-*.test.ts'), /balance-cells-(.+)\.test\.ts$/)
+    const cells = names(import.meta.glob('./balance-cells-*.slow.test.ts'), /balance-cells-(.+)\.slow\.test\.ts$/)
     const full = names(import.meta.glob('./balance-full-*.slow.test.ts'), /balance-full-(.+)\.slow\.test\.ts$/)
     const chain = names(import.meta.glob('./balance-chain-*.slow.test.ts'), /balance-chain-(.+)\.slow\.test\.ts$/)
     for (const files of [cells, full]) expect([...files].sort()).toEqual([...classIds].sort())
