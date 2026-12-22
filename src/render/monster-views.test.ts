@@ -36,7 +36,7 @@ function stage(side = 1, halfWidth = 0, top = 0) {
     once() {}, destroy() {}, setAlpha() { return this }, clear() {}, clearTint() {}, setFlipX() {},
     setTexture() { return this }, setStrokeStyle() { return this }, setText() { return this },
     setOrigin() { return this }, setScale() { return this }, setVisible() { return this },
-    setPosition() { return this }, setDepth() { return this },
+    setPosition() { return this }, setDepth() { return this }, setRotation() { return this },
   }
   const create = () => image
   // 原圖的透明留白不參與選取，取最上、最左的實色像素代表輪廓。
@@ -46,7 +46,11 @@ function stage(side = 1, halfWidth = 0, top = 0) {
     createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data }) }) }),
   })
   return {
-    add: { image: create, container: create, ellipse: vi.fn(create), text: create, graphics: () => ({ ...image }) },
+    add: {
+      // 碎片另給一份，才不會蓋掉精靈的透明度。
+      image: (_x?: number, _y?: number, key?: string) => key?.startsWith('debris-') ? { ...image, setAlpha() { return this } } : image,
+      container: create, ellipse: vi.fn(create), text: create, graphics: () => ({ ...image }) },
+    events: { once() {} },
     textures: { exists: () => true, get: () => ({ getSourceImage: () => ({ width: side, height: side }) }) },
   } as unknown as Phaser.Scene
 }
@@ -497,7 +501,7 @@ it('近戰命中使怪物沿出手方向後仰再歸位，出手者一起頓挫�
   views.takeHit(swordHit, 100, player, attacker)
   show(140)
   expect([image.x, image.y]).toEqual([6, 0])
-  expect(attacker.holdSwing).toHaveBeenCalledWith(100)
+  expect(attacker.holdSwing).toHaveBeenCalledWith(100, 60)
   expect(views.positionOf(1)).toMatchObject({ x: 1, y: 0 })
   expect(clicked()).toBe(1)
   show(260)
@@ -551,7 +555,7 @@ it('減少動態效果時不後仰也不頓挫出手者', () => {
 
 it('箭抵達時才後仰', () => {
   const { views, image, monster, player, attacker, show, scene } = struck()
-  Object.assign(scene, { events: { once() {} }, textures: { exists: () => false, get: scene.textures.get } })
+  Object.assign(scene, { events: { once() {} }, textures: { exists: (key: string) => key.startsWith('debris-'), get: scene.textures.get } })
   let now = 0
   const fx = new BattleFx(scene, skills, undefined, event => views.takeHit(event, now, player, attacker))
   const world = { mapId: 'field', player, monsters: [monster], companions: [] } as never

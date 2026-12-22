@@ -74,7 +74,7 @@ export class BattleFx {
 
   constructor(private readonly scene: Phaser.Scene, private readonly skills: Skills,
     private readonly fallbackSite?: (id: number, snapshot: Snapshot) => Point | undefined,
-    private readonly receiveImpact?: (event: Extract<GameEvent, { type: 'attack' | 'counter-struck' }>) => void,
+    private readonly receiveImpact?: (event: Extract<GameEvent, { type: 'attack' | 'counter-struck' }>, lethal: boolean) => void,
     private readonly monsterHeight?: (id: number) => number) {
     scene.events.once('shutdown', () => this.clear())
   }
@@ -175,6 +175,16 @@ export class BattleFx {
       }
     }
     return { total, added, delay, player, dying }
+  }
+
+  /** 這一下是否致命：同一幀、同一抵達時間另排了這隻怪的擊殺揭露。 */
+  private slays(target: Extract<GameEvent, { type: 'attack' }>['target'], delay: Delay, queued: number) {
+    if (target.kind !== 'monster') return false
+    for (const effect of this.pending) {
+      if (effect.result?.type === 'killed' && effect.result.monsterId === target.id &&
+          effect.delay === delay && effect.queued === queued) return true
+    }
+    return false
   }
 
   /** 核心已入袋，但命中動畫尚未抵達的道具數量。 */
@@ -427,9 +437,10 @@ export class BattleFx {
         this.event(event, before, now)
       }
       // 不依賴視圖存在，鏡頭外的攻擊與畫面內同時生效。
-      if (event.type === 'counter-struck') this.receiveImpact?.(event)
+      if (event.type === 'counter-struck') this.receiveImpact?.(event, false)
       if (this.receiveImpact && event.type === 'attack' && event.hit) {
-        this.after(this.impactDelay(event), () => this.receiveImpact?.(event), { player: event.attacker.kind === 'player' })
+        const delay = this.impactDelay(event), queued = this.clock
+        this.after(delay, () => this.receiveImpact?.(event, this.slays(event.target, delay, queued)), { player: event.attacker.kind === 'player' })
       }
     }
     return interrupted

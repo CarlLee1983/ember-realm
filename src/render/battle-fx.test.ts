@@ -656,3 +656,26 @@ it.each(['近戰', '弓箭'])('破風聲到期當幀中毒身亡就取消，等�
   expect(died).toEqual([1, 2])
   expect(heard).toEqual([2])
 })
+
+it('命中抵達時標出哪一下是致命一擊', () => {
+  const scene = { events: { once() {} }, textures: { exists: () => false } } as unknown as Phaser.Scene
+  const hits: [number, boolean][] = []
+  const fx = new BattleFx(scene, skills, undefined, (event, lethal) => {
+    if (event.type === 'attack' && event.target.kind === 'monster') hits.push([event.target.id, lethal])
+  })
+  const world = { mapId: 'field', player: { x: 0, y: 0 }, monsters: [{ id: 1, x: 1, y: 1 }, { id: 2, x: 1, y: 0 }], companions: [] } as unknown as Snapshot
+  const attack = (id: number): Extract<GameEvent, { type: 'attack' }> => ({
+    type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id }, hit: true, damage: 20,
+  })
+  const frame = (events: readonly Extract<GameEvent, { type: 'attack' | 'killed' }>[], now: number) => {
+    fx.begin(events, world, now)
+    fx.present(events, () => 20, event => {
+      if (event.type === 'attack') fx.after(fx.impactDelay(event), () => {}, { player: true, hit: { id: 1, damage: event.damage } })
+    })
+  }
+  frame([attack(2)], 0)
+  frame([], 400)
+  frame([attack(1), { type: 'killed', monsterId: 1 }], 500)
+  frame([], 900)
+  expect(hits).toEqual([[2, false], [1, true]])
+})

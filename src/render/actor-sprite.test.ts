@@ -77,6 +77,13 @@ it('頓挫從命中當幀的接觸格起停住約 60 毫秒，結束後直接接
   expect(show(240)).toBe(14)
 })
 
+it('致命一擊的頓挫停住約 80 毫秒', () => {
+  const { actor, show } = swinging()
+  actor.hold(160, 80)
+  expect([show(160), show(239)]).toEqual([13, 13])
+  expect(show(240)).toBe(14)
+})
+
 it('頓挫期間到期的接觸格在解除後補畫，長幀也不跳過', () => {
   const { actor, show } = swinging()
   show(120)

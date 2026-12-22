@@ -1,7 +1,8 @@
 import type { Point } from '../core/map'
 import { reducedFieldMotion } from './field-motion'
 
-const hitPauseMs = 60
+export const hitPauseMs = 60
+export const lethalPauseMs = 80
 const recoilPeakMs = 40
 const recoilMs = 160
 export const recoilPx = 6
@@ -10,15 +11,17 @@ export const bossRecoilPx = 3
 /** 單一角色的頓挫與後仰。只影響姿勢取樣和圖像偏移，不碰場景時鐘與腳點。 */
 export class HitFeel {
   private pausedAt = -Infinity
+  private resumeAt = -Infinity
   private push?: Point & { start: number }
 
-  pause(now: number) {
+  pause(now: number, ms = hitPauseMs) {
     this.pausedAt = now
+    this.resumeAt = now + ms
   }
 
   /** 起點那一幀照常取樣，接觸格先畫出來才停住。 */
   frozen(now: number) {
-    return now > this.pausedAt && now < this.pausedAt + hitPauseMs && !reducedFieldMotion()
+    return now > this.pausedAt && now < this.resumeAt && !reducedFieldMotion()
   }
 
   /** 沿 from 到 to 的螢幕方向推出 distance 像素。 */
@@ -37,7 +40,7 @@ export class HitFeel {
   }
 
   clear() {
-    this.pausedAt = -Infinity
+    this.pausedAt = this.resumeAt = -Infinity
     this.push = undefined
   }
 }

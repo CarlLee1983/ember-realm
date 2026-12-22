@@ -284,15 +284,15 @@ export class ActorSprite {
   }
 
   /** 命中當下停住姿勢。 */
-  hold(now: number) {
-    this.feel.pause(now)
+  hold(now: number, ms?: number) {
+    this.feel.pause(now, ms)
   }
 
   /** 出手者每一招只停一次，多目標與多段不累加。 */
-  holdSwing(now: number) {
+  holdSwing(now: number, ms?: number) {
     if (!this.attack || this.attack.paused) return
     this.attack.paused = true
-    this.hold(now)
+    this.hold(now, ms)
   }
 
   /** 後仰只偏移圖像，容器仍停在腳點。 */
