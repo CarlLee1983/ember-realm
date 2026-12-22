@@ -12,6 +12,9 @@ import { chainZoneCounts, templeZoneCount } from './balance-suite'
 import { expToNextLevel } from './experience'
 import { recoveryPrice } from './recovery'
 
+/** 第一條用到 runs() 的測試要跑完四個種子的整程，機器忙時實測 728 到 991 秒。 */
+const runTimeoutMs = 1_800_000
+
 /** 守爐衛固定種子 1 到 4（掉寶運氣差很多），整程模式（每職業一個種子的窗口斷言在 balance-chain-<職業>.slow.test.ts）之外守爐衛才有的整程斷言：復原價格、據點抵達、強化、聲望。 */
 const seeds = [1, 2, 3, 4]
 const lazy = <T>(make: () => T) => {
@@ -38,7 +41,7 @@ for (const zoneLimit of chainZoneCounts) {
         expect(minutes).toBeLessThan(recoveryMinutes.max)
       })
     }
-  }, 600_000)
+  }, runTimeoutMs)
 
   describe('平衡模擬（前 ' + zoneLimit + ' 區）：守爐衛整程的其他斷言', () => {
     it('預設倍率就是資料裡的預設（經驗 10、金幣 10、掉寶 3）', () => {
@@ -109,5 +112,5 @@ for (const zoneLimit of chainZoneCounts) {
     it('整程模式的機器人接過並回報等級任務（每個據點的任務都由機器人自己做完）', () => {
       for (const run of runs()) expect(run.questsDone.length).toBeGreaterThan(0)
     })
-  }, 600_000)
+  }, runTimeoutMs)
 }
