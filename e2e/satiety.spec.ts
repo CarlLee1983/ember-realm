@@ -49,16 +49,18 @@ test('餓了：底部面板與角色視窗顯示飽食度並用警示色，自�
 })
 
 test('負重階：底部面板負重文字隨階數變色（正常、偏重、超重、滿載）', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 810 })
   const weight = page.getByTestId('hud-weight')
-  for (const [loadWeight, text, color] of [
-    [10, '負重 1.7% · 剩 586', 'rgb(169, 228, 191)'],
-    [298, '偏重 50% · 剩 298', 'rgb(255, 206, 119)'],
-    [495, '超重 83.1% · 剩 101', 'rgb(255, 173, 129)'],
-    [596, '滿載 100% · 剩 0', 'rgb(255, 145, 139)'],
+  for (const [loadWeight, text, spare, color] of [
+    [10, '負重 1.7%', '剩 586', 'rgb(169, 228, 191)'],
+    [298, '偏重 50%', '剩 298', 'rgb(255, 206, 119)'],
+    [495, '超重 83.1%', '剩 101', 'rgb(255, 173, 129)'],
+    [596, '滿載 100%', '剩 0', 'rgb(255, 145, 139)'],
   ] as const) {
     const loaded = { ...save, inventory: { ...save.inventory, pack: [{ itemId: 'ash-shell', quantity: loadWeight * 2 }] } }
     await loadSave(page, loaded)
     await expect(weight).toHaveText(text)
+    await expect(page.locator('.purse-line').getByText(spare, { exact: true })).toBeInViewport({ ratio: 0.99 })
     await expect(weight).toHaveCSS('color', color)
   }
 })

@@ -1,6 +1,6 @@
 import { expect, test, type Download, type Page } from '@playwright/test'
 import {
-  clickNpc, createCharacter, enterSelectedCharacter, enterTown, loadSave, noGear, reachPoints, snapshotOf, wardenSave,
+  clickNpc, createCharacter, enterSelectedCharacter, enterTown, loadSave, noGear, reachPoints, selectPackItem, snapshotOf, wardenSave,
 } from './support'
 
 const single = 'ember-realm:adventure'
@@ -106,10 +106,10 @@ test('跨角色只轉移一把強化短劍，領取人付費，整份備份可�
   await createSecondCharacter(page)
   await clickNpc(page, 'merchant')
   await button(page, '賣出').click()
-  const potion = button(page, '選擇綠色藥水')
-  await potion.dblclick({ delay: 70 })
-  await expect(page.getByRole('dialog', { name: '商店' }).getByRole('status')).toContainText('獲得 30 金幣')
-  await potion.dblclick({ delay: 70 })
+  await selectPackItem(page, '綠色藥水')
+  await page.getByRole('spinbutton', { name: '綠色藥水 數量' }).fill('2')
+  await button(page, '賣出綠色藥水').click()
+  await expect(page.getByRole('dialog', { name: '商店' }).getByRole('status')).toContainText('獲得 60 金幣')
   expect((await snapshotOf(page)).inventory.gold).toBe(60)
   await page.keyboard.press('KeyO')
   await expect(button(page, '儲存並返回選角')).toBeVisible()

@@ -32,14 +32,9 @@ html[data-ui=b] #overlay{
 #overlay .premise{
   top:calc(var(--view-top) + 12px);background:var(--iron);border:1px solid #b89058;box-shadow:var(--trim);z-index:2
 }
-#overlay .realm-console{display:grid;grid-template-rows:auto minmax(0,1fr);gap:3px}
-#overlay .vitals{
-  position:relative;display:grid;align-items:center;
-  grid-template-columns:minmax(0,1fr) clamp(22px,calc(var(--panel) * .24),38px) minmax(0,1fr)
-}
-#overlay .fire-crest{display:flex;position:relative;z-index:1;filter:drop-shadow(0 2px 2px #000c)}
-#overlay .fire-crest img{width:100%;height:clamp(22px,calc(var(--panel) * .24),38px);object-fit:contain;transform:scale(1.24)}
-#overlay .pool{position:relative;display:flex;align-items:center;justify-content:space-between;height:clamp(20px,calc(var(--panel) * .2),32px);border:1px solid #c29d60;padding:0 clamp(5px,1vw,14px);font:600 clamp(14px,calc(var(--panel) * .12),18px)/1 Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fffdf4;text-shadow:0 1px 1px #000,1px 0 2px #000,-1px 0 2px #000;background:linear-gradient(180deg,#ffffff26,transparent 30%,#0002 72%,#0007),linear-gradient(90deg,var(--hue) var(--full),#171516 var(--full));box-shadow:inset 0 0 0 1px #140f0c,0 1px 1px #080605}
+#overlay .realm-console{display:grid;grid-template-rows:minmax(0,1fr)}
+#overlay .vitals{display:grid;gap:2px}
+#overlay .pool{position:relative;display:flex;align-items:center;justify-content:space-between;height:clamp(16px,calc(var(--panel) * .172),32px);border:1px solid #c29d60;padding:0 clamp(5px,.7vw,12px);font:600 clamp(13px,calc(var(--panel) * .11),18px)/1 Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fffdf4;text-shadow:0 1px 1px #000,1px 0 2px #000,-1px 0 2px #000;background:linear-gradient(180deg,#ffffff26,transparent 30%,#0002 72%,#0007),linear-gradient(90deg,var(--hue) var(--full),#171516 var(--full));box-shadow:inset 0 0 0 1px #140f0c,0 1px 1px #080605}
 #overlay .pool.red{--hue:#bd3831}
 #overlay .pool.blue{--hue:#2664b6}
 #overlay .ward:not(:empty){position:absolute;bottom:calc(100% + 8px);left:0;padding:0 8px;background:#10161ef2;color:#aff1ff;border:1px solid #84bfd3}
@@ -53,24 +48,31 @@ html[data-ui=b] #overlay{
   z-index:3;left:var(--view-left);right:var(--view-right);top:calc(var(--view-top) + var(--view-height) - 1px);
   height:calc(var(--panel) + 1px);pointer-events:auto;border:1px solid #b48d52;border-top:2px solid #e0b975;border-bottom:2px solid #604322;
   background:var(--iron);box-shadow:var(--trim),0 -4px 12px #0009;padding:8px 12px;display:grid;align-items:stretch;
-  grid-template-columns:minmax(200px,20%) minmax(0,1fr) minmax(240px,23%) minmax(288px,25%);gap:8px
+  grid-template-columns:minmax(300px,22%) minmax(0,1fr) minmax(240px,22%) minmax(288px,24%);gap:8px
 }
 #overlay .realm-panel:after,#overlay .realm-panel:before{content:"";position:absolute;top:-5px;width:7px;height:7px;transform:rotate(45deg);background:#e1b56b;box-shadow:inset 1px 1px #ffeeae,inset -1px -1px #7b4623,0 0 0 1px #201912}
 #overlay .realm-panel:after{right:6px}
 #overlay .realm-panel:before{left:6px}
 #overlay .realm-panel>section,#overlay .realm-panel>nav{min-height:0;min-width:0}
-#overlay .identity{display:flex;flex-direction:column;justify-content:space-evenly;gap:0;padding:0 8px;color:var(--soft)}
-#overlay .identity .char-line,#overlay .metric-line{display:flex;align-items:center;gap:4px;justify-content:space-between;white-space:nowrap}
+#overlay .identity{position:relative;display:flex;flex-direction:column;justify-content:space-evenly;gap:0;padding:0 8px;color:var(--soft)}
+#overlay .identity :is(.char-line,.purse-line){display:flex;align-items:center;justify-content:space-between;white-space:nowrap}
+#overlay .identity .char-line{gap:6px;padding-left:18px}
+#overlay .char-line img{width:22px;height:22px;object-fit:contain}
+#overlay .char-line b{margin-right:auto}
 #overlay .char-line b{font:700 20px/1.2 var(--serif);color:var(--gleam);overflow:hidden;text-overflow:ellipsis;letter-spacing:1px}
 #overlay .char-line span{color:#f5e7ca}
-#overlay .identity .exp-ribbon{border:1px solid #746045;text-align:center;font:12px/18px system-ui;background:linear-gradient(to right,#516343 var(--full),#100f0f var(--full));color:var(--letter);box-shadow:var(--inlay)}
+#overlay .identity .exp-ribbon{display:flex;justify-content:space-between;padding:0 6px;border:1px solid #746045;height:18px;flex-wrap:wrap;gap:0 8px;overflow:hidden;flex-shrink:0;font:12px/16px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;background:linear-gradient(to right,#516343 var(--full),#100f0f var(--full));color:var(--letter);box-shadow:var(--inlay)}
+#overlay .exp-ribbon{text-shadow:0 1px 1px #000,0 0 3px #000}
+#overlay .purse-line :is(.warn,[data-testid=hud-weight]:not([data-load=normal])){order:-1}
+#overlay .purse-line [hidden]{display:none}
 #overlay .crowns{color:#f1ca79}
 #overlay .warn{color:#ff9b82;font-weight:bold}
-#overlay .identity>span{font-size:12px}
+/* 只留一行，放不下時從最後一項開始省略，警示排到最前面。 */
+#overlay .purse-line{flex-wrap:wrap;gap:0 8px;height:15px;overflow:hidden;font:12px/15px system-ui;font-variant-numeric:tabular-nums}
 #overlay .realm-events{min-height:0;display:flex;flex-direction:column;justify-content:flex-start;background:linear-gradient(115deg,#141414,#100f11);border:1px solid #6b5638;box-shadow:var(--inlay);padding:4px 12px}
 #overlay .log-title{padding:0 0 3px;display:flex;align-items:center;gap:8px;color:#d0b98c;font-size:12px}
 #overlay .log-title:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#6e5631,transparent)}
-#overlay .combat-log{line-height:1.45;overflow:auto;scrollbar-width:thin;scrollbar-color:#806440 #121010;overscroll-behavior:contain}
+#overlay .combat-log{flex:1;min-width:0;min-height:0;line-height:1.45;overflow:auto;scrollbar-width:thin;scrollbar-color:#806440 #121010;overscroll-behavior:contain}
 #overlay .combat-log>div{overflow-wrap:anywhere}
 #overlay .shortcuts{display:grid;grid-template-columns:36px 1fr;gap:4px}
 #overlay .shortcut-tabs,#overlay .shortcut-grid,#overlay .realm-nav{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;min-height:0}
@@ -136,10 +138,13 @@ html[data-ui=b] #overlay .reset-window .actions button {min-width:96px;min-heigh
   html[data-ui=b] #overlay .reset-window .message{margin:0}
 }
 @media(max-width:1130px),(max-height:630px){
-  #overlay .realm-panel{grid-template-columns:minmax(174px,19%) minmax(0,1fr) minmax(214px,23%) minmax(230px,25%);padding:6px 8px;gap:4px}
+  #overlay .realm-panel{grid-template-columns:minmax(204px,21%) minmax(0,1fr) minmax(200px,22%) minmax(218px,24%);padding:6px 8px;gap:4px}
   #overlay .realm-panel .identity{font-size:12px;padding:0 4px}
-  #overlay .realm-panel .identity b{font-size:16px}
-  #overlay .identity .exp-ribbon{line-height:16px}
+  #overlay .realm-panel .identity .char-line b{line-height:1.05}
+  #overlay .char-line img{width:16px;height:16px}
+  #overlay .identity .exp-ribbon{height:15px;line-height:13px}
+  #overlay .vitals{gap:1px}
+  #overlay .purse-line{gap:0 4px}
   #overlay .realm-nav button{gap:0 4px}
   #overlay .realm-nav span{letter-spacing:0}
   #overlay .shortcuts{grid-template-columns:30px 1fr}
@@ -148,17 +153,14 @@ html[data-ui=b] #overlay .reset-window .actions button {min-width:96px;min-heigh
   #overlay .combat-log{line-height:1.3}
 }
 @media(max-width:960px),(max-height:529px){
-  #overlay .identity>span{display:none}
   #overlay .realm-nav button{grid-template-columns:auto auto;gap:4px}
-  #overlay .realm-panel{grid-template-columns:164px minmax(0,1fr) 200px 218px}
+  #overlay .realm-panel{grid-template-columns:212px minmax(0,1fr) 194px 214px}
   #overlay .shortcut-grid img{max-height:100%;object-fit:contain}
   #overlay .realm-controls kbd{font-size:12px}
   #overlay .realm-nav kbd{margin:0}
 }
-html[data-ui=b] #overlay .forge-bag .fb-primary:disabled{background:#2e2825;color:#ffd0aa;border-color:#79553a;text-shadow:none;cursor:not-allowed;filter:none}
-html[data-ui=b] #overlay .forge-bag .fb-lines .loss{display:block}
 /* Narrow desktop layouts keep all six actions, the vitals, and both modal exits reachable. */
-html[data-ui=b] #overlay .teleport-window li.disabled,html[data-ui=b] #overlay .enhance-window li.disabled{opacity:1}
+html[data-ui=b] #overlay .teleport-window li.disabled{opacity:1}
 html[data-ui=b] #overlay .forge-trade button:disabled{opacity:1;color:#b7ae9e;border-color:#635b4f;background:#23211e;box-shadow:none}
 html[data-ui=b] #overlay .realm-controls .shortcut-tabs button{display:grid;place-content:center;line-height:1.1}
 html[data-ui=b] #overlay .realm-controls .shortcut-tabs small{font-size:12px;letter-spacing:0;font-family:system-ui;margin-top:3px}
@@ -217,14 +219,6 @@ html[data-ui=b] #overlay .companion-bar button[aria-pressed=true]{background:#74
   #overlay .forge-entry article p{font-size:14px;line-height:1.45}
   #overlay .forge-entry .skills{font-size:12px}
 }
-@media(max-height:640px),(max-width:1130px){
-  #overlay .forge-bag.window.fb-expanded{--preview-height:120px}
-  html[data-ui=b] #overlay .window.forge-bag{grid-template-rows:36px 24px 36px minmax(36px,1fr) var(--preview-height, 68px) 24px 44px}
-  html[data-ui=b] #overlay .forge-bag .fb-tabs{padding-block:2px}
-  html[data-ui=b] #overlay .forge-bag .fb-preview{grid-template-rows:minmax(22px,auto) minmax(0,1fr);padding-block:3px;gap:0}
-  html[data-ui=b] #overlay .forge-bag .fb-actions{padding:4px 8px}
-}
-
 /* The illustrated journal shares its materials with the playable HUD. */
 html[data-ui=b][data-style="2"] body #overlay {
   --hide:url('/illustrations/ui/grain.png') center/420px;
@@ -286,16 +280,13 @@ html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forg
 #overlay [data-load=overloaded]{--load-color:#ffad81}
 #overlay [data-load=full]{--load-color:#ff918b}
 #overlay [data-load]{color:var(--load-color)}
-#overlay .metric-line {font:12px/1.35 system-ui;font-variant-numeric:tabular-nums}
-#overlay .metric-line .exp-ribbon{container:experience / inline-size;flex:1;min-width:0}
-@container experience (width < 182px){#overlay .exp-ribbon span:first-child{display:none}}
-@container experience (width < 73px){#overlay .exp-ribbon span:last-child{display:none}}
-#overlay .metric-line .crowns{display:flex;align-items:center;gap:4px}
-#overlay .metric-line .crowns::before{
+/* 極矮的畫面省下姓名列，等級仍在經驗條上。 */
+@media(max-height:479px){#overlay .identity .char-line{display:none}}
+#overlay .purse-line .crowns{display:flex;align-items:center;gap:4px}
+#overlay .purse-line .crowns::before{
   content:"";width:9px;height:9px;border-radius:50%;border:1px solid #ffe498;
   background:linear-gradient(135deg,#ffec88,#c98934 52%,#774319 54%,#ffcf66);box-shadow:inset 0 0 0 1px #8b5318;
 }
-#overlay .load-line{text-align:center;font:12px/1.35 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
 #overlay .forge-bag [data-testid=inventory-weight]{font:13px/1.3 system-ui;font-variant-numeric:tabular-nums}
 #overlay .forge-bag .fb-carry{
   display:flex;align-items:center;justify-content:space-between;
@@ -309,27 +300,12 @@ html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forg
     --view-left:calc(50vw - 480px);
     --view-right:var(--view-left)
   }
-  html[data-ui=b] #overlay .window.forge-bag{
-    grid-template-rows:36px 24px 32px minmax(36px,1fr) 60px 20px 36px;
-    overflow-y:auto;scrollbar-width:thin
-  }
-  html[data-ui=b] #overlay .window.forge-bag.fb-expanded{
-    grid-template-rows:36px 0 32px minmax(36px,1fr) 84px 20px 36px
-  }
-  #overlay .forge-bag.fb-expanded .fb-carry{visibility:hidden}
-  html[data-ui=b] #overlay .window.forge-bag .fb-preview{padding:2px 10px;grid-template-rows:minmax(22px,auto) minmax(0,1fr)}
-  html[data-ui=b] #overlay .window.forge-bag .fb-lines{line-height:16px}
-  html[data-ui=b] #overlay .window.forge-bag .fb-title{font-size:13px;gap:6px}
-  html[data-ui=b] #overlay .window.forge-bag .fb-title>div{column-gap:6px}
-  html[data-ui=b] #overlay .window.forge-bag .fb-title strong{font-size:16px;line-height:18px}
-  html[data-ui=b] #overlay .window.forge-bag .fb-status{padding-block:0}
 }
 
 
 /* 矮畫布把撿取放在訊息旁，保留兩行可捲動的紀錄。 */
 @media(max-height:720px),(max-width:1130px){
   #overlay .realm-console .realm-events{flex-direction:row-reverse;gap:6px}
-  #overlay .realm-console .combat-log{flex:1;min-width:0}
   #overlay .realm-console .log-title{flex-direction:column;justify-content:center;gap:0}
   #overlay .realm-console .log-title:after{display:none}
 }

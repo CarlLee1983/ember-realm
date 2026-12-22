@@ -43,7 +43,7 @@ export const statLabels: Readonly<Record<DerivedStatKey, string>> = {
 /** 裝備加成鍵的名稱：衍生數值同名，另有只給武器用的武器攻擊與武器命中。 */
 export const bonusLabels: Readonly<Record<BonusKey, string>> = { ...statLabels, weaponAttack: '武器攻擊', weaponHit: '武器命中' }
 
-/** 強化類別的名稱；背包的卷軸資訊與強化視窗共用。 */
+/** 強化類別的名稱；背包的卷軸資訊與選目標提示共用。 */
 export const enhanceClassLabels: Readonly<Record<EnhanceClass, string>> = { weapon: '武器', armor: '防具' }
 
 /** 聲望級的名稱；訊息欄、角色視窗共用。 */
@@ -101,7 +101,7 @@ export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'level-too-low': '等級不足，還不能使用這件道具',
   'essence-cap-reached': `餘燼精華已經用到上限（${growthRules.essenceLimit} 顆）`,
   'needs-allocation': '請在重置畫面分配屬性並按確認，重置才會生效',
-  'needs-target': '強化卷軸要選一件裝備才能使用：請在強化視窗選目標',
+  'needs-target': '強化卷軸要選一件裝備才能使用：請點背包或身上的裝備',
   'no-scroll': '背包裡沒有這種強化卷軸',
   'no-target': '找不到要強化的裝備',
   'not-enhanceable': '這件道具不能強化',

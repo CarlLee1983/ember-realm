@@ -8,7 +8,7 @@ import { mountSmithTracker } from './smith-tracker'
 import { mountHearthRing } from './hearth-ring'
 import { mountStatusBar } from './status-bar'
 import { createDialogueWindow } from './dialogue-window'
-import { createEnhanceWindow } from './enhance-window'
+import { createEnhancePick } from './enhance-pick'
 import { createFormWindow } from './form-window'
 import type { UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
@@ -43,7 +43,7 @@ export interface Overlay {
   creation?: ReturnType<typeof mountForgeCreate>
   /** 場景每讀到一個核心事件就轉給這裡；走到 NPC 旁邊（npc-interacted）會打開對應的視窗，用了限時傳送道具（teleport-list-opened）會打開傳送清單。 */
   onEvent(event: GameEvent): void
-  /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層，按到強化卷軸（needs-target）就打開強化視窗，按到變身卷軸（needs-form）就打開形態選單。 */
+  /** 場景下的指令被核心拒絕時轉給這裡；快捷欄按到屬性重置道具（needs-allocation）就打開重置配點的彈出層，按到強化卷軸（needs-target）就打開背包點選目標，按到變身卷軸（needs-form）就打開形態選單。 */
   onRejected(reason: RejectReason, command: Command): void
 }
 
@@ -70,14 +70,15 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   mountHearthRing(root, game)
 
   const reset = createResetWindow(root, game)
-  const enhance = createEnhanceWindow(root, game)
+  const enhance = createEnhancePick(root, game)
   const forms = createFormWindow(root, game)
   let bag: ReturnType<typeof createForgeBag>
   const gear = createForgeGear(
-    root, game, (slot, index) => bag.showFor(slot, index),
+    root, game, enhance, (slot, index) => bag.showFor(slot, index),
     (slot, index, source) => bag.followGear(slot, index, source),
   )
-  bag = createForgeBag(root, game, reset.open, enhance, forms.open, gear)
+  const shop = createForgeShop(root, game, () => bag.showPack())
+  bag = createForgeBag(root, game, { openReset: reset.open, openForms: forms.open, enhance, sale: shop.sale, gear })
   const toggles: Readonly<Record<string, () => void>> = {
     KeyE: gear.toggle,
     [characterWindowCode]: createForgeCharacter(root, game, () => gear.open()).toggle,
@@ -91,7 +92,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   const creation = game.snapshot().character ? undefined : mountForgeCreate(root, game, store, unreadable)
 
   const services: Readonly<Record<NpcRole, ServiceWindow>> = {
-    merchant: createForgeShop(root, game),
+    merchant: shop,
     storekeeper: createForgeStorage(root, game),
     priest: createPriestWindow(root, game),
     guard: createDialogueWindow(root, game),
@@ -103,7 +104,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
   const overlay: Overlay = {
     creation,
     onEvent(event) {
-      enhance.onEvent(event)
+      bag.onEvent(event)
       if (event.type === 'teleport-list-opened') charm.open()
       if (event.type === 'npc-interacted') services[event.role].open(event.npcId)
     },

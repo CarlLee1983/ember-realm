@@ -13,7 +13,7 @@ export function tapEvents(game: Game, onEvent: (event: GameEvent) => void): Game
   }
 }
 
-/** 包住 dispatch：指令被核心拒絕時把原因與指令交給 onRejected（例如打開重置配點的彈出層、強化視窗），結果照常回給呼叫端。 */
+/** 包住 dispatch：指令被核心拒絕時把原因與指令交給 onRejected（例如打開重置配點的彈出層、背包選強化目標），結果照常回給呼叫端。 */
 export function tapRejections(game: Game, onRejected: (reason: RejectReason, command: Command) => void): Game {
   return {
     ...game,

@@ -1,15 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickNpc, createCharacter, enterSelectedCharacter, openGame, snapshotOf } from './support'
+import { clickNpc, createCharacter, enterSelectedCharacter, openGame, selectPackItem, snapshotOf } from './support'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function sellAndDepositRest(page: Page, name: string, sold: number) {
   await clickNpc(page, 'merchant')
   await button(page, '賣出').click()
-  await button(page, '選擇' + name).click()
+  await selectPackItem(page, name)
   await page.getByRole('spinbutton', { name: name + ' 數量', exact: true }).fill(String(sold))
   await button(page, '賣出' + name).click()
   expect((await snapshotOf(page)).inventory.gold).toBe(120)
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await clickNpc(page, 'storekeeper')
   await button(page, '選擇' + name).click()

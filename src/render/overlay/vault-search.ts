@@ -6,7 +6,7 @@ export const tradeKey = ({item}: {item: ItemInfo}) => item.id + ':' + item.enhan
 
 /** 同一強化值的裝備可一起存取，格數仍按件計。各類依首次出現排序。 */
 export function vaultRows(entries: readonly {item: ItemInfo; quantity: number}[], category: string, query: string) {
-  const groups = new Map<string, Map<string, {item: ItemInfo; quantity: number; price: number}>>()
+  const groups = new Map<string, Map<string, {item: ItemInfo; quantity: number}>>()
   const text = query.trim().toLowerCase()
   for (const entry of entries) {
     const { item, quantity } = entry
@@ -18,7 +18,7 @@ export function vaultRows(entries: readonly {item: ItemInfo; quantity: number}[]
     const key = tradeKey(entry)
     const row = group.get(key)
     if (row) row.quantity += quantity
-    else group.set(key, {item, quantity, price: 0})
+    else group.set(key, {item, quantity})
   }
   return Array.from(groups.values()).flatMap(group => Array.from(group.values()))
 }

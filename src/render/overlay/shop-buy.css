@@ -1,0 +1,93 @@
+html:root[data-ui=b] #overlay .window.trade-shop.buy-open {
+  display:flex;
+  flex-direction:column;
+  width:min(418px,calc(100vw - 32px));
+  overflow:visible;
+}
+html:root[data-ui=b] #overlay .window.trade-shop:has(> .fb-tip) { z-index:6; }
+#overlay .buy-open .trade-tools { flex-wrap:nowrap; }
+#overlay .shop-grid {
+  display:grid;
+  flex:1;
+  min-height:0;
+  grid-template-columns:repeat(var(--shop-columns,6),minmax(0,1fr));
+  grid-auto-rows:64px;
+  align-content:start;
+  gap:6px;
+  padding:8px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#a87b44 #1b100a;
+  background:var(--hide,#241811);
+  border:1px solid #695238;
+  box-shadow:inset 0 1px 8px #130901;
+}
+#overlay .shop-grid .trade-empty { grid-column:1/-1; }
+html:root[data-ui=b][data-style] #overlay .window .shop-grid .trade-empty { color:#f0dcb4; }
+html:root[data-ui=b][data-style] #overlay .window .shop-grid button.shop-tile {
+  display:grid;
+  grid-template-rows:minmax(0,1fr) 18px;
+  place-items:center;
+  min-width:0;
+  min-height:0;
+  padding:2px 0;
+  border:1px solid #be8848;
+  border-radius:0;
+  background:#130a05ad;
+  box-shadow:inset 0 0 0 2px #0d0704,0 1px 0 #deaa5e70;
+  cursor:pointer;
+}
+html:root[data-ui=b][data-style] #overlay .window .shop-grid button.shop-tile:is(:hover,[aria-pressed=true]) {
+  background:#6c3219;
+  border-color:#ffda83;
+  box-shadow:inset 0 0 0 2px #e6a159,0 0 6px #eb802b91;
+}
+html:root[data-ui=b][data-style] #overlay .window .shop-grid button.shop-tile:focus-visible { outline:2px solid #fff1b7; outline-offset:-3px; }
+#overlay .shop-tile img { width:38px; height:38px; max-height:100%; object-fit:contain; pointer-events:none; filter:drop-shadow(0 2px 2px #000b); }
+#overlay .shop-tile b { font:600 13px/18px system-ui,sans-serif; color:#ffe0a3; pointer-events:none; }
+#overlay .shop-tile[data-short=true] b { color:#ff9f86; }
+#overlay .buy-open .shop-note { min-height:1.4em; margin:6px 24px 0; text-align:center; }
+
+#overlay .item-card .stock-lines { display:flex; flex-direction:column; gap:2px; }
+#overlay .item-card [data-testid=shop-bonuses] { color:#ffd28b; font-weight:700; }
+#overlay .item-card [data-testid=shop-changes] { display:flex; flex-direction:column; margin-block:2px; padding:4px 8px; background:#0006; }
+#overlay .item-card .quote-gain { color:#9be3a4; font-weight:700; }
+#overlay .item-card .quote-loss { color:#ffa38c; font-weight:700; }
+#overlay .item-card :is(.ic-count,.ic-total,.ic-reason) { flex:1 0 100%; }
+#overlay .item-card .ic-count { display:flex; gap:4px; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-count button { flex:none; min-width:32px; padding:0 6px; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-count button:disabled { color:#a08c70; border-color:#5a4530; background:#241811; cursor:not-allowed; }
+html:root[data-ui=b][data-style] #overlay .window .item-card input {
+  box-sizing:border-box;
+  flex:1;
+  width:0;
+  min-width:0;
+  height:34px;
+  padding:0 4px;
+  border:1px solid #8f6a40;
+  color:#fff2d4;
+  background:#150c07;
+  font:600 16px/1 system-ui,sans-serif;
+  text-align:center;
+  appearance:textfield;
+  color-scheme:dark;
+}
+#overlay .item-card input::-webkit-inner-spin-button { appearance:none; }
+#overlay .item-card .ic-total { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; }
+#overlay .item-card .ic-total > :nth-child(n+3) { flex:1 0 100%; white-space:nowrap; }
+#overlay .item-card .ic-total strong { font-size:16px; color:#ffd28b; }
+#overlay .item-card .ic-reason { min-height:1.5em; }
+
+@media (min-width:1280px) {
+  html:root[data-ui=b] #overlay .window.trade-shop.buy-open { --shop-columns:7; width:468px; }
+}
+@media (max-height:640px),(max-width:1130px) {
+  #overlay .shop-grid { grid-auto-rows:56px; }
+  #overlay .shop-tile img { width:32px; height:32px; }
+}
+@media (max-height:560px) {
+  #overlay .buy-open .shop-note { margin-top:2px; }
+  #overlay .item-card :is(.ic-count,.ic-total,.ic-reason) { line-height:1.3; }
+  html:root[data-ui=b][data-style] #overlay .window .item-card :is(.ic-count button,input) { min-height:28px; height:28px; }
+}

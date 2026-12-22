@@ -3,24 +3,19 @@ import { usableBy } from '../../core/equipment'
 import type { Game, Snapshot } from '../../core/game'
 import { enhancedName, type ItemInfo } from '../../core/items'
 import { weaponSlotId } from '../../data/equipment'
-import { rarityLabels } from '../item-labels'
 import { el } from './dom'
 import { bonusText, nextStepText } from './enhance-info'
-import { itemName } from './item-parts'
 import { armorMaterialLabels, statLabels, statusLabels } from './labels'
 import { statChanges } from './stat-preview'
 import './trade-preview.css'
 
 export type RefreshComparison = (now: Snapshot) => void
 
-export function appendComparison(game: Game, snapshot: Snapshot, item: ItemInfo, pane: HTMLElement, fromPack = false): RefreshComparison | undefined {
+export function appendComparison(game: Game, snapshot: Snapshot, item: ItemInfo, pane: HTMLElement): RefreshComparison | undefined {
   const quote = game.previewEquipment(item.id)
   if (!quote || !snapshot.character) return
   const {slot, index, current, reason} = quote
-  // 商品報價只試穿未強化的版本，賣出時必須取同一強化階的背包試穿結果。
-  const packStats = (now: Snapshot) => now.inventory.pack.find(entry =>
-    entry.item.id === item.id && entry.item.enhancement === item.enhancement)?.statsIfEquipped
-  const stats = fromPack ? packStats(snapshot) : quote.stats
+  const {stats} = quote
   const def = game.equipmentSlots.find(cell => cell.id === slot)
   const label = (def?.name ?? slot) + (def && def.capacity > 1 ? ' ' + (index + 1) : '')
   pane.append(el('div', {'data-testid':'shop-current'}, '現用' + label + ' · ' + (current ? enhancedName(current) : '空欄')))
@@ -31,7 +26,7 @@ export function appendComparison(game: Game, snapshot: Snapshot, item: ItemInfo,
     pane.append(el('div', {'data-testid':'shop-requirement', class:'quote-loss'}, why))
     return
   }
-  if (!fromPack && !stats) return
+  if (!stats) return
   const summary = el('div', {'data-testid':'shop-changes'})
   pane.append(summary)
   let previous = ''
@@ -47,15 +42,7 @@ export function appendComparison(game: Game, snapshot: Snapshot, item: ItemInfo,
     if (!changes.length) summary.append(item.id === 'hearth-ring' ? '換裝後屬性數值不變' : '換裝後能力不變')
     pane.scrollTop = top
   }
-  if (stats) draw(snapshot.character.derived, stats)
-  if (fromPack) return now => {
-    const candidate = packStats(now)
-    if (now.character && candidate) draw(now.character.derived, candidate)
-    else if (previous) {
-      previous = ''
-      summary.replaceChildren()
-    }
-  }
+  draw(snapshot.character.derived, stats)
   // 候選裝備可能改變低血量被動的門檻，即使角色目前顯示的能力沒變。
   let hp = snapshot.character.hp
   let derived = JSON.stringify(snapshot.character.derived)
@@ -70,8 +57,10 @@ export function appendComparison(game: Game, snapshot: Snapshot, item: ItemInfo,
   }
 }
 
-export function tradePreview(game: Game, snapshot: Snapshot, item: ItemInfo, salePane?: HTMLElement) {
-  const pane = salePane ?? el('div', {class:'gear-preview', role:'region', 'aria-label':'商品說明', tabindex:'0', 'data-control':'preview'}, itemName(item))
+export const stockPane = () => el('div', {class:'stock-lines', role:'region', 'aria-label':'商品說明'})
+
+export function tradePreview(game: Game, snapshot: Snapshot, item: ItemInfo) {
+  const pane = stockPane()
   const bonus = el('div', {'data-testid':'shop-bonuses'})
   if (item.ammo) {
     const {damage, stackLimit, onHit} = item.ammo
@@ -84,9 +73,9 @@ export function tradePreview(game: Game, snapshot: Snapshot, item: ItemInfo, sal
   }
   bonus.append(bonusText(item) ?? '無額外加成')
   pane.append(bonus)
-  const refresh = appendComparison(game, snapshot, item, pane, !!salePane)
+  const refresh = appendComparison(game, snapshot, item, pane)
   const weapon = item.weaponType && game.weaponTypes[item.weaponType]
-  const specs = [rarityLabels[item.rarity]]
+  const specs: string[] = []
   if (weapon) {
     const grip = weapon.grip === 'two-handed' ? '雙手' : '單手'
     specs.push(weapon.name.includes(grip) ? weapon.name : weapon.name + '（' + grip + '）',
@@ -96,8 +85,8 @@ export function tradePreview(game: Game, snapshot: Snapshot, item: ItemInfo, sal
   const eligible = Object.entries(game.classes).filter(([classId,classDef]) =>
     usableBy(item, {classId,classDef,level:snapshot.character?.level ?? 1}))
   const who = eligible.length === Object.keys(game.classes).length ? '全職業' : eligible.map(([,def]) => def.name).join('、')
-  pane.append(el('div', {'data-testid':'shop-specs'}, specs.join(' · ')),
-    el('div', {}, '穿戴 ' + (item.minLevel ?? 1) + ' 級 · ' + who))
+  if (specs.length) pane.append(el('div', {'data-testid':'shop-specs'}, specs.join(' · ')))
+  pane.append(el('div', {}, '穿戴 ' + (item.minLevel ?? 1) + ' 級 · ' + who))
   const step = nextStepText(game,item)
   if (step) pane.append(el('div', {'data-testid':'shop-enhance'}, step))
   return {pane, refresh}

@@ -3,7 +3,6 @@ import { buffItemHint } from '../buff-text'
 import type { Command, Game, RejectReason, Snapshot } from '../../core/game'
 import { toLocal } from '../../core/overland'
 import { tileOf } from '../../core/map'
-import { expToNextLevel } from '../../core/character'
 import type { HotbarEntry } from '../../core/hotbar'
 import { visibleLoot } from '../../play-session'
 import { itemIcon, skillIcon, npcTexture } from '../art'
@@ -13,6 +12,7 @@ import { carryReadout, satietyHint } from '../item-labels'
 import { placeLabel } from '../place-name'
 import { hotbarPages } from '../hotbar-page'
 import { deathGradeLabels, rejectMessages } from './labels'
+import { expText } from './exp-text'
 import { artIcon } from './item-parts'
 import { button, el } from './dom'
 
@@ -58,7 +58,7 @@ function useKeys(root:HTMLElement,game:Game,move:Bindings) {
         spellTargeting.cancel()
         return
       }
-      if(companionTargeting.pending()!==null)return
+      if(companionTargeting.pending()!==null||document.body.classList.contains('picking-enhance')||root.querySelector('.item-card'))return
       const close=Array.from(root.querySelectorAll<HTMLButtonElement>(':scope > .window [aria-label="關閉"],.reset-window [aria-label="取消重置"]')).at(-1)
       if(close) {
         event.preventDefault()
@@ -191,18 +191,17 @@ export function mountControls(root:HTMLElement,game:Game,toggles:Bindings,onReje
   const hp=el('span'),mp=el('span'),shield=el('span',{class:'ward'})
   const health=el('div',{class:'pool red'},el('b',{},'HP'),hp)
   const mana=el('div',{class:'pool blue'},el('b',{},'MP'),mp)
-  const crest=el('div',{class:'fire-crest'})
   const badge=el('img',{alt:''})
-  crest.append(badge)
-  const vitals=el('div',{class:'vitals'},health,crest,mana,shield)
+  const vitals=el('div',{class:'vitals'},health,mana)
   const mapName=el('b'), safety=el('span')
   const region=el('small'), coordinates=el('small')
   const place=el('div',{class:'premise'},el('div',{},mapName,region),coordinates,safety)
   const name=el('b'), rank=el('span'), exp=el('div',{class:'exp-ribbon'})
-  const gold=el('span',{class:'crowns'}),weight=el('span',{'data-testid':'hud-weight'}),food=el('span')
-  const expValue=el('span'),expRatio=el('span')
-  exp.append('EXP',expValue,expRatio)
-  const identity=el('section',{class:'identity'},el('div',{class:'char-line'},name,rank),el('div',{class:'metric-line'},exp,gold),el('div',{class:'load-line'},weight),food)
+  const gold=el('span',{class:'crowns'}),weight=el('span',{'data-testid':'hud-weight'}),food=el('span'),ammo=el('span',{'data-testid':'hud-ammo'})
+  const spare=el('span')
+  const level=el('b'),expValue=el('span'),expRatio=el('span')
+  exp.append(level,expRatio,expValue)
+  const identity=el('section',{class:'identity'},el('div',{class:'char-line'},name,badge,rank),exp,vitals,el('div',{class:'purse-line'},ammo,gold,weight,food,spare),shield)
   const log=el('div',{class:'combat-log',role:'log','aria-label':'訊息欄','aria-live':'polite',tabindex:'0'})
   const pickup=button('','撿取',loot)
   const events=el('section',{class:'realm-events'},el('div',{class:'log-title'},'訊息欄',pickup),log)
@@ -246,7 +245,7 @@ export function mountControls(root:HTMLElement,game:Game,toggles:Bindings,onReje
     return b
   })
   deck.append(grid)
-  const consolePanel=el('section',{class:'realm-console'},vitals,events)
+  const consolePanel=el('section',{class:'realm-console'},events)
   const hint=el('div',{class:'spell-target-hint',role:'status'})
   rail.append(hint,place,el('div',{class:'realm-panel'},identity,consolePanel,deck,nav))
   let lastPage=-1, lastMap='',lastZone:string|undefined,previous='',lastRefreshMs=-1
@@ -298,23 +297,28 @@ export function mountControls(root:HTMLElement,game:Game,toggles:Bindings,onReje
         badge.src='/detail/emblems/'+c.classId+'.png'
       }
       inscribe(name,c.name)
-      inscribe(rank,'Lv. '+c.level+'　'+c.className)
-      const limit=expToNextLevel(c.level)
-      const percent=limit===null?100:c.exp*100/limit
-      inscribe(expValue,limit===null?'':' '+c.exp.toLocaleString('zh-TW')+' / '+limit.toLocaleString('zh-TW'))
-      inscribe(expRatio,limit===null?' 已滿':' '+percent.toFixed(1)+'%')
-      exp.title=exp.textContent??''
-      exp.style.setProperty('--full',percent+'%')
+      inscribe(rank,c.className)
+      inscribe(level,'Lv.'+c.level)
+      const progress=expText(c)
+      inscribe(expValue,progress.value)
+      inscribe(expRatio,progress.ratio)
+      exp.title='經驗 '+[expValue.textContent,expRatio.textContent].filter(Boolean).join('　')
+      exp.style.setProperty('--full',progress.percent+'%')
       inscribe(gold,inventory.gold.toLocaleString('zh-TW'))
       const carry=carryReadout(inventory)
       const band=inventory.load==='normal'?'負重':carry.label
-      inscribe(weight,`${band} ${carry.percent} · 剩 ${carry.remaining}`)
+      inscribe(weight,`${band} ${carry.percent}`)
+      inscribe(spare,'剩 '+carry.remaining)
+      spare.title=carry.detail
+      spare.dataset.load=inventory.load
       weight.title=carry.detail
       weight.dataset.load=inventory.load
       weight.setAttribute('aria-label',carry.detail)
       gold.title='金幣 '+gold.textContent
       gold.setAttribute('aria-label',gold.title)
-      inscribe(food,'飽食 '+Math.floor(c.satiety*100/c.satietyMax)+'%'+(inventory.ammo?'　箭矢 '+inventory.ammo.quantity:''))
+      inscribe(food,'飽食 '+Math.floor(c.satiety*100/c.satietyMax)+'%')
+      ammo.hidden=!inventory.ammo
+      inscribe(ammo,inventory.ammo?'箭矢 '+inventory.ammo.quantity:'')
       food.title=satietyHint(c.satiety,state.casualMode)
       food.classList.toggle('warn',c.satietyLow)
       inscribe(hp,c.hp+' / '+c.derived.hpMax)

@@ -77,7 +77,7 @@ test('重開保留甲殼護胸追蹤，全選雜物只賣多餘甲殼，鍛刃�
   await clickNpc(page, 'hearth-smith')
   await shop.locator('[data-control=sell]').click()
   await shop.getByRole('button', { name: '全選可售雜物' }).click()
-  await expect(shop.getByTestId('sell-item')).toContainText('保留 4／可售 2')
+  await expect(shop.getByRole('spinbutton', { name: '灰燼甲殼 數量' })).toHaveValue('2')
   await shop.getByRole('button', { name: '賣出灰燼甲殼' }).click()
   expect(held((await snapshotOf(page)).inventory, 'ash-shell')).toBe(4)
   await selectRecipe()

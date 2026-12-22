@@ -33,19 +33,37 @@ test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包�
   await expect(shop).toBeVisible()
   const stock = shop.getByTestId('stock-item')
   await expect(stock).toHaveCount(71)
-  const head = [/^HP 藥水.*30 金幣/, /強效 HP 藥水.*90 金幣/, /^MP 藥水.*30 金幣/, /強效 MP 藥水.*90 金幣/, /回城卷軸.*60 金幣/, /爐邊麵餅.*8 金幣/, /煙燻肉乾.*20 金幣/, /武器強化卷軸.*500 金幣/, /防具強化卷軸.*350 金幣/, /屬性重置道具.*3,?400 金幣/, /生鏽短劍.*45 金幣/, /鍛鐵長劍.*220 金幣/, /皮背心.*50 金幣/]
-  for (const [index, text] of head.entries()) await expect(stock.nth(index)).toHaveText(text)
-  await expect(stock.nth(31)).toHaveText(/歸途戒指.*防具.*120 金幣/)
-  await expect(stock.nth(33)).toHaveText(/灰燼箭.*彈藥.*2 金幣/)
-  await expect(stock.nth(34)).toHaveText(/技能書：戰意燃燒.*消耗品.*150 金幣/)
-  await expect(stock.nth(35)).toHaveText(/技能書：引火.*消耗品.*240 金幣/)
-  await expect(stock.nth(41)).toHaveText(/技能書：迅影.*消耗品.*220 金幣/)
-  await expect(stock.nth(42)).toHaveText(/技能書：三連刃.*消耗品.*220 金幣/)
-  await expect(stock.nth(43)).toHaveText(/技能書：步影.*消耗品.*240 金幣/)
-  await expect(stock.nth(44)).toHaveText(/技能書：燈戰意.*消耗品.*150 金幣/)
-  await expect(stock.nth(47)).toHaveText(/技能書：喚燼焰靈.*消耗品.*200 金幣/)
-  await expect(stock.nth(48)).toHaveText(/一階變身卷軸.*消耗品.*150 金幣/)
+  const listed = [
+    [0, 'HP 藥水', '30'],
+    [1, '強效 HP 藥水', '90'],
+    [2, 'MP 藥水', '30'],
+    [3, '強效 MP 藥水', '90'],
+    [4, '回城卷軸', '60'],
+    [5, '爐邊麵餅', '8'],
+    [6, '煙燻肉乾', '20'],
+    [7, '武器強化卷軸', '500'],
+    [8, '防具強化卷軸', '350'],
+    [9, '屬性重置道具', '3,400'],
+    [10, '生鏽短劍', '45'],
+    [11, '鍛鐵長劍', '220'],
+    [12, '皮背心', '50'],
+    [31, '歸途戒指', '120'],
+    [33, '灰燼箭', '2'],
+    [34, '技能書：戰意燃燒', '150'],
+    [35, '技能書：引火', '240'],
+    [41, '技能書：迅影', '220'],
+    [42, '技能書：三連刃', '220'],
+    [43, '技能書：步影', '240'],
+    [44, '技能書：燈戰意', '150'],
+    [47, '技能書：喚燼焰靈', '200'],
+    [48, '一階變身卷軸', '150'],
+  ] as const
+  for (const [index, name, price] of listed) {
+    await expect(stock.nth(index)).toHaveAccessibleName(name)
+    await expect(stock.nth(index)).toHaveText(price)
+  }
 
+  await shop.getByRole('button', { name: 'HP 藥水', exact: true }).click()
   await shop.getByRole('button', { name: '購買HP 藥水' }).click()
 
   await expect(shop.getByTestId('shop-gold')).toHaveText('20')
@@ -59,8 +77,8 @@ test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包�
   await shop.getByRole('button', { name: '賣出灰燼甲殼' }).click()
   await expect(shop.getByTestId('shop-gold')).toHaveText('23')
 
-  await page.getByRole('button', { name: '背包', exact: true }).click()
   const bag = page.getByRole('dialog', { name: '背包' })
+  await expect(bag.getByTestId('pack-item')).toHaveCount(1)
   await expect(bag.getByTestId('pack-item')).toHaveAccessibleName('HP 藥水')
   await expect(page.getByTestId('inventory-gold')).toHaveText('23')
 })
@@ -68,11 +86,11 @@ test('點商人走過去、買一瓶 HP 藥水：金幣減少，藥水進背包�
 test('金幣不足時購買被拒，視窗顯示原因、金幣不變', async ({ page }) => {
   await clickNpc(page, 'merchant')
   const shop = page.getByRole('dialog', { name: '商店' })
-  await shop.getByRole('button', { name: '選擇回城卷軸' }).click()
+  await shop.getByRole('button', { name: '回城卷軸', exact: true }).click()
   await expect(shop.getByTestId('shop-gold')).toHaveText('50')
-  await expect(shop.getByRole('button', { name: '購買回城卷軸' })).toBeDisabled()
-
-  await expect(shop.getByRole('status')).toHaveText('金幣不足，還差 10')
+  const buy = shop.getByRole('button', { name: '購買回城卷軸' })
+  await expect(buy).toBeDisabled()
+  await expect(buy).toHaveAccessibleDescription('金幣不足，還差 10')
   expect((await snapshotOf(page)).inventory.gold).toBe(50)
 })
 

@@ -1,14 +1,18 @@
 import type { Game } from '../../core/game'
 import type { InventorySnapshot } from '../../core/inventory'
-import { enhancedName, slotIdOf } from '../../core/items'
+import type { CharacterSnapshot } from '../../core/character'
+import { enhancedName, slotIdOf, type ItemInfo } from '../../core/items'
 import { ammoSlotId, offhandSlotId, weaponSlotId } from '../../data/equipment'
 import { itemIcon } from '../art'
+import { rarityLabels } from '../item-labels'
 import { button, el } from './dom'
 import { bonusText, nextStepText } from './enhance-info'
+import { enhanceHint, enhanceMark, type EnhancePick } from './enhance-pick'
 import { gearFigure } from './forge-figure'
+import { createItemCard } from './item-card'
 import { emptySlot } from './gear-sketch'
 import { artIcon } from './item-parts'
-import { rejectMessages } from './labels'
+import { attributeLabels, rejectMessages } from './labels'
 import { claimSlot } from './window-slots'
 
 const gearMime = 'application/x-ember-gear'
@@ -20,25 +24,28 @@ function worn(inventory: InventorySnapshot, target: Target) {
 }
 
 export function createForgeGear(
-  root: HTMLElement, game: Game,
+  root: HTMLElement, game: Game, enhance: EnhancePick,
   find: (slot: string, index: number) => void,
   follow: (slot: string, index: number, source: 'select' | 'drop' | 'unequip') => void,
 ) {
   let frame = 0
   let shown = ''
+  let shownStats = ''
+  let inspecting = false
+  let cardKey = ''
+  let cardActions: readonly HTMLButtonElement[] = []
   let selected: Target
+  // 強化點擊的第二下仍會湊成雙擊，不能順手把裝備卸下。
+  let picked = false
   const identity = el('span')
   const figure = el('div', { class: 'fg-figure' })
   const board = el('div', { class: 'fg-board' }, figure)
   const stats = el('div', { class: 'fg-stats' })
-  const title = el('strong')
-  const description = el('small')
-  const replace = button('', '', () => find(selected.slot, selected.index))
-  const remove = button('卸下', '卸下', () => unequip(selected))
   const notice = el('div', { class: 'fg-notice', role: 'status' })
   const panel = el('section', { class: 'window forge-gear slot-left', role: 'dialog', 'aria-label': '裝備' },
     el('header', { class: 'fg-header' }, el('h2', {}, '裝備'), identity, el('kbd', {}, 'E'), button('×', '關閉', close)),
-    board, stats, el('div', { class: 'fg-detail' }, el('div', {}, title, description), replace, remove), notice)
+    el('div', { class: 'fg-main' }, stats, board), notice)
+  const card = createItemCard(root, panel, 'right', () => { inspecting = false })
 
   function report(text: string, error = false) {
     notice.textContent = text
@@ -88,16 +95,33 @@ export function createForgeGear(
     const target = { slot, index, label }
     const art = el('span', { class: 'fg-art' })
     const cell = button('', label, () => {
+      if (enhance.pending()) {
+        const item = worn(game.snapshot().inventory, target)
+        if (!item) return report('這一格沒有裝備', true)
+        picked = true
+        enhance.attempt(item, { kind: 'slot', slot, index }, text => report(text, true))
+        return sync()
+      }
+      if (picked) return
       focus(slot, index)
-      if (!worn(game.snapshot().inventory, target) && cell.dataset.blocked !== 'true') find(slot, index)
-      else follow(slot, index, 'select')
+      if (cell.dataset.blocked === 'true') return report('請先卸下雙手武器', true)
+      if (!worn(game.snapshot().inventory, target)) return find(slot, index)
+      follow(slot, index, 'select')
+      inspecting = true
+      sync(true)
+      if (byKeyboard) card.focus()
     })
     cell.className = 'fg-cell'
     cell.dataset.gearKey = key
     cell.dataset.testid = 'slot-' + key
     cell.dataset.slot = slot
     cell.append(art, el('span', { class: 'fg-label' }, label))
-    cell.ondblclick = () => unequip(target)
+    let byKeyboard = false
+    cell.addEventListener('click', event => {
+      byKeyboard = event.detail === 0
+      if (event.detail < 2) picked = false
+    }, { capture: true })
+    cell.ondblclick = () => { if (!picked && !enhance.pending()) unequip(target) }
     cell.ondragover = event => {
       if (!event.dataTransfer?.types.includes(gearMime)) return
       event.preventDefault()
@@ -118,7 +142,8 @@ export function createForgeGear(
     const { character, inventory } = game.snapshot()
     if (!character) return close()
     const { name, className, level, derived } = character
-    const signature = JSON.stringify([name, className, character.gender, level, derived, inventory.equipment, inventory.ammo])
+    paintStats(character, inventory)
+    const signature = JSON.stringify([name, className, character.gender, level, derived, inventory.equipment, inventory.ammo, enhance.pending()?.id])
     if (shown === signature && !selectionChanged) return
     const type = inventory.equipment[weaponSlotId]?.[0]?.weaponType
     const weapon = type && game.weaponTypes[type]
@@ -127,16 +152,16 @@ export function createForgeGear(
       shown = signature
       identity.textContent = name + ' · ' + className + ' Lv.' + level
       figure.replaceChildren(gearFigure(character, inventory))
-      const ranged = weapon && weapon.damageClass === 'ranged'
-      const stat = (label: string, value: number) => el('span', {}, label, el('b', {}, String(value)))
-      stats.replaceChildren(stat(ranged ? '遠程傷害' : '近戰傷害', ranged ? derived.rangedDamage : derived.meleeDamage),
-        stat('命中', ranged ? derived.rangedHit : derived.meleeHit), stat('防禦', derived.defense), stat('迴避', derived.dodge))
       for (const { target, cell, art } of cells) {
         const item = worn(inventory, target)
         const quantity = target.slot === ammoSlotId ? inventory.ammo?.quantity : undefined
         cell.dataset.filled = String(!!item)
         cell.dataset.blocked = String(blocked(target.slot))
         cell.title = target.label + '　' + (item ? enhancedName(item) + (quantity ? ' ×' + quantity : '') : blocked(target.slot) ? '雙手武器占用' : '空')
+        const preview = item && enhance.preview(item)
+        if (preview) cell.title += '　' + enhanceHint(preview)
+        if (enhance.pending()) cell.dataset.enhance = preview ? enhanceMark(preview) : 'invalid'
+        else delete cell.dataset.enhance
         cell.setAttribute('aria-label', cell.title)
         art.replaceChildren(item ? artIcon(itemIcon(item.id)) : emptySlot(target.slot, target.index))
         if (quantity || item?.enhancement) art.append(el('b', {}, quantity ? String(quantity) : '+' + item?.enhancement))
@@ -144,23 +169,69 @@ export function createForgeGear(
       }
     }
     for (const { target, cell } of cells) cell.setAttribute('aria-pressed', String(selected === target))
-    const item = worn(inventory, selected)
-    const occupied = blocked(selected.slot)
-    title.textContent = selected.label + ' · ' + (item ? enhancedName(item) : occupied ? '雙手武器占用' : '空')
-    if (item?.minLevel) title.append(el('span', {}, '最低 ' + item.minLevel + ' 級'))
-    description.textContent = item ? bonusText(item) ?? (selected.slot === ammoSlotId ? '剩餘 ' + inventory.ammo?.quantity + ' 支' : '已裝備')
-      : occupied ? '請先卸下雙手武器' : '從背包挑選' + selected.label
-    const next = item && nextStepText(game, item)
-    if (next) description.append('　', el('span', { 'data-testid': 'item-next-step' }, next))
-    replace.textContent = item ? '替換' : '從背包選擇'
-    replace.setAttribute('aria-label', replace.textContent)
-    replace.disabled = occupied
-    remove.hidden = remove.disabled = !item
-    remove.setAttribute('aria-label', '卸下' + (item ? enhancedName(item) : ''))
+    inspect(inventory)
+  }
+
+  function paintStats({ hp, mp, derived, attributes }: CharacterSnapshot, inventory: InventorySnapshot) {
+    const type = inventory.equipment[weaponSlotId]?.[0]?.weaponType
+    const ranged = !!type && game.weaponTypes[type]?.damageClass === 'ranged'
+    const groups: (readonly (readonly [string, string | number])[])[] = [
+      [['HP', hp + '/' + derived.hpMax], ['MP', mp + '/' + derived.mpMax]],
+      [[ranged ? '遠程傷害' : '近戰傷害', ranged ? derived.rangedDamage : derived.meleeDamage],
+        ['命中', ranged ? derived.rangedHit : derived.meleeHit], ['魔法傷害', derived.magicDamage],
+        ['防禦', derived.defense], ['迴避', derived.dodge], ['魔法抗性', derived.magicResist]],
+      [[attributeLabels.str, attributes.str], [attributeLabels.dex, attributes.dex], [attributeLabels.con, attributes.con],
+        [attributeLabels.int, attributes.int], [attributeLabels.spi, attributes.spi]],
+    ]
+    const signature = JSON.stringify(groups)
+    if (signature === shownStats) return
+    shownStats = signature
+    stats.replaceChildren(...groups.map(rows => el('dl', {}, ...rows.flatMap(([label, value]) =>
+      [el('dt', {}, label), el('dd', {}, String(value))]))))
+  }
+
+  function inspect(inventory: InventorySnapshot) {
+    const target = selected
+    const item = worn(inventory, target)
+    const cell = cells.find(entry => entry.target === target)?.cell
+    if (!inspecting || !item || !cell || enhance.pending()) return card.close()
+    const name = enhancedName(item)
+    const signature = [target.slot, target.index, name].join('/')
+    if (signature !== cardKey) {
+      cardKey = signature
+      cardActions = createActions(target, name)
+    }
+    card.show(cell, { icon: itemIcon(item.id), title: cardTitle(target, item, name), lines: cardLines(target, item, inventory), actions: cardActions })
+  }
+
+  function createActions(target: Target, name: string) {
+    const remove = button('卸下', '卸下' + name, () => unequip(target))
+    const replace = button('替換', '替換', () => {
+      inspecting = false
+      card.close()
+      find(target.slot, target.index)
+    })
+    replace.className = 'ic-primary'
+    return [remove, replace]
+  }
+
+  function cardTitle(target: Target, item: ItemInfo, name: string) {
+    return el('div', { class: 'ic-title' }, el('strong', { class: 'rarity-' + item.rarity }, name),
+      el('span', {}, target.label + ' · ' + rarityLabels[item.rarity] + (item.minLevel ? ' · 最低 ' + item.minLevel + ' 級' : '')))
+  }
+
+  function cardLines(target: Target, item: ItemInfo, inventory: InventorySnapshot) {
+    const next = nextStepText(game, item)
+    return [
+      el('span', {}, bonusText(item) ?? (target.slot === ammoSlotId ? '剩餘 ' + inventory.ammo?.quantity + ' 支' : '已裝備')),
+      ...(next ? [el('span', { 'data-testid': 'item-next-step' }, next)] : []),
+    ]
   }
 
   function close() {
     cancelAnimationFrame(frame)
+    inspecting = false
+    card.close()
     panel.remove()
     shown = ''
   }
@@ -175,6 +246,7 @@ export function createForgeGear(
     const match = cells.find(({ target }) => target.slot === slot && target.index === index)
     if (!match) return
     selected = match.target
+    inspecting = false
     report(hint)
     sync(true)
   }

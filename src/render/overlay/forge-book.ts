@@ -2,7 +2,7 @@ import { currentLayout, keyLabels } from '../classic-keys'
 import './forge-book.css'
 import { classArtId } from '../../data/appearance'
 import { showCharacterArt } from './forge-figure'
-import { expToNextLevel, growthRules, type Attributes } from '../../core/character'
+import { growthRules, type Attributes } from '../../core/character'
 import type { Game, Snapshot } from '../../core/game'
 import { hotbarPageSize } from '../../core/hotbar'
 import type { ClassSkillSnapshot } from '../../core/learning'
@@ -11,6 +11,7 @@ import { loadLabels, loadSummary, satietyHint } from '../item-labels'
 import { reputationColors, textColors } from '../theme'
 import { createAllocator, type Allocator } from './allocator'
 import { button, el } from './dom'
+import { expText } from './exp-text'
 import { hotbarAssign } from './hotbar-assign'
 import { skillName } from './item-parts'
 import { learnStatusLabels, rejectMessages, reputationLabels, skillSourceLabels } from './labels'
@@ -152,7 +153,8 @@ export function createForgeCharacter(root: HTMLElement, game: Game, showEquipped
     write(level, String(c.level))
     write(hp, c.hp + ' / ' + c.derived.hpMax)
     write(mp, c.mp + ' / ' + c.derived.mpMax)
-    write(exp, c.exp + ' / ' + (expToNextLevel(c.level) ?? '已滿級'))
+    const progress = expText(c)
+    write(exp, [progress.value, progress.ratio].filter(Boolean).join('　'))
     write(rep, c.reputation + '（' + reputationLabels[c.reputationTier] + '）')
     rep.style.color = reputationColors[c.reputationTier]
     write(load, loadSummary(inventory.weight, inventory.capacity) + ' ' + loadLabels[inventory.load])

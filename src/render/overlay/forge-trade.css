@@ -165,14 +165,6 @@
   height:29px;
   font-size:15px;
 }
-#overlay .trade-shop .trade-count input { min-width:0; width:54px; max-width:62px; box-sizing:border-box; height:29px; }
-#overlay .trade-shop .trade-count button {
-  display:block;
-  width:auto;
-  flex:none;
-  padding:3px 6px;
-}
-#overlay .trade-shop .trade-count strong { text-align:right; }
 #overlay .trade-shop .trade-tools button { padding-inline:7px; white-space:nowrap; }
 #overlay .trade-shop .trade-list .item-name { white-space:normal; overflow-wrap:anywhere; }
 #overlay .trade-shop .trade-meta { flex-wrap:wrap; }
@@ -181,10 +173,9 @@
 #overlay .trade-shop .trade-action { display:grid; grid-template-columns:minmax(0,1fr) auto; min-height:fit-content; }
 #overlay .trade-shop .trade-note { grid-column:1/-1; line-height:1.4; overflow-wrap:anywhere; }
 #overlay .trade-shop .trade-submit { grid-column:2; }
-#overlay .trade-shop [data-control=clear] { justify-self:end; }
 /* 讓開羊皮紙的金屬護角。 */
 html[data-ui=b][data-style="2"] #overlay .window.trade-shop header { padding-inline:5%; }
-html[data-style="2"] #overlay .trade-shop:not(.buy-open) .trade-submit { margin-right:30px; }
+html[data-style="2"] #overlay .trade-shop .trade-submit { margin-right:30px; }
 #overlay .trade-shop .trade-hint { color:#cde4bb; }
 html[data-style="2"] #overlay .window.trade-shop :is(.trade-tools,.trade-hint) { color:var(--ink); }
 html[data-style="2"] #overlay .window.trade-shop header .trade-hint { color:inherit; white-space:nowrap; }
@@ -214,14 +205,12 @@ html[data-style="2"] #overlay .window.trade-shop :is(.trade-tools,.trade-list,.t
   #overlay .trade-shop .shop-nav .trade-balances { flex:1; flex-wrap:wrap; }
   #overlay .trade-shop .shop-nav .trade-balances span { white-space:nowrap; }
   #overlay .trade-shop .trade-tools { margin:3px 0; }
-  #overlay .trade-shop .trade-list button[data-testid] { padding-block:3px; }
   #overlay .trade-shop .trade-list .icon { width:27px; height:27px; }
   #overlay .trade-shop .trade-foot { padding-top:1px; }
   html[data-ui=b] #overlay .trade-shop.window header { margin-bottom:3px; padding-block:2px; }
   html #overlay .trade-shop.window .trade-foot :is(.trade-meta,.trade-summary) { min-height:20px; }
   html #overlay .trade-shop.window .trade-submit { height:30px; }
 }
-#overlay .trade-shop .sale-receipt { display:none; }
 /* 右側留給地圖與同伴。雙窗另留角色欄和狀態圖示，同行時仍由同伴列限制左窗。 */
 @media (min-width:940px) {
   html[data-ui=b] #overlay .trade-shop.window:not(.smith-open) {
@@ -229,56 +218,20 @@ html[data-style="2"] #overlay .window.trade-shop :is(.trade-tools,.trade-list,.t
     width:clamp(418px,calc(100vw - var(--view-left) - var(--view-right) - var(--side-room)),780px);
   }
   html[data-ui=b] #overlay:has(.slot-right) .trade-shop.window { --side-room:540px; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop {
-    display:grid;
-    grid-template-columns:minmax(0,1.3fr) minmax(270px,1fr);
-    grid-template-rows:auto auto auto minmax(0,1fr);
-    column-gap:10px;
-  }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop :is(header,.shop-nav) { grid-column:1/-1; }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .shop-nav {
     display:flex; align-items:center; gap:14px; margin-bottom:4px;
   }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-tabs { flex:1; }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-balances { flex:1.1; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-tools { grid-column:1; min-width:0; gap:3px; }
+  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-tools { min-width:0; gap:3px; }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-tools button { padding-inline:4px; }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-tools input { margin:0; padding-inline:3px; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-list { grid-column:1; grid-row:4; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-list button[data-testid=stock-item] { grid-template-columns:minmax(0,1fr) auto; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-kind,
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-count > span { display:none; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-rate { min-width:0; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop > :is(.trade-foot,.trade-note) {
-    grid-column:2; grid-row:3/5; min-width:0; min-height:0;
-    display:flex; flex-direction:column; gap:4px;
-    border-left:1px solid #98764f; padding-left:9px;
-  }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-meta { gap:0; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-count { gap:3px; flex-wrap:wrap; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-count button { padding-inline:4px; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-foot .trade-count strong { flex-basis:100%; }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-summary {
     margin-top:auto; flex-wrap:wrap; gap:0 8px; min-height:25px;
   }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-action { margin:0; }
   html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-submit { min-width:88px; margin-left:auto; }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .sale-receipt {
-    display:flex; flex-direction:column; font-size:14px; min-height:0;
-    overflow:auto; gap:2px; overscroll-behavior:contain;
-  }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .sale-receipt button {
-    display:flex; align-items:center; justify-content:space-between; min-height:28px; padding:3px 5px; flex:none;
-  }
-  html[data-ui=b] #overlay:not([data-paired]) .trade-shop .trade-hint { line-height:1.22; }
-}
-#overlay .trade-shop .sale-receipt button .item-name { font-size:14px; gap:5px; }
-#overlay .trade-shop .sale-receipt button .icon { width:22px; height:22px; }
-#overlay .trade-shop .sale-receipt button > span:last-child { white-space:nowrap; }
-html[data-style="2"] #overlay .window.trade-shop .sale-receipt button:hover:enabled { color:var(--ink); }
-@media (min-height:600px) {
-  #overlay .trade-shop .sale-receipt { gap:4px; }
-  #overlay .trade-shop .sale-receipt button .icon { width:30px; height:30px; }
 }
 /* A short letterboxed stage can be narrower than both windows together. */
 #overlay[data-paired] .trade-shop.slot-left {
@@ -297,16 +250,6 @@ html[data-style="2"] #overlay .window.trade-shop .sale-receipt button:hover:enab
 /* 在可用高度受限時仍留出商品與裝備預覽的捲動區。 */
 #overlay .trade-shop.window:not(.smith-open) { overflow-y:auto; }
 #overlay .trade-shop .trade-list { min-height:90px; }
-#overlay .trade-shop .trade-list [data-testid=sell-item] { user-select:none; }
-#overlay .trade-shop .trade-list > [hidden] { display:none; }
-#overlay .trade-shop .sale-tools select {
-  height:29px;
-  border:1px solid #927047;
-  font:inherit;
-  color:inherit;
-  background:#30251c;
-}
-html[data-style="2"] #overlay .trade-shop .sale-tools select { background:#fff4da; }
 
 #overlay .forge-trade .trade-line {
   display:grid;

@@ -115,6 +115,7 @@ test('從背包視窗把藥水設到快捷欄第 7 格，再從技能視窗把�
 
   await page.keyboard.press('Tab')
   const bag = page.getByRole('dialog', { name: '背包' })
+  await selectPackItem(page, 'HP 藥水')
   await bag.getByLabel('HP 藥水要設到的快捷欄格').selectOption({ value: '6' })
   await bag.getByRole('button', { name: '把HP 藥水設到快捷欄' }).click()
   await expect(bag.getByRole('status')).toHaveText('已把HP 藥水設到快捷欄第 7 格')
@@ -182,6 +183,7 @@ test('技能書等級不足：背包顯示「等級不足」，按使用被拒�
 
   await page.keyboard.press('Tab')
   const bag = page.getByRole('dialog', { name: '背包' })
+  await selectPackItem(page, '技能書：戰意燃燒')
   await expect(bag.getByTestId('learn-status')).toHaveText('等級不足（戰意燃燒，最低 5 級）')
   await bag.getByRole('button', { name: '使用技能書：戰意燃燒' }).click()
 
@@ -197,6 +199,7 @@ test('等級夠了用技能書學會戰意燃燒：訊息欄提示、書消耗�
 
   await page.keyboard.press('Tab')
   const bag = page.getByRole('dialog', { name: '背包' })
+  await selectPackItem(page, '技能書：戰意燃燒')
   await expect(bag.getByTestId('learn-status')).toHaveText('可學（戰意燃燒，最低 5 級）')
   await bag.getByRole('button', { name: '使用技能書：戰意燃燒' }).click()
 

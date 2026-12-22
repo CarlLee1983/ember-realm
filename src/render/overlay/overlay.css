@@ -286,7 +286,6 @@
 }
 
 #overlay .slot,
-#overlay .where,
 #overlay .kind,
 #overlay .weight,
 #overlay .empty {
@@ -353,17 +352,6 @@
   gap: 8px;
 }
 
-#overlay .enhance-window {
-  width: 440px;
-}
-
-#overlay .enhance-window .scroll-info,
-#overlay .enhance-window .scroll-count {
-  margin: 0 0 6px;
-  color: var(--ember-muted);
-}
-
-#overlay .enhance-window li.disabled,
 #overlay .teleport-window li.disabled {
   opacity: 0.55;
 }
@@ -392,20 +380,6 @@
 
 #overlay .quest-entry p {
   margin: 0 0 4px;
-}
-
-#overlay .enhance-window .rate.safe {
-  color: var(--ember-gain);
-}
-
-#overlay .enhance-window .rate.risky,
-#overlay .enhance-window .reason {
-  color: var(--ember-warning);
-}
-
-#overlay .enhance-window li[data-selected='true'] {
-  background: var(--ember-block-bg);
-  outline: 1px solid var(--ember-label);
 }
 
 #overlay .detail,
@@ -544,6 +518,16 @@
 
 canvas.attack-hover {
   cursor: url("/illustrations/items/iron-sword.png") 6 45, pointer;
+}
+
+/* 拿著強化卷軸時，整個畫面的游標都是那張卷軸。 */
+body.picking-enhance,
+body.picking-enhance * {
+  cursor: var(--enhance-cursor) !important;
+}
+
+body.picking-enhance #overlay button[data-enhance='invalid'] {
+  cursor: not-allowed !important;
 }
 
 /* 與地格相同的 2:1 斜視投影。近側加厚，點選熱點留在環心。 */

@@ -112,14 +112,14 @@ test('角色視窗顯示聲望與級名；商人對惡名收較高的價，受�
 
   await clickNpc(page, 'merchant')
   const shop = page.getByRole('dialog', { name: '商店' })
-  await expect(shop.getByTestId('stock-item').first()).toHaveText(/^HP 藥水.*36 金幣/)
+  await expect(shop.getByTestId('stock-item').first()).toHaveText('36')
 })
 
 test('受敬重的商店價格較低', async ({ page }) => {
   await load(page, saveOf({ mapId: 'town', x: 10, y: 9 }, characterOf({ hp: 150, reputation: 600 })))
   await clickNpc(page, 'merchant')
   const shop = page.getByRole('dialog', { name: '商店' })
-  await expect(shop.getByTestId('stock-item').first()).toHaveText(/^HP 藥水.*27 金幣/)
+  await expect(shop.getByTestId('stock-item').first()).toHaveText('27')
 })
 
 test('溫馴生物：明確點它才攻擊，擊殺後聲望大幅下降成惡名', async ({ page }) => {

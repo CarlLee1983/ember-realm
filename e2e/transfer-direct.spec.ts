@@ -1,27 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { clickNpc, loadSave, noGear, snapshotOf, wardenSave } from './support'
 
-test('商品列只買明示數量，雙擊不重複扣款，方向鍵仍能換列', async ({ page }) => {
-  await loadSave(page, wardenSave({ inventory: { ...noGear, gold: 360, pack: [] } }))
-  await clickNpc(page, 'merchant')
-  const shop = page.getByRole('dialog', { name: '商店' })
-  const mp = shop.getByRole('button', { name: '選擇MP 藥水', exact: true })
-  await mp.dblclick()
-  await expect(shop.getByTestId('shop-gold')).toHaveText('360')
-  await mp.press('ArrowUp')
-  await expect(shop.getByRole('button', { name: '選擇強效 HP 藥水' })).toBeFocused()
-  const quick = shop.getByRole('button', { name: '買 1 MP 藥水', exact: true })
-  await expect(quick).toBeEnabled()
-  await quick.dblclick({ delay: 100 })
-  await expect(shop.getByTestId('shop-gold')).toHaveText('330')
-  await expect(quick).toBeFocused()
-  await shop.getByRole('spinbutton').fill('10')
-  await shop.getByRole('button', { name: '買 10 MP 藥水' }).click()
-  await expect(shop.getByTestId('shop-gold')).toHaveText('30')
-  await expect(shop.getByRole('button', { name: '買 1 強效 HP 藥水' })).toBeDisabled()
-  expect((await snapshotOf(page)).inventory.pack[0].quantity).toBe(11)
-})
-
 test('整疊存取只收一次費用，第二下不處理補位道具，分頁各自記住篩選', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 })
   await loadSave(page, wardenSave({ inventory: { ...noGear, gold: 100, pack: [
@@ -78,24 +57,6 @@ test('快捷存入保留追蹤材料，依強化階存入同名裝備，手續�
   await expect(vault.getByRole('button', { name: '取 2 +2 生鏽短劍' })).toBeDisabled()
 })
 
-test('補給換到裝備後，購買按鈕與商品欄不移位，選品可先看實際效果', async ({ page }) => {
-  await loadSave(page, wardenSave({ inventory: { ...noGear, gold: 400, pack: [] } }))
-  await clickNpc(page, 'merchant')
-  const shop = page.getByRole('dialog', { name: '商店' })
-  const list = shop.getByRole('group', { name: '商品' })
-  const preview = shop.getByRole('region', { name: '商品說明' })
-  const origin = await list.boundingBox()
-  const before = await shop.getByRole('button', { name: '購買HP 藥水', exact: true }).boundingBox()
-  await expect(preview).toContainText('回復 HP 50')
-  await shop.getByRole('button', { name: '選擇生鏽短劍', exact: true }).click()
-  await expect(preview).toContainText('武器攻擊')
-  expect(await list.boundingBox()).toEqual(origin)
-  expect(await shop.getByRole('button', { name: '購買生鏽短劍', exact: true }).boundingBox()).toEqual(before)
-  await shop.getByRole('button', { name: '選擇爐邊麵餅', exact: true }).click()
-  await expect(preview).toContainText('飽食度 +300')
-  await expect(shop.getByTestId('shop-gold')).toHaveText('400')
-})
-
 test('倉庫輸入數量後同列照輸入件數交易，改選或成交才回到整疊', async ({ page }) => {
   await loadSave(page, wardenSave({ inventory: { ...noGear, gold: 150, pack: [
     { itemId:'ash-shell', quantity:12 }, { itemId:'hp-potion', quantity:5 },
@@ -121,27 +82,6 @@ test('倉庫輸入數量後同列照輸入件數交易，改選或成交才回�
   await expect(vault.getByRole('button', { name: '取 4 灰燼甲殼' })).toBeEnabled()
   await expect(vault.getByTestId('storage-gold')).toHaveText('100')
   expect((await snapshotOf(page)).storage[0].quantity).toBe(4)
-})
-
-test('快捷買完用方向鍵同步預覽和焦點，按 Enter 才買新商品', async ({ page }) => {
-  await page.clock.install()
-  await loadSave(page, wardenSave({ inventory: { ...noGear, gold: 500, pack: [] } }))
-  await clickNpc(page, 'merchant')
-  const shop = page.getByRole('dialog', { name: '商店' })
-  const mp = shop.getByRole('button', { name: '買 1 MP 藥水', exact: true })
-  await expect(mp).toBeVisible()
-  // 固定在這一幀，下一次方向鍵不必等到遊戲更新才能操作。
-  await page.clock.pauseAt(new Date(Date.now() + 1000))
-  await mp.click()
-  await expect(mp).toBeFocused()
-  await page.keyboard.press('ArrowUp')
-  await expect(shop.getByRole('button', { name: '買 1 強效 HP 藥水' })).toBeFocused()
-  await page.clock.resume()
-  await expect(shop.getByRole('button', { name: '選擇強效 HP 藥水' })).toHaveAttribute('aria-pressed', 'true')
-  expect((await snapshotOf(page)).inventory.gold).toBe(470)
-  await page.keyboard.press('Enter')
-  await expect(shop.getByTestId('shop-gold')).toHaveText('380')
-  await expect(shop.getByRole('status')).toContainText('已購買 強效 HP 藥水 ×1')
 })
 
 test('倉庫快捷鈕方向鍵只選品，遇到不能存的道具停在品名', async ({ page }) => {
@@ -200,17 +140,6 @@ test('方向鍵回到仍選中的存取列，Enter 只成交手填數量', async
   await page.keyboard.press('Enter')
   await expect(vault.getByTestId('storage-gold')).toHaveText('100')
   expect((await snapshotOf(page)).storage.find(r => r.item.id === 'ash-shell')?.quantity).toBe(4)
-})
-
-test('方向鍵回到仍選中的商品保留手填購買數量', async ({ page }) => {
-  await loadSave(page, wardenSave({ inventory: { ...noGear, gold: 500, pack: [] } }))
-  await clickNpc(page, 'merchant')
-  const shop = page.getByRole('dialog', { name: '商店' })
-  await shop.getByRole('spinbutton').fill('7')
-  await shop.getByRole('button', { name: '買 1 強效 HP 藥水' }).press('ArrowUp')
-  await expect(shop.getByRole('button', { name: '買 7 HP 藥水' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(shop.getByTestId('shop-gold')).toHaveText('290')
 })
 
 test('存完最後一件、再取完最後一件，焦點回到頁籤，按 O 仍能開選項', async ({ page }) => {

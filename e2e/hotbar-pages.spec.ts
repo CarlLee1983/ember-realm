@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enterSelectedCharacter, emptyHotbar, loadSave, noGear, snapshotOf, wardenSave } from './support'
+import { enterSelectedCharacter, emptyHotbar, loadSave, noGear, snapshotOf, wardenSave, selectPackItem } from './support'
 
 const activePage = (page: Page) => page.getByRole('button', { name: /^快捷欄第[12]頁$/, pressed: true })
 
@@ -67,6 +67,7 @@ test.describe('快捷欄兩頁', () => {
       ...keys.map(key => '2 頁 ' + key + '　' + (key === 'F5' ? 'MP 藥水' : '空')),
     ])
     await page.keyboard.press('Tab')
+    await selectPackItem(page, 'HP 藥水')
     const bagSelect = page.getByLabel('HP 藥水要設到的快捷欄格')
     await expect(bagSelect.locator('option')).toHaveText([1, 2].flatMap(n => keys.map(key => n + ' · ' + key)))
 

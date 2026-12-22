@@ -5,13 +5,12 @@
   --fb-ink: #111214;
   --fb-serif: "Songti TC", "Noto Serif TC", "PMingLiU", serif;
   box-sizing: border-box;
-  width: min(404px, calc(100vw - 32px));
-  height: min(492px, calc(var(--view-height) - 40px));
-  max-height: calc(var(--view-height) - 40px);
+  width: min(var(--bag-width, 404px), calc(100vw - 32px));
+  height: min(640px, calc(var(--view-height) - 102px));
   display: grid;
-  grid-template-rows: 44px 28px 40px minmax(0, 1fr) var(--preview-height, 72px) 24px 52px;
+  grid-template-rows: 44px 28px 40px minmax(0, 1fr);
   padding: 3px;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid #c29b60;
   outline: 2px solid #16120f;
   background: linear-gradient(115deg, #b28a54, #50351e 16%, #b08953 45%, #48321e 79%, #a47e48);
@@ -20,7 +19,6 @@
   font: 16px/1.3 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 2px black;
-  container-type: size;
 }
 #overlay .forge-bag > * {
   min-width: 0;
@@ -129,8 +127,9 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
 }
 #overlay .forge-bag .fb-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: minmax(44px, 1fr);
+  grid-template-columns: repeat(var(--bag-columns, 6), minmax(0, 1fr));
+  grid-auto-rows: 56px;
+  align-content: start;
   padding: 8px 12px;
   gap: 4px;
   background: #100f0e;
@@ -183,102 +182,38 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
   pointer-events: none;
 }
 #overlay .forge-bag .fb-tile small { inset: 0 auto auto 2px; color: #ffdb7d; }
-#overlay .forge-bag.fb-expanded { --preview-height: 136px; }
-#overlay .forge-bag .fb-feedback { display: flex; }
-#overlay .forge-bag .fb-feedback .fb-status { flex: 1; padding-inline: 10px 2px; }
-#overlay .forge-bag .fb-feedback .fb-details {
-  padding: 0 8px;
-  min-height: 0;
-  font: 14px/1 system-ui;
-  white-space: nowrap;
-}
-#overlay .forge-bag .fb-preview {
-  display: grid;
-  grid-template-rows: minmax(22px, auto) minmax(0, 1fr);
-  gap: 0;
-  border-top: 1px solid var(--fb-metal);
-  background: linear-gradient(120deg, #28231e, #19191a 70%);
-  padding: 4px 10px;
-  font-size: 14px;
-  min-height: 0;
-}
-#overlay .forge-bag .fb-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #cdbb9f;
-  line-height: 17px;
-}
-#overlay .forge-bag .fb-title strong { font: 700 20px/22px var(--fb-serif); }
-#overlay .forge-bag .fb-title > div {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  column-gap: 12px;
-}
-#overlay .forge-bag .fb-title > span { margin-left: auto; white-space: nowrap; }
-#overlay .forge-bag .fb-lines {
-  overflow-y: auto;
-  scrollbar-width: thin;
-  display: flex;
-  flex-direction: column;
-  line-height: 18px;
-}
-#overlay .forge-bag .fb-wearing,
-#overlay .forge-bag [data-testid='item-next-step'] { color: #cebea5; }
-#overlay .forge-bag .fb-comparison { display: flex; flex-wrap: wrap; gap: 0 16px; }
-#overlay .forge-bag .gain { color: #a4e79f; }
-#overlay .forge-bag .loss { color: #ffa58a; }
-#overlay .forge-bag .fb-status {
-  padding: 2px 16px;
-  font-size: 14px;
-  background: #171616;
-  color: #e3c493;
-}
-#overlay .forge-bag .fb-status.loss { color: #ffa58a; }
-#overlay .forge-bag .fb-actions {
-  padding: 8px 12px;
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  border-top: 1px solid #493b2e;
-  background: linear-gradient(#292520, #171617);
-}
-#overlay .forge-bag .fb-drop {
-  color: #f2ab93;
-  margin-right: auto;
-  border-color: #754c3d;
-  background: #291d19;
-}
-#overlay .forge-bag .fb-primary {
-  min-width: 96px;
-  border-color: #f6bf78;
-  color: #fff2cd;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-shadow: 0 1px 3px #301200;
-  background: linear-gradient(#a96028, #783514 55%, #8e441a);
-  box-shadow: inset 0 0 0 1px #64300e, inset 0 2px #ffdd91, 0 1px 5px black;
-}
+#overlay .forge-bag .fb-carry .fb-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+html:root[data-ui=b][data-style] #overlay .window .fb-carry .fb-status { color: #ffe0a3; }
+html:root[data-ui=b][data-style] #overlay .window .fb-carry .fb-status.loss { color: #ffa58a; }
+/* 結果訊息借用負重列，格子不會因為訊息出現而移動。 */
+#overlay .forge-bag .fb-carry:has(.fb-status:not(:empty)) > :not(.fb-status),
+#overlay .forge-bag .fb-carry .fb-status:empty { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 #overlay .forge-bag button:hover { border-color: #f3ad5e; filter: brightness(1.24); }
 #overlay .forge-bag button:active { filter: brightness(.85); }
 #overlay .forge-bag :focus-visible { outline: 2px solid #fff1b7; outline-offset: -3px; }
-/* 依背包內框計算。兩排 44px 加羊皮版格距與留白需 110px，第三排需 160px。 */
-@container (height < 426px) {
-  html[data-ui=b] #overlay .window.forge-bag .fb-grid {
-    padding-block: 3px;
-    row-gap: 4px;
-    grid-auto-rows: minmax(30px, 1fr);
-  }
-}
-@container (height < 476px) {
-  #overlay .forge-bag .fb-extra { display: none; }
-}
 #overlay .forge-bag .fb-tile[draggable=true] { cursor: grab; }
 #overlay .forge-bag .fb-tile[draggable=true]:active { cursor: grabbing; }
-#overlay .forge-bag .fb-tile[data-enhance=safe] { border-color: #f4cc78; box-shadow: inset 0 0 8px #e9ac425e; }
-#overlay .forge-bag .fb-tile[data-enhance=risk] { border-color: #ff8169; box-shadow: inset 0 0 8px #d83d3066; }
-#overlay .forge-bag .fb-tile[data-enhance=invalid] { opacity: .5; cursor: not-allowed; }
+html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=safe] { border-color: #ffd877; box-shadow: inset 0 0 0 2px #e9ac42, inset 0 0 14px #ffc85a88; }
+html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=risk] { border-color: #ff8169; box-shadow: inset 0 0 0 2px #d8493a, inset 0 0 14px #ff5a4688; }
+html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=invalid] { opacity: .4; }
+html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-tile[data-sale=blocked] { opacity: .4; }
+/* 賣單裡的格子蓋上「賣」字，和左邊賣單同一個藍色。 */
+html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-tile[data-sale=in] {
+  border-color: #a9d2ea;
+  background: radial-gradient(ellipse at bottom, #356582, #172c3a);
+  box-shadow: inset 0 0 0 2px #5d9cc0;
+}
+html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-tile[data-sale=in]::after {
+  content: '賣';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  padding: 0 4px;
+  font: 700 13px/18px system-ui, sans-serif;
+  color: #fff;
+  background: #24455c;
+  pointer-events: none;
+}
 
 #overlay .fb-tip {
   position: fixed;
@@ -310,10 +245,12 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-html[data-ui=b] #overlay .window.forge-bag .fb-status:has(.fb-deltas) {
-  padding-inline: 10px 2px;
-  line-height: 18px;
+
+@media (min-width: 1280px) {
+  #overlay .forge-bag.window { --bag-width: 468px; --bag-columns: 7; }
 }
-#overlay .forge-bag:not(.fb-expanded) .fb-wear > :not([data-testid=item-bonuses],.fb-wearing) {
-  display: none;
+@media (max-height: 640px), (max-width: 1130px) {
+  html[data-ui=b] #overlay .window.forge-bag { grid-template-rows: 36px 24px 36px minmax(0, 1fr); }
+  html[data-ui=b] #overlay .forge-bag .fb-tabs { padding-block: 2px; }
+  html[data-style="2"] #overlay .forge-bag .fb-grid { grid-auto-rows: 50px; }
 }

@@ -1,0 +1,65 @@
+html:root[data-ui=b] #overlay .window:has(> .item-card) { z-index: 6; }
+html[data-ui=b] #overlay .window > .item-card {
+  position: absolute;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  color: #f0e2c6;
+  background: linear-gradient(#1d120bd9, #120b07eb), var(--hide);
+  border: 1px solid #c9954f;
+  outline: 2px solid #1c0f07;
+  box-shadow: inset 0 0 0 2px #3b2414, 0 8px 20px #0009;
+  font: 14px/1.5 system-ui, "PingFang TC", sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+#overlay .item-card .ic-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#overlay .item-card .ic-head { display: flex; align-items: center; gap: 12px; padding: 0 28px 8px 0; border-bottom: 1px solid #6d4c2c; }
+#overlay .item-card .ic-head > .icon { flex: none; width: 60px; height: 60px; object-fit: contain; filter: drop-shadow(0 3px 4px #000); }
+#overlay .item-card .ic-title { min-width: 0; color: #cfb892; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-title strong { display: block; font: 700 18px/1.3 var(--serif); color: #ffe6b5; }
+#overlay .item-card .ic-title span { display: block; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-title strong.rarity-uncommon { color: #9fdca6; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-title strong.rarity-rare { color: #9ccbf5; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-title strong.rarity-epic { color: #d9b0f5; }
+#overlay .item-card .ic-lines { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; }
+#overlay .item-card .ic-deltas { display: flex; flex-direction: column; margin-block: 2px; padding: 4px 8px; background: #0006; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .gain { color: #9be3a4; font-weight: 700; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .loss { color: #ffa38c; font-weight: 700; }
+#overlay .item-card .ic-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
+#overlay .item-card .ic-actions:empty { display: none; }
+html:root[data-ui=b][data-style] #overlay .window .item-card :is(button, select) {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #8f6a40;
+  border-radius: 0;
+  color: #f6e3bd;
+  background: #38241a;
+  box-shadow: none;
+  font: 600 14px/1.2 var(--serif);
+  cursor: pointer;
+}
+html:root[data-ui=b][data-style] #overlay .window .item-card select { flex: 1; min-width: 0; color-scheme: dark; }
+html:root[data-ui=b][data-style] #overlay .window .item-card button:enabled:hover { border-color: #ffd58a; background: #5a3421; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-primary { flex: 1; min-width: 96px; background: #7a2a1d; border-color: #d99a5c; color: #fff2d4; }
+html:root[data-ui=b][data-style] #overlay .window .item-card .ic-primary:disabled { background: #2e2825; color: #ffd0aa; border-color: #79553a; cursor: not-allowed; }
+html:root[data-ui=b][data-style] #overlay .window .item-card > button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 20px/1 system-ui;
+}
+@media (max-height: 560px) {
+  html[data-ui=b] #overlay .window > .item-card { padding: 8px 10px; line-height: 1.35; }
+  #overlay .item-card .ic-head > .icon { width: 44px; height: 44px; }
+  #overlay .item-card .ic-actions { padding-top: 8px; }
+}

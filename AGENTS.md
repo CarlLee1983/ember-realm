@@ -65,7 +65,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 測試
 
-- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下一隻甲蟲得 7 點經驗）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、每個掉寶條目的機率落在稀有度的機率帶內、史詩只在首領掉寶表、無孤兒道具、每個練功區有目標裝備、怪物隨區域成長）、`src/core/zones-content.test.ts` 驗證目標裝備的覆蓋與成長規則與首領資料、`src/core/boss.test.ts` 用小型資料驗證首領的重生間隔與經驗、金幣、掉寶結算、`src/core/balance-boss.test.ts` 跑前三區首領平衡模擬（見「平衡」，約 3 到 4 分鐘；整程與完整種子組移到 `pnpm run test:balance-chain` 與 `pnpm run test:balance-full`）、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致、`src/core/stats.test.ts` 直接驗證畫面也會呼叫的純函式 `nextThreshold`（門檻提示的查表結果）、`src/core/enhance.test.ts` 的預覽段直接驗證 `previewEnhance` 與 `src/core/enhancement.test.ts` 驗證 `enhancedName`、`effectiveBonuses`（畫面強化視窗與背包資訊也會呼叫這幾個純函式，成功率、安全與否與顯示名稱必須與核心一致，所以直接對字面值斷言；強化動作本身仍只走 `createGame`）。
+- 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下一隻甲蟲得 7 點經驗）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、每個掉寶條目的機率落在稀有度的機率帶內、史詩只在首領掉寶表、無孤兒道具、每個練功區有目標裝備、怪物隨區域成長）、`src/core/zones-content.test.ts` 驗證目標裝備的覆蓋與成長規則與首領資料、`src/core/boss.test.ts` 用小型資料驗證首領的重生間隔與經驗、金幣、掉寶結算、`src/core/balance-boss.test.ts` 跑前三區首領平衡模擬（見「平衡」，約 3 到 4 分鐘；整程與完整種子組移到 `pnpm run test:balance-chain` 與 `pnpm run test:balance-full`）、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致、`src/core/stats.test.ts` 直接驗證畫面也會呼叫的純函式 `nextThreshold`（門檻提示的查表結果）、`src/core/enhance.test.ts` 的預覽段直接驗證 `previewEnhance` 與 `src/core/enhancement.test.ts` 驗證 `enhancedName`、`effectiveBonuses`（畫面的強化點選與背包資訊也會呼叫這幾個純函式，成功率、安全與否與顯示名稱必須與核心一致，所以直接對字面值斷言；強化動作本身仍只走 `createGame`）。
 - E2E 只測瀏覽器行為（載入、點擊、狀態改變）。開發／測試模式下 `window.__ember` 提供快照與格子座標換算，另有 `forceRandom(value|null)` 把核心亂數固定成某個值（掉寶等抽選要確定結果時用），正式建置不存在。
 
 ## 存檔
@@ -209,24 +209,25 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 以 960×540 為遊戲座標，地塊是 64×32 菱形，底部面板高 96。畫面依視窗等比例縮放，畫布像素密度由 `view-density.ts` 依裝置決定，在 2 至 4 倍之間。`actor-shadow.ts` 從目前的完整動作格繪製投影與腳邊接觸陰影，位於地表與角色之間。
 
-- `overlay/forge-hud.ts` 在底部訊息欄上方固定左紅 HP、右藍 MP。狀態列與同伴列在上方避讓視窗，不移動血魔條。用 `e2e/hud-stability.spec.ts` 驗證開關視窗及縮放。
+- `overlay/forge-hud.ts` 的底部面板左欄由上而下是姓名職業、等級與經驗、HP、MP、金幣負重飽食，中間整塊是訊息欄。經驗條與負重列只留一行，放不下時省略排在後面的項目，等級、經驗百分比與警示優先保留。經驗文字與角色視窗共用 `exp-text.ts`。狀態列與同伴列在上方避讓視窗，不移動血魔條。用 `e2e/hud-stability.spec.ts` 驗證開關視窗及縮放。
 
-- 主視窗左右兩槽（`window-slots.ts`）：左槽放 NPC 服務（商店、倉庫、祭司、傳送師、招募官、守衛、任務 NPC）、技能（K）、任務紀錄（J）、選項（O）、裝備（E）、強化與限時傳送清單，右槽放角色（C）與背包（I）；視窗打開時 `claimSlot(root, 槽位, close)` 登記自己，同槽原本開著的就被關掉（取代），所以同時最多兩個主視窗（角色與背包不能並排），`close` 要能重複呼叫。位置在 `overlay.css` 的 `.slot-left`／`.slot-right`（`createLiveWindow` 第三個參數自動加類別，其餘視窗在 class 裡寫 `slotClass`）。`view-frame.ts` 每幀把畫布在瀏覽器裡的位置寫成 `--view-left`、`--view-right`、`--view-top`、`--view-height`（底部面板以上的高度），槽位視窗貼著畫布、高度上限是 `--view-height` 減邊距（內容超出捲動，底部面板永遠看得到）。建角、重置配點與確認的全螢幕彈出層（`.scrim`）不屬於槽位。
+- 主視窗左右兩槽（`window-slots.ts`）：左槽放 NPC 服務（商店、倉庫、祭司、傳送師、招募官、守衛、任務 NPC）、技能（K）、任務紀錄（J）、選項（O）、裝備（E）與限時傳送清單，右槽放角色（C）與背包（I）；視窗打開時 `claimSlot(root, 槽位, close)` 登記自己，同槽原本開著的就被關掉（取代），所以同時最多兩個主視窗（角色與背包不能並排），`close` 要能重複呼叫。位置在 `overlay.css` 的 `.slot-left`／`.slot-right`（`createLiveWindow` 第三個參數自動加類別，其餘視窗在 class 裡寫 `slotClass`）。`view-frame.ts` 每幀把畫布在瀏覽器裡的位置寫成 `--view-left`、`--view-right`、`--view-top`、`--view-height`（底部面板以上的高度），槽位視窗貼著畫布、高度上限是 `--view-height` 減邊距（內容超出捲動，底部面板永遠看得到）。建角、重置配點與確認的全螢幕彈出層（`.scrim`）不屬於槽位。
 - 確認元件（`confirm-dialog.ts` 的 `confirmDialog`）：遮罩、說明、確認與取消鈕、Esc 取消（捕獲階段攔下，確認開著時 Esc 只關確認），同時只開一個，確認鈕與對話框名稱都是 `label`；解散同伴、強化過線、賣出與丟棄強化裝備、放棄任務都走它，取消不送指令。解除形態（點狀態圖示列的形態圖示，見「戰鬥畫面」）也走它。
 - 同伴列（`overlay/companion-bar.ts`，DOM 常駐、不是視窗，預設在畫布左上角；沒有同伴整個不存在）：標頭「名額 已用 / 總額」（快照 `companionSlots`），每個同伴一列（圖示借用怪物圖塊、名稱、HP 條與文字、剩餘分鐘、護盾與增益標籤、跟隨／攻擊／待命／解散四鈕，按鈕名稱帶同伴名稱，目前模式 `aria-pressed`），兩個以上多「全部」列。隊伍較長時只有同伴清單可以捲動，標頭、「全部」列與攻擊點選提示都留在可見範圍內。指令一律送 `companion-command`。HP 條與護盾每幀就地更新，結構（同伴、模式、分鐘、增益、訊息）變了才重建，所以按鈕不會在點擊中途消失。攻擊在玩家已鎖定怪物（`player.target`）時直接下令，否則進入點選模式（`companion-targeting.ts`：純畫面狀態，`body.picking-companion-target` 讓畫布游標變準星，`scene.ts` 的下一次點擊點到怪物才下令、點空地不走路，Esc 或同伴消失就取消）；解散走確認元件。左槽開啟時，同伴列移到右側。左右同開時排在中間，依視窗大小調整。測試識別：`companion-bar`、`companion-slots`、`companion-row`（`data-companion-id`）、`companion-all`、`companion-hp`、`companion-minutes`、`companion-buff`、`companion-shield`、`companion-message`；`e2e/companion-bar.spec.ts` 驗收。
 - 配點畫面共用 `src/render/overlay/allocator.ts`（建角畫面與角色資訊視窗）與 `stat-preview.ts`（十三項衍生數值清單 `createStatList`、門檻提示 `createThresholdHint`）：預覽一律呼叫核心的 `deriveStats`，「再 N 點：近戰傷害…」的門檻由核心純函式 `nextThreshold(屬性, 值, 職業)`（`src/core/stats.ts`）給出，畫面不讀斷點表、不重寫公式；累計加成不變的斷點不算門檻，沒有下一個門檻時顯示「已沒有更高的門檻」。
 - 建角畫面 `forge-create.ts` 在同一頁選職業、性別、名稱及配點，送出 `create-character { name, classId, gender, points }`。切換職業保留各自的配點草稿。配點讀該職業的建角點數與各屬性建角上限；角色資訊視窗列名稱、職業、等級、經驗、HP／MP、「餘燼精華 已用／上限」、負重、五項屬性、十三項衍生數值、「同伴名額 已用／總額」、「形態」（只在變身時出現，寫名稱與剩餘分鐘）與「未分配點數」，有點數時可預覽並確認；被拒原因（`rejectMessages`，`src/render/overlay/labels.ts`）顯示在視窗訊息欄或場景訊息欄。
 - 重置彈出層（`reset-window.ts`）比照建角畫面：屬性預覽、十三項衍生數值與門檻提示都有，剩餘量分成「建角點數」「升級點數」「餘燼精華點數」三個顯示（升級池與精華池在核心裡合成「其餘點數」，畫面分配時先扣升級池）；測試識別都帶 `reset-` 前綴，才不會和同時開著的角色視窗撞名。
 - 倍率下拉的段數讀 `rateRules.steps`；舊版存檔的說明、保留確認與匯入被拒的版本不符訊息見「存檔」。
-- 強化視窗（`enhance-window.ts`）：背包的「使用」或快捷欄按強化卷軸，核心回 `needs-target`（不消耗）時開啟（背包視窗直接呼叫 `openEnhance`，快捷欄數字鍵經 `tapRejections` 轉成 `overlay.onRejected(reason, command)`，由 `scrollOf` 從指令找出卷軸）。列出該卷軸能強化的裝備（身上與背包，背包同階同名合成一列），每列「+N 名稱 → +N+1」、成功率與「（安全）」，已到上限的灰顯並寫原因；成功率、安全與否與拒絕原因全取核心匯出的 `previewEnhance`，規則資料經 `Game.enhancementRules` 給畫面。安全線內單擊「強化」直接送 `enhance`；過線先彈統一的確認元件（見「畫面」的確認元件，寫明成功率與「失敗會毀損」，取消不送指令）。結果由 `overlay.onEvent` 收到的 `enhanced` 事件用 `describeEvent` 顯示在視窗訊息行（成功綠、毀損紅），同時進訊息欄；卷軸用完視窗自己關閉，目標與卷軸數依快照即時更新。
-- 背包視窗：裝備欄與清單顯示「+N 名稱」、含強化的有效加成、下一階成功率（`enhance-info.ts` 的 `itemDetails`，兩處共用）、等級不足寫明最低等級（`level-requirement`）、強化卷軸寫明可強化類別、安全線與熾燃加幾階（`scroll-info`）；丟棄與賣出強化階大於 0 的裝備前彈 `confirm-dialog.ts` 的確認。測試識別：`enhance-target`（`data-selected`）、`enhance-scrolls`、`enhance-message`、`item-bonuses`、`item-next-step`。
+- 強化點選（`enhance-pick.ts`）：背包的「使用」或快捷欄按強化卷軸，核心回 `needs-target`（不消耗）時進入（背包直接呼叫 `openEnhance`，快捷欄數字鍵經 `tapRejections` 轉成 `overlay.onRejected(reason, command)`，由 `scrollOf` 從指令找出卷軸），只打開背包，不另開清單。`body.picking-enhance` 讓游標變成卷軸，背包格子與裝備視窗的欄位以 `data-enhance`（`safe`／`risk`／`invalid`）標色，滑過顯示成功率與強化後數值；成功率、安全與否與拒絕原因全取核心匯出的 `previewEnhance`，規則資料經 `Game.enhancementRules` 給畫面。點一件用一張：安全線內立即送 `enhance`，過線先彈確認（寫明成功率與「失敗會毀損」，取消不送指令），點到不能強化的只說明原因、卷軸仍在手上。Esc、「取消」或關背包就放下卷軸。雙擊的第二下不得穿上、卸下或再用一張。結果由 `bag.onEvent` 收到的 `enhanced` 事件顯示在背包訊息行。驗收見 `e2e/enhance.spec.ts`。
+- 背包視窗：裝備欄與清單顯示「+N 名稱」、含強化的有效加成、下一階成功率（`enhance-info.ts` 的 `itemDetails`，兩處共用）、等級不足寫明最低等級（`level-requirement`）、強化卷軸寫明可強化類別、安全線與熾燃加幾階（`scroll-info`）；丟棄與賣出強化階大於 0 的裝備前彈 `confirm-dialog.ts` 的確認。測試識別：`item-bonuses`、`item-next-step`。
 - 強化成功與毀損在角色身上冒浮動文字（`強化成功 +N`、`毀損！`）。`window.__ember.hud().floats` 回報最近 50 則浮動文字（Phaser 畫的，DOM 看不到，E2E 靠它）。
 
-- `forge-bag.ts` 支援移入或聚焦預覽、雙擊使用補給或裝備，`forge-gear.ts` 提供獨立裝備視窗。指定戒指格時用 `statsIfEquippedByIndex` 比較該格。穿卸一律送 `equip`／`unequip` 指令。`e2e/pack-direct.spec.ts` 驗證預覽與連續替換。
-- `forge-trade.ts` 讓購買和倉庫列按顯示數量直接成交。預設買一件、存取整疊，手動調整數量同步到該列，快捷存入避開配方保留量。雙擊品名僅可免費存一件，購買與取出必須按明示的按鈕。驗收見 `e2e/transfer-direct.spec.ts`。
-- `trade-pointer.ts` 防止連點同一位置時誤買、誤賣或誤取補位物品。快捷鈕的鍵盤操作不受滑鼠防連點影響，成交後仍可用上下鍵移動焦點。
-- 商店的「賣出」頁單擊品名勾選，雙擊或按「賣 1」只出售該列一件。批次賣單保留其他品項的數量和報價。收銀前檢查是否仍在同一交易、庫存與保留材料是否足夠，強化品另行確認。用 `e2e/quick-sale.spec.ts` 和 `e2e/sale-direct.spec.ts` 驗證實際點擊及篩選。
-- `sale-preview.ts` 在滑鼠移入或鍵盤聚焦時顯示用途與單價，不更改勾選。裝備比較依背包的道具 ID 與強化階取出 `statsIfEquipped`。同名異階、售罄接續與窄版由 `e2e/sale-preview.spec.ts` 驗證。
+- `forge-bag.ts` 支援移入或聚焦預覽、雙擊使用補給或裝備，`forge-gear.ts` 提供獨立裝備視窗（左欄數值，右側剪影上擺圖示格）。單擊格子時，兩個視窗都用 `item-card.ts` 在視窗外側跳出資訊卡（完整比較與操作按鈕），點別處或 Esc 收起，Esc 先收卡再關窗；卡片不得蓋住同一視窗的格子。背包沒有下方說明區，操作結果寫在負重列的 `role=status`，格子不因訊息移動；空格數依視窗高度補滿。強化點選與賣出頁不開資訊卡。指定戒指格時用 `statsIfEquippedByIndex` 比較該格。穿卸一律送 `equip`／`unequip` 指令。`e2e/pack-direct.spec.ts` 驗證預覽與連續替換。
+- 商店「購買」頁（`shop-buy.ts`）是圖示格子：單擊跳 `item-card.ts` 資訊卡（說明、換裝比較、數量與購買），雙擊買 1 件，方向鍵換格。視窗與資訊卡在購買頁期間不重建，每幀由回傳的 refresh 就地更新，所以回血或成交不會打斷輸入。成交結果寫在格子下方的 `role=status`，差額與不能買的原因寫在購買鈕上方並固定留一行，按鈕不移位。分類、報價與成交前的重新核對在 `shop-shelf.ts`。驗收見 `shop-shelf.test.ts`、`e2e/shop-buy.spec.ts`、`e2e/trade-width.spec.ts`。
+- `forge-trade.ts` 是商店與倉庫的外框，並負責倉庫列：按顯示數量直接存取，預設整疊，手動調整數量同步到該列，快捷存入避開配方保留量。雙擊品名僅可免費存一件，取出必須按明示的按鈕。驗收見 `e2e/transfer-direct.spec.ts`。
+- `trade-pointer.ts` 防止連點同一位置時誤存或誤取補位物品。快捷鈕的鍵盤操作不受滑鼠防連點影響，成交後仍可用上下鍵移動焦點。
+- 切到商店的「賣出」頁會並排打開背包，左邊（`shop-window.ts`）只列賣單，道具一律從背包格子點選：單擊加入、再點移出，雙擊的第二下不算，這時不穿裝、不喝藥、不直接成交。堆疊道具加入整疊可售數量，裝備一次一件。背包經 `ShopWindow.sale()` 拿到的 `SaleDesk` 改賣單，離開賣出頁就是 `undefined`。按「賣出所選」才成交，收銀前檢查是否仍在同一交易、庫存與保留材料是否足夠，強化品另行確認。用 `e2e/pack-sale.spec.ts` 驗證。
+- 賣出頁開著時，背包的滑過提示另寫單價與不能賣的原因，裝備比較沿用背包自己的 `comparison`。`stock-preview.ts` 的 `itemUsage` 是背包與商店共用的用途說明。
 
 ## 世界畫面
 
@@ -244,7 +245,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 裝有彈藥時，底部角色欄會顯示箭矢數量。
 - 戰鬥傷害數字只在訊息欄出現。浮動提示包含未命中、反擊成功（`counter-struck`）、護盾吸收（`shield-absorbed`）。飛行動畫（`projectile.ts`）由畫面自己畫：`attack` 事件帶 `magic` 畫法術球、帶 `ranged` 畫箭，從出手的一方飛到被打的格子。
 - 範圍預覽（`skill-preview.ts`）：滑鼠停在快捷欄的範圍技能（技能資料有 `shape`）上時，畫出圓形的格子或直線，受影響的怪物腳下加圈；誰會被打到由核心的 `affectedMonsters` 算，畫面不重寫範圍規則。
-- 形態選單（`overlay/form-window.ts`，左槽）：背包的「使用」或快捷欄按變身卷軸，核心回 `needs-form`（不消耗）時開啟（背包視窗直接呼叫，快捷欄經 `tapRejections` 轉給 `overlay.onRejected`，與強化視窗同一條路）。列出核心純函式 `selectableForms`（階不高於卷軸、角色等級達標）給的形態。先列人型，由高階到低階，同階優先列出符合手中武器的形態。詳情含獵場位置、外觀、階數、修正（`form-text.ts describeModifiers`，取形態資料不換算）、可用武器類別與技能集規則；按「變身」才送 `use-item` 帶 `formId`，成功關窗、被拒顯示在視窗訊息行。測試識別 `form-option`（`data-form-id`）、`form-tier`、`form-modifiers`。`e2e/forms.spec.ts` 驗收。
+- 形態選單（`overlay/form-window.ts`，左槽）：背包的「使用」或快捷欄按變身卷軸，核心回 `needs-form`（不消耗）時開啟（背包視窗直接呼叫，快捷欄經 `tapRejections` 轉給 `overlay.onRejected`，與強化點選同一條路）。列出核心純函式 `selectableForms`（階不高於卷軸、角色等級達標）給的形態。先列人型，由高階到低階，同階優先列出符合手中武器的形態。詳情含獵場位置、外觀、階數、修正（`form-text.ts describeModifiers`，取形態資料不換算）、可用武器類別與技能集規則；按「變身」才送 `use-item` 帶 `formId`，成功關窗、被拒顯示在視窗訊息行。測試識別 `form-option`（`data-form-id`）、`form-tier`、`form-modifiers`。`e2e/forms.spec.ts` 驗收。
 - E2E 觀察入口：`window.__ember.hud()`（`HudReport`：HP 文字、箭數、畫過的飛行動畫數、預覽的怪物 id、快捷欄目前頁與被形態封鎖的格子、怪物頭上的烙痕層數）與 `clientPointOfHotbarSlot(index)`（把滑鼠移到目前頁的某格）；這些內容是 Phaser 畫的、DOM 看不到，所以走場景的報告（狀態圖示列是 DOM，直接看測試識別）。`art().playerTexture` 回報玩家目前畫的圖（形態換外觀）。
 
 ## 音效與靜音

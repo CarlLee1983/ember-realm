@@ -96,7 +96,7 @@ test('已達裝備等級仍顯示最低等級，強化長名稱不擠壓重量�
   const bag = await openBag(page, level41)
   for (const [width, height] of [[960, 432], [960, 540], [1440, 810]]) {
     await page.setViewportSize({ width, height })
-    await expect(bag).toHaveCSS('width', '404px')
+    await expect(bag).toHaveCSS('width', width < 1280 ? '404px' : '468px')
     await selectPackItem(page, '風主羽氅')
     await expect(bag).toContainText(/史詩.*防具.*最低 41 級.*重量 2/)
     await expect(bag.getByTestId('item-bonuses')).toBeInViewport({ ratio: 1 })
@@ -107,44 +107,101 @@ test('已達裝備等級仍顯示最低等級，強化長名稱不擠壓重量�
     const weight = await bag.getByText('重量 3', { exact: true }).boundingBox()
     const bonus = await bag.getByTestId('item-bonuses').boundingBox()
     if (!name || !level || !weight || !bonus) throw new Error('缺少裝備資訊')
-    expect(name.x + name.width).toBeLessThan(weight.x)
-    expect(Math.max(name.y + name.height, level.y + level.height, weight.y + weight.height)).toBeLessThanOrEqual(bonus.y)
+    expect(name.y + name.height).toBeLessThanOrEqual(level.y)
+    expect(level.y + level.height).toBeLessThanOrEqual(weight.y)
+    expect(weight.y + weight.height).toBeLessThanOrEqual(bonus.y)
     await expect(bag.getByTestId('item-bonuses')).toBeInViewport({ ratio: 1 })
     await expect(bag.getByRole('button', { name: '穿上+10 刃舞者的燼舞迴旋刃' })).toBeInViewport({ ratio: 1 })
   }
 })
 
-test('背包預設精簡，展開比較時保留穿上按鈕的位置', async ({ page }) => {
-  const bag = await openBag(page)
-  await selectPackItem(page, '餘燼長劍')
-  const grid = bag.locator('.fb-grid')
-  // 換尺寸會重建動作列，在同一個瀏覽器工作內定位並讀取，避免跨幀量到已移除的按鈕。
-  const equipBox = () => page.evaluate(() => {
-    const button = document.querySelector('.forge-bag button[aria-label="穿上餘燼長劍"]')
-    if (!button) throw new Error('找不到穿上餘燼長劍按鈕')
-    const { x, y, width, height } = button.getBoundingClientRect()
-    if (!button.isConnected || !width || !height) throw new Error('找不到可見的穿上按鈕')
-    return { x, y, width, height }
+for (const [width, height, visible] of [[1440, 810, 49], [960, 540, 24], [960, 432, 12]]) {
+  test(`${width}×${height} 背包至少看得到 ${visible} 格，資訊卡不遮格子也不推動版面`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    const bag = await openBag(page)
+    const grid = (await bag.locator('.fb-grid').boundingBox())!
+    const shown = await bag.locator('.fb-tile').evaluateAll((tiles, bottom) =>
+      tiles.filter(tile => tile.getBoundingClientRect().bottom <= bottom).length, grid.y + grid.height)
+    expect(shown).toBeGreaterThanOrEqual(visible)
+    const card = bag.getByRole('group', { name: '道具資訊' })
+    await expect(card).toHaveCount(0)
+    await selectPackItem(page, '餘燼長劍')
+    await expect(card).toBeInViewport({ ratio: 1 })
+    await expect(card.getByText('近戰命中 35 → 38 (+3)')).toBeInViewport({ ratio: 1 })
+    await expect(card.getByRole('button', { name: '穿上餘燼長劍' })).toBeInViewport({ ratio: 1 })
+    const box = (await card.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual((await bag.boundingBox())!.x)
+    expect(await bag.locator('.fb-grid').boundingBox()).toEqual(grid)
   })
-  const position = await equipBox()
-  const height = (await grid.boundingBox())!.height
-  expect(height).toBeGreaterThanOrEqual(220)
-  const details = bag.getByRole('button', { name: '道具詳情' })
-  await details.click()
-  await expect(bag.getByText('近戰命中 35 → 38 (+3)')).toBeInViewport({ ratio: 1 })
-  await expect(bag.getByTestId('item-next-step')).toBeInViewport({ ratio: 1 })
-  expect(await equipBox()).toEqual(position)
-  await details.click()
-  expect((await grid.boundingBox())!.height).toBe(height)
-  for (const height of [540, 432]) {
-    await page.setViewportSize({ width: 960, height })
-    await expect.poll(async () => (await grid.boundingBox())!.height).toBeLessThan(height === 540 ? 150 : 70)
-    const before = await equipBox()
-    await details.click()
-    expect((await grid.boundingBox())!.height).toBeGreaterThanOrEqual(36)
-    expect(await equipBox()).toEqual(before)
-    await details.click()
-  }
+}
+
+test('拖曳道具後資訊卡不會自己跳回來；按住 Enter 只喝一瓶', async ({ page }) => {
+  const bag = await openBag(page, { ...save, inventory: { ...save.inventory, pack: [{ itemId: 'hp-potion', quantity: 5 }] } })
+  const card = page.getByRole('group', { name: '道具資訊' })
+  const quantity = async () => (await snapshotOf(page)).inventory.pack[0].quantity
+  await selectPackItem(page, 'HP 藥水')
+  await card.getByRole('button', { name: '使用HP 藥水' }).focus()
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect(await quantity()).toBe(4)
+  await bag.getByRole('button', { name: 'HP 藥水', exact: true }).dragTo(page.locator('.shortcut-grid button').first())
+  await expect(card).toHaveCount(0)
+  await page.keyboard.press('F5')
+  await expect.poll(quantity).toBe(3)
+  await expect(bag.getByRole('button', { name: 'HP 藥水', exact: true })).toHaveText('3')
+  await expect(card).toHaveCount(0)
+})
+
+test('裝備資訊卡在數值變動時保留按鈕，按到一半的卸下仍有效，焦點回到裝備格', async ({ page }) => {
+  await openBag(page, { ...save, hotbar: [{ kind: 'skill', skillId: 'ash-ward' }, ...emptyHotbar.slice(1)] })
+  await page.keyboard.press('KeyE')
+  await page.getByTestId('slot-body').click()
+  const remove = page.getByRole('button', { name: '卸下皮背心' })
+  await remove.hover()
+  const before = (await snapshotOf(page)).character!.derived
+  await page.mouse.down()
+  await page.keyboard.press('F5')
+  await expect.poll(async () => (await snapshotOf(page)).character!.derived).not.toEqual(before)
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await page.mouse.up()
+  await expect(page.getByTestId('slot-body')).toHaveAccessibleName(/空/)
+  await expect(page.getByTestId('slot-body')).toBeFocused()
+})
+
+test('從資訊卡開重置屬性視窗，一次 Esc 就關掉它', async ({ page }) => {
+  await openBag(page, { ...save, inventory: { ...save.inventory, pack: [{ itemId: 'attribute-reset', quantity: 1 }] } })
+  await page.getByRole('dialog', { name: '背包' }).getByTestId('pack-item').click()
+  await page.getByRole('group', { name: '道具資訊' }).getByRole('button', { name: /^使用/ }).click()
+  await expect(page.locator('.reset-window')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.reset-window')).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: '背包' })).toBeVisible()
+})
+
+test('資訊卡點別處或按 Esc 收起，背包留著；從裝備視窗點身上的裝備也用同一種卡', async ({ page }) => {
+  const bag = await openBag(page)
+  const card = page.getByRole('group', { name: '道具資訊' })
+  await selectPackItem(page, '餘燼長劍')
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  await expect(bag).toBeVisible()
+
+  await bag.getByRole('button', { name: '生鏽短劍', exact: true }).press('Enter')
+  await expect(card).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(bag.getByRole('button', { name: '生鏽短劍', exact: true })).toBeFocused()
+
+  await selectPackItem(page, '生鏽短劍')
+  await page.keyboard.press('KeyE')
+  await page.getByTestId('slot-body').click()
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('皮背心')
+  await card.getByRole('button', { name: '卸下皮背心' }).click()
+  await expect(card).toHaveCount(0)
+  await expect(page.getByTestId('slot-body')).toHaveAccessibleName(/空/)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.window')).toHaveCount(1)
 })
 
 test('背包視窗列出道具、重量與金幣；穿上前顯示新舊數值比較', async ({ page }) => {
@@ -254,8 +311,8 @@ test('裝備欄是人形排列：十格裝備（戒指兩格）加彈藥欄，�
   expect(ammo.x + ammo.width).toBeLessThanOrEqual(offhand.x + 1)
   expect(Math.abs(weapon.y - offhand.y)).toBeLessThan(2)
   expect(necklace.x).toBeGreaterThan(body.x)
-  expect(ring1.y).toBeGreaterThan(ring0.y)
-  expect(Math.abs(ammo.y - feet.y)).toBeLessThan(2)
+  expect(ring1.x).toBeGreaterThan(ring0.x)
+  expect(ammo.y + ammo.height).toBeLessThanOrEqual(feet.y + 1)
 })
 
 test('雙手武器在手上時副手格顯示被占用，沒有卸下按鈕；換成單手武器後副手格恢復可用', async ({ page }) => {

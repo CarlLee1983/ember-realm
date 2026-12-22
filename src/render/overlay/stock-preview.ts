@@ -1,23 +1,19 @@
 import { checkUse } from '../../core/consumables'
 import { selectableForms } from '../../core/forms'
 import type { Game, Snapshot } from '../../core/game'
-import type { PackEntrySnapshot } from '../../core/inventory'
 import type { ItemInfo } from '../../core/items'
 import { growthRules } from '../../data/character'
 import { items } from '../../data/items'
 import { recipes } from '../../data/smith'
 import { buffItemHint } from '../buff-text'
-import { kindLabels, rarityLabels } from '../item-labels'
 import { el } from './dom'
-import { scrollText } from './enhance-info'
-import { itemName } from './item-parts'
+import { bonusText, scrollText } from './enhance-info'
 import { learnStatusLabels, rejectMessages } from './labels'
-import { tradePreview } from './trade-preview'
+import { stockPane, tradePreview } from './trade-preview'
 
-function usage(game: Game, {item,learn}: Pick<PackEntrySnapshot, 'item' | 'learn'>) {
+/** 沒有數值加成的道具能做什麼；背包與商店共用同一句說明。 */
+export function itemUsage(game: Game, item: ItemInfo) {
   const use = game.enhancementRules.items[item.id]?.use
-  if (learn) return learnStatusLabels[learn.status] + ' · ' + learn.name +
-    (learn.minLevel === null ? '' : ' · 最低 ' + learn.minLevel + ' 級')
   switch (use?.kind) {
     case 'restore': return use.hp ? '回復 HP ' + use.hp : '回復 MP ' + use.mp
     case 'eat': return '飽食度 +' + use.satiety
@@ -49,36 +45,33 @@ function usage(game: Game, {item,learn}: Pick<PackEntrySnapshot, 'item' | 'learn
     (products.length > 3 ? '等 ' + products.length + ' 種裝備' : '')
 }
 
+const skillTaught = (game: Game, snapshot: Snapshot, item: ItemInfo) => {
+  const use = game.enhancementRules.items[item.id]?.use
+  if (use?.kind !== 'learn-skill') return
+  const skill = snapshot.classSkills.find(entry => entry.id === use.skillId)
+  return {skill, text: skill
+    ? learnStatusLabels[skill.status] + ' · 最低 ' + skill.minLevel + ' 級'
+    : learnStatusLabels['class-not-allowed']}
+}
+
+/** 滑過商品格時的一行說明。 */
+export const stockHint = (game: Game, snapshot: Snapshot, item: ItemInfo) =>
+  bonusText(item) ?? skillTaught(game, snapshot, item)?.text ?? itemUsage(game, item)
+
 /** 買入前就能核對效果。未持有的技能書也依目前職業的技能清單顯示學習限制。 */
 export function stockPreview(game: Game, snapshot: Snapshot, item: ItemInfo) {
   if (item.kind === 'weapon' || item.kind === 'armor' || item.kind === 'ammo') {
     return tradePreview(game, snapshot, item)
   }
-  const pane = el('div', {class:'gear-preview', role:'region', 'aria-label':'商品說明', tabindex:'0', 'data-control':'preview'},
-    itemName(item), el('div', {}, rarityLabels[item.rarity] + ' · ' + kindLabels[item.kind]))
-  const use = game.enhancementRules.items[item.id]?.use
-  if (use?.kind === 'learn-skill') {
-    const skill = snapshot.classSkills.find(entry => entry.id === use.skillId)
-    pane.append(el('div', {class:skill?.status === 'learnable' ? 'quote-gain' : 'quote-loss'}, skill
-      ? learnStatusLabels[skill.status] + ' · 最低 ' + skill.minLevel + ' 級'
-      : learnStatusLabels['class-not-allowed']))
+  const pane = stockPane()
+  const taught = skillTaught(game, snapshot, item)
+  if (taught) {
+    const {skill, text} = taught
+    pane.append(el('div', {class:skill?.status === 'learnable' ? 'quote-gain' : 'quote-loss'}, text))
     if (skill) pane.append(el('div', {}, skill.description))
   } else {
-    const detail = usage(game, {item, learn:null})
-    if (detail) pane.append(el('div', {class:'stock-usage'}, detail))
+    const detail = itemUsage(game, item)
+    if (detail) pane.append(el('div', {}, detail))
   }
   return {pane}
-}
-
-export function showSalePreview(game: Game, pane: HTMLElement, row: PackEntrySnapshot, price: string) {
-  const {item} = row
-  pane.replaceChildren(itemName(item), el('div', {class:'sale-unit'}, price + ' · 單重 ' + item.weight))
-  pane.scrollTop = 0
-  if (item.kind === 'weapon' || item.kind === 'armor' || item.kind === 'ammo') {
-    return tradePreview(game,game.snapshot(),item,pane).refresh
-  }
-  const detail = usage(game,row)
-  pane.append(el('div', {}, [rarityLabels[item.rarity], kindLabels[item.kind],
-    ...(item.minLevel ? ['最低 ' + item.minLevel + ' 級'] : [])].join(' · ')))
-  if (detail) pane.append(el('div', {class:'sale-usage'}, detail))
 }

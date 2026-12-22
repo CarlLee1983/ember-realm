@@ -42,28 +42,24 @@ html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,
 }
 html[data-ui=b][data-style="2"] #overlay .forge-trade header{padding:4px 8px;margin:-4px -7px 8px}
 html[data-style="2"] #overlay .window header h2{font:700 20px/1.2 var(--serif);color:#fee5b6;letter-spacing:3px}
-html[data-style="2"] #overlay .window :is(.fb-grid,.fb-tabs,.fb-actions,.fb-title,.fb-preview,.fb-status,.book-body,.book-list,.book-tabs,.book-actions,.book-banner,.book-note,.book-title,.book-detail,.trade-list,.trade-meta,.trade-balances,.trade-summary,.trade-foot){
+html[data-style="2"] #overlay .window :is(.fb-grid,.fb-tabs,.book-body,.book-list,.book-tabs,.book-actions,.book-banner,.book-note,.book-title,.book-detail,.trade-list,.trade-meta,.trade-balances,.trade-summary,.trade-foot){
   background:transparent;color:var(--ink);border-color:var(--paper-edge);box-shadow:none
 }
 html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs){background:#d7c19c;border-bottom:1px solid var(--paper-edge);padding-inline:8px;gap:4px}
 html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs) button{background:transparent;border:0;color:var(--faded);box-shadow:none;text-shadow:none;font-family:var(--serif);font-weight:700}
 html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs) button[aria-pressed=true]{color:var(--seal);box-shadow:inset 0 -3px var(--seal);background:#f3e6ca}
 html[data-style="2"] #overlay .window :is(.fb-grid,.book-list,.trade-list){background:#d4bc95;box-shadow:inset 0 2px 4px #4f311333;scrollbar-color:#8b6541 #d9c7a5}
-html[data-style="2"] #overlay .forge-bag .fb-grid{padding:8px;gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-style="2"] #overlay .forge-bag .fb-grid{padding:8px;gap:6px}
 html[data-style="2"] #overlay .forge-bag .fb-grid .fb-tile{background:#c5ac85;border:1px dashed #98754e;color:#573e2d;text-shadow:none;box-shadow:none}
 html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile{background:#edddbf;border:1px solid #97774e;box-shadow:inset 0 0 0 2px #f6ead2}
-html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile img{width:34px;height:34px;filter:drop-shadow(0 1px 1px #4a241555)}
+html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile img{width:44px;height:44px;filter:drop-shadow(0 1px 1px #4a241555)}
 html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile[aria-pressed=true]{background:#fff4d8;border:2px solid var(--seal);box-shadow:inset 0 0 0 2px #f1b77d}
 html[data-style="2"] #overlay .forge-bag .fb-grid .fb-tile b{background:var(--seal);color:white;padding:0 4px;font-size:12px;text-shadow:none}
-html[data-style="2"] #overlay .forge-bag .fb-preview{background:var(--paper)}
-html[data-style="2"] #overlay .forge-bag .fb-title strong{font-size:20px}
-html[data-style="2"] #overlay .forge-bag .fb-lines,html[data-style="2"] #overlay .forge-bag .fb-wearing{color:var(--faded)}
-html[data-style="2"] #overlay .forge-bag :is(.gain,.fb-comparison),html[data-style="2"] #overlay .forge-trade .trade-note{color:var(--teal);font-weight:700}
-html[data-style="2"] #overlay .forge-bag .fb-status{padding-inline:16px;background:#e0cba8}
-html[data-style="2"] #overlay .window :is(.loss,.trade-warning,.book-warning,.message,.fb-status.loss,.trade-note.trade-warning){color:#88241b;font-weight:700}
-html[data-style="2"] #overlay .window :is(.fb-actions,.book-actions,.trade-action){border-color:var(--paper-edge);gap:8px}
+html[data-style="2"] #overlay .forge-trade .trade-note{color:var(--teal);font-weight:700}
+html[data-style="2"] #overlay .window :is(.loss,.trade-warning,.book-warning,.message,.trade-note.trade-warning){color:#88241b;font-weight:700}
+html[data-style="2"] #overlay .window :is(.book-actions,.trade-action){border-color:var(--paper-edge);gap:8px}
 html[data-style="2"] #overlay .window :is(button,select,input){background:#f4e6c9;border-color:#805e3f;color:var(--ink);box-shadow:none;color-scheme:light;text-shadow:none}
-html[data-style="2"] #overlay .window :is(.fb-primary,.trade-submit,.book-actions button,header button){background:var(--seal);color:#fff5da;border-color:#60361b;text-shadow:none;box-shadow:inset 0 0 0 1px #ad6a4b}
+html[data-style="2"] #overlay .window :is(.trade-submit,.book-actions button,header button){background:var(--seal);color:#fff5da;border-color:#60361b;text-shadow:none;box-shadow:inset 0 0 0 1px #ad6a4b}
 html[data-style="2"] #overlay .window button:enabled:hover{filter:none;outline:2px solid #af6436;outline-offset:-2px}
 html[data-style="2"] #overlay .window :is(button,input,select):focus-visible{outline:3px solid #2a767d;outline-offset:-3px}
 html[data-style="2"] #overlay .window :is(.book-body dl,.book-banner,.book-detail,.trade-summary){background:#f7eed7;color:var(--ink);box-shadow:none}
@@ -75,10 +71,10 @@ html[data-style="2"] #overlay .window :is(.item-name,.rarity-common,.trade-promp
 html[data-style="2"] #overlay .window .rarity-uncommon{color:#22522c}
 html[data-style="2"] #overlay .window .rarity-rare{color:#174e84}
 html[data-style="2"] #overlay .window .rarity-epic{color:#65398b}
-html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(h3,.remaining,.label,.hint,.note,.empty,.scroll-info,.scroll-count,.price,.where,.info,.stats dd,.stats dt,.item-name,.toggle-field,.actions .label){color:var(--ink)}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(h3,.remaining,.label,.hint,.note,.empty,.price,.info,.stats dd,.stats dt,.item-name,.toggle-field,.actions .label){color:var(--ink)}
 html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(dl,.atone,.commission,.items li,.quest,fieldset){background:#f7ecd2;color:var(--ink);border-color:#a68457}
-html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(.requirement,.reason,.message,.risky){color:#8d2a21}
-html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(.safe,.gain,.next,.rate.safe){color:#1c5c35}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(.requirement,.reason,.message){color:#8d2a21}
+html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) :is(.safe,.gain){color:#1c5c35}
 html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) [data-testid=atone-reputation]{color:var(--ink)!important}
 html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,.forge-trade,.forge-gear)) button:enabled{background:var(--seal);color:#fff2d7;box-shadow:inset 0 0 0 1px #9e6c4c}
 html[data-style="2"] #overlay .forge-entry{background:radial-gradient(ellipse,#4d3428,#160e0e);font-family:var(--serif)}
@@ -100,7 +96,6 @@ html[data-style="2"] #overlay .forge-entry button[type=submit]:enabled{backgroun
   html[data-style="2"] #overlay .realm-events{padding:4px 8px}
   html[data-style="2"] #overlay .realm-panel .identity{padding:0 4px}
 }
-html[data-style="2"] #overlay .forge-bag [data-testid=item-next-step]{color:var(--faded)}
 html[data-style="2"] #overlay .forge-entry :is(.traits,.roster) h3{text-shadow:none}
 html[data-style="2"] #overlay .book-summary dd[style]{color:var(--ink)!important}
 html[data-style="2"] #overlay .window [data-testid=info-reputation]{color:#3f2a20!important}
