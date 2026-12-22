@@ -1,0 +1,11 @@
+Sprite sheet for a 2D isometric RPG, semi-realistic painted game sprite, matching the reference character exactly in every panel: brown-maned brute with a bear face, short muzzle, small round ears, two upward ivory tusks, chestnut fur, near-black shaggy mane over neck and shoulders, hunched back, huge forearms, simple rope belt with a knot and a scrap of hide, bare clawed feet, and one crude heavy wooden club studded with iron nails with rope-wrapped grip. No tail, no armour, no second weapon. Camera identical in every panel: three-quarter front view, creature facing the lower left, seen from slightly above, warm key light from upper left. Every panel shows one complete whole creature with both feet and the whole club head visible, identical body size in every panel, feet on the same baseline within each row. Wide empty margin between panels; no figure or club may touch or cross into another panel or the image edge. Fully transparent background, no ground, no shadow, no motion blur, no effect trails, no text, no numbers, no grid lines, no border.
+
+Layout: exactly 8 poses in a regular grid of 4 columns and 2 rows, read left to right, top to bottom. These are consecutive frames of one heavy overhead club smash, all with the feet planted in the same place:
+1. idle stance, club resting on its right shoulder (viewer's left), one hand, other fist near the knee.
+2. wind-up begins: knees bend, club lifts just off the shoulder, free hand reaching up to the grip.
+3. club raised high behind the head, both hands on the grip.
+4. top of the swing: club held straight overhead with both hands, body stretched up, roaring.
+5. downswing: club passing forward over the head toward the lower left.
+6. IMPACT: club head smashed onto the ground in front of the creature toward the lower left, both hands on the grip, torso bent deeply forward, knees wide.
+7. follow-through: still low, club head resting on the ground, beginning to rise.
+8. recovery: standing up, swinging the club back up toward the right shoulder.
