@@ -517,7 +517,7 @@
 }
 
 canvas.attack-hover {
-  cursor: url("/illustrations/items/iron-sword.png") 6 45, pointer;
+  cursor: url("/illustrations/ui/attack-sword.png") 1 1, pointer;
 }
 
 /* 拿著強化卷軸時，整個畫面的游標都是那張卷軸。 */

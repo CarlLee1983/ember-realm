@@ -20,7 +20,7 @@ test('地城三隻怪一起追到身旁時，逐隻點選都能切換鎖定劍�
     const foot = await page.evaluate(tile => window.__ember!.clientPointOf(tile), monster)
     await page.mouse.move(foot.x, foot.y - 32)
     await page.clock.runFor(32)
-    await expect(canvas).toHaveCSS('cursor', /iron-sword/)
+    await expect(canvas).toHaveCSS('cursor', /\/illustrations\/ui\/attack-sword\.png/)
     await page.mouse.click(foot.x, foot.y - 32)
     await page.clock.runFor(48)
     expect((await snapshotOf(page)).player.target).toBe(monster.id)

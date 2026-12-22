@@ -144,6 +144,8 @@ export class MonsterViews {
   private readonly targetBars: Phaser.GameObjects.Graphics
   private readonly sword: Phaser.GameObjects.Image
   private readonly targetName: Phaser.GameObjects.Text
+  hoverName: { id: number; name: string } | null = null
+  private readonly hoverLabel: Phaser.GameObjects.Text
   private readonly debris: Debris
 
   constructor(
@@ -153,10 +155,29 @@ export class MonsterViews {
     this.debris = new Debris(scene)
     this.targetBars = scene.add.graphics().setDepth(panelDepth - 1)
     this.sword = scene.add.image(0, 0, itemIcon('iron-sword')).setDisplaySize(swordRadius * 2, swordRadius * 2).setDepth(panelDepth - 1).setVisible(false)
-    this.targetName = scene.add
+    const createLabel = () => scene.add
       .text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 })
       .setOrigin(0.5, 1)
       .setDepth(panelDepth - 1)
+    this.targetName = createLabel()
+    this.hoverLabel = createLabel().setVisible(false)
+  }
+
+  /** 在滑鼠指到的怪物頭上顯示名稱；已鎖定的怪物有自己的名條，不重複顯示。 */
+  hover(id: number | null) {
+    const view = id === null || id === this.targetBar?.id ? undefined : this.views.get(id)
+    this.hoverName = view ? { id: view.monster.id, name: view.monster.name } : null
+    this.hoverLabel.setVisible(!!view)
+    if (!view) return
+    const at = project(view.monster)
+    this.writeName(this.hoverLabel, view.monster, at.x, at.y - view.bounds.height - targetBar.gap)
+  }
+
+  private writeName(label: Phaser.GameObjects.Text, monster: MonsterSnapshot, x: number, y: number) {
+    label
+      .setText(monster.name)
+      .setColor(monster.behaviour === 'aggressive' ? aggressiveMark.name : textColors.body)
+      .setPosition(x, y)
   }
 
   get targetSword() {
@@ -276,6 +297,7 @@ export class MonsterViews {
     this.fading.clear()
     this.debris.clear()
     this.hideTarget()
+    this.hover(null)
   }
 
   private hideTarget() {
@@ -339,7 +361,7 @@ export class MonsterViews {
       // 傷害事件已先出手，同幀只留第一次。狀態技或無人中招仍朝施法中心動作。
       const spell = spells.find(e => e.monsterId === monster.id)
       const overhead = overheadSmashes.has(monster.kind)
-      // 舉棒蓄力的重擊在結算當下從下揮格接起，不退回起手。
+      // 舉棒前搖的重擊在結算當下從下揮格接起，不退回起手。
       if (spell) this.attackToward(monster.id, project(spell.tiles?.at(-1) ?? spell.center), overhead ? now - (releaseMs - 40) : now, 'spell', at)
       const duration = impacts?.get(monster.id)
       if (duration) view.sprite.receiveImpact(now, duration)
@@ -406,10 +428,7 @@ export class MonsterViews {
     this.targetBars
       .fillStyle(palette.hpFill)
       .fillRect(at.x - targetBar.width / 2, top, (targetBar.width * hp) / monster.maxHp, targetBar.height)
-    this.targetName
-      .setText(monster.name)
-      .setColor(monster.behaviour === 'aggressive' ? aggressiveMark.name : textColors.body)
-      .setPosition(at.x, top - 2)
+    this.writeName(this.targetName, monster, at.x, top - 2)
     this.drawSword(monster, at, top, height, player)
   }
 

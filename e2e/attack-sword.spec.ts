@@ -7,15 +7,51 @@ test('滑鼠移到可點的甲蟲上才顯示劍尖游標，移到底欄即還�
   const { monsters: [beetle], player } = await snapshotOf(page)
   const point = await page.evaluate(tile => window.__ember!.clientPointOf(tile), beetle)
   await page.mouse.move(point.x, point.y - 5)
-  await expect(canvas).toHaveCSS('cursor', /iron-sword\.png"\) 6 45, pointer/)
+  const swordUrl = new URL('/illustrations/ui/attack-sword.png', page.url()).href
+  const cursor = `url("${swordUrl}") 1 1, pointer`
+  await expect(canvas).toHaveCSS('cursor', cursor)
+  const size = await page.evaluate(async src => {
+    const image = new Image()
+    image.src = src
+    await image.decode()
+    return [image.naturalWidth, image.naturalHeight]
+  }, swordUrl)
+  expect(size).toEqual([32, 32])
   const ground = await page.evaluate(tile => window.__ember!.clientPointOf(tile), player)
   await page.mouse.move(ground.x, ground.y)
   await expect(canvas).toHaveCSS('cursor', 'auto')
   await page.mouse.move(point.x, point.y - 5)
-  await expect(canvas).toHaveCSS('cursor', /iron-sword/)
+  await expect(canvas).toHaveCSS('cursor', cursor)
   const bounds = (await canvas.boundingBox())!
   await page.mouse.move(point.x, bounds.y + bounds.height - 8)
   await expect(canvas).toHaveCSS('cursor', 'auto')
+})
+
+test('指到怪物就在牠頭上顯示名稱，移開消失，鎖定後只留名條', async ({ page }) => {
+  await page.clock.install()
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  await page.clock.pauseAt(new Date(Date.now() + 1000))
+  const { monsters: [first, second], player } = await snapshotOf(page)
+  const art = () => page.evaluate(() => window.__ember!.art())
+  const pointAt = async (tile: { x: number; y: number }, lift = 0) => {
+    const point = await page.evaluate(tile => window.__ember!.clientPointOf(tile), tile)
+    await page.mouse.move(point.x, point.y - lift)
+    await page.clock.runFor(48)
+  }
+  await pointAt(player)
+  expect((await art()).hoverName).toBeNull()
+
+  await pointAt(first, 5)
+  expect(await art()).toMatchObject({ hoverName: { id: first.id, name: '灰燼甲蟲' }, targetBar: null })
+  await pointAt(player)
+  expect((await art()).hoverName).toBeNull()
+
+  await clickTile(page, first)
+  await page.clock.runFor(48)
+  await pointAt((await snapshotOf(page)).monsters.find(monster => monster.id === first.id)!, 5)
+  expect(await art()).toMatchObject({ hoverName: null, targetBar: { id: first.id } })
+  await pointAt((await snapshotOf(page)).monsters.find(monster => monster.id === second.id)!, 5)
+  expect(await art()).toMatchObject({ hoverName: { id: second.id }, targetBar: { id: first.id } })
 })
 
 test('追擊時移開滑鼠仍有鎖定劍標，換怪時移到另一隻，點地時消失', async ({ page }) => {

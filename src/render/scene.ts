@@ -58,6 +58,7 @@ export interface ArtReport {
   readonly lastSlash: Slash | null
   readonly targetBar: MonsterViews['targetBar']
   readonly targetSword: MonsterViews['targetSword']
+  readonly hoverName: MonsterViews['hoverName']
   readonly playerPose: Pose
   /** 玩家目前畫的圖（紋理鍵）：依職業、裝備、攻擊姿勢與形態切換。 */
   readonly playerTexture: string
@@ -354,7 +355,9 @@ export class WorldScene extends Phaser.Scene {
     // 鏡頭與怪物會移動，即使指標停住也要用當幀的遮擋和點選範圍。
     const pointer = this.input.activePointer
     const canvas = this.game.canvas
-    const hover = canvas.matches(':hover') && this.overWorld(pointer) && this.hitAt(pointer).monsterId !== null
+    const hoveredId = canvas.matches(':hover') && this.overWorld(pointer) ? this.hitAt(pointer).monsterId : null
+    const hover = hoveredId !== null
+    this.monsters.hover(hoveredId)
     if (spellTargeting.pending()) spellTargeting.hoverMonster(hover)
     canvas.classList.toggle('attack-hover', hover && !spellTargeting.pending() && companionTargeting.pending() === null)
     paintHearthRing(shown)
@@ -455,6 +458,7 @@ export class WorldScene extends Phaser.Scene {
       lastSlash: this.lastSlash,
       targetBar: this.monsters.targetBar,
       targetSword: this.monsters.targetSword,
+      hoverName: this.monsters.hoverName,
       playerPose: this.player.pose(this.now),
       playerTexture: this.player.texture,
       playerFrame: this.player.frame(this.now),

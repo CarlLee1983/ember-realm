@@ -1,6 +1,8 @@
 # 餘燼之地素材清單
 
-## 施法游標與飛行特效
+## 攻擊游標、施法游標與飛行特效
+
+滑鼠移到可攻擊的怪物時，顯示 `public/illustrations/ui/attack-sword.png`。這把銀白短劍由專案 imagegen（`gpt-image-2.6-sunburst`）原創，經 ImageMagick 縮製為 32 × 32 透明 PNG。點擊熱點在左上方的劍尖（1, 1）。點擊後的鎖定標記仍用鐵劍道具圖示。
 
 施法的金環與指向怪物的紅環採地格的 2:1 斜視投影，由 `src/render/overlay/overlay.css` 內嵌 SVG 繪製。火矢、火球、烈焰風暴、冰封、睡眠、沉默的飛行動畫由 `src/render/flight-spell.ts` 在遊戲內繪製，每種六幀，抵達怪物時彈體消失。這些效果為本作原創，沒有引入外部圖檔。
 
@@ -10,7 +12,7 @@
 
 | 遊戲資料夾 | 內容 |
 | --- | --- |
-| `public/illustrations/` | 1047 張立繪、場景物件、圖鑑與示範素材 |
+| `public/illustrations/` | 1065 張立繪、場景物件、介面、圖鑑與示範素材 |
 | `public/art/`、`public/detail/` | 685 張標準尺寸圖與 799 張高解析圖，供場景、道具、裝備、技能及特效使用 |
 | `public/motion/` | 257 個基本外觀與 40 張附加姿勢預覽圖 |
 | `public/frames/`、`public/frames-hd/` | 349 組整身動作的標準、高解析雙版本，每組八格移動、八格出手或招呼 |
