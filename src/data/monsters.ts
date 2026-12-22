@@ -504,7 +504,7 @@ const originalKinds: MonsterKinds = {
     loot: {
       entries: [
         { itemId: 'slag-whirl', ratio: 0.9 },
-        { itemId: 'slag-lampstaff', ratio: 1.9 },
+        { itemId: 'slag-lampstaff', ratio: 1.5 },
         { itemId: 'golem-core', ratio: 2.4 },
         { itemId: 'magma-axe', ratio: 1.35 },
         { itemId: 'slag-mail', ratio: 1.35 },

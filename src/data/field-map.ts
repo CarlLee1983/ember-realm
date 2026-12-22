@@ -78,7 +78,7 @@ export const fieldMap = parseMap(
     { kind: 'scorch-mantis', at: { x: 4, y: 21 } },
     { kind: 'scorch-mantis', at: { x: 21, y: 23 } },
     { kind: 'moss-badger', at: { x: 9, y: 21 } },
-    { kind: 'ash-wolf', at: { x: 5, y: 29 } },
+    { kind: 'ash-wolf', at: { x: 2, y: 31 } },
     { kind: 'ash-wolf', at: { x: 17, y: 30 } },
     { kind: 'ember-crow', at: { x: 9, y: 34 } },
     { kind: 'web-spinner', at: { x: 20, y: 34 } },
