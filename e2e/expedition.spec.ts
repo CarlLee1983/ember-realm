@@ -22,9 +22,12 @@ test('新角色喝兩種藥水步行出城，擊倒甲蟲自動收取甲殼，�
   expect((await snapshotOf(page)).monsters.some(m => m.id === beetle.id)).toBe(false)
   expect(await page.evaluate(() => window.__ember!.hud().floats)).not.toContainEqual(expect.stringMatching(/^[-−]?\d+$/))
 
-  const mark = { x: 12, y: 7 }
-  const point = await worldPoint(page, 'field', mark)
-  await walkTo(page, point)
+  // 野外怪物會巡邏，另外點一格地面可能點到正好走到那裡的怪（變成攻擊牠，停在旁邊）。記點直接用打完甲蟲站定的那一格。
+  await expect.poll(async () => (await snapshotOf(page)).player.destination).toBeNull()
+  const { x, y } = (await snapshotOf(page)).player
+  const point = { x, y }
+  const origin = await worldPoint(page, 'field', { x: 0, y: 0 })
+  const mark = { x: x - origin.x, y: y - origin.y }
   const hunt = await snapshotOf(page)
   await page.close()
   const next = await context.newPage()

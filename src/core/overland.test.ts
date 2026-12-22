@@ -72,7 +72,8 @@ it('兩段道路歸北側獵場，斷崖、水岸阻擋捷徑，原圖與道路�
 })
 
 it('封住副本門、NPC 後三城可達每一格，仍可接近所有 NPC 與入口', () => {
-  expect(free).toHaveLength(9026)
+  // f0abb18 的地貌翻修（池塘、樹叢、西北角林地）是刻意加的障礙，(6, 9) 填成水面後再少一格。
+  expect(free).toHaveLength(8974)
   expect(map.npcs).toHaveLength(26)
   for (const id of ['town', 'ferry', 'keep']) {
     const d = distancesFrom(blocked, [physicalMap(world, id).spawn])
@@ -94,7 +95,8 @@ it('七條接壤均有至少兩格可走，引路可雙向到達，不多接其�
   }
   const expected = ['town/field', 'field/highlands', 'field/ferry', 'ferry/wastes', 'wastes/keep', 'keep/marsh', 'marsh/canyon']
   expect([...borders.keys()]).toEqual(expected)
-  expect([...borders.values()]).toEqual([17, 9, 2, 28, 2, 2, 28])
+  // 首條接壤 15 格：野外西北角的林地佔掉世界座標 x = 2、3 兩格，道路不受影響。
+  expect([...borders.values()]).toEqual([15, 9, 2, 28, 2, 2, 28])
   const finder = new Pathfinder(blocked)
   const routes = new Set<string>()
   for (const { id } of outdoorRegions(world)) for (const p of connectionsFrom(world, id)) {
@@ -145,7 +147,8 @@ it('戶外獵物與首領生成點可達、跨區留距，近深野外首領仍�
   expect(closest).toBeGreaterThanOrEqual(monsterRules.minSpawnSpacing)
   const entrances = free.filter(p => p.y === 20 && isWalkable(blocked, { x: p.x, y: 19 }))
   const d = distancesFrom(blocked, entrances)
-  for (const [lo, hi, boss, normal] of [[20, 48, 32, 28], [48, 76, 56, 53]]) {
+  // 野外深處最遠的一般怪因 f0abb18 的新障礙多繞兩步（53 到 55），仍比首領的 56 近。
+  for (const [lo, hi, boss, normal] of [[20, 48, 32, 28], [48, 76, 56, 55]]) {
     const inZone = ({ at }: { at: Tile }) => owner(at) === 'field' && at.y >= lo && at.y < hi
     expect(d.get(key(map.bossSpawns.find(inZone)!.at))).toBe(boss)
     expect(Math.max(...map.monsterSpawns.filter(inZone).map(s => d.get(key(s.at))!))).toBe(normal)
