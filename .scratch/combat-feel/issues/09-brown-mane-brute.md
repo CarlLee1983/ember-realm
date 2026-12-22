@@ -19,3 +19,13 @@
 - [ ] 美術三方一致、內容、生成點與野生怪名單測試更新並通過
 - [ ] 地城六職業的按區平衡測試與整程平衡回歸通過；舊存檔可載入
 - [ ] 相關 e2e 通過，並交給使用者試玩，回饋記在 Comments
+
+## Comments
+
+2026-12-22 開工前交接：
+
+- 分兩步：先做美術（圖集、受擊圖、圖示），審過再接資料與玩法。分支 `combat-feel/brute`，種類 id `brown-mane-brute`。
+- 一併處理工單 06 留下的事：
+  - 下一廳怪加入北廳戰鬥。分支 `combat-feel/north-hall` 的 f21e509 已把熔渣蝙蝠移到 (2, 13) 並加測試，未併入，因為焰語者 3 種子湊裝平均變 1.78 小時（10 種子 1.42）。重排南段後重量。(14, 8) 仍會引到熔岩小鬼 (17, 14)。
+  - 審查整理：`town.test.ts`、`north-hall.test.ts` 用 `endsWith('-skeleton')` 判斷北廳骷髏，改成共用明確清單，避免同字尾的新怪被豁免；`monsters-wildlife.ts:92`、`mercenaries.ts:44` 的改版歷史註解刪掉；`scaledLoot` 單一呼叫端可簡化；`surrounded` 回傳的 `game` 沒人用。
+- 測試規則：日常只跑 `pnpm test` 與 `pnpm run test:balance -t 地城`，不反覆試倍率或挑種子。整程平衡只在收尾跑一次。
