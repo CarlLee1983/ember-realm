@@ -197,5 +197,12 @@ test('地城圖可逐層預覽，分清回程、深入與實際步行', async ({
   await expect(atlas.locator('output')).toContainText('地城 → 沉鐘墓廊 → 封印地庫')
   await expect(atlas.getByRole('button', { name: '走向沉鐘墓廊出口' })).toBeVisible()
   await atlas.getByRole('button', { name: '回到目前位置' }).click()
+  await expect(atlas.getByRole('button', { name: '進入 沉鐘墓廊', exact: true })).toBeVisible()
+})
+
+test('站在封印地庫時，世界地圖可直接前往熔鐵巨像巢穴', async ({ page }) => {
+  await loadSave(page, wardenSave({ player: { mapId: 'vault', x: 5, y: 3 } }))
+  await page.keyboard.press('g')
+  const atlas = page.getByRole('dialog', { name: '世界地圖' })
   await expect(atlas.getByRole('button', { name: '前往熔鐵巨像巢穴' })).toBeVisible()
 })

@@ -12,12 +12,12 @@ for (const { name, transformed, hit } of [
       character: { ...character, level: 41, highestLevel: 41, hp: 350 },
       inventory: { ...inventory, equipment: { ...inventory.equipment, weapon: [{ itemId: 'rusty-sword', enhancement: 0 }] } },
       form: transformed ? { formId: 'knell-knight', remainingMs: 500_000 } : null,
-      player: { mapId: 'dungeon', x: 22, y: 30 },
+      player: { mapId: 'vault', x: 32, y: 28 },
     }))
     const audio = () => page.evaluate(() => window.__ember!.audio())
     await expect.poll(async () => (await audio()).impactsLoaded, { timeout: 20_000 }).toBe(true)
     await page.evaluate(roll => window.__ember!.forceRandom(roll), hit ? 0 : .999)
-    await clickTile(page, { x: 21, y: 31 })
+    await clickTile(page, { x: 33, y: 29 })
     if (hit) await expect.poll(async () => (await audio()).cues.hit ?? 0).toBeGreaterThan(0)
     else await expect.poll(() => messagesOf(page)).toContain('你的攻擊沒有命中熔鐵巨像')
     const { samples, cues } = await audio()

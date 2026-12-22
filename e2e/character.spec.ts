@@ -234,7 +234,7 @@ test.describe('角色資訊視窗', () => {
     await expect(page.getByTestId('info-name')).toHaveText('艾倫')
     await expect(page.getByTestId('info-class')).toHaveText('守爐衛')
     await expect(page.getByTestId('info-level')).toHaveText('1')
-    await expect(page.getByTestId('info-exp')).toHaveText('0 / 1500')
+    await expect(page.getByTestId('info-exp')).toHaveText('0 / 1,500　0.0%')
     await expect(page.getByTestId('info-hp')).toHaveText('110 / 110')
     await expect(page.getByTestId('info-mp')).toHaveText('34 / 34')
     await expect(page.getByTestId('info-essence')).toHaveText('0 / 5')

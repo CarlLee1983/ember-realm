@@ -36,7 +36,7 @@ test('野狼貼到正後方時，未鎖定的玩家名牌與雙槽也讓出狼�
   const save = wardenSave()
   await page.clock.install()
   await loadSave(page, wardenSave({
-    player: { mapId: 'field', x: 9, y: 33 },
+    player: { mapId: 'field', x: 5, y: 33 },
     character: { ...save.character, level: 70, highestLevel: 70, unspentPoints: 20, hp: 500 },
     inventory: { ...save.inventory, pack: [{ itemId: 'return-scroll', quantity: 1 }] },
     hotbar: save.hotbar.map((_, i) => i === 0 ? { kind: 'item', itemId: 'return-scroll' } : null),

@@ -214,7 +214,8 @@ test.describe('左右槽位', () => {
   })
 
   test('左槽一次一個、右槽一次一個：同槽開新的取代舊的，左右各一個可並存', async ({ page }) => {
-    await loadSave(page, lampSave)
+    // 站在招募官旁邊，右側的背包才不會蓋住招募官。
+    await loadSave(page, { ...lampSave, player: { mapId: 'town', x: 15, y: 8 } })
     const dialog = (name: string) => page.getByRole('dialog', { name, exact: true })
 
     await page.keyboard.press('KeyC')
