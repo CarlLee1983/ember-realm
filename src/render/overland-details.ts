@@ -191,9 +191,49 @@ const fieldBosses = [
   { id: 'packlord', x: 20, y: 50 },
 ] as const
 
+const fieldPois = [
+  { x: 7, y: 18, radius: 132 }, // 林間獵營
+  { x: 18.5, y: 27.5, radius: 124 }, // 深野舊哨塔
+] as const
+
 const wastesBoss = { x: 3, y: 50 } as const
 
-/** 繪製野外（近野外＋野外深處）地形依附聚落、界標、柔和車轍與首領巢穴。 */
+function isFieldPoiTile(lx: number, ly: number): boolean {
+  return (lx >= 6 && lx <= 8 && (ly === 17 || ly === 18))
+    || (lx >= 18 && lx <= 20 && (ly === 27 || ly === 28))
+}
+
+/** 連續世界座標微生態場（回傳約 [-1, 1]），讓花坡與暗灌木跨格連成大片有機斑塊。 */
+function biomeField(lx: number, ly: number, phase = 0): number {
+  const a = Math.sin(lx * 0.24 + ly * 0.17 + phase)
+  const b = Math.cos(lx * 0.13 - ly * 0.27 + phase * 1.7 + a * 0.55)
+  const c = Math.sin(lx * 0.41 + ly * 0.31 - phase * 0.9) * 0.35
+  return (a * 0.45 + b * 0.45 + c) / 1.25
+}
+
+function countNeighborTerrain(map: GameMap, tile: Tile, target: string): number {
+  let count = 0
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue
+      if (terrainAt(map, { x: tile.x + dx, y: tile.y + dy }) === target) count++
+    }
+  }
+  return count
+}
+
+function paintTinyDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  ctx.fillStyle = color
+  if (typeof ctx.arc === 'function') {
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  } else {
+    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+}
+
+/** 繪製野外（近野外＋野外深處）大面積微生態塗裝、林海底毯、地形依附聚落、界標、柔和車轍與首領巢穴。 */
 export function paintFieldDetails(
   ctx: CanvasRenderingContext2D,
   map: GameMap,
@@ -203,6 +243,101 @@ export function paintFieldDetails(
 ) {
   const fieldCells = tiles.filter(c => c.id === 'field')
   if (!fieldCells.length) return
+
+  // 第 0 層：大面積微生態斑塊（林海底毯、陽光花坡、暗灌木荒地、據點踩踏土場、路肩過渡）
+  ctx.save()
+  for (const { tile, local, terrain } of fieldCells) {
+    const at = project(tile)
+    const isDeep = local.y >= deepStart
+    const seed = hash2(local.x, local.y, 17)
+
+    // 連續林蔭底毯（將多格樹群融合成一片連續林海，保持柔和層次避免樹淡出時留下黑斑）
+    if (terrain === 'building' && !isFieldPoiTile(local.x, local.y)) {
+      groundHalo(ctx, at.x, at.y + 2, 62, isDeep ? 'rgba(14, 22, 14, 0.24)' : 'rgba(22, 32, 16, 0.20)', 'rgba(0,0,0,0)', 'source-over', 0.50)
+      groundHalo(ctx, at.x + 8, at.y + 6, 46, 'rgba(38, 34, 20, 0.14)', 'rgba(0,0,0,0)', 'source-over', 0.46)
+      continue
+    }
+
+    if (terrain !== 'grass') continue
+
+    const adjBuildingCount = countNeighborTerrain(map, tile, 'building')
+    const adjCliff = nearTerrain(map, tile, 'cliff', 1)
+    const adjWater = nearTerrain(map, tile, 'water', 1)
+    const adjRoad = nearTerrain(map, tile, 'road', 1)
+
+    // 樹林邊緣連續林蔭底色與落葉苔床
+    if (adjBuildingCount >= 2) {
+      groundHalo(ctx, at.x, at.y + 2, 50, isDeep ? 'rgba(16, 24, 15, 0.22)' : 'rgba(24, 34, 18, 0.16)', 'rgba(0,0,0,0)', 'source-over', 0.50)
+      for (let i = 0; i < 4; i++) {
+        const s = hash2(local.x * 7 + i, local.y * 11 + i, 61)
+        const lx = at.x + ((s % 42) - 21)
+        const ly = at.y + (((s >>> 5) % 18) - 9)
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(66, 52, 28, 0.30)' : 'rgba(38, 44, 22, 0.28)'
+        ctx.fillRect(lx, ly, 2.2, 1.3)
+      }
+    }
+
+    // 自然路肩暈染（柔和土霧過渡，弱化道路與草地切邊）
+    if (adjRoad) {
+      groundHalo(ctx, at.x, at.y, 44, isDeep ? 'rgba(86, 70, 44, 0.24)' : 'rgba(116, 98, 62, 0.22)', 'rgba(0,0,0,0)', 'source-over', 0.50)
+    }
+
+    // 獵營與舊哨塔踩踏土場
+    for (const poi of fieldPois) {
+      const d = Math.hypot(local.x - poi.x, local.y - poi.y)
+      if (d <= 2.6) {
+        const fade = Math.max(0.18, 1 - d / 2.8)
+        groundHalo(ctx, at.x, at.y + 1, 56, `rgba(112, 92, 58, ${(0.34 * fade).toFixed(2)})`, 'rgba(112, 92, 58, 0)', 'source-over', 0.50)
+        if (d < 1.9 && seed % 2 === 0) {
+          for (let i = 0; i < 3; i++) {
+            const s = hash2(local.x * 5 + i, local.y * 9 + i, 79)
+            ctx.fillStyle = i === 0 ? 'rgba(136, 118, 88, 0.36)' : 'rgba(56, 44, 30, 0.30)'
+            ctx.fillRect(at.x + ((s % 34) - 17), at.y + (((s >>> 5) % 14) - 7), 2.0, 1.4)
+          }
+        }
+      }
+    }
+
+    // 近野外陽光野花草坡（呼應說話之島西側花坡，直接融入草皮筆觸）
+    if (!isDeep && !adjCliff && !adjWater && !adjRoad && adjBuildingCount <= 1) {
+      const meadowScore = biomeField(local.x, local.y, 0.6)
+      if (meadowScore > 0.24) {
+        const intensity = Math.min(1, (meadowScore - 0.24) / 0.55)
+        groundHalo(ctx, at.x, at.y, 56, `rgba(154, 150, 72, ${(0.16 * intensity).toFixed(2)})`, 'rgba(154, 150, 72, 0)', 'source-over', 0.52)
+        const count = 3 + Math.floor(intensity * 5)
+        for (let i = 0; i < count; i++) {
+          const s = hash2(local.x * 13 + i, local.y * 7 + i, 103)
+          const fx = at.x + ((s % 46) - 23)
+          const fy = at.y + (((s >>> 6) % 20) - 10)
+          const r = 1.0 + ((s >>> 11) % 9) * 0.1
+          const color = i % 3 === 0 ? 'rgba(182, 156, 198, 0.62)' : i % 3 === 1 ? 'rgba(229, 220, 184, 0.64)' : 'rgba(216, 188, 102, 0.60)'
+          paintTinyDot(ctx, fx, fy + 0.9, r * 1.15, 'rgba(34, 42, 20, 0.36)')
+          paintTinyDot(ctx, fx, fy, r, color)
+        }
+      }
+    }
+
+    // 野外深處暗灌木荒地（呼應說話之島妖魔瞭望塔大片暗橄欖褐低叢）
+    if (isDeep && !adjWater && !adjRoad) {
+      const scrubScore = biomeField(local.x, local.y, 2.3)
+      if (scrubScore > 0.14) {
+        const intensity = Math.min(1, (scrubScore - 0.14) / 0.55)
+        groundHalo(ctx, at.x, at.y, 62, `rgba(34, 38, 22, ${(0.22 * intensity).toFixed(2)})`, 'rgba(34, 38, 22, 0)', 'source-over', 0.52)
+        groundHalo(ctx, at.x + 6, at.y - 2, 48, `rgba(68, 54, 34, ${(0.18 * intensity).toFixed(2)})`, 'rgba(68, 54, 34, 0)', 'source-over', 0.48)
+        const tufts = 4 + Math.floor(intensity * 5)
+        for (let i = 0; i < tufts; i++) {
+          const s = hash2(local.x * 11 + i, local.y * 13 + i, 131)
+          const tx = at.x + ((s % 48) - 24)
+          const ty = at.y + (((s >>> 6) % 22) - 11)
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(28, 35, 22, 0.52)' : i % 3 === 1 ? 'rgba(46, 52, 30, 0.48)' : 'rgba(74, 65, 41, 0.42)'
+          ctx.fillRect(tx - 2, ty, 4.2 + ((s >>> 10) % 3), 1.8)
+          ctx.fillStyle = 'rgba(18, 22, 14, 0.34)'
+          ctx.fillRect(tx - 1, ty + 1.4, 3.6, 1.0)
+        }
+      }
+    }
+  }
+  ctx.restore()
 
   ctx.save()
   for (const { tile, local, terrain } of fieldCells) {
@@ -249,15 +384,19 @@ export function paintFieldDetails(
 
     if (terrain !== 'grass') continue
 
-    // 2. 近野外 ↔ 野外深處主幹道兩側界標（y = deepStart, x = 10 或 13）
-    if (local.y === deepStart && (local.x === 10 || local.x === 13)) {
-      groundHalo(ctx, at.x, at.y - 2, 36, 'rgba(232, 138, 48, 0.18)', 'rgba(232, 138, 48, 0)', 'screen')
-      if (details) {
-        drawEmbeddedSprite(ctx, details, local.x === 10 ? 3 : 5, at.x, at.y + 4, {
-          width: 40, height: 30, biome, flip: local.x === 13, alpha: 0.90, anchorY: 0.84, seed,
-        })
+    // 2. 近野外 ↔ 野外深處主幹道兩側界標（動態跟隨實際道路邊緣）
+    if (local.y === deepStart) {
+      const roadRight = terrainAt(map, { x: tile.x + 1, y: tile.y }) === 'road'
+      const roadLeft = terrainAt(map, { x: tile.x - 1, y: tile.y }) === 'road'
+      if (roadRight || roadLeft) {
+        groundHalo(ctx, at.x, at.y - 2, 36, 'rgba(232, 138, 48, 0.18)', 'rgba(232, 138, 48, 0)', 'screen')
+        if (details) {
+          drawEmbeddedSprite(ctx, details, roadRight ? 3 : 5, at.x, at.y + 4, {
+            width: 40, height: 30, biome, flip: roadLeft, alpha: 0.90, anchorY: 0.84, seed,
+          })
+        }
+        continue
       }
-      continue
     }
 
     // 3. 首領領域敘事（以柔和焦土／苔土層次為主，外緣僅點綴極少融合物件避免搶焦點）

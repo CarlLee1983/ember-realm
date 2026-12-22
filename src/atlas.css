@@ -69,6 +69,7 @@ dialog.ember-atlas[open] {display:grid}
 .ember-atlas svg {display:block;width:100%;height:100%;filter:drop-shadow(0 4px 4px #62331654)}
 .ember-atlas .stamp {cursor:pointer}
 .ember-atlas .stamp:hover circle,.ember-atlas .stamp.selected circle {fill:#be430a;stroke:#fff;stroke-width:.22}
+.ember-atlas .stamp:hover polygon,.ember-atlas .stamp.selected polygon {fill:#2d915c;stroke:#fff;stroke-width:.20}
 .ember-atlas .legend {justify-content:center;flex-wrap:wrap;font-weight:600;color:#1a4237;font-size:14px}
 .ember-atlas .legend span:nth-child(2) {color:#7e2c16}
 .ember-atlas .legend span:nth-child(3) {color:#103b4a}

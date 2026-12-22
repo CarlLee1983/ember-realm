@@ -38,3 +38,13 @@ test('回燈塔的船形地標可引路到望海臺，路線不必經過守夜�
   // 守夜人不主動攻擊。自動引路沿牆走，不進入塔心的三格熄光範圍。
   expect(Math.min(...route.map(cell => chebyshev(cell,area.bossSpawns[0].at)))).toBeGreaterThan(3)
 })
+
+test('野外的三個具名地標皆可通行，並可從北門一路走到', () => {
+  const area = atlasRegion(world, 'field')
+  expect(area.landmarks?.map(mark => mark.label)).toEqual(['林間獵營', '深野舊哨塔', '東岸映月池'])
+  const finder = new Pathfinder(area)
+  for (const mark of area.landmarks!) {
+    const route = finder.findNearest(huntWorld.maps.field.spawn, mark.at)
+    expect(route.at(-1), mark.label).toEqual(mark.at)
+  }
+})

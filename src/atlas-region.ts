@@ -18,7 +18,12 @@ export function atlasRegion(world: World, id: string): GameMap & { landmarks?: L
     while (regionAt(world,link.to,{ x, y:region.y + height }) === id) height++
   }
   const terrain = map.terrain.slice(region.y,region.y + height).map(row => row.slice(region.x,region.x + region.width))
-  return { ...area, height, terrain }
+  const landmarks: Landmark[] | undefined = id === 'field' ? [
+    { at: { x: 8, y: 19 }, label: '林間獵營' },
+    { at: { x: 17, y: 28 }, label: '深野舊哨塔' },
+    { at: { x: 25, y: 15 }, label: '東岸映月池' },
+  ] : undefined
+  return { ...area, height, terrain, ...(landmarks ? { landmarks } : {}) }
 }
 
 /** 先檢查圖幅，避免點擊留白時誤選到相鄰地區的可走格。 */

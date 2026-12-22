@@ -201,6 +201,12 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (size === 3) return tile.x < 18 ? 'props/ash-tree' : 'props/shrine'
     return ['props/stall', 'props/ash-tree', 'props/ferry-cargo'][Math.floor((tile.x - 15) / 2)] ?? 'props/stall'
   }
+  if (id === 'field') {
+    if (tile.x === 6 && tile.y === 17 && size === 2) return 'props/tent'
+    if (tile.x === 8 && tile.y === 18 && size === 1) return 'props/campsite'
+    if (tile.x === 18 && tile.y === 27 && size === 2) return 'props/tower'
+    if (tile.x === 20 && tile.y === 27 && size === 1) return 'props/watch-fire'
+  }
   if (region === 'meadow') {
     if (tile.x > 24 && seed % 3 !== 0) return 'props/pine'
     return seed % 2 === 0 ? 'props/ash-tree' : 'props/oak-tree'

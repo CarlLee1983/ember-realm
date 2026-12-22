@@ -491,16 +491,47 @@ class MapSection {
       const plinth = id === 'crypt' && terrain === 'ruin' && size > 1
       const footY = at.y - (tree?.rise ?? (wall && !display ? 26 : plinth ? 6 : 0))
       const isOverlandTree = (id === 'field' || id === 'highlands') && ['props/ash-tree', 'props/oak-tree', 'props/pine', 'props/dead-pine'].includes(path)
+      const isFieldPoi = id === 'field' && ['props/tent', 'props/campsite', 'props/tower', 'props/watch-fire'].includes(path)
       const isDeepTree = id === 'field' && local.y >= deepStart
       const treeTone: 'meadow' | 'field' | 'summit' = tree ? 'summit' : isDeepTree ? 'field' : 'meadow'
-      const groundDetails = isOverlandTree && this.scene.textures.exists(fieldGroundDetailsKey) ? this.image(fieldGroundDetailsKey) : undefined
+      const groundDetails = (isOverlandTree || isFieldPoi) && this.scene.textures.exists(fieldGroundDetailsKey) ? this.image(fieldGroundDetailsKey) : undefined
       for (const ctx of contexts) {
         if (plinth) paintPlinth(ctx, footprint, this.image('terrain/stone-1'), id)
         if (['props/forge', 'props/lamp', 'props/sea-lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'].includes(path)) {
           lightPool(ctx, center, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
         } else if (path === 'props/ore') lightPool(ctx, center, 105, '#cc76f469')
         if (!wall || display) {
-          if (isOverlandTree) {
+          if (isFieldPoi) {
+            // 據點壓實土座＋左上 → 右下斜向投射影，讓帳篷／哨塔／營火像長在營地上
+            ctx.save()
+            ctx.translate(at.x + w * 0.14, footY + w * 0.05)
+            ctx.scale(1, .40)
+            const rCast = w * .56
+            const cast = ctx.createRadialGradient(0, 0, 2, 0, 0, rCast)
+            cast.addColorStop(0, 'rgba(18, 14, 10, 0.54)')
+            cast.addColorStop(.60, 'rgba(20, 16, 11, 0.22)')
+            cast.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = cast
+            ctx.fillRect(-rCast, -rCast, rCast * 2, rCast * 2)
+            ctx.restore()
+            ctx.save()
+            ctx.translate(at.x, footY + 2)
+            ctx.scale(1, .46)
+            const rPad = w * .50
+            const pad = ctx.createRadialGradient(0, 0, 2, 0, 0, rPad)
+            pad.addColorStop(0, 'rgba(116, 94, 58, 0.58)')
+            pad.addColorStop(.65, 'rgba(92, 74, 46, 0.30)')
+            pad.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = pad
+            ctx.fillRect(-rPad, -rPad, rPad * 2, rPad * 2)
+            ctx.restore()
+            if (groundDetails && (path === 'props/tent' || path === 'props/tower')) {
+              const pBiome = isDeepTree ? 'field' : 'meadow'
+              drawEmbeddedSprite(ctx, groundDetails, 1, at.x - w * 0.26, footY + 4, {
+                width: Math.max(22, w * 0.22), height: Math.max(16, w * 0.16), biome: pBiome, flip: true, alpha: 0.78, anchorY: 0.82, seed: local.x * 7 + local.y,
+              })
+            }
+          } else if (isOverlandTree) {
             // 1. 左上 → 右下斜向樹蔭投影
             ctx.save()
             ctx.translate(at.x + w * 0.18, footY + w * 0.06)
