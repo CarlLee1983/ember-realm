@@ -304,6 +304,8 @@ export class MonsterViews {
         if (view.monster.kind === 'hunt-knell-knight' && view.sprite.hasMeleeSwing) {
           view.sprite.update(now, project(view.monster), depthOf(view.monster))
         }
+        // 在途的前幾刀仍要後仰再歸位。
+        view.sprite.settle(now)
         continue
       }
       // 只有實際播到擊殺才收勢。視野裁切和換圖不留殘骸。

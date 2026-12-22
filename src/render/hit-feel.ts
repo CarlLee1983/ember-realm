@@ -12,11 +12,16 @@ export const bossRecoilPx = 3
 export class HitFeel {
   private pausedAt = -Infinity
   private resumeAt = -Infinity
-  private push?: Point & { start: number }
+  private push?: { start: number; from: Point; peak: Point }
 
-  pause(now: number, ms = hitPauseMs) {
+  pause(now: number, ms: number) {
     this.pausedAt = now
     this.resumeAt = now + ms
+  }
+
+  /** 頓挫中延長到從原起點算 ms；已結束的不重開。 */
+  extend(now: number, ms: number) {
+    if (now < this.resumeAt) this.resumeAt = Math.max(this.resumeAt, this.pausedAt + ms)
   }
 
   /** 起點那一幀照常取樣，接觸格先畫出來才停住。 */
@@ -29,14 +34,20 @@ export class HitFeel {
     const dx = to.x - from.x, dy = to.y - from.y
     const length = Math.hypot(dx, dy)
     if (!length) return
-    this.push = { start: now, x: dx * distance / length, y: dy * distance / length }
+    // 從目前偏移接上，連續命中不跳回原點。
+    this.push = { start: now, from: this.offset(now), peak: { x: dx * distance / length, y: dy * distance / length } }
   }
 
   offset(now: number): Point {
     const age = this.push ? now - this.push.start : recoilMs
     if (!this.push || age >= recoilMs || reducedFieldMotion()) return { x: 0, y: 0 }
-    const amount = age < recoilPeakMs ? age / recoilPeakMs : (recoilMs - age) / (recoilMs - recoilPeakMs)
-    return { x: this.push.x * amount, y: this.push.y * amount }
+    const { from, peak } = this.push
+    if (age < recoilPeakMs) {
+      const t = age / recoilPeakMs
+      return { x: from.x + (peak.x - from.x) * t, y: from.y + (peak.y - from.y) * t }
+    }
+    const rest = (recoilMs - age) / (recoilMs - recoilPeakMs)
+    return { x: peak.x * rest, y: peak.y * rest }
   }
 
   clear() {

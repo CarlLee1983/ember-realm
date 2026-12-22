@@ -2,13 +2,14 @@ export const bodies = ['flesh', 'fur', 'hide', 'bone', 'shell', 'metal', 'stone'
 export const strikes = ['blade', 'blunt', 'claw', 'bite', 'arrow', 'spell', 'fist', 'knell'] as const
 export const playerBodies = ['thud', 'padded', 'plate'] as const
 export type Body = typeof bodies[number] | typeof playerBodies[number]
+export type MonsterBody = typeof bodies[number]
 export type Strike = typeof strikes[number]
 export const cries = ['chitter', 'moan', 'bellow', 'screech', 'hiss', 'rasp', 'rattle'] as const
 export type Cry = typeof cries[number]
 export interface Profile { body: Body; strike: Strike; rate: number; attackRate?: number; cry?: Cry }
 
 // 同材質依體型與重量配速，巨型低沉、幼獸輕快。獵物與其變身沿用相同音色。
-const roster: Record<typeof bodies[number], readonly [string, Strike, number, Cry?][]> = {
+const roster: Record<MonsterBody, readonly [string, Strike, number, Cry?][]> = {
   flesh: [
     ['kiln-ogre', 'blunt', .78, 'bellow'],
     ['lantern-ray', 'spell', .94],
@@ -124,6 +125,6 @@ const roster: Record<typeof bodies[number], readonly [string, Strike, number, Cr
   ],
 }
 
-export const profiles: Readonly<Record<string, Profile>> = Object.fromEntries(
+export const profiles: Readonly<Record<string, Profile & { body: MonsterBody }>> = Object.fromEntries(
   bodies.flatMap(body => roster[body].map(([id, strike, rate, cry]) => [id, { body, strike, rate, cry }])),
 )

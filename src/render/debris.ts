@@ -1,9 +1,10 @@
 import type Phaser from 'phaser'
 import type { MonsterSnapshot } from '../core/monsters'
 import type { Point } from '../core/map'
-import { bodies, profiles } from '../data/impact-profiles'
+import type { MonsterBody } from '../data/impact-profiles'
 import { reducedFieldMotion } from './field-motion'
 import { depthOf, project } from './iso'
+import { monsterBody } from './monster-body'
 
 /** 同時存在的碎片上限；滿了回收最舊的一片。 */
 export const maxDebris = 120
@@ -29,7 +30,7 @@ interface Style {
 const chip = (shapes: Style['shapes'], colors: Style['colors'], hit: number, collapse: number, gravity = .0009, spin = .012): Style =>
   ({ shapes, colors, hit, collapse, gravity, spin })
 
-const styles: Record<typeof bodies[number], Style> = {
+const styles: Record<MonsterBody, Style> = {
   flesh: chip([['12', '21'], ['1']], ['#5a1c1c', '#a23b30'], 4, 9, .001, 0),
   fur: chip([['1  ', ' 12', '  2'], ['2 1', ' 1 ']], ['#6a4b32', '#b89a74'], 5, 11, .0004, .006),
   hide: chip([['122', ' 11'], ['21']], ['#43331f', '#8d6f45'], 4, 9),
@@ -63,7 +64,7 @@ interface Piece {
   landAt: number
 }
 
-function textureFor(scene: Phaser.Scene, body: keyof typeof styles, index: number) {
+function textureFor(scene: Phaser.Scene, body: MonsterBody, index: number) {
   const key = 'debris-' + body + '-' + index
   if (scene.textures.exists(key)) return key
   const { shapes, colors } = styles[body]
@@ -141,7 +142,7 @@ export class Debris {
   }
 
   private styleOf(monster: MonsterSnapshot) {
-    const body = (profiles[monster.kind]?.body ?? 'bone') as keyof typeof styles
+    const body = monsterBody(monster.kind)
     return { body, style: styles[body], foot: project(monster) }
   }
 
@@ -159,7 +160,7 @@ export class Debris {
     this.free.push(piece)
   }
 
-  private spawn(body: keyof typeof styles, index: number, start: Pick<Piece, 'born' | 'life' | 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'depth'>) {
+  private spawn(body: MonsterBody, index: number, start: Pick<Piece, 'born' | 'life' | 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz' | 'depth'>) {
     if (reducedFieldMotion()) return
     const style = styles[body]
     const key = textureFor(this.scene, body, index % style.shapes.length)

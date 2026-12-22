@@ -284,13 +284,14 @@ export class ActorSprite {
   }
 
   /** 命中當下停住姿勢。 */
-  hold(now: number, ms?: number) {
+  hold(now: number, ms: number) {
     this.feel.pause(now, ms)
   }
 
-  /** 出手者每一招只停一次，多目標與多段不累加。 */
-  holdSwing(now: number, ms?: number) {
-    if (!this.attack || this.attack.paused) return
+  /** 出手者每一招只停一次，多目標與多段不累加；停住中打到致命目標才延長。 */
+  holdSwing(now: number, ms: number) {
+    if (!this.attack) return
+    if (this.attack.paused) return this.feel.extend(now, ms)
     this.attack.paused = true
     this.hold(now, ms)
   }

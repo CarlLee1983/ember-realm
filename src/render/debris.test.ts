@@ -5,6 +5,7 @@ import { huntKinds } from '../data/hunts'
 import { bodies, profiles } from '../data/impact-profiles'
 import * as motion from './field-motion'
 import { project } from './iso'
+import * as frames from './full-frames'
 import { MonsterViews } from './monster-views'
 import { maxDebris } from './debris'
 
@@ -36,7 +37,7 @@ function stage() {
   const shutdown: (() => void)[] = []
   const scene = {
     add: {
-      image: (_x: number, _y: number, key: string) => { const image = sprite(key); images.push(image); return image },
+      image: (_x: number, _y: number, key: string): ReturnType<typeof sprite> => { const image = Object.assign(sprite(key), { scene }); images.push(image); return image },
       container: () => { const container = sprite(''); containers.push(container); return container }, ellipse: () => sprite(''), text: () => sprite(''), graphics: () => sprite(''),
     },
     events: { once: (_: string, run: () => void) => shutdown.push(run) },
@@ -50,7 +51,7 @@ function stage() {
 }
 
 const player = { x: 0, y: 1 }
-const idle = () => ({ total: 0, added: 0, dying: false })
+const idleDamage = () => ({ total: 0, added: 0, dying: false })
 const swordHit = {
   type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 5,
 } as const
@@ -64,7 +65,7 @@ function fight(kind = 'rust-skeleton') {
   const world = stage()
   const views = new MonsterViews(world.scene)
   const monster = monsterOf(kind)
-  const show = (now: number, alive: MonsterSnapshot[] = [monster], pending = idle) => views.sync(alive, null, now, player, pending)
+  const show = (now: number, alive: MonsterSnapshot[] = [monster], pending = idleDamage) => views.sync(alive, null, now, player, pending)
   show(0)
   return { ...world, views, monster, show }
 }
@@ -128,9 +129,25 @@ function kill(world: ReturnType<typeof fight>, now = 100, lethal = true) {
 }
 
 it('致命一擊出手者與怪物停 80 毫秒', () => {
-  const { views } = fight()
+  // 步態與受擊各給一張可辨認的原圖，記下怪物畫布最後畫的是哪一張。
+  const idle = { width: 1280, height: 1152, sourceSheet: 'frames-hd/monsters/scorch-kid' } as HTMLImageElement & { sourceSheet: string }
+  const hurt = { width: 640, height: 288, sourceSheet: 'reactions/monsters/scorch-kid' } as HTMLImageElement & { sourceSheet: string }
+  vi.spyOn(frames, 'fullFrameImage').mockReturnValue(idle)
+  vi.spyOn(frames, 'reactionImage').mockReturnValue(hurt)
+  let drawn: unknown
+  const surface = { key: 'pose', canvas: { width: 320, height: 288 }, getContext: () => ({ clearRect() {}, drawImage(source: unknown) { drawn = source } }) }
+  const { scene } = stage()
+  Object.assign(scene.textures, { createCanvas: () => surface })
+  const views = new MonsterViews(scene)
+  const monster = monsterOf('scorch-kid')
+  const show = (now: number) => views.sync([monster], null, now, player, idleDamage, [], new Map([[1, 500]]))
+  views.sync([monster], null, 0, player, idleDamage)
   const holdSwing = vi.fn()
   views.takeHit(swordHit, 100, player, { holdSwing }, true)
+  show(179)
+  expect(drawn).toBe(idle)
+  show(180)
+  expect(drawn).toBe(hurt)
   views.takeHit(swordHit, 300, player, { holdSwing })
   expect(holdSwing.mock.calls).toEqual([[100, 80], [300, 60]])
 })

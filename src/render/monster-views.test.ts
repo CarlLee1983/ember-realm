@@ -595,3 +595,22 @@ it('換圖清除、怪物移除後不殘留偏移，打不在場的怪物也不�
   show(200, [monster])
   expect(image.x).toBe(0)
 })
+
+it('等致命一擊抵達期間，前幾刀照常後仰再歸位', () => {
+  const { views, image, player, attacker, show } = struck()
+  const dying = () => ({ total: 15, added: 15, dying: true })
+  show(100, [], dying)
+  views.takeHit(swordHit, 100, player, attacker)
+  show(140, [], dying)
+  expect(image.x).toBe(6)
+  show(260, [], dying)
+  expect(image.x).toBe(0)
+})
+
+it('後仰途中進入等待，偏移不會停住', () => {
+  const { views, image, player, attacker, show } = struck()
+  views.takeHit(swordHit, 100, player, attacker)
+  show(140)
+  show(200, [], () => ({ total: 15, added: 15, dying: true }))
+  expect(image.x).toBe(3)
+})

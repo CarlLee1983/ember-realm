@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import type { GameEvent } from '../core/events'
 import { levelAt, totalExperience } from '../core/experience'
+import type { ImpactEvent } from '../core/hit-reactions'
 import type { Snapshot } from '../core/game'
 import type { Point } from '../core/map'
 import type { Skills, SkillDef } from '../data/skills'
@@ -74,7 +75,7 @@ export class BattleFx {
 
   constructor(private readonly scene: Phaser.Scene, private readonly skills: Skills,
     private readonly fallbackSite?: (id: number, snapshot: Snapshot) => Point | undefined,
-    private readonly receiveImpact?: (event: Extract<GameEvent, { type: 'attack' | 'counter-struck' }>, lethal: boolean) => void,
+    private readonly receiveImpact?: (event: ImpactEvent, lethal: boolean) => void,
     private readonly monsterHeight?: (id: number) => number) {
     scene.events.once('shutdown', () => this.clear())
   }

@@ -72,7 +72,7 @@ function swinging(texture?: string) {
 
 it('頓挫從命中當幀的接觸格起停住約 60 毫秒，結束後直接接回當下時間', () => {
   const { actor, show } = swinging()
-  actor.hold(160)
+  actor.hold(160, 60)
   expect([show(160), show(200), show(219)]).toEqual([13, 13, 13])
   expect(show(240)).toBe(14)
 })
@@ -84,10 +84,45 @@ it('致命一擊的頓挫停住約 80 毫秒', () => {
   expect(show(240)).toBe(14)
 })
 
+it('頓挫中又打到致命目標，出手者延長到從原起點算 80 毫秒', () => {
+  const { actor, show } = swinging()
+  actor.holdSwing(160, 60)
+  show(160)
+  actor.holdSwing(200, 80)
+  expect([show(200), show(239)]).toEqual([13, 13])
+  expect(show(240)).toBe(14)
+})
+
+it('頓挫結束後的致命段不再停第二次', () => {
+  const { actor, show } = swinging()
+  actor.holdSwing(160, 60)
+  show(160)
+  show(230)
+  actor.holdSwing(230, 80)
+  expect(show(239)).toBe(14)
+})
+
+it('後仰途中再被打中，從目前偏移接上，幅度不超過單次上限', () => {
+  const { actor, image, show } = swinging()
+  const push = (now: number) => actor.recoil(now, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
+  push(0)
+  show(80)
+  expect(image.x).toBe(4)
+  push(80)
+  show(80)
+  expect(image.x).toBe(4)
+  show(100)
+  expect(image.x).toBe(5)
+  show(120)
+  expect(image.x).toBe(6)
+  show(240)
+  expect(image.x).toBe(0)
+})
+
 it('頓挫期間到期的接觸格在解除後補畫，長幀也不跳過', () => {
   const { actor, show } = swinging()
   show(120)
-  actor.hold(120)
+  actor.hold(120, 60)
   const held = show(120)
   expect(show(170)).toBe(held)
   expect(show(270)).toBe(13)
@@ -95,15 +130,15 @@ it('頓挫期間到期的接觸格在解除後補畫，長幀也不跳過', () =
 
 it('同一次出手打中多個目標或多段，出手者只停第一次', () => {
   const { actor, show } = swinging()
-  actor.holdSwing(160)
+  actor.holdSwing(160, 60)
   expect([show(160), show(219)]).toEqual([13, 13])
   show(230)
-  actor.holdSwing(230)
+  actor.holdSwing(230, 60)
   expect(show(270)).toBe(14)
   // 下一招重新取得一次頓挫。
   actor.attackToward(500, { x: 20, y: 0 })
   show(500)
-  actor.holdSwing(660)
+  actor.holdSwing(660, 60)
   expect([show(660), show(710)]).toEqual([13, 13])
 })
 
@@ -125,14 +160,14 @@ it('後仰只偏移圖像，腳點不動，約 160 毫秒後歸位', () => {
 it('減少動態效果關閉頓挫與後仰位移，遊戲內要求完整動作時恢復', () => {
   const reduced = vi.spyOn(fieldMotion, 'reducedFieldMotion').mockReturnValue(true)
   const { actor, image, show } = swinging()
-  actor.holdSwing(160)
-  actor.hold(160)
+  actor.holdSwing(160, 60)
+  actor.hold(160, 60)
   actor.recoil(160, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
   show(160)
   show(200)
   expect(image.x).toBe(0)
   reduced.mockReturnValue(false)
-  actor.hold(200)
+  actor.hold(200, 60)
   actor.recoil(200, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
   const held = show(200)
   expect(show(240)).toBe(held)
@@ -142,7 +177,7 @@ it('減少動態效果關閉頓挫與後仰位移，遊戲內要求完整動作�
 it('換圖、死亡與變身重置後不殘留頓挫或偏移', () => {
   const { actor, image, show } = swinging()
   show(100)
-  actor.hold(100)
+  actor.hold(100, 60)
   actor.recoil(60, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
   show(100)
   actor.resetMotion()
@@ -158,7 +193,7 @@ it('變身外觀的出手同樣停在接觸格，後仰時光層跟著圖像', (
   const show = (now: number) => { actor.update(now, at, 0); return actor.frame(now)?.index }
   show(0)
   actor.attackToward(0, { x: 20, y: 0 })
-  actor.holdSwing(160)
+  actor.holdSwing(160, 60)
   expect([show(160), show(219)]).toEqual([13, 13])
   expect(show(240)).not.toBe(13)
   actor.recoil(240, { x: 0, y: 0 }, { x: 10, y: 0 }, 6)
