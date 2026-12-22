@@ -1,8 +1,8 @@
 import type Phaser from 'phaser'
 import type { MonsterSnapshot } from '../core/monsters'
-import { profiles } from '../data/impact-profiles'
 import type { ActorBounds } from './actor-bounds'
 import { project } from './iso'
+import { monsterBody } from './monster-body'
 
 // 由暗到亮四階。輪廓與接觸陰影留在地面，不套用活怪的光圈或名稱。
 const bones = [
@@ -63,7 +63,7 @@ const pool = [
 ]
 
 function remainsArt(kind: string) {
-  switch (profiles[kind]?.body) {
+  switch (monsterBody(kind)) {
     case 'shell': return { rows: shell, colors: ['#24181a', '#643728', '#ac6040', '#dbab69'] }
     case 'wing': return { rows: wings, colors: ['#211a21', '#553d45', '#916455', '#cfaf88'] }
     case 'metal': return { rows: shell, colors: ['#191920', '#4e4849', '#908784', '#c5c4b4'] }
@@ -78,7 +78,7 @@ function remainsArt(kind: string) {
 }
 
 export function createMonsterRemains(scene: Phaser.Scene, monster: MonsterSnapshot, bounds: ActorBounds) {
-  const key = 'remains-' + (profiles[monster.kind]?.body ?? 'bone')
+  const key = 'remains-' + monsterBody(monster.kind)
   if (!scene.textures.exists(key)) {
     const { rows, colors } = remainsArt(monster.kind)
     const texture = scene.textures.createCanvas(key, 96, 48)!

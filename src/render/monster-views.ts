@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import type { GameEvent } from '../core/events'
+import type { ImpactEvent } from '../core/hit-reactions'
 import type { Point } from '../core/map'
 import type { MonsterSnapshot } from '../core/monsters'
 import { actorBounds, type ActorBounds } from './actor-bounds'
@@ -11,7 +12,9 @@ import { CreatureMotion } from './creature-motion'
 import { depthOf, project, TILE, VIEW } from './iso'
 import { reducedFieldMotion } from './field-motion'
 import { attackMs, contactMs } from './frame-clock'
+import { bossRecoilPx, hitPauseMs, lethalPauseMs, recoilPx } from './hit-feel'
 import { createMonsterRemains } from './monster-remains'
+import { Debris } from './debris'
 import { instanceScale } from './monster-size'
 import type { HudBounds } from './overlay/minimap'
 import { aggressiveMark, monsterStatusTints, palette, panelDepth, panelLayout, textColors } from './theme'
@@ -64,6 +67,8 @@ function lungeOffset(view: View, now: number) {
 
 interface View {
   defeated?: boolean
+  /** 致命一擊是玩家打的：記下出手的腳點，倒下時先停住再往反側散開。 */
+  slainFrom?: Point
   ring?: Phaser.GameObjects.Ellipse
   strike?: Point & { start: number }
   offset?: Point
@@ -83,6 +88,8 @@ export class MonsterViews {
     start: number
     sprite?: ActorSprite
     remains: ReturnType<typeof createMonsterRemains>
+    /** 尚未播放的散架；停住時間過了才噴。 */
+    burst?: { monster: MonsterSnapshot; height: number; from?: Point }
   }>()
 
   finish(id: number) {
@@ -93,13 +100,17 @@ export class MonsterViews {
   private fadeDefeated(now: number, alive: ReadonlySet<number>) {
     for (const [id, entry] of this.fading) {
       const age = now - entry.start
+      if (entry.burst && age >= 0) {
+        this.debris.collapse(now, entry.burst.monster, entry.burst.height, entry.burst.from)
+        entry.burst = undefined
+      }
       if (age >= 5000 || alive.has(id)) {
         entry.remains.destroy()
         entry.sprite?.destroy()
         this.fading.delete(id)
         continue
       }
-      entry.remains.setAlpha(Math.min(age / 180, 1, (5000 - age) / 1000))
+      entry.remains.setAlpha(Math.max(0, Math.min(age / 180, 1, (5000 - age) / 1000)))
       const sprite = entry.sprite
       if (!sprite) continue
       if (age >= 210) {
@@ -109,7 +120,21 @@ export class MonsterViews {
       }
       const t = Math.max(0, (age - 45) / 165)
       sprite.fade(1 - t * t * (3 - 2 * t), reducedFieldMotion() ? 0 : 5 * t * t)
+      sprite.settle(now)
     }
+  }
+
+  /** 命中抵達時的手感：只認玩家打中怪物。被打中的頓挫並後仰，近戰的出手者一起停。 */
+  takeHit(event: ImpactEvent, now: number, player: Point, attacker: Pick<ActorSprite, 'holdSwing'>, lethal = false) {
+    if (event.type !== 'attack' || !event.hit || !event.damage || event.attacker.kind !== 'player' || event.target.kind !== 'monster') return
+    const view = this.views.get(event.target.id)
+    if (!view || reducedFieldMotion()) return
+    this.debris.hit(now, view.monster, view.bounds.height, player)
+    const pauseMs = lethal ? lethalPauseMs : hitPauseMs
+    if (lethal) view.slainFrom = player
+    view.sprite.hold(now, pauseMs)
+    view.sprite.recoil(now, project(player), project(view.monster), view.monster.boss ? bossRecoilPx : recoilPx)
+    if (!event.magic && !event.ranged) attacker.holdSwing(now, pauseMs)
   }
 
   private readonly meleeContacts: { id: number; paint: () => void }[] = []
@@ -117,11 +142,13 @@ export class MonsterViews {
   private readonly targetBars: Phaser.GameObjects.Graphics
   private readonly sword: Phaser.GameObjects.Image
   private readonly targetName: Phaser.GameObjects.Text
+  private readonly debris: Debris
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly cornerBounds?: () => readonly HudBounds[],
   ) {
+    this.debris = new Debris(scene)
     this.targetBars = scene.add.graphics().setDepth(panelDepth - 1)
     this.sword = scene.add.image(0, 0, itemIcon('iron-sword')).setDisplaySize(swordRadius * 2, swordRadius * 2).setDepth(panelDepth - 1).setVisible(false)
     this.targetName = scene.add
@@ -245,6 +272,7 @@ export class MonsterViews {
       remains.destroy()
     }
     this.fading.clear()
+    this.debris.clear()
     this.hideTarget()
   }
 
@@ -262,7 +290,6 @@ export class MonsterViews {
     impacts?: ReadonlyMap<number, number>,
   ) {
     const alive = new Set(monsters.map(monster => monster.id))
-    this.fadeDefeated(now, alive)
     // 致命一擊或離開視野時，精靈銷毀前仍可取到最後的腳點、高度和輪廓。
     for (const { id, paint } of this.meleeContacts) if (!alive.has(id)) paint()
     for (const [id, view] of this.views) {
@@ -277,6 +304,8 @@ export class MonsterViews {
         if (view.monster.kind === 'hunt-knell-knight' && view.sprite.hasMeleeSwing) {
           view.sprite.update(now, project(view.monster), depthOf(view.monster))
         }
+        // 在途的前幾刀仍要後仰再歸位。
+        view.sprite.settle(now)
         continue
       }
       // 只有實際播到擊殺才收勢。視野裁切和換圖不留殘骸。
@@ -287,10 +316,14 @@ export class MonsterViews {
         view.sprite.finish(now, project(view.monster), depthOf(view.monster))
         const remains = createMonsterRemains(this.scene, view.monster, view.bounds)
         remains.setAlpha(0)
-        this.fading.set(id, { sprite: view.sprite, start: now, remains })
+        const start = now + (view.slainFrom ? lethalPauseMs : 0)
+        const burst = { monster: view.monster, height: view.bounds.height, from: view.slainFrom }
+        this.fading.set(id, { sprite: view.sprite, start, remains, burst })
       } else this.drop(view)
       this.views.delete(id)
     }
+    this.fadeDefeated(now, alive)
+    this.debris.update(now)
     for (const monster of monsters) {
       let view = this.views.get(monster.id)
       if (view && (view.overkill !== undefined || view.sprite.creature?.kind !== monster.kind)) {

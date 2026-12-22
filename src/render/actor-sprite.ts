@@ -12,6 +12,7 @@ import { CreatureMotion, hoverFrame } from './creature-motion'
 import { TILE } from './iso'
 import { fullFrameImage, fullFrameIndex, fullFrameKey, fullFrameRegion, reactionImage } from './full-frames'
 import { flightMs } from './projectile'
+import { HitFeel } from './hit-feel'
 import { attackMs, contactMs, releaseMs, poseTime, maxFrameMs } from './frame-clock'
 
 export type Pose = 'idle' | 'move' | 'attack'
@@ -24,6 +25,8 @@ interface Attack {
   start: number
   contactAt: number
   presentedAt?: number
+  /** 這一招已經停過出手者。 */
+  paused?: true
   texture: string
   appearance?: Appearance
 }
@@ -143,6 +146,8 @@ export class ActorSprite {
     sampledAt?: number
   }
   private appearance?: Appearance
+  private readonly feel = new HitFeel()
+  private sink = 0
   private readonly display: FrameDisplay
   private rear = false
   private lights?: ReturnType<ActorSprite['createLights']>
@@ -160,6 +165,7 @@ export class ActorSprite {
   }
 
   resetMotion() {
+    this.feel.clear()
     this.impact = undefined
     this.last = null
     this.rear = false
@@ -199,7 +205,8 @@ export class ActorSprite {
     this.last = at
     this.container.setPosition(drawnAt.x, drawnAt.y).setDepth(depth)
     if (breath) this.aimAt(breath.toward, at)
-    this.applyPose(now, breath?.progress)
+    if (!this.feel.frozen(now)) this.applyPose(now, breath?.progress)
+    this.settle(now)
     this.display.project(drawnAt, this.creature.gait)
   }
 
@@ -270,9 +277,36 @@ export class ActorSprite {
 
   fade(alpha: number, sink: number) {
     this.container.setAlpha(alpha)
+    this.sink = sink
     this.image.y = sink
-    this.lights?.setY(sink)
+    this.lights?.move(this.image.x, sink)
     this.display.fade(alpha)
+  }
+
+  /** 命中當下停住姿勢。 */
+  hold(now: number, ms: number) {
+    this.feel.pause(now, ms)
+  }
+
+  /** 出手者每一招只停一次，多目標與多段不累加；停住中打到致命目標才延長。 */
+  holdSwing(now: number, ms: number) {
+    if (!this.attack) return
+    if (this.attack.paused) return this.feel.extend(now, ms)
+    this.attack.paused = true
+    this.hold(now, ms)
+  }
+
+  /** 後仰只偏移圖像，容器仍停在腳點。 */
+  recoil(now: number, from: Point, to: Point, distance: number) {
+    this.feel.recoil(now, from, to, distance)
+  }
+
+  /** 每幀套用後仰偏移。收勢中的怪物不再 update，由外部逐幀呼叫。 */
+  settle(now: number) {
+    const { x, y } = this.feel.offset(now)
+    this.image.x = x
+    this.image.y = this.sink + y
+    this.lights?.move(x, this.sink + y)
   }
 
   receiveImpact(now: number, durationMs: number) {
@@ -453,8 +487,11 @@ export class ActorSprite {
         }
         previous = key
       },
-      setY(y: number) {
-        for (const { light } of layers) light.y = y
+      move(x: number, y: number) {
+        for (const { light } of layers) {
+          light.x = x
+          light.y = y
+        }
       },
       destroy() {
         for (const { light } of layers) light.destroy()

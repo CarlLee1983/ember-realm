@@ -15,6 +15,9 @@ import * as knell from './knell-light'
 import * as motion from './field-motion'
 import { project } from './iso'
 import { bladeContact } from './melee-fx'
+import { BattleFx } from './battle-fx'
+import type { GameEvent } from '../core/events'
+import { skills } from '../data/skills'
 
 // 無 DOM 的姿勢測試不建立地面畫布。投影和對位由 ground-shadow.spec.ts 驗證。
 vi.mock('./actor-shadow', () => ({ createActorShadow: () => ({ update() {}, report() {}, fade() {} }) }))
@@ -33,7 +36,7 @@ function stage(side = 1, halfWidth = 0, top = 0) {
     once() {}, destroy() {}, setAlpha() { return this }, clear() {}, clearTint() {}, setFlipX() {},
     setTexture() { return this }, setStrokeStyle() { return this }, setText() { return this },
     setOrigin() { return this }, setScale() { return this }, setVisible() { return this },
-    setPosition() { return this }, setDepth() { return this },
+    setPosition() { return this }, setDepth() { return this }, setRotation() { return this },
   }
   const create = () => image
   // 原圖的透明留白不參與選取，取最上、最左的實色像素代表輪廓。
@@ -43,7 +46,11 @@ function stage(side = 1, halfWidth = 0, top = 0) {
     createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data }) }) }),
   })
   return {
-    add: { image: create, container: create, ellipse: vi.fn(create), text: create, graphics: () => ({ ...image }) },
+    add: {
+      // 碎片另給一份，才不會蓋掉精靈的透明度。
+      image: (_x?: number, _y?: number, key?: string) => key?.startsWith('debris-') ? { ...image, setAlpha() { return this } } : image,
+      container: create, ellipse: vi.fn(create), text: create, graphics: () => ({ ...image }) },
+    events: { once() {} },
     textures: { exists: () => true, get: () => ({ getSourceImage: () => ({ width: side, height: side }) }) },
   } as unknown as Phaser.Scene
 }
@@ -467,4 +474,143 @@ it('首領倒下時收掉地紋，換圖立即清除殘骸', () => {
   expect(remains).toHaveBeenCalledOnce()
   views.reset()
   expect(remains.mock.results[0].value.destroy).toHaveBeenCalledOnce()
+})
+
+type Attack = Extract<GameEvent, { type: 'attack' }>
+const swordHit: Attack = { type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, hit: true, damage: 10 }
+const idle = () => ({ total: 0, added: 0, dying: false })
+
+// 怪物在玩家右下方的同一橫列，螢幕上的出手方向朝右。
+function struck(kind = 'ash-wolf', boss = false) {
+  const scene = stage(96, 33, 34)
+  const image = scene.add.image(0, 0, '')
+  image.x = image.y = 0
+  const views = new MonsterViews(scene)
+  const player = { x: 0, y: 1 }
+  const monster = { id: 1, kind, boss, behaviour: 'passive', x: 1, y: 0, hp: 20, maxHp: 20, statuses: [] } as unknown as MonsterSnapshot
+  const attacker = { holdSwing: vi.fn() }
+  const show = (now: number, alive = [monster], pending = idle) => views.sync(alive, null, now, player, pending)
+  show(0)
+  return { views, image, monster, player, attacker, show, scene }
+}
+
+it('近戰命中使怪物沿出手方向後仰再歸位，出手者一起頓挫，腳點與點選範圍不變', () => {
+  const { views, image, monster, player, attacker, show } = struck()
+  const at = project(monster)
+  const clicked = () => views.monsterAt({ x: at.x, y: at.y - 2 }, () => false)
+  views.takeHit(swordHit, 100, player, attacker)
+  show(140)
+  expect([image.x, image.y]).toEqual([6, 0])
+  expect(attacker.holdSwing).toHaveBeenCalledWith(100, 60)
+  expect(views.positionOf(1)).toMatchObject({ x: 1, y: 0 })
+  expect(clicked()).toBe(1)
+  show(260)
+  expect(image.x).toBe(0)
+})
+
+it('首領後仰幅度較小', () => {
+  const { views, image, player, attacker, show } = struck('forge-colossus', true)
+  views.takeHit(swordHit, 100, player, attacker)
+  show(140)
+  expect(image.x).toBe(3)
+})
+
+it.each([['箭', { ranged: true }], ['法術', { magic: true }]] as const)('%s命中只停被命中者', (_, flags) => {
+  const { views, image, player, attacker, show } = struck()
+  views.takeHit({ ...swordHit, ...flags }, 100, player, attacker)
+  show(140)
+  expect(image.x).toBe(6)
+  expect(attacker.holdSwing).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['未命中', { hit: false, damage: 0 }],
+  ['怪物打中玩家（含全額被護盾吸收）', { attacker: { kind: 'monster', id: 1 }, target: { kind: 'player' } }],
+  ['怪物打中同伴', { attacker: { kind: 'monster', id: 2 }, target: { kind: 'companion', id: 1 } }],
+  ['同伴打中怪物', { attacker: { kind: 'companion', id: 1 } }],
+] as const)('%s不觸發頓挫與後仰', (_, change) => {
+  const { views, image, player, attacker, show } = struck()
+  views.takeHit({ ...swordHit, ...change }, 100, player, attacker)
+  show(140)
+  expect(image.x).toBe(0)
+  expect(attacker.holdSwing).not.toHaveBeenCalled()
+})
+
+it('反擊不是玩家出手，不觸發後仰', () => {
+  const { views, image, player, attacker, show } = struck()
+  views.takeHit({ type: 'counter-struck', monsterId: 1, damage: 5 }, 100, player, attacker)
+  show(140)
+  expect(image.x).toBe(0)
+})
+
+it('減少動態效果時不後仰也不頓挫出手者', () => {
+  const reduced = vi.spyOn(motion, 'reducedFieldMotion').mockReturnValue(true)
+  const { views, image, player, attacker, show } = struck()
+  views.takeHit(swordHit, 100, player, attacker)
+  show(140)
+  expect(image.x).toBe(0)
+  expect(attacker.holdSwing).not.toHaveBeenCalled()
+  reduced.mockReturnValue(false)
+})
+
+it('箭抵達時才後仰', () => {
+  const { views, image, monster, player, attacker, show, scene } = struck()
+  Object.assign(scene, { events: { once() {} }, textures: { exists: (key: string) => key.startsWith('debris-'), get: scene.textures.get } })
+  let now = 0
+  const fx = new BattleFx(scene, skills, undefined, event => views.takeHit(event, now, player, attacker))
+  const world = { mapId: 'field', player, monsters: [monster], companions: [] } as never
+  const frame = (at: number) => { now = at; fx.begin(at ? [] : [{ ...swordHit, ranged: true }], world, at); show(at); return image.x }
+  expect(frame(0)).toBe(0)
+  // 放弦幀定下飛行 190 毫秒。
+  frame(145)
+  expect(frame(334)).toBe(0)
+  frame(335)
+  expect(frame(375)).toBe(6)
+})
+
+it('致命一擊的怪物仍後仰，收勢淡出後不殘留', () => {
+  const { views, image, player, attacker, show } = struck()
+  show(100, [], () => ({ total: 20, added: 20, dying: true }))
+  views.takeHit(swordHit, 100, player, attacker)
+  views.finish(1)
+  show(100, [])
+  show(140, [])
+  expect(image.x).toBe(6)
+  show(200, [])
+  expect(image.x).toBe(3)
+  show(320, [])
+  expect(views.size).toBe(0)
+})
+
+it('換圖清除、怪物移除後不殘留偏移，打不在場的怪物也不出錯', () => {
+  const { views, image, monster, player, attacker, show } = struck()
+  views.takeHit(swordHit, 100, player, attacker)
+  views.reset()
+  views.takeHit(swordHit, 110, player, attacker)
+  show(140)
+  expect(image.x).toBe(0)
+  expect(attacker.holdSwing).toHaveBeenCalledTimes(1)
+  views.takeHit(swordHit, 150, player, attacker)
+  show(190, [])
+  show(200, [monster])
+  expect(image.x).toBe(0)
+})
+
+it('等致命一擊抵達期間，前幾刀照常後仰再歸位', () => {
+  const { views, image, player, attacker, show } = struck()
+  const dying = () => ({ total: 15, added: 15, dying: true })
+  show(100, [], dying)
+  views.takeHit(swordHit, 100, player, attacker)
+  show(140, [], dying)
+  expect(image.x).toBe(6)
+  show(260, [], dying)
+  expect(image.x).toBe(0)
+})
+
+it('後仰途中進入等待，偏移不會停住', () => {
+  const { views, image, player, attacker, show } = struck()
+  views.takeHit(swordHit, 100, player, attacker)
+  show(140)
+  show(200, [], () => ({ total: 15, added: 15, dying: true }))
+  expect(image.x).toBe(3)
 })

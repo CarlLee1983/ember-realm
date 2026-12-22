@@ -153,3 +153,5 @@ magick <src>.png -filter Lanczos -resize 768x384 -strip PNG32:public/illustratio
 `public/audio/spells/` 下的 11 段音效由 `tools/make-spells.cjs` 以固定種子的振盪器、濾波噪音與立體聲反射合成，採 48 kHz 立體聲 Ogg Vorbis。八組施法聲分別對應奧術、火焰、冰霜、風雷、毒、治療、守護和咒術，另有敵方蓄力、地獄犬吸氣與噴火。執行 `pnpm exec node --test tools/make-spells.test.cjs` 可驗證音檔。
 
 這些音效為本作原創，沒有使用外部錄音或遊戲取樣。合成程式以 FFmpeg 或 VLC 編碼為 Ogg Vorbis。播放邏輯見 `src/render/audio/`，檔名與音量見 `src/data/audio.ts`。
+
+命中碎屑與倒下散架的小圖塊由 `src/render/debris.ts` 在執行時依受擊材質繪製，沒有圖檔，也沒有使用外部素材。
