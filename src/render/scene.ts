@@ -249,7 +249,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || !this.overWorld(pointer)) return
       if (this.travelFx.consumeWorldClick(this.now, this.sim.hasPendingTravel())) return
-      const { world, covered, monsterId } = this.hitAt(pointer)
+      const { world, monsterId, direct, npcId, groundItemId } = this.hitAt(pointer)
       if (spellTargeting.pending()) {
         const spell = spellTargeting.validate(this.sim.snapshot())
         if (!spell || monsterId === null) return
@@ -268,15 +268,16 @@ export class WorldScene extends Phaser.Scene {
       }
       if (monsterId !== null) {
         const result = this.sim.dispatch({ type: 'attack', monsterId })
-        if (!result.ok) this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })
+        if (result.ok) return
+        this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })
+        // 點的其實是怪物旁的地面，不能攻擊時照樣走過去，才撤退得了。
+        if (!direct) this.sim.dispatch({ type: 'move', to: unproject(world) })
         return
       }
-      const npcId = this.npcs.npcAt(world, covered)
       if (npcId !== null) {
         this.sim.dispatch({ type: 'interact', npcId })
         return
       }
-      const groundItemId = this.groundItems.itemAt(world, covered)
       this.sim.dispatch(groundItemId === null ? { type: 'move', to: unproject(world) } : { type: 'pick-up', groundItemId })
     })
     this.onReady()
@@ -676,7 +677,13 @@ export class WorldScene extends Phaser.Scene {
   private hitAt(pointer: Phaser.Input.Pointer) {
     const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
     const covered = (depth: number) => this.isBuildingInFront(world, depth)
-    return { world, covered, monsterId: this.monsters.monsterAt(world, covered) }
+    const npcId = this.npcs.npcAt(world, covered)
+    const groundItemId = this.groundItems.itemAt(world, covered)
+    const direct = this.monsters.monsterAt(world, covered)
+    // 小怪補足的範圍只搶地面的點擊，不搶 NPC 與掉落物。選目標時只有怪物能點，不必讓。
+    const picking = spellTargeting.pending() !== null || companionTargeting.pending() !== null
+    const nearby = picking || (npcId === null && groundItemId === null) ? this.monsters.monsterNear(world, covered) : null
+    return { world, monsterId: direct ?? nearby, direct: direct !== null, npcId, groundItemId }
   }
 
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */

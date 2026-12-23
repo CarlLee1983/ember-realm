@@ -2,8 +2,9 @@ import { reducedFieldMotion, setFullFieldMotion, showMotionOption } from '../fie
 import { currentLayout, keyLabels, layouts, saveLayout, type Layout } from '../classic-keys'
 import type { Game } from '../../core/game'
 import type { SaveStore } from '../../persistence/save-store'
-import { button, closeButton, el } from './dom'
+import { button, el } from './dom'
 import { createImportField, downloadSave } from './import-field'
+import { windowHeader } from './live-window'
 import { createRatesField } from './rates-field'
 import { claimSlot, slotClass } from './window-slots'
 
@@ -29,6 +30,9 @@ function bindingField() {
   select.onchange = () => describe(saveLayout(select.value as Layout))
   return [el('label', { class: 'toggle-field' }, '快捷鍵配置', select), hint]
 }
+
+const section = (title: string, ...rows: (HTMLElement | string)[]) =>
+  el('div', { class: 'option-group', role: 'group', 'aria-label': title }, el('h3', {}, title), ...rows)
 
 /** 「最後存檔」顯示每秒重讀一次，讓自動存檔寫入後視窗開著也會更新。 */
 const refreshMs = 1000
@@ -109,16 +113,18 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
     timer = window.setInterval(refresh, refreshMs)
     panel = el(
       'section',
-      { class: `window options-window ${slotClass('left')}`, role: 'dialog', 'aria-label': '選項' },
-      el('header', {}, el('h2', {}, '選項'), closeButton(close)),
-      el('dl', { class: 'info' }, el('dt', {}, '最後存檔'), lastSaved),
-      el('div', { class: 'actions' }, returnToSelection),
-      ...bindingField(),
-      createRatesField(game, message),
-      el('label', { class: 'toggle-field' }, casual, '休閒模式：死亡只扣經驗，不降級、不掉裝備'),
-      el('label', { class: 'toggle-field' }, muted, '靜音：關閉音效與背景音樂（快捷鍵 M）'),
-      ...(showMotionOption() ? [el('label', { class: 'toggle-field' }, fullMotion, '完整角色動作（本次遊戲不減少動態）')] : []),
-      el('div', { class: 'actions' }, exportSave, createImportField(store, message, { current }), ...exportLegacy),
+      { class: `window desk-window options-window ${slotClass('left')}`, role: 'dialog', 'aria-label': '選項' },
+      windowHeader('選項', close),
+      el('div', { class: 'desk-pane' },
+        section('存檔',
+          el('dl', { class: 'info' }, el('dt', {}, '最後存檔'), lastSaved),
+          el('div', { class: 'actions' }, returnToSelection, exportSave, createImportField(store, message, { current }), ...exportLegacy)),
+        section('操作', ...bindingField()),
+        section('倍率', createRatesField(game, message)),
+        section('遊玩',
+          el('label', { class: 'toggle-field' }, casual, '休閒模式：死亡只扣經驗，不降級、不掉裝備'),
+          el('label', { class: 'toggle-field' }, muted, '靜音：關閉音效與背景音樂（快捷鍵 M）'),
+          ...(showMotionOption() ? [el('label', { class: 'toggle-field' }, fullMotion, '完整角色動作（本次遊戲不減少動態）')] : []))),
       message,
     )
     claimSlot(root, 'left', close)

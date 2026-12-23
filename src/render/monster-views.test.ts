@@ -84,6 +84,36 @@ it('每種怪物與化身獵物都有體型，幼獸小於成獸，小獵物小�
   expect(height('hunt-glass-mantis', 28)).toBeLessThan(height('ash-wolf', 34))
 })
 
+it('小怪旁邊補足 48×44 的點選範圍，本來就夠大的巨像不外擴', () => {
+  const { views: beetle } = monsterView('tin-scarab', 96, 26, 53)
+  const { views: boss } = monsterView('forge-colossus', 192, 75, 28)
+  const near = (views: MonsterViews, x: number, y: number) => views.monsterNear({ x, y }, () => false)
+  expect(near(beetle, 24, -10)).toBe(1)
+  expect(near(beetle, -24, 12)).toBe(1)
+  expect(near(beetle, 25, -10)).toBeNull()
+  expect(near(beetle, 0, 16)).toBeNull()
+  expect(near(boss, 48, -60)).toBeNull()
+  expect(near(boss, 0, 6)).toBeNull()
+  expect(beetle.monsterNear({ x: 20, y: -10 }, () => true)).toBeNull()
+})
+
+it('寬而矮的怪整個寬度都補足高度，巨蛛足間的留白仍是地面', () => {
+  const { views: ram } = monsterView('cinder-boar', 96, 40, 70)
+  // 半寬 36、高 24，上下各補 8。
+  expect(ram.monsterNear({ x: 34, y: 10 }, () => false)).toBe(1)
+  const { views: spider } = monsterView('web-spinner', 96, 40, 40)
+  expect(spider.monsterNear({ x: 20, y: -20 }, () => false)).toBeNull()
+})
+
+it('兩隻小怪的外擴範圍重疊時，選離點擊處最近的一隻', () => {
+  const views = new MonsterViews(stage(96, 26, 53))
+  // 腳點分別在 (0, 0) 與 (40, 20)；深度較前的是 2 號。
+  const monsters = [{ id: 1, kind: 'tin-scarab', x: 0, y: 0, statuses: [] }, { id: 2, kind: 'tin-scarab', x: 1.25, y: 0, statuses: [] }] as unknown as MonsterSnapshot[]
+  views.sync(monsters, null, 0, monsters[0], () => ({ total: 0, added: 0, dying: false }))
+  expect(views.monsterNear({ x: 17, y: 2 }, () => false)).toBe(1)
+  expect(views.monsterNear({ x: 24, y: 8 }, () => false)).toBe(2)
+})
+
 it('最小甲蟲仍可點選 26×24，巨像的透明留白不攔截地面點擊', () => {
   const { views: beetle } = monsterView('tin-scarab', 96, 26, 53)
   const { views: boss } = monsterView('forge-colossus', 192, 75, 28)

@@ -10,7 +10,11 @@ const minutes = (ms: number) => Math.ceil(ms / 60_000)
 
 const rangeNote = ({ stance, range }: HireOffer) => (stance === 'ranged' ? `（射程 ${range}）` : '')
 
-function offerRow(offer: HireOffer, run: (id: string) => void): HTMLElement {
+/** 金幣不足時寫出差額，其餘照原因的說法。 */
+const blockedText = ({ blocked, price }: HireOffer, gold: number) =>
+  blocked === null ? '' : hireBlockedLabels[blocked] + (blocked === 'insufficient-gold' ? `，還差 ${price - gold}` : '')
+
+function offerRow(offer: HireOffer, gold: number, run: (id: string) => void): HTMLElement {
   const action = button(offer.renewal ? '續約' : '雇用', `${offer.renewal ? '續約' : '雇用'}${offer.name}`, () => run(offer.id))
   action.disabled = offer.blocked !== null
   return el(
@@ -20,7 +24,7 @@ function offerRow(offer: HireOffer, run: (id: string) => void): HTMLElement {
     el('span', { class: 'kind' }, `${hireStanceLabels[offer.stance]}${rangeNote(offer)}`),
     el('span', { class: 'weight' }, `${offer.minLevel} 級　${offer.price} 金幣　契約 ${minutes(offer.durationMs)} 分鐘　佔 ${offer.slots} 格`),
     action,
-    el('span', { class: 'empty', 'data-testid': 'hire-blocked' }, offer.blocked ? hireBlockedLabels[offer.blocked] : ''),
+    el('span', { class: 'empty', 'data-testid': 'hire-blocked' }, blockedText(offer, gold)),
   )
 }
 
@@ -36,21 +40,23 @@ export function createRecruiterWindow(root: HTMLElement, game: Game): ServiceWin
       const hired = companions.find(companion => companion.hireId !== null)
       return el(
         'section',
-        { class: 'window service-window recruiter-window', role: 'dialog', 'aria-label': '招募官' },
+        { class: 'window service-window desk-window recruiter-window', role: 'dialog', 'aria-label': '招募官' },
         windowHeader(npc.name, close),
-        el(
-          'dl',
-          { class: 'info' },
-          el('dt', {}, '金幣'),
-          el('dd', { 'data-testid': 'recruiter-gold' }, String(inventory.gold)),
-          el('dt', {}, '名額'),
-          el('dd', { 'data-testid': 'recruiter-slots' }, `${companionSlots.used} / ${companionSlots.total}`),
-          el('dt', {}, '目前傭兵'),
-          el('dd', { 'data-testid': 'recruiter-current' }, hired ? `${hired.name}（剩 ${hired.remainingMs === null ? '—' : minutes(hired.remainingMs)} 分鐘）` : '沒有'),
+        el('div', { class: 'desk-pane' },
+          el(
+            'dl',
+            { class: 'info' },
+            el('dt', {}, '金幣'),
+            el('dd', { 'data-testid': 'recruiter-gold' }, String(inventory.gold)),
+            el('dt', {}, '名額'),
+            el('dd', { 'data-testid': 'recruiter-slots' }, `${companionSlots.used} / ${companionSlots.total}`),
+            el('dt', {}, '目前傭兵'),
+            el('dd', { 'data-testid': 'recruiter-current' }, hired ? `${hired.name}（剩 ${hired.remainingMs === null ? '—' : minutes(hired.remainingMs)} 分鐘）` : '沒有'),
+          ),
+          el('h3', {}, '傭兵契約'),
+          el('ul', { class: 'items', 'data-testid': 'hire-offers' }, ...npc.hires.map(offer => offerRow(offer, inventory.gold, entryId => run({ type: 'hire', entryId })))),
         ),
         el('p', { class: 'message', role: 'status' }, message),
-        el('h3', {}, '傭兵契約'),
-        el('ul', { class: 'items', 'data-testid': 'hire-offers' }, ...npc.hires.map(offer => offerRow(offer, entryId => run({ type: 'hire', entryId })))),
       )
     },
   })

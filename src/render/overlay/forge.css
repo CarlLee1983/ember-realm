@@ -126,7 +126,7 @@ html[data-ui=b] #overlay .dialogue-window p{padding:4px 4px 12px;line-height:1.8
 html[data-ui=b] #overlay .dialogue-window p:before{content:'「'}
 html[data-ui=b] #overlay .dialogue-window p:after{content:'」'}
 html[data-ui=b] #overlay .commission{display:flex;flex-wrap:wrap;justify-content:space-between;border-left:3px solid #d5a659;background:#342a21;padding:12px 8px;font-size:14px;gap:4px;color:#f2d49e}
-html[data-ui=b] #overlay .options-window p.hint{margin:0}
+html[data-ui=b] #overlay .options-window p.hint{margin:2px 0 0;font-size:14px}
 html[data-ui=b] #overlay .companion-bar{border-color:#99724b;background:var(--iron);box-shadow:var(--trim);z-index:3}
 html[data-ui=b] #overlay .companion-bar button{min-height:24px}
 html[data-ui=b] #overlay .scrim{background:rgba(4,4,6,.76)}
@@ -277,7 +277,7 @@ html[data-ui=b][data-style="2"] #overlay .forge-gear .fg-cell[aria-pressed=true]
 html[data-ui=b][data-style="2"] #overlay .realm-panel .identity {
   padding-left:clamp(18px,2vw,32px);
 }
-html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forge-book,.forge-trade)::after {
+html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forge-book,.forge-trade,.desk-window)::after {
   content:"";pointer-events:none;position:absolute;inset:0;z-index:3;
   background:url('/illustrations/ui/parchment.png') center/100% 100%;
   clip-path:polygon(0 0,7% 0,0 7%,0 93%,7% 100%,93% 100%,100% 93%,100% 7%,93% 0,100% 0,100% 100%,0 100%);
