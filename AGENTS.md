@@ -249,7 +249,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 舉棒過頂的物理重擊（褐鬃蠻妖）由 `monster-views.ts` 的 `overheadSmashes` 指定：前搖照剩餘時間取第 10 到 12 格，結算當下從下揮格接到觸地。瀏覽器驗收見 `e2e/brown-mane-brute.spec.ts`。
 - `overlay/status-bar.ts` 在右上顯示半透明彩色圖示與倒數。`status-chips.ts` 依形態、負面狀態、增益排序，最多顯示 12 個，餘量以 `+N` 表示。指向或用鍵盤聚焦可看提示。普通圖示不攔截場景點擊，形態圖示經確認後送 `end-form`，不退還卷軸。
 - 裝有彈藥時，底部角色欄會顯示箭矢數量。
-- 戰鬥傷害數字只在訊息欄出現。浮動提示包含未命中、反擊成功（`counter-struck`）、護盾吸收（`shield-absorbed`）。飛行動畫（`projectile.ts`）由畫面自己畫：`attack` 事件帶 `magic` 畫法術球、帶 `ranged` 畫箭，從出手的一方飛到被打的格子。
+- 戰鬥傷害數字只在訊息欄出現。浮動提示包含未命中、反擊成功（`counter-struck`）、護盾吸收（`shield-absorbed`）。飛行動畫（`projectile.ts`）由畫面自己畫：`attack` 事件帶 `magic` 畫法術球、帶 `ranged` 畫箭，從出手的一方飛到被打的格子。玩家放箭的時間由 `frame-clock.ts` 的 `bowRelease` 依攻速決定，多出的時間停在滿弓。箭速固定，飛行時間在放弦當幀依距離算（`arrowFlightMs`），命中、音效與迸光共用這個抵達時間。怪物與同伴的箭仍用固定的 `flightMs`。弓弦聲在放弦時播，同幀多箭只響一聲。驗 `e2e/bow-release.spec.ts`。
 - 命中碎屑與倒下散架（`debris.ts`）：外觀與數量由 `impact-profiles.ts` 的 `body` 決定，新材質要在 `styles` 補一筆（型別會擋）。玩家打中時在命中抵達當下噴出；怪物倒下時不限出手者都散開，玩家的致命一擊先頓 80 毫秒。碎片上限 `maxDebris`，圖像重複使用；減少動態效果時不噴。
 - 範圍預覽（`skill-preview.ts`）：滑鼠停在快捷欄的範圍技能（技能資料有 `shape`）上時，畫出圓形的格子或直線，受影響的怪物腳下加圈；誰會被打到由核心的 `affectedMonsters` 算，畫面不重寫範圍規則。
 - 形態選單（`overlay/form-window.ts`，左槽）：背包的「使用」或快捷欄按變身卷軸，核心回 `needs-form`（不消耗）時開啟（背包視窗直接呼叫，快捷欄經 `tapRejections` 轉給 `overlay.onRejected`，與強化點選同一條路）。列出核心純函式 `selectableForms`（階不高於卷軸、角色等級達標）給的形態。先列人型，由高階到低階，同階優先列出符合手中武器的形態。詳情含獵場位置、外觀、階數、修正（`form-text.ts describeModifiers`，取形態資料不換算）、可用武器類別與技能集規則；按「變身」才送 `use-item` 帶 `formId`，成功關窗、被拒顯示在視窗訊息行。測試識別 `form-option`（`data-form-id`）、`form-tier`、`form-modifiers`。`e2e/forms.spec.ts` 驗收。

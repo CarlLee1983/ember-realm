@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type Phaser from 'phaser'
 import type { GameEvent } from '../core/events'
 import type { Snapshot } from '../core/game'
@@ -6,7 +6,8 @@ import { testSkills } from '../core/test-support'
 import { skills } from '../data/skills'
 import { BattleFx } from './battle-fx'
 import { meleeFx, showHit } from './melee-fx'
-import { bowString, flyProjectile, flightMs } from './projectile'
+import { arrowFlightMs, bowString, flyProjectile, flightMs } from './projectile'
+import * as motion from './field-motion'
 
 test('the arrow leaves the raised hand on the target side without crossing a close target', () => {
   const chest = { x: 50, y: 50 }
@@ -24,7 +25,7 @@ test('only the player bow shifts the launch point, preserving target, travel and
     flyProjectile(fx, from, to, kind, true, 145, player)
     const origin = player && kind === 'arrow' ? { x: 14, y: 37 } : from
     expect(calls[0][1]).toEqual(origin)
-    expect(calls[0][2]).toBe(kind === 'arrow' ? 16 : 36)
+    expect(calls[0][2]).toBe(kind === 'arrow' ? 68 : 36)
     expect(calls[0][3]).toBe(190)
     const angle = kind === 'spell' ? Math.atan2(39, 44) : player ? Math.atan2(13, 82) : 0
     expect(calls[0][4]).toMatchObject({ angle })
@@ -36,8 +37,9 @@ test('only the player bow shifts the launch point, preserving target, travel and
 
 function simulation(fallback?: (id: number) => { x: number; y: number } | undefined, receiveImpact?: (event: GameEvent) => void, definitions = skills) {
   const drawn: { key: string; x: number; y: number; alpha: number }[] = []
+  const tween = vi.fn()
   const scene = {
-    events: { once() {} }, textures: { exists: () => true }, tweens: { add() {}, killTweensOf() {} },
+    events: { once() {} }, textures: { exists: () => true }, tweens: { add: tween, killTweensOf() {} },
     add: {
       image(x: number, y: number, key: string) {
         const sprite = {
@@ -47,6 +49,7 @@ function simulation(fallback?: (id: number) => { x: number; y: number } | undefi
           setAlpha(value: number) { this.alpha = value; return this },
           setScale(scale: number) { this.displayWidth = this.width * scale; return this },
           setDepth() { return this },
+          setTexture(key: string) { this.key = key; return this },
           setRotation(angle: number) { this.rotation = angle; return this },
         }
         drawn.push(sprite)
@@ -54,7 +57,7 @@ function simulation(fallback?: (id: number) => { x: number; y: number } | undefi
       },
     },
   } as unknown as Phaser.Scene
-  return { fx: new BattleFx(scene, definitions, fallback, receiveImpact), drawn }
+  return { fx: new BattleFx(scene, definitions, fallback, receiveImpact), drawn, tween }
 }
 
 test.each(['steel', 'knell'] as const)('近戰命中怪物只畫 %s 刀弧', style => {
@@ -81,7 +84,7 @@ test('滯燼箭從當前手部出發，朝向跟著移動的怪物', () => {
   expect(fx.report().visible).toEqual([])
   fx.begin([], world(3, 2), 145)
   expect(drawn[0]).toMatchObject({ x: 18, y: 46, alpha: 1 })
-  expect(drawn[0]).toMatchObject({ key: 'flight-arrow-cinder', rotation: Math.atan2(13, -50), displayWidth: 16 })
+  expect(drawn[0]).toMatchObject({ key: 'flight-arrow-cinder', rotation: Math.atan2(13, -50), displayWidth: 68 })
   expect(fx.report().visible).toEqual(['illustrations/casts/cinder-arrow'])
 })
 
@@ -97,7 +100,7 @@ test('拉弓途中移動與換邊時，箭由放弦當幀的手飛向目標，�
   to = { x: 15, y: 35 }
   fx.begin([], world, 145)
   expect(drawn[0]).toMatchObject({ x: 40, y: 47, alpha: 1 })
-  expect(drawn[0]).toMatchObject({ key: 'flight-arrow', rotation: Math.atan2(-12, -25), displayWidth: 16 })
+  expect(drawn[0]).toMatchObject({ key: 'flight-arrow', rotation: Math.atan2(-12, -25), displayWidth: 68 })
   expect(fx.report().visible).toEqual(['illustrations/effects/arrow'])
   from = { x: 30, y: 30 }
   fx.begin([], world, 335)
@@ -122,15 +125,15 @@ test.each([true, false])('穿透射擊只放一箭，先接觸近敵，再抵達
   const arrivals = [fx.stroke(near)!.pierceImpact!, fx.stroke(far)!.pierceImpact!]
   expect(fx.stroke(cast)?.aim?.()).toEqual({ x: 0, y: 96 })
   fx.begin([], world, 145)
-  expect(arrivals.map(time => time.ms)).toEqual([223, 335])
+  expect(arrivals.map(time => time.ms)).toEqual([170, 205])
   expect(fx.report().visible).toEqual(['illustrations/effects/arrow'])
   const marks = () => drawn.filter(s => s.alpha && s.key === 'illustrations/casts/pierce-shot').map(s => s.y)
-  fx.begin([], world, 222)
+  fx.begin([], world, 169)
   expect(marks()).toEqual([])
-  fx.begin([], world, 223)
+  fx.begin([], world, 170)
   expect(marks()).toEqual([12])
   expect(fx.report().visible.filter(k => k === 'illustrations/casts/pierce-shot')).toHaveLength(1)
-  fx.begin([], world, 335)
+  fx.begin([], world, 205)
   expect(marks()).toEqual([12, 76])
   expect(fx.report().visible.filter(k => k === 'illustrations/casts/pierce-shot')).toHaveLength(2)
 })
@@ -155,9 +158,9 @@ test('穿透目標已從前後兩幀移除時，缺少座標的事件仍共用�
   fx.begin([], world, 144)
   fx.begin([], world, 244)
   fx.begin([{ type: 'form-changed', formId: null, name: null }], world, 300)
-  fx.begin([], world, 433)
+  fx.begin([], world, 303)
   expect(contacts).toEqual([])
-  fx.begin([], world, 434)
+  fx.begin([], world, 304)
   expect(contacts).toEqual([first, second])
 })
 
@@ -187,17 +190,17 @@ test.each([false, true])('穿透箭按放弦時的距離同步技能特效、接
   })
   fx.begin([], world(2), 145)
   expect(fx.report().visible).toEqual(['illustrations/effects/arrow'])
-  // 離弦後遠敵再移動，箭道仍固定在放弦那幀。145 + round(190 * 45/77) = 256。
+  // 離弦後遠敵再移動，箭道仍固定在放弦那幀。飛行 60 毫秒，145 + round(60 * 45/77) = 180。
   const marks = () => drawn.filter(s => s.alpha && s.key === 'illustrations/casts/pierce-shot').map(s => s.y)
-  fx.begin([], world(4), 255)
+  fx.begin([], world(4), 179)
   aim()
   expect(contacts).toEqual([])
   expect(marks()).toEqual([])
   expect(fx.pendingDamage(1)).toMatchObject({ total: 10, dying: true })
-  fx.begin([], world(4), 256)
+  fx.begin([], world(4), 180)
   expect(contacts).toEqual([1, 'killed', 'exp-gained', 'loot-bagged'])
   expect(marks()).toEqual([12])
-  fx.begin([], world(4), 335)
+  fx.begin([], world(4), 205)
   expect(contacts).toEqual([1, 'killed', 'exp-gained', 'loot-bagged', 2])
   expect(marks()).toEqual([12, 44])
   expect(fx.report().recent.filter(key => key === 'illustrations/effects/arrow')).toHaveLength(1)
@@ -283,7 +286,7 @@ test.each(['arrow', 'spell'] as const)('%s 放出後變身保留在途命中與�
 })
 
 test('三連射逐箭計算實際放弦時間，變身只取消尚未放出的箭，換圖連在途箭都取消', () => {
-  const world = { mapId: 'field', monsters: [{ id: 1, x: 2, y: 2 }], player: { x: 1, y: 2 }, companions: [] } as unknown as Snapshot
+  const world = { mapId: 'field', monsters: [{ id: 1, x: 10, y: 2 }], player: { x: 1, y: 2 }, companions: [] } as unknown as Snapshot
   const cast = { type: 'skill-used', skillId: 'multishot', name: '多重射擊' } as const
   const shot = (damage: number) => ({
     type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 },
@@ -304,9 +307,9 @@ test('三連射逐箭計算實際放弦時間，變身只取消尚未放出的�
     expect(fx.report().active.filter(key => key.endsWith('/arrow'))).toHaveLength(2)
     const current = travel ? { ...world, mapId: 'cave' } : world
     fx.begin([], current, 300)
-    fx.begin([], current, 364)
+    fx.begin([], current, 332)
     expect(contacts).toEqual([])
-    fx.begin([], current, 365)
+    fx.begin([], current, 333)
     expect(contacts).toEqual(travel ? [] : [shots[0]])
     fx.begin([], current, 400)
     fx.begin([], current, 500)
@@ -364,4 +367,61 @@ test('以重擊結算的指定法術也要等彈體抵達才呈現受擊', () =>
   expect(hits).toEqual([])
   fx.begin([], world, 335)
   expect(hits).toEqual([hit])
+})
+
+test('玩家的箭等速飛行，貼身仍看得見，最遠有上限', () => {
+  const at = { x: 0, y: 0 }
+  expect(arrowFlightMs(at, { x: 30, y: 40 })).toBe(60)
+  expect(arrowFlightMs(at, { x: 180, y: 240 })).toBe(150)
+  expect(arrowFlightMs(at, { x: 512, y: 0 })).toBe(220)
+})
+
+const duel = (x: number) => ({
+  mapId: 'field', player: { x: 0, y: 0 }, companions: [], monsters: [{ id: 1, x, y: 0 }],
+}) as unknown as Snapshot
+const plainShot = {
+  type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: 1 }, ranged: true, hit: true, damage: 10,
+} as const
+
+test('普通射擊依放弦時的距離飛行，箭圖與命中同時抵達', () => {
+  const hits: GameEvent[] = []
+  const { fx, tween } = simulation(undefined, event => hits.push(event))
+  fx.begin([plainShot], duel(8), 0, 320, undefined, 220)
+  expect(fx.stroke(plainShot)).toEqual({ wait: 0, contactAt: 220 })
+  expect(fx.releaseDelay(plainShot)).toBe(220)
+  flyProjectile(fx, { x: 0, y: -21 }, { x: 160, y: 59 }, 'arrow', true, 220, true, fx.impactDelay(plainShot))
+  // 拉弓途中目標從 8 格靠近到 5 格，以放弦時的 5 格計算。
+  fx.begin([], duel(5), 220)
+  expect(tween).toHaveBeenCalledWith(expect.objectContaining({ duration: 87 }))
+  fx.begin([], duel(5), 306)
+  expect(hits).toEqual([])
+  fx.begin([], duel(5), 307)
+  expect(hits).toEqual([plainShot])
+})
+
+test('箭命中時沿去向迸光，減少動態效果時不迸', () => {
+  for (const reduced of [false, true]) {
+    const setting = vi.spyOn(motion, 'reducedFieldMotion').mockReturnValue(reduced)
+    const { fx, drawn } = simulation()
+    fx.begin([], duel(5), 0)
+    flyProjectile(fx, { x: 0, y: 50 }, { x: 96, y: 50 }, 'arrow', true, 145, true, 205)
+    fx.begin([], duel(5), 145)
+    expect(fx.report().visible).toEqual(['illustrations/effects/arrow'])
+    fx.begin([], duel(5), 205)
+    expect(fx.report().visible.includes('illustrations/effects/arrow-hit')).toBe(!reduced)
+    if (!reduced) expect(drawn[1]).toMatchObject({ x: 96, y: 50, rotation: Math.atan2(13, 82) })
+    setting.mockRestore()
+  }
+})
+
+test('尾跡依實際飛行距離伸長，貼身射擊不蓋到射手', () => {
+  // 同樣飛到四成：貼身只離手約 13 像素，遠射已離手 80 像素以上。
+  for (const [x, key] of [[32, 'flight-arrow'], [214, 'flight-arrow-2']] as const) {
+    const { fx, drawn, tween } = simulation()
+    fx.begin([], duel(1), 0)
+    flyProjectile(fx, { x: 0, y: 0 }, { x, y: 0 }, 'arrow', false, 145, true)
+    fx.begin([], duel(1), 145)
+    tween.mock.calls[0][0].onUpdate({ progress: .4 })
+    expect(drawn[0].key).toBe(key)
+  }
 })

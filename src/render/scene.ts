@@ -43,7 +43,7 @@ import { epicDrop, notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { characterRules } from '../data/character'
-import { maxFrameMs, meleeContact, releaseMs, SceneClock } from './frame-clock'
+import { bowRelease, maxFrameMs, meleeContact, releaseMs, SceneClock } from './frame-clock'
 import { frameStats, fullFrameFailures } from './full-frames'
 import { flyProjectile, type Flight } from './projectile'
 import { SkillPreview } from './skill-preview'
@@ -314,11 +314,11 @@ export class WorldScene extends Phaser.Scene {
     const weapon = equipped && form && !this.sim.forms[form].weaponClasses.includes(this.sim.weaponTypes[equipped].damageClass)
       ? null : equipped
     const baseMs = weapon ? inventory.equipment.weapon?.[0]?.intervalMs ?? this.sim.weaponTypes[weapon].intervalMs : characterRules.attackIntervalMs
-    const meleeAt = meleeContact(baseMs, snapshot.character?.derived.attackSpeed ?? 100)
+    const attackSpeed = snapshot.character?.derived.attackSpeed ?? 100
     this.playerImpact = 0
     this.monsterImpacts.clear()
     this.companionImpacts.clear()
-    if (this.battleFx.begin(events, snapshot, time, meleeAt, this.outdoorScroll)) {
+    if (this.battleFx.begin(events, snapshot, time, meleeContact(baseMs, attackSpeed), this.outdoorScroll, bowRelease(baseMs, attackSpeed))) {
       this.player.resetMotion()
       this.nameLift = 0
       this.lastSlash = null
@@ -499,6 +499,7 @@ export class WorldScene extends Phaser.Scene {
       if (stroke?.aim) {
         this.playerStroke(event, stroke.aim, stroke.spell ? 'spell' : 'arrow')
         if (stroke.spell) this.flights.spell++
+        else this.battleFx.after(stroke.wait + stroke.contactAt, () => this.audio.bowRelease(), { player: true })
         if (event.skillId === 'pierce-shot') this.flights.arrow++
       }
     } else if ((event.type === 'monster-spell-started' || event.type === 'monster-spell') && current && !snapshot.muted) {
@@ -631,7 +632,9 @@ export class WorldScene extends Phaser.Scene {
       this.flights[kind]++
       const shooter = () => this.battleFx.chest(project(this.positionOf(attacker, this.frameSnapshot) ?? from),
         attacker.kind === 'monster' ? attacker.id : undefined)
-      flyProjectile(this.battleFx, shooter, chest, kind, showHit(event), release, attacker.kind === 'player', impact)
+      const byPlayer = attacker.kind === 'player'
+      if (byPlayer && kind === 'arrow') this.battleFx.after(release, () => this.audio.bowRelease(), { player: true })
+      flyProjectile(this.battleFx, shooter, chest, kind, byPlayer ? kind === 'arrow' && event.hit : showHit(event), release, byPlayer, impact)
       return impact
     }
     if (attacker.kind === 'player') {

@@ -591,11 +591,11 @@ it('箭抵達時才後仰', () => {
   const world = { mapId: 'field', player, monsters: [monster], companions: [] } as never
   const frame = (at: number) => { now = at; fx.begin(at ? [] : [{ ...swordHit, ranged: true }], world, at); show(at); return image.x }
   expect(frame(0)).toBe(0)
-  // 放弦幀定下飛行 190 毫秒。
+  // 近距離的箭飛行 60 毫秒。
   frame(145)
-  expect(frame(334)).toBe(0)
-  frame(335)
-  expect(frame(375)).toBe(6)
+  expect(frame(204)).toBe(0)
+  frame(205)
+  expect(frame(245)).toBe(6)
 })
 
 it('致命一擊的怪物仍後仰，收勢淡出後不殘留', () => {

@@ -252,6 +252,12 @@ function render(name,take,ms,db) {
     case 'fist':
       body(111); voice(0,1120,7,.72,1,1)
       voice(3,310,17,.73,1.2); break
+    case 'bowstring':
+      // The string slaps the stave, hums briefly, and the shaft leaves on a thin rush of air.
+      voice(0,1480,5,.92,1.1,1.2); voice(0,182,30,1.05,0,.55)
+      modes(0,[236,471,718,1190],26,.72)
+      voice(7,2650,34,.52,1.5,-.45,9)
+      grit(6,1,16,3600,3,.16); break
     case 'knell-swing': {
       // Air gathers along the edge before the broad, rough slicing pass.
       const pass = [72,76,68][take-1]
@@ -301,13 +307,13 @@ const durations = {
   flesh:180, fur:190, hide:154, bone:156, shell:155, metal:275, stone:220,
   wood:164, glass:254, spirit:270, slime:190, cloth:162, flame:225, wing:178,
   ...attacks,
-  thud:127, padded:165, plate:163, ...cries, 'knell-swing':298,
+  thud:127, padded:165, plate:163, ...cries, 'knell-swing':298, bowstring:176,
 }
 for(const [index,[name,ms]] of Object.entries(durations).entries()) {
   for(let take=1;take<=3;take++) {
     const id=name+'-'+take
     if(process.argv.length>2 && !process.argv.slice(2).includes(id)) continue
-    const data=render(name,take,ms,name in attacks ? -8.35 : name in cries ? -7.25 : name === 'knell-swing' ? -6.2 : -5.35)
+    const data=render(name,take,ms,name in attacks ? -8.35 : name in cries ? -7.25 : name === 'knell-swing' || name === 'bowstring' ? -6.2 : -5.35)
     writeFileSync(dir+'/'+id+'.ogg',encode(data,index*3+take))
   }
 }

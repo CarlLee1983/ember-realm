@@ -10,9 +10,9 @@ import { danceBladeTexture, type DanceTrail } from './dance-blade'
 import { reducedFieldMotion } from './field-motion'
 import { flightSpellTexture } from './flight-spell'
 import { castSites, monsterSite } from './cast-targets'
-import { bowString, flightMs, flyProjectile } from './projectile'
+import { arrowFlightMs, bowString, flightMs, flyProjectile } from './projectile'
 import { contactMs, maxFrameMs, releaseMs } from './frame-clock'
-import { arrowLength, flightArrowTexture } from './flight-arrow'
+import { arrowHitArt, arrowHitTexture, arrowTrailStage, flightArrowSize, flightArrowTexture } from './flight-arrow'
 import { project } from './iso'
 import { enemyArt, enemySpell } from './enemy-spell'
 import { enemyCast, lineContactMs, paintJet, type Jet } from './enemy-cast'
@@ -251,6 +251,8 @@ export class BattleFx {
     jet?: Jet
     blade?: DanceTrail
     projectile?: boolean
+    /** 抵達時間。放弦後才知道距離的箭以它決定飛多久。 */
+    until?: Delay
     place?: () => { at: Point; to?: Point; angle?: number }
   } = {}) {
     if (this.scroll && !options.place && !nearView(at, this.scroll) && !(options.to && nearView(options.to, this.scroll))) return
@@ -258,7 +260,8 @@ export class BattleFx {
     const frameKey = (frame: number) => {
       if (blade) return danceBladeTexture(this.scene, blade, frame)
       if (spell) return flightSpellTexture(this.scene, spell, frame)
-      return options.arrow ? flightArrowTexture(this.scene, options.arrow === 'cinder') : key
+      if (key === arrowHitArt) return arrowHitTexture(this.scene)
+      return options.arrow ? flightArrowTexture(this.scene, options.arrow === 'cinder', frame) : key
     }
     const texture = frameKey(0)
     if (!this.scene.textures.exists(texture)) return
@@ -274,6 +277,8 @@ export class BattleFx {
       effect.jet = { ...options.jet, start: this.clock + milliseconds(delay), duration }
       return
     }
+    const queued = this.clock
+    const { until } = options
     this.after(delay, () => {
       // 先建立隱藏的圖像，顯示當幀才定下出發點和方向，之後不再跟著出手者移動。
       const place = options.place?.()
@@ -283,14 +288,16 @@ export class BattleFx {
       if (options.projectile) effect.player = false // 飛行中不再依附施法者外觀。
       image.setAlpha(alpha)
       let frame = 0
+      const distance = to ? Math.hypot(to.x - origin.x, to.y - origin.y) : 0
       const animate = (tween: Phaser.Tweens.Tween) => {
-        const next = Math.min(5, Math.floor(tween.progress * 6))
+        const next = options.arrow ? arrowTrailStage(distance * tween.progress) : Math.min(5, Math.floor(tween.progress * 6))
         if (frame === next) return
         frame = next
         image.setTexture(frameKey(frame))
       }
       this.scene.tweens.add({
-        targets: image, duration, ...(spell || (blade && !reducedFieldMotion()) ? { onUpdate: animate } : {}),
+        targets: image, duration: until !== undefined && released(until) ? milliseconds(until) - (this.clock - queued) : duration,
+        ...(spell || ((blade || options.arrow) && !reducedFieldMotion()) ? { onUpdate: animate } : {}),
         x: to?.x ?? origin.x, y: to?.y ?? origin.y - rise, ...(turn ? { rotation: image.rotation + turn } : {}),
         alpha: to ? alpha : 0,
         onComplete: () => {
@@ -306,7 +313,8 @@ export class BattleFx {
   }
 
   releaseDelay(event: GameEvent) {
-    return this.delay(event) + (this.stroke(event)?.wait ?? 0) + releaseMs
+    const { wait, contactAt } = this.stroke(event) ?? { wait: 0, contactAt: releaseMs }
+    return this.delay(event) + wait + contactAt
   }
 
   /** 同一刀可能掃過多個目標，以攻擊者和接觸時間合併，保留連擊的各刀。 */
@@ -337,17 +345,31 @@ export class BattleFx {
     const previous = this.arrivals.get(event)
     if (previous) return previous
     if (!event.magic && !event.ranged) return this.delay(event) + (stroke?.wait ?? 0) + (stroke?.contactAt ?? contactMs)
-    const arrival = this.arrival(this.releaseDelay(event), event.attacker.kind === 'player')
+    const player = event.attacker.kind === 'player'
+    const flight = player && event.ranged && event.target.kind === 'monster' ? this.arrowFlight(event.target.id) : undefined
+    const arrival = this.arrival(this.releaseDelay(event), player, flight)
     this.arrivals.set(event, arrival)
     return arrival
   }
 
-  private arrival(release: number, player: boolean): Arrival {
+  /** 射手與目標當下的距離要飛多久。目標已移除時用最後看到的位置，完全沒有座標才用固定時間。 */
+  private arrowFlight(id: number) {
+    const find = (snapshot?: Snapshot) => snapshot?.monsters.find(m => m.id === id)
+    const last = find(this.previous) ?? find(this.departedFrom) ?? (this.previous && this.fallbackSite?.(id, this.previous))
+    return () => {
+      const site = find(this.previous) ?? last
+      if (!site || !this.previous) return flightMs
+      const from = this.chest(project(this.previous.player)), to = this.chest(project(site), id)
+      return arrowFlightMs(bowString(from, to), to)
+    }
+  }
+
+  private arrival(release: number, player: boolean, flight = () => flightMs): Arrival {
     const queued = this.clock
-    const arrival: Arrival = { ms: release + flightMs }
+    const arrival: Arrival = { ms: release + flight() }
     this.after(release, () => {
       arrival.released = true
-      arrival.ms = this.clock - queued + flightMs
+      arrival.ms = this.clock - queued + flight()
     }, { player })
     return arrival
   }
@@ -372,7 +394,7 @@ export class BattleFx {
   }
 
   /** 回傳本幀是否中斷上一個玩家動作。 */
-  begin(events: readonly GameEvent[], now: Snapshot, clock: number, meleeAt = contactMs, scroll?: Point) {
+  begin(events: readonly GameEvent[], now: Snapshot, clock: number, meleeAt = contactMs, scroll?: Point, bowAt = releaseMs) {
     this.clock = clock
     this.scroll = scroll
     const movedSpace = this.previous && (this.previous.spaceId ?? this.previous.mapId) !== (now.spaceId ?? now.mapId)
@@ -431,9 +453,9 @@ export class BattleFx {
         let end = i + 1
         while (end < events.length && events[end].type !== 'skill-used') end++
         const skill = this.skills[event.skillId]
-        if (skill) this.cast(event, skill, events.slice(i + 1, end), before, now, meleeAt)
+        if (skill) this.cast(event, skill, events.slice(i + 1, end), before, now, meleeAt, bowAt)
       } else if (event.type === 'attack' && event.attacker.kind === 'player') {
-        if (!this.strokes.has(event)) this.strokes.set(event, this.reserveStroke(event.ranged || event.magic ? releaseMs : meleeAt))
+        if (!this.strokes.has(event)) this.strokes.set(event, this.reserveStroke(event.ranged ? bowAt : event.magic ? releaseMs : meleeAt))
       } else {
         this.event(event, before, now)
       }
@@ -480,22 +502,23 @@ export class BattleFx {
       return targets[targets.length - 1].at
     }
     let far = targets.length ? locate() : caster
+    const whole: Arrival = { ms: release + flightMs }
     // 在箭與每個命中回呼之前，固定同一批放弦座標。缺座標仍以整段飛行時間為準。
     this.after(release, () => {
-      for (const delay of missing) {
-        delay.released = true
-        delay.ms = this.clock - queued + flightMs
-      }
-      if (!targets.length) return
-      far = locate()
+      if (targets.length) far = locate()
       const hand = bowString(caster, far)
+      const flight = targets.length ? arrowFlightMs(hand, far) : flightMs
+      for (const delay of [...missing, whole]) {
+        delay.released = true
+        delay.ms = this.clock - queued + flight
+      }
       const dx = far.x - hand.x, dy = far.y - hand.y
       const lengthSquared = dx * dx + dy * dy
       for (const { at, delay } of targets) {
         const along = (at.x - hand.x) * dx + (at.y - hand.y) * dy
         const fraction = lengthSquared ? Math.max(0, Math.min(1, along / lengthSquared)) : 1
         delay.released = true
-        delay.ms = this.clock - queued + Math.round(flightMs * fraction)
+        delay.ms = this.clock - queued + Math.round(flight * fraction)
       }
     }, { player: true })
     if (!targets.length) {
@@ -504,7 +527,7 @@ export class BattleFx {
     }
     this.strokes.set(cast, { ...stroke, aim: () => this.clock - queued < release ? locate() : far })
     // 排序和穿透時間依原腳點計算，只調整箭尖與每隻怪的技能圖位置。
-    flyProjectile(this, () => this.chest(caster), () => targets[targets.length - 1].chest, 'arrow', false, release, true)
+    flyProjectile(this, () => this.chest(caster), () => targets[targets.length - 1].chest, 'arrow', false, release, true, whole)
     for (const target of targets) {
       const { delay, at } = target
       this.play('illustrations/casts/pierce-shot', at, shots.length > 1 ? 46 : 101, 355, {
@@ -517,7 +540,7 @@ export class BattleFx {
     }
   }
 
-  private cast(cast: Extract<GameEvent, { type: 'skill-used' }>, skill: SkillDef, results: readonly GameEvent[], before: Snapshot, now: Snapshot, meleeAt: number) {
+  private cast(cast: Extract<GameEvent, { type: 'skill-used' }>, skill: SkillDef, results: readonly GameEvent[], before: Snapshot, now: Snapshot, meleeAt: number, bowAt: number) {
     const id = cast.skillId
     // 同一次施法的多個目標共用起手。普攻可能也在這個模擬幀發生，須分開。
     const shots = results.filter(e => e.type === 'attack' && e.attacker.kind === 'player' &&
@@ -547,8 +570,9 @@ export class BattleFx {
         () => this.chest(aim(), target), 'spell', false, release, true, arrival, id)
       return
     }
-    const flying = id === 'cinder-arrow' || shots.some(e => e.type === 'attack' && (e.magic || e.ranged))
-    const stroke = shots.length || flying ? this.reserveStroke(flying ? releaseMs : meleeAt) : { wait: 0, contactAt: 0 }
+    const drawn = id === 'cinder-arrow' || shots.some(e => e.type === 'attack' && e.ranged)
+    const flying = drawn || shots.some(e => e.type === 'attack' && e.magic)
+    const stroke = shots.length || flying ? this.reserveStroke(drawn ? bowAt : flying ? releaseMs : meleeAt) : { wait: 0, contactAt: 0 }
     if (id === 'pierce-shot' && shots.length) return this.pierce(cast, shots, before, now, stroke)
     // 迴旋斬只有一個圓周動作。三連刃共用起手，每刀各有落點、聲音和扣血時間。
     const caster = project(now.player)
@@ -617,8 +641,9 @@ export class BattleFx {
       // 滯燼箭只有狀態判定，沒有伴隨 attack 事件。直接把箭圖飛向施法目標。
       if (id === 'cinder-arrow') {
         this.strokes.set(cast, { ...stroke, aim })
-        this.play(key, caster, arrowLength, flightMs, {
-          arrow: 'cinder', projectile: true,
+        const until = this.arrival(wait + contactAt, true, target === undefined ? undefined : this.arrowFlight(target))
+        this.play(key, caster, flightArrowSize, flightMs, {
+          arrow: 'cinder', projectile: true, until,
           player: true, delay: wait + contactAt, alpha: 1,
           place: () => {
             const shooter = project(this.previous?.player ?? now.player)

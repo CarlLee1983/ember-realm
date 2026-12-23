@@ -118,7 +118,7 @@ export class FrameDisplay {
     if (!this.surface || !this.sheet || !this.sourceSheet || this.image.texture !== this.surface) return null
     return {
       shadow: this.shadow.report(), reactionFrame: this.reactionFrame, canvas: this.surface.canvas, origin: this.image.displayOriginY, scale: this.image.scaleY,
-      weapon, contactAt, poseTime: elapsed === undefined || !contactAt ? undefined : poseTime(elapsed, contactAt),
+      weapon, contactAt, poseTime: elapsed === undefined || !contactAt ? undefined : poseTime(elapsed, contactAt, kind),
       flipX: this.image.flipX, elapsed, kind, index: this.index, sheet: this.sheet, sourceSheet: this.sourceSheet,
     }
   }
@@ -346,7 +346,7 @@ export class ActorSprite {
   private attackElapsed(now: number) {
     if (!this.attack) return undefined
     const elapsed = now - this.attack.start
-    return poseTime(elapsed, this.attack.contactAt) < attackMs ? elapsed : undefined
+    return poseTime(elapsed, this.attack.contactAt, this.attack.kind) < attackMs ? elapsed : undefined
   }
 
   tint(color: number | null) {
@@ -423,7 +423,7 @@ export class ActorSprite {
   private applyPose(now: number, charge?: number) {
     const { attack } = this
     const elapsed = this.attackElapsed(now)
-    const time = attack && elapsed !== undefined ? poseTime(elapsed, attack.contactAt) : undefined
+    const time = attack && elapsed !== undefined ? poseTime(elapsed, attack.contactAt, attack.kind) : undefined
     const sheet = fullFrameKey(this.texture, attack?.appearance ?? this.appearance, attack?.kind, this.rear)
     const contact = attack && attack.presentedAt === undefined && now - attack.start >= attack.contactAt
     const knell = sheet === 'frames/forms/knell-knight' || sheet === 'frames/forms/knell-knight-rear'

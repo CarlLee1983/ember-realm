@@ -123,7 +123,10 @@ const surfaces = [...bank(materials,-5), ...gear]
 const weapons = bank(actions,-8)
 bank(cries,-7)
 const swings = bank(['knell-swing'],-6)
-assert.equal(hashes.size,99)
+const strings = bank(['bowstring'],-6)
+assert.equal(hashes.size,102)
+// The twang must clear before the arrow lands, 60 ms after release at the closest range.
+for (const samples of strings) assert.ok(rms(samples.slice(48*100)) < .12*rms(samples.slice(0,48*40)))
 assert.ok(bytes < 930000)
 let maximum = 0
 for (const a of surfaces) for (const b of weapons) {
