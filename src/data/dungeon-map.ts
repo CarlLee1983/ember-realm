@@ -81,8 +81,8 @@ export const dungeonMap = parseMap(
     { kind: 'brown-mane-brute', at: { x: 2, y: 33 }, patrolRadius: 1 },
     { kind: 'brown-mane-brute', at: { x: 18, y: 27 }, patrolRadius: 1 },
     { kind: 'brown-mane-brute', at: { x: 19, y: 30 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 28, y: 29 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 26, y: 32 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 32, y: 27 }, patrolRadius: 1 },
+    { kind: 'brown-mane-brute', at: { x: 32, y: 30 }, patrolRadius: 1 },
   ],
   {
     name: '地城',

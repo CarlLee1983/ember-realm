@@ -149,7 +149,7 @@ export function wildlife(kinds: MonsterKinds): MonsterKinds {
     const base = species('褐鬃蠻妖', 'magma-imp', 5, 'brawl')
     return {
       ...base, spells: [bruteSmash], maxHp: 130, attack: 44, defense: 2, dodge: 5, magicResist: 6,
-      moveSpeed: 3, attackIntervalMs: 2200, leashRange: 12, exp: 16, reputation: 3, respawnMs: 80_000,
+      moveSpeed: 3, attackIntervalMs: 2200, leashRange: 12, exp: 16, reputation: 3, respawnMs: 80_000, statusResist: undefined,
       loot: scaledLoot(base.loot!, bruteDropScale, { min: 11, max: 21 }),
     }
   }

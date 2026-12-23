@@ -88,6 +88,28 @@ it.each(seeds)('種子 %i：走近一群只引到那一群', seed => {
   }
 })
 
+it('任兩群都遠到沒有一格會同時落進兩群的警戒範圍，巡邏時也一樣', () => {
+  const groups = packs()
+  const reach = (spawn: MonsterSpawn) => monsterKinds[id]!.sightRange! + spawn.patrolRadius!
+  for (const [index, group] of groups.entries()) {
+    for (const other of groups.slice(index + 1)) {
+      for (const a of group) for (const b of other) expect(gap(a.at, b.at), JSON.stringify([a.at, b.at])).toBeGreaterThan(reach(a) + reach(b))
+    }
+  }
+})
+
+it.each(seeds)('種子 %i：站在東側兩群之間的 (22, 30)，只會引到同一群', seed => {
+  const game = enter('warden', { at: { x: 22, y: 30 }, random: mulberry32(seed) })
+  const pulled = new Set<number>()
+  for (let elapsed = 0; elapsed < 5000; elapsed += stepMs) {
+    game.advance(stepMs)
+    for (const monster of chasing(game)) pulled.add(monster.id)
+  }
+  const groupOf = (monsterId: number) => packs().findIndex(group => group.includes(dungeon.monsterSpawns[monsterId - 1]!))
+  expect(pulled.size).toBeGreaterThan(0)
+  expect(new Set([...pulled].map(groupOf)).size).toBe(1)
+})
+
 it.each(seeds)('種子 %i：沿中央通道走到南端出口，不會引到蠻妖', seed => {
   const game = enter('warden', { at: { x: 11, y: 22 }, random: mulberry32(seed) })
   game.dispatch({ type: 'move', to: { x: 11, y: 38 } })
@@ -173,6 +195,11 @@ it('暈眩取消前搖中的重擊', () => {
   game.dispatch({ type: 'use-hotbar', slot: 0 })
   expect(game.snapshot().monsters[0]?.statuses.map(status => status.kind)).toContain('stun')
   expect(smashes(finishCast(game))).toEqual([])
+})
+
+it('沒有暈眩抗性，爐腹食人魔仍有 20', () => {
+  expect(monsterKinds[id]!.statusResist?.stun ?? 0).toBe(0)
+  expect(monsterKinds['kiln-ogre']!.statusResist?.stun).toBe(20)
 })
 
 it('沉默擋不住物理重擊', () => {
