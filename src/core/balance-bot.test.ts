@@ -5,6 +5,7 @@ import { runBalanceBot } from './balance-bot'
 import { lowHpResponse } from './balance-bot-support'
 import { tileOf } from './map'
 import { zoneFixture } from './balance-fixture'
+import { expectWindow } from './balance-suite'
 
 /**
  * 機器人在據點裡的行為（ticket 30）：接並完成目前練功區有目標的等級任務、用傳送師與限時傳送道具回區所屬的據點、雇傭兵、上界組穿變身卷軸。
@@ -52,6 +53,91 @@ describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
     const result = run('warden', 'near-field', 15, { assist: true })
     expect(result.scrollsUsed).toBeGreaterThan(0)
   }, 120_000)
+})
+
+describe('換上的武器打不動這一區的怪', () => {
+  // 鏽牙彎刀 +0 在熄火礦坑一隻都打不動，+4 起才打得動眩光蝠。從礦坑裡起跑，身上沒有錢，只能靠背包。
+  function huntInMine({ enhancement = 0, scrolls = [], at = { x: 11, y: 1 } }: { enhancement?: number; scrolls?: { itemId: string; quantity: number }[]; at?: { x: number; y: number } }) {
+    const save = zoneFixture('warden', 'dead-mine')
+    const sequence: string[] = []
+    const result = runBalanceBot({
+      classId: 'warden',
+      rates: rateRules.defaults,
+      seed: 1,
+      limitMs: 10 * MINUTE,
+      onEvent(event, snap) {
+        if (event.type === 'enhanced') sequence.push((snap.mapId === 'mine' ? '礦坑強化到 +' : '據點強化到 +') + event.after)
+        else if (event.type === 'killed') sequence.push('打倒')
+      },
+      cell: {
+        zone: 'dead-mine',
+        save: {
+          ...save,
+          player: { mapId: 'mine', ...at },
+          inventory: {
+            ...save.inventory,
+            gold: 0,
+            equipment: { ...save.inventory.equipment, weapon: [{ itemId: 'rustfang-saber', enhancement }] },
+            pack: [{ itemId: 'hp-potion', quantity: 10, enhancement: 0 }, ...scrolls.map(scroll => ({ ...scroll, enhancement: 0 }))],
+          },
+        },
+      },
+    })
+    return { result, sequence }
+  }
+
+  it('用背包裡的武器強化卷軸強化到安全線，再繼續狩獵', () => {
+    const { result, sequence } = huntInMine({ scrolls: [{ itemId: 'weapon-enhance-scroll', quantity: 8 }] })
+    expect(sequence.slice(0, 7)).toEqual(['礦坑強化到 +1', '礦坑強化到 +2', '礦坑強化到 +3', '礦坑強化到 +4', '礦坑強化到 +5', '礦坑強化到 +6', '打倒'])
+    expect(result.stalled).toBeNull()
+  }, 60_000)
+
+  it('只是把打得動的怪清光、在等重生時，不動用背包裡的卷軸', () => {
+    const save = zoneFixture('warden', 'near-field')
+    // 蝕鏽巨劍在近野外一路秒殺，不到一分鐘就清光附近的獵物；兩分鐘內不會回城。
+    const result = runBalanceBot({
+      classId: 'warden',
+      rates: rateRules.defaults,
+      seed: 1,
+      limitMs: 2 * MINUTE,
+      cell: {
+        zone: 'near-field',
+        save: {
+          ...save,
+          player: { mapId: 'field', x: 11, y: 1 },
+          inventory: {
+            ...save.inventory,
+            gold: 0,
+            equipment: { ...save.inventory.equipment, weapon: [{ itemId: 'corroded-claymore', enhancement: 0 }] },
+            pack: [
+              { itemId: 'hp-potion', quantity: 10, enhancement: 0 },
+              { itemId: 'weapon-enhance-scroll', quantity: 6, enhancement: 0 },
+            ],
+          },
+        },
+      },
+    })
+    expect(result.kills).toBeGreaterThan(20)
+    expect(result.enhanced).toBe(0)
+    expect(result.stalled).toBeNull()
+  }, 60_000)
+
+  it('只有熾燃卷軸時不賭，回報停在哪張地圖、拿什麼武器與傷害', () => {
+    const { result, sequence } = huntInMine({ scrolls: [{ itemId: 'blaze-weapon-scroll', quantity: 6 }] })
+    expect(sequence).toEqual([])
+    expect(result.stalled).toEqual({ mapId: 'mine', weapon: '鏽牙彎刀 +0', damage: 28, sinceMs: expect.any(Number) })
+  }, 60_000)
+
+  it('停住時打倒找上門的怪、撿到卷軸強化後恢復狩獵，就不再回報停住', () => {
+    const { result, sequence } = huntInMine({ enhancement: 3, at: { x: 20, y: 12 } })
+    expect(sequence.slice(0, 3)).toEqual(['打倒', '礦坑強化到 +4', '打倒'])
+    expect(result.stalled).toBeNull()
+  }, 60_000)
+
+  it('窗口斷言失敗時，訊息寫出停住的原因', () => {
+    const stalled = { mapId: 'mine', weapon: '煤燼彎刀 +0', damage: 31, sinceMs: 30 * MINUTE }
+    expect(() => expectWindow([{ time: Infinity, stalled }], '守爐衛 熄火礦坑')).toThrow('從第 0.50 小時停在 mine：拿著煤燼彎刀 +0、傷害 31，打不動這一區的怪')
+  })
 })
 
 it('獵燼者被追擊時射完最後一支箭，能活著回城補箭再繼續狩獵', () => {

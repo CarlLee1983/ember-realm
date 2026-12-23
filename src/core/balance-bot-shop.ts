@@ -1,6 +1,6 @@
 import type { BotStrategy } from '../data/balance-strategies'
 import { enhancementData } from '../data/enhancement'
-import { ammoSlotId, equipmentSlots } from '../data/equipment'
+import { ammoSlotId, equipmentSlots, weaponSlotId } from '../data/equipment'
 import { items } from '../data/items'
 import type { GearPolicy } from './balance-bot-gear'
 import { arrowCount, foodCount, foodSatiety, gearScore, packCount, potionCount, restores, type PotionKind } from './balance-bot-support'
@@ -53,28 +53,36 @@ export function learnPackBooks(ctx: ShopContext) {
 
 const enhanceRules = { items, slots: equipmentSlots, enhancement: enhancementData }
 
-/**
- * 補給都買完之後，剩下的金幣（補給預算之外）拿去買普通強化卷軸，強化身上的必要欄位裝備（武器、身體、頭、手、腳依序）：
- * 只在安全線以內（核心匯出的強化預覽判定），不賭過線、不用熾燃卷軸。背包裡撿到的普通卷軸先用掉再買。
- */
-function enhanceWorn({ game, send, gear, reserve }: ShopContext, stock: readonly StockEntry[], goldNow: () => number) {
-  for (const slot of gear.slots) {
-    for (;;) {
-      const worn = gear.wornIn(game.snapshot(), slot)
-      if (worn === null) break
-      const enhanceClass = enhanceClassOf(enhanceRules, worn.id)
-      const entry = stock.find(candidate => {
-        const use = items[candidate.item.id]?.use
-        return use?.kind === 'enhance' && use.blaze !== true && use.enhanceClass === enhanceClass
-      })
-      if (!entry) break
-      const preview = previewEnhance(enhanceRules, { itemId: worn.id, enhancement: worn.enhancement }, entry.item.id)
-      if (!preview.ok || !preview.safe) break
-      const missing = packCount(game.snapshot(), entry.item.id) === 0
-      if (missing && (goldNow() - reserve() < entry.price || !send({ type: 'buy', itemId: entry.item.id }))) break
-      if (!send({ type: 'enhance', scrollId: entry.item.id, target: { kind: 'slot', slot } })) break
-    }
+/** 用普通卷軸強化一個欄位上的裝備，只在安全線以內（核心匯出的強化預覽判定），不賭過線、不用熾燃卷軸。背包裡的先用掉，沒有了才用 buyScroll 補一張。 */
+function enhanceSlot({ game, send, gear }: Pick<ShopContext, 'game' | 'send' | 'gear'>, slot: string, scrollIds: readonly string[], buyScroll: (scrollId: string) => boolean) {
+  for (;;) {
+    const worn = gear.wornIn(game.snapshot(), slot)
+    if (worn === null) return
+    const enhanceClass = enhanceClassOf(enhanceRules, worn.id)
+    const scrollId = scrollIds.find(id => {
+      const use = items[id]?.use
+      return use?.kind === 'enhance' && use.blaze !== true && use.enhanceClass === enhanceClass
+    })
+    if (scrollId === undefined) return
+    const preview = previewEnhance(enhanceRules, { itemId: worn.id, enhancement: worn.enhancement }, scrollId)
+    if (!preview.ok || !preview.safe) return
+    if (packCount(game.snapshot(), scrollId) === 0 && !buyScroll(scrollId)) return
+    if (!send({ type: 'enhance', scrollId, target: { kind: 'slot', slot } })) return
   }
+}
+
+/** 補給都買完之後，剩下的金幣（補給預算之外）拿去買普通強化卷軸，強化身上的必要欄位裝備（武器、身體、頭、手、腳依序）。 */
+function enhanceWorn(ctx: ShopContext, stock: readonly StockEntry[], goldNow: () => number) {
+  const buyScroll = (scrollId: string) => {
+    const price = stock.find(entry => entry.item.id === scrollId)?.price ?? Infinity
+    return goldNow() - ctx.reserve() >= price && ctx.send({ type: 'buy', itemId: scrollId })
+  }
+  for (const slot of ctx.gear.slots) enhanceSlot(ctx, slot, stock.map(entry => entry.item.id), buyScroll)
+}
+
+/** 在野外把背包裡撿到的武器強化卷軸用在手上的武器。 */
+export function enhanceWeaponFromPack(ctx: ShopContext) {
+  enhanceSlot(ctx, weaponSlotId, ctx.game.snapshot().inventory.pack.map(entry => entry.item.id), () => false)
 }
 
 /** 回城後的一趟買賣：換裝、賣雜物、補回城卷軸／藥水／箭矢、買得起的裝備升級、學技能書，最後把餘錢拿去強化。 */

@@ -11,19 +11,20 @@ import { settlementsOf, zoneMonsters } from './zones'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
 import { createGearPolicy, targetsOf } from './balance-bot-gear'
 import { isWantedLoot, ruleApplies } from './balance-bot-loot'
-import { learnPackBooks, shopTrip } from './balance-bot-shop'
+import { enhanceWeaponFromPack, learnPackBooks, shopTrip } from './balance-bot-shop'
 import { createTownActions } from './balance-bot-town'
 import { satietyRules } from '../data/satiety'
 import { monsterKinds } from '../data/monsters'
+import { weaponSlotId } from '../data/equipment'
 import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, pointPlan, usableBy, type Tile } from './balance-bot-support'
 import { createBalanceGame } from './balance-game'
 import { zoneFixture } from './balance-fixture'
 import { earnedLevelPoints } from './character'
 import type { Game, Snapshot } from './game'
 import { mulberry32 } from './random'
-import type { BotOptions, BotRun } from './balance-bot-types'
+import type { BotOptions, BotRun, BotStall } from './balance-bot-types'
 
-export type { BossTimes, BotCell, BotOptions, BotRun, ZoneTimes } from './balance-bot-types'
+export type { BossTimes, BotCell, BotOptions, BotRun, BotStall, ZoneTimes } from './balance-bot-types'
 
 /**
  * 平衡模擬用的「典型玩家」：只透過核心入口（dispatch、advance、snapshot、drainEvents）玩，
@@ -114,6 +115,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const kindOf = new Map<string, string>()
   const refused = new Set<number>()
   let bagFull = false
+  let stalled: BotStall | null = null
 
   /** 指標二的進度：第幾區的首領（-1 為還在主流程）、到達首領地圖的時間、是否要先回城補給。 */
   let bossIndex = -1
@@ -150,14 +152,33 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   }
 
   /** 多層地下城（maps 無區域矩形）依等級往深處推進；若該層沒有打得動的怪或完全不掉尚未湊齊的目標裝備，退回能打且能掉該裝備的最深層。 */
-  function mapHasPrey(mapId: string, snap: Snapshot): boolean {
+  function mapHasPrey(mapId: string, snap: Snapshot, wanted: (kind: string) => boolean = () => true): boolean {
     const derived = snap.character?.derived
     const map = world.maps[mapId]
     if (!map || !derived) return false
     return map.monsterSpawns.some(spawn => {
       const def = monsterKinds[spawn.kind]
-      return def !== undefined && !def.tame && canKill({ kind: spawn.kind, hp: def.maxHp }, strategy.damage, derived)
+      return def !== undefined && !def.tame && wanted(spawn.kind) && canKill({ kind: spawn.kind, hp: def.maxHp }, strategy.damage, derived)
     })
+  }
+
+  /** 剛換上的武器可能弱到這一區一種怪都打不動（不是獵物還沒重生）：先用背包裡的卷軸強化，仍打不動就記下停住的原因。 */
+  function overcomeStall(zone: TrainingZone, snap: Snapshot) {
+    const inZone = (kind: string) => zoneMonsters(zone).includes(kind)
+    if (!mapHasPrey(snap.mapId, snap, inZone)) enhanceWeaponFromPack(shopContext)
+    const after = game.snapshot()
+    if (mapHasPrey(after.mapId, after, inZone)) {
+      stalled = null
+      return
+    }
+    const weapon = gear.wornIn(after, weaponSlotId)
+    const { stat, bonus = 0 } = strategy.damage
+    stalled = {
+      mapId: after.mapId,
+      weapon: weapon ? weapon.name + ' +' + weapon.enhancement : '空手',
+      damage: (after.character?.derived[stat] ?? 0) + bonus,
+      sinceMs: stalled?.sinceMs ?? now,
+    }
   }
 
   function mapDropsAny(mapId: string, itemIds: ReadonlySet<string>): boolean {
@@ -385,8 +406,13 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const questKind = town.questPrey(snap)
     const preferred = huntable.filter(monster => monster.kind === questKind)
     const prey = nearest(preferred.length > 0 ? preferred : huntable)
-    if (prey) send({ type: 'attack', monsterId: prey.id })
-    else if (cell?.assist && snap.player.destination === null) {
+    if (prey) {
+      stalled = null
+      send({ type: 'attack', monsterId: prey.id })
+      return
+    }
+    overcomeStall(zone, snap)
+    if (cell?.assist && snap.player.destination === null) {
       // 據點就在隔壁時，趁沒有獵物回城賣貨、補藥或補箭。離得遠就等例行補給。
       const nearby = world.maps[snap.mapId]?.portals.some(portal => portal.to === homeMapOf(snap))
       const restock = junkWeight > 0 || !hpStocked || !mpStocked || (ammo && arrowCount(snap, strategy) < ammo.target * 0.9)
@@ -503,5 +529,5 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     deaths: deathsByZone[zone.id] ?? 0,
     townTrips: zoneTrips[zone.id] ?? 0,
   }))
-  return { reachedMs, zones, bosses: challengeBosses ? bossTimes : [], kills, deaths, deathsByZone, restoredCount, recoverySpent, zoneIncome, reputationAtLevel, townTrips, settlementArrivalMs, potionsUsed, enhanced, destroyed, killsByKind, skillsUsed, hires, teleports, questsDone, scrollsUsed }
+  return { stalled, reachedMs, zones, bosses: challengeBosses ? bossTimes : [], kills, deaths, deathsByZone, restoredCount, recoverySpent, zoneIncome, reputationAtLevel, townTrips, settlementArrivalMs, potionsUsed, enhanced, destroyed, killsByKind, skillsUsed, hires, teleports, questsDone, scrollsUsed }
 }

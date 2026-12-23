@@ -6,7 +6,7 @@ import { hireEntries } from '../data/mercenaries'
 import { rateRules } from '../data/rates'
 import { world } from '../data/world'
 import { trainingZones, type TrainingZone } from '../data/zones'
-import { runBalanceBot, type BotRun } from './balance-bot'
+import { runBalanceBot, type BotRun, type BotStall } from './balance-bot'
 
 /**
  * 平衡回歸的共用函式（與 balance-bot*.ts 同屬非遊戲規則，不計覆蓋率；ticket 30）：依職業與練功區資料生成測試，
@@ -39,12 +39,17 @@ const lazy = <T>(make: () => T) => {
 
 const meanOf = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
+/** 沒量完的種子為什麼卡住，接在斷言訊息後面；量得完只是超時的不附，免得把後面區的停住算到它頭上。 */
+const stallNote = (time: number, stalled: BotStall | null) =>
+  stalled === null || Number.isFinite(time) ? '' : '（機器人從第 ' + (stalled.sinceMs / HOUR).toFixed(2) + ' 小時停在 ' + stalled.mapId + '：拿著' + stalled.weapon + '、傷害 ' + stalled.damage + '，打不動這一區的怪，也沒有卷軸可強化）'
+
 /**
  * 窗口斷言（格子與整程共用的唯一實作）：每個種子都不超過單一種子上限，平均落在窗口內；沒量完的種子是無限大，所以卡住的格子一定紅。
  * 整程模式每區只有一個種子，只看上限（mean 為 false）。
  */
-export function expectWindow(times: readonly number[], label: string, { mean = true }: { readonly mean?: boolean } = {}) {
-  for (const time of times) expect(time, label + '：單一種子上限').toBeLessThanOrEqual(seedCapMs)
+export function expectWindow(runs: readonly { readonly time: number; readonly stalled: BotStall | null }[], label: string, { mean = true }: { readonly mean?: boolean } = {}) {
+  const times = runs.map(run => run.time)
+  for (const { time, stalled } of runs) expect(time, label + '：單一種子上限' + stallNote(time, stalled)).toBeLessThanOrEqual(seedCapMs)
   if (!mean) return
   expect(meanOf(times), label + '：平均').toBeGreaterThan(targetWindow.minMs)
   expect(meanOf(times), label + '：平均').toBeLessThan(targetWindow.maxMs)
@@ -91,7 +96,7 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
     for (const zone of trainingZones) {
       for (const metric of ['level', 'gear'] as const) {
         it(zone.name + '（' + zone.levels.from + ' 到 ' + zone.levels.to + ' 級）：' + metricName[metric] + '約 1 到 1.5 小時、單一種子不超過上限', () => {
-          expectWindow(baseline(zone).map(run => timeOf(run, zone.id, metricKey[metric])), classDef.name + ' ' + zone.name + ' ' + metricName[metric])
+          expectWindow(baseline(zone).map(run => ({ time: timeOf(run, zone.id, metricKey[metric]), stalled: run.stalled })), classDef.name + ' ' + zone.name + ' ' + metricName[metric])
         }, CELL_TIMEOUT_MS)
       }
     }
@@ -122,7 +127,8 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
       for (const zone of trainingZones) {
         it(zone.name + '：下界策略（不雇傭兵、靠起手技能與燈靈）也練完這一區的等級段、沒有卡住', () => {
           const run = runCell(zone, 1, { lowerBound: true })
-          expect(timeOf(run, zone.id, 'levelSegmentMs'), classDef.name + ' ' + zone.name + ' 下界').toBeLessThanOrEqual(seedCapMs)
+          const time = timeOf(run, zone.id, 'levelSegmentMs')
+          expect(time, classDef.name + ' ' + zone.name + ' 下界' + stallNote(time, run.stalled)).toBeLessThanOrEqual(seedCapMs)
         }, CELL_TIMEOUT_MS)
       }
     }
@@ -142,7 +148,7 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
             expect(run.hires.some(hire => eligible.includes(hire.entryId)), '練等期間雇用本區傭兵：' + eligible.join('、')).toBe(true)
           }
           const assisted = timeOf(run, zone.id, 'levelSegmentMs')
-          expect(assisted, '上界組不比基準慢').toBeLessThanOrEqual(base)
+          expect(assisted, '上界組不比基準慢' + stallNote(assisted, run.stalled)).toBeLessThanOrEqual(base)
           const reduction = 1 - assisted / base
           expect(reduction, '縮短幅度').toBeGreaterThanOrEqual(min)
           expect(reduction, '縮短幅度').toBeLessThanOrEqual(max)
@@ -168,7 +174,7 @@ function defineChainTo(classId: string, zoneLimit: number) {
   describe('平衡回歸（整程模式）：' + classDef.name + ' 從 1 級走完前 ' + zoneLimit + ' 區', () => {
     for (const zone of zones) {
       it(zone.name + '：兩項都在單一種子上限內', () => {
-        for (const metric of ['level', 'gear'] as const) expectWindow([timeOf(run(), zone.id, metricKey[metric])], classDef.name + ' ' + zone.name + ' ' + metricName[metric], { mean: false })
+        for (const metric of ['level', 'gear'] as const) expectWindow([{ time: timeOf(run(), zone.id, metricKey[metric]), stalled: run().stalled }], classDef.name + ' ' + zone.name + ' ' + metricName[metric], { mean: false })
       }, CELL_TIMEOUT_MS)
     }
 
@@ -179,7 +185,7 @@ function defineChainTo(classId: string, zoneLimit: number) {
       it('練到 ' + level + ' 級的總時間落在各區窗口加總內（' + min / HOUR + ' 到 ' + max / HOUR + ' 小時）', () => {
         const total = run().reachedMs[level] ?? Number.POSITIVE_INFINITY
         expect(total, '總時間').toBeGreaterThan(min)
-        expect(total, '總時間').toBeLessThan(max)
+        expect(total, '總時間' + stallNote(total, run().stalled)).toBeLessThan(max)
       }, CELL_TIMEOUT_MS)
     }
 

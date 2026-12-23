@@ -28,7 +28,20 @@ export interface BossTimes {
   readonly deaths: number
 }
 
+/** 到時限時機器人還停著：這張地圖上練功區的怪沒有一種打得動，背包裡也沒有卷軸可以強化武器。 */
+export interface BotStall {
+  readonly mapId: string
+  /** 手上武器的名稱與強化階。 */
+  readonly weapon: string
+  /** 策略用來估「打得動」的輸出，未扣怪物防禦。 */
+  readonly damage: number
+  /** 從什麼時候開始停住（遊戲毫秒）。 */
+  readonly sinceMs: number
+}
+
 export interface BotRun {
+  /** 沒有停住為 null。 */
+  readonly stalled: BotStall | null
   /** 到達各等級的遊戲毫秒；索引是等級，1 級為 0。 */
   readonly reachedMs: readonly number[]
   readonly zones: readonly ZoneTimes[]
