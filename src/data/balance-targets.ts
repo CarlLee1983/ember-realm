@@ -13,9 +13,12 @@ export const balanceTargets = {
   seedCapFactor: 2,
   /** 同一區各職業平均耗時（兩項指標分開比）的最大比：最慢的除以最快的不得超過它。 */
   classRatioMax: 1.5,
-  /** 種子數：格子模式（pnpm run test:balance）每格 3 個，完整組（pnpm run test:balance-full）每格 10 個；種子從 1 起編。 */
-  seeds: { cell: 3, full: 10 },
-  /** 上界組（輔助全開：變身卷軸加傭兵）練過等級段的時間相對基準縮短的幅度。 */
+  /** 種子數：格子模式（pnpm run test:balance）每格 3 個，完整組（pnpm run test:balance-full）每格 10 個、其中上界組 3 個；種子從 1 起編。 */
+  seeds: { cell: 3, full: 10, assist: 3 },
+  /**
+   * 上界組（輔助全開：變身卷軸加傭兵）練過等級段的時間相對基準縮短的幅度，看各種子的平均。
+   * 下限只用在練完等級段之前雇得到傭兵的區：近野外雇不到，瓶頸又多半是追怪與等重生，只要求平均不比基準慢。
+   */
   assistReduction: { min: 0.1, max: 0.4 },
   /** 傭兵契約價格佔「契約時限內該階適用練功區金幣收入」的比例。 */
   hirePriceShare: { min: 0.1, max: 0.2 },

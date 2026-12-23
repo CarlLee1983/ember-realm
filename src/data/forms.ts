@@ -69,7 +69,7 @@ const both = ['melee', 'ranged'] as const
  * 職業覺醒形態（舞燼形）沒有變身階、保留職業技能，只由職業技能進入，不出現在卷軸的選單。
  */
 export const forms: Forms = {
-  'ember-claw': { name: '燼爪形', tier: 1, art: 'ash-wolf', modifiers: { attackPercent: 80, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'ember-claw': { name: '燼爪形', tier: 1, art: 'ash-wolf', modifiers: { attackPercent: 60, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'ash-moth': { name: '灰蛾形', tier: 1, art: 'ember-moth', modifiers: { defense: 4, hpMax: 40, moveSpeed: 40, dodge: 5, attackPercent: 18, attackSpeed: 15, hit: 5 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'clay-shell': { name: '陶甲形', family: '重甲', tier: 1, art: 'ash-beetle', modifiers: { defense: 12, moveSpeed: -15, attackPercent: 20, attackSpeed: 10 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'reed-eye': { name: '蘆瞳形', family: '狙擊', tier: 1, art: 'ember-crow', modifiers: { hit: 14, attackPercent: 46, moveSpeed: -10, attackSpeed: 4 }, weaponClasses: ranged, skillRule: { kind: 'block' } },

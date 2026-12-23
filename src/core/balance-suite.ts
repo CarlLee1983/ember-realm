@@ -134,24 +134,25 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
     }
 
     if (mode === 'full') {
-      const { min, max } = balanceTargets.assistReduction
+      const { max } = balanceTargets.assistReduction
       for (const zone of trainingZones) {
-        it(zone.name + '：上界組（變身卷軸加傭兵）練過等級段相對基準縮短 ' + min * 100 + '% 到 ' + max * 100 + '%、不比基準慢', () => {
-          const base = timeOf(baseline(zone)[0] ?? runCell(zone, 1), zone.id, 'levelSegmentMs')
-          // 上界組到達目標等級就停，避免把之後刷裝備才使用的卷軸或契約算進來。
-          const run = runCell(zone, 1, { assist: true })
-          expect(run.scrollsUsed, '練等期間使用變身卷軸').toBeGreaterThan(0)
-          const available = contracts.filter(contract => contract.zones.includes(zone))
-          if (available.length > 0) {
-            const stance = strategy.hire?.stance ?? 'melee'
-            const eligible = available.filter(contract => contract.entry.stance === stance).map(contract => contract.entryId)
-            expect(run.hires.some(hire => eligible.includes(hire.entryId)), '練等期間雇用本區傭兵：' + eligible.join('、')).toBe(true)
-          }
-          const assisted = timeOf(run, zone.id, 'levelSegmentMs')
-          expect(assisted, '上界組不比基準慢' + stallNote(assisted, run.stalled)).toBeLessThanOrEqual(base)
-          const reduction = 1 - assisted / base
-          expect(reduction, '縮短幅度').toBeGreaterThanOrEqual(min)
-          expect(reduction, '縮短幅度').toBeLessThanOrEqual(max)
+        const available = contracts.filter(contract => contract.zones.includes(zone))
+        const min = available.length > 0 ? balanceTargets.assistReduction.min : 0
+        it(zone.name + '：上界組（變身卷軸加傭兵）練過等級段相對基準平均縮短 ' + min * 100 + '% 到 ' + max * 100 + '%', () => {
+          const stance = strategy.hire?.stance ?? 'melee'
+          const eligible = available.filter(contract => contract.entry.stance === stance).map(contract => contract.entryId)
+          const reductions = seedsOf(seedCounts.assist).map((seed, index) => {
+            const base = timeOf(baseline(zone)[index] ?? runCell(zone, seed), zone.id, 'levelSegmentMs')
+            // 上界組到達目標等級就停，避免把之後刷裝備才使用的卷軸或契約算進來。
+            const run = runCell(zone, seed, { assist: true })
+            expect(run.scrollsUsed, '練等期間使用變身卷軸').toBeGreaterThan(0)
+            if (available.length > 0) expect(run.hires.some(hire => eligible.includes(hire.entryId)), '練等期間雇用本區傭兵：' + eligible.join('、')).toBe(true)
+            const assisted = timeOf(run, zone.id, 'levelSegmentMs')
+            expect(assisted, '種子 ' + seed + ' 上界組練完等級段' + stallNote(assisted, run.stalled)).toBeLessThanOrEqual(seedCapMs)
+            return 1 - assisted / base
+          })
+          expect(meanOf(reductions), '平均縮短幅度').toBeGreaterThanOrEqual(min)
+          expect(meanOf(reductions), '平均縮短幅度').toBeLessThanOrEqual(max)
         }, CELL_TIMEOUT_MS)
       }
     }

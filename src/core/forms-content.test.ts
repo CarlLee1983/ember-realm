@@ -37,7 +37,7 @@ describe('形態資料（正式）', () => {
     expect(formRules.tierMinLevels).toEqual([1, 15, 27, 41])
     expect([1, 2, 3, 4].map(originalPair)).toEqual([
       [
-        { attackPercent: 80, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 },
+        { attackPercent: 60, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 },
         { defense: 4, hpMax: 40, moveSpeed: 40, dodge: 5, attackPercent: 18, attackSpeed: 15, hit: 5 },
       ],
       [
