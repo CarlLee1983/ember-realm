@@ -6,7 +6,7 @@ import { equipmentSlots } from '../../data/equipment'
 import { classes } from '../../data/classes'
 import { items } from '../../data/items'
 import { weaponTypes } from '../../data/weapons'
-import { createForgeShop, createForgeStorage } from './forge-trade'
+import { createForgeShop } from './forge-trade'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -86,13 +86,11 @@ function shop(npcId = 'hearth-smith') {
     reason:id === 'twin-daggers' ? 'class-not-allowed' : null,
     stats:id === 'twin-daggers' ? null : {...character.derived, meleeDamage:18, meleeHit:11},
   }))
-  const storage = [{item:itemInfo(items,'iron-sword'), quantity:1}]
-  const game = {previewEquipment,enhancementRules:{items,slots:equipmentSlots,enhancement:enhancementData},classes, equipmentSlots, weaponTypes, dispatch, snapshot: () => ({inventory,npcs,character,storage,storageInfo:{used:1,limit:80,withdrawFee:10}})} as unknown as Game
+  const game = {previewEquipment,enhancementRules:{items,slots:equipmentSlots,enhancement:enhancementData},classes, equipmentSlots, weaponTypes, dispatch, snapshot: () => ({inventory,npcs,character})} as unknown as Game
   const mounted = root as unknown as HTMLElement
   const store = createForgeShop(mounted, game, () => {})
-  const view = npcId === 'storekeeper' ? createForgeStorage(mounted, game) : store
-  view.open(npcId)
-  return {inventory,storage,npcs,previewEquipment,equipment,character,root,view,sale:store.sale,find:root.find.bind(root), dispatch, render, frames}
+  store.open(npcId)
+  return {inventory,npcs,previewEquipment,equipment,character,root,view:store,sale:store.sale,find:root.find.bind(root), dispatch, render, frames}
 }
 
 it.each(['hearth-smith','ferry-chandler','keep-armorer','port-merchant'])('%s 能開製作並切回購買', id => {
@@ -209,36 +207,17 @@ it('5 級守爐衛須先卸盾才能裝甲殼巨劍，卸盾後即時更新', ()
   expect(root.textContent).toContain('近戰傷害 21 → 18 (-3)')
 })
 
-it('倉庫取出後立刻切到存入，同位置第一下可成交，同頁重複點擊仍只存一次', () => {
-  const {find, render, dispatch} = shop('storekeeper')
-  let time = 100
-  vi.stubGlobal('performance', {now: () => time})
-  find('取出')!.click()
-  find('取出鍛鐵長劍')!.click()
-  render()
-  expect(dispatch).toHaveBeenNthCalledWith(1, {type:'withdraw',itemId:'iron-sword',enhancement:0,quantity:1})
-  time += 200
-  find('存入')!.click()
-  find('存入灰燼甲殼')!.click()
-  render()
-  expect(dispatch).toHaveBeenNthCalledWith(2, {type:'deposit',itemId:'ash-shell',enhancement:0,quantity:1})
-  time += 100
-  find('存入灰燼甲殼')!.click()
-  expect(dispatch).toHaveBeenCalledTimes(2)
-})
-
-it.each(['賣出','存入','取出'])('%s 時回血跨過背包裝備的被動門檻，不重建明細或重設捲動', mode => {
-  const sale = mode === '賣出'
-  const {find,render,character,inventory,storage,root,sale:desk} = shop(sale ? 'merchant' : 'storekeeper')
+it('賣出時回血跨過背包裝備的被動門檻，不重建明細或重設捲動', () => {
+  const {find,render,character,inventory,sale:desk} = shop('merchant')
   const pendant = {item:itemInfo(items,'warden-oath-pendant'),quantity:1,remainingMs:null,
     statsIfEquipped:{...character.derived, damageReduction:5}}
   character.level = 41
   inventory.pack.push(pendant)
-  find(mode)!.click()
+  find('賣出')!.click()
   render()
-  if (sale) desk()!.add(inventory.pack[0].item!)
-  const detail = sale ? find('灰燼甲殼 賣出數量')!.parent! : find(mode === '存入' ? '選擇灰燼甲殼' : '選擇鍛鐵長劍')!.parent!
-  const field = find(sale ? '灰燼甲殼 數量' : '數量')!
+  desk()!.add(inventory.pack[0].item!)
+  const detail = find('灰燼甲殼 賣出數量')!.parent!
+  const field = find('灰燼甲殼 數量')!
   detail.scrollTop = 57
   character.hp++
   pendant.statsIfEquipped.damageReduction = 0
@@ -246,11 +225,9 @@ it.each(['賣出','存入','取出'])('%s 時回血跨過背包裝備的被動�
   expect(detail.isConnected).toBe(true)
   expect(detail.scrollTop).toBe(57)
   expect(field.isConnected).toBe(true)
-  if (mode === '取出') storage[0].quantity = 2
-  else inventory.pack[0].quantity = 7
+  inventory.pack[0].quantity = 7
   render()
-  if (sale) expect(find('賣出灰燼甲殼')).toHaveProperty('disabled', true)
-  else expect(root.textContent).toContain(mode === '取出' ? '鍛鐵長劍 ×2' : '灰燼甲殼 ×7')
+  expect(find('賣出灰燼甲殼')).toHaveProperty('disabled', true)
 })
 
 it('賣單忽略限時倒數和進貨價，仍反映到期移除及賣價變動', () => {

@@ -1,4 +1,4 @@
-import { button, el } from './dom'
+import { closeButton, el } from './dom'
 import { claimSlot, slotClass, type SlotName } from './window-slots'
 
 export interface LiveWindowView {
@@ -64,4 +64,4 @@ export function createLiveWindow(root: HTMLElement, view: LiveWindowView, slot: 
 }
 
 /** 視窗標題列：標題與關閉鈕。 */
-export const windowHeader = (title: string, close: () => void) => el('header', {}, el('h2', {}, title), button('×', '關閉', close))
+export const windowHeader = (title: string, close: () => void) => el('header', {}, el('h2', {}, title), closeButton(close))

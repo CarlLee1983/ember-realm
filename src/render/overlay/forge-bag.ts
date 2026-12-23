@@ -4,6 +4,8 @@ import { hotbarPages } from '../hotbar-page'
 import type { GameEvent } from '../../core/events'
 import { enhanceHint, enhanceMark, type EnhancePick } from './enhance-pick'
 import type { SaleDesk } from './shop-window'
+import type { VaultDesk } from './vault-window'
+import { emptyTile, gridCapacity } from './tile-grid'
 import { itemUsage } from './stock-preview'
 import { tradeKey } from './vault-search'
 import { checkUse } from '../../core/consumables'
@@ -17,7 +19,7 @@ import { itemIcon } from '../art'
 import { describeEvent } from '../messages'
 import { carryReadout, kindLabels, lootHint, rarityLabels } from '../item-labels'
 import { confirmDialog } from './confirm-dialog'
-import { button, el } from './dom'
+import { button, closeButton, el } from './dom'
 import { bonusText, nextStepText, scrollText, weaponPowerText } from './enhance-info'
 import { hotbarAssign } from './hotbar-assign'
 import { createItemCard } from './item-card'
@@ -36,6 +38,8 @@ interface BagLinks {
   enhance: EnhancePick
   /** 商店停在「賣出」頁時的賣單；這時單擊格子是加入或移出賣單。 */
   sale(): SaleDesk | undefined
+  /** 倉庫開著時的櫃台；這時資訊卡改成存入，雙擊整疊存入。 */
+  vault(): VaultDesk | undefined
   gear: GearCallbacks
 }
 type GearSource = 'select' | 'drop' | 'unequip'
@@ -50,7 +54,7 @@ function deltas(changes: ReturnType<typeof statChanges>) {
     el('span', { class: diff > 0 ? 'gain' : 'loss' }, `${statLabels[key]} ${diff > 0 ? '+' : ''}${diff}`))
 }
 
-export function createForgeBag(root: HTMLElement, game: Game, { openReset, openForms, enhance, sale, gear: callbacks }: BagLinks): { onEvent(event: GameEvent): void; openEnhance(id: string): void; toggle(): void; showEquipped(): void; showPack(): void; showFor(slot: string, index: number): void; followGear(slot: string, index: number, source: GearSource): void } {
+export function createForgeBag(root: HTMLElement, game: Game, { openReset, openForms, enhance, sale, vault, gear: callbacks }: BagLinks): { onEvent(event: GameEvent): void; openEnhance(id: string): void; toggle(): void; showEquipped(): void; showPack(): void; showFor(slot: string, index: number): void; followGear(slot: string, index: number, source: GearSource): void } {
   let target: Target | undefined
   // 點選已穿戴的戒指只指定格號，保留整份背包清單。
   let preferred: Target | undefined
@@ -67,6 +71,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
   let marks: string[] = []
   // 強化點擊的第二下仍會湊成雙擊，不能順手穿上剛強化的裝備。
   let picked = false
+  // 兩下都落在同一格才算雙擊存入。
+  let pressed: string | undefined
   const gold = el('span', { 'data-testid': 'inventory-gold' })
   const load = el('span', { 'data-testid': 'inventory-weight' })
   const effect = el('strong', { 'data-testid': 'inventory-load' })
@@ -80,6 +86,14 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     ...Object.entries(kindLabels).map(([value, name]) => el('option', { value }, name)))
   filter.onchange = () => show()
   const grid = el('div', { class: 'fb-grid', tabindex: '-1' })
+  const gather = button('', '存入同類', () => {
+    vault()?.gather()
+    sync()
+    if (gather.disabled) grid.focus({ preventScroll: true })
+  })
+  gather.className = 'fb-gather'
+  gather.title = '把倉庫已有的消耗品與雜物一次存入'
+  gather.onkeydown = event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault() }
   const cancelPick = el('button', { type: 'button', 'aria-label': '取消強化選取' }, '取消')
   cancelPick.onclick = event => {
     // 雙擊「使用」的第二下會落在同位置的取消鈕上。
@@ -88,8 +102,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     sync()
   }
   const panel = el('section', { class: 'window forge-bag slot-right', role: 'dialog', 'aria-label': '背包' },
-    el('header', {}, el('h2', {}, '背包'), gold, load, button('', '關閉', close)),
-    carry, el('div', { class: 'fb-tabs' }, pack, launcher, filter, clear, cancelPick), grid)
+    el('header', {}, el('h2', {}, '背包'), gold, load, closeButton(close)),
+    carry, el('div', { class: 'fb-tabs' }, pack, launcher, gather, filter, clear, cancelPick), grid)
   const card = createItemCard(root, panel, 'left', () => {
     selected = undefined
     shown = ''
@@ -143,6 +157,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       return placeTip(tile)
     }
     const desk = sale()
+    const store = vault()
+    const trading = !!desk || !!store
     const wear = comparison(character, inventory, cell)
     if (wear && !wear.warning) {
       marked = Array.from(root.querySelectorAll<HTMLElement>('.fg-cell')).filter(node =>
@@ -157,7 +173,7 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       else {
         if (wear.changes.length) tip.append(el('div', { class: 'fb-deltas' }, ...deltas(wear.changes)))
         else tip.append(el('div', {}, wear.unchanged))
-        if (!desk) tip.append(el('strong', {}, wear.current ? '雙擊換上' : '雙擊穿上'))
+        if (!trading) tip.append(el('strong', {}, wear.current ? '雙擊換上' : '雙擊穿上'))
       }
     } else {
       const use = supply(item.id)
@@ -165,8 +181,14 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       const detail = use?.kind === 'restore' ? (use.hp ? '回復 HP ' + use.hp : '回復 MP ' + use.mp)
         : use?.kind === 'eat' ? '飽食度 +' + use.satiety : buffItemHint(item.id) || itemUsage(game, item) || kindLabels[item.kind]
       tip.append(el('div', {}, detail))
-      if (use && !desk) tip.append(el('strong', { class: reason ? 'loss' : '' }, reason || '雙擊使用一' + unit(item.id)))
-      if (item.enhanceClass && !desk) tip.append(el('strong', {}, '雙擊後點選要強化的裝備'))
+      if (use && !trading) tip.append(el('strong', { class: reason ? 'loss' : '' }, reason || '雙擊使用一' + unit(item.id)))
+      if (item.enhanceClass && !trading) tip.append(el('strong', {}, '雙擊後點選要強化的裝備'))
+    }
+    if (store) {
+      const ban = store.ban(item)
+      const reserved = store.reserved(item)
+      if (reserved) tip.append(el('div', {}, '配方保留 ' + reserved + ' 件'))
+      tip.append(el('strong', { class: ban ? 'loss' : '' }, ban || '雙擊整疊存入'))
     }
     if (desk) {
       const { price, blocked } = desk.offer(item)
@@ -282,10 +304,12 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     const cell = cells.find(c => c.key === selected)
     const item = cell?.item
     const tile = Array.from(grid.querySelectorAll<HTMLButtonElement>('button')).find(node => node.dataset.key === selected)
+    const store = vault()
     if (!inspecting || !cell || !item || !tile) {
       if (card.contains(document.activeElement)) grid.focus({ preventScroll: true })
-      return card.close()
+      return store && inspecting ? card.retire() : card.close()
     }
+    if (store) return card.show(tile, store.card(item))
 
     const focusAction = card.actions.contains(document.activeElement) ? document.activeElement?.getAttribute('aria-label') : null
     const savedSlot = card.actions.dataset.previousKey === selected ? card.actions.querySelector('select')?.value : undefined
@@ -441,6 +465,18 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
         if (!repeated) toggleSale(desk, cell, tile.dataset.sale === 'in')
         return
       }
+      const store = vault()
+      if (store) {
+        if (press.detail > 1) {
+          const twice = press.detail === 2 && pressed === key
+          pressed = undefined
+          if (!twice) return
+          store.store(cell, press)
+          return sync()
+        }
+        if (store.echo(press)) return
+        pressed = key
+      }
       if (preferred?.slot !== slot) preferred = undefined
       choose(key, true)
       if (byKeyboard) card.focus()
@@ -448,7 +484,9 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     })
     let repeated = false
     let byKeyboard = false
+    let press: MouseEvent
     tile.addEventListener('click', event => {
+      press = event
       repeated = event.detail > 1
       byKeyboard = event.detail === 0
       if (!repeated) picked = false
@@ -483,7 +521,7 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       }
     }
     if (slot || supply(item.id) || item.enhanceClass) tile.ondblclick = () => {
-      if (picked || enhance.pending() || sale() || selected !== key || !tile.isConnected) return
+      if (picked || enhance.pending() || sale() || vault() || selected !== key || !tile.isConnected) return
       const character = game.snapshot().character
       if (!character) return
       const reason = doubleClickWarning(item, character)
@@ -506,8 +544,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     return sold
   }
 
-  /** 選強化目標與開著賣單時，同一批格子換成對應的標示，節點不重建。 */
-  function decorate(scroll?: ItemInfo, desk?: SaleDesk) {
+  /** 選強化目標、開著賣單或倉庫時，同一批格子換成對應的標示，節點不重建。 */
+  function decorate(scroll?: ItemInfo, desk?: SaleDesk, store?: VaultDesk) {
     const sold = desk && soldKeys(desk)
     grid.querySelectorAll<HTMLButtonElement>('button').forEach(tile => {
       const cell = cells.find(c => c.key === tile.dataset.key)
@@ -517,6 +555,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       else delete tile.dataset.enhance
       if (sold && !scroll) tile.dataset.sale = desk?.offer(cell.item).blocked ? 'blocked' : sold.has(cell.key) ? 'in' : 'out'
       else delete tile.dataset.sale
+      if (store?.ban(cell.item)) tile.dataset.vault = 'blocked'
+      else delete tile.dataset.vault
       tile.draggable = !scroll && !desk && (cell.item.kind === 'consumable' || !!slotIdOf(cell.item))
       tile.setAttribute('aria-pressed', String(!scroll && (sold ? sold.has(cell.key) : cell.key === selected)))
     })
@@ -529,15 +569,19 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     const full = [character.hp >= character.derived.hpMax, character.mp >= character.derived.mpMax, character.satiety >= character.satietyMax]
     const scroll = enhance.pending()
     const desk = scroll ? undefined : sale()
+    const store = scroll ? undefined : vault()
     const quotes = desk && inventory.pack.map(({ item }) => [desk.count(item), desk.offer(item)])
-    const fingerprint = currentLayout() + JSON.stringify([scroll?.id, quotes, character.essenceUsed, { ...inventory, pack: packKey(inventory.pack) }, character.level, character.derived, full])
+    const fingerprint = currentLayout() + JSON.stringify([scroll?.id, quotes, store?.fingerprint(), character.essenceUsed, { ...inventory, pack: packKey(inventory.pack) }, character.level, character.derived, full])
     if (shown === fingerprint) return
     dismiss()
     shown = fingerprint
-    const nextMode = scroll ? 'enhance' : desk ? 'sale' : ''
+    const nextMode = scroll ? 'enhance' : desk ? 'sale' : store ? 'vault' : ''
     if (mode !== nextMode) {
       mode = panel.dataset.mode = nextMode
       if (!desk) marks = []
+      // 倉庫的資訊卡與平常的不同，進出倉庫都從頭選。
+      selected = pressed = undefined
+      inspecting = false
       report('')
     }
     gold.textContent = inventory.gold.toLocaleString('zh-TW')
@@ -557,15 +601,19 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       return { key: `${base}-${occurrence}`, entry, item: entry.item, quantity: entry.quantity }
     })
     filter.hidden = !!target || !!scroll
-    // 開裝備視窗會取代左邊的商店，賣單開著時不提供。
-    launcher.hidden = !!desk
+    // 開裝備視窗會取代左邊的商店或倉庫，這時不提供。
+    launcher.hidden = !!desk || !!store
+    const kinds = store?.gatherable() ?? 0
+    gather.hidden = !store
+    gather.disabled = !kinds
+    gather.textContent = '存入同類 ' + kinds + ' 種'
     cancelPick.hidden = !scroll
     launcher.textContent = scroll ? '身上裝備' : '並排比較'
     clear.hidden = !target && !preferred
     cells = bag.filter(c => target ? slotIdOf(c.item) === target.slot : !filter.value || c.item.kind === filter.value)
     pack.textContent = target ? target.label + ' · ' + cells.length : '道具 ' + bag.length
     if (selected && !cells.some(c => c.key === selected)) selected = undefined
-    const slots = capacity()
+    const slots = gridCapacity(grid, cells.length)
     const signature = JSON.stringify([slots, cells.map(c => [c.key, c.quantity])])
     // Keep the clicked node alive through both clicks, even as the preview changes.
     if (gridKey !== signature) {
@@ -574,7 +622,7 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       const focusedKey = grid.querySelector<HTMLButtonElement>('button:focus')?.dataset.key
       const scrollTop = grid.scrollTop
       grid.replaceChildren(...cells.map(makeTile))
-      for (let i = cells.length; i < slots; i++) grid.append(el('span', { class: 'fb-tile', 'aria-hidden': 'true' }))
+      for (let i = cells.length; i < slots; i++) grid.append(emptyTile())
       grid.scrollTop = scrollTop
       if (focusedKey) {
         const focus = Array.from(grid.querySelectorAll('button')).find(b => b.dataset.key === focusedKey) ?? grid
@@ -582,7 +630,7 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
         dismiss()
       }
     }
-    decorate(scroll, desk)
+    decorate(scroll, desk, store)
     if (scroll?.enhanceClass) {
       const label = enhanceClassLabels[scroll.enhanceClass]
       const held = inventory.pack.find(({ item }) => item.id === scroll.id)?.quantity ?? 0
@@ -602,16 +650,6 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     }
     inspect(character, inventory)
     if (!status.textContent && !cells.length) report(target ? '背包裡沒有可放入「' + target.label + '」的裝備' : '沒有符合的道具')
-  }
-
-  /** 補滿可視範圍與最後一列需要的格數。 */
-  function capacity() {
-    const { gridTemplateColumns, gridAutoRows, rowGap, paddingTop, paddingBottom } = getComputedStyle(grid)
-    const columns = gridTemplateColumns.split(' ').length
-    const gap = parseFloat(rowGap) || 0
-    const inner = grid.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)
-    const visible = Math.floor((inner + gap) / (parseFloat(gridAutoRows) + gap)) || 0
-    return columns * Math.max(visible, Math.ceil(cells.length / columns))
   }
 
   function tick() {

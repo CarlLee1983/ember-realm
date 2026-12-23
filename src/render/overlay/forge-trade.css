@@ -69,8 +69,7 @@
 #overlay .forge-trade .trade-balances,
 #overlay .forge-trade .trade-summary,
 #overlay .forge-trade .trade-meta,
-#overlay .forge-trade .trade-action,
-#overlay .forge-trade .trade-count {
+#overlay .forge-trade .trade-action {
   display: flex;
   gap: 4px;
   align-items: center;
@@ -79,8 +78,7 @@
   color: #d4c5ae;
   font-size: 14px;
 }
-#overlay .forge-trade .trade-balances strong,
-#overlay .forge-trade .trade-count strong { color: #efc781; }
+#overlay .forge-trade .trade-balances strong { color: #efc781; }
 #overlay .forge-trade .trade-list {
   min-height: 0;
   flex: 1;
@@ -120,28 +118,14 @@
 }
 #overlay .forge-trade img { flex-shrink: 0; }
 #overlay .forge-trade .trade-list img { background: #100f0d; outline: 1px solid #5c4e3d; }
-#overlay .forge-trade .trade-kind { color: #b9ada0; }
-#overlay .forge-trade .trade-rate { color: #eac481; min-width: 76px; text-align: right; }
 #overlay .forge-trade .trade-foot { padding-top: 4px; }
 #overlay .forge-trade .trade-meta strong { color: #f5e9cd; font-size: 16px; }
-#overlay .forge-trade .trade-count { justify-content: start; margin: 4px 0; }
-#overlay .forge-trade .trade-count input { flex: 0 1 64px; padding: 4px; text-align: center; font-size: 16px; }
-#overlay .forge-trade .trade-count strong { margin-left: auto; }
 #overlay .forge-trade .trade-summary { padding: 0 7px; background: #0e0e0ef0; border-block: 1px solid #493c2d; }
 #overlay .forge-trade .trade-action { margin-top: 6px; }
 #overlay .forge-trade .trade-submit { min-width: 108px; height: 34px; font-size: 16px; }
 #overlay .forge-trade .trade-note { color: #cbdfa4; }
 #overlay .forge-trade .trade-warning { color: #ffae88; }
 #overlay .forge-trade .trade-empty { padding: 20px; color: #d4c5ae; text-align: center; }
-#overlay .forge-trade .trade-prompt {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 8px;
-  min-height: 132px;
-  color: #d4c5ae;
-}
-#overlay .forge-trade .trade-hint { color: #cfe5ad; font-size: 14px; line-height: 1.35; }
 
 /* Shop filters and the in-place quantity editor share the active skin. */
 #overlay .trade-shop .trade-tools {
@@ -176,9 +160,7 @@
 /* 讓開羊皮紙的金屬護角。 */
 html[data-ui=b][data-style="2"] #overlay .window.trade-shop header { padding-inline:5%; }
 html[data-style="2"] #overlay .trade-shop .trade-submit { margin-right:30px; }
-#overlay .trade-shop .trade-hint { color:#cde4bb; }
-html[data-style="2"] #overlay .window.trade-shop :is(.trade-tools,.trade-hint) { color:var(--ink); }
-html[data-style="2"] #overlay .window.trade-shop header .trade-hint { color:inherit; white-space:nowrap; }
+html[data-style="2"] #overlay .window.trade-shop .trade-tools { color:var(--ink); }
 html[data-style="2"] #overlay .window.trade-shop .trade-tools [aria-pressed=true] {
   background:#fff1d3;
   color:var(--seal);
@@ -194,7 +176,7 @@ html[data-style="2"] #overlay .window.trade-shop button:disabled {
   opacity:1;
 }
 
-html[data-style="2"] #overlay .window.trade-shop :is(.trade-tools,.trade-list,.trade-count,.trade-tabs) button:enabled:hover {
+html[data-style="2"] #overlay .window.trade-shop :is(.trade-tools,.trade-list,.trade-tabs) button:enabled:hover {
   color:var(--ink);
   background:#ffe9b9;
 }
@@ -238,41 +220,6 @@ html[data-style="2"] #overlay .window.trade-shop :is(.trade-tools,.trade-list,.t
   left:clamp(12px, calc(100vw - var(--view-right) - 850px), calc(var(--view-left) + 16px));
 }
 
-/* 同伴列佔滿左欄時，倉庫仍需保留可點選的物品列和可捲動的交易操作。 */
-#overlay .trade-vault.window { overflow-y: auto; }
-#overlay .trade-vault .trade-list { min-height: 90px; }
-#overlay .trade-vault .trade-hint { color: var(--ink); }
-@media (max-width: 1130px), (max-height: 760px) {
-  #overlay .trade-vault .trade-count { margin: 2px 0; }
-  #overlay .trade-vault .trade-action { margin-top: 2px; }
-}
-
 /* 在可用高度受限時仍留出商品與裝備預覽的捲動區。 */
 #overlay .trade-shop.window:not(.smith-open) { overflow-y:auto; }
 #overlay .trade-shop .trade-list { min-height:90px; }
-
-#overlay .forge-trade .trade-line {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(58px,auto);
-}
-#overlay .forge-trade .trade-line button.trade-direct {
-  display:block;
-  padding:3px 6px;
-  font-weight:bold;
-  font-variant-numeric:tabular-nums;
-  color:#ffda95;
-  background:linear-gradient(#52452f,#362c21);
-  border:1px solid #81613f;
-}
-html[data-style="2"] #overlay .window.forge-trade .trade-line button.trade-direct:enabled {
-  color:#732f1d;
-  border-color:#ac7952;
-  background:linear-gradient(#ffedc5,#e8c994);
-  box-shadow:inset 0 0 0 2px #ffedc580;
-}
-html[data-style="2"] #overlay .window.forge-trade .trade-line button.trade-direct:enabled:hover {
-  color:#fff4d6;
-  background:var(--seal);
-}
-#overlay .trade-line .item-name { min-width:0; overflow-wrap:anywhere; }
-#overlay .forge-trade .trade-line .trade-rate { white-space:nowrap; }

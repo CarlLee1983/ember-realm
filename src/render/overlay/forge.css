@@ -2,7 +2,15 @@ html[data-ui=b] #overlay [hidden]{display:none!important}
 html[data-ui=b] #overlay :focus-visible{outline:2px solid #fff1aa;outline-offset:-3px}
 html[data-ui=b] #overlay .scrim, #overlay .forge-entry{z-index:40}
 html[data-ui=b] #overlay :is(.slot-left,.slot-right){z-index:4}
-html[data-ui=b] #overlay .window [aria-label="關閉"]{min-width:32px;min-height:32px}
+/* 每個視窗同一顆關閉鈕，疊在羊皮紙角飾（z-index 3）之上。 */
+html:root[data-ui=b][data-style] #overlay .window header button.window-close{
+  position:relative;z-index:4;flex:none;align-self:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;
+  border:1px solid #ad6a4b;border-radius:0;color:#fff5da;background:#742e26;box-shadow:none
+}
+#overlay .window-close::before,#overlay .window-close::after{
+  content:"";position:absolute;left:7px;right:7px;top:calc(50% - 1px);height:2px;background:currentColor;transform:rotate(45deg)
+}
+#overlay .window-close::after{transform:rotate(-45deg)}
 html[data-ui=b] #overlay button:is(:hover,:focus-visible):enabled{cursor:pointer}
 html[data-ui=b] body,html[data-ui=b]{background:#0c0c0e}
 html[data-ui=b] #overlay{
@@ -69,10 +77,11 @@ html[data-ui=b] #overlay{
 #overlay .warn{color:#ff9b82;font-weight:bold}
 /* 只留一行，放不下時從最後一項開始省略，警示排到最前面。 */
 #overlay .purse-line{flex-wrap:wrap;gap:0 8px;height:15px;overflow:hidden;font:12px/15px system-ui;font-variant-numeric:tabular-nums}
-#overlay .realm-events{min-height:0;display:flex;flex-direction:column;justify-content:flex-start;background:linear-gradient(115deg,#141414,#100f11);border:1px solid #6b5638;box-shadow:var(--inlay);padding:4px 12px}
-#overlay .log-title{padding:0 0 3px;display:flex;align-items:center;gap:8px;color:#d0b98c;font-size:12px}
+#overlay .realm-events{--log-head:28px;container-type:size;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;background:linear-gradient(115deg,#141414,#100f11);border:1px solid #6b5638;box-shadow:var(--inlay);padding:4px 12px}
+#overlay .log-title{flex:none;box-sizing:border-box;height:var(--log-head);padding:0 0 3px;display:flex;align-items:center;gap:8px;color:#d0b98c;font-size:12px}
 #overlay .log-title:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#6e5631,transparent)}
-#overlay .combat-log{flex:1;min-width:0;min-height:0;line-height:1.45;overflow:auto;scrollbar-width:thin;scrollbar-color:#806440 #121010;overscroll-behavior:contain}
+/* 高度取整數行，最上面一行才不會被標題列切掉。 */
+#overlay .combat-log{flex:1 1 auto;min-width:0;max-height:round(down,100cqh - var(--log-head),1lh);line-height:1.45;overflow:auto;scrollbar-width:thin;scrollbar-color:#806440 #121010;overscroll-behavior:contain}
 #overlay .combat-log>div{overflow-wrap:anywhere}
 #overlay .shortcuts{display:grid;grid-template-columns:36px 1fr;gap:4px}
 #overlay .shortcut-tabs,#overlay .shortcut-grid,#overlay .realm-nav{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;min-height:0}
@@ -183,7 +192,6 @@ html[data-ui=b] #overlay .companion-bar button[aria-pressed=true]{background:#74
   html[data-ui=b] #overlay .forge-trade.window{padding-block:5px 7px}
   html[data-ui=b] #overlay .forge-trade header{margin-bottom:2px}
   html[data-ui=b] #overlay .forge-trade :is(.trade-balances,.trade-meta,.trade-summary){min-height:22px}
-  html[data-ui=b] #overlay .forge-trade .trade-count{margin:2px 0}
   html[data-ui=b] #overlay .forge-trade .trade-action{margin-top:2px}
   #overlay .forge-entry .roster{grid-template-rows:28px repeat(6,1fr)}
   #overlay .forge-entry .roster img{width:28px}
@@ -249,14 +257,14 @@ html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forg
   background:var(--paper);outline:2px solid #2a1709;border:1px solid #dfa453;
   box-shadow:inset 0 0 0 3px #45240e,inset 0 0 28px #39140199,0 8px 16px #1308049e
 }
-html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid{
+html[data-ui=b][data-style="2"] #overlay .window:is(.forge-bag,.trade-vault) .fb-grid{
   background:var(--hide);box-shadow:inset 0 1px 8px #130901
 }
-html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid .fb-tile {
+html[data-ui=b][data-style="2"] #overlay .window:is(.forge-bag,.trade-vault) .fb-grid .fb-tile {
   background:#130a05ad;border:1px solid #714725;box-shadow:inset 0 0 0 2px #0d0704,0 1px 0 #deaa5e70
 }
-html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid button.fb-tile {border-color:#be8848}
-html[data-ui=b][data-style="2"] #overlay .window.forge-bag .fb-grid button.fb-tile:is(:hover,[aria-pressed=true]){
+html[data-ui=b][data-style="2"] #overlay .window:is(.forge-bag,.trade-vault) .fb-grid button.fb-tile {border-color:#be8848}
+html[data-ui=b][data-style="2"] #overlay .window:is(.forge-bag,.trade-vault) .fb-grid button.fb-tile:is(:hover,[aria-pressed=true]){
   background:#6c3219;border-color:#ffda83;box-shadow:inset 0 0 0 2px #e6a159,0 0 6px #eb802b91
 }
 html[data-ui=b][data-style="2"] #overlay .forge-gear .fg-cell:not([aria-pressed=true]):not([data-drop=true]){
@@ -302,11 +310,10 @@ html[data-ui=b][data-style="2"] #overlay .window:is(.forge-gear,.forge-bag,.forg
   }
 }
 
-
 /* 矮畫布把撿取放在訊息旁，保留兩行可捲動的紀錄。 */
 @media(max-height:720px),(max-width:1130px){
-  #overlay .realm-console .realm-events{flex-direction:row-reverse;gap:6px}
-  #overlay .realm-console .log-title{flex-direction:column;justify-content:center;gap:0}
+  #overlay .realm-console .realm-events{--log-head:0px;flex-direction:row-reverse;gap:6px}
+  #overlay .realm-console .log-title{height:auto;flex-direction:column;justify-content:center;gap:0}
   #overlay .realm-console .log-title:after{display:none}
 }
 

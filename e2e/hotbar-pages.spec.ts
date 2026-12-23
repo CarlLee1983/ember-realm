@@ -56,25 +56,25 @@ test.describe('快捷欄兩頁', () => {
     expect((await snapshotOf(page)).hotbar.map(slot => (slot?.kind === 'item' ? slot.item.id : null))).toEqual(['hp-potion', null, null, null, null, null, null, null, 'mp-potion', null, null, null, null, null, null, null])
   })
 
-  test('技能視窗與背包的「設到快捷欄」可選兩頁共 16 格：設到第 2 頁第 2 格，訊息寫頁碼', async ({ page }) => {
+  test('技能資訊卡與背包的快捷欄選擇都有兩頁共 16 格：放到第 2 頁 F6，再取代已有的道具', async ({ page }) => {
     await loadSave(page, potionSave())
     await page.keyboard.press('KeyK')
     const skills = page.getByRole('dialog', { name: '技能' })
-    const select = skills.getByLabel('烈焰重擊要設到的快捷欄格')
     const keys = ['F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']
-    expect(await select.locator('option').allTextContents()).toEqual([
-      ...keys.map(key => '1 頁 ' + key + '　' + (key === 'F5' ? 'HP 藥水' : '空')),
-      ...keys.map(key => '2 頁 ' + key + '　' + (key === 'F5' ? 'MP 藥水' : '空')),
-    ])
+    await skills.getByRole('button', { name: '烈焰重擊', exact: true }).click()
+    const slots = skills.getByRole('group', { name: '放到快捷欄' }).getByRole('button')
+    await expect(slots).toHaveText([...keys, ...keys])
+    await expect(slots.nth(0)).toHaveAccessibleName('把烈焰重擊放到第 1 頁 F5，目前HP 藥水')
+    await expect(slots.nth(8)).toHaveAccessibleName('把烈焰重擊放到第 2 頁 F5，目前MP 藥水')
+    await slots.nth(9).click()
+    await expect(skills.getByRole('status')).toHaveText('已放到第 2 頁 F6')
+    expect((await snapshotOf(page)).hotbar[9]).toMatchObject({ kind: 'skill', skill: { id: 'flame-strike' }, formBlocked: false })
+    await slots.nth(8).click()
+    await expect(skills.getByRole('status')).toHaveText('已放到第 2 頁 F5，取代MP 藥水')
+
     await page.keyboard.press('Tab')
     await selectPackItem(page, 'HP 藥水')
     const bagSelect = page.getByLabel('HP 藥水要設到的快捷欄格')
     await expect(bagSelect.locator('option')).toHaveText([1, 2].flatMap(n => keys.map(key => n + ' · ' + key)))
-
-    await select.selectOption({ value: '9' })
-    await skills.getByRole('button', { name: '把烈焰重擊設到快捷欄' }).click()
-
-    await expect(skills.getByRole('status')).toHaveText('已把烈焰重擊設到快捷欄第 2 頁第 2 格')
-    expect((await snapshotOf(page)).hotbar[9]).toMatchObject({ kind: 'skill', skill: { id: 'flame-strike' }, formBlocked: false })
   })
 })

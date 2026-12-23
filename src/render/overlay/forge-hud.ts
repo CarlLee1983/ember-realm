@@ -48,7 +48,7 @@ function useKeys(root:HTMLElement,game:Game,move:Bindings) {
     const code=event.code
     if (code==='Tab' && event.target instanceof Element &&
         event.target.closest('.smith-tracker')?.querySelector('[aria-expanded=true]')) return
-    if (code==='Tab' && event.target instanceof Element && event.target.closest('.trade-vault')) return
+    if (code==='Tab' && event.target instanceof Element && event.target.closest('.trade-vault,.forge-bag[data-mode=vault] .item-card')) return
     if (event.target instanceof Element && event.target.closest('.trade-shop') &&
         ['Tab','Space','Enter','NumpadEnter'].includes(code)) return
     if (code==='Escape'){

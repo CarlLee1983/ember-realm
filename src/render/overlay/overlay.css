@@ -171,16 +171,6 @@
   color: var(--ember-gold);
 }
 
-#overlay .skill-window .item-name {
-  flex: none;
-  min-width: 5em;
-  white-space: nowrap;
-}
-
-#overlay .skill-window .locked {
-  opacity: 0.55;
-}
-
 #overlay select {
   padding: 2px 4px;
   font: inherit;
@@ -733,10 +723,6 @@ body.picking-companion-target canvas {
 
 #overlay .form-window .items .modifiers {
   color: var(--ember-gain);
-}
-
-#overlay .skill-window .reason {
-  color: var(--ember-warning);
 }
 
 #overlay [hidden] {

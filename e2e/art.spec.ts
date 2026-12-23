@@ -109,15 +109,12 @@ test('視窗裡的道具與技能圖示是真的圖檔（132 或 144 像素）�
   await page.keyboard.press('Tab')
   await page.keyboard.press('KeyK')
   const skills = page.getByRole('dialog', { name: '技能' })
-  for (const [tab, count] of [['已學', 2], ['未學', 8], ['被動', 1]] as const) {
-    await skills.getByRole('button', { name: tab }).click()
-    const icons = skills.locator('button img.icon')
-    await expect(icons).toHaveCount(count)
-    await expect.poll(() => icons.evaluateAll(images => images.map(node => {
-      const image = node as HTMLImageElement
-      return image.naturalWidth === image.naturalHeight && [132, 144].includes(image.naturalWidth)
-    }))).toEqual(Array(count).fill(true))
-  }
+  const skillIcons = skills.locator('.book-list button img.icon')
+  await expect(skillIcons).toHaveCount(11)
+  await expect.poll(() => skillIcons.evaluateAll(images => images.every(node => {
+    const image = node as HTMLImageElement
+    return image.naturalWidth === image.naturalHeight && [132, 144].includes(image.naturalWidth)
+  }))).toBe(true)
 })
 
 /** 在點擊前開始逐幀取樣，避免忙碌時漏掉短暫的移動。三種姿勢必須來自同一個角色。 */

@@ -81,22 +81,7 @@
   background: linear-gradient(130deg, #fff7a2, #dfa33c 48%, #9a5617 55%, #ffcf58);
   box-shadow: inset 0 0 0 2px #976122, 0 1px 2px black;
 }
-#overlay .forge-bag header button {
-  grid-area: 1 / 3 / 3 / 4;
-  position: relative;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-}
-#overlay .forge-bag header button::before,
-#overlay .forge-bag header button::after {
-  content: '';
-  position: absolute;
-  inset: 12px 5px;
-  background: #e5c596;
-  transform: rotate(45deg);
-}
-#overlay .forge-bag header button::after { transform: rotate(-45deg); }
+#overlay .forge-bag header button { grid-area: 1 / 3 / 3 / 4; }
 #overlay .forge-bag .fb-tabs {
   display: flex;
   align-items: stretch;
@@ -113,6 +98,8 @@
 #overlay .forge-bag .fb-tabs select,
 #overlay .forge-bag .fb-tabs .fb-clear { margin-left: auto; }
 #overlay .forge-bag .fb-tabs button { min-width: 72px; }
+#overlay .forge-bag .fb-tabs button:disabled { opacity: .5; cursor: not-allowed; }
+html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-tile[data-vault=blocked] { opacity: .4; }
 html[data-style="2"] #overlay .window.forge-bag .fb-tabs button {
   background: #f5e7c9;
   color: var(--seal);
@@ -125,7 +112,7 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
   box-shadow: inset 0 0 0 1px #ae7560;
   filter: none;
 }
-#overlay .forge-bag .fb-grid {
+#overlay :is(.forge-bag,.trade-vault) .fb-grid {
   display: grid;
   grid-template-columns: repeat(var(--bag-columns, 6), minmax(0, 1fr));
   grid-auto-rows: 56px;
@@ -139,7 +126,7 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
   scrollbar-color: #866846 #171513;
   box-shadow: inset 0 4px 12px #000c;
 }
-#overlay .forge-bag .fb-tile {
+#overlay :is(.forge-bag,.trade-vault) .fb-tile {
   position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -151,19 +138,19 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
   background: radial-gradient(ellipse at bottom, #24211d, #121212);
   box-shadow: inset 1px 1px 3px #000d, 0 1px #61554655;
 }
-#overlay .forge-bag button.fb-tile {
+#overlay :is(.forge-bag,.trade-vault) button.fb-tile {
   border-color: #63503c;
   background: radial-gradient(ellipse at bottom, #39332b, #19191b 85%);
 }
-#overlay .forge-bag .fb-tile.rarity-rare { border-color: #506a88; }
-#overlay .forge-bag .fb-tile.rarity-uncommon { border-color: #4d7758; }
-#overlay .forge-bag .fb-tile.rarity-epic { border-color: #8865a1; }
-#overlay .forge-bag .fb-tile[aria-pressed=true] {
+#overlay :is(.forge-bag,.trade-vault) .fb-tile.rarity-rare { border-color: #506a88; }
+#overlay :is(.forge-bag,.trade-vault) .fb-tile.rarity-uncommon { border-color: #4d7758; }
+#overlay :is(.forge-bag,.trade-vault) .fb-tile.rarity-epic { border-color: #8865a1; }
+#overlay :is(.forge-bag,.trade-vault) .fb-tile[aria-pressed=true] {
   border-color: #ffda8a;
   background: radial-gradient(ellipse at bottom, #955325, #352113);
   box-shadow: inset 0 0 0 2px #ce783c, inset 0 0 12px #f6873c88, 0 0 6px #fc9a4655;
 }
-#overlay .forge-bag .fb-tile img {
+#overlay :is(.forge-bag,.trade-vault) .fb-tile img {
   width: 40px;
   height: 40px;
   max-height: 100%;
@@ -171,8 +158,8 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
   pointer-events: none;
   filter: drop-shadow(0 2px 2px #000b);
 }
-#overlay .forge-bag .fb-tile b,
-#overlay .forge-bag .fb-tile small {
+#overlay :is(.forge-bag,.trade-vault) .fb-tile b,
+#overlay :is(.forge-bag,.trade-vault) .fb-tile small {
   position: absolute;
   right: 4px;
   bottom: 1px;
@@ -181,7 +168,7 @@ html[data-style="2"] #overlay .window.forge-bag .fb-tabs button:hover {
   text-shadow: 1px 1px #000, -1px -1px #000, 0 0 4px #000;
   pointer-events: none;
 }
-#overlay .forge-bag .fb-tile small { inset: 0 auto auto 2px; color: #ffdb7d; }
+#overlay :is(.forge-bag,.trade-vault) .fb-tile small { inset: 0 auto auto 2px; color: #ffdb7d; }
 #overlay .forge-bag .fb-carry .fb-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 html:root[data-ui=b][data-style] #overlay .window .fb-carry .fb-status { color: #ffe0a3; }
 html:root[data-ui=b][data-style] #overlay .window .fb-carry .fb-status.loss { color: #ffa58a; }
@@ -191,19 +178,19 @@ html:root[data-ui=b][data-style] #overlay .window .fb-carry .fb-status.loss { co
 #overlay .forge-bag button:hover { border-color: #f3ad5e; filter: brightness(1.24); }
 #overlay .forge-bag button:active { filter: brightness(.85); }
 #overlay .forge-bag :focus-visible { outline: 2px solid #fff1b7; outline-offset: -3px; }
-#overlay .forge-bag .fb-tile[draggable=true] { cursor: grab; }
-#overlay .forge-bag .fb-tile[draggable=true]:active { cursor: grabbing; }
+#overlay :is(.forge-bag,.trade-vault) .fb-tile[draggable=true] { cursor: grab; }
+#overlay :is(.forge-bag,.trade-vault) .fb-tile[draggable=true]:active { cursor: grabbing; }
 html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=safe] { border-color: #ffd877; box-shadow: inset 0 0 0 2px #e9ac42, inset 0 0 14px #ffc85a88; }
 html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=risk] { border-color: #ff8169; box-shadow: inset 0 0 0 2px #d8493a, inset 0 0 14px #ff5a4688; }
 html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=invalid] { opacity: .4; }
-html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-tile[data-sale=blocked] { opacity: .4; }
+html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.trade-vault) .fb-grid button.fb-tile[data-sale=blocked] { opacity: .4; }
 /* 賣單裡的格子蓋上「賣」字，和左邊賣單同一個藍色。 */
-html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-tile[data-sale=in] {
+html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.trade-vault) .fb-grid button.fb-tile[data-sale=in] {
   border-color: #a9d2ea;
   background: radial-gradient(ellipse at bottom, #356582, #172c3a);
   box-shadow: inset 0 0 0 2px #5d9cc0;
 }
-html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-tile[data-sale=in]::after {
+html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.trade-vault) .fb-grid button.fb-tile[data-sale=in]::after {
   content: '賣';
   position: absolute;
   top: 1px;
@@ -252,5 +239,5 @@ html:root[data-ui=b][data-style] #overlay .window.forge-bag .fb-grid button.fb-t
 @media (max-height: 640px), (max-width: 1130px) {
   html[data-ui=b] #overlay .window.forge-bag { grid-template-rows: 36px 24px 36px minmax(0, 1fr); }
   html[data-ui=b] #overlay .forge-bag .fb-tabs { padding-block: 2px; }
-  html[data-style="2"] #overlay .forge-bag .fb-grid { grid-auto-rows: 50px; }
+  html[data-style="2"] #overlay :is(.forge-bag,.trade-vault) .fb-grid { grid-auto-rows: 50px; }
 }

@@ -11,6 +11,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+/** 所有視窗共用的關閉鈕。 */
+export function closeButton(close: () => void): HTMLButtonElement {
+  const element = button('', '關閉', close)
+  element.className = 'window-close'
+  return element
+}
+
 export function button(text: string, label: string, onClick: () => void): HTMLButtonElement {
   const element = el('button', { type: 'button', 'aria-label': label }, text)
   element.addEventListener('click', onClick)

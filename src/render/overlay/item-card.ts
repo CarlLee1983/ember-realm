@@ -9,12 +9,12 @@ export interface ItemCardContent {
   actions: readonly Node[]
 }
 
-/** 點格子時跳在視窗旁的資訊卡，背包、裝備與商店共用。卡片永遠在視窗外側，不遮住同一視窗的其他格子。 */
-export function createItemCard(root: HTMLElement, panel: HTMLElement, side: 'left' | 'right', onDismiss: () => void) {
+/** 點格子時跳在視窗旁的資訊卡，背包、裝備、商店、倉庫與技能共用。卡片永遠在視窗外側，不遮住同一視窗的其他格子。 */
+export function createItemCard(root: HTMLElement, panel: HTMLElement, side: 'left' | 'right', onDismiss: () => void, subject = '道具') {
   const body = el('div', { class: 'ic-body' })
   const actions = el('div', { class: 'ic-actions' })
-  const card = el('section', { class: 'item-card', role: 'group', 'aria-label': '道具資訊', tabindex: '-1' },
-    button('×', '收起道具資訊', dismiss), body, actions)
+  const card = el('section', { class: 'item-card', role: 'group', 'aria-label': subject + '資訊', tabindex: '-1' },
+    button('×', '收起' + subject + '資訊', dismiss), body, actions)
   // 按住 Enter 不能連續使用、丟棄或卸下。
   actions.addEventListener('keydown', event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault() })
   let anchor: HTMLElement | undefined
@@ -33,6 +33,7 @@ export function createItemCard(root: HTMLElement, panel: HTMLElement, side: 'lef
   function close() {
     const back = card.contains(document.activeElement) ? anchor : undefined
     anchor = undefined
+    card.onpointerleave = null
     card.remove()
     opened.disconnect()
     back?.focus({ preventScroll: true })
@@ -40,13 +41,20 @@ export function createItemCard(root: HTMLElement, panel: HTMLElement, side: 'lef
     window.removeEventListener('keydown', onKey, true)
   }
 
+  /** 內容已經用完。游標還在卡片上時先停用並留著，免得連點的下一擊落到後面的地圖。 */
+  function retire() {
+    if (!card.matches(':hover')) return close()
+    actions.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach(control => { control.disabled = true })
+    card.onpointerleave = close
+  }
+
   function onPointer({ target, offsetX }: PointerEvent) {
     // 視窗可能連同卡片一起被移除，這時只收掉監聽。
     if (!card.isConnected) return close()
     if (!(target instanceof Element) || target.closest('.confirm-scrim')) return
     // 拖曳格子區的捲軸不算點空白處。
-    if (panel.contains(target) && offsetX >= target.clientWidth && target.matches('.fb-grid, .shop-grid')) return
-    if (!panel.contains(target) || target.matches('.fb-grid, .fb-grid > span, .fg-board, .shop-grid')) dismiss()
+    if (panel.contains(target) && offsetX >= target.clientWidth && target.matches('.fb-grid, .shop-grid, .book-list')) return
+    if (!panel.contains(target) || target.matches('.fb-grid, .fb-grid > span, .fg-board, .shop-grid, .book-list, .book-list > h3')) dismiss()
   }
 
   function onKey(event: KeyboardEvent) {
@@ -76,8 +84,10 @@ export function createItemCard(root: HTMLElement, panel: HTMLElement, side: 'lef
     contains: (node: Element | null) => card.contains(node),
     focus: () => card.focus({ preventScroll: true }),
     close,
+    retire,
     show(target: HTMLElement, { icon, title, lines, actions: buttons }: ItemCardContent) {
       anchor = target
+      card.onpointerleave = null
       body.replaceChildren(el('div', { class: 'ic-head' }, artIcon(icon), title), el('div', { class: 'ic-lines' }, ...lines))
       // 同一批按鈕留在原位，數值更新時不打斷按到一半的點擊與鍵盤焦點。
       if (buttons.length !== actions.children.length || buttons.some((node, index) => node !== actions.children[index])) actions.replaceChildren(...buttons)

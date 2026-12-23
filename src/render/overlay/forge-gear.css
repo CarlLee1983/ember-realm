@@ -22,13 +22,6 @@ html[data-ui=b][data-style="2"] #overlay .window.forge-gear{
 #overlay .fg-header h2{font:700 20px/1.2 var(--serif);color:#ffe3a6;margin:0;letter-spacing:3px}
 #overlay .fg-header span{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:14px}
 #overlay .fg-header kbd{font:600 14px/1.2 ui-monospace,monospace;color:#f4d4a8}
-#overlay .fg-header button{
-  font:600 14px/1.2 var(--serif);min-width:54px;height:34px;background:var(--plating);
-  color:#fff0cd;border:1px solid #99784e;border-radius:0;padding:0 10px;
-  box-shadow:inset 0 0 0 1px #05040477,inset 0 0 0 2px #fff6c418,0 1px 2px var(--fg-shadow);
-}
-#overlay .fg-header button{font:20px/1 system-ui;min-width:32px;height:32px;padding:0}
-#overlay .forge-gear .fg-header button:enabled:hover{filter:brightness(1.24);border-color:#ffcf82}
 #overlay .fg-main{flex:1;min-height:0;display:grid;grid-template-columns:142px minmax(0,1fr)}
 #overlay .fg-stats{
   display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;scrollbar-width:thin;

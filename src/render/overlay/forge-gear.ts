@@ -5,7 +5,7 @@ import { enhancedName, slotIdOf, type ItemInfo } from '../../core/items'
 import { ammoSlotId, offhandSlotId, weaponSlotId } from '../../data/equipment'
 import { itemIcon } from '../art'
 import { rarityLabels } from '../item-labels'
-import { button, el } from './dom'
+import { button, closeButton, el } from './dom'
 import { bonusText, nextStepText } from './enhance-info'
 import { enhanceHint, enhanceMark, type EnhancePick } from './enhance-pick'
 import { gearFigure } from './forge-figure'
@@ -43,7 +43,7 @@ export function createForgeGear(
   const stats = el('div', { class: 'fg-stats' })
   const notice = el('div', { class: 'fg-notice', role: 'status' })
   const panel = el('section', { class: 'window forge-gear slot-left', role: 'dialog', 'aria-label': '裝備' },
-    el('header', { class: 'fg-header' }, el('h2', {}, '裝備'), identity, el('kbd', {}, 'E'), button('×', '關閉', close)),
+    el('header', { class: 'fg-header' }, el('h2', {}, '裝備'), identity, el('kbd', {}, 'E'), closeButton(close)),
     el('div', { class: 'fg-main' }, stats, board), notice)
   const card = createItemCard(root, panel, 'right', () => { inspecting = false })
 

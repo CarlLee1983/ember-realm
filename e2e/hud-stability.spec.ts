@@ -92,6 +92,8 @@ for (const [width, height, lines] of [[1440, 810, 4], [960, 540, 3], [960, 432, 
     const log = page.getByRole('log')
     const room = await log.evaluate(node => node.clientHeight / parseFloat(getComputedStyle(node).lineHeight))
     expect(room).toBeGreaterThanOrEqual(lines)
+    // 高度是整數行，捲到底時最上面一行不會只露出半截。
+    expect(Math.abs(room - Math.round(room))).toBeLessThan(0.06)
   })
 }
 

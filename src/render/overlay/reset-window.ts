@@ -1,6 +1,6 @@
 import { attributeKeys, checkReset, deriveStats, mapAttributes, type AttributeKey, type Attributes } from '../../core/character'
 import type { Game } from '../../core/game'
-import { button, el } from './dom'
+import { button, closeButton, el } from './dom'
 import { attributeLabels, rejectMessages } from './labels'
 import { createStatList, createThresholdHint } from './stat-preview'
 
@@ -83,7 +83,7 @@ export function createResetWindow(root: HTMLElement, game: Game): ResetWindow {
       const confirmButton = button('確認重置', '確認重置屬性', confirm)
       confirmButton.disabled = rejected !== null
       section.replaceChildren(
-        el('header', {}, el('h2', {}, '重置屬性'), button('×', '關閉', close)),
+        el('header', {}, el('h2', {}, '重置屬性'), closeButton(close)),
         el(
           'p',
           { class: 'remaining' },

@@ -13,17 +13,16 @@ async function sellAndDepositRest(page: Page, name: string, sold: number) {
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await clickNpc(page, 'storekeeper')
-  await button(page, '選擇' + name).click()
-  await button(page, '選取全部數量').click()
-  await button(page, '存入' + name).click()
+  await page.getByRole('dialog', { name: '背包' }).getByRole('button', { name, exact: true }).dblclick()
+  await expect(page.getByRole('dialog', { name: '倉庫' }).getByRole('status')).toContainText('已存入 ' + name)
 }
 
 async function withdrawStack(page: Page, name: string) {
-  await button(page, '取出').click()
-  await button(page, '選擇' + name).click()
+  const item = page.getByRole('dialog', { name: '倉庫' }).getByRole('button', { name, exact: true })
+  await item.click()
   await button(page, '選取全部數量').click()
   await button(page, '取出' + name).click()
-  await expect(button(page, '選擇' + name)).toHaveCount(0)
+  await expect(item).toHaveCount(0)
   expect((await snapshotOf(page)).inventory.gold).toBe(70)
 }
 

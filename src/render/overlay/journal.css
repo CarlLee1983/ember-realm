@@ -42,19 +42,19 @@ html[data-ui=b][data-style="2"] #overlay .window:not(:is(.forge-bag,.forge-book,
 }
 html[data-ui=b][data-style="2"] #overlay .forge-trade header{padding:4px 8px;margin:-4px -7px 8px}
 html[data-style="2"] #overlay .window header h2{font:700 20px/1.2 var(--serif);color:#fee5b6;letter-spacing:3px}
-html[data-style="2"] #overlay .window :is(.fb-grid,.fb-tabs,.book-body,.book-list,.book-tabs,.book-actions,.book-banner,.book-note,.book-title,.book-detail,.trade-list,.trade-meta,.trade-balances,.trade-summary,.trade-foot){
+html[data-style="2"] #overlay .window :is(.fb-grid,.fb-tabs,.book-body,.book-list,.book-tabs,.book-actions,.book-banner,.trade-list,.trade-meta,.trade-balances,.trade-summary,.trade-foot){
   background:transparent;color:var(--ink);border-color:var(--paper-edge);box-shadow:none
 }
 html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs){background:#d7c19c;border-bottom:1px solid var(--paper-edge);padding-inline:8px;gap:4px}
 html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs) button{background:transparent;border:0;color:var(--faded);box-shadow:none;text-shadow:none;font-family:var(--serif);font-weight:700}
 html[data-style="2"] #overlay .window :is(.fb-tabs,.book-tabs,.trade-tabs) button[aria-pressed=true]{color:var(--seal);box-shadow:inset 0 -3px var(--seal);background:#f3e6ca}
 html[data-style="2"] #overlay .window :is(.fb-grid,.book-list,.trade-list){background:#d4bc95;box-shadow:inset 0 2px 4px #4f311333;scrollbar-color:#8b6541 #d9c7a5}
-html[data-style="2"] #overlay .forge-bag .fb-grid{padding:8px;gap:6px}
-html[data-style="2"] #overlay .forge-bag .fb-grid .fb-tile{background:#c5ac85;border:1px dashed #98754e;color:#573e2d;text-shadow:none;box-shadow:none}
-html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile{background:#edddbf;border:1px solid #97774e;box-shadow:inset 0 0 0 2px #f6ead2}
-html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile img{width:44px;height:44px;filter:drop-shadow(0 1px 1px #4a241555)}
-html[data-style="2"] #overlay .forge-bag .fb-grid button.fb-tile[aria-pressed=true]{background:#fff4d8;border:2px solid var(--seal);box-shadow:inset 0 0 0 2px #f1b77d}
-html[data-style="2"] #overlay .forge-bag .fb-grid .fb-tile b{background:var(--seal);color:white;padding:0 4px;font-size:12px;text-shadow:none}
+html[data-style="2"] #overlay :is(.forge-bag,.trade-vault) .fb-grid{padding:8px;gap:6px}
+html[data-style="2"] #overlay :is(.forge-bag,.trade-vault) .fb-grid .fb-tile{background:#c5ac85;border:1px dashed #98754e;color:#573e2d;text-shadow:none;box-shadow:none}
+html[data-style="2"] #overlay :is(.forge-bag,.trade-vault) .fb-grid button.fb-tile{background:#edddbf;border:1px solid #97774e;box-shadow:inset 0 0 0 2px #f6ead2}
+html[data-style="2"] #overlay :is(.forge-bag,.trade-vault) .fb-grid button.fb-tile img{width:44px;height:44px;filter:drop-shadow(0 1px 1px #4a241555)}
+html[data-style="2"] #overlay :is(.forge-bag,.trade-vault) .fb-grid button.fb-tile[aria-pressed=true]{background:#fff4d8;border:2px solid var(--seal);box-shadow:inset 0 0 0 2px #f1b77d}
+html[data-style="2"] #overlay :is(.forge-bag,.trade-vault) .fb-grid .fb-tile b{background:var(--seal);color:white;padding:0 4px;font-size:12px;text-shadow:none}
 html[data-style="2"] #overlay .forge-trade .trade-note{color:var(--teal);font-weight:700}
 html[data-style="2"] #overlay .window :is(.loss,.trade-warning,.book-warning,.message,.trade-note.trade-warning){color:#88241b;font-weight:700}
 html[data-style="2"] #overlay .window :is(.book-actions,.trade-action){border-color:var(--paper-edge);gap:8px}
@@ -62,12 +62,12 @@ html[data-style="2"] #overlay .window :is(button,select,input){background:#f4e6c
 html[data-style="2"] #overlay .window :is(.trade-submit,.book-actions button,header button){background:var(--seal);color:#fff5da;border-color:#60361b;text-shadow:none;box-shadow:inset 0 0 0 1px #ad6a4b}
 html[data-style="2"] #overlay .window button:enabled:hover{filter:none;outline:2px solid #af6436;outline-offset:-2px}
 html[data-style="2"] #overlay .window :is(button,input,select):focus-visible{outline:3px solid #2a767d;outline-offset:-3px}
-html[data-style="2"] #overlay .window :is(.book-body dl,.book-banner,.book-detail,.trade-summary){background:#f7eed7;color:var(--ink);box-shadow:none}
-html[data-style="2"] #overlay .window .book-banner :is(span,strong,small,div),html[data-style="2"] #overlay .window :is(.book-body dt,.book-body dd,.book-detail p,.book-detail small,.book-detail .item-name,.book-body .hint,.trade-kind,.trade-rate,.trade-list .item-name,.trade-balances strong,.trade-count strong,.trade-meta strong){color:var(--ink);border-color:var(--paper-edge)}
+html[data-style="2"] #overlay .window :is(.book-body dl,.book-banner,.trade-summary){background:#f7eed7;color:var(--ink);box-shadow:none}
+html[data-style="2"] #overlay .window .book-banner :is(span,strong,small,div),html[data-style="2"] #overlay .window :is(.book-body dt,.book-body dd,.book-body .hint,.trade-list .item-name,.trade-balances strong,.trade-meta strong){color:var(--ink);border-color:var(--paper-edge)}
 html[data-style="2"] #overlay .window :is(.trade-list,.book-list) button{background:#f3e5c5;color:var(--ink);border-color:#b29770;text-shadow:none;box-shadow:none}
 html[data-style="2"] #overlay .window :is(.trade-list,.book-list) button[aria-pressed=true]:enabled{background:#fff1d3;border-color:#894b35;box-shadow:inset 4px 0 var(--seal)}
 html[data-style="2"] #overlay .window .trade-list .icon{background:#f5e6c7}
-html[data-style="2"] #overlay .window :is(.item-name,.rarity-common,.trade-prompt,.trade-meta,.trade-count,.trade-empty,.book-list span){color:var(--ink)}
+html[data-style="2"] #overlay .window :is(.item-name,.rarity-common,.trade-meta,.trade-empty,.book-list span){color:var(--ink)}
 html[data-style="2"] #overlay .window .rarity-uncommon{color:#22522c}
 html[data-style="2"] #overlay .window .rarity-rare{color:#174e84}
 html[data-style="2"] #overlay .window .rarity-epic{color:#65398b}

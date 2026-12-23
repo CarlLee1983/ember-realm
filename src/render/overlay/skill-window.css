@@ -1,0 +1,19 @@
+#overlay .forge-book.skill-window { grid-template-rows:44px minmax(0,1fr); overflow:visible; height:min(640px,calc(var(--view-height) - 32px)); max-height:none; }
+#overlay .skill-window .book-list { padding:4px 12px 10px; }
+html:root[data-ui=b][data-style] #overlay .skill-window .book-list { background:transparent; box-shadow:none; }
+#overlay .skill-window .book-list h3 { display:flex; justify-content:space-between; margin:6px 0 4px; font:700 14px/1.3 var(--serif); color:var(--seal,#ffd499); }
+#overlay .skill-window .book-list button { height:40px; }
+#overlay .skill-window .book-list button[data-testid^=locked] img { filter:grayscale(1); opacity:.6; }
+
+#overlay .item-card .ic-slots { flex:1 0 100%; display:grid; gap:4px; }
+#overlay .item-card .ic-slot-page { display:grid; grid-template-columns:28px repeat(4,minmax(0,1fr)); gap:4px; align-items:center; }
+#overlay .item-card .ic-slot-page > span { grid-row:1/3; font-size:13px; color:#cfb892; }
+html:root[data-ui=b][data-style] #overlay .window .item-card button.ic-slot { position:relative; display:grid; place-items:center; min-width:0; min-height:40px; padding:0; background:#130a05; }
+html:root[data-ui=b][data-style] #overlay .window .item-card button.ic-slot[aria-pressed=true] { border-color:#ffda83; box-shadow:inset 0 0 0 2px #e6a159; }
+#overlay .item-card .ic-slot img { width:28px; height:28px; pointer-events:none; }
+#overlay .item-card .ic-slot kbd { position:absolute; left:2px; top:1px; z-index:1; font:600 12px/1 system-ui; color:#ffe0a3; text-shadow:0 0 3px #000,0 0 3px #000; }
+#overlay .item-card .ic-slot-note { flex:1 0 100%; min-height:1.5em; color:#ffe0a3; }
+@media (max-height:560px) {
+  #overlay .skill-window .book-list button { height:38px; }
+  html:root[data-ui=b][data-style] #overlay .window .item-card button.ic-slot { min-height:36px; }
+}

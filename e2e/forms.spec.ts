@@ -193,6 +193,7 @@ test.describe('形態中的畫面', () => {
     await expect.poll(() => messagesOf(page)).toContain('你在形態之中，職業技能被封鎖：先解除形態（藥水與卷軸照常可用）')
     await page.keyboard.press('KeyK')
     const skills = page.getByRole('dialog', { name: '技能' })
+    await skills.getByTestId('skill-item').first().click()
     await expect(skills.getByTestId('skill-reason').first()).toHaveText('形態封鎖中，解除後才能使用')
     await expect(skills.getByTestId('skill-item').first()).toContainText('受限')
 

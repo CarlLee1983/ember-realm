@@ -11,7 +11,7 @@ export function vaultRows(entries: readonly {item: ItemInfo; quantity: number}[]
   for (const entry of entries) {
     const { item, quantity } = entry
     const kind = kindLabels[item.kind]
-    if (category === '可存入' ? item.bound || item.quest : category !== '全部' && kind !== category) continue
+    if (category !== '全部' && kind !== category) continue
     if (!enhancedName(item).toLowerCase().includes(text)) continue
     let group = groups.get(kind)
     if (!group) groups.set(kind, group = new Map())
@@ -23,17 +23,13 @@ export function vaultRows(entries: readonly {item: ItemInfo; quantity: number}[]
   return Array.from(groups.values()).flatMap(group => Array.from(group.values()))
 }
 
-export function vaultSearch(deposit: boolean, category: string, query: string,
-  update: (category: string, text: string, caret: number | null) => void) {
-  const search = el('input', { type:'search', 'aria-label':'搜尋道具', placeholder:'搜尋道具或強化等級', value:query, 'data-control':'search' })
-  const filter = el('select', { 'aria-label':'道具分類', 'data-control':'category' })
-  for (const kind of ['全部', ...(deposit ? ['可存入'] : []), ...Object.values(kindLabels)]) {
-    filter.append(el('option', {value:kind}, kind))
-  }
-  filter.value = category
-  filter.onchange = () => update(filter.value, search.value, null)
-  const commit = () => update(filter.value, search.value, search.selectionStart ?? search.value.length)
+export function vaultSearch(update: (category: string, text: string) => void) {
+  const search = el('input', { type: 'search', 'aria-label': '搜尋道具', placeholder: '搜尋道具或強化等級' })
+  const filter = el('select', { 'aria-label': '倉庫道具分類' }, el('option', { value: '全部' }, '全部種類'),
+    ...Object.values(kindLabels).map(kind => el('option', { value: kind }, kind)))
+  const commit = () => update(filter.value, search.value)
+  filter.onchange = commit
   search.oninput = event => { if (!(event instanceof InputEvent && event.isComposing)) commit() }
   search.addEventListener('compositionend', commit)
-  return el('div', {class:'vault-search'}, search, filter)
+  return el('div', { class: 'vault-search' }, search, filter)
 }

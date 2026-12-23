@@ -4,6 +4,7 @@ import { kindLabels, rarityLabels } from '../item-labels'
 import { button, el } from './dom'
 import { createItemCard } from './item-card'
 import { artIcon, itemName } from './item-parts'
+import { arrowStep, createTileTip } from './tile-grid'
 import { purchase, purchaseQuote, shelfOf, shelves, type Listing, type Merchant, type Shelf } from './shop-shelf'
 import { stockHint, stockPreview } from './stock-preview'
 import './shop-buy.css'
@@ -34,45 +35,27 @@ export function createBuyPage(root: HTMLElement, game: Game, current: () => Merc
     let tiles: { tile: HTMLButtonElement; listing: Listing }[] = []
     let drawn = ''
     let pressed: HTMLButtonElement | undefined
-    let anchor: HTMLButtonElement | undefined
     const grid = el('div', { class: 'shop-grid', role: 'group', 'aria-label': '商品' })
     const status = el('div', { class: 'trade-note shop-note', role: 'status' })
-    const tip = el('div', { class: 'fb-tip', role: 'tooltip', id: 'stock-tip' })
     const card = createItemCard(root, panel, 'right', () => {
       offer = undefined
       mark()
     })
+    const tip = createTileTip(panel, 'stock-tip', card.isOpen)
 
     function report(text = '', failed = false) {
       status.textContent = text || '雙擊買 1 件，單擊看說明'
       status.classList.toggle('trade-warning', failed)
     }
 
-    function hideTip() {
-      anchor?.removeAttribute('aria-describedby')
-      anchor = undefined
-      tip.remove()
-    }
-
     function peek(tile: HTMLButtonElement, listing: Listing) {
-      hideTip()
+      tip.hide()
       const { item, price } = listing
       if (!tile.isConnected || offer?.listing.item.id === item.id) return
       const { reason } = purchaseQuote(now.inventory, listing, 1)
       const hint = stockHint(game, now, item)
-      tip.replaceChildren(itemName(item), el('div', {}, price + ' 金幣'), ...(hint ? [el('div', {}, hint)] : []),
+      tip.show(tile, itemName(item), el('div', {}, price + ' 金幣'), ...(hint ? [el('div', {}, hint)] : []),
         el('strong', { class: reason ? 'loss' : '' }, reason || '雙擊買 1 件'))
-      anchor = tile
-      tile.setAttribute('aria-describedby', tip.id)
-      panel.append(tip)
-      const cell = tile.getBoundingClientRect()
-      const { width, height } = tip.getBoundingClientRect()
-      const beside = panel.getBoundingClientRect().right + 8
-      const side = !card.isOpen() && beside + width <= innerWidth - 6
-      const above = cell.top - height - 8
-      const top = side ? cell.top + (cell.height - height) / 2 : above >= 6 ? above : cell.bottom + 8
-      tip.style.left = (side ? beside : Math.min(innerWidth - width - 6, cell.left)) + 'px'
-      tip.style.top = Math.max(6, Math.min(innerHeight - height - 6, top)) + 'px'
     }
 
     function mark() {
@@ -159,7 +142,7 @@ export function createBuyPage(root: HTMLElement, game: Game, current: () => Merc
         },
       }
       refreshOffer()
-      hideTip()
+      tip.hide()
       card.show(tile, {
         icon: itemIcon(item.id),
         title: el('div', { class: 'ic-title' }, el('strong', { class: 'rarity-' + item.rarity }, item.name),
@@ -195,10 +178,7 @@ export function createBuyPage(root: HTMLElement, game: Game, current: () => Merc
         }
         if (!detail) card.focus()
       })
-      // 捲動後格子會移到游標下，等游標實際移動才預覽。
-      tile.onmousemove = () => { if (anchor !== tile) peek(tile, listing) }
-      tile.onfocus = () => peek(tile, listing)
-      tile.onmouseleave = tile.onblur = () => { if (anchor === tile) hideTip() }
+      tip.bind(tile, () => peek(tile, listing))
       return { tile, listing }
     }
 
@@ -210,7 +190,7 @@ export function createBuyPage(root: HTMLElement, game: Game, current: () => Merc
       if (signature !== drawn) {
         drawn = signature
         const focused = tiles.find(({ tile }) => tile === document.activeElement)?.listing.item.id
-        hideTip()
+        tip.hide()
         // 沿用同一件商品的格子，資訊卡收起時才能把焦點還給它。
         const known = tiles
         tiles = listed.map(entry => known.find(({ listing }) =>
@@ -261,11 +241,10 @@ export function createBuyPage(root: HTMLElement, game: Game, current: () => Merc
     grid.addEventListener('scroll', () => {
       if (!grid.isConnected) return
       scroll = grid.scrollTop
-      hideTip()
+      tip.hide()
     })
     grid.addEventListener('keydown', event => {
-      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length
-      const step = new Map([['ArrowLeft', -1], ['ArrowRight', 1], ['ArrowUp', -columns], ['ArrowDown', columns]]).get(event.key)
+      const step = arrowStep(grid, event.key)
       if (step === undefined) return
       event.preventDefault()
       event.stopPropagation()

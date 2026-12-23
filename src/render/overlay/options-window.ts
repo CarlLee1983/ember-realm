@@ -2,7 +2,7 @@ import { reducedFieldMotion, setFullFieldMotion, showMotionOption } from '../fie
 import { currentLayout, keyLabels, layouts, saveLayout, type Layout } from '../classic-keys'
 import type { Game } from '../../core/game'
 import type { SaveStore } from '../../persistence/save-store'
-import { button, el } from './dom'
+import { button, closeButton, el } from './dom'
 import { createImportField, downloadSave } from './import-field'
 import { createRatesField } from './rates-field'
 import { claimSlot, slotClass } from './window-slots'
@@ -110,7 +110,7 @@ export function createOptionsWindow(root: HTMLElement, game: Game, store: SaveSt
     panel = el(
       'section',
       { class: `window options-window ${slotClass('left')}`, role: 'dialog', 'aria-label': '選項' },
-      el('header', {}, el('h2', {}, '選項'), button('×', '關閉', close)),
+      el('header', {}, el('h2', {}, '選項'), closeButton(close)),
       el('dl', { class: 'info' }, el('dt', {}, '最後存檔'), lastSaved),
       el('div', { class: 'actions' }, returnToSelection),
       ...bindingField(),

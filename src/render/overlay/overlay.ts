@@ -21,8 +21,10 @@ import type { ServiceWindow } from './service-window'
 import { trackViewFrame } from './view-frame'
 import { createCharmTeleportWindow, createTeleporterWindow } from './teleport-window'
 import './overlay.css'
-import { createForgeCharacter, createForgeSkills } from './forge-book'
-import { createForgeShop, createForgeStorage } from './forge-trade'
+import { createForgeCharacter } from './forge-book'
+import { createForgeSkills } from './skill-window'
+import { createForgeShop } from './forge-trade'
+import { createForgeStorage } from './vault-window'
 import { createForgeBag } from './forge-bag'
 import { mountForgeCreate } from './forge-create'
 import { mountControls } from './forge-hud'
@@ -78,7 +80,8 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
     (slot, index, source) => bag.followGear(slot, index, source),
   )
   const shop = createForgeShop(root, game, () => bag.showPack())
-  bag = createForgeBag(root, game, { openReset: reset.open, openForms: forms.open, enhance, sale: shop.sale, gear })
+  const vault = createForgeStorage(root, game, () => bag.showPack())
+  bag = createForgeBag(root, game, { openReset: reset.open, openForms: forms.open, enhance, sale: shop.sale, vault: vault.desk, gear })
   const toggles: Readonly<Record<string, () => void>> = {
     KeyE: gear.toggle,
     [characterWindowCode]: createForgeCharacter(root, game, () => gear.open()).toggle,
@@ -93,7 +96,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
 
   const services: Readonly<Record<NpcRole, ServiceWindow>> = {
     merchant: shop,
-    storekeeper: createForgeStorage(root, game),
+    storekeeper: vault,
     priest: createPriestWindow(root, game),
     guard: createDialogueWindow(root, game),
     teleporter: createTeleporterWindow(root, game),

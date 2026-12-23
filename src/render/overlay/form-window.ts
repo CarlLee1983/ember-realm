@@ -9,7 +9,7 @@ import { hunts } from '../../data/hunts'
 import { formStyles } from '../../data/forms'
 import { weaponSlotId } from '../../data/equipment'
 import { describeForm } from '../form-text'
-import { button, el } from './dom'
+import { button, closeButton, el } from './dom'
 import { rejectMessages } from './labels'
 import { claimSlot, slotClass } from './window-slots'
 import './form-window.css'
@@ -164,7 +164,7 @@ export function createFormWindow(root: HTMLElement, game: Game): FormWindow {
     panel = el(
       'section',
       { class: `window form-window ${slotClass('left')}`, role: 'dialog', 'aria-label': '選擇形態' },
-      el('header', {}, el('h2', {}, '選擇形態'), el('span', {}, game.enhancementRules.items[scrollId].name), button('×', '關閉', close)),
+      el('header', {}, el('h2', {}, '選擇形態'), el('span', {}, game.enhancementRules.items[scrollId].name), closeButton(close)),
       tabs, grid, detail, message, actions,
     )
     claimSlot(root, 'left', close)
