@@ -27,8 +27,6 @@ export const palette = {
   /** 選目標的範圍預覽：地面格與受影響怪物腳下的圈。 */
   previewTile: 0xf5d76e,
   previewMonster: 0xffb454,
-  /** 怪物範圍施法前搖的預警格子。 */
-  castWarning: 0xd23b3b,
   /** 飛行動畫：箭與法術。 */
   arrow: 0xe8dcc0,
   spell: 0xff9a4a,

@@ -37,7 +37,7 @@
 
 褐鬃蠻妖由專案 imagegen（`gpt-image-2.6-sunburst`）按原創描述繪製立繪，再以立繪為參照生成行走、出手與受擊原稿。圖集、受擊雙格、圖鑑大圖、步態預覽與圖示由打包腳本輸出。受擊與打擊聲沿用既有毛皮材質、鈍器與低吼合成音，沒有新增音檔。原稿、提示文、收據、腳本與校驗清單收在 [art-source/brown-mane-brute](../art-source/brown-mane-brute/README.md)。這些生成圖沒有標示為 CC0。
 
-敵方範圍預警由 `src/render/cast-warning.ts` 按實際受擊範圍繪製。連續區域共用外緣，法術色光圈表示倒數。地獄犬的吐息另以箭頭指示方向。
+敵方範圍預警由 `src/render/cast-warning.ts` 按實際受擊範圍繪製。地面痕跡由 `src/render/cast-ground.ts` 依屬性畫裂痕、霜晶、風旋、毒泡、鎖鏈或法陣，同色光圈表示倒數。地獄犬的吐息另以箭頭指示方向。
 
 ### 引燈海岸
 

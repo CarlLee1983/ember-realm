@@ -183,7 +183,7 @@ it('重擊前搖 1 秒並標出身周一圈；留在圈內挨打', () => {
   expect(hit).toMatchObject({ name: smash, targets: [{ target: { kind: 'player' } }] })
 })
 
-it('前搖中走出紅色範圍就打不到', () => {
+it('前搖中走出標出的範圍就打不到', () => {
   const { game } = windUp('warden')
   game.dispatch({ type: 'move', to: { x: 11, y: 1 } })
   expect(smashes(finishCast(game))).toMatchObject([{ name: smash, targets: [] }])

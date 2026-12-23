@@ -369,8 +369,9 @@ export class WorldScene extends Phaser.Scene {
       const boss = this.monsters.nearbyBoss(player, { x: camera.scrollX, y: camera.scrollY }, this.bossLine.activeId, id => this.battleFx.pendingDamage(id).total)
       this.bossLine.update(shown.bosses, shown.mapId, boss, time)
     }
-    this.castWarning.update(snapshot.monsters)
-    this.preview.update(this.hoveredShape(snapshot), physicalMap(this.sim.world, this.mapId), player, snapshot.monsters, player.target)
+    const map = physicalMap(this.sim.world, this.mapId)
+    this.castWarning.update(snapshot.monsters, map)
+    this.preview.update(this.hoveredShape(snapshot), map, player, snapshot.monsters, player.target)
     this.readingFrame = paused && !events.length && !this.travelFx.texture &&
       readingGuide() && !preparingFrames() && frameStats().pending === 0
     this.updates++

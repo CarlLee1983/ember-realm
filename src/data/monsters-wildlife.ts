@@ -103,7 +103,7 @@ const bruteSmash: MonsterSpell = {
   chance: 0.3,
   cooldownMs: 8000,
   skill: {
-    name: '掄棒重砸', description: '高舉釘鐵木棒砸向身周，重擊周圍一格的敵人；走出紅色範圍就躲得掉，暈眩可以打斷',
+    name: '掄棒重砸', description: '高舉釘鐵木棒砸向身周，重擊周圍一格的敵人；走出地面裂痕的範圍就躲得掉，暈眩可以打斷',
     mpCost: 0, cooldownMs: 0, castMs: 1000, shape: { kind: 'self-circle', radius: 1, maxTargets: 3 },
     effect: { kind: 'strike', damageMultiplier: 1.8, hitBonus: 10 },
   },
