@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { monsterArt } from '../data/art'
-import { formRules, forms } from '../data/forms'
+import { formRules, forms, type FormModifiers } from '../data/forms'
 import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import { world } from '../data/world'
@@ -18,6 +18,8 @@ const shopIds = Object.values(world.maps).flatMap(map => map.npcs.flatMap(npc =>
 const droppersOf = (itemId: string) => Object.entries(monsterKinds).filter(([, kind]) => kind.loot?.entries.some(entry => entry.itemId === itemId)).map(([id]) => id)
 const originals = [['ember-claw', 'ash-moth'], ['scorch-fang', 'cinder-crow'], ['rust-talon', 'ember-gazelle'], ['cinder-titan', 'gale-vulture']]
 const originalPair = (tier: number) => originals[tier - 1].map(id => forms[id].modifiers)
+/** 普攻輸出倍率：攻擊加成乘攻速加成。 */
+const outputOf = ({ attackPercent = 0, attackSpeed = 0 }: FormModifiers) => (1 + attackPercent / 100) * (1 + attackSpeed / 100)
 const byTier = (tier: number) => Object.entries(forms).filter(([, form]) => form.tier === tier && !form.legendary)
 
 describe('形態資料（正式）', () => {
@@ -37,11 +39,11 @@ describe('形態資料（正式）', () => {
     expect(formRules.tierMinLevels).toEqual([1, 15, 27, 41])
     expect([1, 2, 3, 4].map(originalPair)).toEqual([
       [
-        { attackPercent: 60, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 },
+        { attackPercent: 50, attackSpeed: 2, hit: 8, moveSpeed: 16, defense: -8 },
         { defense: 4, hpMax: 40, moveSpeed: 40, dodge: 5, attackPercent: 18, attackSpeed: 15, hit: 5 },
       ],
       [
-        { attackPercent: 50, attackSpeed: 30, hit: 10, defense: 15 },
+        { attackPercent: 35, attackSpeed: 18, hit: 10, defense: 12 },
         { defense: 6, hpMax: 60, moveSpeed: 25, dodge: 7, attackPercent: 15, attackSpeed: 10 },
       ],
       [
@@ -55,17 +57,24 @@ describe('形態資料（正式）', () => {
     ])
   })
 
-  it('同階偏攻擊的傷害與攻速較高、偏機動的移速較高；升階時兩種形態的防禦都會提高', () => {
+  it('同階偏攻擊的傷害與普攻輸出較高、偏機動的移速較高；升階時兩種形態的防禦都會提高', () => {
     let previous = [-Infinity, -Infinity]
     for (const tier of [1, 2, 3, 4]) {
       const pair = originalPair(tier)
       const [striker, runner] = pair
       expect(striker.attackPercent).toBeGreaterThan(runner.attackPercent ?? 0)
-      expect(striker.attackSpeed).toBeGreaterThan(runner.attackSpeed ?? 0)
+      expect(outputOf(striker)).toBeGreaterThan(outputOf(runner))
       expect(runner.moveSpeed).toBeGreaterThan(striker.moveSpeed ?? 0)
       const defenses = pair.map(modifiers => modifiers.defense ?? 0)
       defenses.forEach((value, index) => expect(value).toBeGreaterThan(previous[index]))
       previous = defenses
+    }
+  })
+
+  it('近戰與遠程各自的最高普攻輸出倍率（攻擊加成乘攻速加成，未扣怪物防禦）都隨階提高', () => {
+    for (const weaponClass of ['melee', 'ranged'] as const) {
+      const best = [1, 2, 3, 4].map(tier => Math.max(...Object.values(forms).filter(form => form.tier === tier && form.weaponClasses.includes(weaponClass)).map(form => outputOf(form.modifiers))))
+      for (const [index, output] of best.slice(1).entries()) expect(output, weaponClass + ' 階 ' + (index + 2)).toBeGreaterThan(best[index])
     }
   })
 

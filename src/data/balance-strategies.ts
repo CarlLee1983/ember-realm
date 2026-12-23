@@ -21,6 +21,9 @@ export interface SkillRule {
   readonly unlessCompanion?: true
 }
 
+/** 上界組選形態的依據：output 是攻擊加成乘攻速加成；attackPercent 只看攻擊加成，給普攻扣掉怪物防禦後所剩不多的職業用。 */
+export type AssistPreference = 'output' | 'attackPercent'
+
 /** 典型玩家（src/core/balance-bot.ts）的職業策略：機器人只有一套流程，職業差異全寫在這一筆。 */
 export interface BotStrategy {
   /** 建角配點（總和等於職業的建角點數）。 */
@@ -31,8 +34,8 @@ export interface BotStrategy {
   readonly weaponTypes: readonly string[]
   /** 估「打不打得動」用的輸出：衍生數值 stat（扣怪物防禦，魔法不扣）加上固定的 bonus（主力法術的威力）。 */
   readonly damage: { readonly stat: DerivedStatKey; readonly bonus?: number; readonly ignoresDefense?: true }
-  /** 上界組預設優先機動、沿用原裝備；封技後要改用別種武器時，同步改用普攻估算輸出。 */
-  readonly assist?: Pick<BotStrategy, 'weaponTypes' | 'damage'> & { readonly prefer: 'attackPercent' | 'moveSpeed' }
+  /** 上界組預設選普攻輸出最高的形態、沿用原裝備；封技後要改用別種武器時，同步改用普攻估算輸出。 */
+  readonly assist?: Pick<BotStrategy, 'weaponTypes' | 'damage'> & { readonly prefer: AssistPreference }
   /** 出手優先序：每個決策步由上而下全部試一遍。 */
   readonly skillRules: readonly SkillRule[]
   /** 補給清單：回城補到的藥水數量（HP 藥水、MP 藥水）。 */

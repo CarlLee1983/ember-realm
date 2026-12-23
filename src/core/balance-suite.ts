@@ -134,11 +134,11 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
     }
 
     if (mode === 'full') {
-      const { max } = balanceTargets.assistReduction
+      const { max, floorExempt } = balanceTargets.assistReduction
       for (const zone of trainingZones) {
         const available = contracts.filter(contract => contract.zones.includes(zone))
-        const min = available.length > 0 ? balanceTargets.assistReduction.min : 0
-        it(zone.name + '：上界組（變身卷軸加傭兵）練過等級段相對基準平均縮短 ' + min * 100 + '% 到 ' + max * 100 + '%', () => {
+        const min = floorExempt.includes(classId) ? null : available.length > 0 ? balanceTargets.assistReduction.min : 0
+        it(zone.name + '：上界組（變身卷軸加傭兵）練過等級段相對基準平均縮短' + (min === null ? '不超過 ' : ' ' + min * 100 + '% 到 ') + max * 100 + '%', () => {
           const stance = strategy.hire?.stance ?? 'melee'
           const eligible = available.filter(contract => contract.entry.stance === stance).map(contract => contract.entryId)
           const reductions = seedsOf(seedCounts.assist).map((seed, index) => {
@@ -151,7 +151,7 @@ export function defineCellSuite(classId: string, mode: 'cells' | 'full') {
             expect(assisted, '種子 ' + seed + ' 上界組練完等級段' + stallNote(assisted, run.stalled)).toBeLessThanOrEqual(seedCapMs)
             return 1 - assisted / base
           })
-          expect(meanOf(reductions), '平均縮短幅度').toBeGreaterThanOrEqual(min)
+          if (min !== null) expect(meanOf(reductions), '平均縮短幅度').toBeGreaterThanOrEqual(min)
           expect(meanOf(reductions), '平均縮短幅度').toBeLessThanOrEqual(max)
         }, CELL_TIMEOUT_MS)
       }

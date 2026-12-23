@@ -1,9 +1,12 @@
 import { weaponSlotId } from '../data/equipment'
+import type { AssistPreference } from '../data/balance-strategies'
+import type { FormModifiers } from '../data/forms'
 import { items } from '../data/items'
 import { quests } from '../data/quests'
 import type { HireStance } from '../data/mercenaries'
 import type { TrainingZone } from '../data/zones'
 import { questTargetsZone } from './balance-bot-support'
+import { selectableForms } from './form-gear'
 import type { Command, Game, Snapshot } from './game'
 
 /**
@@ -16,10 +19,16 @@ export interface TownDeps {
   readonly send: (command: Command) => boolean
   /** 要雇的傭兵定位；沒給就不雇。 */
   readonly hireStance: HireStance | undefined
-  /** 上界組使用變身卷軸時優先的修正；基準組不變身。 */
-  readonly assist: 'attackPercent' | 'moveSpeed' | undefined
+  /** 上界組使用變身卷軸時選形態的依據；基準組不變身。 */
+  readonly assist: AssistPreference | undefined
   /** 任務回報成功之後（獎勵的技能書要學）。 */
   readonly afterReport: () => void
+}
+
+/** 形態的強度，依序比較：攻擊優先的先比攻擊加成，同分再比普攻輸出倍率。 */
+const formStrength = ({ attackPercent = 0, attackSpeed = 0 }: FormModifiers, prefer: AssistPreference): readonly [number, number] => {
+  const output = (1 + attackPercent / 100) * (1 + attackSpeed / 100)
+  return [prefer === 'attackPercent' ? attackPercent : output, output]
 }
 
 const questById = new Map(quests.map(quest => [quest.id, quest]))
@@ -109,7 +118,7 @@ export function createTownActions({ game, send, hireStance, assist, afterReport 
     return true
   }
 
-  /** 上界組：沒有形態就穿一張變身卷軸，選這一階裡手上武器的傷害類別用得了的形態（原本靠法術的優先補普攻，其他職業優先機動）。 */
+  /** 上界組：沒有形態就穿一張變身卷軸，從卷軸與等級選得到的形態（含低階）挑手上武器用得了、加成倍率最高的一種。 */
   function assistStep(snap: Snapshot): boolean {
     if (!assist || snap.form !== null) return false
     const scroll = snap.inventory.pack.find(entry => items[entry.item.id]?.use?.kind === 'transform')
@@ -117,10 +126,11 @@ export function createTownActions({ game, send, hireStance, assist, afterReport 
     if (!scroll || use?.kind !== 'transform' || !snap.character) return false
     const weaponType = snap.inventory.equipment[weaponSlotId]?.[0]?.weaponType
     const weaponClass = weaponType === undefined ? 'melee' : (game.weaponTypes[weaponType]?.damageClass ?? 'melee')
-    const usable = Object.entries(game.forms).filter(([, form]) => form.tier === use.tier && snap.character !== null && snap.character.level >= (game.formRules.tierMinLevels[use.tier - 1] ?? Infinity))
-    const fitting = usable.filter(([, form]) => form.weaponClasses.includes(weaponClass))
-    const [formId] = [...(fitting.length > 0 ? fitting : usable)].sort(([, a], [, b]) => (b.modifiers[assist] ?? 0) - (a.modifiers[assist] ?? 0))[0] ?? []
-    return formId !== undefined && send({ type: 'use-item', itemId: scroll.item.id, formId })
+    const [strongest] = selectableForms(game.forms, game.formRules, use.tier, snap.character.level)
+      .filter(form => form.weaponClasses.includes(weaponClass))
+      .map(form => ({ id: form.id, strength: formStrength(form.modifiers, assist) }))
+      .sort((a, b) => b.strength[0] - a.strength[0] || b.strength[1] - a.strength[1])
+    return strongest !== undefined && send({ type: 'use-item', itemId: scroll.item.id, formId: strongest.id })
   }
 
   return { arrived, questReady, questItem, questPrey, questStep, hireReserve, hireStep, teleportStep, assistStep }

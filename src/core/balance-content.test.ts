@@ -146,7 +146,7 @@ describe('平衡目標與測試檔', () => {
     expect(seedCapFactor).toBeGreaterThanOrEqual(1.5)
     expect(seedCapFactor).toBeLessThanOrEqual(2)
     expect(seeds).toEqual({ cell: 3, full: 10, assist: 3 })
-    expect(assistReduction.min).toBeLessThan(assistReduction.max)
+    expect(assistReduction).toEqual({ min: 0.1, max: 0.6, floorExempt: ['flamespeaker'] })
     expect(hirePriceShare).toEqual({ min: 0.1, max: 0.2 })
   })
 

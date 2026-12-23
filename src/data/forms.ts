@@ -65,11 +65,12 @@ const both = ['melee', 'ranged'] as const
 /**
  * 變身卷軸的形態：階 1 到 4，每階十個，四階另有四個傳奇形態；偏機動的可用武器類別含遠程，讓遠程職業每階都有形態可選。道具形態一律封鎖職業技能。
  * 封技期間靠普攻。燼爪形犧牲防禦換取爆發與追擊速度，第二階起增加防禦與命中，適合貼身迎戰主動怪。
- * 各階修正依平衡回歸校準，寫在形態本身，不隨使用者的等級或職業變動。
+ * 各階修正依平衡回歸校準，寫在形態本身，不隨使用者的等級或職業變動。高階卷軸也能選低階形態，調數值要連低階一起量。
+ * 物理傷害先扣怪物防禦，防禦高的區會放大攻擊加成：燼爪形的攻擊降到 +47% 時，焰語者在鏽蝕荒原練不完等級段。
  * 職業覺醒形態（舞燼形）沒有變身階、保留職業技能，只由職業技能進入，不出現在卷軸的選單。
  */
 export const forms: Forms = {
-  'ember-claw': { name: '燼爪形', tier: 1, art: 'ash-wolf', modifiers: { attackPercent: 60, attackSpeed: 25, hit: 8, moveSpeed: 30, defense: -8 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'ember-claw': { name: '燼爪形', tier: 1, art: 'ash-wolf', modifiers: { attackPercent: 50, attackSpeed: 2, hit: 8, moveSpeed: 16, defense: -8 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'ash-moth': { name: '灰蛾形', tier: 1, art: 'ember-moth', modifiers: { defense: 4, hpMax: 40, moveSpeed: 40, dodge: 5, attackPercent: 18, attackSpeed: 15, hit: 5 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'clay-shell': { name: '陶甲形', family: '重甲', tier: 1, art: 'ash-beetle', modifiers: { defense: 12, moveSpeed: -15, attackPercent: 20, attackSpeed: 10 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'reed-eye': { name: '蘆瞳形', family: '狙擊', tier: 1, art: 'ember-crow', modifiers: { hit: 14, attackPercent: 46, moveSpeed: -10, attackSpeed: 4 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
@@ -79,11 +80,11 @@ export const forms: Forms = {
   'wax-mask': { name: '蠟面形', family: '閃避', tier: 1, art: 'magma-imp', modifiers: { dodge: 10, attackSpeed: 16, attackPercent: 23, hit: -4 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'bone-swordsman': { name: '骷髏劍士形', family: '守備', humanoid: '骷髏', tier: 1, art: 'ember-miner', modifiers: { defense: 8, hit: 10, attackPercent: 32, attackSpeed: 12, dodge: -3 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'road-bandit': { name: '攔路弓匪形', family: '速射', humanoid: '人類', tier: 1, art: 'ember-crow', modifiers: { attackSpeed: 29, hit: 6, attackPercent: 19, moveSpeed: 45, defense: -6 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
-  'scorch-fang': { name: '焦牙形', tier: 2, art: 'cinder-boar', modifiers: { attackPercent: 50, attackSpeed: 30, hit: 10, defense: 15 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'scorch-fang': { name: '焦牙形', tier: 2, art: 'cinder-boar', modifiers: { attackPercent: 35, attackSpeed: 18, hit: 10, defense: 12 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'cinder-crow': { name: '燼鴉形', tier: 2, art: 'ember-crow', modifiers: { defense: 6, hpMax: 60, moveSpeed: 25, dodge: 7, attackPercent: 15, attackSpeed: 10 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'gilt-carapace': { name: '鎏螯形', family: '重甲', tier: 2, art: 'rust-claw', modifiers: { defense: 21, moveSpeed: -12, attackPercent: 24, hit: 6, attackSpeed: 10 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'ivory-quill': { name: '象翎形', family: '狙擊', tier: 2, art: 'ember-miner', modifiers: { hit: 19, attackPercent: 53, moveSpeed: -12, attackSpeed: 8 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
-  'glass-mantis': { name: '璃螳形', family: '連擊', tier: 2, art: 'scorch-mantis', modifiers: { attackSpeed: 44, hit: 6, attackPercent: 32, defense: -4 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'glass-mantis': { name: '璃螳形', family: '連擊', tier: 2, art: 'scorch-mantis', modifiers: { attackSpeed: 38, hit: 6, attackPercent: 28, defense: -4 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'moss-tapir': { name: '苔貘形', family: '厚血', tier: 2, art: 'cinder-boar', modifiers: { hpMax: 108, attackPercent: 22, defense: 8, attackSpeed: -5 }, weaponClasses: both, skillRule: { kind: 'block' } },
   'kite-rider': { name: '鳶羽形', family: '游射', tier: 2, art: 'canyon-vulture', modifiers: { moveSpeed: 34, attackSpeed: 17, attackPercent: 18, dodge: 3, defense: -5 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'shade-civet': { name: '暮狸形', family: '閃避', tier: 2, art: 'ash-wolf', modifiers: { dodge: 13, moveSpeed: 28, attackSpeed: 13, attackPercent: 12, hit: -3 }, weaponClasses: both, skillRule: { kind: 'block' } },
@@ -112,6 +113,6 @@ export const forms: Forms = {
   'harbor-bulwark': { name: '港灣盾將形', family: '守備', tier: 4, legendary: true, art: 'forge-colossus', modifiers: { defense: 37, hpMax: 110, attackPercent: 43, attackSpeed: 24, moveSpeed: -20 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'aurora-archer': { name: '極光弓衛形', family: '速射', tier: 4, legendary: true, art: 'canyon-vulture', modifiers: { attackSpeed: 68, attackPercent: 42, hit: 19, defense: -9 }, weaponClasses: ranged, skillRule: { kind: 'block' } },
   'wind-duelist': { name: '逆風劍客形', family: '追擊', tier: 4, legendary: true, art: 'rust-claw', modifiers: { moveSpeed: 55, hit: 26, attackPercent: 14, attackSpeed: 22, dodge: 7 }, weaponClasses: combat, skillRule: { kind: 'block' } },
-  'knell-knight': { name: '喪鐘騎士形', family: '疾攻', tier: 4, legendary: true, art: 'rust-crown-lord', modifiers: { attackSpeed: 85, attackPercent: 52, hit: 17, moveSpeed: -8 }, weaponClasses: combat, skillRule: { kind: 'block' } },
+  'knell-knight': { name: '喪鐘騎士形', family: '疾攻', tier: 4, legendary: true, art: 'rust-crown-lord', modifiers: { attackSpeed: 85, attackPercent: 38, hit: 17, moveSpeed: -8 }, weaponClasses: combat, skillRule: { kind: 'block' } },
   'ember-dance': { name: '舞燼形', art: 'glare-bat', modifiers: { attackPercent: 15, attackSpeed: 25, moveSpeed: 15, dodge: 10 }, weaponClasses: combat, skillRule: { kind: 'keep' } },
 }

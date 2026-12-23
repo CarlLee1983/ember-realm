@@ -129,7 +129,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const homeMapOf = (snap: Snapshot) => settlementsOf(world).find(settlement => settlement.id === snap.boundSettlement)?.mapId ?? world.start
   const send = (command: Parameters<Game['dispatch']>[0]) => game.dispatch(command).ok
   const shopContext = { game, send, strategy, gear, reserve: () => town.hireReserve(game.snapshot()) }
-  const town = createTownActions({ game, send, hireStance: cell?.assist ? (strategy.hire?.stance ?? 'melee') : strategy.hire?.stance, assist: cell?.assist ? (strategy.assist?.prefer ?? 'moveSpeed') : undefined, afterReport: () => learnPackBooks(shopContext) })
+  const town = createTownActions({ game, send, hireStance: cell?.assist ? (strategy.hire?.stance ?? 'melee') : strategy.hire?.stance, assist: cell?.assist ? (strategy.assist?.prefer ?? 'output') : undefined, afterReport: () => learnPackBooks(shopContext) })
 
   /**
    * 現在要練的區：等級到了下緣，而且前一區的必要欄位都穿上了該區的目標裝備（沒穿齊的玩家留在前一區刷到穿齊為止，典型玩家「先換裝再深入」的習慣）；

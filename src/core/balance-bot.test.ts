@@ -53,6 +53,21 @@ describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
     const result = run('warden', 'near-field', 15, { assist: true })
     expect(result.scrollsUsed).toBeGreaterThan(0)
   }, 120_000)
+
+  it.each([
+    ['warden', '普攻輸出最高的璃螳形', 'glass-mantis'],
+    ['ashhunter', '弓用得了的骷髏弓手形', 'bone-archer'],
+    ['flamespeaker', '攻擊加成最高的燼爪形，低階形態也列入', 'ember-claw'],
+  ])('上界組：%s 在熄火礦坑選%s', (classId, _reason, formId) => {
+    const worn = new Set<string>()
+    runBalanceBot({
+      classId, rates: rateRules.defaults, seed: 1, limitMs: 5 * MINUTE, cell: { zone: 'dead-mine', assist: true },
+      onEvent(event) {
+        if (event.type === 'form-changed' && event.formId !== null) worn.add(event.formId)
+      },
+    })
+    expect([...worn]).toEqual([formId])
+  }, 120_000)
 })
 
 describe('換上的武器打不動這一區的怪', () => {

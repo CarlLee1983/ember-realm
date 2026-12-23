@@ -103,7 +103,7 @@ test.describe('形態選單', () => {
     const detail = formDialog(page)
     await expect(detail.getByTestId('form-tier')).toHaveText('階 1　1 級')
     const modifiers = detail.getByTestId('form-modifiers').locator('em')
-    await expect(modifiers).toHaveText(['攻擊 +80%', '攻速 +25%', '移速 +30%', '防禦 -8', '命中 +8'])
+    await expect(modifiers).toHaveText(['攻擊 +50%', '攻速 +2%', '移速 +16%', '防禦 -8', '命中 +8'])
     await options.nth(1).click()
     await expect(modifiers).toHaveText(['攻擊 +18%', '攻速 +15%', '移速 +40%', '防禦 +4', '最大 HP +40', '命中 +5', '迴避 +5'])
     await expect(detail).toContainText('可用武器：近戰、遠程')

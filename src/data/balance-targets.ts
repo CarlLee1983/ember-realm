@@ -17,9 +17,10 @@ export const balanceTargets = {
   seeds: { cell: 3, full: 10, assist: 3 },
   /**
    * 上界組（輔助全開：變身卷軸加傭兵）練過等級段的時間相對基準縮短的幅度，看各種子的平均。
+   * 機器人從卷軸選得到的形態挑攻擊加成乘攻速加成最高的，沒有扣怪物防禦；調數值時另外量同一張卷軸的其他強攻形態。形態封鎖法術，焰語者變身不保證划算，不看下限（floorExempt），但仍要在單一種子上限內練完。
    * 下限只用在練完等級段之前雇得到傭兵的區：近野外雇不到，瓶頸又多半是追怪與等重生，只要求平均不比基準慢。
    */
-  assistReduction: { min: 0.1, max: 0.4 },
+  assistReduction: { min: 0.1, max: 0.6, floorExempt: ['flamespeaker'] as readonly string[] },
   /** 傭兵契約價格佔「契約時限內該階適用練功區金幣收入」的比例。 */
   hirePriceShare: { min: 0.1, max: 0.2 },
   /** 首領史詩（指標二，長線時間）：種子平均要落在這個窗口內，每區每個種子的死亡次數不得超過 deathLimit。seeds.front 是前三區、seeds.all 是整程終點的種子數。 */
