@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import { isWalkable, terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { underArch } from './boss-arch'
+import { isCave } from '../data/caves'
 import { floorTheme, underground } from './floors'
 import { shows, type View } from './ground-pieces'
 import { paintHallFloor } from './hall-floor'
@@ -9,15 +10,9 @@ import { lightPool } from './map-decor'
 import { behindStairwell, stairwells } from './stairwell'
 
 export const fixtureSize = {
-  lamp: 54, ore: 54, pillar: 83, statue: 76, 'watch-fire': 42, anvil: 46, 'weapon-rack': 61,
+  lamp: 54, ore: 54, pillar: 83, 'watch-fire': 42,
 }
 type Fixture = keyof typeof fixtureSize
-// 地城 1F 主路兩側的牆面陳設：北口內側的守衛像，南段的鍛造台。
-const benches: readonly (Tile & { prop: Fixture })[] = ([
-  [36, 4, 'watch-fire'], [37, 4, 'statue'], [44, 4, 'statue'], [45, 4, 'watch-fire'],
-  [46, 82, 'weapon-rack'], [47, 82, 'anvil'], [48, 82, 'watch-fire'], [55, 82, 'watch-fire'], [56, 82, 'anvil'], [57, 82, 'weapon-rack'],
-] as const).map(([x, y, prop]) => ({ x, y, prop }))
-
 const floorIds = ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const
 export type DungeonFloorId = typeof floorIds[number]
 
@@ -73,7 +68,7 @@ function partitions(map: GameMap, id: string): Wall[] {
 // 只向遠側補一層邊牆，近側留給鏡頭。火盆懸在有路可走的牆面，不佔地格。
 export function dungeonWalls(map: GameMap, id: string): Wall[] {
   if (id === 'temple') return partitions(map, id)
-  if (!underground.has(id)) return []
+  if (!underground.has(id) || isCave(id)) return []
   const floorId = dungeonFloorId(id)
   const walls: Wall[] = []
   const sites = stairwells(map, id)
@@ -90,7 +85,6 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
       (isWallCell(map, x, y + 1) ? 4 : 0) |
       (isWallCell(map, x - 1, y) ? 8 : 0)
 
-    const bench = id === 'dungeon' && benches.find(b => b.x === x && b.y === y)
     const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
     if (behindStairwell(sites, x, y)) {
       walls.push({ x, y, floorId, gate: true, height: x <= 0 || y <= 0 ? 96 : 56, pier: false, mask, edges })
@@ -99,10 +93,6 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
     // 首領房石拱門的拱腳自己畫，牆壓低才不會在淡出時露出來。
     if (underArch(id, x, y)) {
       walls.push({ x, y, floorId, height: 8, pier: false, mask, edges })
-      continue
-    }
-    if (bench) {
-      walls.push({ x, y, floorId, plinth: true, prop: bench.prop, height: 24, pier: false, mask, edges })
       continue
     }
     // 前景牆若蓋住傳送門，沿門口切低。保留實牆與碰撞，不靠玩家走近才淡出。
@@ -262,7 +252,7 @@ export function dungeonFloor(
         if (adj(0, 1)) ctx.fillRect(tx + 1, ty + 27.6, 30, 1.4)
         if (adj(-1, 0)) ctx.fillRect(tx + 3, ty + 1, 1.4, 30)
         if (adj(1, 0)) ctx.fillRect(tx + 27.6, ty + 1, 1.4, 30)
-        // 地庫金箔鑲線 / 熔核青銅爐線 / 礦道鐵軌枕木 / 墓廊青苔石邊 / 地城鐵釘
+        // 地庫金箔鑲線 / 熔核青銅爐線 / 礦道鐵軌枕木 / 墓廊青苔石邊
         if (floorId === 'vault' || floorId === 'core') {
           ctx.fillStyle = floorId === 'core' ? '#e08d4b58' : '#d4aa5a55'
           ctx.fillRect(tx + 6, ty + 6, 20, 1)
@@ -273,12 +263,6 @@ export function dungeonFloor(
           ctx.fillStyle = floorId === 'shaft' ? '#90b4cc48' : '#85786c48'
           ctx.fillRect(tx + 8, ty + 2, 2, 28)
           ctx.fillRect(tx + 22, ty + 2, 2, 28)
-        } else if (floorId === 'dungeon' && (x + y) % 3 === 0) {
-          ctx.fillStyle = '#141114aa'
-          ctx.fillRect(tx + 4, ty + 4, 2, 2)
-          ctx.fillRect(tx + 26, ty + 4, 2, 2)
-          ctx.fillRect(tx + 4, ty + 26, 2, 2)
-          ctx.fillRect(tx + 26, ty + 26, 2, 2)
         } else if (floorId === 'crypt' && (x * 7 + y * 13) % 5 === 0) {
           ctx.fillStyle = '#2d4d3a55'
           ctx.fillRect(tx + 2, ty + 2, 7, 4)
@@ -343,8 +327,8 @@ export function dungeonFloor(
   for (const wall of walls) {
     const at = project(wall)
     if (!inView(at, 128)) {
-      // 16 顆碎石的亂數照抽：每顆 3 個，地城的顏色再多 1 個。
-      for (let i = 0; i < 16 * (floorId === 'dungeon' ? 4 : 3); i++) random()
+      // 16 顆碎石的亂數照抽：每顆 3 個，礦坑的顏色再多 1 個。
+      for (let i = 0; i < 16 * (floorId === 'mine' ? 4 : 3); i++) random()
       continue
     }
     ctx.save()
@@ -397,28 +381,8 @@ export function dungeonFloor(
         ctx.restore()
       }
 
-      // 地城排水鐵柵
-      if (floorId === 'dungeon' && adjWalls === 0 && seed % 29 === 0) {
-        ctx.save()
-        ctx.translate(at.x, at.y)
-        ctx.transform(1, .5, -1, .5, 0, 0)
-        ctx.fillStyle = '#09090fe8'
-        ctx.fillRect(-8, -8, 16, 16)
-        ctx.strokeStyle = '#3f3834'
-        ctx.lineWidth = 1.6
-        ctx.strokeRect(-8, -8, 16, 16)
-        ctx.lineWidth = 1.1
-        for (const o of [-4, 0, 4]) {
-          ctx.beginPath()
-          ctx.moveTo(o, -8); ctx.lineTo(o, 8)
-          ctx.stroke()
-        }
-        ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke()
-        ctx.restore()
-      }
-
-      // 墓廊／深井積水窪與青苔邊斑（地城東北大廳一帶亦少量出現）
-      if (((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) || (id === 'dungeon' && x >= 70 && y <= 20 && seed % 11 === 0)) {
+      // 墓廊／深井積水窪與青苔邊斑
+      if ((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) {
         ctx.save()
         ctx.translate(at.x + (seed % 9 - 4), at.y + ((seed >>> 3) % 5 - 2))
         ctx.scale(1, .5)

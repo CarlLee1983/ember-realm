@@ -104,6 +104,20 @@ magick <src>.png -filter Lanczos -resize 384x384 -strip PNG32:public/detail/prop
 magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustrations/props/<name>.png
 ```
 
+#### 地城 1F、2F 的天然洞窟
+
+原稿與提示檔在 `art-source/dungeon-cave/`（`<名稱>.png`、`<名稱>.prompt.txt`）。都是原創 AI 生圖，沒有使用第三方素材。
+
+| 原稿 | 生圖方式 | 成品 |
+| --- | --- | --- |
+| `rock`、`ground` | 沿用工單 19 原型的貼圖，Codex 內建生圖（模型版本未記錄） | 岩壁圖塊、地面與深處暗岩貼圖 |
+| `forge-dead` | 2026-12-24 以 `codex exec` 的內建生圖產生：專案 imagegen 回報「Provider HTTP 錯誤 429: You have no credits remaining」 | `props/forge-dead`（384×384／192×192）：2F 熄掉的大爐 |
+| `cinder-anvil` | 同上 | 裁成 `props/cold-anvil` 與 `props/cinder-heap`（同尺寸）：2F 的鐵砧與煤渣堆 |
+
+道具去邊後縮放、腳底對齊；大爐與煤渣堆再往場景色調靠（R×1.2、G×0.96、B×0.76）。
+
+岩壁與地面的成品在 `public/detail/caves/<地圖>/`，由離線腳本 `node tools/bake-caves.mjs` 合成（需要 `cwebp`），切片位置寫進 `src/data/cave-art.ts`。清單裡的指紋涵蓋地形、配置、兩張貼圖與烘焙程式（`src/render/cave-signature.ts`），任一改了沒重跑，`cave-shape.test.ts` 就紅。樓口另有嵌在岩壁上的 `stairwell-up-cave`、`stairwell-down-cave`，與石磚版同由 `node tools/bake-stairwells.mjs` 合成。只有高解析一套。
+
 ### 開放地圖環境與荒原斷牆（野外、鏽蝕荒原）
 
 野外與鏽蝕荒原視覺標竿翻修新增七張原創等角素材，由專案 imagegen（`gpt-image-2.6-sunburst`）獨立生成後，以 ImageMagick Lanczos 縮製為 `public/detail/props/` 與 `public/illustrations/props/` 雙尺寸（高解析與回退圖）。

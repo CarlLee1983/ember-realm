@@ -31,7 +31,7 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const prop of ['field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance']) {
     expect(urls).toContain(`/detail/props/${prop}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(63)
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(68)
   expect(new Set(urls).size).toBe(urls.length)
 })
 
@@ -143,8 +143,8 @@ test('每個地標都使用已預載的物件，各店專屬陳設不重複', ()
 test('廢爐鍛坊只在廢牆格放認路地標，下樓口大廳是大爐，實牆裡不擺陳設', () => {
   const map = world.maps.foundry
   const paths = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin').map(p => [p.size, landmark('foundry', p, p.size, 'terrain/ruin-0')])
-  expect(paths.filter(([size]) => size === 3)).toEqual([[3, 'props/forge']])
-  expect(paths.filter(([size]) => size === 1).map(([, path]) => path)).toEqual(expect.arrayContaining(['props/anvil', 'props/statue']))
+  expect(paths.filter(([size]) => size === 3)).toEqual([[3, 'props/forge-dead']])
+  expect([...new Set(paths.filter(([size]) => size === 1).map(([, path]) => path))].sort()).toEqual(['props/cinder-heap', 'props/cold-anvil'])
   expect(landmark('foundry', { x: 0, y: 0 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
 })
 

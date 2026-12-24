@@ -4,7 +4,8 @@
  * 座標是開口最左一格的相對格座標（拱門所在的那一排 y = 0），z 是螢幕像素；切片依欄分開，遊戲才能讓角色依深度進出拱門。
  */
 import { writeFileSync } from 'node:fs'
-import { clamp, hash, overlapSeam, packAtlas, rasterize, readPng, smooth, tiled } from './bake-lib.mjs'
+import { clamp, hash, overlapSeam, packAtlas, rasterize, smooth, tiled } from './bake-lib.mjs'
+import { readPng } from './png.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const D = 2, SUB = 2

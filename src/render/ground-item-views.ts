@@ -20,6 +20,7 @@ const rarityRing = { width: 22, height: 10 }
 
 interface View {
   readonly sprite: Phaser.GameObjects.Container
+  readonly icon: Phaser.GameObjects.Image
   readonly label: Phaser.GameObjects.Text | null
   at: Point
   depth: number
@@ -85,6 +86,11 @@ export class GroundItemViews {
     return found?.id ?? null
   }
 
+  /** 給牆後剪影：每件掉落物畫著的圖示。 */
+  figures() {
+    return [...this.views.values()].map(({ sprite, icon }) => ({ container: sprite, image: icon, revision: 0 }))
+  }
+
   /** 掉落物的世界座標，給 E2E 算點擊位置。 */
   pointOf(id: number): Point | null {
     return this.views.get(id)?.at ?? null
@@ -96,10 +102,10 @@ export class GroundItemViews {
     if (item.loot.kind === 'item') {
       parts.push(this.scene.add.ellipse(0, 0, rarityRing.width, rarityRing.height).setStrokeStyle(1, colorValue(rarityColors[item.loot.rarity])))
     }
-    parts.push(this.scene.add.image(0, 0, lootArt(item.loot)).setDisplaySize(width, height).setOrigin(0.5, feetY / height))
-    const sprite = this.scene.add.container(0, 0, parts)
+    const icon = this.scene.add.image(0, 0, lootArt(item.loot)).setDisplaySize(width, height).setOrigin(0.5, feetY / height)
+    const sprite = this.scene.add.container(0, 0, [...parts, icon])
     const label = isNotableLoot(item.loot) ? this.createLabel(enhancedName(item.loot), rarityColors[item.loot.rarity]) : null
-    const view = { sprite, label, at: project(item), depth: depthOf(item) }
+    const view = { sprite, icon, label, at: project(item), depth: depthOf(item) }
     this.views.set(item.id, view)
     return view
   }

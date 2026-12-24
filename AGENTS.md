@@ -246,6 +246,8 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 訊息欄的新事件文字都在 `messages.ts` 的 `describeEvent`（`messages.test.ts` 對字面文字斷言），新拒絕原因在 `labels.ts` 的 `rejectMessages`。
 - E2E 的世界情境：正式世界的第二據點餘燼渡要穿過野外與地城才到，所以開發／測試模式下網址帶 `?scenario=<名稱>` 會把世界、道具與任務換成 `src/dev-scenarios.ts` 的情境（`towns`：爐火鎮東邊大路盡頭多一個小據點灰渡（傳送費 600，餘燼渡、灰冠堡與各區、其餘任務沿用正式資料）、爐火鎮多任務 NPC 長老與守爐衛的兩個任務，飛蛾鱗粉在情境裡是任務道具；`hound`、`swarm`、`pair`：封印地庫換成 `src/dev-trials.ts` 的固定石室，分別驗地獄犬火道、三怪貼身與範圍技多目標）；正式建置不含它（`import.meta.env.DEV` 擋掉，建置後 `dist` 找不到情境的字串）。`e2e/support.ts` 的 `loadSave(page, save, scenario?)` 寫入存檔並載入、`wardenSave` 是存檔 fixture。首領與傳送的 E2E 直接用正式世界（`boss.spec.ts`、`teleport.spec.ts`），任務與第二據點用情境（`quests.spec.ts`、`teleport.spec.ts` 的 towns 一組）。
 
+- 地城 1F、2F 是天然洞窟（配色、火盆位置在 `src/data/caves.ts`）。岩壁形狀在 `src/render/cave-shape.ts`，圖檔離線烘焙，載入時不逐像素計算：改了這兩層的地形、主路、樓口、`caves.ts`、岩壁公式或烘焙程式，要重跑 `node tools/bake-caves.mjs`（需要 `cwebp`，約 4 分鐘）並提交 `public/detail/caves/` 與 `src/data/cave-art.ts`，否則 `cave-shape.test.ts` 的指紋會紅。岩壁像素畫在誰前面由 `cave-rock.ts` 決定，`cave-rock.test.ts` 逐格掃過兩層。`cave.ts` 只載入鏡頭附近的岩壁圖塊與地面分塊，岩壁加地面解碼上限見 `cave.test.ts`。牆不淡出，被擋住的角色與掉落物由 `silhouette.ts` 畫剪影；石磚樓層仍是淡出。驗 `e2e/cave.spec.ts` 與 `e2e/cave-seams.spec.ts`（照遊戲的鋪法合成每塊圖，量切片、圖塊邊界與地面的亮度差）。
+
 ## 戰鬥畫面
 
 - 喪鐘騎士的近戰動畫以接觸時間為準。`knell-motion.ts` 決定幀序，`knell-light.ts` 依正背面與鏡像畫隨劍光軌。玩家變身與野外騎士共用揮刀聲，揮空也播。玩家普攻命中才在目標處補刀光與材質聲。驗 `e2e/knell-swing.spec.ts`、`e2e/form-preview.spec.ts` 與 `pnpm exec node tools/make-foley.test.cjs`。

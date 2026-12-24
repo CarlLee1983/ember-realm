@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { isWalkable, type GameMap, type Portal, type Tile } from '../core/map'
-import { stairwellArt, stairwellArtScale } from '../data/stairwell-art'
+import { caveStairwellArt, stairwellArt, stairwellArtScale } from '../data/stairwell-art'
 import type { StairwellPiece } from '../data/stairwell-piece'
 import { trainingZones } from '../data/zones'
 import { depthOf, project } from './iso'
@@ -49,12 +49,19 @@ export const stairwellLabelAt = ({ x, y }: Tile) => {
   return { x: face.x, y: face.y - 58 }
 }
 
+/** 樓口怎麼畫：石面的染色；cave 代表背後是天然岩壁，換用沒有石牆側邊的圖。 */
+export interface StairStyle {
+  readonly tint: number
+  readonly cave?: boolean
+}
+
 /** 把一座樓口的切片畫進場景；add 收下每一片，只有門洞的兩片附背後的牆格，讓呼叫端跟著那面牆淡出並擋住點擊。 */
-export function drawStairwell(scene: Phaser.Scene, { kind, at }: Stairwell, tint: number, add: (image: Phaser.GameObjects.Image, wall: Tile | null) => void) {
-  const key = 'props/stairwell-' + kind
+export function drawStairwell(scene: Phaser.Scene, { kind, at }: Stairwell, { tint, cave = false }: StairStyle, add: (image: Phaser.GameObjects.Image, wall: Tile | null) => void) {
+  const key = 'props/stairwell-' + kind + (cave ? '-cave' : '')
   const texture = scene.textures.get(key)
   const origin = project(at)
-  stairwellArt[kind].pieces.forEach((piece, index) => {
+  const art = cave ? caveStairwellArt : stairwellArt
+  art[kind].pieces.forEach((piece, index) => {
     const frame = String(index)
     if (!texture.has(frame)) texture.add(frame, 0, piece.u, piece.v, piece.w, piece.h)
     // 淡出判定把 x 當圖片中心。

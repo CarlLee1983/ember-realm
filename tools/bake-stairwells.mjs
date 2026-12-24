@@ -4,7 +4,8 @@
  * 座標是樓口左上格的相對格座標，z 是螢幕像素；切片依格子分開，遊戲才能讓牆與角色依深度互相遮擋。
  */
 import { writeFileSync } from 'node:fs'
-import { clamp, hash, overlapSeam, packAtlas, rasterize, readPng, smooth, tiled } from './bake-lib.mjs'
+import { clamp, hash, overlapSeam, packAtlas, rasterize, smooth, tiled } from './bake-lib.mjs'
+import { readPng } from './png.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 /** WALL 是內牆高度，門洞不超出它。 */
@@ -28,7 +29,8 @@ const archTop = (x, spring, rise) => {
   return Math.abs(u) < 1 ? spring + rise * Math.sqrt(1 - u * u) : -Infinity
 }
 
-function scene(kind) {
+/** cave：牆是岩壁時，門洞只留拱門、洞內與石階，石塊的側面不畫，拱門外側直接接岩石。 */
+function scene(kind, cave) {
   const down = kind === 'down'
   const spring = down ? 24 : 30, rise = down ? 20 : 18
   const front = down ? 2.5 : .5, back = -1.42
@@ -62,7 +64,7 @@ function scene(kind) {
   }
   const stepAt = (x, y, z) => z < ground(x, y)
   const solid = (x, y, z) => !!boxAt(x, y, z) || stepAt(x, y, z)
-  return { down, spring, rise, front, back, boxAt, ground, solid, steps }
+  return { cave, down, spring, rise, front, back, boxAt, ground, solid, steps }
 }
 
 /** wallFront 是視線從牆面前方撞上背後那格牆的正面。 */
@@ -142,6 +144,7 @@ function cast(s, sx, sy) {
     const wallFront = box?.part === 'gate' && airY > -.5
     // 牆頂與拱圈外的牆面留給遊戲的牆。
     if (box?.part === 'gate' && (lo > WALL - 1 || (wallFront && (lo <= 0 || ringAt(s, x, lo) >= ringWidth)))) return null
+    if (s.cave && box?.part === 'gate' && !wallFront && (x < -.3 || x > 1.3)) return null
     // 門洞貼在牆面上，依視線穿過牆面的位置分給左右兩格，才不會被鄰格的牆蓋掉。
     const layer = box && box.part !== 'kerb' ? 'cell' : !s.down && lo > 0 ? 'cell' : 'floor'
     const dy = layer === 'floor' ? 0 : box && box.part !== 'kerb' ? -1 : y < -.5 ? -1 : 0
@@ -151,8 +154,8 @@ function cast(s, sx, sy) {
   return null
 }
 
-function bake(kind) {
-  const s = scene(kind)
+function bake(kind, cave = false) {
+  const s = scene(kind, cave), name = cave ? kind + '-cave' : kind
   const left = -128, top = -160, width = 256 * D, height = 272 * D
   const layers = rasterize((x, y) => cast(s, x, y), { left, top, width, height, scale: D, sub: SUB })
   for (const [key, right] of layers) {
@@ -170,8 +173,8 @@ function bake(kind) {
     }
   }
   const { crops, atlasWidth, atlasHeight, image } = packAtlas(layers.values(), width)
-  for (const dir of ['detail', 'illustrations']) writeFileSync(root + 'public/' + dir + '/props/stairwell-' + kind + '.png', image)
-  console.log(kind, atlasWidth + 'x' + atlasHeight, image.length + ' bytes')
+  for (const dir of ['detail', 'illustrations']) writeFileSync(root + 'public/' + dir + '/props/stairwell-' + name + '.png', image)
+  console.log(name, atlasWidth + 'x' + atlasHeight, image.length + ' bytes')
   return {
     width: atlasWidth, height: atlasHeight,
     pieces: crops.map(({ layer, dx, dy, u, v, w, h, x0, y0 }) => ({ layer, dx, dy, u, v, w, h, x: x0 / D + left, y: y0 / D + top })),
@@ -179,19 +182,23 @@ function bake(kind) {
 }
 
 const art = { down: bake('down'), up: bake('up') }
+const caveArt = { down: bake('down', true), up: bake('up', true) }
 const piece = p => '      ' + JSON.stringify(p).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,/g, ', ').replace(/^\{/, '{ ').replace(/\}$/, ' }') + ','
-writeFileSync(root + 'src/data/stairwell-art.ts', `// 由 tools/bake-stairwells.mjs 產生，不要手改。
-import type { StairwellPiece } from './stairwell-piece'
-
-/** 圖檔像素對世界像素的倍率。 */
-export const stairwellArtScale = ${D}
-
-export const stairwellArt: Readonly<Record<'down' | 'up', { readonly width: number; readonly height: number; readonly pieces: readonly StairwellPiece[] }>> = {
-${Object.entries(art).map(([kind, a]) => `  ${kind}: {
+const table = (name, note, sets) => `/** ${note} */
+export const ${name}: Readonly<Record<'down' | 'up', { readonly width: number; readonly height: number; readonly pieces: readonly StairwellPiece[] }>> = {
+${Object.entries(sets).map(([kind, a]) => `  ${kind}: {
     width: ${a.width}, height: ${a.height},
     pieces: [
 ${a.pieces.map(piece).join('\n')}
     ],
   },`).join('\n')}
 }
-`)
+`
+writeFileSync(root + 'src/data/stairwell-art.ts', `// 由 tools/bake-stairwells.mjs 產生，不要手改。
+import type { StairwellPiece } from './stairwell-piece'
+
+/** 圖檔像素對世界像素的倍率。 */
+export const stairwellArtScale = ${D}
+
+${table('stairwellArt', '嵌在石磚牆上的樓口。', art)}
+${table('caveStairwellArt', '嵌在天然岩壁上的樓口：圖檔名多一個 -cave。', caveArt)}`)

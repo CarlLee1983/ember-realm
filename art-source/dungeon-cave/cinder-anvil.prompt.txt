@@ -1,0 +1,7 @@
+Use your built-in image generation tool exactly once to make ONE image, then copy the resulting PNG file to ./out.png in the current directory. Do not draw it with code, do not post-process it, do not use any API key or external CLI. Reply with only the final file size.
+
+Image description:
+Two separate game props side by side with a wide empty gap between them, on a fully transparent background, hand-painted realistic fantasy RPG style like a late-1990s isometric MMORPG. Isometric 2:1 dimetric view (camera 30 degrees down), each object stands on its own 2:1 diamond footprint.
+LEFT: a cold abandoned blacksmith anvil on a squat scorched stone block, rusty dull iron, a dropped hammer leaning against the block. No glowing metal.
+RIGHT: a low heap of cold cinders and slag from a foundry, black and grey clinker lumps, pale ash, a few twisted rusty iron scraps. No fire, no embers, no glow.
+Muted desaturated colors, dim even cave lighting from upper left. No ground plane, no floor tile, no cast shadow, no text.
