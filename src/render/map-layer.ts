@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import type { Snapshot } from '../core/game'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors, terrainArt } from '../data/art'
-import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, roomAt, seaMarks, summitTree, deepStart } from './map-decor'
+import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, propLight, roomAt, seaMarks, summitTree, deepStart } from './map-decor'
 import { updateForeground, type ForegroundPiece } from './foreground'
 import { moored, paintSkiff, paintWaterfront } from './waterfront'
 import { aboveSea, coastMaps, paintWatercourses } from './watercourse'
@@ -15,6 +15,8 @@ import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
 import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize, glazeTint } from './dungeon-terrain'
+import { drawBossArch, hasBossArch, paintBossArchLight } from './boss-arch'
+import { drawVaultFixture, isVaultProp, paintVaultRoad } from './vault-look'
 import { underground } from './floors'
 import { groundPieces, shows } from './ground-pieces'
 import { doorAt, doorDepth, leadsDown } from './portal-door'
@@ -134,8 +136,8 @@ class MapSection {
       (x, y) => this.alphaAt(image.frame, x, y)))
   }
 
-  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[], parent?: Phaser.GameObjects.Image) {
-    this.ambient.register(image)
+  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[], { parent, lightKey }: { parent?: Phaser.GameObjects.Image; lightKey?: string } = {}) {
+    this.ambient.register(image, lightKey)
     this.foreground.push({ image: this.track(image), tiles, parent })
   }
 
@@ -241,6 +243,8 @@ class MapSection {
         if (wall.prop === 'watch-fire' || wall.prop === 'lamp') lightPool(ctx, wall, 120, '#ff8a2b98')
       }
       paintInteriors(ctx, this.map, this.mapId)
+      if (this.mapId === 'vault') paintVaultRoad(ctx, this.map, this.image('props/dungeon-masonry'))
+      if (hasBossArch(this.mapId, this.map)) paintBossArchLight(ctx)
       for (const mark of marks) {
         if (mark.key === 'sea-lamp') lightPool(ctx, mark, 110, '#ffb454ac')
       }
@@ -290,20 +294,23 @@ class MapSection {
         const size = fixtureSize[wall.prop]
         const propImage = this.scene.add.image(foot.x, foot.y - wall.height, 'props/' + wall.prop)
           .setDisplaySize(size, size).setOrigin(.5, .84).setDepth(depthOf(wall) + .1)
-        this.obstacle(propImage, [wall], wallImage)
+        this.obstacle(propImage, [wall], { parent: wallImage })
       }
       if (wall.torch) {
         const side = wall.torch.x > wall.x ? 1 : -1
         if (halls && this.scene.textures.exists('props/wall-sconce')) {
           const sconce = this.scene.add.image(foot.x + side * 15, foot.y - Math.round(wall.height * .4), 'props/wall-sconce')
             .setDisplaySize(34, 34).setOrigin(.5, .78).setFlipX(side > 0).setDepth(depthOf(wall) + .1)
-          this.obstacle(sconce, [wall], wallImage)
+          this.obstacle(sconce, [wall], { parent: wallImage })
         } else {
           const fire = this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
             .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1)
-          this.obstacle(fire, [wall], wallImage)
+          this.obstacle(fire, [wall], { parent: wallImage })
         }
       }
+    }
+    if (hasBossArch(this.mapId, this.map)) {
+      drawBossArch(this.scene, glazeTint(this.mapId), (image, tiles, parent) => this.obstacle(image, tiles, { parent }))
     }
     this.drawBuildings(ground.map(({ ctx }) => ctx), buildings.filter(({ tile }) =>
       !occupied.has(tile.y * this.map.width + tile.x)))
@@ -458,7 +465,7 @@ class MapSection {
                   .setTint(0xd8bf9f)
                   .setAlpha(0.92)
                   .setDepth(depthOf(tile) + .05)
-                this.obstacle(capImg, [tile], wallImg)
+                this.obstacle(capImg, [tile], { parent: wallImg })
               }
             }
           }
@@ -483,6 +490,14 @@ class MapSection {
       const at = project(center)
       const native = variantFor(terrainArt[terrain], local)
       const path = tree?.path ?? landmark(id, local, size, native)
+      // 封印地庫的庫房物件自己擺放與染色。
+      if (id === 'vault' && terrain === 'ruin' && isVaultProp(path)) {
+        if (owned) {
+          drawVaultFixture(this.scene, contexts, { x, y }, size, path,
+            (image, tiles, lightKey) => this.obstacle(image, tiles, { lightKey }))
+        }
+        continue
+      }
       const prop = path.startsWith('props/')
       if (wall && (!prop || (!room && size === 1 && (local.x + local.y) % 3))) continue
       // 棺槨斜向伸展，棺底中心在原畫約 72% 處。四角須落在同一塊石座上。
@@ -499,9 +514,7 @@ class MapSection {
       const groundDetails = (isOverlandTree || isFieldPoi) && this.scene.textures.exists(fieldGroundDetailsKey) ? this.image(fieldGroundDetailsKey) : undefined
       for (const ctx of contexts) {
         if (plinth) paintPlinth(ctx, footprint, this.image('terrain/stone-1'), id)
-        if (['props/forge', 'props/lamp', 'props/sea-lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'].includes(path)) {
-          lightPool(ctx, center, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
-        } else if (path === 'props/ore') lightPool(ctx, center, 105, '#cc76f469')
+        propLight(ctx, id, path, center, size)
         if (!wall || display) {
           if (isFieldPoi) {
             // 據點壓實土座＋左上 → 右下斜向投射影，讓帳篷／哨塔／營火像長在營地上
@@ -644,7 +657,7 @@ class MapSection {
     for (const site of sites) {
       // 貼地的切片不登記成前景：角色站在旁邊時不淡出。
       drawStairwell(this.scene, site, tint, (image, wall) => {
-        if (wall) this.obstacle(image, [wall], this.gateWalls.get(wall.x + ',' + wall.y))
+        if (wall) this.obstacle(image, [wall], { parent: this.gateWalls.get(wall.x + ',' + wall.y) })
         else this.track(image)
       })
       const down = site.kind === 'down', at = stairwellLabelAt(site.at)

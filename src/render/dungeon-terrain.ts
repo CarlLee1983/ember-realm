@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { isWalkable, terrainAt, type GameMap, type Point, type Tile } from '../core/map'
+import { underArch } from './boss-arch'
 import { floorTheme, underground } from './floors'
 import { shows, type View } from './ground-pieces'
 import { paintHallFloor } from './hall-floor'
@@ -95,9 +96,9 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
       walls.push({ x, y, floorId, gate: true, height: x <= 0 || y <= 0 ? 96 : 56, pier: false, mask, edges })
       continue
     }
-    // 石拱門的示意：封印地庫直廊接首領房的兩側，牆頂各立一根石柱。
-    if (id === 'vault' && y === 16 && (x === 6 || x === 11)) {
-      walls.push({ x, y, floorId, prop: 'pillar', height: 56, pier: false, mask, edges })
+    // 首領房石拱門的拱腳自己畫，牆壓低才不會在淡出時露出來。
+    if (underArch(id, x, y)) {
+      walls.push({ x, y, floorId, height: 8, pier: false, mask, edges })
       continue
     }
     if (bench) {

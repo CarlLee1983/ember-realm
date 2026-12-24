@@ -57,7 +57,7 @@ export function decorImages(): readonly [string,string][] {
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
     'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
     'portal', 'gate', 'well', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
-    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'iron-grate', 'wall-sconce', 'dungeon-bones',
+    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'iron-grate', 'wall-sconce', 'dungeon-bones', 'boss-arch',
     'field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
@@ -118,6 +118,7 @@ const vaultMarks = [
   [2, 2, 15, 15, 'pillar'], [5, 22, 12, 29, 'watch-fire'], [55, 38, 67, 49, 'sarcophagus'], [54, 8, 67, 19, 'bell'],
   [32, 50, 44, 62, 'ore'], [30, 27, 43, 39, 'shrine'], [28, 4, 40, 15, 'weapon-rack'], [5, 53, 17, 65, 'statue'], [5, 36, 16, 45, 'forge'],
 ] as const
+export type VaultProp = `props/${(typeof vaultMarks)[number][4]}`
 
 /** 沉鐘墓廊各廳室的範圍（左、上、右、下，格局見 `src/data/crypt-map.ts`）與認路物件，走道相連的兩間不重樣。 */
 const cryptMarks = [
@@ -487,6 +488,14 @@ function inlay(ctx: CanvasRenderingContext2D, tile: Tile, width: number, height:
     if (r * Math.SQRT2 < Math.min(w, h) - 9) ctx.strokeRect(-r, -r, 2 * r, 2 * r)
   }
   ctx.restore()
+}
+
+const fires = new Set(['props/forge', 'props/lamp', 'props/sea-lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'])
+
+/** 會發光的陳設在腳下的地面鋪一圈光。 */
+export function propLight(ctx: CanvasRenderingContext2D, id: string, path: string, at: Tile, size: number) {
+  if (fires.has(path)) lightPool(ctx, at, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
+  else if (path === 'props/ore') lightPool(ctx, at, 105, '#cc76f469')
 }
 
 /** 光圈一次畫入地表，不攔截指標，也不蓋住角色與掉落物。 */

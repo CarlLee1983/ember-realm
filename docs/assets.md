@@ -91,6 +91,10 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 
 地城四層嵌進牆裡的上下樓石階 `stairwell-up`（512×146）、`stairwell-down`（512×310）是去背圖集，由本專案離線腳本 `node tools/bake-stairwells.mjs` 合成（自製程式，未生圖，沒有提示檔）。石面取自上表的 `dungeon-masonry`，授權同該素材。只含拱圈、門柱、洞內與石階，牆面用遊戲自己的牆，載入後依樓層的牆面色調染色。切片位置同時寫進 `src/data/stairwell-art.ts`。兩套尺寸目錄放同一個檔案。樣式依工單 19 定案的樣張重寫。
 
+封印地庫首領房的石拱門 `boss-arch`（512×554）是去背圖集，由本專案離線腳本 `node tools/bake-boss-arch.mjs` 合成（自製程式，未生圖，沒有提示檔）。石面取自上表的 `dungeon-masonry`，授權同該素材；砌縫、拱圈石與受光由腳本計算，載入後依樓層的牆面色調染色。切片位置同時寫進 `src/data/boss-arch-art.ts`。兩套尺寸目錄放同一個檔案。兩支烘焙腳本的取樣、PNG 讀寫與圖集排版在 `tools/bake-lib.mjs`。
+
+同層庫房的大型物件沿用既有陳設原圖，載入時另存降飽和、壓暗的紫色調副本（`src/render/vault-look.ts`），原圖與其他地圖不變；石道鋪面同樣在載入時用 `dungeon-masonry` 繪製。
+
 ```sh
 # 無縫牆面與牆頂紋理
 magick <src>.png -filter Lanczos -resize 512x512 -strip PNG32:public/detail/props/<name>.png

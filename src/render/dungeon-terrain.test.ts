@@ -111,11 +111,6 @@ test.each([
   for (const spot of spots) expect(terrainAt(world.maps[id]!, spot), JSON.stringify(spot)).not.toBe('building')
 })
 
-test('封印地庫直廊接首領房的兩側牆頂各立一根石柱示意石拱門', () => {
-  const posts = dungeonWalls(world.maps.vault!, 'vault').filter(w => w.prop)
-  expect(posts.map(w => [w.x, w.y, w.prop])).toEqual([[6, 16, 'pillar'], [11, 16, 'pillar']])
-})
-
 test('廢爐鍛坊沿用地城的石牆，不帶 1F 寫死座標的鍛造台與守衛像', () => {
   expect(dungeonWalls(world.maps.foundry, 'foundry').filter(w => w.prop || w.plinth)).toEqual([])
 })

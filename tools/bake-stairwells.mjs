@@ -3,65 +3,13 @@
  * 只取用 dungeon-masonry 石面，只畫拱圈、門柱、洞內與石階，其餘牆面留透明露出遊戲自己的牆，所以石磚牆或岩壁上都成立。
  * 座標是樓口左上格的相對格座標，z 是螢幕像素；切片依格子分開，遊戲才能讓牆與角色依深度互相遮擋。
  */
-import { readFileSync, writeFileSync } from 'node:fs'
-import { deflateSync, inflateSync } from 'node:zlib'
+import { writeFileSync } from 'node:fs'
+import { clamp, hash, overlapSeam, packAtlas, rasterize, readPng, smooth, tiled } from './bake-lib.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 /** WALL 是內牆高度，門洞不超出它。 */
 const D = 2, SUB = 2, WALL = 56
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
-const hash = (x, y) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296 }
-
-function readPng(path) {
-  const file = readFileSync(path), idat = []
-  let w = 0, h = 0, n = 4
-  for (let p = 8; p < file.length;) {
-    const length = file.readUInt32BE(p), type = file.toString('ascii', p + 4, p + 8), data = file.subarray(p + 8, p + 8 + length)
-    if (type === 'IHDR') {
-      w = data.readUInt32BE(0); h = data.readUInt32BE(4); n = data[9] === 6 ? 4 : 3
-      if (data[8] !== 8 || data[12] || (data[9] !== 2 && data[9] !== 6)) throw new Error('只讀 8 位元 RGB/RGBA：' + path)
-    }
-    if (type === 'IDAT') idat.push(data)
-    p += 12 + length
-  }
-  const raw = inflateSync(Buffer.concat(idat)), px = Buffer.alloc(w * h * n), s = w * n
-  for (let y = 0; y < h; y++) {
-    const filter = raw[y * (s + 1)]
-    for (let i = 0; i < s; i++) {
-      const a = i >= n ? px[y * s + i - n] : 0, b = y ? px[(y - 1) * s + i] : 0, c = y && i >= n ? px[(y - 1) * s + i - n] : 0
-      const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c)
-      const guess = filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : filter === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0
-      px[y * s + i] = (raw[y * (s + 1) + 1 + i] + guess) & 255
-    }
-  }
-  return { w, h, n, px }
-}
-
-const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
-const crc = bytes => { let c = 0xffffffff; for (const v of bytes) c = crcTable[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
-function png(w, h, rgba) {
-  const raw = Buffer.alloc(h * (w * 4 + 1)), s = w * 4
-  for (let y = 0; y < h; y++) {
-    raw[y * (s + 1)] = 2
-    for (let i = 0; i < s; i++) raw[y * (s + 1) + 1 + i] = (rgba[y * s + i] - (y ? rgba[(y - 1) * s + i] : 0)) & 255
-  }
-  const chunk = (type, data) => {
-    const out = Buffer.alloc(12 + data.length)
-    out.writeUInt32BE(data.length, 0); out.write(type, 4); data.copy(out, 8)
-    out.writeUInt32BE(crc(out.subarray(4, 8 + data.length)), 8 + data.length)
-    return out
-  }
-  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 6
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
-}
-
-const stone = readPng(root + 'public/detail/props/dungeon-masonry.png')
-const texel = (u, v) => {
-  const wrap = (a, size) => ((Math.floor(a) % size) + size) % size
-  const i = (wrap(v, stone.h) * stone.w + wrap(u, stone.w)) * stone.n
-  return [stone.px[i], stone.px[i + 1], stone.px[i + 2]]
-}
+const texel = tiled(readPng(root + 'public/detail/props/dungeon-masonry.png'))
 
 /** 石階口兩側的 x。 */
 const pit = [-.24, 1.24]
@@ -206,31 +154,10 @@ function cast(s, sx, sy) {
 function bake(kind) {
   const s = scene(kind)
   const left = -128, top = -160, width = 256 * D, height = 272 * D
-  const layers = new Map()
-  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
-    const hits = []
-    for (let n = 0; n < SUB * SUB; n++) {
-      const hit = cast(s, left + (i + (n % SUB + .5) / SUB) / D, top + (j + (Math.floor(n / SUB) + .5) / SUB) / D)
-      if (hit) hits.push(hit)
-    }
-    if (!hits.length) continue
-    // 邊緣像素歸給佔最多取樣的那一層，避免兩層各半透明而露出地面。
-    const count = key => hits.filter(hit => hit.key === key).length
-    const owner = hits.reduce((best, hit) => count(hit.key) > count(best.key) ? hit : best)
-    let layer = layers.get(owner.key)
-    if (!layer) layers.set(owner.key, layer = { layer: owner.layer, dx: owner.dx, dy: owner.dy, pixels: new Map() })
-    const color = [0, 1, 2].map(c => hits.reduce((sum, hit) => sum + hit.color[c], 0) / hits.length)
-    layer.pixels.set(j * width + i, [...color, 255 * hits.length / (SUB * SUB)])
-  }
-  // 右片向左重疊兩欄：縮放取樣時切片邊緣會混到透明。右片畫在右側牆格上面，左片畫在它底下，
-  // 所以重疊只能由右片往左伸；伸錯邊，交界處會透出右側那面牆。
+  const layers = rasterize((x, y) => cast(s, x, y), { left, top, width, height, scale: D, sub: SUB })
   for (const [key, right] of layers) {
     const left = key.startsWith('1,') && layers.get('0' + key.slice(1))
-    if (!left) continue
-    const seam = [...right.pixels.keys()].filter(k => left.pixels.get(k - 1)?.[3] === 255)
-    for (const k of seam) {
-      for (const at of [k - 1, k - 2]) if (left.pixels.has(at)) right.pixels.set(at, left.pixels.get(at))
-    }
+    if (left) overlapSeam(left, right, width)
   }
   // 貼地層墊到其他片底下兩像素：兩片只靠相接時，縮放取樣讓雙方的邊緣都半透明，交界會透出地磚。
   const floor = layers.get('floor')
@@ -242,24 +169,7 @@ function bake(kind) {
       for (const [k, value] of layer.pixels) if (value[3] === 255 && !own.has(k) && near(k)) floor.pixels.set(k, value)
     }
   }
-  const crops = [...layers.values()].map(layer => {
-    const xs = [...layer.pixels.keys()].map(k => k % width), ys = [...layer.pixels.keys()].map(k => Math.floor(k / width))
-    const x0 = Math.min(...xs), y0 = Math.min(...ys)
-    return { ...layer, x0, y0, w: Math.max(...xs) - x0 + 1, h: Math.max(...ys) - y0 + 1 }
-  }).sort((a, b) => b.h - a.h || a.dx - b.dx || a.dy - b.dy)
-  const atlasWidth = 512
-  let u = 0, v = 0, row = 0
-  for (const crop of crops) {
-    if (u + crop.w > atlasWidth) { u = 0; v += row + 2; row = 0 }
-    crop.u = u; crop.v = v; u += crop.w + 2; row = Math.max(row, crop.h)
-  }
-  const atlasHeight = v + row
-  const data = new Uint8Array(atlasWidth * atlasHeight * 4)
-  for (const crop of crops) for (const [k, value] of crop.pixels) {
-    const i = k % width - crop.x0 + crop.u, j = Math.floor(k / width) - crop.y0 + crop.v
-    data.set(value.map(Math.round), (j * atlasWidth + i) * 4)
-  }
-  const image = png(atlasWidth, atlasHeight, data)
+  const { crops, atlasWidth, atlasHeight, image } = packAtlas(layers.values(), width)
   for (const dir of ['detail', 'illustrations']) writeFileSync(root + 'public/' + dir + '/props/stairwell-' + kind + '.png', image)
   console.log(kind, atlasWidth + 'x' + atlasHeight, image.length + ' bytes')
   return {

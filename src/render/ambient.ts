@@ -107,8 +107,9 @@ export class Ambient {
     this.accents.push({ ...at, kind, seed, source, halo, signal })
   }
 
-  register(image: Phaser.GameObjects.Image) {
-    for (const [kind, x, y] of lights[image.texture.key] ?? []) {
+  /** key 是原畫的紋理鍵；染色過的副本要靠它找到燈火位置。 */
+  register(image: Phaser.GameObjects.Image, key: string = image.texture.key) {
+    for (const [kind, x, y] of lights[key] ?? []) {
       const fx = image.flipX ? 1 - x : x
       this.add(kind, {
         x: image.x + (fx - image.originX) * image.displayWidth,
