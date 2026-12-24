@@ -155,3 +155,15 @@ it('探路和食人魔圖卡都標明墓廊入口，避免在地城 1F 找食人
   expect(zone.lines).toContainEqual(['探路', expect.stringMatching(/地城的三種骷髏.*廢爐鍛坊.*褐鬃蠻妖.*廢爐鍛坊，再下到沉鐘墓廊.*後段.*爐腹食人魔/)])
   expect(filterBook(catalog.monsters, { q: '下到廢爐鍛坊' }).map(m => m.id)).toContain('kiln-ogre')
 })
+
+it('地城四層的怪物、卷軸獵物與首領都查得到所在樓層', () => {
+  const floors = ['dungeon', 'foundry', 'crypt', 'vault']
+  expect(catalog.zones.find(zone => zone.id === 'dungeon')!.lines).toContainEqual(['地圖', '地城、廢爐鍛坊、沉鐘墓廊、封印地庫'])
+  for (const mapId of floors) {
+    const map = huntWorld.maps[mapId]!
+    for (const { kind } of [...map.monsterSpawns, ...map.bossSpawns]) {
+      const hunting = catalog.monsters.find(card => card.id === kind)!.lines.filter(([label]) => label === '獵場')
+      expect(hunting.map(([, text]) => text), kind).toContainEqual(expect.stringContaining(map.name))
+    }
+  }
+})

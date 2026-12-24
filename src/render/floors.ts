@@ -4,5 +4,5 @@ export const underground = new Set(['dungeon', 'foundry', 'crypt', 'vault', 'min
 /** 牆維持不透明、靠剪影看角色的石磚樓層。 */
 export const silhouetteFloors = new Set(['crypt', 'vault'])
 
-/** 畫面素材與配色沿用哪張地圖：廢爐鍛坊還沒有自己的外觀，比照地城 1F。寫死座標的裝飾仍看地圖自己的 id。 */
+/** 地面底圖、牆的配色、陳設清單與色調沿用哪張地圖：廢爐鍛坊比照地城 1F。寫死座標的裝飾仍看地圖自己的 id。 */
 export const floorTheme = (id: string) => id === 'foundry' ? 'dungeon' : id
