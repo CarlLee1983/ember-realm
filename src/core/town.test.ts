@@ -43,6 +43,12 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
+  it('只有地城與沉鐘墓廊的下樓切換點標成下樓口', () => {
+    const marked = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => portal.stairsDown).map(portal => [id, portal.to]))
+
+    expect(marked).toEqual([['dungeon', 'crypt'], ['crypt', 'vault']])
+  })
+
   it('二十張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 

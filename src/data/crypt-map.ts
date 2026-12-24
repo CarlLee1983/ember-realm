@@ -72,7 +72,7 @@ export const cryptMap = parseMap(
     name: '沉鐘墓廊',
     portals: [
       { at: { x: 2, y: 3 }, to: 'dungeon', arrival: { x: 33, y: 18 } },
-      { at: { x: 37, y: 32 }, to: 'vault', arrival: { x: 3, y: 3 } },
+      { at: { x: 37, y: 32 }, to: 'vault', arrival: { x: 3, y: 3 }, stairsDown: true },
     ],
   },
 )

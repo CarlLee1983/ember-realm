@@ -185,7 +185,7 @@ test('野外入口旁的玩家與相鄰出口各自可辨認', async ({ page }) 
 })
 
 test('地城圖可逐層預覽，分清回程、深入與實際步行', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', ...landing('field', 'dungeon') } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', ...landing('field', 'dungeon') }, foundStairs: ['dungeon'] }))
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
   const levels = atlas.getByRole('group', { name: '地城區域' })

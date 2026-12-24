@@ -1,6 +1,7 @@
 import type { Snapshot } from '../../core/game'
 import { isWalkable, tileOf, type Point, type Terrain } from '../../core/map'
-import { connectionsFrom, physicalMap, toLocal, toWorld } from '../../core/overland'
+import { physicalMap, toLocal, toWorld } from '../../core/overland'
+import { revealedConnections } from '../../core/stairs'
 import type { World } from '../../core/world'
 import { project, VIEW } from '../iso'
 import { el } from './dom'
@@ -64,6 +65,7 @@ export function mountMinimap(world: World, canvas: HTMLCanvasElement) {
 
   let previous: Point | undefined
   let lastMap = ''
+  let lastFound = 0
   let lastMarkers = ''
   let markerTime = -Infinity
   function update(state: Snapshot) {
@@ -71,7 +73,9 @@ export function mountMinimap(world: World, canvas: HTMLCanvasElement) {
     if (!state.character) return
     const { player, mapId } = state
     const center = tileOf(player)
-    const changed = lastMap !== mapId || previous?.x !== center.x || previous.y !== center.y
+    const moved = lastMap !== mapId || previous?.x !== center.x || previous.y !== center.y
+    // 讀檔站在下樓口旁時，第一步才找到而角色沒動，也要重畫出口。
+    const changed = moved || state.foundStairs.length !== lastFound
     // 原地時只需低頻追蹤首領，不必每幀掃過整個戶外空間。
     if (!changed && state.timeMs >= markerTime && state.timeMs - markerTime < 150) return
     bounds = undefined
@@ -86,12 +90,13 @@ export function mountMinimap(world: World, canvas: HTMLCanvasElement) {
       const local = toLocal(world, mapId, center)
       const region = world.maps[mapId]
       label.textContent = (region.settlement?.name ?? region.name) + '  ' + local.x + ', ' + local.y
-      if (previous && lastMap === mapId) {
+      if (moved && previous && lastMap === mapId) {
         const from = offset(previous)
         arrow.setAttribute('transform', 'rotate(' + Math.atan2(-from.y, -from.x) * 180 / Math.PI + ')')
       }
       previous = center
       lastMap = mapId
+      lastFound = state.foundStairs.length
       let rim = ''
       const paths = new Map<Terrain, string>()
       for (let y = center.y - 27; y <= center.y + 27; y++) {
@@ -115,7 +120,7 @@ export function mountMinimap(world: World, canvas: HTMLCanvasElement) {
       exits.replaceChildren()
       const destinations = new Set<string>()
       const captions: Point[] = []
-      for (const link of connectionsFrom(world,mapId)) {
+      for (const link of revealedConnections(world,state.foundStairs,mapId)) {
         const point = toWorld(world,mapId,link.at)
         const { x,y } = offset(point)
         if (Math.abs(x)>94 || Math.abs(y)>52 || destinations.has(link.to)) continue

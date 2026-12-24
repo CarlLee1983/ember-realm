@@ -17,7 +17,7 @@ import { classOf, emit, playerStats, reportLoad, type Session } from './session'
 import { isControlled } from './status'
 import { tickStatuses } from './status-tick'
 import { distancePerStep, STEP_MS, WALK_SPEED } from './timing'
-import { syncZone } from './places'
+import { discoverStairs, syncZone } from './places'
 import { enablesRunning, speedMultiplier } from './speed'
 import { expireTimedItems } from './timed-items'
 import { takePortal } from './travel'
@@ -70,7 +70,7 @@ function regen(s: Session, state: CharacterState): CharacterState {
   return regenerate(state, playerStats(s, state), inSafeZone(s.map, s.player.position) ? regenRules.safeZoneMultiplier : 1)
 }
 
-/** 推進一個固定步長：先結算狀態（持續傷害、到期），玩家動，同伴依編號行動，增益的持續回復（每整秒），再重生、怪物依序行動、自然回復、過場景切換點。 */
+/** 推進一個固定步長：先結算狀態（持續傷害、到期），玩家動，同伴依編號行動，增益的持續回復（每整秒），再重生、怪物依序行動、自然回復、過場景切換點，最後找下樓口。 */
 export function step(s: Session) {
   s.timeMs += STEP_MS
   // 保留到期前的增益，最後一秒仍會回復，但到期的能力加成不再影響本步行動。
@@ -118,4 +118,5 @@ export function step(s: Session) {
   if (s.character.hp !== state.hp && playerStats(s, s.character).carryCapacity !== beforeRegen) reportLoad(s)
   takePortal(s)
   if (!s.world.overland) syncZone(s)
+  discoverStairs(s)
 }

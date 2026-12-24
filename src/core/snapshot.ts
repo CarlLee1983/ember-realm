@@ -41,6 +41,8 @@ export interface Snapshot {
   readonly deathGrade: DeathGrade
   /** 世界裡的據點（第一個在最前）：visited 是到訪過（傳送清單只列到訪的）、fee 是傳送到那裡的傳送費、here 是玩家站的地圖就是這個據點。 */
   readonly settlements: readonly SettlementSnapshot[]
+  /** 找到過下樓口的地圖 id；小地圖與世界地圖據此決定下樓口標不標（見 revealedConnections）。 */
+  readonly foundStairs: readonly string[]
   /** 玩家所在的練功區與它的等級段；據點地圖為 null。 */
   readonly zone: ZoneSnapshot | null
   /** 玩家目前位置綁定的據點 id（回城卷軸與死亡重生的去處；據點地圖是自己）。 */
@@ -131,6 +133,7 @@ export function buildSnapshot(s: Session): Snapshot {
     ...(s.world.overland && { spaceId: spaceOf(s.world, s.mapId) }),
     deathGrade: deathGradeAt(s.world, s.mapId, s.player.position),
     settlements: settlementSnapshots(s),
+    foundStairs: Object.freeze([...s.foundStairs]),
     zone: zoneSnapshot(s),
     boundSettlement: boundSettlement(s.world, s.mapId, s.player.position).id,
     character: character && characterSnapshot(character, classOf(s, character), bonusesFor(s, character, s.inventory), attributesOf(s, character), reputationTier(s.reputationRules, character.reputation)),
@@ -199,6 +202,7 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     rates: { ...s.rates },
     groundItems: savedGroundItems(s.world, s.ground, s.timeMs),
     visitedSettlements: [...s.visited],
+    ...(s.foundStairs.length ? { foundStairs: [...s.foundStairs] } : {}),
     bossRespawns: { ...savedRespawnTimers(s) },
     quests: savedQuests(s.questLog),
   }

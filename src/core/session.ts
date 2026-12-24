@@ -38,6 +38,7 @@ import type { Mover } from './movement'
 import { checkLearningData, restoreLearned, skillSources, type SkillSource } from './learning'
 import { checkNpcStock } from './npcs'
 import { checkQuests } from './quest-check'
+import { restoreFoundStairs } from './stairs'
 import { restoreQuests } from './quest-state'
 import { restoreCompanions, restoreForm } from './save-companions'
 import type { QuestLog } from './quests'
@@ -155,6 +156,8 @@ export interface Session {
   zoneId: string | null
   /** 到訪過的據點 id，依到訪的順序；新遊戲第一個據點就算到訪，存檔存它。 */
   visited: readonly string[]
+  /** 找到過下樓口的地圖 id，依找到的順序；存檔存它。 */
+  foundStairs: readonly string[]
   /** 等級任務的狀態（進行中帶擊殺計數、已完成）；沒有紀錄的任務是還沒接過或已放棄，存檔存它。 */
   questLog: QuestLog
   pathfinder: Pathfinder
@@ -266,6 +269,7 @@ export function createSession({ idlePatrol = false, hitReactions = false, autoCo
     map,
     zoneId: map.settlement ? null : (zoneAt(world, opening.mapId, opening.at)?.id ?? null),
     visited: restoreVisited(world, opening.mapId, save?.visitedSettlements),
+    foundStairs: restoreFoundStairs(world, save?.foundStairs),
     questLog: save ? restoreQuests(save.quests, quests) : {},
     pathfinder: found.player,
     monsterPathfinder: found.monster,

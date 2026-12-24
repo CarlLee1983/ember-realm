@@ -450,6 +450,21 @@ it('從單角新增角色只寫一次名冊，原單角不變；換角共用同�
   expect(latest.revision).toBe(3)
 })
 
+it('名冊裡每個角色各記各的下樓口，沒有這個欄位的角色讀回來仍沒有', () => {
+  const first = { ...savedGame(), foundStairs: ['dungeon'] }
+  const { storage, items } = memoryStorage({ [saveStorageKey]: serializeSave(first) })
+  const store = createSaveStore(storage, testClasses, saveGear)
+  store.choose(null)
+  const second = savedGame()
+  second.character.name = '小安'
+  store.write(second)
+
+  const roster = createSaveStore(storage, testClasses, saveGear).roster()
+
+  expect(roster.map(save => [save.character.name, save.foundStairs])).toEqual([['小安', undefined], ['艾倫', ['dungeon']]])
+  expect(JSON.parse(items.get('ember-realm:roster')!).characters).toHaveLength(2)
+})
+
 function twoHeroes() {
   const { storage } = memoryStorage({ [saveStorageKey]: serializeSave(savedGame()) })
   const store = createSaveStore(storage, testClasses, saveGear)

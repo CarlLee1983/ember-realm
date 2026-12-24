@@ -141,6 +141,8 @@ const saveObjectFor = (classes: Classes) =>
     groundItems: z.array(z.object({ mapId: savedId, x: z.int().min(0), y: z.int().min(0), remainingMs: z.int().min(1), loot: groundLootSchema })),
     /** 到訪過的據點 id（見 GLOSSARY「到訪」）；只驗形狀，資料表沒有的據點載入時丟掉。 */
     visitedSettlements: z.array(savedId),
+    /** 找到過下樓口的地圖 id；沒有這個欄位就是都沒找到。只驗形狀，沒有下樓口的 id 載入時丟掉。 */
+    foundStairs: z.array(savedId).optional(),
     /** 沿用 v8 欄位，保存首領與化身獵物生成點的剩餘毫秒。載入時只採用已知生成點並按種類限制間隔。 */
     bossRespawns: savedRecord(z.int().min(0)),
     /** 等級任務的狀態（見 GLOSSARY「等級任務」）：任務 id 對進行中（帶擊殺計數，非負整數；收集型恆為 0，進度看背包）或已完成。資料表沒有的任務載入時丟掉，擊殺計數超過需要的量夾回需要的量；進行中的任務多於一個整筆拒絕。 */

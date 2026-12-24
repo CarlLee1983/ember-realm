@@ -107,6 +107,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`進入${event.name}`)
     case 'settlement-discovered':
       return plain(`發現據點：${event.name}`)
+    case 'stairs-found':
+      return plain(`已找到通往${event.name}的下樓口`)
     case 'teleported':
       return plain(event.gold > 0 ? `你被傳送到${event.name}，花費 ${event.gold} 金幣` : `你被傳送到${event.name}`)
     case 'timed-item-expired':
