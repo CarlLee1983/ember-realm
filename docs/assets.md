@@ -91,9 +91,13 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 
 地城四層嵌進牆裡的上下樓石階 `stairwell-up`（512×146）、`stairwell-down`（512×310）是去背圖集，由本專案離線腳本 `node tools/bake-stairwells.mjs` 合成（自製程式，未生圖，沒有提示檔）。石面取自上表的 `dungeon-masonry`，授權同該素材。只含拱圈、門柱、洞內與石階，牆面用遊戲自己的牆，載入後依樓層的牆面色調染色。切片位置同時寫進 `src/data/stairwell-art.ts`。兩套尺寸目錄放同一個檔案。樣式依工單 19 定案的樣張重寫。
 
-封印地庫首領房的石拱門 `boss-arch`（512×554）是去背圖集，由本專案離線腳本 `node tools/bake-boss-arch.mjs` 合成（自製程式，未生圖，沒有提示檔）。石面取自上表的 `dungeon-masonry`，授權同該素材；砌縫、拱圈石與受光由腳本計算，載入後依樓層的牆面色調染色。切片位置同時寫進 `src/data/boss-arch-art.ts`。兩套尺寸目錄放同一個檔案。兩支烘焙腳本的取樣、PNG 讀寫與圖集排版在 `tools/bake-lib.mjs`。
+封印地庫首領房的石拱門 `boss-arch`（512×554）是去背圖集，由本專案離線腳本 `node tools/bake-boss-arch.mjs` 合成（自製程式，未生圖，沒有提示檔）。石面取自上表的 `dungeon-masonry`，授權同該素材；砌縫、拱圈石與受光由腳本計算，載入後依樓層的牆面色調染色。切片位置同時寫進 `src/data/boss-arch-art.ts`。兩套尺寸目錄放同一個檔案。
 
-同層庫房的大型物件沿用既有陳設原圖，載入時另存降飽和、壓暗的紫色調副本（`src/render/vault-look.ts`），原圖與其他地圖不變；石道鋪面同樣在載入時用 `dungeon-masonry` 繪製。
+沉鐘墓廊石磚接洞窟的石門框 `gate-frame`（512×430）是去背圖集，由本專案離線腳本 `node tools/bake-gate-frame.mjs` 合成（自製程式，未生圖，沒有提示檔）。石面取自上表的 `dungeon-masonry`，授權同該素材。兩個走向的門框在同一張圖集，載入後依樓層的牆面色調染色。切片位置同時寫進 `src/data/gate-frame-art.ts`。兩套尺寸目錄放同一個檔案。
+
+拱門與門框共用的方塊幾何與受光在 `tools/bake-masonry.mjs`；三支烘焙腳本的取樣、PNG 讀寫與圖集排版在 `tools/bake-lib.mjs`。
+
+同層庫房的大型物件沿用既有陳設原圖，載入時另存降飽和、壓暗的紫色調副本（`src/render/graded-texture.ts`），沉鐘墓廊的大型物件同樣另存壓灰壓暗的副本，原圖與其他地圖不變；石道鋪面同樣在載入時用 `dungeon-masonry` 繪製。
 
 ```sh
 # 無縫牆面與牆頂紋理
@@ -104,7 +108,7 @@ magick <src>.png -filter Lanczos -resize 384x384 -strip PNG32:public/detail/prop
 magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustrations/props/<name>.png
 ```
 
-#### 地城 1F、2F 的天然洞窟
+#### 地城 1F、2F 與沉鐘墓廊後段的天然洞窟
 
 原稿與提示檔在 `art-source/dungeon-cave/`（`<名稱>.png`、`<名稱>.prompt.txt`）。都是原創 AI 生圖，沒有使用第三方素材。
 
@@ -115,6 +119,8 @@ magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustratio
 | `cinder-anvil` | 同上 | 裁成 `props/cold-anvil` 與 `props/cinder-heap`（同尺寸）：2F 的鐵砧與煤渣堆 |
 
 道具去邊後縮放、腳底對齊；大爐與煤渣堆再往場景色調靠（R×1.2、G×0.96、B×0.76）。
+
+沉鐘墓廊（`crypt`）沒有新原稿：岩壁與地面用同一組 `rock`、`ground` 照樓層配色烘焙，大型物件沿用既有陳設原圖、載入時染色。授權同上。
 
 岩壁與地面的成品在 `public/detail/caves/<地圖>/`，由離線腳本 `node tools/bake-caves.mjs` 合成（需要 `cwebp`），切片位置寫進 `src/data/cave-art.ts`。清單裡的指紋涵蓋地形、配置、兩張貼圖與烘焙程式（`src/render/cave-signature.ts`），任一改了沒重跑，`cave-shape.test.ts` 就紅。樓口另有嵌在岩壁上的 `stairwell-up-cave`、`stairwell-down-cave`，與石磚版同由 `node tools/bake-stairwells.mjs` 合成。只有高解析一套。
 

@@ -18,7 +18,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 | `pnpm run test:slow` | 所有慢測試（`src/**/*.slow.test.ts`），包含按區、整程、完整組與首領史詩（指標二：前三區 `balance-boss.slow.test.ts`、全量 `balance-boss-all.slow.test.ts`）；耗時很長，只在發布前跑，平時改首領或史詩掉率時單獨跑首領那兩支 |
 | `pnpm run test:coverage` | Vitest 加 v8 覆蓋率，只量 `src/core/`（排除測試、`test-support.ts` 與 `balance-bot*.ts`：後兩者不是遊戲規則）；目前行覆蓋率約 99.9% |
 | `pnpm run test:e2e` | Playwright，測試在 `e2e/`，自動啟動 dev server（port 46201） |
-| `pnpm run measure:walk` | 量地城 1F 走動幀率（開 GPU 的 Chromium、1920×1080、DPR 1、不鎖垂直同步），印出一行 JSON。數字受當下負載影響，比較改動前後時，把舊版 `git archive` 到暫存目錄並安裝套件，用 `MEASURE_ROOT=<目錄>` 交替各量幾次 |
+| `pnpm run measure:walk` | 量地城 1F、3F 走動幀率（開 GPU 的 Chromium、1920×1080、DPR 1、不鎖垂直同步；`DPR=2` 改量高解析），每條路線印出一行 JSON。數字受當下負載影響，比較改動前後時，把舊版 `git archive` 到暫存目錄並安裝套件，用 `MEASURE_ROOT=<目錄>` 交替各量幾次 |
 
 ## 分層（ADR 0002）
 
@@ -246,7 +246,8 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 訊息欄的新事件文字都在 `messages.ts` 的 `describeEvent`（`messages.test.ts` 對字面文字斷言），新拒絕原因在 `labels.ts` 的 `rejectMessages`。
 - E2E 的世界情境：正式世界的第二據點餘燼渡要穿過野外與地城才到，所以開發／測試模式下網址帶 `?scenario=<名稱>` 會把世界、道具與任務換成 `src/dev-scenarios.ts` 的情境（`towns`：爐火鎮東邊大路盡頭多一個小據點灰渡（傳送費 600，餘燼渡、灰冠堡與各區、其餘任務沿用正式資料）、爐火鎮多任務 NPC 長老與守爐衛的兩個任務，飛蛾鱗粉在情境裡是任務道具；`hound`、`swarm`、`pair`：封印地庫換成 `src/dev-trials.ts` 的固定石室，分別驗地獄犬火道、三怪貼身與範圍技多目標）；正式建置不含它（`import.meta.env.DEV` 擋掉，建置後 `dist` 找不到情境的字串）。`e2e/support.ts` 的 `loadSave(page, save, scenario?)` 寫入存檔並載入、`wardenSave` 是存檔 fixture。首領與傳送的 E2E 直接用正式世界（`boss.spec.ts`、`teleport.spec.ts`），任務與第二據點用情境（`quests.spec.ts`、`teleport.spec.ts` 的 towns 一組）。
 
-- 地城 1F、2F 是天然洞窟（配色、火盆位置在 `src/data/caves.ts`）。岩壁形狀在 `src/render/cave-shape.ts`，圖檔離線烘焙，載入時不逐像素計算：改了這兩層的地形、主路、樓口、`caves.ts`、岩壁公式或烘焙程式，要重跑 `node tools/bake-caves.mjs`（需要 `cwebp`，約 4 分鐘）並提交 `public/detail/caves/` 與 `src/data/cave-art.ts`，否則 `cave-shape.test.ts` 的指紋會紅。岩壁像素畫在誰前面由 `cave-rock.ts` 決定，`cave-rock.test.ts` 逐格掃過兩層。`cave.ts` 只載入鏡頭附近的岩壁圖塊與地面分塊，岩壁加地面解碼上限見 `cave.test.ts`。牆不淡出，被擋住的角色與掉落物由 `silhouette.ts` 畫剪影；石磚樓層仍是淡出。驗 `e2e/cave.spec.ts` 與 `e2e/cave-seams.spec.ts`（照遊戲的鋪法合成每塊圖，量切片、圖塊邊界與地面的亮度差）。
+- 地城 1F、2F 整層是天然洞窟，沉鐘墓廊（3F）前段石磚、後段洞窟（配色、火盆與交界門框位置在 `src/data/caves.ts`；有 `gates` 的樓層才混用，分區由 `cave-zone.ts` 推出：封住門框後從出生點走得到的是石磚區，其餘是洞窟，靠鏡頭那根門柱旁的磚台也算石磚）。岩壁形狀在 `src/render/cave-shape.ts`，圖檔離線烘焙，載入時不逐像素計算：改了洞窟樓層的地形、主路、樓口、`cave-signature.ts` 列的來源（`caves.ts`、岩壁公式、分區、烘焙程式、兩張貼圖），要重跑 `node tools/bake-caves.mjs`（需要 `cwebp`，約 5 分鐘）並提交 `public/detail/caves/` 與 `src/data/cave-art.ts`，否則 `cave-shape.test.ts` 的指紋會紅。岩壁像素畫在誰前面由 `cave-rock.ts` 決定，`cave-rock.test.ts` 逐格掃過。洞窟樓層（含混用）的地面與岩壁只載入鏡頭附近的部分，解碼上限見 `cave.test.ts`；建築腳下畫在地面上的部分在 `building-ground.ts`，分塊每次重畫。混用樓層石磚區的牆面、牆頂淡出在 `brick-edge.ts`，門框在 `gate-frame.ts`（圖集由 `node tools/bake-gate-frame.mjs` 烘焙），大型物件降飽和的色調在 `graded-texture.ts`。
+- 洞窟岩壁，以及 `floors.ts` 的 `silhouetteFloors`（3F、4F）的石牆與拱門，不淡出也不擋點擊，被擋住的角色與掉落物由 `silhouette.ts` 畫剪影；大型物件與其他地圖的牆仍是淡出。驗 `brick-scan.test.ts`（3F 石磚區與 4F 逐格）、`e2e/brick-walls.spec.ts`、`e2e/cave.spec.ts` 與 `e2e/cave-seams.spec.ts`（照遊戲的鋪法合成每塊圖，量切片、圖塊邊界與地面的亮度差）。
 
 ## 戰鬥畫面
 

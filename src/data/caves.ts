@@ -1,8 +1,19 @@
 /** 天然洞窟樓層的外觀配置。烘焙腳本與畫面共用這一份，改了要重跑 `node tools/bake-caves.mjs`。 */
+import type { Tile } from '../core/map'
 
 type Rgb = readonly [number, number, number]
 
+/** 石磚與洞窟混用的樓層立在走道上的石門框。 */
+export interface CaveGate {
+  /** 門框跨住的那一排走道裡的任一格；這一排算石磚區。 */
+  readonly at: Tile
+  /** 走道的走向。 */
+  readonly along: 'x' | 'y'
+}
+
 export interface CaveFloor {
+  /** 只有一部分是洞窟的樓層才有：封住這些門框後，從出生點走得到的是石磚區，其餘是洞窟（見 `src/render/cave-zone.ts`）。 */
+  readonly gates?: readonly CaveGate[]
   /** 岩壁貼圖的乘色。 */
   readonly rock: Rgb
   /** 地面貼圖的乘色。 */
@@ -27,6 +38,15 @@ export const caveFloors = {
       [50.62, 74], [6.62, 79], [86.62, 80], [71, 80.62], [48.62, 85], [34, 86.62],
     ],
   },
+  crypt: {
+    rock: [.95, .93, .92], ground: [1.6, 1.42, 1.22], glow: [255, 150, 60], tint: 0xc8b4a4,
+    gates: [{ at: { x: 69, y: 9 }, along: 'x' }, { at: { x: 8, y: 63 }, along: 'y' }],
+    braziers: [
+      [73, 7.62], [78, 7.62], [72.62, 28], [61, 33.62], [85.62, 39], [74, 43.62], [57.62, 46], [67, 53.62],
+      [86.62, 56], [53, 56.62], [28, 57.62], [42, 62.62], [67.62, 66], [6.62, 68], [85.62, 71], [25, 71.62], [46.62, 76],
+      [66, 78.62], [7.62, 79], [56, 80.62], [74.62, 84], [25, 86.62], [38, 86.62], [13.62, 88], [64, 89.62],
+    ],
+  },
   foundry: {
     rock: [1.02, 0.83, 0.76], ground: [1.5, 1.24, 1.12], glow: [236, 92, 48], tint: 0xc89c88,
     braziers: [
@@ -42,6 +62,8 @@ export const caveFloors = {
 } as const satisfies Record<string, CaveFloor>
 
 export type CaveId = keyof typeof caveFloors
+
+export const caveFloor = (id: CaveId): CaveFloor => caveFloors[id]
 
 export const isCave = (mapId: string): mapId is CaveId => Object.hasOwn(caveFloors, mapId)
 

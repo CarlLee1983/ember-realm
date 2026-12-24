@@ -19,28 +19,26 @@ export const hasBossArch = (mapId: string, map: GameMap) => mapId === bossArch.m
 /** 這格牆是否壓在拱腳下面。 */
 export const underArch = (mapId: string, x: number, y: number) => mapId === bossArch.mapId && y === opening.y && piers.includes(x)
 
-type Add = (image: Phaser.GameObjects.Image, tiles: Tile[], parent?: Phaser.GameObjects.Image) => void
+type Add = (image: Phaser.GameObjects.Image, tiles: Tile[]) => void
 
-/** 把拱門切片與兩盞牆燈畫進場景。只有拱腳的切片指到牆格：開口上方的石材淡出時跟著角色，點擊一律穿過。 */
+/** 把拱門切片與兩盞牆燈畫進場景。只有拱腳的切片指到牆格。首領房所在的樓層靠剪影看角色，拱門不淡出、不擋點擊。 */
 export function drawBossArch(scene: Phaser.Scene, tint: number, add: Add) {
   const key = 'props/boss-arch'
   const texture = scene.textures.get(key)
   const origin = project(opening)
-  const stones = new Map<number, Phaser.GameObjects.Image>()
   bossArchArt.pieces.forEach((piece, index) => {
     const frame = String(index)
     if (!texture.has(frame)) texture.add(frame, 0, piece.u, piece.v, piece.w, piece.h)
     const x = opening.x + piece.dx
-    // 深度排在同一欄的牆格與角色之後、下一排之前；淡出判定把 x 當圖片中心。
+    // 深度排在同一欄的牆格與角色之後、下一排之前。
     const image = scene.add.image(origin.x + piece.x + piece.w / bossArchArtScale / 2, origin.y + piece.y, key, frame)
       .setOrigin(.5, 0).setScale(1 / bossArchArtScale).setDepth(depthOf({ x, y: opening.y }) + .5).setTint(tint)
-    stones.set(x, image)
     add(image, piers.includes(x) ? [{ x, y: opening.y }] : [])
   })
   lamps.forEach((lamp, side) => {
     const at = project(lamp), x = piers[side]!
     add(scene.add.image(at.x, at.y - lamp.z, 'props/wall-sconce')
-      .setDisplaySize(34, 34).setOrigin(.5, .78).setDepth(depthOf({ x, y: opening.y }) + .6), [], stones.get(x))
+      .setDisplaySize(34, 34).setOrigin(.5, .78).setDepth(depthOf({ x, y: opening.y }) + .6), [])
   })
 }
 

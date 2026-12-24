@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import type { GameMap, Tile } from '../core/map'
+import { gradedTexture, vaultGrade } from './graded-texture'
 import { depthOf, project, TILE } from './iso'
 import { propLight, type VaultProp } from './map-decor'
 
@@ -64,27 +65,6 @@ const fixtures: Readonly<Record<VaultProp, readonly [originX: number, originY: n
 
 export const isVaultProp = (path: string): path is VaultProp => Object.hasOwn(fixtures, path)
 
-/** 原圖是暖色日光調，降飽和、壓暗成封印地庫的紫色調；另存一張，別的地圖照用原圖。 */
-function gradedTexture(scene: Phaser.Scene, path: string) {
-  const key = 'vault-' + path
-  if (scene.textures.exists(key)) return key
-  const source = scene.textures.get(path).getSourceImage() as HTMLImageElement
-  const texture = scene.textures.createCanvas(key, source.width, source.height)!
-  const ctx = texture.getContext()
-  ctx.drawImage(source, 0, 0)
-  for (const [mode, color, alpha] of [['saturation', '#808080', .32], ['multiply', '#b4a2d6', .85]] as const) {
-    ctx.globalCompositeOperation = mode
-    ctx.globalAlpha = alpha
-    ctx.fillStyle = color
-    ctx.fillRect(0, 0, source.width, source.height)
-  }
-  ctx.globalAlpha = 1
-  ctx.globalCompositeOperation = 'destination-in'
-  ctx.drawImage(source, 0, 0)
-  texture.refresh()
-  return key
-}
-
 /** 佔格的 2:1 菱形墊一層暗影，物件中心下方再加深。 */
 function paintContact(ctx: CanvasRenderingContext2D, center: Tile, size: number) {
   const at = project(center)
@@ -121,7 +101,7 @@ export function drawVaultFixture(
     paintContact(ctx, center, size)
     propLight(ctx, 'vault', path, center, size)
   }
-  const image = scene.add.image(at.x, at.y, gradedTexture(scene, path))
+  const image = scene.add.image(at.x, at.y, gradedTexture(scene, path, vaultGrade))
     .setOrigin(originX, originY).setDisplaySize(side, side).setDepth(depthOf(center))
   const tiles = Array.from({ length: size * size }, (_, i) => ({ x: tile.x + i % size, y: tile.y + Math.floor(i / size) }))
   add(image, tiles, path)

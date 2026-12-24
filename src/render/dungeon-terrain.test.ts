@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { world } from '../data/world'
 import { isWalkable, terrainAt } from '../core/map'
+import { caveZone } from './cave-zone'
 import { dungeonFloor, dungeonWalls } from './dungeon-terrain'
 import { floorTheme } from './floors'
 import { project } from './iso'
@@ -10,9 +11,11 @@ for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core']) {
     const map = world.maps[id]
     const walls = dungeonWalls(map, id)
     const keys = new Set(walls.map(({x,y}) => x + ',' + y))
+    // 混用樓層的洞窟那一區由岩壁圖塊畫，不立石牆。
+    const inCave = caveZone(map, id)
     expect(keys.size).toBe(walls.length)
     for (const [y,row] of map.terrain.entries()) for (const [x,kind] of row.entries()) {
-      expect(keys.has(x + ',' + y)).toBe(kind === 'building')
+      expect(keys.has(x + ',' + y)).toBe(kind === 'building' && !inCave(x, y))
     }
     expect(walls.some(w => w.torch)).toBe(true)
     for (const wall of walls) {
@@ -28,7 +31,9 @@ for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core']) {
 test('遠端外牆挑高，室內隔牆維持低矮，牆角加柱而直牆不加柱', () => {
   const walls = dungeonWalls(world.maps.crypt!, 'crypt')
   const at = (x: number, y: number) => walls.find(w => w.x === x && w.y === y)!
-  expect(at(0, 0).height).toBeGreaterThan(at(27, 6).height)
+  expect(dungeonWalls(world.maps.vault!, 'vault').find(w => w.x === 0 && w.y === 0)!.height).toBeGreaterThan(at(27, 6).height)
+  // 混用樓層最外圈不朝走道的牆不加高：那片立面後面接不到東西（見 `brick-edge.test.ts`）。
+  expect(at(0, 0).height).toBe(at(27, 6).height)
   expect(at(27, 6).pier).toBe(true)
   expect(at(26, 6).pier).toBe(false)
   expect(at(50, 7).pier).toBe(false)
@@ -83,8 +88,8 @@ test.each([
   for (const spot of spots) expect(terrainAt(world.maps[id]!, spot), JSON.stringify(spot)).not.toBe('building')
 })
 
-test('墓廊、礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
-  for (const [id, target] of [['crypt', 'vault'], ['mine', 'shaft'], ['shaft', 'core']] as const) {
+test('礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
+  for (const [id, target] of [['mine', 'shaft'], ['shaft', 'core']] as const) {
     const map = world.maps[id]
     const exit = map.portals.find(p => p.to === target)!.at
     const front = dungeonWalls(map, id).filter(w => w.x > exit.x && w.y > exit.y &&

@@ -1,15 +1,16 @@
 import type Phaser from 'phaser'
 import { isWalkable, terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { underArch } from './boss-arch'
-import { isCave } from '../data/caves'
+import { brickEdges } from './brick-edge'
+import { caveZone, isMixedFloor } from './cave-zone'
 import { floorTheme, underground } from './floors'
 import { shows, type View } from './ground-pieces'
 import { paintHallFloor } from './hall-floor'
-import { project } from './iso'
+import { depthOf, project } from './iso'
 import { lightPool } from './map-decor'
 import { behindStairwell, stairwells } from './stairwell'
 
-export const fixtureSize = {
+const fixtureSize = {
   lamp: 54, ore: 54, pillar: 83, 'watch-fire': 42,
 }
 type Fixture = keyof typeof fixtureSize
@@ -33,6 +34,24 @@ export type Wall = Tile & {
   height: number
   pier: boolean
   edges: number
+  /** 要畫的立面，位元同 edges；省略代表兩面都畫。 */
+  faces?: number
+  /** 只有牆頂、往交界淡出時，牆頂四角（上、右、下、左）的不透明度。 */
+  fade?: readonly number[]
+}
+
+/** 牆格上掛的陳設與燈擺在哪裡。hall 是有壁燈圖的樓層，其他用小火盆。 */
+export function wallFixtures(wall: Wall, hall: boolean) {
+  const foot = project(wall), depth = depthOf(wall) + .1
+  const fixtures: { key: string; x: number; y: number; size: number; originY: number; flipX: boolean; depth: number }[] = []
+  if (wall.prop) fixtures.push({ key: 'props/' + wall.prop, x: foot.x, y: foot.y - wall.height, size: fixtureSize[wall.prop], originY: .84, flipX: false, depth })
+  if (wall.torch) {
+    const side = wall.torch.x > wall.x ? 1 : -1
+    fixtures.push(hall
+      ? { key: 'props/wall-sconce', x: foot.x + side * 15, y: foot.y - Math.round(wall.height * .4), size: 34, originY: .78, flipX: side > 0, depth }
+      : { key: 'props/watch-fire', x: foot.x + side * 16, y: foot.y - 13, size: 29, originY: .84, flipX: false, depth })
+  }
+  return fixtures
 }
 
 const isWallCell = (map: GameMap, x: number, y: number) => {
@@ -68,7 +87,8 @@ function partitions(map: GameMap, id: string): Wall[] {
 // 只向遠側補一層邊牆，近側留給鏡頭。火盆懸在有路可走的牆面，不佔地格。
 export function dungeonWalls(map: GameMap, id: string): Wall[] {
   if (id === 'temple') return partitions(map, id)
-  if (!underground.has(id) || isCave(id)) return []
+  if (!underground.has(id)) return []
+  const inCave = caveZone(map, id)
   const floorId = dungeonFloorId(id)
   const walls: Wall[] = []
   const sites = stairwells(map, id)
@@ -77,6 +97,7 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
     if (x < 0 || y < 0) {
       if (!faces.length) continue
     } else if (map.terrain[y][x] !== 'building') continue
+    if (inCave(x, y)) continue
 
     // 4-bit 鄰接遮罩：1=北(y-1)、2=東(x+1)、4=南(y+1)、8=西(x-1)
     const mask =
@@ -127,7 +148,7 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
 
     walls.push({ x, y, floorId, torch, alcove, pilaster, height, pier, mask, edges })
   }
-  return walls
+  return isMixedFloor(id) ? brickEdges(map, walls, inCave) : walls
 }
 
 // 兩段烘焙共用地圖座標和亂數序列，石板與碎石在分段處接續。
@@ -470,7 +491,8 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
   const floorId: DungeonFloorId = wall.floorId ?? 'dungeon'
   const variant = Math.abs(wall.x * 7 + wall.y * 11) % 4
   const { height: wallHeight, pier, plinth, alcove, pilaster, mask } = wall
-  const key = ['underwall2', floorId, variant, wallHeight, wall.edges, mask, !!plinth, !!wall.prop, alcove ?? 'none', !!pilaster].join('-')
+  const { faces = 3, fade } = wall
+  const key = ['underwall2', floorId, variant, wallHeight, wall.edges, mask, !!plinth, !!wall.prop, alcove ?? 'none', !!pilaster, faces, fade?.join('_') ?? 'solid'].join('-')
   if (scene.textures.exists(key)) return key
 
   const surface = scene.textures.createCanvas(key, 256, (wallHeight + 32) * 4)!
@@ -486,6 +508,7 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
 
   // 左右兩面牆面（side=-1 左亮面、side=1 右暗面）
   for (const side of [-1, 1]) {
+    if (fade || !(faces & (side < 0 ? 1 : 2))) continue
     ctx.save()
     ctx.translate(32, 32)
     ctx.transform(side, -.5, 0, 1, 0, 0)
@@ -710,6 +733,22 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
     }
   }
 
+  if (fade) fadeCap(ctx, fade)
   surface.refresh()
   return key
+}
+
+/** 牆頂依四角不透明度內插；每個像素只歸一格，半透明的相鄰牆頂疊起來才不會出現格線。 */
+function fadeCap(ctx: CanvasRenderingContext2D, [top, right, bottom, left]: readonly number[]) {
+  const image = ctx.getImageData(0, 0, 256, 128)
+  for (let j = 0; j < 128; j++) {
+    for (let i = 0; i < 256; i++) {
+      const across = (i + .5) / 128 - 1, down = (j + .5) / 64
+      const u = (down + across) / 2, v = (down - across) / 2
+      const alpha = u < 0 || v < 0 || u >= 1 || v >= 1 ? 0 : (top! * (1 - u) + right! * u) * (1 - v) + (left! * (1 - u) + bottom! * u) * v
+      const k = (j * 256 + i) * 4 + 3
+      image.data[k] = image.data[k]! * alpha
+    }
+  }
+  ctx.putImageData(image, 0, 0)
 }

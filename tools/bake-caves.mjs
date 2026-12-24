@@ -209,13 +209,17 @@ function bake(id) {
       if (!hit) continue
       const { row } = hit
       // 走向南緣出口的牆淡進暗岩底色，收尾處看起來是沒入黑暗。
-      const solid = hit.solid * (southExit ? 1 - smooth(map.height - 2.6, map.height - .6, hit.y) : 1)
-      if (solid < .05 && !hit.standing) continue
+      const solid = hit.solid * (southExit ? 1 - smooth(map.height - 2.6, map.height - .6, hit.y) : 1) *
+        // 實心深處被硬壓低的岩石比淡出高度矮，不另外淡掉就剩一圈亮邊浮在暗岩上。
+        (rock.lowered(hit.x, hit.y) ? 1 - smooth(.75, .9, wide(hit.x, hit.y)) : 1)
+      // 石磚地面上沒有暗岩可墊：岩石在淡到一半的地方收掉，不畫出一塊塊暗色。
+      if (hit.backed ? solid < .05 && !hit.standing : solid < .5) continue
       paint(hit)
       // 淡出的部分直接墊上背景色：底圖和切片是同一個顏色，拼起來沒有邊，角色的腳也不會露在岩頂上。
       backdrop(sx, sy)
       const k = j * edge + i
-      for (let c = 0; c < 3; c++) colors[k * 4 + c] = clamp(rgb[c] * solid + behind[c] * (1 - solid), 0, 255)
+      const fill = hit.backed ? 1 - solid : 0
+      for (let c = 0; c < 3; c++) colors[k * 4 + c] = clamp(rgb[c] * (1 - fill) + behind[c] * fill, 0, 255)
       colors[k * 4 + 3] = 255
       if (solid >= .05) {
         if (!base) base = { x0: i, x1: i, y0: j, y1: j }

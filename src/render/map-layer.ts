@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import type { Snapshot } from '../core/game'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors, terrainArt } from '../data/art'
-import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, propLight, roomAt, seaMarks, summitTree, deepStart } from './map-decor'
+import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, roomAt, seaMarks, summitTree, deepStart } from './map-decor'
 import { updateForeground, type ForegroundPiece } from './foreground'
 import { moored, paintSkiff, paintWaterfront } from './waterfront'
 import { aboveSea, coastMaps, paintWatercourses } from './watercourse'
@@ -14,18 +14,22 @@ import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type Lan
 import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
-import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize, glazeTint } from './dungeon-terrain'
+import { dungeonFloor, dungeonWalls, dungeonWallTexture, glazeTint, wallFixtures } from './dungeon-terrain'
 import { drawBossArch, hasBossArch, paintBossArchLight } from './boss-arch'
 import { drawVaultFixture, isVaultProp, paintVaultRoad } from './vault-look'
-import { underground } from './floors'
-import { groundPieces, shows } from './ground-pieces'
+import { silhouetteFloors, underground } from './floors'
+import { groundPieces, shows, type View } from './ground-pieces'
 import { doorAt, doorDepth, leadsDown } from './portal-door'
 import { CaveRocks, paintCaveGround, type CaveGround } from './cave'
-import { caveBraziers, standOnCave, streamCaveGround } from './cave-layer'
-import { caveFloors, isCave } from '../data/caves'
+import { caveBraziers, paintCavePart, standOnCave, streamCaveGround } from './cave-layer'
+import { caveZone, isMixedFloor } from './cave-zone'
+import { cryptGrade, gradedTexture } from './graded-texture'
+import { drawGateFrames } from './gate-frame'
+import { buildingGround, type GroundPainter } from './building-ground'
+import { caveFloor, isCave } from '../data/caves'
 import { drawStairwell, stairwellLabelAt, stairwellOf, stairwells, type Stairwell } from './stairwell'
 import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
-import { drawEmbeddedSprite, fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
+import { fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
 import { paintOutlook, paintTowerSigns } from './tower'
 import { Ambient } from './ambient'
@@ -79,16 +83,27 @@ export class MapLayer {
     for (const part of this.sections) part.updateView(scroll)
   }
 
-  /** 立著、不透明的岩壁；角色走到後面畫輪廓。 */
+  /** 洞窟樓層照畫面的鋪法畫出某個範圍的地面。 */
+  groundCanvas(view: View) {
+    for (const part of this.sections) return part.groundCanvas(view)
+  }
+
+  /** 立著、不透明的岩壁與石牆；角色走到後面畫輪廓。 */
   walls(): readonly Phaser.GameObjects.Image[] {
-    return this.rocks?.occluders ?? []
+    const walls = [...this.rocks?.occluders ?? []]
+    for (const part of this.sections) walls.push(...part.solidWalls())
+    return walls
   }
 
   stats() {
     const stats = this.stream?.stats() ?? { chunks: 0, pending: 0, pixels: 0, created: 0, released: 0, peakBuildMs: 0 }
-    let foreground = 0
-    for (const part of this.sections) foreground += part.foregroundCount
-    return { ...stats, foreground, rock: { pixels: this.rocks?.pixels ?? 0, pending: this.rocks?.pending ?? 0 } }
+    let foreground = 0, faded = 0, ground = 0
+    for (const part of this.sections) {
+      ground += part.groundPixels
+      foreground += part.foregroundCount
+      faded += part.fadedCount
+    }
+    return { ...stats, foreground, faded, ground, walls: this.walls().length, rock: { pixels: this.rocks?.pixels ?? 0, pending: this.rocks?.pending ?? 0 } }
   }
 
   occlusion(snapshot: Snapshot, scroll: Point) {
@@ -120,7 +135,15 @@ class MapSection {
 
   get foregroundCount() { return this.foreground.length }
 
+  /** 目前為了露出角色而淡出的陳設數。 */
+  get fadedCount() { return this.foreground.filter(piece => piece.image.visible && piece.image.alpha < 1).length }
+
   updateView(scroll: Point) { this.caveGround?.update(scroll) }
+
+  groundCanvas(view: View) { return this.caveGround?.canvasFor?.(view) }
+
+  /** 目前佔著的地面畫布像素數。 */
+  get groundPixels() { return this.groundTextures.reduce((sum, { canvas }) => sum + canvas.width * canvas.height, this.caveGround?.pixels ?? 0) }
 
   occlusion(timeMs: number, feet: Point[], scroll: Point) {
     updateForeground(this.foreground, feet, scroll)
@@ -128,9 +151,6 @@ class MapSection {
   }
 
   private pixel?: CanvasRenderingContext2D
-
-  /** 嵌牆樓口背後兩格的牆，門洞跟著它淡出。 */
-  private readonly gateWalls = new Map<string, Phaser.GameObjects.Image>()
 
   // 前景都是未裁邊的 PNG 或牆面畫布。外層視窗建立的 PNG 無法通過 Phaser 的 instanceof 檢查。
   private alphaAt(frame: Phaser.Textures.Frame, x: number, y: number) {
@@ -150,19 +170,27 @@ class MapSection {
   }
 
   covers(world: Point, depth: number) {
-    return this.foreground.some(({ image, tiles }) => image.visible && foregroundCovers(image, tiles, world, depth,
+    return this.foreground.some(({ image, tiles, solid }) => !solid && image.visible && foregroundCovers(image, tiles, world, depth,
       (x, y) => this.alphaAt(image.frame, x, y)))
   }
 
-  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[], { parent, lightKey }: { parent?: Phaser.GameObjects.Image; lightKey?: string } = {}) {
+  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[], { parent, lightKey, solid }: { parent?: Phaser.GameObjects.Image; lightKey?: string; solid?: boolean } = {}) {
     this.ambient.register(image, lightKey)
-    this.foreground.push({ image: this.track(image), tiles, parent })
+    this.foreground.push({ image: this.track(image), tiles, parent, solid })
   }
+
+  /** 石牆這一類陳設在剪影樓層維持不透明。 */
+  private masonryPiece(image: Phaser.GameObjects.Image, tiles: Tile[], parent?: Phaser.GameObjects.Image) {
+    this.obstacle(image, tiles, { parent, solid: silhouetteFloors.has(this.mapId) })
+  }
+
+  solidWalls() { return this.foreground.filter(piece => piece.solid && piece.image.visible).map(piece => piece.image) }
 
   private readonly objects: Phaser.GameObjects.GameObject[] = []
   private caveGround?: CaveGround
 
   private get cave() { return isCave(this.mapId) ? this.mapId : undefined }
+  private inCave({ x, y }: Tile) { return caveZone(this.map, this.mapId)(x, y) }
   private readonly groundTextures: { key: string; canvas: HTMLCanvasElement }[] = []
 
   constructor(
@@ -232,14 +260,18 @@ class MapSection {
     const { left, top, strips } = groundBounds(this.map)
     const tiles = staticGround(this.map, this.mapId)
     const { cave } = this
-    const halls = underground.has(this.mapId) && !cave
-    const walls = cave ? [] : dungeonWalls(this.map, this.mapId)
+    // 洞窟樓層的地面隨鏡頭分塊；整層洞窟不鋪石磚，混用的樓層照石磚樓層畫，洞窟那一區再蓋上洞窟地面。
+    const allCave = !!cave && !isMixedFloor(cave)
+    const halls = underground.has(this.mapId) && !allCave
+    const walls = dungeonWalls(this.map, this.mapId)
     const veins = planVeins(this.map, this.mapId)
     const marks = seaMarks(this.mapId)
     const pieces = groundPieces(this.map)
+    // 大型物件腳下畫在地面上的部分；分塊晚一點才畫，到那時建築已經擺好。
+    let details: GroundPainter[] = []
     // 大地圖直接畫進小塊，每塊只畫碰得到它的東西。
     const paint = ({ offset, offsetY, width, height, pixelWidth, pixelHeight, backdrop }: (typeof strips)[number] & Pick<(typeof pieces)[number], 'backdrop'>) => {
-      const view = pieces.length ? { left: left + offset, top: top + offsetY, right: left + offset + width, bottom: top + offsetY + height } : undefined
+      const view = pieces.length || cave ? { left: left + offset, top: top + offsetY, right: left + offset + width, bottom: top + offsetY + height } : undefined
       const seen = view ? tiles.filter(({ tile }) => shows(view, project(tile), 128)) : tiles
       const canvas = document.createElement('canvas')
       canvas.width = pixelWidth
@@ -249,9 +281,10 @@ class MapSection {
       ctx.save()
       ctx.scale(pixelWidth / width, pixelHeight / height)
       ctx.translate(-offset, -offsetY)
-      if (!cave) paintLandscape(this.scene, ctx, this.map, this.mapId, left, top, () => this.paintTiles(ctx, seen))
+      if (!allCave) paintLandscape(this.scene, ctx, this.map, this.mapId, left, top, () => this.paintTiles(ctx, seen))
       ctx.translate(-left, -top)
-      if (cave) paintCaveGround(this.scene, ctx, this.map, cave, view ?? { left, top, right: left + width, bottom: top + height })
+      const area = view ?? { left, top, right: left + width, bottom: top + height }
+      if (allCave) paintCaveGround(this.scene, ctx, this.map, cave, area)
       if (halls) dungeonFloor(ctx, this.map, this.mapId, walls, {
         bones: this.scene.textures.exists('props/dungeon-bones') ? this.image('props/dungeon-bones') : undefined,
       }, view)
@@ -266,7 +299,8 @@ class MapSection {
         }
         if (wall.prop === 'watch-fire' || wall.prop === 'lamp') lightPool(ctx, wall, 120, '#ff8a2b98')
       }
-      if (!cave) paintInteriors(ctx, this.map, this.mapId)
+      if (!allCave) paintInteriors(ctx, this.map, this.mapId)
+      if (cave && !allCave) paintCavePart(this.scene, ctx, this.map, cave, area)
       if (this.mapId === 'vault') paintVaultRoad(ctx, this.map, this.image('props/dungeon-masonry'))
       if (hasBossArch(this.mapId, this.map)) paintBossArchLight(ctx)
       for (const mark of marks) {
@@ -286,8 +320,12 @@ class MapSection {
       }
       return { ctx, view, offset, offsetY, width, height, backdrop }
     }
-    // 洞窟的地面隨鏡頭分塊繪製與釋放，其他地圖整張一次畫完。
-    if (cave) this.caveGround = streamCaveGround(this.scene, this.map, area => paint(area).ctx)
+    // 洞窟樓層分塊繪製與釋放，其他地圖整張一次畫完。
+    if (cave) this.caveGround = streamCaveGround(this.scene, this.map, area => {
+      const { ctx } = paint(area)
+      for (const detail of details) detail(ctx)
+      return ctx
+    })
     const ground = cave ? [] : (pieces.length ? pieces : strips).map(paint)
     for (const mark of marks) {
       const at = project(mark)
@@ -302,7 +340,7 @@ class MapSection {
     }
     const buildings = staticBuildings(this.map,this.mapId)
     if (halls) {
-      for (const center of hallCenters(this.map)) {
+      for (const center of hallCenters(this.map).filter(center => !this.inCave(center))) {
         const at = project(center)
         this.track(this.scene.add.image(at.x, at.y, skylightTexture(this.scene))
           .setOrigin(.375, .85).setDepth(depthOf(center) + .1))
@@ -312,36 +350,24 @@ class MapSection {
     const occupied = new Set<number>()
     for (const wall of walls) {
       if (wall.x >= 0 && wall.y >= 0) occupied.add(wall.y * this.map.width + wall.x)
+      if (wall.fade?.every(alpha => alpha === 0)) continue
       const foot = project(wall)
       const height = wall.height + TILE.height
       const wallImage = this.scene.add.image(foot.x,foot.y,dungeonWallTexture(this.scene,wall))
         .setDisplaySize(TILE.width,height).setOrigin(.5,1-16/height).setDepth(depthOf(wall))
-      this.obstacle(wallImage,[wall])
-      if (wall.gate) this.gateWalls.set(wall.x + ',' + wall.y, wallImage)
-      if (wall.prop) {
-        const size = fixtureSize[wall.prop]
-        const propImage = this.scene.add.image(foot.x, foot.y - wall.height, 'props/' + wall.prop)
-          .setDisplaySize(size, size).setOrigin(.5, .84).setDepth(depthOf(wall) + .1)
-        this.obstacle(propImage, [wall], { parent: wallImage })
-      }
-      if (wall.torch) {
-        const side = wall.torch.x > wall.x ? 1 : -1
-        if (halls && this.scene.textures.exists('props/wall-sconce')) {
-          const sconce = this.scene.add.image(foot.x + side * 15, foot.y - Math.round(wall.height * .4), 'props/wall-sconce')
-            .setDisplaySize(34, 34).setOrigin(.5, .78).setFlipX(side > 0).setDepth(depthOf(wall) + .1)
-          this.obstacle(sconce, [wall], { parent: wallImage })
-        } else {
-          const fire = this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
-            .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1)
-          this.obstacle(fire, [wall], { parent: wallImage })
-        }
+      this.masonryPiece(wallImage, [wall])
+      for (const fixture of wallFixtures(wall, halls && this.scene.textures.exists('props/wall-sconce'))) {
+        const image = this.scene.add.image(fixture.x, fixture.y, fixture.key).setDisplaySize(fixture.size, fixture.size)
+          .setOrigin(.5, fixture.originY).setFlipX(fixture.flipX).setDepth(fixture.depth)
+        this.masonryPiece(image, [wall], wallImage)
       }
     }
     if (hasBossArch(this.mapId, this.map)) {
-      drawBossArch(this.scene, glazeTint(this.mapId), (image, tiles, parent) => this.obstacle(image, tiles, { parent }))
+      drawBossArch(this.scene, glazeTint(this.mapId), (image, tiles) => this.masonryPiece(image, tiles))
     }
-    this.drawBuildings(ground.map(({ ctx }) => ctx), buildings.filter(({ tile }) =>
-      !occupied.has(tile.y * this.map.width + tile.x) && !(cave && terrainAt(this.map, tile) === 'building')))
+    drawGateFrames(this.scene, this.map, this.mapId, glazeTint(this.mapId), (image, tile) => this.masonryPiece(image, [tile]))
+    details = this.drawBuildings(ground.map(({ ctx }) => ctx), buildings.filter(({ tile }) =>
+      !occupied.has(tile.y * this.map.width + tile.x) && !(terrainAt(this.map, tile) === 'building' && this.inCave(tile))))
     for (const { ctx, offset, offsetY, width, height, backdrop } of ground) {
       ctx.restore()
       if (backdrop) this.install(ctx.canvas, left + backdrop.offset, top + backdrop.offsetY, backdrop.width, backdrop.height, -1.1)
@@ -455,7 +481,9 @@ class MapSection {
     return cacheKey
   }
 
+  /** 擺好建築與物件，在 contexts 上畫它們腳下的地面；回傳那些畫法給分塊的地面重畫。 */
   private drawBuildings(contexts: CanvasRenderingContext2D[], buildings: LandscapeSection['buildings']) {
+    const details: GroundPainter[] = []
     for (const { tile: { x, y }, local, id, size, owned } of buildings) {
       const terrain = terrainAt(this.map, { x, y })!
       const tree = terrain === 'cliff' ? summitTree(id, local, size) : undefined
@@ -510,7 +538,7 @@ class MapSection {
           footprint.push(tile)
           if (!owned || !wall || display) continue
           const foot = project(tile)
-          this.obstacle(this.scene.add.image(foot.x, foot.y, masonry(this.scene, id))
+          this.masonryPiece(this.scene.add.image(foot.x, foot.y, masonry(this.scene, id))
             .setDisplaySize(TILE.width, TILE.height * 2).setOrigin(.5, .75).setDepth(depthOf(tile)), [tile])
         }
       }
@@ -526,7 +554,7 @@ class MapSection {
         }
         continue
       }
-      if (this.cave) {
+      if (this.cave && this.inCave({ x, y })) {
         if (owned) {
           const { shadow, image } = standOnCave(this.scene, this.cave, path, center, size)
           this.track(shadow)
@@ -548,100 +576,20 @@ class MapSection {
       const isDeepTree = id === 'field' && local.y >= deepStart
       const treeTone: 'meadow' | 'field' | 'summit' = tree ? 'summit' : isDeepTree ? 'field' : 'meadow'
       const groundDetails = (isOverlandTree || isFieldPoi) && this.scene.textures.exists(fieldGroundDetailsKey) ? this.image(fieldGroundDetailsKey) : undefined
-      for (const ctx of contexts) {
-        if (plinth) paintPlinth(ctx, footprint, this.image('terrain/stone-1'), id)
-        propLight(ctx, id, path, center, size)
-        if (!wall || display) {
-          if (isFieldPoi) {
-            // 據點壓實土座＋左上 → 右下斜向投射影，讓帳篷／哨塔／營火像長在營地上
-            ctx.save()
-            ctx.translate(at.x + w * 0.14, footY + w * 0.05)
-            ctx.scale(1, .40)
-            const rCast = w * .56
-            const cast = ctx.createRadialGradient(0, 0, 2, 0, 0, rCast)
-            cast.addColorStop(0, 'rgba(18, 14, 10, 0.54)')
-            cast.addColorStop(.60, 'rgba(20, 16, 11, 0.22)')
-            cast.addColorStop(1, 'rgba(0,0,0,0)')
-            ctx.fillStyle = cast
-            ctx.fillRect(-rCast, -rCast, rCast * 2, rCast * 2)
-            ctx.restore()
-            ctx.save()
-            ctx.translate(at.x, footY + 2)
-            ctx.scale(1, .46)
-            const rPad = w * .50
-            const pad = ctx.createRadialGradient(0, 0, 2, 0, 0, rPad)
-            pad.addColorStop(0, 'rgba(116, 94, 58, 0.58)')
-            pad.addColorStop(.65, 'rgba(92, 74, 46, 0.30)')
-            pad.addColorStop(1, 'rgba(0,0,0,0)')
-            ctx.fillStyle = pad
-            ctx.fillRect(-rPad, -rPad, rPad * 2, rPad * 2)
-            ctx.restore()
-            if (groundDetails && (path === 'props/tent' || path === 'props/tower')) {
-              const pBiome = isDeepTree ? 'field' : 'meadow'
-              drawEmbeddedSprite(ctx, groundDetails, 1, at.x - w * 0.26, footY + 4, {
-                width: Math.max(22, w * 0.22), height: Math.max(16, w * 0.16), biome: pBiome, flip: true, alpha: 0.78, anchorY: 0.82, seed: local.x * 7 + local.y,
-              })
-            }
-          } else if (isOverlandTree) {
-            // 1. 左上 → 右下斜向樹蔭投影
-            ctx.save()
-            ctx.translate(at.x + w * 0.18, footY + w * 0.06)
-            ctx.scale(1, .38)
-            const rCast = w * .58
-            const cast = ctx.createRadialGradient(0, 0, 2, 0, 0, rCast)
-            cast.addColorStop(0, treeTone === 'meadow' ? 'rgba(20, 16, 10, 0.46)' : 'rgba(10, 14, 10, 0.56)')
-            cast.addColorStop(.55, treeTone === 'meadow' ? 'rgba(24, 18, 12, 0.18)' : 'rgba(12, 16, 12, 0.24)')
-            cast.addColorStop(1, 'rgba(0,0,0,0)')
-            ctx.fillStyle = cast
-            ctx.fillRect(-rCast, -rCast, rCast * 2, rCast * 2)
-            ctx.restore()
-            // 2. 樹根草苔土床，消除樹幹與草地／山頭間的硬切邊
-            ctx.save()
-            ctx.translate(at.x, footY + 2)
-            ctx.scale(1, .44)
-            const rBed = w * .40
-            const bed = ctx.createRadialGradient(0, 0, 1, 0, 0, rBed)
-            bed.addColorStop(0, treeTone === 'meadow' ? 'rgba(72, 66, 36, 0.56)' : 'rgba(34, 38, 24, 0.64)')
-            bed.addColorStop(1, 'rgba(0,0,0,0)')
-            ctx.fillStyle = bed
-            ctx.fillRect(-rBed, -rBed, rBed * 2, rBed * 2)
-            ctx.restore()
-            // 3. 樹根左右兩側嵌入低對比苔草／蕨叢，包住裸露根尖
-            if (groundDetails) {
-              const tSeed = Math.abs(Math.imul(local.x + 23, 73856093) ^ Math.imul(local.y + 37, 19349663)) >>> 4
-              const brushCell = treeTone === 'meadow' ? 0 : 4
-              const embedBiome = treeTone === 'meadow' ? 'meadow' : 'field'
-              drawEmbeddedSprite(ctx, groundDetails, brushCell, at.x - w * 0.14, footY + 2, {
-                width: Math.max(22, w * 0.28), height: Math.max(16, w * 0.20), biome: embedBiome, flip: (tSeed & 1) === 1, alpha: 0.74, anchorY: 0.80, seed: tSeed,
-              })
-              if (tSeed % 2 === 0 || tree) {
-                drawEmbeddedSprite(ctx, groundDetails, tSeed % 3 === 0 ? 1 : brushCell, at.x + w * 0.15, footY + 4, {
-                  width: Math.max(20, w * 0.24), height: Math.max(15, w * 0.18), biome: embedBiome, flip: (tSeed & 2) === 0, alpha: 0.72, anchorY: 0.80, seed: tSeed + 7,
-                })
-              }
-            }
-          } else {
-            ctx.save()
-            ctx.translate(at.x, footY + 1)
-            ctx.scale(1, .4)
-            const radius = w * .57
-            const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
-            shadow.addColorStop(0, '#180d09a6')
-            shadow.addColorStop(.52, '#1a110e66')
-            shadow.addColorStop(1, '#1a110e00')
-            ctx.fillStyle = shadow
-            ctx.fillRect(-radius, -radius, radius * 2, radius * 2)
-            ctx.restore()
-          }
-        }
-      }
+      const detail = buildingGround({
+        id, path, center, at, size, local, footprint, footY, w, isFieldPoi, isOverlandTree, isDeepTree, tree, treeTone, groundDetails,
+        stone: plinth ? this.image('terrain/stone-1') : undefined, grounded: !wall || !!display,
+      })
+      contexts.forEach(detail)
+      details.push(detail)
       if (owned) {
         const treeSeed = Math.abs(Math.imul(local.x + 19, 73856093) ^ Math.imul(local.y + 43, 19349663)) >>> 5
         const isFieldTree = id === 'field' && isOverlandTree
         const scaleVar = isFieldTree ? 0.90 + (treeSeed % 23) / 100 : 1
         const jitterX = isFieldTree ? (treeSeed % 9) - 4 : 0
         const jitterY = isFieldTree ? ((treeSeed >>> 4) % 5) - 2 : 0
-        const spriteKey = isOverlandTree ? this.blendedTreeTexture(path, treeTone) : path
+        const spriteKey = isOverlandTree ? this.blendedTreeTexture(path, treeTone)
+          : isMixedFloor(id) ? gradedTexture(this.scene, path, cryptGrade) : path
         const img = this.scene.add.image(at.x + jitterX, footY + jitterY, spriteKey)
           .setDisplaySize(w * scaleVar, h * scaleVar)
           .setOrigin(.5, coffin ? .72 : prop ? .84 : .75)
@@ -655,6 +603,7 @@ class MapSection {
         this.obstacle(img, footprint)
       }
     }
+    return details
   }
 
   private blendedEntranceTexture(key: string, isMine: boolean): string {
@@ -689,11 +638,11 @@ class MapSection {
   }
 
   private drawStairwells(sites: readonly Stairwell[]) {
-    const style = this.cave ? { tint: caveFloors[this.cave].tint, cave: true } : { tint: glazeTint(this.mapId) }
     for (const site of sites) {
+      const style = this.cave && this.inCave(site.at) ? { tint: caveFloor(this.cave).tint, cave: true } : { tint: glazeTint(this.mapId) }
       // 貼地的切片不登記成前景：角色站在旁邊時不淡出。
       drawStairwell(this.scene, site, style, (image, wall) => {
-        if (wall) this.obstacle(image, [wall], { parent: this.gateWalls.get(wall.x + ',' + wall.y) })
+        if (wall) this.masonryPiece(image, [wall])
         else this.track(image)
       })
       const down = site.kind === 'down', at = stairwellLabelAt(site.at)

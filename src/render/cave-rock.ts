@@ -1,6 +1,7 @@
 /** 岩壁的每個像素屬於哪裡、畫在誰前面。烘焙腳本與逐格測試算的是同一份。 */
 import { isWalkable, type GameMap } from '../core/map'
 import { caveField, noise, smooth } from './cave-shape'
+import { caveZone } from './cave-zone'
 
 /** 岩壁的最高點（像素）。 */
 export const crest = 90
@@ -19,6 +20,8 @@ export interface RockPixel {
   readonly solid: number
   /** 角色走得到它後面：另外依列切片。 */
   readonly standing: boolean
+  /** 畫面上這一點的地面是洞窟的暗岩，淡出可以墊暗岩色；壓在石磚地面上的岩石不墊。 */
+  readonly backed: boolean
 }
 
 /** 同一斜向列的角色畫在岩石之上：側邊鼓出來的岩石不切掉身體。 */
@@ -101,13 +104,15 @@ export function caveRock(map: GameMap, mapId: string) {
   }
 
   const rowOf = rockRows(map)
+  const inCave = caveZone(map, mapId)
 
   /** 世界座標這一點看到的岩石。 */
   function pixel(sx: number, sy: number): RockPixel | undefined {
     const hit = cast(sx, sy)
     if (!hit) return
     const row = rowOf(hit.x, hit.y)
-    return { ...hit, row, solid: solidity(hit), standing: behindRow(sx, sy) < row }
+    const backed = inCave(Math.round((sy / 16 + sx / 32) / 2), Math.round((sy / 16 - sx / 32) / 2))
+    return { ...hit, row, solid: solidity(hit), standing: behindRow(sx, sy) < row, backed }
   }
 
   /** 世界座標這一點的地面要蓋多少暗岩。岩石底下整片暗岩，墊實的切片和背景才是同一個顏色。 */
