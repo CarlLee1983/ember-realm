@@ -671,7 +671,7 @@ type Obstacle = Pick<Phaser.GameObjects.Image,
 
 /** 建築佔格可能超出裝飾圖。點擊時只對前方輪廓內的位置，換算回未旋轉的原圖取樣。 */
 export function foregroundCovers(
-  image: Obstacle, tiles: Tile[], world: Point, depth: number, alphaAt: (x: number, y: number) => number | null,
+  image: Obstacle, tiles: readonly Tile[], world: Point, depth: number, alphaAt: (x: number, y: number) => number | null,
 ) {
   if (image.alpha !== 1 || image.depth <= depth || !tiles.some(tile => buildingCovers(tile, world))) return false
   const x = Math.floor((world.x - image.x) / image.scaleX + image.displayOriginX)

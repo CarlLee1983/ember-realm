@@ -12,7 +12,6 @@ export function nearView(at: Point, scroll: Point, margin = 192) {
 
 /** 只縮小要畫的名單。模擬、戰鬥與 HUD 一律讀完整快照。 */
 export function actorsInView(snapshot: Snapshot, scroll?: Point, margin?: number): Snapshot {
-  if (snapshot.spaceId !== 'overland') return snapshot
   // 初次進場解碼時，Phaser 還未建立鏡頭。
   const hero = project(snapshot.player)
   const origin = scroll ?? { x: hero.x - VIEW.width / 2, y: hero.y - height / 2 }

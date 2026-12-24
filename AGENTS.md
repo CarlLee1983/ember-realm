@@ -18,6 +18,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 | `pnpm run test:slow` | 所有慢測試（`src/**/*.slow.test.ts`），包含按區、整程、完整組與首領史詩（指標二：前三區 `balance-boss.slow.test.ts`、全量 `balance-boss-all.slow.test.ts`）；耗時很長，只在發布前跑，平時改首領或史詩掉率時單獨跑首領那兩支 |
 | `pnpm run test:coverage` | Vitest 加 v8 覆蓋率，只量 `src/core/`（排除測試、`test-support.ts` 與 `balance-bot*.ts`：後兩者不是遊戲規則）；目前行覆蓋率約 99.9% |
 | `pnpm run test:e2e` | Playwright，測試在 `e2e/`，自動啟動 dev server（port 46201） |
+| `pnpm run measure:walk` | 量地城 1F 走動幀率（開 GPU 的 Chromium、1920×1080、DPR 1、不鎖垂直同步），印出一行 JSON。數字受當下負載影響，比較改動前後時，把舊版 `git archive` 到暫存目錄並安裝套件，用 `MEASURE_ROOT=<目錄>` 交替各量幾次 |
 
 ## 分層（ADR 0002）
 
@@ -271,6 +272,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 - 美術來源與授權見 `docs/assets.md`。正式版使用燼境原畫。角色、怪物、變身、同伴、居民使用完整姿勢圖集。
 - 資料表在 `src/data/art.ts`（路徑即 Phaser 紋理鍵、尺寸、哪個地形／怪物／NPC／道具／技能配哪張圖）；新增怪物、道具或技能時要補圖並更新 `docs/assets.md`，`src/core/art.test.ts` 會擋漏掉的。載入在 `src/render/art.ts`，要在場景 `preload` 載完整批才進 `create`，所以 `window.__ember` 等場景建好（`launch` 的 `onReady`）才出現。
+- 鏡頭外的牆與陳設由 `foreground.ts` 隱藏並略過淡出計算，怪物與 NPC 由 `actorsInView` 裁切，戶外與獨立場景規則相同。獨立場景的動作圖集仍在進場時備妥全圖。
 - 戶外地表由 `MapLayer` 依視野分區繪製。圖集以 `frame-preload.ts` 預讀附近角色，`full-frames.ts` 先取高解析圖，解碼失敗再取普通圖。
 - `watercourse.ts` 依相連水格建立整片水岸，`waterfront.ts` 繪製碼頭。坡面、岩壁與外緣分別在 `slopes.ts`、`escarpment.ts` 和 `landscape-layout.ts`。地貌起伏屬於畫面層，通行與視線以核心地圖為準。`e2e/landscape.spec.ts` 驗證沿岸跨區往返及區塊回收。
 - `actor-sprite.ts` 切換移動、出手與受擊整身格，`actor-shadow.ts` 依當格輪廓畫投影。修改時核對正背面、腳點、命中格及 `e2e/ground-shadow.spec.ts`，開發模式可用 `window.__ember.art()` 觀察。

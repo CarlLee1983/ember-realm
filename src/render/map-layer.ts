@@ -2,7 +2,8 @@ import Phaser from 'phaser'
 import type { Snapshot } from '../core/game'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors, terrainArt } from '../data/art'
-import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, obscuresActor, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, roomAt, seaMarks, summitTree, deepStart } from './map-decor'
+import { foregroundCovers, groundBounds, hasMasonry, landmark, lightPool, masonry, paintInteriors, paintLandscape, paintPit, paintPitDepth, portalWarning, roomAt, seaMarks, summitTree, deepStart } from './map-decor'
+import { updateForeground, type ForegroundPiece } from './foreground'
 import { moored, paintSkiff, paintWaterfront } from './waterfront'
 import { aboveSea, coastMaps, paintWatercourses } from './watercourse'
 import { paintEscarpments } from './escarpment'
@@ -72,9 +73,9 @@ export class MapLayer {
     return { ...stats, foreground }
   }
 
-  occlusion(snapshot: Snapshot) {
+  occlusion(snapshot: Snapshot, scroll: Point) {
     const feet = [snapshot.player, ...snapshot.npcs, ...snapshot.monsters, ...snapshot.companions.filter(c => !c.pending)].map(project)
-    for (const part of this.sections) part.occlusion(snapshot.timeMs, feet)
+    for (const part of this.sections) part.occlusion(snapshot.timeMs, feet, scroll)
   }
 
   covers(world: Point, depth: number) {
@@ -93,20 +94,12 @@ export class MapLayer {
 class MapSection {
   private readonly ambient: Ambient
 
-  /** 建築所在的格子，給點擊判定算遮擋。 */
-  private readonly foreground: { image: Phaser.GameObjects.Image; tiles: Tile[] }[] = []
-  private readonly attachments: { parent: Phaser.GameObjects.Image; child: Phaser.GameObjects.Image }[] = []
+  private readonly foreground: ForegroundPiece<Phaser.GameObjects.Image>[] = []
 
   get foregroundCount() { return this.foreground.length }
 
-  occlusion(timeMs: number, feet: Point[]) {
-    for (const { image } of this.foreground) {
-      const alpha = feet.some(point => obscuresActor(image, point)) ? .25 : 1
-      if (image.alpha !== alpha) image.setAlpha(alpha)
-    }
-    for (const { parent, child } of this.attachments) {
-      if (child.alpha !== parent.alpha) child.setAlpha(parent.alpha)
-    }
+  occlusion(timeMs: number, feet: Point[], scroll: Point) {
+    updateForeground(this.foreground, feet, scroll)
     this.ambient.update(timeMs, feet)
   }
 
@@ -130,13 +123,13 @@ class MapSection {
   }
 
   covers(world: Point, depth: number) {
-    return this.foreground.some(({ image, tiles }) => foregroundCovers(image, tiles, world, depth,
+    return this.foreground.some(({ image, tiles }) => image.visible && foregroundCovers(image, tiles, world, depth,
       (x, y) => this.alphaAt(image.frame, x, y)))
   }
 
-  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[]) {
+  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[], parent?: Phaser.GameObjects.Image) {
     this.ambient.register(image)
-    this.foreground.push({ image: this.track(image), tiles })
+    this.foreground.push({ image: this.track(image), tiles, parent })
   }
 
   private readonly objects: Phaser.GameObjects.GameObject[] = []
@@ -285,21 +278,18 @@ class MapSection {
         const size = fixtureSize[wall.prop]
         const propImage = this.scene.add.image(foot.x, foot.y - wall.height, 'props/' + wall.prop)
           .setDisplaySize(size, size).setOrigin(.5, .84).setDepth(depthOf(wall) + .1)
-        this.obstacle(propImage, [wall])
-        this.attachments.push({ parent: wallImage, child: propImage })
+        this.obstacle(propImage, [wall], wallImage)
       }
       if (wall.torch) {
         const side = wall.torch.x > wall.x ? 1 : -1
         if (halls && this.scene.textures.exists('props/wall-sconce')) {
           const sconce = this.scene.add.image(foot.x + side * 15, foot.y - Math.round(wall.height * .4), 'props/wall-sconce')
             .setDisplaySize(34, 34).setOrigin(.5, .78).setFlipX(side > 0).setDepth(depthOf(wall) + .1)
-          this.obstacle(sconce, [wall])
-          this.attachments.push({ parent: wallImage, child: sconce })
+          this.obstacle(sconce, [wall], wallImage)
         } else {
           const fire = this.scene.add.image(foot.x+side*16,foot.y-13,'props/watch-fire')
             .setDisplaySize(29,29).setOrigin(.5,.84).setDepth(depthOf(wall)+.1)
-          this.obstacle(fire,[wall])
-          this.attachments.push({ parent: wallImage, child: fire })
+          this.obstacle(fire, [wall], wallImage)
         }
       }
     }
@@ -440,7 +430,7 @@ class MapSection {
                 .setOrigin(.5, 1 - 16 / totalH)
                 .setDepth(depthOf(tile))
               this.obstacle(wallImg, [tile])
-              // 偶爾在孤立殘墩或端點牆頂疊出風化玄武岩或鏽鐵件，透過 attachments 與牆體同步淡出
+              // 偶爾在孤立殘墩或端點牆頂疊出風化玄武岩或鏽鐵件，跟著牆體同步淡出
               if (relicTex && profile.relicCell !== undefined) {
                 const frameName = `relic-${profile.relicCell}`
                 if (!relicTex.has(frameName)) {
@@ -455,8 +445,7 @@ class MapSection {
                   .setTint(0xd8bf9f)
                   .setAlpha(0.92)
                   .setDepth(depthOf(tile) + .05)
-                this.obstacle(capImg, [tile])
-                this.attachments.push({ parent: wallImg, child: capImg })
+                this.obstacle(capImg, [tile], wallImg)
               }
             }
           }

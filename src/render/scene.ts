@@ -760,7 +760,7 @@ export class WorldScene extends Phaser.Scene {
     this.layer.updateView(scroll)
     this.outdoorScroll = snapshot.spaceId === 'overland' ? scroll : undefined
     const visible = actorsInView(snapshot, scroll)
-    this.layer.occlusion(visible)
+    this.layer.occlusion(visible, scroll)
     void syncFrameRoster(snapshot, scroll)
     this.npcs.greet(visible.npcs, project(player), snapshot.timeMs)
     return visible
