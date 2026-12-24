@@ -89,7 +89,7 @@ function huntingRewards(template: string, base: OrdinaryMonsterKind): Partial<Or
   }
 }
 
-// 北廳骷髏成群主動追擊；單挑約 3 秒收掉，單隻收穫跟著調低。
+// 地城 1F 大廳的骷髏成群主動追擊；單挑約 3 秒收掉，單隻收穫跟著調低。
 export const crowdSkeletons: readonly string[] = ['rust-skeleton', 'shield-skeleton', 'bow-skeleton']
 // 站定守位：巡邏會把靠入口的哨位帶進出生點視野。
 const skeletonBase = { respawnMs: 35_000, idlePatrol: false, reputation: 3 } as const

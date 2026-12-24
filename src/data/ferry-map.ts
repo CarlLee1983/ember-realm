@@ -40,8 +40,8 @@ export const ferryMap = parseMap(
     settlement: { id: 'ember-ferry', name: '餘燼渡', teleportFee: 600 },
     safeZone: [{ x: 0, y: 0, width: 44, height: 24 }],
     portals: [
-      { at: { x: 11, y: 0 }, to: 'dungeon', arrival: { x: 11, y: 38 } },
-      { at: { x: 12, y: 0 }, to: 'dungeon', arrival: { x: 12, y: 38 } },
+      { at: { x: 11, y: 0 }, to: 'dungeon', arrival: { x: 51, y: 94 } },
+      { at: { x: 12, y: 0 }, to: 'dungeon', arrival: { x: 52, y: 94 } },
       { at: { x: 11, y: 23 }, to: 'wastes', arrival: { x: 11, y: 1 } },
       { at: { x: 12, y: 23 }, to: 'wastes', arrival: { x: 12, y: 1 } },
     ],

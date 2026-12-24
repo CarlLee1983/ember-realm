@@ -6,16 +6,15 @@ import { paintHallFloor } from './hall-floor'
 import { project } from './iso'
 import { lightPool } from './map-decor'
 
-// 主廳兩道獨立牆段沿用實牆占格。留空的台面仍然擋路，兩端才放火盆與器械。
 export const fixtureSize = {
   lamp: 54, ore: 54, pillar: 83, statue: 76, 'watch-fire': 42, anvil: 46, 'weapon-rack': 61,
 }
 type Fixture = keyof typeof fixtureSize
-// 以主道兩旁（x=11、12）為對稱軸，由外往內排。
-const benches: { y: number; start: number; props: (Fixture | undefined)[] }[] = [
-  { y: 10, start: 9, props: ['watch-fire', 'statue'] },
-  { y: 26, start: 4, props: ['weapon-rack', undefined, 'anvil', undefined, 'watch-fire'] },
-]
+// 地城 1F 主路兩側的牆面陳設：北口內側的守衛像，南段的鍛造台。
+const benches: readonly (Tile & { prop: Fixture })[] = ([
+  [36, 4, 'watch-fire'], [37, 4, 'statue'], [44, 4, 'statue'], [45, 4, 'watch-fire'],
+  [46, 82, 'weapon-rack'], [47, 82, 'anvil'], [48, 82, 'watch-fire'], [55, 82, 'watch-fire'], [56, 82, 'anvil'], [57, 82, 'weapon-rack'],
+] as const).map(([x, y, prop]) => ({ x, y, prop }))
 
 const floorIds = ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const
 export type DungeonFloorId = typeof floorIds[number]
@@ -86,12 +85,10 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
       (isWallCell(map, x, y + 1) ? 4 : 0) |
       (isWallCell(map, x - 1, y) ? 8 : 0)
 
-    const offset = Math.min(x, 23 - x)
-    const bench = id === 'dungeon' && benches.find(b =>
-      b.y === y && offset >= b.start && offset < b.start + b.props.length)
+    const bench = id === 'dungeon' && benches.find(b => b.x === x && b.y === y)
     const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
     if (bench) {
-      walls.push({ x, y, floorId, plinth: true, prop: bench.props[offset - bench.start], height: 24, pier: false, mask, edges })
+      walls.push({ x, y, floorId, plinth: true, prop: bench.prop, height: 24, pier: false, mask, edges })
       continue
     }
     // 前景牆若蓋住傳送門，沿門口切低。保留實牆與碰撞，不靠玩家走近才淡出。
@@ -406,8 +403,8 @@ export function dungeonFloor(
         ctx.restore()
       }
 
-      // 墓廊／深井積水窪與青苔邊斑（地城東蓄水池一帶亦少量出現）
-      if (((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) || (id === 'dungeon' && x >= 25 && y <= 14 && seed % 11 === 0)) {
+      // 墓廊／深井積水窪與青苔邊斑（地城東北大廳一帶亦少量出現）
+      if (((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) || (id === 'dungeon' && x >= 70 && y <= 20 && seed % 11 === 0)) {
         ctx.save()
         ctx.translate(at.x + (seed % 9 - 4), at.y + ((seed >>> 3) % 5 - 2))
         ctx.scale(1, .5)

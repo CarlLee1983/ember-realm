@@ -1,14 +1,10 @@
 import { huntingSpecialties } from '../data/hunting-specialties'
 import { items } from '../data/items'
-import { isWalkable } from './map'
-import { Pathfinder } from './pathfinding'
 import { chebyshev } from './sight'
-import { areaOf, landing, nearestPack, packsOf, routeOf } from './test-places'
-import { huntWorld } from '../data/hunts'
+import { packsOf } from './test-places'
 import { entryChance } from './loot'
 import { expect, it } from 'vitest'
 import { monsterKinds } from '../data/monsters'
-import { crowdSkeletons } from '../data/monsters-wildlife'
 import { rateRules } from '../data/rates'
 import { scaledExp } from './rates'
 import { world } from '../data/world'
@@ -110,62 +106,6 @@ it('特產沿用原掉落表，不重複抽選。蛛偏防卷、蛇偏武卷，�
   expect(chance('web-spinner', 'weapon-enhance-scroll')).toBeCloseTo(.03)
   expect(chance('fork-adder', 'armor-enhance-scroll')).toBeCloseTo(.03)
   expect(chance('ash-wolf', 'armor-enhance-scroll')).toBeCloseTo(.03)
-})
-
-const entry = landing('field', 'dungeon')
-/** 北廳：離野外入口最近的一群骷髏所佔的範圍。 */
-const northPack = nearestPack(world.maps.dungeon.monsterSpawns.filter(s => crowdSkeletons.includes(s.kind)), entry)
-const inNorthArea = areaOf(northPack)
-const inNorthHall = ({ at }: { at: { x: number; y: number } }) => inNorthArea(at)
-
-it('地城北廳是 14 隻主動骷髏，中央留通路，弓手只有 2 隻且守在兩翼', () => {
-  const hall = world.maps.dungeon.monsterSpawns.filter(inNorthHall)
-  expect(hall.map(s => s.kind).sort()).toEqual([
-    'bow-skeleton', 'bow-skeleton', 'chain-rat', 'lock-jaw', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton',
-    'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'shield-skeleton', 'shield-skeleton', 'shield-skeleton',
-  ])
-  const passages = world.maps.field.portals.filter(p => p.to === 'dungeon').flatMap(p =>
-    world.maps.dungeon.portals.filter(exit => exit.to === 'ferry').map(exit => routeOf(world.maps.dungeon, p.arrival, exit.at)))
-  const aside = (at: { x: number; y: number }) => Math.min(...passages.flat().map(tile => chebyshev(tile, at)))
-  for (const { kind, at } of hall) {
-    expect(monsterKinds[kind].behaviour).toBe(crowdSkeletons.includes(kind) ? 'aggressive' : 'passive')
-    expect(aside(at), kind).toBeGreaterThan(0)
-  }
-  const [left, right] = hall.filter(s => s.kind === 'bow-skeleton').map(s => s.at)
-  expect(Math.min(aside(left), aside(right))).toBeGreaterThanOrEqual(9)
-  // 兩名弓手分在通路兩側：彼此的距離不小於各自離通路的距離相加。
-  expect(chebyshev(left, right)).toBeGreaterThanOrEqual(aside(left) + aside(right))
-})
-
-it('從入口側貼近北廳每一隻骷髏，都在下一廳主動怪的初始警戒距離外', () => {
-  const map = world.maps.dungeon
-  const skeletons = map.monsterSpawns.filter(s => inNorthHall(s) && crowdSkeletons.includes(s.kind))
-  const threats = map.monsterSpawns.filter(s => !inNorthHall(s) && monsterKinds[s.kind].behaviour === 'aggressive')
-  for (const { at } of skeletons) {
-    const front = [-1, 0, 1].map(dx => ({ x: at.x + dx, y: at.y - 1 })).filter(tile => isWalkable(map, tile))
-    expect(front.length).toBeGreaterThan(0)
-    for (const { x, y } of front) {
-      // 主動怪以直線距離索敵，隔牆也會追擊。
-      for (const threat of threats) {
-        const distance = Math.hypot(threat.at.x - x, threat.at.y - y)
-        expect(distance, threat.kind + ' → ' + x + ',' + y).toBeGreaterThan(monsterKinds[threat.kind].sightRange)
-      }
-    }
-  }
-})
-
-it('北廳的生成點與同圖其他生成點至少相隔 3 格，且都能從入口走到', () => {
-  const map = huntWorld.maps.dungeon
-  const finder = new Pathfinder(map)
-  const spawns = map.monsterSpawns
-  for (const spawn of spawns.filter(inNorthHall)) {
-    const name = spawn.kind + ' ' + spawn.at.x + ',' + spawn.at.y
-    expect(finder.reaches(map.spawn, spawn.at), name).toBe(true)
-    for (const other of spawns) {
-      if (other === spawn) continue
-      expect(Math.max(Math.abs(other.at.x - spawn.at.x), Math.abs(other.at.y - spawn.at.y)), name + ' → ' + other.kind).toBeGreaterThanOrEqual(3)
-    }
-  }
 })
 
 it('墓廊的食人魔有兩隻各據一方、三隻成群，附近只多一名鎖獄衛', () => {

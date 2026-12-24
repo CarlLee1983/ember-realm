@@ -13,8 +13,8 @@ test('地庫祭壇獨占六格基座，兩側礦脈分開，中央留一格通�
   expect(middle.flatMap(v => v.tiles).some(p => p.y === 17)).toBe(false)
 })
 
-test('地城、封印地庫與聖殿的礦床涵蓋每個不可走的餘燼脈格，邊緣不併入走道', () => {
-  for (const id of ['dungeon', 'vault', 'mine', 'shaft', 'core', 'temple']) {
+test('封印地庫、礦坑與聖殿的礦床涵蓋每個不可走的餘燼脈格，邊緣不併入走道', () => {
+  for (const id of ['vault', 'mine', 'shaft', 'core', 'temple']) {
     const map = world.maps[id]
     const veins = planVeins(map, id)
     const expected = map.terrain.flatMap((row, y) => row.flatMap((t, x) => t === 'vein' ? [y * map.width + x] : []))

@@ -136,10 +136,10 @@ it('舊燈鏡連到四種塔內獵物與六職徽戒，41 級的回報地點仍�
   }
 })
 
-it('地城北廳的骷髏只借用形態插圖，保留一般怪的掉落與連結', () => {
-  const north = filterBook(catalog.monsters, { q: '地城北廳', zone: '地城' })
+it('地城的骷髏只借用形態插圖，保留一般怪的掉落與連結', () => {
+  const dungeon = filterBook(catalog.monsters, { q: '地城', zone: '地城' })
   for (const [id, form] of [['rust-skeleton', 'bone-swordsman'], ['shield-skeleton', 'bone-guard'], ['bow-skeleton', 'bone-archer']]) {
-    const entry = north.find(e => e.id === id)!
+    const entry = dungeon.find(e => e.id === id)!
     expect(entry.image).toBe('/illustrations/forms/' + form + '.png')
     expect(entry.detailImage).toBe('/motion/forms/' + form + '.png')
     expect(entry.group).not.toBe('卷軸獵物')
@@ -149,9 +149,9 @@ it('地城北廳的骷髏只借用形態插圖，保留一般怪的掉落與連�
   expect(filterBook(catalog.monsters, { q: '東翼' }).map(m => m.id)).toEqual(['kiln-ogre'])
 })
 
-it('探路和食人魔圖卡都標明墓廊入口，避免在地城主廳找食人魔', () => {
+it('探路和食人魔圖卡都標明墓廊入口，避免在地城 1F 找食人魔', () => {
   const zone = catalog.zones.find(z => z.id === 'dungeon')!
   // 手寫攻略只寫樓層，往沉鐘墓廊要經過廢爐鍛坊。
-  expect(zone.lines).toContainEqual(['探路', expect.stringMatching(/地城北廳.*骷髏.*廢爐鍛坊.*褐鬃蠻妖.*廢爐鍛坊，再下到沉鐘墓廊.*東翼.*爐腹食人魔/)])
+  expect(zone.lines).toContainEqual(['探路', expect.stringMatching(/地城的三種骷髏.*廢爐鍛坊.*褐鬃蠻妖.*廢爐鍛坊，再下到沉鐘墓廊.*東翼.*爐腹食人魔/)])
   expect(filterBook(catalog.monsters, { q: '下到廢爐鍛坊' }).map(m => m.id)).toContain('kiln-ogre')
 })

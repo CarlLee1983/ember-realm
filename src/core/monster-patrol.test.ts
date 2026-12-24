@@ -11,7 +11,7 @@ import { createGame } from './game'
 import { parseMap, type GameMap } from './map'
 import { chebyshev } from './sight'
 import { allySkills, castOn } from './test-allies'
-import { gateTo, landing, routeOf } from './test-places'
+import { landing, routeOf } from './test-places'
 import { bossKind, collectUntil, createGameWithCharacter, gameOptionsOf, monsterKind, testSkills } from './test-support'
 import { toWorld, withOverland } from './overland'
 
@@ -141,7 +141,9 @@ it('地城的飛行怪和化身獵物也會巡邏，遠處獵物休眠', () => {
   const entry = landing('field', 'dungeon')
   const quarry = hunts.filter(h => h.mapId === 'dungeon').sort((a, b) => chebyshev(a.at, entry) - chebyshev(b.at, entry))
   expect(quarry.length).toBeGreaterThan(1)
-  const game = arrive('dungeon', entry.x, entry.y)
+  // 站在較近那隻獵物的死路外側。
+  const near = routeOf(huntWorld.maps.dungeon, entry, quarry[0]!.at).at(-6)!
+  const game = arrive('dungeon', near.x, near.y)
   const start = game.snapshot().monsters
   const moved = new Set<string>()
   function watch(watched: typeof game, homes: typeof start) {
@@ -281,14 +283,12 @@ it('地獄犬先預警四格，獄火吐息命中後追近肉搏', () => {
   expect(collectUntil(game, found => found.some(melee), 5000).some(melee)).toBe(true)
 })
 
-/** 從野外入口往廢爐鍛坊的路線，與最後一段大路的起點。 */
-const downRoute = routeOf(huntWorld.maps.dungeon, landing('field', 'dungeon'), gateTo('dungeon', 'foundry').at)
-const roadStart = downRoute.map(({ x, y }) => huntWorld.maps.dungeon.terrain[y][x] === 'road').lastIndexOf(false) + 1
+/** 從野外入口走到廢爐鍛坊下樓口旁的路線。 */
+const downRoute = routeOf(huntWorld.maps.dungeon, landing('field', 'dungeon'), landing('foundry', 'dungeon'))
 
-it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城通往廢爐鍛坊的大路，不會引來中廳怪', delay => {
-  const from = downRoute[roadStart]!
-  const to = landing('foundry', 'dungeon')
-  expect(from).not.toEqual(to)
+it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後走進地城的下樓口大廳，不會引來怪', delay => {
+  const from = downRoute.at(-10)!
+  const to = downRoute.at(-1)!
   const game = arrive('dungeon', from.x, from.y)
   game.advance(delay)
   expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)

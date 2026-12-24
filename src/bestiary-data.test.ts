@@ -53,11 +53,11 @@ it('居民圖鑑能以任務物品反查老引燈人，並保留灰冠堡的委�
 
 it('按地城獵場或起始座標找一般怪，跨樓層的種類分開列出數量', () => {
   const entries = monsters()
-  const north = searchEntries(entries, '地城北廳')
-  expect(north.map(e => e.id).sort()).toEqual(['bow-skeleton', 'rust-skeleton', 'shield-skeleton'])
-  for (const [id, count] of [['rust-skeleton', 9], ['shield-skeleton', 3], ['bow-skeleton', 2]] as const) {
-    expect(north.find(e => e.id === id)?.lines).toContainEqual(['獵場', expect.stringContaining('地城北廳 ' + count + ' 隻')])
+  for (const [id, count] of [['rust-skeleton', 31], ['shield-skeleton', 12], ['bow-skeleton', 11]] as const) {
+    const found = searchEntries(entries, '地城 ' + count + ' 隻').find(e => e.id === id)
+    expect(found?.lines).toContainEqual(['獵場', expect.stringContaining('地城 ' + count + ' 隻')])
   }
+  expect(searchEntries(entries, '北廳')).toEqual([])
   const [ogre] = searchEntries(entries, '沉鐘墓廊東翼')
   expect(ogre.id).toBe('kiln-ogre')
   expect(ogre.lines).toContainEqual(['獵場', expect.stringContaining('沉鐘墓廊東翼 5 隻')])

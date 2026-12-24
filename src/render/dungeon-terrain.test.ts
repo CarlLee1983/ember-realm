@@ -27,19 +27,19 @@ for (const id of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core
 test('遠端外牆挑高，室內隔牆維持低矮，牆角加柱而直牆不加柱', () => {
   const walls = dungeonWalls(world.maps.dungeon, 'dungeon')
   const at = (x: number, y: number) => walls.find(w => w.x === x && w.y === y)!
-  expect(at(11, -1).height).toBeGreaterThan(at(8, 7).height)
-  expect(at(8, 7).pier).toBe(true)
-  expect(at(7, 7).pier).toBe(false)
-  expect(at(10, 10).pier).toBe(false)
+  expect(at(40, -1).height).toBeGreaterThan(at(37, 5).height)
+  expect(at(37, 5).pier).toBe(true)
+  expect(at(36, 5).pier).toBe(false)
+  expect(at(33, 9).pier).toBe(false)
 })
 
-test('主廳狹口以成對守衛像界定通道，南廳鍛造台不混入壁燈與高牆', () => {
+test('北口內側以成對守衛像界定通道，南段鍛造台不混入壁燈與高牆', () => {
   const walls = dungeonWalls(world.maps.dungeon, 'dungeon')
   const at = (x: number, y: number) => walls.find(w => w.x === x && w.y === y)
-  for (const x of [10, 13]) expect(at(x, 10)?.prop).toBe('statue')
-  for (const x of [11, 12]) expect(at(x, 10)).toBeUndefined()
-  for (const x of [6, 17]) expect(at(x, 26)?.prop).toBe('anvil')
-  for (const x of [8, 15]) expect(at(x, 26)?.prop).toBe('watch-fire')
+  for (const x of [37, 44]) expect(at(x, 4)?.prop).toBe('statue')
+  for (const x of [38, 43]) expect(at(x, 4)).toBeUndefined()
+  for (const x of [47, 56]) expect(at(x, 82)?.prop).toBe('anvil')
+  for (const x of [48, 55]) expect(at(x, 82)?.prop).toBe('watch-fire')
   for (const wall of walls.filter(w => w.prop)) {
     expect(terrainAt(world.maps.dungeon, wall)).toBe('building')
     expect(wall.torch).toBeUndefined()
@@ -47,7 +47,7 @@ test('主廳狹口以成對守衛像界定通道，南廳鍛造台不混入壁�
   }
 })
 
-test('地城 1F 東蓄水池一帶的積水窪不畫到廢爐鍛坊', () => {
+test('地城 1F 東北角的積水窪不畫到廢爐鍛坊', () => {
   const pools = (id: string) => {
     const colours: string[] = []
     const paint = { addColorStop: (_: number, colour: string) => colours.push(colour) }
