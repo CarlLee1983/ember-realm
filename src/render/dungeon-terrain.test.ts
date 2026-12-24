@@ -5,7 +5,7 @@ import { dungeonFloor, dungeonWalls } from './dungeon-terrain'
 import { floorTheme } from './floors'
 import { project } from './iso'
 
-for (const id of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
+for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core']) {
   test(id + ' 的牆體只落在實牆或外緣，壁燈面向走道，保留入口與深坑', () => {
     const map = world.maps[id]
     const walls = dungeonWalls(map, id)
@@ -26,43 +26,15 @@ for (const id of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core
 }
 
 test('遠端外牆挑高，室內隔牆維持低矮，牆角加柱而直牆不加柱', () => {
-  const walls = dungeonWalls(world.maps.dungeon, 'dungeon')
+  const walls = dungeonWalls(world.maps.crypt!, 'crypt')
   const at = (x: number, y: number) => walls.find(w => w.x === x && w.y === y)!
-  expect(at(40, -1).height).toBeGreaterThan(at(37, 5).height)
-  expect(at(37, 5).pier).toBe(true)
-  expect(at(36, 5).pier).toBe(false)
-  expect(at(33, 9).pier).toBe(false)
+  expect(at(0, 0).height).toBeGreaterThan(at(27, 6).height)
+  expect(at(27, 6).pier).toBe(true)
+  expect(at(26, 6).pier).toBe(false)
+  expect(at(50, 7).pier).toBe(false)
 })
 
-test('北口內側以成對守衛像界定通道，南段鍛造台不混入壁燈與高牆', () => {
-  const walls = dungeonWalls(world.maps.dungeon, 'dungeon')
-  const at = (x: number, y: number) => walls.find(w => w.x === x && w.y === y)
-  for (const x of [37, 44]) expect(at(x, 4)?.prop).toBe('statue')
-  for (const x of [38, 43]) expect(at(x, 4)).toBeUndefined()
-  for (const x of [47, 56]) expect(at(x, 82)?.prop).toBe('anvil')
-  for (const x of [48, 55]) expect(at(x, 82)?.prop).toBe('watch-fire')
-  for (const wall of walls.filter(w => w.prop)) {
-    expect(terrainAt(world.maps.dungeon, wall)).toBe('building')
-    expect(wall.torch).toBeUndefined()
-    expect(wall.height).toBeLessThan(at(7, 7)!.height)
-  }
-})
-
-test('地城 1F 東北角的積水窪不畫到廢爐鍛坊', () => {
-  const pools = (id: string) => {
-    const colours: string[] = []
-    const paint = { addColorStop: (_: number, colour: string) => colours.push(colour) }
-    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
-      get: (target, key) => key in target ? target[key] : String(key).startsWith('create') ? () => paint : () => {},
-    }) as unknown as CanvasRenderingContext2D
-    dungeonFloor(ctx, world.maps[id]!, id, [])
-    return colours.filter(colour => colour === '#0f272ec8').length
-  }
-  expect(pools('dungeon')).toBeGreaterThan(0)
-  expect(pools('foundry')).toBe(0)
-})
-
-test.each(['dungeon', 'foundry', 'crypt'])('%s 只畫一塊時略過範圍外的東西，畫出來的與整張畫時相同', id => {
+test.each(['crypt', 'vault', 'mine'])('%s 只畫一塊時略過範圍外的東西，畫出來的與整張畫時相同', id => {
   const map = world.maps[id]!
   const record = (view?: { left: number; top: number; right: number; bottom: number }) => {
     const calls: string[] = []
@@ -116,12 +88,8 @@ test('封印地庫直廊接首領房的兩側牆頂各立一根石柱示意石�
   expect(posts.map(w => [w.x, w.y, w.prop])).toEqual([[6, 16, 'pillar'], [11, 16, 'pillar']])
 })
 
-test('廢爐鍛坊沿用地城的石牆，不帶 1F 寫死座標的鍛造台與守衛像', () => {
-  expect(dungeonWalls(world.maps.foundry, 'foundry').filter(w => w.prop || w.plinth)).toEqual([])
-})
-
-test('地城、墓廊、礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
-  for (const [id, target] of [['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'], ['mine', 'shaft'], ['shaft', 'core']] as const) {
+test('墓廊、礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
+  for (const [id, target] of [['crypt', 'vault'], ['mine', 'shaft'], ['shaft', 'core']] as const) {
     const map = world.maps[id]
     const exit = map.portals.find(p => p.to === target)!.at
     const front = dungeonWalls(map, id).filter(w => w.x > exit.x && w.y > exit.y &&
@@ -151,7 +119,7 @@ for (const id of ['temple']) {
   })
 }
 
-for (const id of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const) {
+for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core'] as const) {
   test(id + ' 的牆面帶樓層主題、四向鄰接遮罩，且鐵窗或壁龕只落在一般實牆上', () => {
     const walls = dungeonWalls(world.maps[id], id)
     expect(walls.every(w => w.floorId === floorTheme(id))).toBe(true)

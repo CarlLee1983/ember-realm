@@ -34,8 +34,11 @@ import { cameraScroll } from './view-density'
 import { depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
 import { preloadImages } from './image-packs'
 import { preloadMapDecor } from './map-decor'
+import { preloadCaves } from './cave'
+import { Silhouettes } from './silhouette'
 import { CompanionViews } from './companion-views'
 import { MapLayer } from './map-layer'
+import { EnterVeil } from './enter-veil'
 import { describeDeathLoss, describeEvent } from './messages'
 import { bladeContact, hitArt, meleeFx, showHit, type Slash } from './melee-fx'
 import { labelPoint, MonsterViews } from './monster-views'
@@ -131,6 +134,7 @@ export class WorldScene extends Phaser.Scene {
   private preview!: SkillPreview
   private bossLine!: BossLine
   private castWarning!: CastWarning
+  private silhouettes!: Silhouettes
   private readonly flights: Record<Flight, number> = { arrow: 0, spell: 0 }
   private audio!: SoundPlayer
   private playerVoice!: Profile
@@ -138,6 +142,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly floated: string[] = []
   /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
   private layer!: MapLayer
+  private veil!: EnterVeil
   private bounds!: ReturnType<typeof MapLayer.boundsFor>
   private mapId = ''
   private outdoorScroll?: Point
@@ -167,6 +172,7 @@ export class WorldScene extends Phaser.Scene {
     preloadImages(this, image => {
       loadArt(this, image)
       preloadMapDecor(this, image)
+      preloadCaves(this)
     }, file => {
       const fallback = typeof file.url === 'string' && fallbackTextureUrl(file.url)
       if (fallback) this.load.image(file.key, fallback)
@@ -235,6 +241,7 @@ export class WorldScene extends Phaser.Scene {
     this.playerBars = new PlayerBars(this.add.graphics())
     this.nameTag = this.add.text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0.5, 1)
     this.companions = new CompanionViews(this)
+    this.silhouettes = new Silhouettes(this)
     this.monsters = new MonsterViews(this, this.minimap.cornerBounds)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
@@ -280,7 +287,7 @@ export class WorldScene extends Phaser.Scene {
       }
       this.sim.dispatch(groundItemId === null ? { type: 'move', to: unproject(world) } : { type: 'pick-up', groundItemId })
     })
-    this.onReady()
+    this.veil = new EnterVeil(this, this.onReady)
   }
 
   update(_time: number, delta: number) {
@@ -306,6 +313,8 @@ export class WorldScene extends Phaser.Scene {
       this.companions.reset()
     }
     const visible = this.trackView(snapshot, changed)
+    if (changed) this.veil.drop()
+    this.veil.update(this.layer.loadingRocks)
     const job = snapshot.character?.classId ?? 'warden'
     const form = snapshot.form?.id
     const { inventory } = snapshot
@@ -347,6 +356,11 @@ export class WorldScene extends Phaser.Scene {
     this.monsters.sync(this.battleFx.visibleMonsters(visible.monsters), snapshot.player.target, time, player, id => this.battleFx.pendingDamage(id), spells, this.monsterImpacts)
     const visibleItems = this.battleFx.visibleItems(snapshot.groundItems)
     this.groundItems.sync(visibleItems, this.outdoorScroll)
+    this.silhouettes.update([
+      ...[this.player.figure, ...this.companions.figures()].map(figure => ({ figure, side: 'friend' as const })),
+      ...this.monsters.figures().map(figure => ({ figure, side: 'foe' as const })),
+      ...this.groundItems.figures().map(figure => ({ figure, side: 'loot' as const })),
+    ], this.layer.walls())
     const available = presentLoot(this.sim, snapshot, visibleItems, id => this.battleFx.pendingBagged(id))
     const shown = this.battleFx.hudSnapshot(available)
     this.updateNameTag(shown, at, visible.monsters, paused ? 0 : step)
@@ -422,6 +436,7 @@ export class WorldScene extends Phaser.Scene {
       scroll: { x: camera.scrollX, y: camera.scrollY },
       monsters: this.monsters.size, npcs: this.npcs.size, items: this.groundItems.size,
       simulatedMonsters: this.frameSnapshot.monsters.length, frames: frameStats(), preparing: preparingFrames(),
+      veiledItems: this.silhouettes.count('loot'), veiled: this.veil.shown,
     }
   }
 

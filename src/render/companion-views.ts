@@ -50,6 +50,10 @@ export class CompanionViews {
     this.actors.get(id)?.attackToward(now, toward, kind, from)
   }
 
+  figures() {
+    return [...this.actors.values()].map(actor => actor.figure)
+  }
+
   frames(now: number) {
     return Object.fromEntries([...this.actors].map(([id, actor]) => [id, actor.frame(now)]))
   }

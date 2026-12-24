@@ -56,8 +56,8 @@ export function decorImages(): readonly [string,string][] {
   const props = new Set([
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
     'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
-    'portal', 'gate', 'well', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
-    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'iron-grate', 'wall-sconce', 'dungeon-bones',
+    'portal', 'gate', 'well', 'forge-dead', 'cold-anvil', 'cinder-heap', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
+    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'stairwell-down-cave', 'stairwell-up-cave', 'iron-grate', 'wall-sconce', 'dungeon-bones',
     'field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
@@ -142,7 +142,7 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     return 'terrain/ruin-0'
   }
   // 廢爐鍛坊的廢牆格就是認路地標（下樓口大廳的大爐佔 3×3），實牆裡不擺陳設。
-  if (id === 'foundry' && native.startsWith('terrain/ruin')) return size === 3 ? 'props/forge' : ['props/anvil', 'props/ore', 'props/statue'][seed % 3]
+  if (id === 'foundry' && native.startsWith('terrain/ruin')) return size === 3 ? 'props/forge-dead' : ['props/cold-anvil', 'props/cinder-heap'][seed % 2]
   if (id === 'tower') {
     if (size === 2) return tile.y === 33 || tile.y === 12 || tile.y === 23 ? 'props/pillar' : 'props/stone-wall'
     if (tile.x === 15 || tile.x === 22 && (tile.y === 14 || tile.y === 23)) return 'props/watch-fire'
@@ -560,7 +560,7 @@ function paintChannels(ctx: CanvasRenderingContext2D, id: string) {
   }
 }
 
-const regionalTint: Record<string, string> = {
+export const regionalTint: Record<string, string> = {
   dungeon: '#2d0e0450',
   sluice: '#0b243836',
   crypt: '#062c352c',

@@ -99,6 +99,11 @@ export class MonsterViews {
     burst?: { monster: MonsterSnapshot; height: number; from?: Point }
   }>()
 
+  /** 活著、畫在場上的怪物。 */
+  figures() {
+    return [...this.views.values()].filter(view => !view.defeated).map(view => view.sprite.figure)
+  }
+
   finish(id: number) {
     const view = this.views.get(id)
     if (view) view.defeated = true

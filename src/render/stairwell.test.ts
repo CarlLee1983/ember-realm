@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { isWalkable, parseMap } from '../core/map'
 import { trainingZones } from '../data/zones'
-import { stairwellArt, stairwellArtScale } from '../data/stairwell-art'
+import { isCave } from '../data/caves'
+import { caveStairwellArt, stairwellArt, stairwellArtScale } from '../data/stairwell-art'
 import { world } from '../data/world'
 import { dungeonWalls, glazeTint } from './dungeon-terrain'
 import { depthOf, project } from './iso'
@@ -59,7 +60,7 @@ test('背後不是兩格實牆、或下樓口排數不是三的切換點不嵌�
   expect(stairwells(room(walled, [[1, 1], [2, 1], [1, 2], [2, 2]], true), 'dungeon')).toEqual([])
 })
 
-test.each(everySite)('$mapId 往 $to 背後的兩格牆讓給石階：不掛火把、鐵窗、壁柱與陳設', ({ mapId, at }) => {
+test.each(everySite.filter(site => !isCave(site.mapId)))('$mapId 往 $to 背後的兩格牆讓給石階：不掛火把、鐵窗、壁柱與陳設', ({ mapId, at }) => {
   const behind = dungeonWalls(world.maps[mapId]!, mapId).filter(wall => wall.y === at.y - 1 && (wall.x === at.x || wall.x === at.x + 1))
 
   expect(behind.map(wall => [wall.gate, wall.torch, wall.alcove, wall.pilaster, wall.prop])).toEqual(Array(2).fill([true, undefined, undefined, undefined, undefined]))
@@ -90,13 +91,13 @@ test('上樓口高出地面的石階壓在自己那一格的角色下面，下�
 })
 
 /** 假場景記下每一片切片的擺法。 */
-function drawn(kind: 'up' | 'down', tint: number) {
-  const pieces: { x: number; originX: number; tint: number; wall: unknown }[] = []
+function drawn(kind: 'up' | 'down', tint: number, cave = false) {
+  const pieces: { x: number; key: string; originX: number; tint: number; wall: unknown }[] = []
   const scene = {
     textures: { get: () => ({ has: () => false, add: () => {} }) },
     add: {
-      image: (x: number) => {
-        const state = { x, originX: .5, tint: 0xffffff }
+      image: (x: number, _y: number, key: string) => {
+        const state = { x, key, originX: .5, tint: 0xffffff }
         const image = {
           state,
           setOrigin: (originX: number) => (state.originX = originX, image),
@@ -107,8 +108,8 @@ function drawn(kind: 'up' | 'down', tint: number) {
       },
     },
   }
-  drawStairwell(scene as never, { kind, rows: kind === 'down' ? 3 : 1, at: { x: 10, y: 10 }, to: 'next' }, tint,
-    (image, wall) => pieces.push({ ...(image as unknown as { state: { x: number; originX: number; tint: number } }).state, wall }))
+  drawStairwell(scene as never, { kind, rows: kind === 'down' ? 3 : 1, at: { x: 10, y: 10 }, to: 'next' }, { tint, cave },
+    (image, wall) => pieces.push({ ...(image as unknown as { state: { x: number; key: string; originX: number; tint: number } }).state, wall }))
   return pieces
 }
 
@@ -182,10 +183,20 @@ async function pixels(url: string) {
   return { width, data }
 }
 
-test('下樓的門洞裡從拱頂到地面線以下每一點都是不透明的黑', async () => {
-  const files = import.meta.glob('/public/detail/props/stairwell-down.png', { query: '?inline', import: 'default', eager: true }) as Record<string, string>
-  const { width, data } = await pixels(Object.values(files)[0]!)
-  const pieces = [...stairwellArt.down.pieces].sort((a, b) => Number(a.layer !== 'floor') - Number(b.layer !== 'floor'))
+test.each(['up', 'down'] as const)('岩壁上的 %s 樓口畫另一套切片', kind => {
+  expect(drawn(kind, 0xffffff, true).map(piece => piece.key)).toEqual(Array(caveStairwellArt[kind].pieces.length).fill(`props/stairwell-${kind}-cave`))
+  expect(drawn(kind, 0xffffff).map(piece => piece.key)).toEqual(Array(stairwellArt[kind].pieces.length).fill(`props/stairwell-${kind}`))
+})
+
+// 石塊的側面與頂面會伸到拱門右邊成一截灰磚牆；岩壁上的拱門外側要直接接岩石。拱圈與門柱最右到畫面 64。
+test.each(['up', 'down'] as const)('岩壁上的 %s 樓口在拱門右側不畫石牆', kind => {
+  for (const piece of caveStairwellArt[kind].pieces.filter(piece => piece.layer === 'cell')) expect(piece.x + piece.w / stairwellArtScale).toBeLessThanOrEqual(65)
+})
+
+test.each([['石磚', 'stairwell-down', stairwellArt], ['岩壁', 'stairwell-down-cave', caveStairwellArt]] as const)('%s下樓的門洞裡從拱頂到地面線以下每一點都是不透明的黑', async (_, file, art) => {
+  const files = import.meta.glob('/public/detail/props/*.png', { query: '?inline', import: 'default' }) as Record<string, () => Promise<string>>
+  const { width, data } = await pixels(await files[`/public/detail/props/${file}.png`]!())
+  const pieces = [...art.down.pieces].sort((a, b) => Number(a.layer !== 'floor') - Number(b.layer !== 'floor'))
   const bad: string[] = []
   let seen = 0
   // 逐一走過圖檔解析度的畫面點。門洞在牆面上的點 (x, -.5, z) 落在畫面的 ((x + .5) * 32, (x - .5) * 16 - z)。
@@ -230,10 +241,11 @@ test('嵌牆樓口的切換點不再鋪青色光暈，其他出口照舊', () =>
   expect(lit).toContainEqual(project(map.portals.find(portal => portal.to === 'ferry')!.at))
 })
 
-test('石階圖跟著地圖裝飾一起載入，切片都在圖內，整組解碼後不到 2 MB', async () => {
+test('石階圖跟著地圖裝飾一起載入，切片都在圖內，兩套解碼後不到 4 MB', async () => {
   const files = import.meta.glob('/public/{detail,illustrations}/props/stairwell-*.png', { query: '?inline', import: 'default', eager: true }) as Record<string, string>
   let decoded = 0
-  for (const [kind, { width, height, pieces }] of Object.entries(stairwellArt)) {
+  const sets = [...Object.entries(stairwellArt), ...Object.entries(caveStairwellArt).map(([kind, art]) => [kind + '-cave', art] as const)]
+  for (const [kind, { width, height, pieces }] of sets) {
     const key = 'props/stairwell-' + kind
     expect(decorImages().map(([each]) => each)).toContain(key)
     const png = atob(files[`/public/detail/${key}.png`]!.split(',')[1]!)
@@ -247,5 +259,6 @@ test('石階圖跟著地圖裝飾一起載入，切片都在圖內，整組解�
     decoded += width * height * 4
   }
   expect(stairwellArtScale).toBe(2)
-  expect(decoded).toBeLessThan(2 * 1024 * 1024)
+  // 石磚與岩壁各一套。
+  expect(decoded).toBeLessThan(4 * 1024 * 1024)
 })

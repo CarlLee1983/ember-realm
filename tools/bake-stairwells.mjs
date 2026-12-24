@@ -3,8 +3,8 @@
  * 只取用 dungeon-masonry 石面，只畫拱圈、門柱、洞內與石階，其餘牆面留透明露出遊戲自己的牆，所以石磚牆或岩壁上都成立。
  * 座標是樓口左上格的相對格座標，z 是螢幕像素；切片依格子分開，遊戲才能讓牆與角色依深度互相遮擋。
  */
-import { readFileSync, writeFileSync } from 'node:fs'
-import { deflateSync, inflateSync } from 'node:zlib'
+import { writeFileSync } from 'node:fs'
+import { png, readPng } from './png.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 /** WALL 是內牆高度，門洞不超出它。 */
@@ -12,49 +12,6 @@ const D = 2, SUB = 2, WALL = 56
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
 const hash = (x, y) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296 }
-
-function readPng(path) {
-  const file = readFileSync(path), idat = []
-  let w = 0, h = 0, n = 4
-  for (let p = 8; p < file.length;) {
-    const length = file.readUInt32BE(p), type = file.toString('ascii', p + 4, p + 8), data = file.subarray(p + 8, p + 8 + length)
-    if (type === 'IHDR') {
-      w = data.readUInt32BE(0); h = data.readUInt32BE(4); n = data[9] === 6 ? 4 : 3
-      if (data[8] !== 8 || data[12] || (data[9] !== 2 && data[9] !== 6)) throw new Error('只讀 8 位元 RGB/RGBA：' + path)
-    }
-    if (type === 'IDAT') idat.push(data)
-    p += 12 + length
-  }
-  const raw = inflateSync(Buffer.concat(idat)), px = Buffer.alloc(w * h * n), s = w * n
-  for (let y = 0; y < h; y++) {
-    const filter = raw[y * (s + 1)]
-    for (let i = 0; i < s; i++) {
-      const a = i >= n ? px[y * s + i - n] : 0, b = y ? px[(y - 1) * s + i] : 0, c = y && i >= n ? px[(y - 1) * s + i - n] : 0
-      const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c)
-      const guess = filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : filter === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0
-      px[y * s + i] = (raw[y * (s + 1) + 1 + i] + guess) & 255
-    }
-  }
-  return { w, h, n, px }
-}
-
-const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
-const crc = bytes => { let c = 0xffffffff; for (const v of bytes) c = crcTable[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
-function png(w, h, rgba) {
-  const raw = Buffer.alloc(h * (w * 4 + 1)), s = w * 4
-  for (let y = 0; y < h; y++) {
-    raw[y * (s + 1)] = 2
-    for (let i = 0; i < s; i++) raw[y * (s + 1) + 1 + i] = (rgba[y * s + i] - (y ? rgba[(y - 1) * s + i] : 0)) & 255
-  }
-  const chunk = (type, data) => {
-    const out = Buffer.alloc(12 + data.length)
-    out.writeUInt32BE(data.length, 0); out.write(type, 4); data.copy(out, 8)
-    out.writeUInt32BE(crc(out.subarray(4, 8 + data.length)), 8 + data.length)
-    return out
-  }
-  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 6
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
-}
 
 const stone = readPng(root + 'public/detail/props/dungeon-masonry.png')
 const texel = (u, v) => {
@@ -80,7 +37,8 @@ const archTop = (x, spring, rise) => {
   return Math.abs(u) < 1 ? spring + rise * Math.sqrt(1 - u * u) : -Infinity
 }
 
-function scene(kind) {
+/** cave：牆是岩壁時，門洞只留拱門、洞內與石階，石塊的側面不畫，拱門外側直接接岩石。 */
+function scene(kind, cave) {
   const down = kind === 'down'
   const spring = down ? 24 : 30, rise = down ? 20 : 18
   const front = down ? 2.5 : .5, back = -1.42
@@ -114,7 +72,7 @@ function scene(kind) {
   }
   const stepAt = (x, y, z) => z < ground(x, y)
   const solid = (x, y, z) => !!boxAt(x, y, z) || stepAt(x, y, z)
-  return { down, spring, rise, front, back, boxAt, ground, solid, steps }
+  return { cave, down, spring, rise, front, back, boxAt, ground, solid, steps }
 }
 
 /** wallFront 是視線從牆面前方撞上背後那格牆的正面。 */
@@ -194,6 +152,7 @@ function cast(s, sx, sy) {
     const wallFront = box?.part === 'gate' && airY > -.5
     // 牆頂與拱圈外的牆面留給遊戲的牆。
     if (box?.part === 'gate' && (lo > WALL - 1 || (wallFront && (lo <= 0 || ringAt(s, x, lo) >= ringWidth)))) return null
+    if (s.cave && box?.part === 'gate' && !wallFront && (x < -.3 || x > 1.3)) return null
     // 門洞貼在牆面上，依視線穿過牆面的位置分給左右兩格，才不會被鄰格的牆蓋掉。
     const layer = box && box.part !== 'kerb' ? 'cell' : !s.down && lo > 0 ? 'cell' : 'floor'
     const dy = layer === 'floor' ? 0 : box && box.part !== 'kerb' ? -1 : y < -.5 ? -1 : 0
@@ -203,8 +162,8 @@ function cast(s, sx, sy) {
   return null
 }
 
-function bake(kind) {
-  const s = scene(kind)
+function bake(kind, cave = false) {
+  const s = scene(kind, cave), name = cave ? kind + '-cave' : kind
   const left = -128, top = -160, width = 256 * D, height = 272 * D
   const layers = new Map()
   for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
@@ -260,8 +219,8 @@ function bake(kind) {
     data.set(value.map(Math.round), (j * atlasWidth + i) * 4)
   }
   const image = png(atlasWidth, atlasHeight, data)
-  for (const dir of ['detail', 'illustrations']) writeFileSync(root + 'public/' + dir + '/props/stairwell-' + kind + '.png', image)
-  console.log(kind, atlasWidth + 'x' + atlasHeight, image.length + ' bytes')
+  for (const dir of ['detail', 'illustrations']) writeFileSync(root + 'public/' + dir + '/props/stairwell-' + name + '.png', image)
+  console.log(name, atlasWidth + 'x' + atlasHeight, image.length + ' bytes')
   return {
     width: atlasWidth, height: atlasHeight,
     pieces: crops.map(({ layer, dx, dy, u, v, w, h, x0, y0 }) => ({ layer, dx, dy, u, v, w, h, x: x0 / D + left, y: y0 / D + top })),
@@ -269,19 +228,23 @@ function bake(kind) {
 }
 
 const art = { down: bake('down'), up: bake('up') }
+const caveArt = { down: bake('down', true), up: bake('up', true) }
 const piece = p => '      ' + JSON.stringify(p).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,/g, ', ').replace(/^\{/, '{ ').replace(/\}$/, ' }') + ','
-writeFileSync(root + 'src/data/stairwell-art.ts', `// 由 tools/bake-stairwells.mjs 產生，不要手改。
-import type { StairwellPiece } from './stairwell-piece'
-
-/** 圖檔像素對世界像素的倍率。 */
-export const stairwellArtScale = ${D}
-
-export const stairwellArt: Readonly<Record<'down' | 'up', { readonly width: number; readonly height: number; readonly pieces: readonly StairwellPiece[] }>> = {
-${Object.entries(art).map(([kind, a]) => `  ${kind}: {
+const table = (name, note, sets) => `/** ${note} */
+export const ${name}: Readonly<Record<'down' | 'up', { readonly width: number; readonly height: number; readonly pieces: readonly StairwellPiece[] }>> = {
+${Object.entries(sets).map(([kind, a]) => `  ${kind}: {
     width: ${a.width}, height: ${a.height},
     pieces: [
 ${a.pieces.map(piece).join('\n')}
     ],
   },`).join('\n')}
 }
-`)
+`
+writeFileSync(root + 'src/data/stairwell-art.ts', `// 由 tools/bake-stairwells.mjs 產生，不要手改。
+import type { StairwellPiece } from './stairwell-piece'
+
+/** 圖檔像素對世界像素的倍率。 */
+export const stairwellArtScale = ${D}
+
+${table('stairwellArt', '嵌在石磚牆上的樓口。', art)}
+${table('caveStairwellArt', '嵌在天然岩壁上的樓口：圖檔名多一個 -cave。', caveArt)}`)
