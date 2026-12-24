@@ -225,24 +225,24 @@ export async function walkTo(page: Page, tile: { x: number; y: number }) {
 }
 
 /** 怪物會巡邏。等玩家完成選擇指令，點擊前才取得當幀的目標和畫面座標。 */
-export async function clickNearestMonster(page: Page) {
-  const target = await page.evaluate(() => {
+export async function clickNearestMonster(page: Page, kind?: string) {
+  const target = await page.evaluate(kind => {
     const scene = window.__ember!
     const { player, monsters } = scene.snapshot()
     const distance = (m: { x: number; y: number }) => Math.hypot(m.x - player.x, m.y - player.y)
-    const nearest = [...monsters].sort((a, b) => distance(a) - distance(b))[0]
+    const nearest = monsters.filter(m => !kind || m.kind === kind).sort((a, b) => distance(a) - distance(b))[0]
     if (!nearest) throw new Error('場上沒有怪物可打')
     return { id: nearest.id, count: monsters.length, ...scene.clientPointOf(nearest) }
-  })
+  }, kind)
   await page.mouse.click(target.x, target.y - 5)
   return target
 }
 
-/** 點最近的怪，等到同一隻被打倒且畫面已呈現最後一刀。 */
-export async function defeatNearestMonster(page: Page) {
+/** 點最近的怪（可限定種類），等到同一隻被打倒且畫面已呈現最後一刀。 */
+export async function defeatNearestMonster(page: Page, kind?: string) {
   const kills = async () => (await messagesOf(page)).filter(line => line.startsWith('你擊倒了')).length
   const before = await kills()
-  const target = await clickNearestMonster(page)
+  const target = await clickNearestMonster(page, kind)
   await expect.poll(async () => {
     const { monsters } = await snapshotOf(page)
     return { count: monsters.length, alive: monsters.some(m => m.id === target.id) }

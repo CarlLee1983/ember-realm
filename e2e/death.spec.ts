@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { dungeonLayoutVersion, saveVersion } from '../src/core/save'
 import { nextTo } from '../src/core/test-places'
 import { enterSelectedCharacter, clickTile, emptyHotbar, noGear, snapshotOf, starterSkills } from './support'
 
@@ -25,6 +25,7 @@ const characterOf = (overrides: Record<string, unknown> = {}) => ({
 
 const saveOf = (player: { mapId: string; x: number; y: number }, character: Record<string, unknown>, gold = 5000) => ({
   version: saveVersion,
+  dungeonLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character,
   player,
