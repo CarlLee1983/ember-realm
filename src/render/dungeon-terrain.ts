@@ -451,7 +451,7 @@ export function dungeonFloor(
   }
   // 墓廊、地庫、深井與熔核補充冷暖對比的環境光暈。
   if (floorId === 'crypt') {
-    for (const p of [{ x: 16, y: 5 }, { x: 20, y: 18 }, { x: 6, y: 28 }]) lightPool(ctx, p, 145, palette.cool)
+    for (const p of [{ x: 84, y: 77 }, { x: 81, y: 81 }, { x: 8, y: 8 }]) lightPool(ctx, p, 145, palette.cool)
   } else if (floorId === 'vault') {
     for (const p of [{ x: 61, y: 13 }, { x: 37, y: 34 }, { x: 8, y: 2 }]) lightPool(ctx, p, 160, palette.cool)
   } else if (floorId === 'shaft') {

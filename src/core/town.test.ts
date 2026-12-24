@@ -46,8 +46,8 @@ describe('世界資料', () => {
   it('只有地城、廢爐鍛坊與沉鐘墓廊的下樓切換點標成下樓口', () => {
     const marked = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => portal.stairsDown).map(portal => [id, portal.to]))
 
-    // 廢爐鍛坊的下樓口佔 2×3 共六個切換點。
-    expect(marked).toEqual([['dungeon', 'foundry'], ...Array(6).fill(['foundry', 'crypt']), ['crypt', 'vault']])
+    // 廢爐鍛坊與沉鐘墓廊的下樓口各佔 2×3 共六個切換點。
+    expect(marked).toEqual([['dungeon', 'foundry'], ...Array(6).fill(['foundry', 'crypt']), ...Array(6).fill(['crypt', 'vault'])])
   })
 
   it('二十一張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
@@ -73,7 +73,7 @@ describe('世界資料', () => {
       ['sluice', '逆潮水道', 4],
       ['tower', '回燈塔', 2],
       ['highlands', '風鳴高地', 1],
-      ['crypt', '沉鐘墓廊', 2],
+      ['crypt', '沉鐘墓廊', 8],
       ['vault', '封印地庫', 2],
     ])
     for (const map of Object.values(world.maps)) {

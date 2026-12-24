@@ -18,7 +18,7 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['clay-shell', 'foundry', 82, 92, 'slag-golem'],
   ['thorn-marten', 'dungeon', 7, 13, 'slag-golem'],
   ['bone-swordsman', 'dungeon', 26, 24, 'slag-golem'],
-  ['wax-mask', 'crypt', 21, 26, 'slag-golem'],
+  ['wax-mask', 'crypt', 68, 73, 'slag-golem'],
 
   ['scorch-fang', 'wastes', 17, 4, 'ruin-golem'],
   ['cinder-crow', 'wastes', 17, 27, 'ruin-golem'],

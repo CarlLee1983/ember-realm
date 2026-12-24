@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { monsterKinds } from './data/monsters'
 import { allies, monsters, residents, searchEntries } from './bestiary-data'
+import { spawnOf } from './core/test-places'
 
 it('織網蛛的防卷特產列在前面，圖鑑不會調動實際掉寶順序', () => {
   const loot = monsterKinds['web-spinner'].loot!.entries
@@ -58,13 +59,14 @@ it('按地城獵場或起始座標找一般怪，跨樓層的種類分開列出�
   for (const [id, count] of [['rust-skeleton', 9], ['shield-skeleton', 3], ['bow-skeleton', 2]] as const) {
     expect(north.find(e => e.id === id)?.lines).toContainEqual(['獵場', expect.stringContaining('地城北廳 ' + count + ' 隻')])
   }
-  const [ogre] = searchEntries(entries, '沉鐘墓廊東翼')
+  const [ogre] = searchEntries(entries, '往後段的大廳')
   expect(ogre.id).toBe('kiln-ogre')
-  expect(ogre.lines).toContainEqual(['獵場', expect.stringContaining('沉鐘墓廊東翼 5 隻')])
-  expect(searchEntries(entries, '(36, 3)')).toContain(ogre)
+  expect(ogre.lines).toContainEqual(['獵場', expect.stringContaining('沉鐘墓廊 16 隻')])
+  const at = spawnOf('crypt', 'kiln-ogre')
+  expect(searchEntries(entries, '(' + at.x + ', ' + at.y + ')')).toContain(ogre)
   const guard = entries.find(e => e.id === 'chain-warden')!
   expect(guard.lines.filter(([label]) => label === '獵場').map(([,text]) => text)).toEqual([
-    expect.stringContaining('沉鐘墓廊 2 隻'), expect.stringContaining('封印地庫 11 隻'),
+    expect.stringContaining('沉鐘墓廊 14 隻'), expect.stringContaining('封印地庫 11 隻'),
   ])
   const boss = entries.find(e => e.id === 'forge-colossus')!
   expect(boss.lines.filter(([label]) => label === '獵場').map(([,text]) => text)).toEqual([

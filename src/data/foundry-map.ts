@@ -192,12 +192,12 @@ export const foundryMap = parseMap(
     portals: [
       { at: { x: 89, y: 20 }, to: 'dungeon', arrival: { x: 33, y: 18 } },
       { at: { x: 90, y: 20 }, to: 'dungeon', arrival: { x: 33, y: 18 } },
-      { at: { x: 6, y: 78 }, to: 'crypt', arrival: { x: 3, y: 3 }, stairsDown: true },
-      { at: { x: 7, y: 78 }, to: 'crypt', arrival: { x: 3, y: 3 }, stairsDown: true },
-      { at: { x: 6, y: 79 }, to: 'crypt', arrival: { x: 3, y: 3 }, stairsDown: true },
-      { at: { x: 7, y: 79 }, to: 'crypt', arrival: { x: 3, y: 3 }, stairsDown: true },
-      { at: { x: 6, y: 80 }, to: 'crypt', arrival: { x: 3, y: 3 }, stairsDown: true },
-      { at: { x: 7, y: 80 }, to: 'crypt', arrival: { x: 3, y: 3 }, stairsDown: true },
+      { at: { x: 6, y: 78 }, to: 'crypt', arrival: { x: 8, y: 7 }, stairsDown: true },
+      { at: { x: 7, y: 78 }, to: 'crypt', arrival: { x: 8, y: 7 }, stairsDown: true },
+      { at: { x: 6, y: 79 }, to: 'crypt', arrival: { x: 8, y: 7 }, stairsDown: true },
+      { at: { x: 7, y: 79 }, to: 'crypt', arrival: { x: 8, y: 7 }, stairsDown: true },
+      { at: { x: 6, y: 80 }, to: 'crypt', arrival: { x: 8, y: 7 }, stairsDown: true },
+      { at: { x: 7, y: 80 }, to: 'crypt', arrival: { x: 8, y: 7 }, stairsDown: true },
     ],
   },
 )

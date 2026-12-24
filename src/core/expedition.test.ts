@@ -74,7 +74,7 @@ it.each([
 
 it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均不受 NPC 阻擋', () => {
   expect(world.maps.highlands.portals.map(p => p.to)).toEqual(['field'])
-  expect(world.maps.crypt.portals.map(p => p.to)).toEqual(['foundry', 'vault'])
+  expect(world.maps.crypt.portals.map(p => p.to)).toEqual([...Array(2).fill('foundry'), ...Array(6).fill('vault')])
   expect(world.maps.vault.portals.map(p => p.to)).toEqual(['crypt', 'crypt'])
   expect(world.maps.shaft.portals.map(p => p.to)).toEqual(['mine', 'core'])
   expect(world.maps.core.portals.map(p => p.to)).toEqual(['shaft'])

@@ -93,16 +93,22 @@ test.each(['dungeon', 'foundry', 'crypt'])('%s 只畫一塊時略過範圍外的
   expect(stray).toBeUndefined()
 })
 
-test('封印地庫的冷光放在大鐘、神龕與首領房的祭壇', () => {
+test.each([
+  // 封印地庫：大鐘、神龕與首領房的祭壇。
+  ['vault', '#b078ff58', [{ x: 61, y: 13 }, { x: 37, y: 34 }, { x: 8, y: 2 }]],
+  // 沉鐘墓廊：下樓口大廳的大鐘與鑲嵌、上樓口前廳。
+  ['crypt', '#58d4c85a', [{ x: 84, y: 77 }, { x: 81, y: 81 }, { x: 8, y: 8 }]],
+] as const)('%s 的冷光放在認路物件上', (id, cool, spots) => {
   const lit: unknown[] = []
   let last: unknown
   const ctx = new Proxy({} as Record<string | symbol, unknown>, {
     get: (target, key) => key === 'translate' ? (x: number, y: number) => { last = { x, y } }
       : key in target ? target[key]
-        : String(key).startsWith('create') ? () => ({ addColorStop: (_: number, colour: string) => { if (colour === '#b078ff58') lit.push(last) } }) : () => {},
+        : String(key).startsWith('create') ? () => ({ addColorStop: (_: number, colour: string) => { if (colour === cool) lit.push(last) } }) : () => {},
   }) as unknown as CanvasRenderingContext2D
-  dungeonFloor(ctx, world.maps.vault!, 'vault', [])
-  expect(lit).toEqual([{ x: 61, y: 13 }, { x: 37, y: 34 }, { x: 8, y: 2 }].map(project))
+  dungeonFloor(ctx, world.maps[id]!, id, [])
+  expect(lit).toEqual(spots.map(project))
+  for (const spot of spots) expect(terrainAt(world.maps[id]!, spot), JSON.stringify(spot)).not.toBe('building')
 })
 
 test('封印地庫直廊接首領房的兩側牆頂各立一根石柱示意石拱門', () => {

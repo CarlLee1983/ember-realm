@@ -3,9 +3,8 @@ import { huntWorld } from '../data/hunts'
 import { trainingZones } from '../data/zones'
 import { world } from '../data/world'
 import { isWalkable, portalAt, terrainAt, type GameMap, type Tile } from './map'
-import { withOverland } from './overland'
 import { chebyshev } from './sight'
-import { aggressive, crowding, gameAt, reach, sealed, steps } from './test-layout'
+import { aggressive, checkLair, clickStairs, crowding, gameAt, largeLandmarks, measureDeadEnd, reach, sealed, steps } from './test-layout'
 import { beside, landing, packsOf, routeOf, spawnOf } from './test-places'
 import { collectUntil } from './test-support'
 import { distancesFrom } from './world-paths'
@@ -48,12 +47,7 @@ describe('四層相連', () => {
   })
 
   it.each(downs)('正式世界裡點 2×3 下樓口的 (%o) 走得下去', cell => {
-    // 戶外世界的尋路把切換點當牆，只開點到的那一格；左上角那格的鄰格全是牆或切換點。
-    const start = routeOf(foundry, landing('dungeon', 'foundry'), cell).filter(tile => !portalAt(foundry, tile)).at(-4)!
-    const game = gameAt('foundry', start, { world: withOverland(huntWorld), random: () => 0.999 })
-    expect(game.dispatch({ type: 'move', to: cell })).toEqual({ ok: true })
-    collectUntil(game, events => events.some(event => event.type === 'map-changed'), 3000)
-    expect(game.snapshot()).toMatchObject({ mapId: 'crypt' })
+    expect(clickStairs('foundry', foundry, landing('dungeon', 'foundry'), cell)).toEqual({ result: { ok: true }, mapId: 'crypt' })
   })
 
   it.each([...links, ...links.map(([above, below]) => [below, above] as const)])('從 %s 走上切換點到 %s', (from, to) => {
@@ -90,8 +84,7 @@ describe('廢爐鍛坊的格局', () => {
   })
 
   it('下樓口大廳有佔 3×3 格的地標', () => {
-    const blocks = foundry.terrain.flatMap((row, y) => row.flatMap((_, x) =>
-      [0, 1, 2].every(j => [0, 1, 2].every(i => terrainAt(foundry, { x: x + i, y: y + j }) === 'ruin')) ? [{ x: x + 1, y: y + 1 }] : []))
+    const blocks = largeLandmarks(foundry)
     expect(blocks).toHaveLength(1)
     expect(Math.min(...downs.map(at => chebyshev(at, blocks[0]!)))).toBeLessThanOrEqual(5)
   })
@@ -110,11 +103,10 @@ describe('廢爐鍛坊的格局', () => {
     expect(steps(cut, ups[0]!, downs[0]!)).toBeLessThanOrEqual(145)
   })
 
-  it.each(deadEnds)('死路末端 ($tip.x, $tip.y) 回岔路口不超過 10 秒', ({ junction, middle, tip }) => {
-    // 切掉中段就到不了末端，證明這是死路。
-    expect(() => routeOf(sealed(foundry, middle), junction, tip)).toThrow()
-    // 正式冒險每格 240 毫秒。
-    expect(steps(foundry, tip, junction) * 240).toBeLessThanOrEqual(10_000)
+  it.each(deadEnds)('死路末端 ($tip.x, $tip.y) 回岔路口不超過 10 秒', end => {
+    const { cutOff, backMs } = measureDeadEnd(foundry, end)
+    expect(cutOff).toBe(true)
+    expect(backMs).toBeLessThanOrEqual(10_000)
   })
 })
 
@@ -163,22 +155,12 @@ describe('廢爐鍛坊的怪物配置', () => {
     const at = spawnOf('foundry', 'hunt-clay-shell')
     const end = deadEnds.find(({ tip }) => chebyshev(tip, at) <= 1)!
     expect(end).toBeDefined()
+    const entrances = [landing('dungeon', 'foundry'), landing('crypt', 'foundry')]
+    for (const entrance of entrances) expect(isWalkable(foundry, entrance) && !portalAt(foundry, entrance)).toBe(true)
     // 從岔路口封住整條死路，裡面只有陶甲。
-    const mouth = routeOf(foundry, end.junction, end.tip)[6]!
-    const reached = distancesFrom(sealed(foundry, mouth), [ups[0]!])
-    expect(spawns.filter(spawn => !reached.has(spawn.at.x + ',' + spawn.at.y))).toEqual([expect.objectContaining({ at })])
-    // 死路範圍從這個路口到末端（離末端的步數不超過路口）；岔路口大廳不算。
-    const fromTip = distancesFrom(foundry, [end.tip])
-    const inside = [...fromTip].filter(([, walked]) => walked <= fromTip.get(mouth.x + ',' + mouth.y)!)
-      .map(([key]) => { const [x, y] = key.split(',').map(Number); return { x: x!, y: y! } })
-    for (const other of spawns.filter(other => other.at !== at)) {
-      for (const tile of inside) expect(chebyshev(other.at, tile), JSON.stringify([other.at, tile])).toBeGreaterThan(reach(other))
-    }
-    for (const entrance of [landing('dungeon', 'foundry'), landing('crypt', 'foundry')]) {
-      expect(isWalkable(foundry, entrance) && !portalAt(foundry, entrance)).toBe(true)
-      for (const exit of foundry.portals.map(portal => portal.at)) {
-        expect(steps(foundry, entrance, at) + steps(foundry, at, exit)).toBeGreaterThan(steps(foundry, entrance, exit))
-      }
-    }
+    const lair = checkLair(foundry, spawns, at, end, 6, entrances)
+    expect(lair.lost).toEqual([expect.objectContaining({ at })])
+    expect(lair.touching).toEqual([])
+    expect(lair.shortcuts).toEqual([])
   })
 })

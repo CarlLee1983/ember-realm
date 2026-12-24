@@ -3,7 +3,7 @@ import { items } from '../data/items'
 import { isWalkable } from './map'
 import { Pathfinder } from './pathfinding'
 import { chebyshev } from './sight'
-import { areaOf, landing, nearestPack, packsOf, routeOf } from './test-places'
+import { areaOf, landing, nearestPack, routeOf } from './test-places'
 import { huntWorld } from '../data/hunts'
 import { entryChance } from './loot'
 import { expect, it } from 'vitest'
@@ -168,14 +168,10 @@ it('北廳的生成點與同圖其他生成點至少相隔 3 格，且都能從�
   }
 })
 
-it('墓廊的食人魔有兩隻各據一方、三隻成群，附近只多一名鎖獄衛', () => {
+it('墓廊的各種怪隻數固定，分群由 crypt.test.ts 驗', () => {
   const { monsterSpawns } = world.maps.crypt
-  const ogres = monsterSpawns.filter(s => s.kind === 'kiln-ogre')
-  expect(packsOf(ogres).map(pack => pack.length).sort()).toEqual([1, 1, 3])
-  const neighbours = monsterSpawns.filter(s => !ogres.includes(s) && ogres.some(ogre => chebyshev(ogre.at, s.at) <= 5))
-  expect(neighbours.map(s => s.kind)).toEqual(['chain-warden'])
   const counts = Object.fromEntries([...new Set(monsterSpawns.map(s => s.kind))].map(kind => [kind, monsterSpawns.filter(s => s.kind === kind).length]))
-  expect(counts).toEqual({ 'salt-mummy': 3, 'tallow-shade': 3, 'kiln-ogre': 5, 'chain-warden': 2, riveter: 3, 'anvil-back': 3 })
+  expect(counts).toEqual({ 'salt-mummy': 16, 'tallow-shade': 16, 'kiln-ogre': 16, 'chain-warden': 14, riveter: 2, 'anvil-back': 2 })
 })
 
 it('骷髏與食人魔低閃避，有區域掉落但不搶化身獵物的卷軸；骷髏主動、約 35 秒重生、單隻收穫較少', () => {

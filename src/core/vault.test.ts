@@ -3,13 +3,12 @@ import { huntKinds, huntWorld } from '../data/hunts'
 import { world } from '../data/world'
 import { inRect, isWalkable, terrainAt, type GameMap, type Rect, type Tile } from './map'
 import { chebyshev } from './sight'
-import { aggressive, crowding, gameAt, reach, sealed, steps, walled } from './test-layout'
+import { aggressive, cellsOf, crowding, gameAt, reach, rect, sealed, steps, walkableIn, walled } from './test-layout'
 import { landing, packsOf, spawnOf } from './test-places'
 import { distancesFrom } from './world-paths'
 
 // 地城 4F「封印地庫」的格局驗收。房間與走道沒有資料可查，用白模的矩形與中段座標。
 const vault = world.maps.vault!
-const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height })
 const rooms = {
   entry: rect(58, 59, 9, 9), tombs: rect(55, 38, 13, 12), bell: rect(54, 8, 14, 12), ore: rect(32, 50, 13, 13),
   shrine: rect(30, 27, 14, 13), racks: rect(28, 4, 13, 12), statues: rect(5, 53, 13, 13), forge: rect(5, 36, 12, 10),
@@ -19,9 +18,6 @@ const hallway = rect(7, 16, 4, 6)
 const bossRoom = rect(2, 2, 14, 14)
 const quiet = [bossRoom, hallway, ante]
 
-const cellsOf = ({ x, y, width, height }: Rect): Tile[] =>
-  Array.from({ length: width * height }, (_, i) => ({ x: x + i % width, y: y + Math.floor(i / width) }))
-const walkableIn = (map: GameMap, area: Rect) => cellsOf(area).filter(tile => isWalkable(map, tile))
 const reaches = (map: GameMap, from: Tile, to: Tile) => distancesFrom(map, [from]).has(to.x + ',' + to.y)
 
 const stairs = vault.portals.filter(portal => portal.to === 'crypt').map(portal => portal.at)

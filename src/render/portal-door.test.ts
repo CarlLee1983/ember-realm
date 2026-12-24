@@ -19,8 +19,9 @@ test.each([
   ['foundry', 'dungeon', 2, 2],
   ['foundry', 'crypt', 2, 2],
   ['dungeon', 'field', 2, 2],
+  ['crypt', 'vault', 2, 2],
+  ['crypt', 'foundry', 2, 2],
   // 單格下樓口開在房間裡，正北是地板。
-  ['crypt', 'vault', 1, 0],
   ['dungeon', 'foundry', 1, 0],
 ])('%s 往 %s 的樓梯蓋過門北側的牆，仍在門前一格的角色後面', (mapId, to, width, northWalls) => {
   const map = world.maps[mapId]!
