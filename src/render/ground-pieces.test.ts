@@ -5,12 +5,12 @@ import { groundPieces, shows } from './ground-pieces'
 import { project, TILE } from './iso'
 import { groundBounds } from './map-decor'
 
-const big = Object.entries(world.maps).filter(([, map]) => map.width > 72 || map.height > 72)
+const big = Object.entries(world.maps).filter(([, map]) => map.width >= 72 || map.height >= 72)
 
-test('超過 72×72 的地圖才把地面切塊，而且都是虛空一片漆黑的地城樓層', () => {
-  expect(big.map(([id]) => id)).toContain('foundry')
+test('邊長 72 格起的地圖才把地面切塊，而且都是虛空一片漆黑的地城樓層', () => {
+  expect(big.map(([id]) => id)).toEqual(expect.arrayContaining(['foundry', 'vault']))
   for (const [id, map] of Object.entries(world.maps)) {
-    expect(groundPieces(map).length > 0, id).toBe(map.width > 72 || map.height > 72)
+    expect(groundPieces(map).length > 0, id).toBe(map.width >= 72 || map.height >= 72)
   }
   for (const [id] of big) expect(underground.has(id), id).toBe(true)
 })

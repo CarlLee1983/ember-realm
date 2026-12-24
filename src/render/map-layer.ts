@@ -17,7 +17,7 @@ import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
 import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize } from './dungeon-terrain'
 import { underground } from './floors'
 import { groundPieces, shows } from './ground-pieces'
-import { doorAt, leadsDown } from './portal-door'
+import { doorAt, doorDepth, leadsDown } from './portal-door'
 import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
 import { drawEmbeddedSprite, fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
@@ -674,7 +674,7 @@ class MapSection {
       const size = useStairs ? (down ? 104 : 92) : useWildEntrance ? 108 : city ? 90 : 75
       const originY = useStairs ? (down ? .78 : .80) : useWildEntrance ? .84 : .86
       const portalImg = this.scene.add.image(gate.x, gate.y, propKey)
-        .setOrigin(.5, originY).setDisplaySize(size, size).setDepth(depthOf(portal.at) - .25)
+        .setOrigin(.5, originY).setDisplaySize(size, size).setDepth(doorDepth(portal, door, useStairs))
       this.obstacle(portalImg, [])
       // 船塢南門下方是海面。讓警示從門外往下排，避開兩欄進場路線與左上同伴欄。
       const label = (warning ? '↑ ' : useStairs ? (down ? '↓ ' : '↑ ') : '→ ') + this.nameOfMap(portal.to) + (warning ? '　' + warning : '')

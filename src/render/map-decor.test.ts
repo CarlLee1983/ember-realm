@@ -79,8 +79,8 @@ test('擴建店舖有各自的室內裝飾，原有廣場不會套用室內配�
   }
 })
 
-test('高地獵營、墓廊和封印地庫不會誤用民宅圖', () => {
-  for (const id of ['highlands', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
+test('高地獵營、墓廊和礦區不會誤用民宅圖', () => {
+  for (const id of ['highlands', 'crypt', 'mine', 'shaft', 'core']) {
     const key = landmark(id, { x: 40, y: 21 }, 2, 'terrain/building-0')
     expect(key, id).not.toBe('terrain/building-0')
   }
@@ -144,6 +144,32 @@ test('廢爐鍛坊只在廢牆格放認路地標，下樓口大廳是大爐，�
   expect(paths.filter(([size]) => size === 3)).toEqual([[3, 'props/forge']])
   expect(paths.filter(([size]) => size === 1).map(([, path]) => path)).toEqual(expect.arrayContaining(['props/anvil', 'props/statue']))
   expect(landmark('foundry', { x: 0, y: 0 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
+})
+
+test('封印地庫每間庫房放不同的大型物件認路，首領房是柱子，實牆裡不擺陳設', () => {
+  const map = world.maps.vault
+  const marks = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
+  const found = (x0: number, y0: number, x1: number, y1: number) =>
+    [...new Set(marks.filter(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1).map(p => landmark('vault', p, p.size, 'terrain/ruin-0')))]
+  expect(found(55, 38, 67, 49)).toEqual(['props/sarcophagus'])
+  expect(found(54, 8, 67, 19)).toEqual(['props/bell'])
+  expect(found(32, 50, 44, 62)).toEqual(['props/ore'])
+  expect(found(30, 27, 43, 39)).toEqual(['props/shrine'])
+  expect(found(28, 4, 40, 15)).toEqual(['props/weapon-rack'])
+  expect(found(5, 53, 17, 65)).toEqual(['props/statue'])
+  expect(found(5, 36, 16, 45)).toEqual(['props/forge'])
+  expect(found(5, 22, 12, 29)).toEqual(['props/watch-fire'])
+  expect(found(2, 2, 15, 15)).toEqual(['props/pillar'])
+  expect(landmark('vault', { x: 0, y: 0 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
+})
+
+test('封印地庫的祭壇地紋與紫光鋪在首領房', () => {
+  const at: unknown[] = []
+  paintInteriors(new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'translate' ? (x: number, y: number) => at.push({ x, y }) : key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
+  }) as unknown as CanvasRenderingContext2D, world.maps.vault!, 'vault')
+  expect(at).toEqual(expect.arrayContaining([project({ x: 8, y: 4 }), project({ x: 8, y: 2 })]))
+  expect(at).not.toContainEqual(project({ x: 29, y: 27 }))
 })
 
 test('廢爐鍛坊的室內色調與牆面染色沿用地城', () => {
@@ -212,10 +238,10 @@ test('地圖四端在鏡頭範圍內留有角色、地名和底欄空間，高�
       bottom = offsetY + row[0]!.height
     }
     expect(bottom).toBe(height)
-    // 只算實際建立成紋理的畫布。超過 72×72 的地圖只留蓋得到菱形地面的切塊，上限約 128MB。
+    // 只算實際建立成紋理的畫布。切塊的地圖只留蓋得到菱形地面的部分，上限約 128MB。
     const pieces = groundPieces(map)
     const pixels = (pieces.length ? pieces : bounds.strips).reduce((sum, each) => sum + each.pixelWidth * each.pixelHeight, 0)
-    expect(pixels).toBeLessThanOrEqual(map.width > 72 || map.height > 72 ? 32_000_000 : 16_000_000)
+    expect(pixels).toBeLessThanOrEqual(pieces.length ? 32_000_000 : 16_000_000)
   }
 })
 

@@ -64,7 +64,7 @@ it('按地城獵場或起始座標找一般怪，跨樓層的種類分開列出�
   expect(searchEntries(entries, '(36, 3)')).toContain(ogre)
   const guard = entries.find(e => e.id === 'chain-warden')!
   expect(guard.lines.filter(([label]) => label === '獵場').map(([,text]) => text)).toEqual([
-    expect.stringContaining('沉鐘墓廊 2 隻'), expect.stringContaining('封印地庫 4 隻'),
+    expect.stringContaining('沉鐘墓廊 2 隻'), expect.stringContaining('封印地庫 11 隻'),
   ])
   const boss = entries.find(e => e.id === 'forge-colossus')!
   expect(boss.lines.filter(([label]) => label === '獵場').map(([,text]) => text)).toEqual([

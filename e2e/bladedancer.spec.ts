@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { isWalkable } from '../src/core/map'
 import { nextTo, spawnOf } from '../src/core/test-places'
+import { world } from '../src/data/world'
 import { clickTile, emptyHotbar, loadSave, noGear, snapshotOf, wardenSave } from './support'
 
 const skills = ['swift-cut', 'whirl-slash', 'triple-edge', 'finale', 'phantom-step', 'blade-frenzy', 'ember-dance-awakening']
@@ -64,7 +66,11 @@ test('迴旋斬同時命中多隻怪物，只畫一次旋斬', async ({ page }) 
 
 test('步影衝向首領，接著施放刃舞狂熱與舞燼覺醒', async ({ page }) => {
   const { x, y } = spawnOf('vault', 'forge-colossus')
-  await startDancer(page, { x: x - 5, y })
+  // 離首領五格：依西、東、南找第一個走得到的格子。
+  const start = [{ x: x - 5, y }, { x: x + 5, y }, { x, y: y + 5 }].find(tile => isWalkable(world.maps.vault!, tile))!
+  await startDancer(page, start)
+  // 起點走不到時載入會改放到鄰格，衝刺就不是從預期的距離出手。
+  expect((await snapshotOf(page)).player).toMatchObject(start)
   await lockColossus(page)
   await page.keyboard.press('Digit5')
   await expectDance(page, ['dance/step'])

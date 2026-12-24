@@ -3,6 +3,7 @@ import { world } from '../data/world'
 import { isWalkable, terrainAt } from '../core/map'
 import { dungeonFloor, dungeonWalls } from './dungeon-terrain'
 import { floorTheme } from './floors'
+import { project } from './iso'
 
 for (const id of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
   test(id + ' 的牆體只落在實牆或外緣，壁燈面向走道，保留入口與深坑', () => {
@@ -90,6 +91,23 @@ test.each(['dungeon', 'foundry', 'crypt'])('%s 只畫一塊時略過範圍外的
     return at++ >= whole.length
   })
   expect(stray).toBeUndefined()
+})
+
+test('封印地庫的冷光放在大鐘、神龕與首領房的祭壇', () => {
+  const lit: unknown[] = []
+  let last: unknown
+  const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'translate' ? (x: number, y: number) => { last = { x, y } }
+      : key in target ? target[key]
+        : String(key).startsWith('create') ? () => ({ addColorStop: (_: number, colour: string) => { if (colour === '#b078ff58') lit.push(last) } }) : () => {},
+  }) as unknown as CanvasRenderingContext2D
+  dungeonFloor(ctx, world.maps.vault!, 'vault', [])
+  expect(lit).toEqual([{ x: 61, y: 13 }, { x: 37, y: 34 }, { x: 8, y: 2 }].map(project))
+})
+
+test('封印地庫直廊接首領房的兩側牆頂各立一根石柱示意石拱門', () => {
+  const posts = dungeonWalls(world.maps.vault!, 'vault').filter(w => w.prop)
+  expect(posts.map(w => [w.x, w.y, w.prop])).toEqual([[6, 16, 'pillar'], [11, 16, 'pillar']])
 })
 
 test('廢爐鍛坊沿用地城的石牆，不帶 1F 寫死座標的鍛造台與守衛像', () => {

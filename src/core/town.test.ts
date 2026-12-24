@@ -74,7 +74,7 @@ describe('世界資料', () => {
       ['tower', '回燈塔', 2],
       ['highlands', '風鳴高地', 1],
       ['crypt', '沉鐘墓廊', 2],
-      ['vault', '封印地庫', 1],
+      ['vault', '封印地庫', 2],
     ])
     for (const map of Object.values(world.maps)) {
       for (const portal of map.portals) {
