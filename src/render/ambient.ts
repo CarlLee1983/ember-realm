@@ -2,6 +2,7 @@ import type Phaser from 'phaser'
 import { beaconLamps, replyLights } from './tower'
 import { softLight } from './soft-light'
 import type { GameMap, Point, Terrain } from '../core/map'
+import { underground } from './floors'
 import { PANEL_HEIGHT, project, VIEW } from './iso'
 import { panelDepth } from './theme'
 import { waterAccent } from './waterfront'
@@ -44,8 +45,6 @@ const lights: Record<string, [Kind, number, number][]> = {
   'props/gate': [['lamp', .18, .65], ['lamp', .82, .65], ['portal', .5, .72]],
 }
 
-const vignetteMaps = new Set(['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'])
-
 function vignetteTexture(scene: Phaser.Scene) {
   const key = 'dungeon-vignette'
   if (scene.textures.exists(key)) return key
@@ -77,7 +76,7 @@ export class Ambient {
 
   constructor(private readonly scene: Phaser.Scene, private readonly map: GameMap, private readonly id: string, streamed = false) {
     this.fx = scene.add.graphics().setDepth(map.width + map.height + 1)
-    if (vignetteMaps.has(id) && typeof scene.textures?.createCanvas === 'function') {
+    if (underground.has(id) && typeof scene.textures?.createCanvas === 'function') {
       const height = VIEW.height - PANEL_HEIGHT
       this.vignette = scene.add.image(VIEW.width / 2, height / 2, vignetteTexture(scene))
         .setDisplaySize(VIEW.width, height).setScrollFactor(0).setDepth(panelDepth - 2)
@@ -94,7 +93,7 @@ export class Ambient {
       const spot = waterAccent(this.map, id, tile, local)
       if (spot) this.add('water', spot)
     } else if (terrain === 'grass' && n % (city ? 29 : 15) === 0) this.add('leaf', project(tile))
-    else if (n % 21 === 0 && ['crypt', 'vault', 'dungeon', 'mine', 'shaft', 'core', 'temple', 'wastes', 'canyon'].includes(id))
+    else if (n % 21 === 0 && (underground.has(id) || ['temple', 'wastes', 'canyon'].includes(id)))
       this.add('ember', project(tile))
   }
 

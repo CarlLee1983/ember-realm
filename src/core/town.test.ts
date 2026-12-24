@@ -43,19 +43,21 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('只有地城與沉鐘墓廊的下樓切換點標成下樓口', () => {
+  it('只有地城、廢爐鍛坊與沉鐘墓廊的下樓切換點標成下樓口', () => {
     const marked = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => portal.stairsDown).map(portal => [id, portal.to]))
 
-    expect(marked).toEqual([['dungeon', 'crypt'], ['crypt', 'vault']])
+    // 廢爐鍛坊的下樓口佔 2×3 共六個切換點。
+    expect(marked).toEqual([['dungeon', 'foundry'], ...Array(6).fill(['foundry', 'crypt']), ['crypt', 'vault']])
   })
 
-  it('二十張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('二十一張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
       ['town', '城鎮', 2],
       ['field', '野外', 5],
       ['dungeon', '地城', 5],
+      ['foundry', '廢爐鍛坊', 8],
       ['ferry', '餘燼渡', 4],
       ['wastes', '鏽蝕荒原', 4],
       ['mine', '熄火礦坑', 5],
@@ -223,7 +225,7 @@ describe('世界資料', () => {
 
     const fieldOriginals = ['ash-beetle', 'ember-moth', 'scorch-mantis', 'ash-wolf', 'ember-crow', 'cinder-spitter', 'cinder-boar']
     const dungeonOriginals = ['slag-bat', 'magma-imp', 'slag-golem']
-    const dungeonKinds = [...new Set(['dungeon', 'crypt', 'vault'].flatMap(id => kindsOf(world.maps[id])))]
+    const dungeonKinds = [...new Set(['dungeon', 'foundry', 'crypt', 'vault'].flatMap(id => kindsOf(world.maps[id])))]
     expect(kindsOf(field)).toHaveLength(28)
     expect(kindsOf(field)).toEqual(expect.arrayContaining(fieldOriginals))
     expect(behaviours(fieldOriginals)).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])

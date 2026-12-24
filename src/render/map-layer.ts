@@ -14,7 +14,10 @@ import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type Lan
 import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
-import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize, underground } from './dungeon-terrain'
+import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize } from './dungeon-terrain'
+import { underground } from './floors'
+import { groundPieces, shows } from './ground-pieces'
+import { doorAt, leadsDown } from './portal-door'
 import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
 import { drawEmbeddedSprite, fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
@@ -198,13 +201,17 @@ class MapSection {
 
   /** 依紋理寬度分段繪製，所有分段共用地圖原點，不會重新開始鋪紋理。 */
   private drawGround() {
-    const { left, top, height, strips } = groundBounds(this.map)
+    const { left, top, strips } = groundBounds(this.map)
     const tiles = staticGround(this.map, this.mapId)
     const halls = underground.has(this.mapId)
     const walls = dungeonWalls(this.map, this.mapId)
     const veins = planVeins(this.map, this.mapId)
     const marks = seaMarks(this.mapId)
-    const ground = strips.map(({ offset, width, pixelWidth, pixelHeight }) => {
+    const pieces = groundPieces(this.map)
+    // 大地圖直接畫進小塊，每塊只畫碰得到它的東西。
+    const ground = (pieces.length ? pieces : strips.map(strip => ({ ...strip, backdrop: undefined }))).map(({ offset, offsetY, width, height, pixelWidth, pixelHeight, backdrop }) => {
+      const view = pieces.length ? { left: left + offset, top: top + offsetY, right: left + offset + width, bottom: top + offsetY + height } : undefined
+      const seen = view ? tiles.filter(({ tile }) => shows(view, project(tile), 128)) : tiles
       const canvas = document.createElement('canvas')
       canvas.width = pixelWidth
       canvas.height = pixelHeight
@@ -212,12 +219,12 @@ class MapSection {
       if (!ctx) throw new Error('無法建立地面畫布')
       ctx.save()
       ctx.scale(pixelWidth / width, pixelHeight / height)
-      ctx.translate(-offset, 0)
-      paintLandscape(this.scene, ctx, this.map, this.mapId, left, top, () => this.paintTiles(ctx, tiles))
+      ctx.translate(-offset, -offsetY)
+      paintLandscape(this.scene, ctx, this.map, this.mapId, left, top, () => this.paintTiles(ctx, seen))
       ctx.translate(-left, -top)
       if (halls) dungeonFloor(ctx, this.map, this.mapId, walls, {
         bones: this.scene.textures.exists('props/dungeon-bones') ? this.image('props/dungeon-bones') : undefined,
-      })
+      }, view)
       for (const wall of walls) {
         if (!halls) {
           const p = project(wall)
@@ -233,7 +240,7 @@ class MapSection {
       for (const mark of marks) {
         if (mark.key === 'sea-lamp') lightPool(ctx, mark, 110, '#ffb454ac')
       }
-      this.paintDetails(ctx, tiles)
+      this.paintDetails(ctx, seen)
       if (this.mapId === 'tower') {
         paintTowerSigns(ctx)
         for (const at of [{ x: 15, y: 11 }, { x: 8, y: 19 }, { x: 22, y: 19 }, { x: 12, y: 26 }, { x: 19, y: 26 }]) {
@@ -245,7 +252,7 @@ class MapSection {
         paintVein(ctx, bed, this.image('props/ore'))
         if (bed.altar) paintPlinth(ctx, bed.tiles, this.image('terrain/stone-1'), this.mapId)
       }
-      return { ctx, offset, width }
+      return { ctx, view, offset, offsetY, width, height, backdrop }
     })
     for (const mark of marks) {
       const at = project(mark)
@@ -295,20 +302,21 @@ class MapSection {
     }
     this.drawBuildings(ground.map(({ ctx }) => ctx), buildings.filter(({ tile }) =>
       !occupied.has(tile.y * this.map.width + tile.x)))
-    for (const { ctx, offset, width } of ground) {
+    for (const { ctx, offset, offsetY, width, height, backdrop } of ground) {
       ctx.restore()
-      this.install(ctx.canvas, left + offset, top, width, height)
+      if (backdrop) this.install(ctx.canvas, left + backdrop.offset, top + backdrop.offsetY, backdrop.width, backdrop.height, -1.1)
+      else this.install(ctx.canvas, left + offset, top + offsetY, width, height)
     }
   }
 
-  private install(canvas: HTMLCanvasElement, x: number, y: number, width: number, height: number) {
+  private install(canvas: HTMLCanvasElement, x: number, y: number, width: number, height: number, depth = -1) {
     // 靜態地面直接使用畫布，避免 CanvasTexture 另存整張 ImageData。
     const key = `ground-${groundCounter++}`
     const texture = this.scene.textures.create(key, canvas)
     if (!texture) throw new Error(`地面紋理鍵重複：${key}`)
     texture.add('__BASE', 0, 0, 0, canvas.width, canvas.height)
     this.groundTextures.push({ key, canvas })
-    this.track(this.scene.add.image(x, y, key).setOrigin(0, 0).setDisplaySize(width, height).setDepth(-1))
+    this.track(this.scene.add.image(x, y, key).setOrigin(0, 0).setDisplaySize(width, height).setDepth(depth))
   }
 
   private image(key: string) {
@@ -631,8 +639,7 @@ class MapSection {
     for (const portal of portals) {
       const warning = portalWarning(this.mapId, portal.to)
       const at = project(portal.at)
-      const down = (this.mapId === 'dungeon' && portal.to === 'crypt') || (this.mapId === 'crypt' && portal.to === 'vault')
-        || (this.mapId === 'mine' && portal.to === 'shaft') || (this.mapId === 'shaft' && portal.to === 'core')
+      const down = leadsDown(this.mapId, portal)
       const city = this.world ? !!this.world.maps[regionAt(this.world, this.mapId, portal.at)].settlement : !!this.map.settlement
       const isDungeonEntrance = !city && !isUnderground && portal.to === 'dungeon' && this.scene.textures.exists('props/dungeon-entrance')
       const isMineEntrance = !city && !isUnderground && portal.to === 'mine' && this.scene.textures.exists('props/mine-entrance')
@@ -656,11 +663,10 @@ class MapSection {
         glow.fillStyle(warning ? 0xffd477 : 0xb0ffff, 0.48).fillPoints(diamond(at, 0.45), true)
         glow.lineStyle(1, warning ? 0xff9a55 : 0x93fff6).strokePoints(diamond(at, .92), true)
       }
-      // 並排的兩格保留各自光圈，共用一座門及一份地名。
-      const adjacent = (dx: number) => this.map.portals.some(other =>
-        other.to === portal.to && other.at.y === portal.at.y && other.at.x === portal.at.x + dx)
-      if (adjacent(-1)) continue
-      const gate = project({ x: portal.at.x + (adjacent(1) ? .5 : 0), y: portal.at.y })
+      // 並排的格子保留各自光圈。
+      const door = doorAt(this.map.portals, portal)
+      if (!door) continue
+      const gate = project(door)
       const stairKey = down ? 'props/stairs-down' : 'props/stairs-up'
       const useStairs = isUnderground && this.scene.textures.exists(stairKey)
       const basePropKey = useStairs ? stairKey : isDungeonEntrance ? 'props/dungeon-entrance' : isMineEntrance ? 'props/mine-entrance' : city ? 'props/gate' : 'props/portal'

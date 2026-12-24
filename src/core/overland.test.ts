@@ -22,7 +22,7 @@ it('八區共用戶外座標，其餘場景與未啟用的內容世界仍獨立'
     ['marsh', 2, 186, 28, 52], ['canyon', 2, 238, 28, 52],
   ])
   expect(new Set(Object.keys(world.maps).map(id => spaceOf(world, id)))).toEqual(
-    new Set(['overland', 'dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'port', 'shoal', 'dock', 'sluice', 'tower']))
+    new Set(['overland', 'dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'port', 'shoal', 'dock', 'sluice', 'tower']))
   const point = { x: 1.25, y: 0.5 }
   expect(toLocal(world, 'field', toWorld(world, 'field', point))).toEqual(point)
   expect(regionAt(world, 'town', { x: 13, y: 19.5 })).toBe('field')
@@ -170,10 +170,10 @@ it.each([
   expect(route.get(end)).toBe(steps)
 })
 
-it('兩種世界共二十張圖、十二區與四據點，聖殿至回燈塔五段雙門逐欄互通', () => {
+it('兩種世界共二十一張圖、十二區與四據點，聖殿至回燈塔五段雙門逐欄互通', () => {
   for (const gameWorld of [baseWorld, world]) {
     const maps = Object.values(gameWorld.maps)
-    expect(maps).toHaveLength(20)
+    expect(maps).toHaveLength(21)
     expect(gameWorld.zones).toHaveLength(12)
     expect(maps.filter(m => m.settlement)).toHaveLength(4)
     for (const [from, to, left, next, bottom] of [

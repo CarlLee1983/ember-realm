@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 地城 1F（石磚監牢與骷髏外廊，東側通往沉鐘墓廊）：北廳是主動骷髏群、中段與東側是牢房魔物與熔渣蝙蝠／熔岩小鬼、南段是成群的褐鬃蠻妖，全為淺層入門生態；北端回野外，南端通往第二據點餘燼渡。 */
+/** 地城 1F（石磚監牢與骷髏外廊，東側下到廢爐鍛坊）：北廳是主動骷髏群、中段與東側是不主動攻擊的牢房魔物，全為淺層入門生態；北端回野外，南端通往第二據點餘燼渡。 */
 export const dungeonMap = parseMap(
   [
     '#::#,,,,,,==,,,,#,,,,,,#,,,###OOOOO#',
@@ -63,11 +63,7 @@ export const dungeonMap = parseMap(
     { kind: 'shield-skeleton', at: { x: 21, y: 8 } },
     { kind: 'lock-jaw', at: { x: 9, y: 1 } },
     { kind: 'chain-rat', at: { x: 14, y: 1 } },
-    // 中段牢房與東側蓄水迷廊：靠北與靠東廊的哨位縮短巡邏，讓過路者能避開中廳的警戒範圍，北廳的戰鬥也不會把牠們引來。
-    { kind: 'slag-bat', at: { x: 2, y: 13 }, patrolRadius: 1 },
-    { kind: 'magma-imp', at: { x: 17, y: 14 }, patrolRadius: 1 },
-    { kind: 'magma-imp', at: { x: 8, y: 17 } },
-    { kind: 'slag-bat', at: { x: 16, y: 17 }, patrolRadius: 1 },
+    // 中段牢房與東側蓄水迷廊：不主動攻擊的牢房魔物。
     { kind: 'bellows-tick', at: { x: 1, y: 17 } },
     { kind: 'grate-lurker', at: { x: 25, y: 8 } },
     { kind: 'tile-slime', at: { x: 22, y: 16 } },
@@ -75,20 +71,12 @@ export const dungeonMap = parseMap(
     { kind: 'chain-rat', at: { x: 1, y: 22 } },
     { kind: 'chain-rat', at: { x: 26, y: 16 } },
     { kind: 'lock-jaw', at: { x: 28, y: 21 } },
-    // 南段舊鍛坊外圍：三群褐鬃蠻妖，群與群隔開到不會一次引到兩群，也離中央通道夠遠。
-    { kind: 'brown-mane-brute', at: { x: 3, y: 27 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 4, y: 30 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 2, y: 33 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 18, y: 27 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 19, y: 30 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 32, y: 27 }, patrolRadius: 1 },
-    { kind: 'brown-mane-brute', at: { x: 32, y: 30 }, patrolRadius: 1 },
   ],
   {
     name: '地城',
     bossSpawns: [],
     portals: [
-      { at: { x: 34, y: 18 }, to: 'crypt', arrival: { x: 3, y: 3 }, stairsDown: true },
+      { at: { x: 34, y: 18 }, to: 'foundry', arrival: { x: 89, y: 22 }, stairsDown: true },
       { at: { x: 11, y: 0 }, to: 'field', arrival: { x: 11, y: 54 } },
       { at: { x: 12, y: 0 }, to: 'field', arrival: { x: 12, y: 54 } },
       { at: { x: 11, y: 39 }, to: 'ferry', arrival: { x: 11, y: 1 } },

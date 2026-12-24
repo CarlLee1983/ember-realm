@@ -175,7 +175,7 @@ it('墓廊的食人魔有兩隻各據一方、三隻成群，附近只多一名�
   const neighbours = monsterSpawns.filter(s => !ogres.includes(s) && ogres.some(ogre => chebyshev(ogre.at, s.at) <= 5))
   expect(neighbours.map(s => s.kind)).toEqual(['chain-warden'])
   const counts = Object.fromEntries([...new Set(monsterSpawns.map(s => s.kind))].map(kind => [kind, monsterSpawns.filter(s => s.kind === kind).length]))
-  expect(counts).toEqual({ 'salt-mummy': 3, 'tallow-shade': 3, 'kiln-wasp': 3, 'kiln-ogre': 5, 'chain-warden': 2, riveter: 3, 'anvil-back': 3 })
+  expect(counts).toEqual({ 'salt-mummy': 3, 'tallow-shade': 3, 'kiln-ogre': 5, 'chain-warden': 2, riveter: 3, 'anvil-back': 3 })
 })
 
 it('骷髏與食人魔低閃避，有區域掉落但不搶化身獵物的卷軸；骷髏主動、約 35 秒重生、單隻收穫較少', () => {
@@ -202,18 +202,20 @@ it('骷髏與食人魔低閃避，有區域掉落但不搶化身獵物的卷軸�
   expect(ogre.attackIntervalMs).toBeGreaterThan(monsterKinds['slag-golem'].attackIntervalMs)
 })
 
-it('地城三層生態分層：1F 骷髏與牢房怪、2F 亡靈法系與食人魔重裝、3F 純深層精銳與首領', () => {
+it('地城四層生態分層：1F 骷髏與牢房怪、2F 蠻妖、3F 亡靈法系與食人魔重裝、4F 純深層精銳與首領', () => {
   const dungeonZone = trainingZones.find(zone => zone.id === 'dungeon')!
-  const f1 = new Set(world.maps.dungeon.monsterSpawns.map(s => s.kind))
-  const f2 = new Set(world.maps.crypt.monsterSpawns.map(s => s.kind))
-  const f3 = new Set(world.maps.vault.monsterSpawns.map(s => s.kind))
-  for (const kind of dungeonZone.deep) expect(f1.has(kind), '1F 不放深層 ' + kind).toBe(false)
+  const dungeon = new Set(world.maps.dungeon.monsterSpawns.map(s => s.kind))
+  const foundry = new Set(world.maps.foundry.monsterSpawns.map(s => s.kind))
+  const crypt = new Set(world.maps.crypt.monsterSpawns.map(s => s.kind))
+  const vault = new Set(world.maps.vault.monsterSpawns.map(s => s.kind))
+  for (const kind of dungeonZone.deep) expect(dungeon.has(kind), '1F 不放深層 ' + kind).toBe(false)
   expect(world.maps.dungeon.bossSpawns).toEqual([])
-  expect([...f1]).toEqual(expect.arrayContaining(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'chain-rat', 'tile-slime', 'bellows-tick', 'lock-jaw', 'grate-lurker', 'magma-imp', 'slag-bat']))
-  for (const weak of ['chain-rat', 'tile-slime', 'bellows-tick', 'grate-lurker', 'magma-imp', 'slag-bat', 'slag-golem']) expect(f2.has(weak), '2F 不混弱怪或石像 ' + weak).toBe(false)
-  expect([...f2]).toEqual(expect.arrayContaining(['salt-mummy', 'tallow-shade', 'kiln-wasp', 'kiln-ogre', 'anvil-back', 'riveter', 'chain-warden']))
-  for (const kind of dungeonZone.shallow) expect(f3.has(kind), '3F 不放淺層 ' + kind).toBe(false)
-  expect([...f3]).toEqual(expect.arrayContaining(['slag-golem', 'hellhound', 'slag-seer', 'chain-warden']))
+  expect([...dungeon]).toEqual(expect.arrayContaining(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'chain-rat', 'tile-slime', 'bellows-tick', 'lock-jaw', 'grate-lurker']))
+  expect([...foundry].sort()).toEqual(['brown-mane-brute', 'kiln-wasp', 'magma-imp', 'slag-bat'])
+  for (const weak of ['chain-rat', 'tile-slime', 'bellows-tick', 'grate-lurker', 'magma-imp', 'slag-bat', 'slag-golem']) expect(crypt.has(weak), '3F 不混弱怪或石像 ' + weak).toBe(false)
+  expect([...crypt]).toEqual(expect.arrayContaining(['salt-mummy', 'tallow-shade', 'kiln-ogre', 'anvil-back', 'riveter', 'chain-warden']))
+  for (const kind of dungeonZone.shallow) expect(vault.has(kind), '4F 不放淺層 ' + kind).toBe(false)
+  expect([...vault]).toEqual(expect.arrayContaining(['slag-golem', 'hellhound', 'slag-seer', 'chain-warden']))
   expect(world.maps.vault.bossSpawns.map(s => s.kind)).toEqual(['forge-colossus'])
 })
 

@@ -97,17 +97,17 @@ test.describe('地城入口', () => {
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   })
 
-  test('走進野外最南端的切換點到達地城：區分主動怪與被動獵物（首領移至三樓封印地庫），腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
+  test('走進野外最南端的切換點到達地城：區分主動怪與被動獵物（首領移至四樓封印地庫），腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)
     expect(dungeon.player).toMatchObject(landing('field', 'dungeon'))
-    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat',
-      'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
+    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set([
+      'hunt-bone-swordsman', 'hunt-thorn-marten',
       'bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', 'tile-slime',
-      'rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'brown-mane-brute',
+      'rust-skeleton', 'shield-skeleton', 'bow-skeleton',
     ]))
-    const aggressive = new Set(['magma-imp', 'slag-bat', 'rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'brown-mane-brute'])
+    const aggressive = new Set(['rust-skeleton', 'shield-skeleton', 'bow-skeleton'])
     for (const monster of dungeon.monsters) {
       expect(monster.behaviour, monster.kind).toBe(aggressive.has(monster.kind) ? 'aggressive' : 'passive')
     }

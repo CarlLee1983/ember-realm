@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest'
 import { world } from '../data/world'
 import { isWalkable, terrainAt } from '../core/map'
-import { dungeonWalls } from './dungeon-terrain'
+import { dungeonFloor, dungeonWalls } from './dungeon-terrain'
+import { floorTheme } from './floors'
 
-for (const id of ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
+for (const id of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
   test(id + ' 的牆體只落在實牆或外緣，壁燈面向走道，保留入口與深坑', () => {
     const map = world.maps[id]
     const walls = dungeonWalls(map, id)
@@ -46,8 +47,57 @@ test('主廳狹口以成對守衛像界定通道，南廳鍛造台不混入壁�
   }
 })
 
+test('地城 1F 東蓄水池一帶的積水窪不畫到廢爐鍛坊', () => {
+  const pools = (id: string) => {
+    const colours: string[] = []
+    const paint = { addColorStop: (_: number, colour: string) => colours.push(colour) }
+    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (target, key) => key in target ? target[key] : String(key).startsWith('create') ? () => paint : () => {},
+    }) as unknown as CanvasRenderingContext2D
+    dungeonFloor(ctx, world.maps[id]!, id, [])
+    return colours.filter(colour => colour === '#0f272ec8').length
+  }
+  expect(pools('dungeon')).toBeGreaterThan(0)
+  expect(pools('foundry')).toBe(0)
+})
+
+test.each(['dungeon', 'foundry', 'crypt'])('%s 只畫一塊時略過範圍外的東西，畫出來的與整張畫時相同', id => {
+  const map = world.maps[id]!
+  const record = (view?: { left: number; top: number; right: number; bottom: number }) => {
+    const calls: string[] = []
+    const paint = { addColorStop: () => {} }
+    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (target, key) => key in target ? target[key] : (...args: unknown[]) => {
+        calls.push(String(key) + JSON.stringify(args))
+        return paint
+      },
+      set: (target, key, value) => {
+        if (key === 'fillStyle' && typeof value === 'string') calls.push(value)
+        target[key] = value
+        return true
+      },
+    }) as unknown as CanvasRenderingContext2D
+    dungeonFloor(ctx, map, id, dungeonWalls(map, id), {}, view)
+    return calls
+  }
+  const whole = record()
+  expect(record({ left: -1e6, top: -1e6, right: 1e6, bottom: 1e6 })).toEqual(whole)
+  const part = record({ left: -200, top: 300, right: 300, bottom: 700 })
+  expect(part.length).toBeLessThan(whole.length / 2)
+  let at = 0
+  const stray = part.find(call => {
+    while (at < whole.length && whole[at] !== call) at++
+    return at++ >= whole.length
+  })
+  expect(stray).toBeUndefined()
+})
+
+test('廢爐鍛坊沿用地城的石牆，不帶 1F 寫死座標的鍛造台與守衛像', () => {
+  expect(dungeonWalls(world.maps.foundry, 'foundry').filter(w => w.prop || w.plinth)).toEqual([])
+})
+
 test('地城、墓廊、礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
-  for (const [id, target] of [['dungeon', 'crypt'], ['crypt', 'vault'], ['mine', 'shaft'], ['shaft', 'core']] as const) {
+  for (const [id, target] of [['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'], ['mine', 'shaft'], ['shaft', 'core']] as const) {
     const map = world.maps[id]
     const exit = map.portals.find(p => p.to === target)!.at
     const front = dungeonWalls(map, id).filter(w => w.x > exit.x && w.y > exit.y &&
@@ -77,15 +127,15 @@ for (const id of ['temple']) {
   })
 }
 
-for (const id of ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const) {
+for (const id of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const) {
   test(id + ' 的牆面帶樓層主題、四向鄰接遮罩，且鐵窗或壁龕只落在一般實牆上', () => {
     const walls = dungeonWalls(world.maps[id], id)
-    expect(walls.every(w => w.floorId === id)).toBe(true)
+    expect(walls.every(w => w.floorId === floorTheme(id))).toBe(true)
     expect(walls.every(w => Number.isInteger(w.mask) && w.mask >= 0 && w.mask <= 15)).toBe(true)
     const alcoves = walls.filter(w => w.alcove)
     expect(alcoves.length).toBeGreaterThan(0)
     for (const wall of alcoves) {
-      expect(wall.alcove).toBe(id === 'dungeon' || id === 'mine' ? 'grate' : 'niche')
+      expect(wall.alcove).toBe(floorTheme(id) === 'dungeon' || id === 'mine' ? 'grate' : 'niche')
       expect(wall.pier).toBe(false)
       expect(wall.plinth).toBeFalsy()
       expect(wall.torch).toBeUndefined()

@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 地城 2F（沉鐘墓廊）：西北與北側鐘室由鹽封屍、獸脂燭魂與窯蜂盤據，東翼雙廳是爐腹食人魔與鎖獄衛，中南深處由鉚釘射手與砧背獸把守，東南石階深入封印地庫。 */
+/** 地城 3F（沉鐘墓廊）：西北與北側鐘室由鹽封屍、獸脂燭魂盤據，東翼雙廳是爐腹食人魔與鎖獄衛，中南深處由鉚釘射手與砧背獸把守，東南石階深入封印地庫。 */
 export const cryptMap = parseMap(
   [
     '########################################',
@@ -42,16 +42,13 @@ export const cryptMap = parseMap(
   ],
   { x: 3, y: 3 },
   [
-    // 西北與北側石棺鐘室（中階淺處：亡靈法系與窯蜂）
+    // 西北與北側石棺鐘室（中階淺處：亡靈法系）
     { kind: 'salt-mummy', at: { x: 8, y: 5 } },
     { kind: 'tallow-shade', at: { x: 4, y: 9 } },
-    { kind: 'kiln-wasp', at: { x: 13, y: 5 } },
     { kind: 'salt-mummy', at: { x: 6, y: 15 } },
     { kind: 'tallow-shade', at: { x: 18, y: 6 } },
-    { kind: 'kiln-wasp', at: { x: 21, y: 9 } },
     { kind: 'salt-mummy', at: { x: 10, y: 18 } },
     { kind: 'tallow-shade', at: { x: 3, y: 21 } },
-    { kind: 'kiln-wasp', at: { x: 12, y: 13 } },
     // 東翼雙廳（爐腹食人魔 ×5 + 鎖獄衛 ×1）
     { kind: 'chain-warden', at: { x: 30, y: 7 } },
     { kind: 'kiln-ogre', at: { x: 36, y: 3 } },
@@ -71,7 +68,7 @@ export const cryptMap = parseMap(
   {
     name: '沉鐘墓廊',
     portals: [
-      { at: { x: 2, y: 3 }, to: 'dungeon', arrival: { x: 33, y: 18 } },
+      { at: { x: 2, y: 3 }, to: 'foundry', arrival: { x: 7, y: 82 } },
       { at: { x: 37, y: 32 }, to: 'vault', arrival: { x: 3, y: 3 }, stairsDown: true },
     ],
   },

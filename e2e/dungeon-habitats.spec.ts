@@ -12,7 +12,11 @@ const floors = [
     ],
   },
   {
-    player: { mapId: 'crypt', ...landing('dungeon', 'crypt') }, query: '沉鐘墓廊', destination: spawnOf('crypt', 'kiln-ogre'),
+    player: { mapId: 'foundry', ...landing('dungeon', 'foundry') }, query: '廢爐鍛坊', destination: spawnOf('foundry', 'brown-mane-brute'),
+    residents: [['褐鬃蠻妖', 25, 'monsters/brown-mane-brute']],
+  },
+  {
+    player: { mapId: 'crypt', ...landing('foundry', 'crypt') }, query: '沉鐘墓廊', destination: spawnOf('crypt', 'kiln-ogre'),
     residents: [['爐腹食人魔', 5, 'monsters/kiln-ogre']],
   },
 ] as const

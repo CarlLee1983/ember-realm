@@ -144,15 +144,22 @@ it('地城的飛行怪和化身獵物也會巡邏，遠處獵物休眠', () => {
   const game = arrive('dungeon', entry.x, entry.y)
   const start = game.snapshot().monsters
   const moved = new Set<string>()
-  for (let i = 0; i < 40; i++) {
-    game.advance(100)
-    for (const m of game.snapshot().monsters) {
-      const home = start.find(other => other.id === m.id)!
-      if (m.x === home.x && m.y === home.y) continue
-      expect(Math.hypot(m.x - home.x, m.y - home.y)).toBeLessThanOrEqual(2)
-      moved.add(m.kind)
+  function watch(watched: typeof game, homes: typeof start) {
+    for (let i = 0; i < 40; i++) {
+      watched.advance(100)
+      for (const m of watched.snapshot().monsters) {
+        const home = homes.find(other => other.id === m.id)!
+        if (m.x === home.x && m.y === home.y) continue
+        expect(Math.hypot(m.x - home.x, m.y - home.y)).toBeLessThanOrEqual(2)
+        moved.add(m.kind)
+      }
     }
   }
+  watch(game, start)
+  // 飛行怪在廢爐鍛坊。
+  const door = landing('dungeon', 'foundry')
+  const below = arrive('foundry', door.x, door.y)
+  watch(below, below.snapshot().monsters)
   expect(moved.has('slag-bat')).toBe(true)
   expect(moved.has(quarry[0]!.kind)).toBe(true)
   expect(moved.has(quarry.at(-1)!.kind)).toBe(false)
@@ -274,13 +281,13 @@ it('地獄犬先預警四格，獄火吐息命中後追近肉搏', () => {
   expect(collectUntil(game, found => found.some(melee), 5000).some(melee)).toBe(true)
 })
 
-/** 從野外入口往沉鐘墓廊的路線，與最後一段大路的起點。 */
-const cryptRoute = routeOf(huntWorld.maps.dungeon, landing('field', 'dungeon'), gateTo('dungeon', 'crypt').at)
-const roadStart = cryptRoute.map(({ x, y }) => huntWorld.maps.dungeon.terrain[y][x] === 'road').lastIndexOf(false) + 1
+/** 從野外入口往廢爐鍛坊的路線，與最後一段大路的起點。 */
+const downRoute = routeOf(huntWorld.maps.dungeon, landing('field', 'dungeon'), gateTo('dungeon', 'foundry').at)
+const roadStart = downRoute.map(({ x, y }) => huntWorld.maps.dungeon.terrain[y][x] === 'road').lastIndexOf(false) + 1
 
-it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城通往沉鐘墓廊的大路，不會引來中廳怪', delay => {
-  const from = cryptRoute[roadStart]!
-  const to = landing('crypt', 'dungeon')
+it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城通往廢爐鍛坊的大路，不會引來中廳怪', delay => {
+  const from = downRoute[roadStart]!
+  const to = landing('foundry', 'dungeon')
   expect(from).not.toEqual(to)
   const game = arrive('dungeon', from.x, from.y)
   game.advance(delay)
@@ -291,34 +298,6 @@ it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城通往沉�
     expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)
   }
   expect(game.snapshot().player).toMatchObject(to)
-})
-
-it('大路旁的小鬼與蝙蝠仍在一格內巡邏，玩家走近中廳時照常追擊', () => {
-  const from = cryptRoute[roadStart]!
-  const game = arrive('dungeon', from.x, from.y, () => 0.5)
-  const guards = ['magma-imp', 'slag-bat'].map(kind => game.snapshot().monsters.filter(m => m.kind === kind)
-    .reduce((near, m) => (chebyshev(m, from) < chebyshev(near, from) ? m : near)))
-  const moved = new Set<number>()
-  for (let i = 0; i < 100; i++) {
-    game.advance(100)
-    const { monsters } = game.snapshot()
-    for (const home of guards) {
-      const m = monsters.find(other => other.id === home.id)!
-      const distance = Math.hypot(m.x - home.x, m.y - home.y)
-      expect(m.mode).toBe('idle')
-      expect(distance).toBeLessThanOrEqual(1)
-      if (distance > 0) moved.add(m.id)
-    }
-  }
-  expect(moved.size).toBe(2)
-  // 沿來路往中廳退三格。
-  game.dispatch({ type: 'move', to: cryptRoute[roadStart - 3]! })
-  game.advance(1200)
-  for (const home of guards) {
-    const guard = game.snapshot().monsters.find(m => m.id === home.id)!
-    expect(guard.mode).toBe('aggro')
-    expect(Math.hypot(guard.x - home.x, guard.y - home.y)).toBeGreaterThan(1)
-  }
 })
 
 it('同種怪的巡邏半徑各依生成點設定，未指定的仍能走到兩格外', () => {

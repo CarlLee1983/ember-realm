@@ -15,7 +15,7 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['road-bandit', 'field', 26, 5, 'scorch-mantis'],
   ['ember-claw', 'highlands', 21, 2, 'cinder-boar'],
   ['silk-glider', 'highlands', 32, 43, 'cinder-boar'],
-  ['clay-shell', 'dungeon', 33, 5, 'slag-golem'],
+  ['clay-shell', 'foundry', 82, 92, 'slag-golem'],
   ['thorn-marten', 'dungeon', 7, 13, 'slag-golem'],
   ['bone-swordsman', 'dungeon', 26, 24, 'slag-golem'],
   ['wax-mask', 'crypt', 21, 26, 'slag-golem'],
@@ -107,7 +107,7 @@ export const huntKinds: MonsterKinds = {
 // 依原地圖入口的最短步數配置，淺處群的最遠距離必須小於深處群的最近距離。
 const shallow = new Set([
   'road-bandit', 'bone-archer', 'exile-blade', 'ember-marksman',
-  'ash-moth', 'reed-eye', 'thorn-marten', 'scorch-fang', 'cinder-crow',
+  'ash-moth', 'reed-eye', 'clay-shell', 'thorn-marten', 'scorch-fang', 'cinder-crow',
   'glass-mantis', 'shade-civet', 'gilt-carapace', 'lotus-bear', 'smoke-orchid',
   'basalt-ox', 'rust-talon', 'ember-gazelle', 'iron-stupa', 'moon-horn',
   'banyan-heart', 'mirror-moon', 'harbor-bulwark',

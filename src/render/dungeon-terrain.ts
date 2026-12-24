@@ -1,5 +1,7 @@
 import type Phaser from 'phaser'
-import { isWalkable, terrainAt, type GameMap, type Tile } from '../core/map'
+import { isWalkable, terrainAt, type GameMap, type Point, type Tile } from '../core/map'
+import { floorTheme, underground } from './floors'
+import { shows, type View } from './ground-pieces'
 import { paintHallFloor } from './hall-floor'
 import { project } from './iso'
 import { lightPool } from './map-decor'
@@ -15,7 +17,11 @@ const benches: { y: number; start: number; props: (Fixture | undefined)[] }[] = 
   { y: 26, start: 4, props: ['weapon-rack', undefined, 'anvil', undefined, 'watch-fire'] },
 ]
 
-export type DungeonFloorId = 'dungeon' | 'crypt' | 'vault' | 'mine' | 'shaft' | 'core'
+const floorIds = ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const
+export type DungeonFloorId = typeof floorIds[number]
+
+/** 這張圖的地板與牆用哪一套配色；不在清單的沿用地城。 */
+const dungeonFloorId = (id: string): DungeonFloorId => floorIds.find(each => each === floorTheme(id)) ?? 'dungeon'
 export type WallAlcove = 'grate' | 'niche'
 
 export type Wall = Tile & {
@@ -30,8 +36,6 @@ export type Wall = Tile & {
   pier: boolean
   edges: number
 }
-
-export const underground = new Set(['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'])
 
 const isWallCell = (map: GameMap, x: number, y: number) => {
   if (x < 0 || y < 0 || x >= map.width || y >= map.height) {
@@ -67,7 +71,7 @@ function partitions(map: GameMap, id: string): Wall[] {
 export function dungeonWalls(map: GameMap, id: string): Wall[] {
   if (id === 'temple') return partitions(map, id)
   if (!underground.has(id)) return []
-  const floorId = id as DungeonFloorId
+  const floorId = dungeonFloorId(id)
   const walls: Wall[] = []
   for (let y = -1; y < map.height; y++) for (let x = -1; x < map.width; x++) {
     const faces = [{ x: x + 1, y }, { x, y: y + 1 }].filter(p => isWalkable(map, p))
@@ -152,8 +156,11 @@ export function dungeonFloor(
   id: string,
   walls: Wall[],
   assets: DungeonFloorAssets = {},
+  view?: View,
 ) {
-  const floorId: DungeonFloorId = id === 'crypt' || id === 'vault' || id === 'mine' || id === 'shaft' || id === 'core' ? id : 'dungeon'
+  const floorId = dungeonFloorId(id)
+  // 只畫得到這塊的才送進畫布。亂數照樣抽完，圖樣不因分塊而改變。
+  const inView = (at: Point, reach: number) => shows(view, at, reach)
   const palette = floorPalettes[floorId]
   const random = noise(826)
   ctx.save()
@@ -180,6 +187,11 @@ export function dungeonFloor(
     for (let x = 0; x < map.width * 32;) {
       const w = Math.min(map.width * 32 - x, 16 * (1 + Math.floor(random() * 3)))
       const nick = .8 + random() * 2.6
+      const dark = random() < .48, alpha = .1 + random() * .34, shine = random(), cracked = random() < .18
+      if (!inView({ x: x - y, y: (x + y) / 2 - 16 }, 64)) {
+        x += w
+        continue
+      }
       ctx.beginPath()
       ctx.moveTo(x + nick, y)
       ctx.lineTo(x + w - 1, y + .3)
@@ -189,16 +201,16 @@ export function dungeonFloor(
       ctx.lineTo(x + .4, y + 15.6)
       ctx.lineTo(x, y + nick)
       ctx.closePath()
-      ctx.fillStyle = random() < .48 ? '#0a0910a8' : floorId === 'crypt' ? '#7a9e9540' : floorId === 'vault' ? '#8c7da838' : floorId === 'shaft' ? '#6b8eb03c' : floorId === 'core' ? '#7d504438' : '#b3a38d42'
-      ctx.globalAlpha = .1 + random() * .34
+      ctx.fillStyle = dark ? '#0a0910a8' : floorId === 'crypt' ? '#7a9e9540' : floorId === 'vault' ? '#8c7da838' : floorId === 'shaft' ? '#6b8eb03c' : floorId === 'core' ? '#7d504438' : '#b3a38d42'
+      ctx.globalAlpha = alpha
       ctx.fill()
       ctx.globalAlpha = .62
       ctx.lineWidth = .9
       ctx.strokeStyle = '#07070eb0'
       ctx.stroke()
       ctx.fillStyle = '#ddd4bc32'
-      ctx.fillRect(x + nick, y + .7, random() * (w - nick), .8)
-      if (random() < .18) {
+      ctx.fillRect(x + nick, y + .7, shine * (w - nick), .8)
+      if (cracked) {
         ctx.beginPath()
         ctx.moveTo(x + nick, y)
         ctx.lineTo(x + w * .38, y + 5.5)
@@ -215,6 +227,7 @@ export function dungeonFloor(
     for (let x = 0; x < map.width; x++) {
       const t = map.terrain[y][x]
       const tx = x * 32, ty = y * 32
+      if (!inView(project({ x, y }), 64)) continue
       if (t === 'road') {
         ctx.fillStyle = palette.road
         ctx.fillRect(tx, ty, 32, 32)
@@ -318,6 +331,11 @@ export function dungeonFloor(
   // 牆角碎石與暗部投射陰影。
   for (const wall of walls) {
     const at = project(wall)
+    if (!inView(at, 128)) {
+      // 16 顆碎石的亂數照抽：每顆 3 個，地城的顏色再多 1 個。
+      for (let i = 0; i < 16 * (floorId === 'dungeon' ? 4 : 3); i++) random()
+      continue
+    }
     ctx.save()
     const shadeReach = wall.height * .95
     const shade = ctx.createRadialGradient(at.x, at.y + 13, 4, at.x, at.y + 13, shadeReach)
@@ -348,7 +366,7 @@ export function dungeonFloor(
   for (let y = 1; y < map.height - 1; y++) {
     for (let x = 1; x < map.width - 1; x++) {
       const t = map.terrain[y][x]
-      if (!isWalkable(map, { x, y }) || t === 'road') continue
+      if (!isWalkable(map, { x, y }) || t === 'road' || !inView(project({ x, y }), 64)) continue
       if (map.portals.some(p => Math.hypot(p.at.x - x, p.at.y - y) < 2.4)) continue
       const adjWalls = [[1, 0], [-1, 0], [0, 1], [0, -1]]
         .filter(([dx, dy]) => !isWalkable(map, { x: x + dx, y: y + dy })).length
@@ -389,7 +407,7 @@ export function dungeonFloor(
       }
 
       // 墓廊／深井積水窪與青苔邊斑（地城東蓄水池一帶亦少量出現）
-      if (((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) || (floorId === 'dungeon' && x >= 25 && y <= 14 && seed % 11 === 0)) {
+      if (((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) || (id === 'dungeon' && x >= 25 && y <= 14 && seed % 11 === 0)) {
         ctx.save()
         ctx.translate(at.x + (seed % 9 - 4), at.y + ((seed >>> 3) % 5 - 2))
         ctx.scale(1, .5)
@@ -422,7 +440,7 @@ export function dungeonFloor(
 
   // 雙層暖色壁火光暈（內圈明亮金橘、外圈柔和擴散）。
   for (const wall of walls) {
-    if (!wall.torch) continue
+    if (!wall.torch || !inView(project(wall.torch), 165)) continue
     lightPool(ctx, wall.torch, 165, palette.warm)
     lightPool(ctx, wall.torch, 72, '#ffd07870')
   }

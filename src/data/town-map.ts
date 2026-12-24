@@ -99,7 +99,7 @@ export const townMap = parseMap(
       { id: 'teleporter', role: 'teleporter', name: '傳送師', at: { x: 9, y: 6 } },
       { id: 'storekeeper', role: 'storekeeper', name: '倉庫管理員', at: { x: 14, y: 8 } },
       { id: 'recruiter', role: 'recruiter', name: '招募官', at: { x: 17, y: 7 }, offers: ['hearth-blade', 'hearth-bow'] },
-      { id: 'guard', role: 'guard', name: '守衛', at: { x: 13, y: 18 }, infamousLine: '我認得你……傷害溫馴生物的人，在這座城裡可不受歡迎。別惹麻煩，我盯著你。', line: '東市有刀劍和麵餅。南門外沿大路走，過狼群後東岔路通風鳴高地，繞湖能到獵營。繼續往南才是地城，東廳有石階通往沉鐘墓廊。' },
+      { id: 'guard', role: 'guard', name: '守衛', at: { x: 13, y: 18 }, infamousLine: '我認得你……傷害溫馴生物的人，在這座城裡可不受歡迎。別惹麻煩，我盯著你。', line: '東市有刀劍和麵餅。南門外沿大路走，過狼群後東岔路通風鳴高地，繞湖能到獵營。繼續往南才是地城，東廳有石階下到廢爐鍛坊，再下去是沉鐘墓廊。' },
       { id: 'hearth-smith', role: 'merchant', name: '鍛刃師', at: { x: 29, y: 4 }, stock: [
         { itemId: 'iron-sword', price: 220 },
         { itemId: 'twin-daggers', price: 190 },

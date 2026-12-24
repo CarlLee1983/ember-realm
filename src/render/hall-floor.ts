@@ -3,8 +3,13 @@ import { isWalkable, type GameMap, type Tile } from '../core/map'
 import { project } from './iso'
 import { lightPool } from './map-decor'
 
+const found = new WeakMap<GameMap, Tile[]>()
+
 // 石環至少需五格寬，先選周圍最開闊的地點，同一座廳只鋪一次。
 export function hallCenters(map: GameMap): Tile[] {
+  // 大地圖的地面分塊繪製，每塊都會問一次。
+  const known = found.get(map)
+  if (known) return known
   const candidates: (Tile & { space: number })[] = []
   for (let y = 2; y < map.height - 2; y++) {
     next: for (let x = 2; x < map.width - 2; x++) {
@@ -20,6 +25,7 @@ export function hallCenters(map: GameMap): Tile[] {
   for (const { x, y } of candidates.sort((a, b) => b.space - a.space)) {
     if (centers.every(p => Math.hypot(x - p.x, y - p.y) >= 12)) centers.push({ x, y })
   }
+  found.set(map, centers)
   return centers
 }
 
