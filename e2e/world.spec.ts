@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gateTo, landing } from '../src/core/test-places'
-import { saveVersion } from '../src/core/save'
+import { dungeonLayoutVersion, saveVersion } from '../src/core/save'
 import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
 import { world } from '../src/data/world'
 
@@ -20,6 +20,7 @@ const storageKey = 'ember-realm:adventure'
 /** 站在野外南端、離地城入口一步的 1 級劍士；最近的主動怪離這裡 6 格以上，視野碰不到。 */
 const nearDungeonSave = {
   version: saveVersion,
+  dungeonLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 54 },

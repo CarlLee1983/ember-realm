@@ -20,6 +20,7 @@ describe('世界階段新事件的訊息欄文字', () => {
 
   it('找到下樓口：說明通往哪一層', () => {
     expect(describeEvent({ type: 'stairs-found', mapId: 'dungeon', to: 'crypt', name: '沉鐘墓廊' }, nameOf)?.text).toBe('已找到通往沉鐘墓廊的下樓口')
+    expect(describeEvent({ type: 'dungeon-layout-moved' }, nameOf)?.text).toBe('地城格局已改變，你回到了本層入口')
   })
 
   it('任務進度：沒達成時只報數量，達成時提示回報', () => {

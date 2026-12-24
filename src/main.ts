@@ -71,7 +71,7 @@ const scenario = import.meta.env.DEV ? devScenario(new URLSearchParams(location.
 const { world, items, quests } = scenario ?? { world: withOverland(realWorld), items: realItems, quests: realQuests }
 
 beginAdventure((storage, activate, fail) => {
-  const gear = { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData }
+  const gear = { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData, world }
   const store = createSaveStore(storage, classes, gear)
   const stored = store.load()
   if (stored.status === 'corrupt-roster') return mountRosterRecovery(store, stored.text)

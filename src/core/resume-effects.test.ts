@@ -32,7 +32,7 @@ function saved(game: Game) {
   return save
 }
 
-const gear = { items, weaponTypes, slots: equipmentSlots, enhancement: enhancementData }
+const gear = { items, weaponTypes, slots: equipmentSlots, enhancement: enhancementData, world }
 const parse = (raw: unknown) => parseSaveText(JSON.stringify(raw), options.classes, gear)
 function roundTrip(save: SaveData) {
   const result = parseSaveText(serializeSave(save), options.classes, gear)
@@ -392,10 +392,10 @@ it('正式版既有 v8 在連續戶外世界原地重讀，保留全份舊欄位
   }
   const parsed = parse(legacy)
   if (!parsed.ok) throw new Error(parsed.detail ?? parsed.reason)
-  expect(parsed.save).toEqual({ ...legacy, experienceCurveVersion: 2 })
+  expect(parsed.save).toEqual({ ...legacy, experienceCurveVersion: 2, dungeonLayoutVersion: 2 })
   const game = createGame({ ...options, world: withOverland(world), save: parsed.save })
   expect(game.save(new Date(legacy.savedAt))).toEqual({
-    ...legacy, experienceCurveVersion: 2, character: { ...legacy.character, gender: 'male' }, resumeEffects: { buffs: [], cooldowns: [] },
+    ...legacy, experienceCurveVersion: 2, dungeonLayoutVersion: 2, character: { ...legacy.character, gender: 'male' }, resumeEffects: { buffs: [], cooldowns: [] },
   })
 })
 

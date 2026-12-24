@@ -11,6 +11,7 @@ import { monsterKinds } from '../data/monsters'
 import { skills } from '../data/skills'
 import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
+import { balanceGear } from './balance-game'
 import { createGame } from './game'
 import { mulberry32 } from './random'
 import { parseSave } from './save'
@@ -103,7 +104,7 @@ describe('用正式資料建角', () => {
       const { game } = create(classId, points)
       const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
       expect(save, classId).not.toBeNull()
-      const parsed = parseSave(JSON.parse(JSON.stringify(save)), classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
+      const parsed = parseSave(JSON.parse(JSON.stringify(save)), classes, balanceGear)
       if (!parsed.ok) throw new Error(`${classId} 的存檔讀不回來`)
 
       const reloaded = newGame(parsed.save).snapshot()
@@ -121,7 +122,7 @@ describe('用正式資料建角', () => {
       const waymark = (target: typeof game) => target.snapshot().inventory.pack.find(({ item }) => item.id === 'ember-waymark')
       expect(waymark(game), classId).toMatchObject({ quantity: 1, remainingMs: 21_600_000 })
       game.advance(10_000)
-      const parsed = parseSave(JSON.parse(JSON.stringify(game.save(new Date('2026-12-14T00:00:00.000Z')))), classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
+      const parsed = parseSave(JSON.parse(JSON.stringify(game.save(new Date('2026-12-14T00:00:00.000Z')))), classes, balanceGear)
       if (!parsed.ok) throw new Error(`${classId} 的存檔讀不回來`)
 
       expect(waymark(newGame(parsed.save)), classId).toMatchObject({ quantity: 1, remainingMs: 21_590_000 })
@@ -170,7 +171,7 @@ it('v8 存檔保留性別，缺欄位時依職業原圖決定外觀', () => {
     const save = game.save(new Date('2026-12-14T00:00:00.000Z'))
     expect(save?.version).toBe(8)
     expect(save?.character.gender).toBe(alternate)
-    const parsed = parseSave(save, classes, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
+    const parsed = parseSave(save, classes, balanceGear)
     if (!parsed.ok) throw new Error(classId)
     expect(newGame(parsed.save).snapshot().character).toEqual(game.snapshot().character)
     delete parsed.save.character.gender
@@ -227,7 +228,7 @@ describe('正式冒險的起始裝備與補給', () => {
     const now = new Date('2026-12-14T00:00:00Z')
     const save = game.save(now)!
     expect(save.inventory.equipment.weapon).toEqual([null])
-    const parsed = parseSave(JSON.parse(JSON.stringify(save)), adventureClasses, { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData })
+    const parsed = parseSave(JSON.parse(JSON.stringify(save)), adventureClasses, balanceGear)
     if (!parsed.ok) throw new Error('舊存檔讀不回來')
     const resumed = createGame({ ...options, random: mulberry32(1), save: parsed.save })
     expect(resumed.save(now)?.inventory).toEqual(save.inventory)
