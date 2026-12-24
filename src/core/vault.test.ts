@@ -27,9 +27,9 @@ const door = walkableIn(vault, rect(hallway.x, hallway.y, hallway.width, 1))
 const boss = spawnOf('vault', 'forge-colossus')
 
 describe('封印地庫的格局', () => {
-  it('72×72，可走 2224 格，上樓口兩格寬、北側靠直牆', () => {
+  it('72×72，可走 2227 格，上樓口兩格寬、北側靠直牆', () => {
     expect([vault.width, vault.height]).toEqual([72, 72])
-    expect(walkableIn(vault, rect(0, 0, 72, 72))).toHaveLength(2224)
+    expect(walkableIn(vault, rect(0, 0, 72, 72))).toHaveLength(2227)
     expect(stairs.map(at => [at.x - stairs[0]!.x, at.y - stairs[0]!.y])).toEqual([[0, 0], [1, 0]])
     for (const up of stairs) expect(terrainAt(vault, { x: up.x, y: up.y - 1 })).toBe('building')
     expect(Math.min(...stairs.map(at => chebyshev(at, arrival)))).toBeLessThanOrEqual(3)

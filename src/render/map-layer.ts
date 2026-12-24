@@ -14,10 +14,11 @@ import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type Lan
 import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
-import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize } from './dungeon-terrain'
+import { dungeonFloor, dungeonWalls, dungeonWallTexture, fixtureSize, glazeTint } from './dungeon-terrain'
 import { underground } from './floors'
 import { groundPieces, shows } from './ground-pieces'
 import { doorAt, doorDepth, leadsDown } from './portal-door'
+import { drawStairwell, stairwellLabelAt, stairwellOf, stairwells, type Stairwell } from './stairwell'
 import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
 import { drawEmbeddedSprite, fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
@@ -107,6 +108,9 @@ class MapSection {
   }
 
   private pixel?: CanvasRenderingContext2D
+
+  /** 嵌牆樓口背後兩格的牆，門洞跟著它淡出。 */
+  private readonly gateWalls = new Map<string, Phaser.GameObjects.Image>()
 
   // 前景都是未裁邊的 PNG 或牆面畫布。外層視窗建立的 PNG 無法通過 Phaser 的 instanceof 檢查。
   private alphaAt(frame: Phaser.Textures.Frame, x: number, y: number) {
@@ -281,6 +285,7 @@ class MapSection {
       const wallImage = this.scene.add.image(foot.x,foot.y,dungeonWallTexture(this.scene,wall))
         .setDisplaySize(TILE.width,height).setOrigin(.5,1-16/height).setDepth(depthOf(wall))
       this.obstacle(wallImage,[wall])
+      if (wall.gate) this.gateWalls.set(wall.x + ',' + wall.y, wallImage)
       if (wall.prop) {
         const size = fixtureSize[wall.prop]
         const propImage = this.scene.add.image(foot.x, foot.y - wall.height, 'props/' + wall.prop)
@@ -634,8 +639,28 @@ class MapSection {
     return cacheKey
   }
 
+  private drawStairwells(sites: readonly Stairwell[]) {
+    const tint = glazeTint(this.mapId)
+    for (const site of sites) {
+      // 貼地的切片不登記成前景：角色站在旁邊時不淡出。
+      drawStairwell(this.scene, site, tint, (image, wall) => {
+        if (wall) this.obstacle(image, [wall], this.gateWalls.get(wall.x + ',' + wall.y))
+        else this.track(image)
+      })
+      const down = site.kind === 'down', at = stairwellLabelAt(site.at)
+      this.track(this.scene.add
+        .text(at.x, at.y, (down ? '↓ ' : '↑ ') + this.nameOfMap(site.to), {
+          ...panelLayout.labelFont, color: down ? '#ffdc9e' : '#b7e7f5', stroke: textColors.outline, strokeThickness: 3,
+        })
+        .setOrigin(.5, 1)
+        .setDepth(panelDepth - 1))
+    }
+  }
+
   private drawPortals(portals: GameMap['portals']) {
     const isUnderground = underground.has(this.mapId)
+    const sites = stairwells(this.map, this.mapId)
+    this.drawStairwells(sites)
     for (const portal of portals) {
       const warning = portalWarning(this.mapId, portal.to)
       const at = project(portal.at)
@@ -644,6 +669,8 @@ class MapSection {
       const isDungeonEntrance = !city && !isUnderground && portal.to === 'dungeon' && this.scene.textures.exists('props/dungeon-entrance')
       const isMineEntrance = !city && !isUnderground && portal.to === 'mine' && this.scene.textures.exists('props/mine-entrance')
       const useWildEntrance = isDungeonEntrance || isMineEntrance
+      // 石階本身就標出切換點，地名另在 drawStairwells 放。
+      if (stairwellOf(sites, portal)) continue
       const glow = this.track(this.scene.add.graphics().setDepth(-0.5))
       if (isUnderground) {
         const tint = down ? 0xffa642 : 0x8cd0e8

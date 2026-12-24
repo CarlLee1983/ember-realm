@@ -5,6 +5,7 @@ import { shows, type View } from './ground-pieces'
 import { paintHallFloor } from './hall-floor'
 import { project } from './iso'
 import { lightPool } from './map-decor'
+import { behindStairwell, stairwells } from './stairwell'
 
 export const fixtureSize = {
   lamp: 54, ore: 54, pillar: 83, statue: 76, 'watch-fire': 42, anvil: 46, 'weapon-rack': 61,
@@ -27,6 +28,8 @@ export type Wall = Tile & {
   floorId?: DungeonFloorId
   plinth?: boolean
   prop?: Fixture
+  /** 這面牆上嵌著樓口：牆照畫但不掛陳設，門洞跟著它淡出。 */
+  gate?: boolean
   torch?: Tile
   alcove?: WallAlcove
   pilaster?: boolean
@@ -72,6 +75,7 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
   if (!underground.has(id)) return []
   const floorId = dungeonFloorId(id)
   const walls: Wall[] = []
+  const sites = stairwells(map, id)
   for (let y = -1; y < map.height; y++) for (let x = -1; x < map.width; x++) {
     const faces = [{ x: x + 1, y }, { x, y: y + 1 }].filter(p => isWalkable(map, p))
     if (x < 0 || y < 0) {
@@ -87,6 +91,10 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
 
     const bench = id === 'dungeon' && benches.find(b => b.x === x && b.y === y)
     const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
+    if (behindStairwell(sites, x, y)) {
+      walls.push({ x, y, floorId, gate: true, height: x <= 0 || y <= 0 ? 96 : 56, pier: false, mask, edges })
+      continue
+    }
     // 石拱門的示意：封印地庫直廊接首領房的兩側，牆頂各立一根石柱。
     if (id === 'vault' && y === 16 && (x === 6 || x === 11)) {
       walls.push({ x, y, floorId, prop: 'pillar', height: 56, pier: false, mask, edges })
@@ -467,6 +475,12 @@ const wallGlaze: Record<DungeonFloorId, { left: string; right: string; trim: str
   mine: { left: 'rgba(48,34,22,.36)', right: 'rgba(20,16,18,.60)', trim: '#a68256', moss: 'rgba(48,40,26,.24)' },
   shaft: { left: 'rgba(20,34,50,.44)', right: 'rgba(10,16,28,.66)', trim: '#789cb8', moss: 'rgba(36,64,74,.34)' },
   core: { left: 'rgba(48,22,18,.48)', right: 'rgba(20,10,12,.70)', trim: '#d4824a', moss: 'rgba(56,22,18,.26)' },
+}
+
+/** 把牆面亮面的色調釉換算成乘色，讓牆面上的石造物件跟著樓層變色而不必另存圖；110 是石面貼圖的平均亮度。 */
+export function glazeTint(mapId: string) {
+  const [r, g, b, alpha] = wallGlaze[dungeonFloorId(mapId)].left.match(/[\d.]+/g)!.map(Number) as [number, number, number, number]
+  return [r, g, b].reduce((tint, channel) => tint * 256 + Math.round(255 * (1 - alpha + alpha * channel / 110)), 0)
 }
 
 export interface DungeonWallAssets {

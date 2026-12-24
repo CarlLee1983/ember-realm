@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { canSee } from '../src/core/sight'
 import { stairsSightRange } from '../src/core/stairs'
 import { gateTo, landing, routeOf } from '../src/core/test-places'
+import { stairwells } from '../src/render/stairwell'
 import { huntWorld } from '../src/data/hunts'
 import { clickTile, loadSave, snapshotOf, wardenSave, worldPoint } from './support'
 
@@ -91,3 +92,17 @@ test('廢爐鍛坊的 2×3 下樓口也要走近看到才標出', async ({ page 
   await expect(page.getByRole('log', { name: '訊息欄' })).toContainText('已找到通往沉鐘墓廊的下樓口')
   await expect(minimap.getByText('沉鐘墓廊')).toHaveCount(1)
 })
+
+// 嵌牆樓口的門樓與石階不能攔下點擊：從正前方點任一欄的切換點都要換層。
+for (const mapId of ['dungeon', 'foundry', 'crypt', 'vault'] as const) {
+  for (const { rows, at, to } of stairwells(huntWorld.maps[mapId], mapId)) {
+    for (const [column, dx] of [['左欄', 0], ['右欄', 1]] as const) {
+      test(mapId + ' 往 ' + to + ' 的嵌牆樓口：點' + column + '的切換點走得上去', async ({ page }) => {
+        await loadSave(page, wardenSave({ player: { mapId, x: at.x + dx, y: at.y + rows } }))
+        await clickTile(page, await worldPoint(page, mapId, { x: at.x + dx, y: at.y + rows - 1 }))
+        // 換到另一張大地圖要重建整層畫面，無頭瀏覽器上可能要好幾秒。
+        await expect.poll(async () => (await snapshotOf(page)).mapId, { timeout: 20_000 }).toBe(to)
+      })
+    }
+  }
+}

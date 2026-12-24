@@ -5,11 +5,10 @@ import { depthOf } from './iso'
 export const leadsDown = (mapId: string, portal: Portal) =>
   !!portal.stairsDown || (mapId === 'mine' && portal.to === 'shaft') || (mapId === 'shaft' && portal.to === 'core')
 
-/** 並排的切換點共用一座門與一份地名：回傳門畫在哪一格，這一格不畫就回傳 null。下樓口有好幾列，門畫在靠牆的那一列。 */
+/** 並排的切換點共用一座門與一份地名：回傳門畫在哪一格，這一格不畫就回傳 null。 */
 export function doorAt(portals: readonly Portal[], portal: Portal): Point | null {
-  const adjacent = (dx: number, dy = 0) => portals.some(other =>
-    other.to === portal.to && other.at.y === portal.at.y + dy && other.at.x === portal.at.x + dx)
-  if (adjacent(-1) || (portal.stairsDown && adjacent(0, -1))) return null
+  const adjacent = (dx: number) => portals.some(other => other.to === portal.to && other.at.y === portal.at.y && other.at.x === portal.at.x + dx)
+  if (adjacent(-1)) return null
   return { x: portal.at.x + (adjacent(1) ? .5 : 0), y: portal.at.y }
 }
 
