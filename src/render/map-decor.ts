@@ -6,6 +6,7 @@ import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors } from '../data/art'
 import { BUILDING_HEIGHT, buildingCovers, PANEL_HEIGHT, project, TILE } from './iso'
 import { floorTheme, underground } from './floors'
+import { stairwellOf, stairwells } from './stairwell'
 
 const scenery: Record<string, readonly string[]> = {
   town: ['inn', 'ash-tree', 'stall', 'ash-tree', 'forge', 'lamp', 'town-sign'],
@@ -56,7 +57,7 @@ export function decorImages(): readonly [string,string][] {
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
     'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
     'portal', 'gate', 'well', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
-    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'iron-grate', 'wall-sconce', 'dungeon-bones',
+    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'iron-grate', 'wall-sconce', 'dungeon-bones',
     'field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
@@ -611,7 +612,8 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     inlay(ctx, { x: 29, y: 29 }, 5, 4, '#42191268', '#e08a4ab0')
     lightPool(ctx, { x: 29, y: 29 }, 220, '#ff7d3a78')
   }
-  if (!outdoors) for (const portal of map.portals) lightPool(ctx, portal.at, 88, '#4ef6ff68')
+  const stairs = stairwells(map, id)
+  if (!outdoors) for (const portal of map.portals) if (!stairwellOf(stairs, portal)) lightPool(ctx, portal.at, 88, '#4ef6ff68')
 }
 
 export function hasMasonry(id: string, tile: Tile, terrain: string) {

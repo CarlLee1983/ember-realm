@@ -31,7 +31,7 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const prop of ['field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance']) {
     expect(urls).toContain(`/detail/props/${prop}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(60)
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(62)
   expect(new Set(urls).size).toBe(urls.length)
 })
 

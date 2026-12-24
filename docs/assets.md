@@ -84,10 +84,12 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 | 素材 | 尺寸（高解析／標準） | 畫面用途 |
 | --- | --- | --- |
 | `dungeon-masonry`、`dungeon-cap` | 512×512／256×256 | 無縫石砌牆面與岩土斷面牆頂 |
-| `stairs-down`、`stairs-up` | 384×384／192×192 | 地城層間下行／上行石階入口 |
+| `stairs-down`、`stairs-up` | 384×384／192×192 | 礦坑支線的層間石階入口；`stairs-up` 另用於 1F 往餘燼渡的南口 |
 | `iron-grate` | 384×384／192×192 | 監牢鐵柵石窗（斜投至牆面） |
 | `wall-sconce` | 384×384／192×192 | 鍛鐵壁燈火把 |
 | `dungeon-bones` | 384×384／192×192 | 牆角碎石、骸骨與鏽蝕鐵鍊地貼 |
+
+地城四層嵌進牆裡的上下樓石階 `stairwell-up`（512×146）、`stairwell-down`（512×310）是去背圖集，由本專案離線腳本 `node tools/bake-stairwells.mjs` 合成（自製程式，未生圖，沒有提示檔）。石面取自上表的 `dungeon-masonry`，授權同該素材。只含拱圈、門柱、洞內與石階，牆面用遊戲自己的牆，載入後依樓層的牆面色調染色。切片位置同時寫進 `src/data/stairwell-art.ts`。兩套尺寸目錄放同一個檔案。樣式依工單 19 定案的樣張重寫。
 
 ```sh
 # 無縫牆面與牆頂紋理
