@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { gateTo, landing } from '../src/core/test-places'
 import { saveVersion } from '../src/core/save'
 import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
 import { world } from '../src/data/world'
@@ -100,7 +101,7 @@ test.describe('地城入口', () => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)
-    expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
+    expect(dungeon.player).toMatchObject(landing('field', 'dungeon'))
     expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat',
       'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
       'bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', 'tile-slime',
@@ -125,9 +126,9 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
   }
 
   test('走進地城南端的切換點到達餘燼渡：每個必備 NPC 都在、沒有怪物、到訪清單多一筆', async ({ page }) => {
-    await startAt(page, { mapId: 'dungeon', x: 11, y: 38 })
+    await startAt(page, { mapId: 'dungeon', ...landing('ferry', 'dungeon') })
 
-    await walkThroughPortal(page, { x: 11, y: 39 }, 'ferry')
+    await walkThroughPortal(page, gateTo('dungeon', 'ferry').at, 'ferry')
     const ferry = await inRegion(page)
     expect(ferry.player).toMatchObject({ x: 11, y: 1 })
     expect(new Set(ferry.npcs.map(npc => npc.role))).toEqual(new Set(['merchant', 'storekeeper', 'teleporter', 'priest', 'recruiter', 'quest-giver', 'guard']))

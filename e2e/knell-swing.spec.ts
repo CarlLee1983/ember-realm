@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { nextTo, spawnOf } from '../src/core/test-places'
 import { clickTile, loadSave, messagesOf, snapshotOf, wardenSave } from './support'
 
 for (const { name, transformed, hit } of [
@@ -12,12 +13,12 @@ for (const { name, transformed, hit } of [
       character: { ...character, level: 41, highestLevel: 41, hp: 350 },
       inventory: { ...inventory, equipment: { ...inventory.equipment, weapon: [{ itemId: 'rusty-sword', enhancement: 0 }] } },
       form: transformed ? { formId: 'knell-knight', remainingMs: 500_000 } : null,
-      player: { mapId: 'vault', x: 32, y: 28 },
+      player: nextTo('vault', 'forge-colossus'),
     }))
     const audio = () => page.evaluate(() => window.__ember!.audio())
     await expect.poll(async () => (await audio()).impactsLoaded, { timeout: 20_000 }).toBe(true)
     await page.evaluate(roll => window.__ember!.forceRandom(roll), hit ? 0 : .999)
-    await clickTile(page, { x: 33, y: 29 })
+    await clickTile(page, spawnOf('vault', 'forge-colossus'))
     if (hit) await expect.poll(async () => (await audio()).cues.hit ?? 0).toBeGreaterThan(0)
     else await expect.poll(() => messagesOf(page)).toContain('你的攻擊沒有命中熔鐵巨像')
     const { samples, cues } = await audio()
@@ -34,7 +35,7 @@ for (const { name, transformed, hit } of [
 test('人形激怒野生喪鐘騎士，騎士揮空仍能聽見揮刀聲', async ({ page }) => {
   await loadSave(page, wardenSave({
     character: { ...wardenSave().character, level: 41, highestLevel: 41, hp: 350 },
-    player: { mapId: 'vault', x: 32, y: 3 },
+    player: nextTo('vault', 'hunt-knell-knight'),
   }))
   const audio = () => page.evaluate(() => window.__ember!.audio())
   await expect.poll(async () => (await audio()).impactsLoaded, { timeout: 20_000 }).toBe(true)

@@ -1,24 +1,27 @@
 import { expect, it } from 'vitest'
 import { classes } from '../data/classes'
-import { huntId, huntKinds, huntWorld } from '../data/hunts'
+import { huntKinds, hunts, huntWorld } from '../data/hunts'
 import { quests } from '../data/quests'
 import { skills } from '../data/skills'
+import { houndTrial } from '../dev-trials'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
 import type { GameEvent } from './events'
 import { createGame } from './game'
 import { parseMap, type GameMap } from './map'
+import { chebyshev } from './sight'
 import { allySkills, castOn } from './test-allies'
+import { gateTo, landing, routeOf } from './test-places'
 import { bossKind, collectUntil, createGameWithCharacter, gameOptionsOf, monsterKind, testSkills } from './test-support'
 import { toWorld, withOverland } from './overland'
 
 const world = withOverland(huntWorld)
 
-function arrive(mapId: string, x: number, y: number, random: () => number = () => { throw new Error('巡邏不應取用戰鬥亂數') }) {
+function arrive(mapId: string, x: number, y: number, random: () => number = () => { throw new Error('巡邏不應取用戰鬥亂數') }, scene = world) {
   const save = zoneFixture('warden', 'scorch-canyon')
   save.player = { mapId, x, y }
   return createGame({
-    ...balanceGear, equipmentSlots: balanceGear.slots, world, monsterKinds: huntKinds, skills, classes, quests,
+    ...balanceGear, equipmentSlots: balanceGear.slots, world: scene, monsterKinds: huntKinds, skills, classes, quests,
     idlePatrol: true, save, random,
   })
 }
@@ -135,7 +138,10 @@ it('主動怪巡邏時發現玩家立即轉追，慢速怪的巡邏仍比追擊�
 })
 
 it('地城的飛行怪和化身獵物也會巡邏，遠處獵物休眠', () => {
-  const game = arrive('dungeon', 11, 1)
+  const entry = landing('field', 'dungeon')
+  const quarry = hunts.filter(h => h.mapId === 'dungeon').sort((a, b) => chebyshev(a.at, entry) - chebyshev(b.at, entry))
+  expect(quarry.length).toBeGreaterThan(1)
+  const game = arrive('dungeon', entry.x, entry.y)
   const start = game.snapshot().monsters
   const moved = new Set<string>()
   for (let i = 0; i < 40; i++) {
@@ -148,8 +154,8 @@ it('地城的飛行怪和化身獵物也會巡邏，遠處獵物休眠', () => {
     }
   }
   expect(moved.has('slag-bat')).toBe(true)
-  expect(moved.has(huntId('thorn-marten'))).toBe(true)
-  expect(moved.has(huntId('clay-shell'))).toBe(false)
+  expect(moved.has(quarry[0]!.kind)).toBe(true)
+  expect(moved.has(quarry.at(-1)!.kind)).toBe(false)
 })
 
 it('鎖定巡邏中的被動怪後不再走下一步，近戰可追上、擊殺，重生後才重新巡邏', () => {
@@ -245,20 +251,20 @@ it.each([
   expect(events.find(started)).toMatchObject({ name, shape })
 })
 
-it('封印地庫地獄犬先預警四格，獄火吐息命中後追近肉搏', () => {
-  const game = arrive('vault', 18, 27, () => 0.5)
-  const hound = game.snapshot().monsters.find(m => m.kind === 'hellhound' && m.x === 18 && m.y === 25)
-  expect(hound).toMatchObject({ x: 18, y: 25, behaviour: 'aggressive' })
-  const tiles = [26, 27, 28, 29].map(y => ({ x: 18, y }))
+it('地獄犬先預警四格，獄火吐息命中後追近肉搏', () => {
+  const game = arrive('vault', 6, 6, () => 0.5, withOverland(houndTrial()))
+  const hound = game.snapshot().monsters.find(m => m.kind === 'hellhound')
+  expect(hound).toMatchObject({ x: 6, y: 4, behaviour: 'aggressive' })
+  const tiles = [5, 6, 7, 8].map(y => ({ x: 6, y }))
   game.advance(10)
   const events = game.drainEvents()
   expect(events.find(e => e.type === 'monster-spell-started')).toMatchObject({
-    monsterId: hound!.id, name: '獄火吐息', castMs: 1200, center: { x: 18, y: 25 }, tiles,
+    monsterId: hound!.id, name: '獄火吐息', castMs: 1200, center: { x: 6, y: 4 }, tiles,
     shape: { kind: 'line', length: 4, width: 1 },
   })
   game.advance(1190)
   expect(game.snapshot().monsters.find(m => m.id === hound!.id)?.casting).toMatchObject({ remainingMs: 10, tiles })
-  expect(game.snapshot().monsters.find(m => m.id === hound!.id)).toMatchObject({ x: 18, y: 25 })
+  expect(game.snapshot().monsters.find(m => m.id === hound!.id)).toMatchObject({ x: 6, y: 4 })
   game.advance(10)
   const hits = game.drainEvents()
   expect(hits.find(e => e.type === 'monster-spell')).toMatchObject({ tiles, targets: [{ target: { kind: 'player' } }] })
@@ -268,22 +274,30 @@ it('封印地庫地獄犬先預警四格，獄火吐息命中後追近肉搏', (
   expect(collectUntil(game, found => found.some(melee), 5000).some(melee)).toBe(true)
 })
 
-it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城東側通往沉鐘墓廊的大路，不會引來中廳怪', delay => {
-  const game = arrive('dungeon', 24, 18)
+/** 從野外入口往沉鐘墓廊的路線，與最後一段大路的起點。 */
+const cryptRoute = routeOf(huntWorld.maps.dungeon, landing('field', 'dungeon'), gateTo('dungeon', 'crypt').at)
+const roadStart = cryptRoute.map(({ x, y }) => huntWorld.maps.dungeon.terrain[y][x] === 'road').lastIndexOf(false) + 1
+
+it.each([0, 20_000, 40_000, 60_000])('等候 %i 毫秒後直走地城通往沉鐘墓廊的大路，不會引來中廳怪', delay => {
+  const from = cryptRoute[roadStart]!
+  const to = landing('crypt', 'dungeon')
+  expect(from).not.toEqual(to)
+  const game = arrive('dungeon', from.x, from.y)
   game.advance(delay)
   expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)
-  game.dispatch({ type: 'move', to: { x: 33, y: 18 } })
+  game.dispatch({ type: 'move', to })
   for (let step = 0; step < 30; step++) {
     game.advance(100)
     expect(game.snapshot().monsters.some(m => m.mode === 'aggro')).toBe(false)
   }
-  expect(game.snapshot().player).toMatchObject({ x: 33, y: 18 })
+  expect(game.snapshot().player).toMatchObject(to)
 })
 
-it('東廊旁的小鬼與蝙蝠仍在一格內巡邏，玩家走近中廳時照常追擊', () => {
-  const game = arrive('dungeon', 24, 18, () => 0.5)
-  const guards = game.snapshot().monsters.filter(m => (m.kind === 'magma-imp' || m.kind === 'slag-bat') && m.x > 12 && m.y <= 18)
-  expect(guards.map(m => m.kind).sort()).toEqual(['magma-imp', 'slag-bat'])
+it('大路旁的小鬼與蝙蝠仍在一格內巡邏，玩家走近中廳時照常追擊', () => {
+  const from = cryptRoute[roadStart]!
+  const game = arrive('dungeon', from.x, from.y, () => 0.5)
+  const guards = ['magma-imp', 'slag-bat'].map(kind => game.snapshot().monsters.filter(m => m.kind === kind)
+    .reduce((near, m) => (chebyshev(m, from) < chebyshev(near, from) ? m : near)))
   const moved = new Set<number>()
   for (let i = 0; i < 100; i++) {
     game.advance(100)
@@ -297,7 +311,8 @@ it('東廊旁的小鬼與蝙蝠仍在一格內巡邏，玩家走近中廳時照�
     }
   }
   expect(moved.size).toBe(2)
-  game.dispatch({ type: 'move', to: { x: 21, y: 18 } })
+  // 沿來路往中廳退三格。
+  game.dispatch({ type: 'move', to: cryptRoute[roadStart - 3]! })
   game.advance(1200)
   for (const home of guards) {
     const guard = game.snapshot().monsters.find(m => m.id === home.id)!

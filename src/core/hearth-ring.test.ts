@@ -1,14 +1,16 @@
 import { expect, it } from 'vitest'
 import { classes } from '../data/classes'
-import { huntKinds, huntWorld } from '../data/hunts'
+import { huntId, huntKinds, hunts, huntWorld } from '../data/hunts'
 import { quests } from '../data/quests'
 import { skills } from '../data/skills'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
 import { createGame } from './game'
 import { validHearthMark } from './hearth-ring'
+import { parseMap } from './map'
 import { toLocal, withOverland } from './overland'
 import { mulberry32 } from './random'
+import { gateTo, nextTo, spawnOf } from './test-places'
 import { collectUntil } from './test-support'
 import { parseSaveText, serializeSave, type SaveData } from './save'
 
@@ -66,11 +68,12 @@ it('擊殺甲蟲後從生成點回城，返獵後重開保留玩家原位，甲�
   expect(reopened.monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: 24 }])
 })
 
-const boss = { mapId: 'vault', x: 33, y: 29 }
+const boss = { mapId: 'vault', ...spawnOf('vault', 'forge-colossus') }
+const clayShell = hunts.find(hunt => hunt.formId === 'clay-shell')!
 
 it('封印地庫獵物被擊倒後，回城、重開與立即返獵都不能提早取得下一張卷軸', () => {
-  const kind = 'hunt-knell-knight'
-  const mark = { mapId: 'vault', x: 32, y: 3 }
+  const kind = huntId('knell-knight')
+  const mark = nextTo('vault', kind)
   const game = arrive(mark, 0, zoneFixture('warden', 'dim-temple'))
   const enemy = game.snapshot().monsters.find(m => m.kind === kind)!
   expect(game.dispatch({ type: 'attack', monsterId: enemy.id }).ok).toBe(true)
@@ -95,7 +98,7 @@ it('封印地庫獵物被擊倒後，回城、重開與立即返獵都不能提�
   expect(outside.snapshot().monsters.filter(m => m.kind === kind)).toHaveLength(1)
 })
 
-it.each([boss, { mapId: 'field', x: 10, y: 5 }, { mapId: 'dungeon', x: 33, y: 5 }])('返獵避開 $mapId ($x,$y) 的怪物和地城進場生成點', mark => {
+it.each([boss, { mapId: 'field', x: 10, y: 5 }, { mapId: clayShell.mapId, ...clayShell.at }])('返獵避開 $mapId ($x,$y) 的怪物和地城進場生成點', mark => {
   const game = mark.mapId === 'field' ? standOnBeetleSpawn().game : arrive(mark)
   const { x, y } = game.snapshot().player
   expect(game.dispatch(home).ok).toBe(true)
@@ -126,8 +129,8 @@ const companions = [{ kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs:
 it('跨空間返獵只看地城生成點，不挪動與戶外玩家、傭兵或甲蟲座標相同的怪物', () => {
   const { regions, maps } = world.overland!
   const homes = [{ x: 13, y: 9 }, { x: 13, y: 8 }, { x: 12, y: 25 }]
-  const monsterSpawns = [...maps.dungeon.monsterSpawns, ...homes.map(at => ({ kind: 'slag-golem', at }))]
-  const scene = { ...world, overland: { regions, maps: { ...maps, dungeon: { ...maps.dungeon, monsterSpawns } } } }
+  const dungeon = parseMap(Array<string>(28).fill('.'.repeat(16)), { x: 1, y: 1 }, homes.map(at => ({ kind: 'slag-golem', at })))
+  const scene = { ...world, overland: { regions, maps: { ...maps, dungeon } } }
   const game = arrive({ mapId: 'dungeon', ...homes[0] }, 0, { ...base, companions }, scene)
   expect(game.dispatch(home).ok).toBe(true)
   expect(game.snapshot()).toMatchObject({ player: homes[0], companions: [homes[1]] })
@@ -150,16 +153,17 @@ it('返獵傭兵站在甲蟲生成點，甲蟲重生到鄰格', () => {
 })
 
 it('回城重開後返獵，首領倒數到期避開生成點上的傭兵', () => {
-  const game = arrive({ ...boss, y: 30 }, 0, { ...base, companions, bossRespawns: { 'dungeon-boss': 500 } })
+  const game = arrive({ ...boss, y: boss.y + 1 }, 0, { ...base, companions, bossRespawns: { 'dungeon-boss': 500 } })
   expect(game.dispatch(home).ok).toBe(true)
   const reopened = load(game.save(new Date())!)
   expect(reopened.dispatch(back).ok).toBe(true)
   reopened.advance(490)
   expect(reopened.snapshot().monsters.some(m => m.boss)).toBe(false)
-  expect(reopened.snapshot().companions).toMatchObject([{ x: 33, y: 29 }])
+  const { x, y } = boss
+  expect(reopened.snapshot().companions).toMatchObject([{ x, y }])
   reopened.advance(10)
-  expect(reopened.snapshot().companions).toMatchObject([{ x: 33, y: 29 }])
-  expect(reopened.snapshot().monsters.filter(m => m.boss)).toMatchObject([{ x: 33, y: 28 }])
+  expect(reopened.snapshot().companions).toMatchObject([{ x, y }])
+  expect(reopened.snapshot().monsters.filter(m => m.boss)).toMatchObject([{ x, y: y - 1 }])
 })
 
 it('首領未到重生時間可回原格，倒數照舊', () => {
@@ -167,7 +171,7 @@ it('首領未到重生時間可回原格，倒數照舊', () => {
   expect(game.dispatch(home).ok).toBe(true)
   game.advance(1000)
   expect(game.dispatch(back).ok).toBe(true)
-  expect(game.snapshot().player).toMatchObject({ x: 33, y: 29 })
+  expect(game.snapshot().player).toMatchObject({ x: boss.x, y: boss.y })
   expect(game.save(new Date())!.bossRespawns['dungeon-boss']).toBe(4000)
 })
 
@@ -188,15 +192,16 @@ it('首領重生，周圍隔牆時不穿牆、不換圖也不清除記點', () =
 
 it('地城原格被佔，略過緊鄰的傳送門，下一步仍留在地城', () => {
   const { regions, maps } = world.overland!
-  const dungeon = maps.dungeon
-  const mark = { mapId: 'dungeon', x: 11, y: 1 }
-  const monsterSpawns = [...dungeon.monsterSpawns, { kind: 'slag-golem', at: { x: 11, y: 1 } }]
-  const scene = { ...world, overland: { regions, maps: { ...maps, dungeon: { ...dungeon, monsterSpawns } } } }
-  const game = arrive(mark, 0, base, scene)
+  const at = { x: 2, y: 1 }
+  const dungeon = parseMap(Array<string>(3).fill('.....'), at, [{ kind: 'slag-golem', at }], {
+    portals: [{ ...maps.dungeon.portals.find(portal => portal.to === 'field')!, at: { x: 2, y: 0 } }],
+  })
+  const scene = { ...world, overland: { regions, maps: { ...maps, dungeon } } }
+  const game = arrive({ mapId: 'dungeon', ...at }, 0, base, scene)
   expect(game.dispatch(home).ok).toBe(true)
   expect(game.dispatch(back).ok).toBe(true)
   game.advance(100)
-  expect(game.snapshot()).toMatchObject({ mapId: 'dungeon', player: { x: 10, y: 1 } })
+  expect(game.snapshot()).toMatchObject({ mapId: 'dungeon', player: { x: 1, y: 1 } })
 })
 
 it('解除追擊、保留卸戒前的記點，重新出城後只能記下新位置', () => {
@@ -252,5 +257,5 @@ it('記點限自有三欄，不採用原型鏈座標或跨區座標', () => {
   const inherited = Object.assign(Object.create({ x: 9 }), { mapId: 'field', y: 58, extra: 9 })
   expect(validHearthMark(world, inherited)).toBe(false)
   expect(validHearthMark(world, { ...road, y: 60 })).toBe(false)
-  expect(validHearthMark(world, { mapId: 'dungeon', x: 11, y: 0 })).toBe(false)
+  expect(validHearthMark(world, { mapId: 'dungeon', ...gateTo('dungeon', 'field').at })).toBe(false)
 })

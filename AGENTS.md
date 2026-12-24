@@ -68,6 +68,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 ## 測試
 
 - 單元測試只走核心入口（`createGame`），對字面期望值斷言，用小型測試地圖；不測內部函式。例外是刻意用正式資料的幾支：`src/core/town.test.ts` 驗證世界資料（場景切換點都解得開且走得到、生成點引用的種類存在、預設倍率下一隻甲蟲得 7 點經驗）、`src/core/brown-mane-brute.test.ts` 用進場夾具驗地城南段褐鬃蠻妖（分群、擊殺下數、重擊前搖的躲避與取消、獎勵）、`src/core/north-hall.test.ts` 用進場夾具驗地城北廳骷髏群的節奏（擊殺下數與耗時、引怪數、被圍與撤退，多個固定種子、範圍斷言；這三種骷髏刻意做脆，不列入「怪物隨區域成長」）、`src/core/content.test.ts` 驗證內容資料一致性（無佔位名稱與重複名稱、掉寶表與商店引用的道具存在、每個掉寶條目的機率落在稀有度的機率帶內、史詩只在首領掉寶表、無孤兒道具、每個練功區有目標裝備、怪物隨區域成長）、`src/core/zones-content.test.ts` 驗證目標裝備的覆蓋與成長規則與首領資料、`src/core/boss.test.ts` 用小型資料驗證首領的重生間隔與經驗、金幣、掉寶結算、`src/core/art.test.ts` 驗證美術資料表與正式內容、`public/art/` 的檔案三方一致、`src/core/stats.test.ts` 直接驗證畫面也會呼叫的純函式 `nextThreshold`（門檻提示的查表結果）、`src/core/enhance.test.ts` 的預覽段直接驗證 `previewEnhance` 與 `src/core/enhancement.test.ts` 驗證 `enhancedName`、`effectiveBonuses`（畫面的強化點選與背包資訊也會呼叫這幾個純函式，成功率、安全與否與顯示名稱必須與核心一致，所以直接對字面值斷言；強化動作本身仍只走 `createGame`）。
+- 用到地城的測試不寫死座標。驗正式內容時，用 `src/core/test-places.ts` 依怪物種類或出口從地圖資料查位置，E2E 也用它。驗規則、動畫或需要特定地形時，用固定小地圖：`src/core/test-worlds.ts` 的 `openHall`，或 `src/dev-trials.ts` 的石室。畫面裝飾的測試仍寫座標，跟著裝飾資料一起改。
 - E2E 只測瀏覽器行為（載入、點擊、狀態改變）。開發／測試模式下 `window.__ember` 提供快照與格子座標換算，另有 `forceRandom(value|null)` 把核心亂數固定成某個值（掉寶等抽選要確定結果時用），正式建置不存在。
 
 ## 存檔
@@ -241,7 +242,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 任務 NPC 的對話視窗（`quest-window.ts`）依快照 `quests` 的狀態出現按鈕：可接取→接取、進行中→放棄、可回報→回報與放棄，等級不足只寫需要的等級；每個任務列目標、進度與獎勵。任務紀錄視窗（`quest-log-window.ts`，J）列進行中的任務與進度、已完成的任務名稱。兩處的放棄都先彈 `confirm-dialog.ts` 的確認（`quest-parts.ts` 的 `abandonButton`）。被拒原因由 `rejectMessages` 顯示在視窗訊息行。背包清單用 `item-parts.ts` 的 `itemTags` 標示綁定、任務道具（不能賣、不能存、不能丟）與限時道具的剩餘分鐘。
 - 首領狀態一行字（`boss-line.ts`）在畫面上緣正中央，只列快照 `bosses` 裡屬於目前地圖的首領（在場，或 N 分鐘後再現，進位），其他地圖不顯示；怪物範圍施法的前搖預警（`cast-warning.ts`）每幀照快照 `MonsterSnapshot.casting.tiles` 在地面畫法術痕跡（`cast-ground.ts`：依屬性換顏色與紋路，角磨圓但會中招的格心都在圖內，牆與地圖外不畫），結算或取消後 `casting` 變 null 就消失，`monster-spell-started` 只用來累計次數。`window.__ember.hud()` 多 `boss`（那一行字）與 `warning`（`tiles` 目前畫著的格子、`started` 開始過幾次前搖）。
 - 訊息欄的新事件文字都在 `messages.ts` 的 `describeEvent`（`messages.test.ts` 對字面文字斷言），新拒絕原因在 `labels.ts` 的 `rejectMessages`。
-- E2E 的世界情境：正式世界的第二據點餘燼渡要穿過野外與地城才到，所以開發／測試模式下網址帶 `?scenario=<名稱>` 會把世界、道具與任務換成 `src/dev-scenarios.ts` 的情境（`towns`：爐火鎮東邊大路盡頭多一個小據點灰渡（傳送費 600，餘燼渡、灰冠堡與各區、其餘任務沿用正式資料）、爐火鎮多任務 NPC 長老與守爐衛的兩個任務，飛蛾鱗粉在情境裡是任務道具）；正式建置不含它（`import.meta.env.DEV` 擋掉，建置後 `dist` 找不到情境的字串）。`e2e/support.ts` 的 `loadSave(page, save, scenario?)` 寫入存檔並載入、`wardenSave` 是存檔 fixture。首領與傳送的 E2E 直接用正式世界（`boss.spec.ts`、`teleport.spec.ts`），任務與第二據點用情境（`quests.spec.ts`、`teleport.spec.ts` 的 towns 一組）。
+- E2E 的世界情境：正式世界的第二據點餘燼渡要穿過野外與地城才到，所以開發／測試模式下網址帶 `?scenario=<名稱>` 會把世界、道具與任務換成 `src/dev-scenarios.ts` 的情境（`towns`：爐火鎮東邊大路盡頭多一個小據點灰渡（傳送費 600，餘燼渡、灰冠堡與各區、其餘任務沿用正式資料）、爐火鎮多任務 NPC 長老與守爐衛的兩個任務，飛蛾鱗粉在情境裡是任務道具；`hound`、`swarm`、`pair`：封印地庫換成 `src/dev-trials.ts` 的固定石室，分別驗地獄犬火道、三怪貼身與範圍技多目標）；正式建置不含它（`import.meta.env.DEV` 擋掉，建置後 `dist` 找不到情境的字串）。`e2e/support.ts` 的 `loadSave(page, save, scenario?)` 寫入存檔並載入、`wardenSave` 是存檔 fixture。首領與傳送的 E2E 直接用正式世界（`boss.spec.ts`、`teleport.spec.ts`），任務與第二據點用情境（`quests.spec.ts`、`teleport.spec.ts` 的 towns 一組）。
 
 ## 戰鬥畫面
 

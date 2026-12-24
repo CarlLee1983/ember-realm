@@ -3,6 +3,7 @@ import { classes } from '../data/classes'
 import { companionKinds } from '../data/companions'
 import { forms, formStyles } from '../data/forms'
 import { huntKinds, hunts, huntWorld } from '../data/hunts'
+import { gateTo } from '../core/test-places'
 import { items } from '../data/items'
 import { quests } from '../data/quests'
 import { skills } from '../data/skills'
@@ -151,6 +152,8 @@ it('地城北廳的骷髏只借用形態插圖，保留一般怪的掉落與連�
 
 it('探路和食人魔圖卡都標明墓廊入口，避免在地城主廳找食人魔', () => {
   const zone = catalog.zones.find(z => z.id === 'dungeon')!
-  expect(zone.lines).toContainEqual(['探路', expect.stringMatching(/地城北廳.*骷髏.*東廳.*34, 18.*沉鐘墓廊.*東翼.*爐腹食人魔/)])
-  expect(filterBook(catalog.monsters, { q: '34, 18' }).map(m => m.id)).toContain('kiln-ogre')
+  const { at } = gateTo('dungeon', 'crypt')
+  const gate = at.x + ', ' + at.y
+  expect(zone.lines).toContainEqual(['探路', expect.stringMatching(new RegExp('地城北廳.*骷髏.*東廳.*' + gate + '.*沉鐘墓廊.*東翼.*爐腹食人魔'))])
+  expect(filterBook(catalog.monsters, { q: gate }).map(m => m.id)).toContain('kiln-ogre')
 })

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { nextTo } from '../src/core/test-places'
 import { clickTile, loadSave, messagesOf, noGear, snapshotOf, wardenSave } from './support'
 
 for (const hit of [true, false]) {
@@ -11,7 +12,7 @@ for (const hit of [true, false]) {
         ...inventory, ammo: { itemId: 'ash-arrow', quantity: 100 },
         equipment: { ...noGear.equipment, weapon: [{ itemId: 'ash-bow', enhancement: 0 }] },
       },
-      player: { mapId: 'vault', x: 32, y: 28 },
+      player: nextTo('vault', 'forge-colossus'),
     }))
     const audio = () => page.evaluate(() => window.__ember!.audio())
     await expect.poll(async () => (await audio()).impactsLoaded, { timeout: 20_000 }).toBe(true)

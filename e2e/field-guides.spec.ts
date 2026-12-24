@@ -1,3 +1,4 @@
+import { landing } from '../src/core/test-places'
 import { loadSave, wardenSave } from './support'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -184,7 +185,7 @@ test('野外入口旁的玩家與相鄰出口各自可辨認', async ({ page }) 
 })
 
 test('地城圖可逐層預覽，分清回程、深入與實際步行', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', ...landing('field', 'dungeon') } }))
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
   const levels = atlas.getByRole('group', { name: '地城區域' })
@@ -201,7 +202,7 @@ test('地城圖可逐層預覽，分清回程、深入與實際步行', async ({
 })
 
 test('站在封印地庫時，世界地圖可直接前往熔鐵巨像巢穴', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'vault', x: 5, y: 3 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'vault', ...landing('crypt', 'vault') } }))
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
   await expect(atlas.getByRole('button', { name: '前往熔鐵巨像巢穴' })).toBeVisible()

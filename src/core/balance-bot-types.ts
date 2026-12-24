@@ -2,6 +2,7 @@ import type { GameEvent } from './events'
 import type { Snapshot } from './game'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
+import type { World } from './world'
 
 /** 一個練功區的紀錄（遊戲毫秒，起點是第一次打這一區的怪）；null 表示到時限還沒完成或沒進過這一區。 */
 export interface ZoneTimes {
@@ -89,6 +90,8 @@ export interface BotCell {
   readonly lowerBound?: true
   /** 改用這份存檔起跑（測試要改夾具的金幣等狀態時用）；沒給就用該區的進場夾具。 */
   readonly save?: SaveData
+  /** 改用這個世界（測試要固定地形時用）；沒給就用正式世界。 */
+  readonly world?: World
 }
 
 export interface BotOptions {

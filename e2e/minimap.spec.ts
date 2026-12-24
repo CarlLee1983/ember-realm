@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { landing } from '../src/core/test-places'
 import { loadSave, walkThroughPortal, wardenSave } from './support'
 
 test('小地圖跟隨角色換區，顯示區內座標並可收合', async ({ page }) => {
@@ -15,9 +16,10 @@ test('小地圖跟隨角色換區，顯示區內座標並可收合', async ({ pa
 
 test('地城入口兩個相鄰格只標一個野外出口，背包開啟時讓位', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 })
-  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 11, y: 1 } }))
+  const entry = landing('field', 'dungeon')
+  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', ...entry } }))
   const map = page.getByRole('region', { name: '小地圖' })
-  await expect(map).toContainText('地城 11, 1')
+  await expect(map).toContainText(`地城 ${entry.x}, ${entry.y}`)
   await expect(map.getByText('野外', { exact: true })).toHaveCount(1)
   await expect(map.getByText('野外', { exact: true })).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Tab')

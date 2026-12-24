@@ -1,17 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
+import { landing, nextTo } from '../src/core/test-places'
 import { loadSave, wardenSave } from './support'
 
 const hud = (page: Page) => page.evaluate(() => window.__ember!.hud())
 
-test('南段的褐鬃蠻妖重砸前在地面標出範圍', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 17, y: 27 } }))
+test('褐鬃蠻妖重砸前在地面標出範圍', async ({ page }) => {
+  await loadSave(page, wardenSave({ player: nextTo('dungeon', 'brown-mane-brute') }))
   await page.evaluate(() => window.__ember!.forceRandom(0))
   await expect.poll(async () => (await hud(page)).warning.started, { timeout: 30_000 }).toBeGreaterThan(0)
   await expect.poll(async () => (await hud(page)).warning.tiles.length).toBeGreaterThan(0)
 })
 
 test('圖鑑與官網看得到褐鬃蠻妖的圖與獵場', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 11, y: 22 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', ...landing('field', 'dungeon') } }))
   await page.keyboard.press('b')
   const book = page.getByRole('dialog', { name: '餘燼之地圖鑑' })
   await book.getByRole('searchbox').fill('褐鬃蠻妖')

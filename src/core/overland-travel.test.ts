@@ -6,9 +6,12 @@ import { skills } from '../data/skills'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
 import { createGame } from './game'
+import { isWalkable, portalAt } from './map'
 import { toWorld, withOverland } from './overland'
 import { mulberry32 } from './random'
 import type { SaveData } from './save'
+import { chebyshev } from './sight'
+import { gateTo } from './test-places'
 import { noGear } from './test-support'
 
 const world = withOverland(huntWorld)
@@ -42,12 +45,23 @@ it('從當地座標讀回野外深處的延伸道路，等級與回城沿用深�
 it.each([
   ['ferry', 8, 10, 10, 89], // 任務 NPC
   ['field', 11, 55, 13, 74], // 地城門
-  ['dungeon', 11, 0, 10, 0], // 回野外的門
   ['town', 11, 21, 13, 19], // 當地超界，換算後落在野外
 ] as const)('續玩 %s 的非法位置只在同區找最近合法格', (mapId, x, y, toX, toY) => {
   const game = arrive(mapId, x, y)
   game.advance(100)
   expect(game.snapshot()).toMatchObject({ mapId, player: { x: toX, y: toY } })
+  expect(game.drainEvents().some(e => e.type === 'map-changed')).toBe(false)
+})
+
+it('續玩時站在地城回野外的門上，移到緊鄰的可走格，不換圖', () => {
+  const { at } = gateTo('dungeon', 'field')
+  const game = arrive('dungeon', at.x, at.y)
+  game.advance(100)
+  const { mapId, player } = game.snapshot()
+  expect(mapId).toBe('dungeon')
+  expect(chebyshev(player, at)).toBe(1)
+  expect(portalAt(huntWorld.maps.dungeon, player)).toBeUndefined()
+  expect(isWalkable(huntWorld.maps.dungeon, player)).toBe(true)
   expect(game.drainEvents().some(e => e.type === 'map-changed')).toBe(false)
 })
 

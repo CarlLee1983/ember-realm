@@ -6,7 +6,7 @@ import { roundWeight } from './inventory'
 import { reputationRules } from '../data/reputation'
 import { priceFactors } from './reputation'
 import { adjustedPrice, sellPrice } from './shop'
-import { world } from '../data/world'
+import { world as realWorld } from '../data/world'
 import { settlementsOf, zoneMonsters } from './zones'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
 import { createGearPolicy, targetsOf } from './balance-bot-gear'
@@ -60,7 +60,8 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const base = cell?.lowerBound ? balanceLowerBounds[classId] : balanceStrategies[classId]
   const strategy = cell?.assist && base?.assist ? { ...base, ...base.assist } : base
   const start = cell && strategy ? (cell.save ?? zoneFixture(classId, cell.zone, { strategy, assist: cell.assist === true })) : undefined
-  const game: Game = createBalanceGame(mulberry32(seed), start)
+  const world = cell?.world ?? realWorld
+  const game: Game = createBalanceGame(mulberry32(seed), start, world)
   const classDef = game.classes[classId]
   if (!classDef || !strategy) throw new Error('職業資料或策略表沒有典型玩家的職業：' + classId)
   const gear = createGearPolicy(classDef, strategy)
@@ -215,7 +216,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   /** 現在要去的地圖：主流程是練功區的地圖（多層地下城會隨等級深入），挑戰首領時是首領所在的地圖。 */
   const destinationMap = (snap: Snapshot, playerLevel: number) => {
     const boss = bossZone()
-    return boss ? mapOfKind(boss.boss) : huntMapFor(huntZone(snap, playerLevel), snap, playerLevel)
+    return boss ? mapOfKind(world, boss.boss) : huntMapFor(huntZone(snap, playerLevel), snap, playerLevel)
   }
 
   /** 已回城就停止這一步。超重時鎖定不了敵人，仍要看腳下的施法預警。 */
@@ -298,7 +299,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     // 弓手沒箭就只剩徒手，站著挨打只會死：不管身邊有沒有怪，先回據點補箭（有回城卷軸就用）。
     if (canRestockArrows && arrows === 0) {
       if (snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) send({ type: 'return-to-settlement' })
-      else if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, homeMapOf(snap)) })
+      else if (snap.player.destination === null) send({ type: 'move', to: nextPortal(world, snap.mapId, homeMapOf(snap)) })
       return
     }
     const nearest = <T extends Tile>(list: readonly T[]) => [...list].sort((a, b) => distance(a, here) - distance(b, here))[0]
@@ -344,7 +345,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       }
       if (!boss && (town.questStep(snap, peek()) || town.hireStep(snap))) return
       if (!rested(hpRatio, mpRatio) && snap.inventory.load === 'normal') return
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, destinationMap(game.snapshot(), c.level)) })
+      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(world, snap.mapId, destinationMap(game.snapshot(), c.level)) })
       return
     }
     gear.equipBetter(send, game.snapshot, snap)
@@ -382,14 +383,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     )
     const questReady = boss === undefined && town.questReady(snap, peek())
     if (bagTrip || noPotions || noFood || lowOnArrows || bossRestock || questReady) {
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, homeMapOf(snap)) })
+      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(world, snap.mapId, homeMapOf(snap)) })
       return
     }
     // 負重超過一半（heavy）時自然回復停止，休息永遠等不到補血，所以只在負重正常時休息。
     if (resting && snap.inventory.load === 'normal') return
     const targetMap = destinationMap(snap, c.level)
     if (snap.mapId !== targetMap) {
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(snap.mapId, targetMap) })
+      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(world, snap.mapId, targetMap) })
       return
     }
     if (boss) {

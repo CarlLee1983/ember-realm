@@ -17,6 +17,7 @@ import { monsterKinds } from '../data/monsters'
 import { forms } from '../data/forms'
 import { Pathfinder } from './pathfinding'
 import { inSafeZone, isWalkable } from './map'
+import { beside } from './test-places'
 
 it('保留原有 133 種怪物並加入海岸 22 種與地城 5 種，44 種卷軸形態各有一名可達的化身獵物', () => {
   const coast = new Set([
@@ -90,7 +91,7 @@ it.each([
   const archer = formId === 'aurora-archer'
   // 攔路弓匪用初期裝備挑戰，讓它有機會在倒下前射箭。
   const save = zoneFixture(archer ? 'ashhunter' : 'warden', formId === 'road-bandit' ? 'near-field' : 'dim-temple')
-  save.player = { mapId: hunt.mapId, x: hunt.at.x - (archer ? 3 : 1), y: hunt.at.y }
+  save.player = { mapId: hunt.mapId, ...(archer ? { x: hunt.at.x - 3, y: hunt.at.y } : beside(huntWorld.maps[hunt.mapId], hunt.at)) }
   const game = createGame({
     world: huntWorld, monsterKinds: huntKinds, random: mulberry32(17), save,
     items, classes, skills, weaponTypes, equipmentSlots, enhancement: enhancementData, quests,
