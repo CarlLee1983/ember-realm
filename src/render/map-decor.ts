@@ -112,6 +112,12 @@ export function summitTree(id: string, tile: Tile, size: number) {
   }
 }
 
+/** 封印地庫各庫房的範圍（左、上、右、下，格局見 `src/data/vault-map.ts`）與認路物件。 */
+const vaultMarks = [
+  [2, 2, 15, 15, 'pillar'], [5, 22, 12, 29, 'watch-fire'], [55, 38, 67, 49, 'sarcophagus'], [54, 8, 67, 19, 'bell'],
+  [32, 50, 44, 62, 'ore'], [30, 27, 43, 39, 'shrine'], [28, 4, 40, 15, 'weapon-rack'], [5, 53, 17, 65, 'statue'], [5, 36, 16, 45, 'forge'],
+] as const
+
 export function landmark(id: string, tile: Tile, size: number, native: string) {
   const region = biome(id, tile.y)
   const props = scenery[region]
@@ -182,14 +188,16 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (tile.x === 40 && tile.y === 26) return 'props/campsite'
     return seed % 3 ? 'props/pine' : 'props/canyon-rock'
   }
-  if (id === 'crypt' || id === 'vault') {
+  if (id === 'crypt') {
     if (size === 1) return seed % 4 ? 'terrain/ruin-0' : 'props/lamp'
-    if (id === 'crypt') {
-      if (tile.x === 16 && tile.y === 3) return 'props/bell'
-      if (tile.x < 10 || tile.y > 26) return 'props/sarcophagus'
-      return tile.x < 18 ? 'props/pillar' : 'props/shrine'
-    }
-    return ['props/statue', 'props/ore', 'props/watch-fire', 'props/pillar'][seed % 4]
+    if (tile.x === 16 && tile.y === 3) return 'props/bell'
+    if (tile.x < 10 || tile.y > 26) return 'props/sarcophagus'
+    return tile.x < 18 ? 'props/pillar' : 'props/shrine'
+  }
+  // 封印地庫的廢牆格就是認路物件，實牆裡不擺陳設。
+  if (id === 'vault') {
+    const mark = vaultMarks.find(([left, top, right, bottom]) => tile.x >= left && tile.x <= right && tile.y >= top && tile.y <= bottom)
+    return mark && native.startsWith('terrain/ruin') ? 'props/' + mark[4] : native
   }
   if (id === 'town' || id === 'ferry') {
     if (size === 1) return 'props/' + ['ferry-cargo', 'lamp', 'ash-tree', 'town-sign', 'ferry-cargo'][seed % 5]
@@ -588,8 +596,8 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
   }
   if (id === 'crypt') inlay(ctx, { x: 20, y: 18 }, 4, 4, '#09343868', '#7ac0ac90')
   if (id === 'vault') {
-    inlay(ctx, { x: 29, y: 27 }, 5, 4, '#4b205059', '#d4ad67ac')
-    lightPool(ctx, { x: 29, y: 27 }, 210, '#bc6dff82')
+    inlay(ctx, { x: 8, y: 4 }, 5, 4, '#4b205059', '#d4ad67ac')
+    lightPool(ctx, { x: 8, y: 2 }, 210, '#bc6dff82')
   }
   if (id === 'shaft') {
     inlay(ctx, { x: 17, y: 18 }, 4, 4, '#0c233468', '#6fb6d890')

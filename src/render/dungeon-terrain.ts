@@ -87,6 +87,11 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
 
     const bench = id === 'dungeon' && benches.find(b => b.x === x && b.y === y)
     const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
+    // 石拱門的示意：封印地庫直廊接首領房的兩側，牆頂各立一根石柱。
+    if (id === 'vault' && y === 16 && (x === 6 || x === 11)) {
+      walls.push({ x, y, floorId, prop: 'pillar', height: 56, pier: false, mask, edges })
+      continue
+    }
     if (bench) {
       walls.push({ x, y, floorId, plinth: true, prop: bench.prop, height: 24, pier: false, mask, edges })
       continue
@@ -445,7 +450,7 @@ export function dungeonFloor(
   if (floorId === 'crypt') {
     for (const p of [{ x: 16, y: 5 }, { x: 20, y: 18 }, { x: 6, y: 28 }]) lightPool(ctx, p, 145, palette.cool)
   } else if (floorId === 'vault') {
-    for (const p of [{ x: 33, y: 3 }, { x: 18, y: 17 }, { x: 29, y: 26 }]) lightPool(ctx, p, 160, palette.cool)
+    for (const p of [{ x: 61, y: 13 }, { x: 37, y: 34 }, { x: 8, y: 2 }]) lightPool(ctx, p, 160, palette.cool)
   } else if (floorId === 'shaft') {
     for (const p of [{ x: 17, y: 18 }, { x: 17, y: 8 }, { x: 29, y: 10 }]) lightPool(ctx, p, 150, palette.cool)
   } else if (floorId === 'core') {

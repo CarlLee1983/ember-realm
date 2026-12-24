@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { adventureClasses } from '../adventure'
-import { enhancementData } from '../data/enhancement'
-import { equipmentSlots } from '../data/equipment'
-import { huntKinds, huntWorld } from '../data/hunts'
-import { items } from '../data/items'
-import { quests } from '../data/quests'
-import { skills } from '../data/skills'
-import { weaponTypes } from '../data/weapons'
+import { huntWorld } from '../data/hunts'
 import { trainingZones } from '../data/zones'
 import { world } from '../data/world'
-import { zoneFixture } from './balance-fixture'
-import { createGame } from './game'
-import { isWalkable, portalAt, terrainAt, type GameMap, type MonsterSpawn, type Tile } from './map'
+import { isWalkable, portalAt, terrainAt, type GameMap, type Tile } from './map'
 import { withOverland } from './overland'
-import { mulberry32 } from './random'
 import { chebyshev } from './sight'
+import { aggressive, crowding, gameAt, reach, sealed, steps } from './test-layout'
 import { beside, landing, packsOf, routeOf, spawnOf } from './test-places'
 import { collectUntil } from './test-support'
 import { distancesFrom } from './world-paths'
@@ -26,12 +17,6 @@ const foundry = world.maps.foundry!
 const ups = foundry.portals.filter(portal => portal.to === 'dungeon').map(portal => portal.at)
 const downs = foundry.portals.filter(portal => portal.to === 'crypt').map(portal => portal.at)
 const walkableCount = (map: GameMap) => map.terrain.flatMap((row, y) => row.filter((_, x) => isWalkable(map, { x, y }))).length
-const steps = (map: GameMap, from: Tile, to: Tile) => routeOf(map, from, to).length - 1
-
-/** 把圓心周圍的格子都填成牆。 */
-function sealed(map: GameMap, centre: Tile, radius: number): GameMap {
-  return { ...map, terrain: map.terrain.map((row, y) => row.map((terrain, x) => Math.hypot(x - centre.x, y - centre.y) <= radius ? 'building' : terrain)) }
-}
 
 /** 每條走道的兩端大廳中心與中段。 */
 const lanes: readonly (readonly [Tile, Tile, Tile])[] = ([
@@ -65,11 +50,7 @@ describe('四層相連', () => {
   it.each(downs)('正式世界裡點 2×3 下樓口的 (%o) 走得下去', cell => {
     // 戶外世界的尋路把切換點當牆，只開點到的那一格；左上角那格的鄰格全是牆或切換點。
     const start = routeOf(foundry, landing('dungeon', 'foundry'), cell).filter(tile => !portalAt(foundry, tile)).at(-4)!
-    const save = zoneFixture('warden', 'dungeon')
-    const game = createGame({
-      world: withOverland(huntWorld), monsterKinds: huntKinds, random: () => 0.999, items, skills, classes: adventureClasses, weaponTypes, equipmentSlots,
-      enhancement: enhancementData, quests, save: { ...save, player: { mapId: 'foundry', ...start } },
-    })
+    const game = gameAt('foundry', start, { world: withOverland(huntWorld), random: () => 0.999 })
     expect(game.dispatch({ type: 'move', to: cell })).toEqual({ ok: true })
     collectUntil(game, events => events.some(event => event.type === 'map-changed'), 3000)
     expect(game.snapshot()).toMatchObject({ mapId: 'crypt' })
@@ -78,11 +59,7 @@ describe('四層相連', () => {
   it.each([...links, ...links.map(([above, below]) => [below, above] as const)])('從 %s 走上切換點到 %s', (from, to) => {
     // 取清單最後一格：2×3 下樓口左上角那格四周都是牆或切換點，beside 找不到起步格。
     const gate = huntWorld.maps[from]!.portals.filter(portal => portal.to === to).at(-1)!
-    const save = zoneFixture('warden', 'dungeon')
-    const game = createGame({
-      world: huntWorld, monsterKinds: huntKinds, random: mulberry32(1), items, skills, classes: adventureClasses, weaponTypes, equipmentSlots,
-      enhancement: enhancementData, quests, save: { ...save, player: { mapId: from, ...beside(huntWorld.maps[from]!, gate.at) } },
-    })
+    const game = gameAt(from, beside(huntWorld.maps[from]!, gate.at))
     expect(game.dispatch({ type: 'move', to: gate.at })).toEqual({ ok: true })
     collectUntil(game, events => events.some(event => event.type === 'map-changed'), 3000)
     expect(game.snapshot()).toMatchObject({ mapId: to, player: gate.arrival })
@@ -127,7 +104,7 @@ describe('廢爐鍛坊的格局', () => {
   })
 
   it.each(lanes.map(([from, middle, to], index) => ({ index, from, middle, to })))('截斷第 $index 條走道仍到得了下樓口', ({ from, middle, to }) => {
-    const cut = sealed(foundry, middle, 3.5)
+    const cut = sealed(foundry, middle)
     // 這一刀確實切斷了走道：兩端大廳要繞遠路。
     expect(steps(cut, from, to)).toBeGreaterThan(steps(foundry, from, to) + 5)
     expect(steps(cut, ups[0]!, downs[0]!)).toBeLessThanOrEqual(145)
@@ -135,7 +112,7 @@ describe('廢爐鍛坊的格局', () => {
 
   it.each(deadEnds)('死路末端 ($tip.x, $tip.y) 回岔路口不超過 10 秒', ({ junction, middle, tip }) => {
     // 切掉中段就到不了末端，證明這是死路。
-    expect(() => routeOf(sealed(foundry, middle, 3.5), junction, tip)).toThrow()
+    expect(() => routeOf(sealed(foundry, middle), junction, tip)).toThrow()
     // 正式冒險每格 240 毫秒。
     expect(steps(foundry, tip, junction) * 240).toBeLessThanOrEqual(10_000)
   })
@@ -143,10 +120,6 @@ describe('廢爐鍛坊的格局', () => {
 
 const spawns = huntWorld.maps.foundry!.monsterSpawns
 const brute = 'brown-mane-brute'
-/** 生成點沒寫巡邏半徑時是兩格（見 `MonsterSpawn`）。 */
-const patrol = (spawn: MonsterSpawn) => spawn.patrolRadius ?? 2
-const reach = (spawn: MonsterSpawn) => huntKinds[spawn.kind]!.sightRange! + patrol(spawn)
-const aggressive = spawns.filter(spawn => huntKinds[spawn.kind]!.behaviour === 'aggressive')
 const packs = packsOf(spawns)
 
 describe('廢爐鍛坊的怪物配置', () => {
@@ -177,19 +150,12 @@ describe('廢爐鍛坊的怪物配置', () => {
   })
 
   it('蠻妖群的視野加巡邏範圍碰不到另一群，主動的散怪也碰不到蠻妖群', () => {
-    for (const pack of packs.filter(pack => pack[0]!.kind === brute)) {
-      for (const member of pack) {
-        for (const other of spawns.filter(spawn => !pack.includes(spawn))) {
-          expect(chebyshev(member.at, other.at), JSON.stringify([member.at, other.at])).toBeGreaterThan(reach(member) + patrol(other))
-          if (aggressive.includes(other)) expect(chebyshev(member.at, other.at), JSON.stringify([other.at, member.at])).toBeGreaterThan(reach(other) + patrol(member))
-        }
-      }
-    }
+    expect(packs.filter(pack => pack[0]!.kind === brute).flatMap(pack => crowding(spawns, pack))).toEqual([])
   })
 
   it('主動怪的視野加巡邏範圍碰不到上下樓口的落腳點', () => {
     for (const arrival of [landing('dungeon', 'foundry'), landing('crypt', 'foundry')]) {
-      for (const spawn of aggressive) expect(chebyshev(spawn.at, arrival), JSON.stringify([spawn.at, arrival])).toBeGreaterThan(reach(spawn))
+      for (const spawn of spawns.filter(aggressive)) expect(chebyshev(spawn.at, arrival), JSON.stringify([spawn.at, arrival])).toBeGreaterThan(reach(spawn))
     }
   })
 
@@ -199,9 +165,15 @@ describe('廢爐鍛坊的怪物配置', () => {
     expect(end).toBeDefined()
     // 從岔路口封住整條死路，裡面只有陶甲。
     const mouth = routeOf(foundry, end.junction, end.tip)[6]!
-    const reached = distancesFrom(sealed(foundry, mouth, 3.5), [ups[0]!])
+    const reached = distancesFrom(sealed(foundry, mouth), [ups[0]!])
     expect(spawns.filter(spawn => !reached.has(spawn.at.x + ',' + spawn.at.y))).toEqual([expect.objectContaining({ at })])
-    for (const other of spawns) if (other.at !== at) expect(chebyshev(other.at, at)).toBeGreaterThan(reach(other))
+    // 死路範圍從這個路口到末端（離末端的步數不超過路口）；岔路口大廳不算。
+    const fromTip = distancesFrom(foundry, [end.tip])
+    const inside = [...fromTip].filter(([, walked]) => walked <= fromTip.get(mouth.x + ',' + mouth.y)!)
+      .map(([key]) => { const [x, y] = key.split(',').map(Number); return { x: x!, y: y! } })
+    for (const other of spawns.filter(other => other.at !== at)) {
+      for (const tile of inside) expect(chebyshev(other.at, tile), JSON.stringify([other.at, tile])).toBeGreaterThan(reach(other))
+    }
     for (const entrance of [landing('dungeon', 'foundry'), landing('crypt', 'foundry')]) {
       expect(isWalkable(foundry, entrance) && !portalAt(foundry, entrance)).toBe(true)
       for (const exit of foundry.portals.map(portal => portal.at)) {

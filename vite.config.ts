@@ -59,6 +59,8 @@ export default defineConfig(({ command, mode }) => ({
     : undefined,
   server: { host: '127.0.0.1' },
   test: {
+    // 單獨跑都在兩秒內；同機有其他專案在跑長時間測試時，預設的 5 秒會誤判失敗。
+    testTimeout: 20_000,
     include: ['src/**/*.test.ts'],
     exclude: ['**/node_modules/**', 'src/**/*.slow.test.ts'],
     coverage: {

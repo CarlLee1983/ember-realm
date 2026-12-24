@@ -1,19 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { adventureClasses } from '../adventure'
-import { enhancementData } from '../data/enhancement'
-import { equipmentSlots } from '../data/equipment'
 import { huntKinds, huntWorld } from '../data/hunts'
-import { items } from '../data/items'
 import { crowdSkeletons } from '../data/monsters-wildlife'
-import { quests } from '../data/quests'
-import { skills } from '../data/skills'
-import { weaponTypes } from '../data/weapons'
 import { world } from '../data/world'
-import { zoneFixture } from './balance-fixture'
-import { createGame } from './game'
-import { isWalkable, portalAt, terrainAt, type GameMap, type MonsterSpawn, type Tile } from './map'
+import { isWalkable, portalAt, terrainAt, type MonsterSpawn, type Tile } from './map'
 import { mulberry32 } from './random'
 import { chebyshev } from './sight'
+import { aggressive, crowding, gameAt, reach, sealed, steps } from './test-layout'
 import { gateTo, landing, packsOf, routeOf, spawnOf } from './test-places'
 import { distancesFrom } from './world-paths'
 
@@ -27,15 +19,11 @@ const tiles: readonly Tile[] = floor.terrain.flatMap((row, y) => row.map((_, x) 
 const road = tiles.filter(tile => terrainAt(floor, tile) === 'road')
 /** 主路寬 6：中間兩格道路，左右各兩格。 */
 const mainRoad = tiles.filter(tile => road.some(other => chebyshev(other, tile) <= 2))
-const steps = (from: Tile, to: Tile) => routeOf(floor, from, to).length - 1
 
 const key = ({ x, y }: Tile) => x + ',' + y
 const spawns = huntWorld.maps.dungeon!.monsterSpawns
 const behaviourOf = (spawn: MonsterSpawn) => huntKinds[spawn.kind]!.behaviour
-/** 站定的怪不巡邏；其餘沒寫半徑時是兩格（見 `MonsterSpawn`）。 */
-const patrol = (spawn: MonsterSpawn) => huntKinds[spawn.kind]!.idlePatrol === false ? 0 : spawn.patrolRadius ?? 2
-const reach = (spawn: MonsterSpawn) => huntKinds[spawn.kind]!.sightRange! + patrol(spawn)
-const aggressive = spawns.filter(spawn => behaviourOf(spawn) === 'aggressive')
+const hostiles = spawns.filter(aggressive)
 const packs = packsOf(floor.monsterSpawns)
 const skeletonPacks = packs.filter(pack => crowdSkeletons.includes(pack[0]!.kind))
 const halls = skeletonPacks.filter(pack => pack.length >= 5)
@@ -46,11 +34,6 @@ const passiveKinds = ['bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', '
 const deadEnds = {
   marten: { kind: 'hunt-thorn-marten', junction: { x: 12, y: 27 }, tip: { x: 16, y: 37 } },
   swordsman: { kind: 'hunt-bone-swordsman', junction: { x: 21, y: 84 }, tip: { x: 37, y: 76 } },
-}
-
-/** 把圓心周圍的格子都填成牆。 */
-function sealed(map: GameMap, centre: Tile, radius: number): GameMap {
-  return { ...map, terrain: map.terrain.map((row, y) => row.map((terrain, x) => Math.hypot(x - centre.x, y - centre.y) <= radius ? 'building' : terrain)) }
 }
 
 describe('地城 1F 的格局', () => {
@@ -73,8 +56,8 @@ describe('地城 1F 的格局', () => {
 
   it('北口到南口約 95 步、北口到下樓口約 127 步', () => {
     const entry = landing('field', 'dungeon')
-    const south = steps(entry, gateTo('dungeon', 'ferry').at)
-    const down = steps(entry, landing('foundry', 'dungeon'))
+    const south = steps(floor, entry, gateTo('dungeon', 'ferry').at)
+    const down = steps(floor, entry, landing('foundry', 'dungeon'))
     expect(south).toBeGreaterThanOrEqual(90)
     expect(south).toBeLessThanOrEqual(100)
     expect(down).toBeGreaterThanOrEqual(120)
@@ -149,7 +132,7 @@ describe('地城 1F 的怪物配置', () => {
 
   it('主動怪的視野加巡邏範圍碰不到主路上任何一格', () => {
     expect(road.length).toBeGreaterThan(150)
-    for (const spawn of aggressive) {
+    for (const spawn of hostiles) {
       expect(Math.min(...mainRoad.map(tile => chebyshev(tile, spawn.at))), key(spawn.at)).toBeGreaterThan(reach(spawn))
     }
   })
@@ -157,22 +140,16 @@ describe('地城 1F 的怪物配置', () => {
   it('主動怪的視野加巡邏範圍碰不到下樓口大廳、各出口與落腳點', () => {
     const landings = floor.portals.flatMap(portal => world.maps[portal.to]!.portals.filter(back => back.to === 'dungeon').map(back => back.arrival))
     for (const tile of [...floor.portals.map(portal => portal.at), ...landings]) {
-      for (const spawn of aggressive) expect(chebyshev(spawn.at, tile), key(spawn.at) + ' ' + key(tile)).toBeGreaterThan(reach(spawn))
+      for (const spawn of hostiles) expect(chebyshev(spawn.at, tile), key(spawn.at) + ' ' + key(tile)).toBeGreaterThan(reach(spawn))
     }
     // 下樓口大廳的半徑約 5 格。
-    for (const spawn of aggressive) {
+    for (const spawn of hostiles) {
       expect(Math.min(...downs.map(at => chebyshev(at, spawn.at))), key(spawn.at)).toBeGreaterThan(5)
     }
   })
 
   it('每一群的視野加巡邏範圍碰不到另一群，也碰不到零星的散怪', () => {
-    for (const pack of skeletonPacks) {
-      for (const member of pack) {
-        for (const other of spawns.filter(spawn => !pack.includes(spawn))) {
-          expect(chebyshev(member.at, other.at), key(member.at) + ' ' + key(other.at)).toBeGreaterThan(reach(member) + patrol(other))
-        }
-      }
-    }
+    expect(skeletonPacks.flatMap(pack => crowding(spawns, pack))).toEqual([])
   })
 
   it.each(Object.entries(deadEnds))('獵物的死路 %s 裡沒有別的怪', (_, { kind, junction, tip }) => {
@@ -180,7 +157,7 @@ describe('地城 1F 的怪物配置', () => {
     expect(chebyshev(at, tip)).toBeLessThanOrEqual(1)
     // 從岔路口封住整條死路，裡面只有獵物。
     const mouth = routeOf(floor, junction, tip)[6]!
-    const reached = distancesFrom(sealed(floor, mouth, 3.5), [floor.spawn])
+    const reached = distancesFrom(sealed(floor, mouth), [floor.spawn])
     expect(reached.has(key(tip))).toBe(false)
     expect(spawns.filter(spawn => !reached.has(key(spawn.at))).map(spawn => spawn.at)).toEqual([at])
     for (const other of spawns) if (other.at !== at) expect(chebyshev(other.at, at), key(other.at)).toBeGreaterThan(reach(other))
@@ -188,22 +165,16 @@ describe('地城 1F 的怪物配置', () => {
 
   it('刺貂離北口比骷髏劍士近，兩隻都算淺處', () => {
     const entry = landing('field', 'dungeon')
-    expect(steps(entry, spawnOf('dungeon', 'hunt-thorn-marten'))).toBeLessThan(steps(entry, spawnOf('dungeon', 'hunt-bone-swordsman')))
+    expect(steps(floor, entry, spawnOf('dungeon', 'hunt-thorn-marten'))).toBeLessThan(steps(floor, entry, spawnOf('dungeon', 'hunt-bone-swordsman')))
     const zone = huntWorld.zones.find(zone => zone.id === 'dungeon')!
     expect(zone.shallow).toEqual(expect.arrayContaining(['hunt-thorn-marten', 'hunt-bone-swordsman']))
   })
 })
 
-const fixture = zoneFixture('warden', 'dungeon')
-
 it.each([1, 2, 3, 4, 5, 6, 7, 8])('種子 %i：沿主路從北口走到南口、再走回北口，沒有怪轉為追擊', seed => {
   const entry = landing('field', 'dungeon')
   const turn = landing('ferry', 'dungeon')
-  const game = createGame({
-    world: huntWorld, random: mulberry32(seed), monsterKinds: huntKinds, items, skills, classes: adventureClasses, weaponTypes, equipmentSlots,
-    enhancement: enhancementData, quests, hitReactions: true, idlePatrol: true,
-    save: { ...fixture, player: { mapId: 'dungeon', ...entry } },
-  })
+  const game = gameAt('dungeon', entry, { random: mulberry32(seed), hitReactions: true, idlePatrol: true })
   // 各種子出發前停留的時間不同，巡邏中的怪走到的位置也就不同。
   game.advance((seed - 1) * 4000)
   for (const goal of [turn, entry]) {

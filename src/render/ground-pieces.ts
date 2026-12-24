@@ -22,11 +22,11 @@ const piece = (offset: number, offsetY: number, width: number, height: number): 
   ({ offset, offsetY, width, height, pixelWidth: width * 1.5, pixelHeight: height * 1.5 })
 
 /**
- * 超過 72×72 的地圖整片外接矩形太耗記憶體：只建立蓋得到菱形地面的小塊，各自繪製。
+ * 邊長 72 格起的地圖整片外接矩形太耗記憶體：只建立蓋得到菱形地面的小塊，各自繪製。
  * 回傳空陣列表示這張圖照 `groundBounds` 的整條畫布繪製。
  */
 export function groundPieces(map: GameMap): Piece[] {
-  if (map.width <= 72 && map.height <= 72) return []
+  if (map.width < 72 && map.height < 72) return []
   const { left, top, width, height } = groundBounds(map)
   const west = -(map.height + margin) * 32, east = (map.width + margin) * 32
   // 菱形的上緣是 V 字、下緣是倒 V 字，取每一欄裡最高與最低的那一點。

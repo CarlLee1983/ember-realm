@@ -21,7 +21,7 @@ export function planVeins(map: GameMap, id: string) {
       }
     }
     const center = { x: (x + end - 1) / 2, y: (y + bottom - 1) / 2 }
-    const altar = id === 'vault' && x === 28 && y === 26 && end === 31 && bottom === 28
+    const altar = id === 'vault'
     beds.push({ center, tiles, altar })
   }
   return beds

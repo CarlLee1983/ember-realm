@@ -45,7 +45,7 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['gale-vulture', 'canyon', 2, 36, 'dimlight-knight'],
   ['aurora-archer', 'canyon', 20, 42, 'dimlight-knight'],
   ['wind-duelist', 'canyon', 2, 45, 'dimlight-knight'],
-  ['knell-knight', 'vault', 33, 3, 'dimlight-knight'],
+  ['knell-knight', 'vault', 64, 10, 'dimlight-knight'],
   ['cinder-titan', 'temple', 12, 43, 'dimlight-knight'],
   ['iron-stupa', 'temple', 10, 21, 'dimlight-knight'],
   ['moon-horn', 'temple', 2, 9, 'dimlight-knight'],
