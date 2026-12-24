@@ -23,6 +23,7 @@ const stairs = ([
   ['dungeon', 'field'],
   ['dungeon', 'foundry'],
   ['crypt', 'vault'],
+  ['crypt', 'foundry'],
   ['mine', 'shaft'],
 ] as const).map(([mapId, to]) => {
   const map = world.maps[mapId]!

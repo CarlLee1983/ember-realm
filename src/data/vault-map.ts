@@ -135,8 +135,8 @@ export const vaultMap = parseMap(
     name: '封印地庫',
     bossSpawns: [{ id: 'dungeon-boss', kind: 'forge-colossus', at: { x: 8, y: 7 } }],
     portals: [
-      { at: { x: 58, y: 59 }, to: 'crypt', arrival: { x: 36, y: 32 } },
-      { at: { x: 59, y: 59 }, to: 'crypt', arrival: { x: 36, y: 32 } },
+      { at: { x: 58, y: 59 }, to: 'crypt', arrival: { x: 86, y: 82 } },
+      { at: { x: 59, y: 59 }, to: 'crypt', arrival: { x: 86, y: 82 } },
     ],
   },
 )

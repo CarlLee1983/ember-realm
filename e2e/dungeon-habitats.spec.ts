@@ -17,7 +17,7 @@ const floors = [
   },
   {
     player: { mapId: 'crypt', ...landing('foundry', 'crypt') }, query: '沉鐘墓廊', destination: spawnOf('crypt', 'kiln-ogre'),
-    residents: [['爐腹食人魔', 5, 'monsters/kiln-ogre']],
+    residents: [['爐腹食人魔', 16, 'monsters/kiln-ogre']],
   },
 ] as const
 

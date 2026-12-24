@@ -118,6 +118,14 @@ const vaultMarks = [
   [32, 50, 44, 62, 'ore'], [30, 27, 43, 39, 'shrine'], [28, 4, 40, 15, 'weapon-rack'], [5, 53, 17, 65, 'statue'], [5, 36, 16, 45, 'forge'],
 ] as const
 
+/** 沉鐘墓廊各廳室的範圍（左、上、右、下，格局見 `src/data/crypt-map.ts`）與認路物件，走道相連的兩間不重樣。 */
+const cryptMarks = [
+  [3, 5, 13, 12, 'lamp'], [28, 5, 35, 12, 'sarcophagus'], [52, 6, 59, 13, 'shrine'], [5, 25, 12, 32, 'pillar'],
+  [26, 24, 33, 31, 'statue'], [44, 26, 51, 33, 'sarcophagus'], [5, 45, 12, 52, 'shrine'], [25, 44, 32, 51, 'pillar'],
+  [78, 18, 88, 28, 'weapon-rack'], [59, 33, 69, 43, 'statue'], [79, 42, 89, 52, 'watch-fire'], [60, 54, 70, 64, 'sarcophagus'],
+  [37, 63, 47, 73, 'ore'], [13, 80, 23, 90, 'statue'], [41, 80, 51, 90, 'shrine'], [74, 74, 88, 88, 'bell'],
+] as const
+
 export function landmark(id: string, tile: Tile, size: number, native: string) {
   const region = biome(id, tile.y)
   const props = scenery[region]
@@ -188,15 +196,10 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (tile.x === 40 && tile.y === 26) return 'props/campsite'
     return seed % 3 ? 'props/pine' : 'props/canyon-rock'
   }
-  if (id === 'crypt') {
-    if (size === 1) return seed % 4 ? 'terrain/ruin-0' : 'props/lamp'
-    if (tile.x === 16 && tile.y === 3) return 'props/bell'
-    if (tile.x < 10 || tile.y > 26) return 'props/sarcophagus'
-    return tile.x < 18 ? 'props/pillar' : 'props/shrine'
-  }
-  // 封印地庫的廢牆格就是認路物件，實牆裡不擺陳設。
-  if (id === 'vault') {
-    const mark = vaultMarks.find(([left, top, right, bottom]) => tile.x >= left && tile.x <= right && tile.y >= top && tile.y <= bottom)
+  // 墓廊與封印地庫的廢牆格就是認路物件，實牆裡不擺陳設。
+  if (id === 'crypt' || id === 'vault') {
+    const mark = (id === 'crypt' ? cryptMarks : vaultMarks)
+      .find(([left, top, right, bottom]) => tile.x >= left && tile.x <= right && tile.y >= top && tile.y <= bottom)
     return mark && native.startsWith('terrain/ruin') ? 'props/' + mark[4] : native
   }
   if (id === 'town' || id === 'ferry') {
@@ -594,7 +597,8 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     lightPool(ctx, { x: 22, y: 22 }, 310, '#25789183')
     lightPool(ctx, { x: 19, y: 16 }, 150, '#fcdb945b')
   }
-  if (id === 'crypt') inlay(ctx, { x: 20, y: 18 }, 4, 4, '#09343868', '#7ac0ac90')
+  // 與下樓口大廳的自動石環（`src/render/hall-floor.ts`）同心，兩層地紋才不會錯開。
+  if (id === 'crypt') inlay(ctx, { x: 81, y: 83 }, 4, 4, '#09343868', '#7ac0ac90')
   if (id === 'vault') {
     inlay(ctx, { x: 8, y: 4 }, 5, 4, '#4b205059', '#d4ad67ac')
     lightPool(ctx, { x: 8, y: 2 }, 210, '#bc6dff82')

@@ -146,12 +146,12 @@ it('地城的骷髏只借用形態插圖，保留一般怪的掉落與連結', (
     expect(linksTo(entry, 'forms', form)).toBe(false)
     expect(entry.drops?.some(drop => drop.name.includes('變身卷軸'))).toBe(false)
   }
-  expect(filterBook(catalog.monsters, { q: '東翼' }).map(m => m.id)).toEqual(['kiln-ogre'])
+  expect(filterBook(catalog.monsters, { q: '往後段的大廳' }).map(m => m.id)).toEqual(['kiln-ogre'])
 })
 
 it('探路和食人魔圖卡都標明墓廊入口，避免在地城 1F 找食人魔', () => {
   const zone = catalog.zones.find(z => z.id === 'dungeon')!
   // 手寫攻略只寫樓層，往沉鐘墓廊要經過廢爐鍛坊。
-  expect(zone.lines).toContainEqual(['探路', expect.stringMatching(/地城的三種骷髏.*廢爐鍛坊.*褐鬃蠻妖.*廢爐鍛坊，再下到沉鐘墓廊.*東翼.*爐腹食人魔/)])
+  expect(zone.lines).toContainEqual(['探路', expect.stringMatching(/地城的三種骷髏.*廢爐鍛坊.*褐鬃蠻妖.*廢爐鍛坊，再下到沉鐘墓廊.*後段.*爐腹食人魔/)])
   expect(filterBook(catalog.monsters, { q: '下到廢爐鍛坊' }).map(m => m.id)).toContain('kiln-ogre')
 })

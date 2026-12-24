@@ -5,10 +5,12 @@ import { project, PANEL_HEIGHT } from './iso'
 import { expect, test } from 'vitest'
 import type Phaser from 'phaser'
 import { world } from '../data/world'
+import { areas, lanes } from '../core/test-crypt'
 import type { GameMap } from '../core/map'
 import { blockFloors } from '../data/art'
 import { channelInlays, portalWarning, seaMarks, groundBounds, paintInteriors, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, paintPitDepth, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
 import { isPier } from './waterfront'
+import { hallCenters } from './hall-floor'
 import { groundPieces } from './ground-pieces'
 import { floorTheme } from './floors'
 
@@ -80,7 +82,7 @@ test('擴建店舖有各自的室內裝飾，原有廣場不會套用室內配�
 })
 
 test('高地獵營、墓廊和礦區不會誤用民宅圖', () => {
-  for (const id of ['highlands', 'crypt', 'mine', 'shaft', 'core']) {
+  for (const id of ['highlands', 'mine', 'shaft', 'core']) {
     const key = landmark(id, { x: 40, y: 21 }, 2, 'terrain/building-0')
     expect(key, id).not.toBe('terrain/building-0')
   }
@@ -111,7 +113,7 @@ test('地城與店舖以連續牆面界定不可走的格子，門和露天營�
   expect(hasMasonry('highlands', { x: 40, y: 21 }, 'building')).toBe(false)
   expect(hasMasonry('crypt', { x: 0, y: 0 }, 'building')).toBe(true)
   expect(hasMasonry('foundry', { x: 0, y: 0 }, 'building')).toBe(true)
-  expect(hasMasonry('crypt', { x: 20, y: 18 }, 'stone')).toBe(false)
+  expect(hasMasonry('crypt', { x: 81, y: 81 }, 'stone')).toBe(false)
 })
 
 test('渡口只有臨水的道路繪製棧橋，兩座南北橋和東岸碼頭都能看出可走範圍', () => {
@@ -146,6 +148,23 @@ test('廢爐鍛坊只在廢牆格放認路地標，下樓口大廳是大爐，�
   expect(landmark('foundry', { x: 0, y: 0 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
 })
 
+test('沉鐘墓廊每間廳室有認路物件：走道相連的不重樣，同一種至多三間，前廳與大鐘獨一無二', () => {
+  const map = world.maps.crypt
+  const marks = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
+  const found = Object.fromEntries(Object.entries(areas).map(([name, cells]) => [name,
+    [...new Set(marks.filter(p => cells.some(cell => cell.x === p.x && cell.y === p.y)).map(p => landmark('crypt', p, p.size, 'terrain/ruin-0')))]]))
+  for (const [name, paths] of Object.entries(found)) {
+    expect(paths, name).toHaveLength(1)
+    expect(paths[0], name).toMatch(/^props\//)
+  }
+  for (const [from, to] of lanes) expect(found[from]![0], from + '－' + to).not.toBe(found[to]![0])
+  const all = Object.values(found).map(paths => paths[0])
+  for (const path of all) expect(all.filter(other => other === path).length, path).toBeLessThanOrEqual(3)
+  for (const name of ['前廳', '下樓口大廳']) expect(all.filter(path => path === found[name]![0]), name).toHaveLength(1)
+  expect(found.下樓口大廳).toEqual(['props/bell'])
+  expect(landmark('crypt', { x: 30, y: 9 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
+})
+
 test('封印地庫每間庫房放不同的大型物件認路，首領房是柱子，實牆裡不擺陳設', () => {
   const map = world.maps.vault
   const marks = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
@@ -170,6 +189,16 @@ test('封印地庫的祭壇地紋與紫光鋪在首領房', () => {
   }) as unknown as CanvasRenderingContext2D, world.maps.vault!, 'vault')
   expect(at).toEqual(expect.arrayContaining([project({ x: 8, y: 4 }), project({ x: 8, y: 2 })]))
   expect(at).not.toContainEqual(project({ x: 29, y: 27 }))
+})
+
+test('沉鐘墓廊下樓口大廳的地紋鑲在自動石環的圓心上', () => {
+  const at: { x: number; y: number }[] = []
+  paintInteriors(new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'translate' ? (x: number, y: number) => at.push({ x, y }) : key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
+  }) as unknown as CanvasRenderingContext2D, world.maps.crypt!, 'crypt')
+  const stairs = world.maps.crypt!.portals.find(portal => portal.to === 'vault')!.at
+  const ring = hallCenters(world.maps.crypt!).find(center => Math.hypot(center.x - stairs.x, center.y - stairs.y) <= 9)!
+  expect(at).toContainEqual(project(ring))
 })
 
 test('廢爐鍛坊的室內色調與牆面染色沿用地城', () => {
