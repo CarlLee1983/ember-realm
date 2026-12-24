@@ -10,7 +10,6 @@ import type { GameMap } from '../core/map'
 import { blockFloors } from '../data/art'
 import { channelInlays, portalWarning, seaMarks, groundBounds, paintInteriors, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, paintPitDepth, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
 import { isPier } from './waterfront'
-import { hallCenters } from './hall-floor'
 import { groundPieces } from './ground-pieces'
 import { floorTheme } from './floors'
 
@@ -31,7 +30,7 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const prop of ['field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance']) {
     expect(urls).toContain(`/detail/props/${prop}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(68)
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(69)
   expect(new Set(urls).size).toBe(urls.length)
 })
 
@@ -191,14 +190,12 @@ test('封印地庫的祭壇地紋與紫光鋪在首領房', () => {
   expect(at).not.toContainEqual(project({ x: 29, y: 27 }))
 })
 
-test('沉鐘墓廊下樓口大廳的地紋鑲在自動石環的圓心上', () => {
+test('沉鐘墓廊的洞窟廳堂不鑲石磚地紋', () => {
   const at: { x: number; y: number }[] = []
   paintInteriors(new Proxy({} as Record<string | symbol, unknown>, {
     get: (target, key) => key === 'translate' ? (x: number, y: number) => at.push({ x, y }) : key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
   }) as unknown as CanvasRenderingContext2D, world.maps.crypt!, 'crypt')
-  const stairs = world.maps.crypt!.portals.find(portal => portal.to === 'vault')!.at
-  const ring = hallCenters(world.maps.crypt!).find(center => Math.hypot(center.x - stairs.x, center.y - stairs.y) <= 9)!
-  expect(at).toContainEqual(project(ring))
+  expect(at).toEqual([])
 })
 
 test('廢爐鍛坊的室內色調與牆面染色沿用地城', () => {

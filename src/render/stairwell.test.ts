@@ -1,13 +1,14 @@
 import { expect, test } from 'vitest'
 import { isWalkable, parseMap } from '../core/map'
 import { trainingZones } from '../data/zones'
-import { isCave } from '../data/caves'
 import { caveStairwellArt, stairwellArt, stairwellArtScale } from '../data/stairwell-art'
 import { world } from '../data/world'
+import { caveZone } from './cave-zone'
 import { dungeonWalls, glazeTint } from './dungeon-terrain'
 import { depthOf, project } from './iso'
 import { decorImages, paintInteriors } from './map-decor'
 import { drawStairwell, pieceDepth, stairwells } from './stairwell'
+import { bakedPixels } from './baked-png'
 
 const floors = trainingZones.find(zone => zone.id === 'dungeon')!.maps.map(each => each.mapId)
 const sites = (mapId: string) => stairwells(world.maps[mapId]!, mapId)
@@ -60,7 +61,7 @@ test('背後不是兩格實牆、或下樓口排數不是三的切換點不嵌�
   expect(stairwells(room(walled, [[1, 1], [2, 1], [1, 2], [2, 2]], true), 'dungeon')).toEqual([])
 })
 
-test.each(everySite.filter(site => !isCave(site.mapId)))('$mapId 往 $to 背後的兩格牆讓給石階：不掛火把、鐵窗、壁柱與陳設', ({ mapId, at }) => {
+test.each(everySite.filter(({ mapId, at }) => !caveZone(world.maps[mapId]!, mapId)(at.x, at.y)))('$mapId 往 $to 背後的兩格牆讓給石階：不掛火把、鐵窗、壁柱與陳設', ({ mapId, at }) => {
   const behind = dungeonWalls(world.maps[mapId]!, mapId).filter(wall => wall.y === at.y - 1 && (wall.x === at.x || wall.x === at.x + 1))
 
   expect(behind.map(wall => [wall.gate, wall.torch, wall.alcove, wall.pilaster, wall.prop])).toEqual(Array(2).fill([true, undefined, undefined, undefined, undefined]))
@@ -139,7 +140,7 @@ test('右半的切片向左越過牆格交界，蓋住左半的邊緣', () => {
 // 合成後的像素看不出來，所以單獨檢查貼地層：左半片的洞壁從 x = -.24（畫面 8.5 像素）起。
 test('地面以下，貼地層沒有半透明欄，且墊到門洞左半片底下兩像素', async () => {
   const files = import.meta.glob('/public/detail/props/stairwell-down.png', { query: '?inline', import: 'default', eager: true }) as Record<string, string>
-  const { width, data } = await pixels(Object.values(files)[0]!)
+  const { width, data } = await bakedPixels(Object.values(files)[0]!)
   const floor = stairwellArt.down.pieces.find(piece => piece.layer === 'floor')!
   const alpha = (sx: number, sy: number) =>
     data[((floor.v + Math.floor((sy - floor.y) * stairwellArtScale)) * width + floor.u + Math.floor((sx - floor.x) * stairwellArtScale)) * 4 + 3]
@@ -166,23 +167,6 @@ test('門樓與內牆同高，不凸出牆頂', () => {
   }
 })
 
-/** 解開烘焙腳本寫出的 PNG（每一列都是 Up 濾波的 RGBA）。 */
-async function pixels(url: string) {
-  const bytes = Uint8Array.from(atob(url.split(',')[1]!), each => each.charCodeAt(0))
-  const view = new DataView(bytes.buffer)
-  const width = view.getUint32(16), height = view.getUint32(20)
-  const chunks: Uint8Array<ArrayBuffer>[] = []
-  for (let at = 8; at < bytes.length; at += 12 + view.getUint32(at)) {
-    if (String.fromCharCode(...bytes.slice(at + 4, at + 8)) === 'IDAT') chunks.push(bytes.slice(at + 8, at + 8 + view.getUint32(at)))
-  }
-  const raw = new Uint8Array(await new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
-  const data = new Uint8Array(width * height * 4)
-  for (let y = 0; y < height; y++) {
-    for (let i = 0; i < width * 4; i++) data[y * width * 4 + i] = raw[y * (width * 4 + 1) + 1 + i]! + (y ? data[(y - 1) * width * 4 + i]! : 0)
-  }
-  return { width, data }
-}
-
 test.each(['up', 'down'] as const)('岩壁上的 %s 樓口畫另一套切片', kind => {
   expect(drawn(kind, 0xffffff, true).map(piece => piece.key)).toEqual(Array(caveStairwellArt[kind].pieces.length).fill(`props/stairwell-${kind}-cave`))
   expect(drawn(kind, 0xffffff).map(piece => piece.key)).toEqual(Array(stairwellArt[kind].pieces.length).fill(`props/stairwell-${kind}`))
@@ -195,7 +179,7 @@ test.each(['up', 'down'] as const)('岩壁上的 %s 樓口在拱門右側不畫�
 
 test.each([['石磚', 'stairwell-down', stairwellArt], ['岩壁', 'stairwell-down-cave', caveStairwellArt]] as const)('%s下樓的門洞裡從拱頂到地面線以下每一點都是不透明的黑', async (_, file, art) => {
   const files = import.meta.glob('/public/detail/props/*.png', { query: '?inline', import: 'default' }) as Record<string, () => Promise<string>>
-  const { width, data } = await pixels(await files[`/public/detail/props/${file}.png`]!())
+  const { width, data } = await bakedPixels(await files[`/public/detail/props/${file}.png`]!())
   const pieces = [...art.down.pieces].sort((a, b) => Number(a.layer !== 'floor') - Number(b.layer !== 'floor'))
   const bad: string[] = []
   let seen = 0

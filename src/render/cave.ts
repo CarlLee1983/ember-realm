@@ -53,6 +53,16 @@ export function paintCaveGround(scene: Phaser.Scene, ctx: CanvasRenderingContext
 
 let mask: HTMLCanvasElement | undefined
 
+/** 順著格線鋪的暗岩底圖；ctx 在世界座標。 */
+function tiled(ctx: CanvasRenderingContext2D, deep: HTMLImageElement) {
+  const pattern = ctx.createPattern(deep, 'repeat')!
+  pattern.setTransform(new DOMMatrix(isoMatrix.slice()).scale(deepScale))
+  return pattern
+}
+
+export const deepPattern = (scene: Phaser.Scene, ctx: CanvasRenderingContext2D, id: CaveId) =>
+  tiled(ctx, scene.textures.get(`cave-deep-${id}`).getSourceImage() as HTMLImageElement)
+
 /** 以陰影圖的透明度當遮罩裁出暗岩；回傳的畫布涵蓋 view，下次呼叫會重用。 */
 function deepRock(ctx: CanvasRenderingContext2D, shade: HTMLImageElement, [left, top, width, height]: CaveArt['shade'], deep: HTMLImageElement, view: View) {
   mask ??= document.createElement('canvas')
@@ -62,9 +72,7 @@ function deepRock(ctx: CanvasRenderingContext2D, shade: HTMLImageElement, [left,
   m.setTransform(ctx.getTransform())
   m.drawImage(shade, left, top, width, height)
   m.globalCompositeOperation = 'source-in'
-  const pattern = m.createPattern(deep, 'repeat')!
-  pattern.setTransform(new DOMMatrix(isoMatrix.slice()).scale(deepScale))
-  m.fillStyle = pattern
+  m.fillStyle = tiled(m, deep)
   m.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top)
   return mask
 }
@@ -131,7 +139,9 @@ export function contactShadow(scene: Phaser.Scene) {
 export class CaveGround {
   private readonly shown = new Map<number, GroundPiece>()
 
-  constructor(private readonly tiles: readonly View[], private readonly show: (tile: View) => GroundPiece) {}
+  constructor(private readonly tiles: readonly View[], private readonly show: (tile: View) => GroundPiece,
+    /** 照畫面的鋪法畫出某個範圍的地面，給 E2E 查接縫。 */
+    readonly canvasFor?: (view: View) => HTMLCanvasElement) {}
 
   update(scroll: Scroll) {
     const keep = new Set(tilesNear(this.tiles, scroll, keepMargin))

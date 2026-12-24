@@ -3,6 +3,7 @@ import { isWalkable } from '../core/map'
 import { caveFloors, type CaveId } from '../data/caves'
 import { world } from '../data/world'
 import { caveRock, deepScale, deepTexel, isoMatrix, rockDepth, rockRows, type RockPixel } from './cave-rock'
+import { caveZone } from './cave-zone'
 import { depthOf, project } from './iso'
 import { doorAt, doorDepth } from './portal-door'
 import { stairwells } from './stairwell'
@@ -47,6 +48,21 @@ describe.each(caves)('%s 逐格掃過', id => {
   })
 })
 
+test('只有畫面上地面是洞窟的岩石才墊暗岩色；壓到石磚地面上的不墊', () => {
+  const map = world.maps.crypt!
+  const rock = caveRock(map, 'crypt')
+  const inCave = caveZone(map, 'crypt')
+  // 北側門框靠鏡頭那根柱子一帶：洞窟的岩石往畫面上方蓋到石磚地面。
+  const seen = range(68, 76, .25).flatMap(x => range(11, 16, .25).flatMap(y => {
+    const at = project({ x, y })
+    const p = rock.pixel(at.x, at.y)
+    return p ? [[p.backed, inCave(Math.round(x), Math.round(y))] as const] : []
+  }))
+  expect(seen.filter(([backed, ground]) => backed !== ground)).toEqual([])
+  expect(seen.some(([backed]) => !backed)).toBe(true)
+  expect(seen.some(([backed]) => backed)).toBe(true)
+})
+
 test('墊實切片和暗岩背景取同一個貼圖像素', () => {
   const [a, b, c, d, e, f] = isoMatrix
   for (const [sx, sy] of [[0, 0], [-640, 820], [1234, 17]] as const) {
@@ -65,7 +81,8 @@ test('岩石在半格交界上歸給背後的實心格', () => {
 test.each(caves)('%s 樓口背後的直牆畫在門洞後面，不切掉嵌在牆上的石階', id => {
   const map = world.maps[id]!
   const rock = caveRock(map, id)
-  for (const { at } of stairwells(map, id)) {
+  const inCave = caveZone(map, id)
+  for (const { at } of stairwells(map, id).filter(site => inCave(site.at.x, site.at.y))) {
     // 門洞的切片畫在牆格那一列再往前 .1（見 `stairwell.ts`）。
     const above = range(-.4, 1.4, .1).flatMap(dx => range(2, 60, 4).flatMap(z => {
       const face = project({ x: at.x + dx, y: at.y - .5 })

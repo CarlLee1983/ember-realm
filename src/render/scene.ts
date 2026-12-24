@@ -38,6 +38,7 @@ import { preloadCaves } from './cave'
 import { Silhouettes } from './silhouette'
 import { CompanionViews } from './companion-views'
 import { MapLayer } from './map-layer'
+import type { View } from './ground-pieces'
 import { EnterVeil } from './enter-veil'
 import { describeDeathLoss, describeEvent } from './messages'
 import { bladeContact, hitArt, meleeFx, showHit, type Slash } from './melee-fx'
@@ -439,6 +440,8 @@ export class WorldScene extends Phaser.Scene {
       veiledItems: this.silhouettes.count('loot'), veiled: this.veil.shown,
     }
   }
+
+  groundCanvas(view: View) { return this.layer.groundCanvas(view) }
 
   /** 訊息欄目前的訊息，給 E2E 觀察。 */
   messages(): readonly string[] {

@@ -3,6 +3,7 @@ import { isWalkable, type Tile } from '../core/map'
 import { world } from '../data/world'
 import { bossArchArt, bossArchArtScale } from '../data/boss-arch-art'
 import { houndTrial } from '../dev-trials'
+import { bakedAlpha } from './baked-png'
 import { bossArch, drawBossArch, hasBossArch } from './boss-arch'
 import { dungeonWalls, glazeTint } from './dungeon-terrain'
 import { obscuresActor } from './map-decor'
@@ -108,26 +109,15 @@ test('石材照樓層牆面色調染色，牆燈掛在兩座拱腳上', () => {
   }))
 })
 
-/** 解開烘焙腳本寫出的 PNG（每一列都是 Up 濾波的 RGBA）。 */
+/** 拱門切片拼回畫面座標後的不透明度。 */
 async function alphaOf() {
   const files = import.meta.glob('/public/detail/props/boss-arch.png', { query: '?inline', import: 'default', eager: true }) as Record<string, string>
-  const bytes = Uint8Array.from(atob(Object.values(files)[0]!.split(',')[1]!), each => each.charCodeAt(0))
-  const view = new DataView(bytes.buffer)
-  const width = view.getUint32(16), height = view.getUint32(20)
-  const chunks: Uint8Array<ArrayBuffer>[] = []
-  for (let at = 8; at < bytes.length; at += 12 + view.getUint32(at)) {
-    if (String.fromCharCode(...bytes.slice(at + 4, at + 8)) === 'IDAT') chunks.push(bytes.slice(at + 8, at + 8 + view.getUint32(at)))
-  }
-  const raw = new Uint8Array(await new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
-  const data = new Uint8Array(width * height * 4)
-  for (let y = 0; y < height; y++) {
-    for (let i = 0; i < width * 4; i++) data[y * width * 4 + i] = raw[y * (width * 4 + 1) + 1 + i]! + (y ? data[(y - 1) * width * 4 + i]! : 0)
-  }
+  const texel = await bakedAlpha(Object.values(files)[0]!)
   return (worldX: number, worldY: number) => {
     const origin = project(bossArch.at)
     return bossArchArt.pieces.reduce((most, piece) => {
       const i = Math.floor((worldX - origin.x - piece.x) * bossArchArtScale), j = Math.floor((worldY - origin.y - piece.y) * bossArchArtScale)
-      return i < 0 || j < 0 || i >= piece.w || j >= piece.h ? most : Math.max(most, data[((piece.v + j) * width + piece.u + i) * 4 + 3]!)
+      return i < 0 || j < 0 || i >= piece.w || j >= piece.h ? most : Math.max(most, texel(piece.u + i, piece.v + j))
     }, 0)
   }
 }

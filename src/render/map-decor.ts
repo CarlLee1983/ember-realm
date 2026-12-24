@@ -57,7 +57,7 @@ export function decorImages(): readonly [string,string][] {
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
     'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
     'portal', 'gate', 'well', 'forge-dead', 'cold-anvil', 'cinder-heap', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
-    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'stairwell-down-cave', 'stairwell-up-cave', 'iron-grate', 'wall-sconce', 'dungeon-bones', 'boss-arch',
+    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'stairwell-down-cave', 'stairwell-up-cave', 'iron-grate', 'wall-sconce', 'dungeon-bones', 'boss-arch', 'gate-frame',
     'field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
@@ -607,8 +607,6 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     lightPool(ctx, { x: 22, y: 22 }, 310, '#25789183')
     lightPool(ctx, { x: 19, y: 16 }, 150, '#fcdb945b')
   }
-  // 與下樓口大廳的自動石環（`src/render/hall-floor.ts`）同心，兩層地紋才不會錯開。
-  if (id === 'crypt') inlay(ctx, { x: 81, y: 83 }, 4, 4, '#09343868', '#7ac0ac90')
   if (id === 'vault') {
     inlay(ctx, { x: 8, y: 4 }, 5, 4, '#4b205059', '#d4ad67ac')
     lightPool(ctx, { x: 8, y: 2 }, 210, '#bc6dff82')

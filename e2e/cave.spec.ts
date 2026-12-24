@@ -40,6 +40,15 @@ test('進場遮罩等第一批岩壁圖塊到了才撤', async ({ page }) => {
   expect(report.rock!.pixels).toBeGreaterThan(0)
 })
 
+// `cave.test.ts` 的上限 170 MB 扣掉整層共用的陰影圖、土路圖與貼圖約 39 MB；混用樓層的石磚地面整張畫就超過。
+test('3F 石磚與洞窟混用，地面照樣隨鏡頭分塊', async ({ page }) => {
+  await loadSave(page, wardenSave({ player: { mapId: 'crypt', ...landing('vault', 'crypt') } }))
+  await expect.poll(async () => (await land(page)).rock.pixels).toBeGreaterThan(0)
+  const report = await land(page)
+  expect(report.ground).toBeGreaterThan(0)
+  expect((report.ground + report.rock!.pixels) * 4).toBeLessThan(130 * 1000 * 1000)
+})
+
 test('換樓層時先蓋住畫面，岩壁到了才露出來', async ({ page }) => {
   await loadSave(page, wardenSave({ player: { mapId: 'dungeon', ...landing('foundry', 'dungeon') } }))
   await slowRocks(page)

@@ -55,7 +55,7 @@ export interface StairStyle {
   readonly cave?: boolean
 }
 
-/** 把一座樓口的切片畫進場景；add 收下每一片，只有門洞的兩片附背後的牆格，讓呼叫端跟著那面牆淡出並擋住點擊。 */
+/** 把一座樓口的切片畫進場景；add 收下每一片，只有門洞的兩片附背後的牆格，讓呼叫端照那面牆處理遮擋。 */
 export function drawStairwell(scene: Phaser.Scene, { kind, at }: Stairwell, { tint, cave = false }: StairStyle, add: (image: Phaser.GameObjects.Image, wall: Tile | null) => void) {
   const key = 'props/stairwell-' + kind + (cave ? '-cave' : '')
   const texture = scene.textures.get(key)
