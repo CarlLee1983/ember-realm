@@ -41,7 +41,7 @@
 
 ### 航線船夫
 
-渡口船夫 `ferry-ferryman` 與引燈港船夫 `port-ferryman` 共用同一個本作原創造型，`public/illustrations/npcs/`、`public/frames/npcs/`、`public/frames-hd/npcs/`、`public/motion/npcs/` 各一份依 id 命名的相同複本。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以船具商 `ferry-chandler` 的圖集為畫風參考；4 × 4 動作圖集與單張站姿換洋紅底生成後，用腳本去背、分格、對齊腳底並縮放，圖集來自動作原稿，立繪與圖鑑大圖來自單張站姿。這些生成圖沒有標示為 CC0。提示詞收在 [art-source/ferryman](../art-source/ferryman/prompts.md)。`ferryman` 身分的備援圖用 `actors/quest-giver`。
+渡口船夫 `ferry-ferryman` 與引燈港船夫 `port-ferryman` 共用同一個本作原創造型，`public/illustrations/npcs/`、`public/frames/npcs/`、`public/frames-hd/npcs/`、`public/motion/npcs/` 各一份依 id 命名的相同複本。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以船具商 `ferry-chandler` 的圖集為畫風參考；4 × 4 動作圖集與單張站姿換洋紅底生成後，用腳本去背、分格、對齊腳底並縮放，圖集來自動作原稿，立繪與圖鑑大圖來自單張站姿。這些生成圖沒有標示為 CC0。提示詞、洋紅底原稿與裁切腳本 `build.py` 收在 [art-source/ferryman](../art-source/ferryman/prompts.md)。`ferryman` 身分的備援圖用 `actors/quest-giver`。
 
 ### 引燈海岸
 
