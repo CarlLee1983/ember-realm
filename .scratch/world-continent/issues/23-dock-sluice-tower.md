@@ -22,6 +22,7 @@
 - 進出獨立場景：水道切換點在東南岸 (38,32)(39,32)；回燈塔切換點是西側一格寬棧橋盡頭 (1,17)，只有一格（直向並排兩格會畫出兩座門與重疊的地名）。回燈塔原本只能從水道進出，因此在塔內北橋西角 (10,1) 新增回船塢的切換點，落腳沿用水道那一側的 (11,1)，塔的入口、格局與怪物不動；(10,1) 三面都是水，走向別處不會經過。水道回船塢的落腳改為 (38,31)(39,31)。
 - 回燈塔的危險區警示比照水道（`portalWarning`）。
 - 因資料改變而調整的既有測試：`overland.test.ts`（戶外矩形與場景清單、大陸高 224、可走格 20803、接壤第十五條 port/dock、副本門 13、生成點 411、船塢首領與繞路步數、水道段落腳）、`overland-travel.test.ts`（port↔dock 改為 dock↔tower）、`coast-travel.test.ts`（落腳點、兩條路線改名主道與西環、死亡格）、`town.test.ts`（切換點數）、`west-bank.test.ts`（只改標題）、`map-decor.test.ts`、`waterfront.test.ts`（木板位置；假畫布補 `fillRect`）、`actor-window.test.ts`（怪物 411）、`landscape-layout.test.ts`（副本門清單）、E2E `coast`（船塢座標）與 `field-guides`（到回燈塔的路線不再經水道）。
-- `smith-tracker.test.ts`「獵點」逾時放寬到 60 秒：船塢併入戶外後多了 4 個跨大陸目標，高負載下由約 9 秒增到約 15 秒，全套並行時超過預設 20 秒。引路到船塢的單次 `planGuide` 在高負載下約 1.4 秒，值得之後查。
+- 引路找路過慢（`src/core/route.ts`）：原因是避不開越級區時由低到高逐個下限整套重跑（爐火鎮到船塢 1 級要 9 輪）。改成第一輪完全避開失敗後，先做一次連通掃描求出走得到的最低下限，只再找一次路；結果不變（改前改後 2640 組 legs、tiles、steps、crossed 全等）。同一台機器負載 25 到 31、前後交替各量兩輪的 `planGuide` 中位數（毫秒）：town→dock 1 級 619／1189 → 178／256，town→tower 1 級 1162／1730 → 299／365，ferry→dock 1 級 797／1230 → 229／420，ferry→tower 1 級 1075／1068 → 255／351；70 級前後都在 70 到 170。近距離的越級查詢略慢（ferry→field 1 級 16／22 → 32／60）。`smith-tracker.test.ts` 的逾時維持預設（該支由約 14.5 秒降到 6 秒）。
 - 留給後續：`README.md`、`docs/開始遊戲.txt`、`src/official/region-advice.ts` 仍寫船塢的「直橋、外舷」（票 29）；船塢地面整片木板、碎石小徑看不出來（票 27）；`test:balance`、`test:slow` 未跑（票 31）。
 - 驗證：`pnpm exec tsc --noEmit` 通過；`pnpm run build` 通過；`pnpm test` 244 檔 3373 測，3372 過、1 支逾時（`monster-patrol.test.ts`「開放大陸野外怪物能自然漫步」上限 30 秒，系統負載約 35；單獨重跑該檔 24 支全過，該支 27 秒）；E2E `coast`、`field-guides` 23 支全過。未跑全套 E2E、`test:balance`、`test:slow`。
+- 找路改動後的驗證：`pnpm exec tsc --noEmit`、`pnpm run build` 通過；`pnpm test` 245 檔 3392 測全過（併入票 26 之後）。
