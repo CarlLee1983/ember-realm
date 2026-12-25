@@ -52,7 +52,7 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     name: '野外深處',
     levels: { from: 5, to: 10 },
     settlement: 'ember-hearth',
-    maps: [{ mapId: 'field', rect: { x: 0, y: 28, width: 36, height: 28 } }, { mapId: 'highlands' }],
+    maps: [{ mapId: 'field', rect: { x: 0, y: 28, width: 36, height: 32 } }, { mapId: 'highlands' }],
     shallow: ['ash-wolf', 'ember-crow', 'cinder-spitter', 'web-spinner', 'nut-slinger', 'ghost-orchid', 'fork-adder', 'ink-owl', 'shaggy-fern'],
     deep: ['cinder-boar', 'moon-lynx', 'root-sentry', 'quill-ape', 'veil-hunter'],
     tame: ['scorch-gazelle'],

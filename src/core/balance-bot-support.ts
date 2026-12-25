@@ -7,6 +7,7 @@ import type { TrainingZone } from '../data/zones'
 import { growthRules, mapAttributes, type Attributes, type DerivedStats } from './character'
 import type { Snapshot } from './game'
 import type { ItemInfo } from './items'
+import { connectionsFrom } from './overland'
 import { zoneMonsters } from './zones'
 import type { World } from './world'
 
@@ -76,7 +77,7 @@ export function nextPortal(world: World, from: string, to: string): Tile {
   const seen = new Set([from])
   for (const { mapId, first } of queue) {
     if (mapId === to && first) return first
-    for (const portal of world.maps[mapId]?.portals ?? []) {
+    for (const portal of connectionsFrom(world, mapId)) {
       if (seen.has(portal.to)) continue
       seen.add(portal.to)
       queue.push({ mapId: portal.to, first: first ?? portal.at })

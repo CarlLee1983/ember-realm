@@ -1,8 +1,8 @@
 import type Phaser from 'phaser'
 import type { World } from '../core/world'
 import { type Point, terrainAt, type GameMap } from '../core/map'
-import { outdoorRegions } from '../core/overland'
 import { project, TILE } from './iso'
+import { sceneryRegions } from './landscape-layout'
 import { deepStart, groundBounds, paintMosaic } from './map-decor'
 import { bleed, density, edge, pixels, span, type Chunk } from './landscape-stream'
 
@@ -12,7 +12,7 @@ export function landscapeMix(world: World, at: Point) {
   const y = at.y / TILE.height - at.x / TILE.width + .5
   const weights: Record<string, number> = {}
   let nearest = Infinity
-  for (const r of outdoorRegions(world)) {
+  for (const r of sceneryRegions(world)) {
     const d = Math.max(r.x - x, x - r.x - r.width, r.y - y, y - r.y - r.height)
     nearest = Math.min(nearest, d)
     weights[r.id] = d
@@ -24,7 +24,7 @@ export function landscapeMix(world: World, at: Point) {
     total += weights[id]
   }
   for (const id in weights) weights[id] /= total
-  const field = outdoorRegions(world).find(r => r.id === 'field')!
+  const field = sceneryRegions(world).find(r => r.id === 'field')!
   const meadow = Math.min(1, Math.max(0, .5 + (field.y + deepStart + .5 - y) / 5))
   weights.meadow = weights.field * meadow
   weights.field *= 1 - meadow
@@ -68,8 +68,8 @@ export class LandscapePaint {
     let first = true
     for (const id in ratios[0]) {
       if (!ratios.some(w => w[id] > 0)) continue
-      const region = outdoorRegions(this.world).find(r => r.id === (id === 'meadow' ? 'field' : id))!
-      const map = this.world.maps[region.id]
+      const region = sceneryRegions(this.world).find(r => r.id === (id === 'meadow' ? 'field' : id))!
+      const map = { ...this.world.maps[region.id], height: region.height }
       const origin = project(region), bounds = groundBounds(map)
       const x = chunk.x - bleed - origin.x - bounds.left, y = chunk.y - bleed - origin.y - bounds.top
       const target = first ? ctx : this.buffer

@@ -18,6 +18,25 @@ function checkPortals(world: World): void {
   }
 }
 
+/**
+ * 連續戶外的地圖之間，場景切換點要成對相接：往上下左右走一格就是對面的回程切換點，落腳點在它再過去一格，走過去等於在大陸上直走兩步。
+ * 每一個切換點都查，所以只寫一半的那一半會被擋下。
+ */
+function checkOutdoors(world: World): void {
+  const outdoors = world.outdoors ?? {}
+  for (const [id, origin] of Object.entries(outdoors)) {
+    for (const portal of mapOf(world, id).portals) {
+      const there = outdoors[portal.to]
+      if (!there) continue
+      const at = { x: origin.x + portal.at.x, y: origin.y + portal.at.y }
+      const dx = (there.x + portal.arrival.x - at.x) / 2, dy = (there.y + portal.arrival.y - at.y) / 2
+      const paired = Math.abs(dx) + Math.abs(dy) === 1 && mapOf(world, portal.to).portals
+        .some(back => back.to === id && there.x + back.at.x === at.x + dx && there.y + back.at.y === at.y + dy)
+      if (!paired) throw new Error(`${id} 通往 ${portal.to} 的場景切換點沒有成對相接：(${portal.at.x}, ${portal.at.y})`)
+    }
+  }
+}
+
 /** 據點：id 唯一、世界至少有一個、傳送費是非負整數、含必備的 NPC 角色、從起點經場景切換點走得到，出生點走得到，每個切換點與每個 NPC 的相鄰格從出生點走得到。 */
 function checkSettlements(world: World, roles: readonly NpcRole[]): void {
   const settlements = settlementsOf(world)
@@ -84,12 +103,13 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
 
 /**
  * 世界資料的一致性檢查：起點存在、場景切換點通往存在的地圖且落腳點走得到、生成點引用的怪物種類存在，
- * 加上據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
+ * 加上戶外相接、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
  */
 export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>, roles: readonly NpcRole[] = []): void {
   mapOf(world, world.start)
   for (const map of Object.values(world.maps)) for (const { kind } of map.monsterSpawns) if (!kinds[kind]) throw new Error(`未知的怪物種類：${kind}`)
   checkPortals(world)
+  checkOutdoors(world)
   checkSettlements(world, roles)
   checkZones(world, kinds, death)
   checkSpawns(world, kinds)

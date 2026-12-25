@@ -91,6 +91,34 @@ export function lairWorld(extra: { readonly lair?: readonly MonsterSpawn[]; read
 }
 
 /**
+ * 十字形的連續戶外小世界：據點 home（大陸座標 (6, 4)）四面各接一張 6×4 的野外 north、south、west、east，每一邊一對場景切換點；
+ * 每張圖各有一格位置不同的泥沼（可走），單區圖幅裁錯位置時看得出來。怪物種類要有 boss。
+ */
+export function compassWorld(): World {
+  const rows = (mud: number) => Array.from({ length: 4 }, (_, y) => (y === 2 ? '.'.repeat(mud) + '-' + '.'.repeat(5 - mud) : '......'))
+  const sides = [
+    { id: 'north', origin: { x: 6, y: 0 }, gate: { x: 3, y: 0 }, landing: { x: 3, y: 1 }, back: { x: 3, y: 3 }, beyond: { x: 3, y: 2 } },
+    { id: 'south', origin: { x: 6, y: 8 }, gate: { x: 3, y: 3 }, landing: { x: 3, y: 2 }, back: { x: 3, y: 0 }, beyond: { x: 3, y: 1 } },
+    { id: 'west', origin: { x: 0, y: 4 }, gate: { x: 0, y: 1 }, landing: { x: 1, y: 1 }, back: { x: 5, y: 1 }, beyond: { x: 4, y: 1 } },
+    { id: 'east', origin: { x: 12, y: 4 }, gate: { x: 5, y: 1 }, landing: { x: 4, y: 1 }, back: { x: 0, y: 1 }, beyond: { x: 1, y: 1 } },
+  ]
+  const hub = parseMap(rows(0), { x: 2, y: 1 }, [], {
+    name: '據點',
+    settlement: home,
+    safeZone: [{ x: 0, y: 0, width: 6, height: 4 }],
+    portals: sides.map(({ id, gate, beyond }) => ({ at: gate, to: id, arrival: beyond })),
+  })
+  const fields = sides.map(({ id, back, landing }, index) =>
+    [id, parseMap(rows(index + 1), back, [], { name: id, portals: [{ at: back, to: 'home', arrival: landing }] })] as const)
+  return completeZones({
+    maps: { home: hub, ...Object.fromEntries(fields) },
+    outdoors: { home: { x: 6, y: 4 }, ...Object.fromEntries(sides.map(({ id, origin }) => [id, origin])) },
+    start: 'home',
+    zones: sides.map(({ id }) => testZone(id, 'home')),
+  })
+}
+
+/**
  * 兩個據點的小型世界：甲鎮 alpha（x 0–9）—甲野 fieldA（x 0–11）—乙鎮 beta（x 0–9）—乙野 fieldB（x 0–11）串成一條路，
  * 每張地圖兩列（切換點與倉庫管理員在第 0 列，路可以繞過去）；兩個據點都有倉庫管理員（(5, 0)）與傳送師（(7, 1)），兩張野外各有一隻木樁（(6, 1)）；甲野屬於區 zone-a、綁定 alpha，乙野是危險區 zone-b、綁定 beta。
  * 場景切換點：甲鎮 (9, 0) 到甲野 (1, 0)；甲野 (0, 0) 回甲鎮 (8, 0)、(11, 0) 到乙鎮 (1, 0)；乙鎮 (0, 0) 回甲野 (10, 0)、(9, 0) 到乙野 (1, 0)；乙野 (0, 0) 回乙鎮 (8, 0)。

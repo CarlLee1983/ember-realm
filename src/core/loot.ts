@@ -1,9 +1,9 @@
-import { physicalMap, regionAt, toLocal, toWorld } from './overland'
+import { physicalMap, regionAt, spaceOf, toLocal, toWorld } from './overland'
 import type { LootEntry, LootTable } from '../data/loot'
 import { lootRules, rarityRules } from '../data/loot'
 import { legalEnhancement, type EnhancementRules } from './enhancement'
 import { itemInfo, itemRef, type ItemInfo, type ItemRef, type Items } from './items'
-import { isWalkable, type Tile } from './map'
+import { isWalkable, terrainAt, type Tile } from './map'
 import type { Random } from './random'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
@@ -88,8 +88,8 @@ export function savedGroundItems(world: World, ground: readonly GroundItem[], ti
 }
 
 /**
- * 舊地圖原本能走的格子若因拼接地形消失，沿用角色的同區落點規則。
- * 不存在的地圖、道具或原本就不合法的落點略過。強化階夾回合法值。
+ * 戶外各圖的地形會隨大陸拼接改動，圖內原本的格子走不到時沿用角色的同區落點規則。
+ * 不存在的地圖與道具、圖外的座標、室內走不到的格子略過。強化階夾回合法值。
  */
 export function restoreGroundItems(saved: SaveData['groundItems'], rules: EnhancementRules, world: World, timeMs: number): readonly GroundItem[] {
   const restored: GroundItem[] = []
@@ -99,7 +99,7 @@ export function restoreGroundItems(saved: SaveData['groundItems'], rules: Enhanc
     let tile: Tile | undefined = toWorld(world, mapId, { x, y })
     if (regionAt(world, mapId, tile) !== mapId) continue
     if (!isWalkable(physicalMap(world, mapId), tile)) {
-      if (!world.overland || !isWalkable(world.maps[mapId], { x, y })) continue
+      if (spaceOf(world, mapId) === mapId || !terrainAt(world.maps[mapId], { x, y })) continue
       const key = `${mapId}:${x},${y}`
       if (!relocated.has(key)) relocated.set(key, resumeTile(world, mapId, { x, y }))
       tile = relocated.get(key)

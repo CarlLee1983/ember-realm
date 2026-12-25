@@ -29,6 +29,11 @@ import { wastesMap } from './wastes-map'
  */
 export const world: World = {
   maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, foundry: foundryMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, shaft: shaftMap, core: coreMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, tower: towerMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
+  outdoors: {
+    town: { x: 2, y: 0 }, field: { x: 2, y: 20 }, highlands: { x: 38, y: 32 },
+    ferry: { x: 2, y: 80 }, wastes: { x: 2, y: 104 }, keep: { x: 0, y: 160 },
+    marsh: { x: 2, y: 186 }, canyon: { x: 2, y: 238 },
+  },
   start: 'town',
   zones: trainingZones,
 }

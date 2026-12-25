@@ -22,7 +22,8 @@ it('舊鎮岸改成水面後，原格的戰利品仍落在最近的本區陸地'
   const shore = { mapId: 'town', x: 17, y: 19, remainingMs: 7234, loot }
   const game = arrive('town', 11, 9, {
     ...base,
-    groundItems: [shore, { ...shore, x: 999 }, { ...shore, mapId: 'unknown' }],
+    // 圖外、不存在的地圖、室內的牆：三筆都丟掉。
+    groundItems: [shore, { ...shore, x: 999 }, { ...shore, mapId: 'unknown' }, { ...shore, mapId: 'dungeon', x: 0, y: 0 }],
   })
   const expected = { ...shore, y: 18 }
   const restored = game.save(new Date())!

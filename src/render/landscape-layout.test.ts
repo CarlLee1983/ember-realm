@@ -1,9 +1,11 @@
-import { expect, test } from 'vitest'
+import type Phaser from 'phaser'
+import { expect, test, vi } from 'vitest'
 import { isWalkable, type Point } from '../core/map'
-import { outdoorRegions, physicalMap, toWorld, withOverland } from '../core/overland'
+import { physicalMap, toWorld, withOverland } from '../core/overland'
 import { world } from '../data/world'
 import { blockFloors } from '../data/art'
-import { LandscapeLayout, paintExterior } from './landscape-layout'
+import { LandscapeLayout, paintExterior, sceneryRegions } from './landscape-layout'
+import { LandscapePaint } from './landscape-mix'
 import { span } from './landscape-stream'
 import { project } from './iso'
 
@@ -13,7 +15,7 @@ test('整片大陸的實體建物與副本門由唯一區塊擁有，城門新�
   const layout = new LandscapeLayout(outdoors, map)
   const expected: string[] = [], actual: string[] = [], portals: string[] = []
   const chunks = new Map<string, { x: number, y: number }>()
-  for (const r of outdoorRegions(outdoors)) {
+  for (const r of sceneryRegions(outdoors)) {
     for (let y = r.y; y < r.y + r.height; y++) {
       for (let x = r.x; x < r.x + r.width; x++) {
         const point = project({ x, y })
@@ -35,6 +37,44 @@ test('整片大陸的實體建物與副本門由唯一區塊擁有，城門新�
   expect(actual.sort()).toEqual(expected.sort())
   expect(portals.sort()).toEqual(map.portals.map(p => p.to).sort())
   expect(new Set(portals)).toEqual(new Set(['dungeon', 'mine', 'temple']))
+})
+
+/** 只記下畫布呼叫與參數；貼圖與子畫布都用名稱代表。 */
+function recorder(log: unknown[], tag: string): CanvasRenderingContext2D {
+  const set: Record<string, unknown> = {}
+  return new Proxy(set, {
+    get: (_, name: string) => set[name] ?? ((...args: unknown[]) => {
+      if (name === 'createImageData') return { data: new Uint8ClampedArray(Number(args[0]) * Number(args[1]) * 4) }
+      log.push([tag, name, ...args.map(arg => ArrayBuffer.isView((arg as ImageData).data) ? Array.from((arg as ImageData).data).join() : typeof arg === 'object' ? (arg as { tag?: string })?.tag : arg)])
+      return recorder(log, tag + '.' + name)
+    }),
+  }) as unknown as CanvasRenderingContext2D
+}
+
+test('接道列只多出路面：兩側斷崖仍畫成大陸外圍，地面鋪底的疊色與取景跟沒有接道列時一模一樣', () => {
+  const image = (key: string) => ({ tag: key, width: 1536, height: 768 }) as unknown as HTMLImageElement
+  let log: unknown[] = []
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => recorder(log, 'buffer') }) })
+  const without = (id: 'field' | 'wastes') => ({ ...world.maps[id]!, height: world.maps[id]!.height - 4, terrain: world.maps[id]!.terrain.slice(0, -4) })
+  const outdoors = withOverland(world)
+  const bare = withOverland({ ...world, maps: { ...world.maps, field: without('field'), wastes: without('wastes') } })
+  const map = physicalMap(outdoors, 'town')
+  const scene = { textures: { get: (key: string) => ({ getSourceImage: () => image(key) }) } } as unknown as Phaser.Scene
+  for (const at of [{ x: 4, y: 77 }, { x: 20, y: 157 }]) {
+    const point = project(at)
+    const chunk = { x: Math.floor(point.x / span) * span, y: Math.floor(point.y / span) * span }
+    const [seen, expected] = [outdoors, bare].map(realm => {
+      log = []
+      const section = new LandscapeLayout(realm, map).section(chunk)
+      new LandscapePaint(realm, scene).paint(recorder(log, 'ground'), chunk, map)
+      paintExterior(recorder(log, 'exterior'), section, realm, map, image)
+      return { exterior: section.exterior, log }
+    })
+    expect(seen!.exterior).toContainEqual(at)
+    // 經 JSON 抹平 -0 與 0：兩者畫出來一樣。
+    expect(JSON.parse(JSON.stringify(seen))).toEqual(JSON.parse(JSON.stringify(expected)))
+  }
+  vi.unstubAllGlobals()
 })
 
 function exteriorScene() {

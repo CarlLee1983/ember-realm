@@ -17,8 +17,8 @@ it('八區共用戶外座標，其餘場景與未啟用的內容世界仍獨立'
   expect(physicalMap(huntWorld, 'town')).toBe(huntWorld.maps.town)
   expect(sameSpace(huntWorld, 'town', 'field')).toBe(false)
   expect(outdoorRegions(world).map(r => [r.id, r.x, r.y, r.width, r.height])).toEqual([
-    ['town', 2, 0, 42, 20], ['field', 2, 20, 36, 56], ['highlands', 38, 32, 48, 46],
-    ['ferry', 2, 80, 44, 24], ['wastes', 2, 104, 28, 52], ['keep', 0, 160, 48, 26],
+    ['town', 2, 0, 42, 20], ['field', 2, 20, 36, 60], ['highlands', 38, 32, 48, 46],
+    ['ferry', 2, 80, 44, 24], ['wastes', 2, 104, 28, 56], ['keep', 0, 160, 48, 26],
     ['marsh', 2, 186, 28, 52], ['canyon', 2, 238, 28, 52],
   ])
   expect(new Set(Object.keys(world.maps).map(id => spaceOf(world, id)))).toEqual(
@@ -58,16 +58,14 @@ it('兩段道路歸北側獵場，斷崖、水岸阻擋捷徑，原圖與道路�
       for (let x = r.x; x < r.x + r.width; x++) occupied.add(key({ x, y }))
     }
   }
-  expect(occupied.size).toBe(11736)
+  expect(occupied.size).toBe(11992)
   for (const [id, x0, y0] of [['field', 11, 76], ['wastes', 16, 156]] as const) {
     for (let x = x0; x < x0 + 2; x++) for (let y = y0; y < y0 + 4; y++) {
       expect(map.terrain[y][x]).toBe('road')
       expect(owner({ x, y })).toBe(id)
       expect(inSafeZone(map, { x, y })).toBe(false)
-      occupied.add(key({ x, y }))
     }
   }
-  expect(occupied.size).toBe(11752)
   expect(map.terrain.every((row, y) => row.every((kind, x) => occupied.has(key({ x, y })) || kind === 'cliff'))).toBe(true)
 })
 

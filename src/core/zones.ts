@@ -68,11 +68,9 @@ export function localZoneAt(world: World, mapId: MapId, point: Point): TrainingZ
   return covering ?? here[0]
 }
 
-/** 模擬使用物理座標。向南延伸的道路沿用原圖末列的練功區。 */
+/** 模擬使用物理座標。 */
 export function zoneAt(world: World, mapId: MapId, point: Point): TrainingZone | undefined {
-  if (!world.overland) return localZoneAt(world, mapId, point)
-  const tile = toLocal(world, mapId, tileOf(point))
-  return localZoneAt(world, mapId, { x: tile.x, y: Math.min(tile.y, mapOf(world, mapId).height - 1) })
+  return localZoneAt(world, mapId, toLocal(world, mapId, tileOf(point)))
 }
 
 /** 某張地圖某個位置綁定的據點：據點地圖就是自己，其餘由所在區的據點決定。 */

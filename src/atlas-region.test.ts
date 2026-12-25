@@ -3,6 +3,7 @@ import { chebyshev } from './core/sight'
 import { expect, test } from 'vitest'
 import { huntId, huntWorld } from './data/hunts'
 import { spawnOf } from './core/test-places'
+import { compassWorld } from './core/test-worlds'
 import { withOverland } from './core/overland'
 import { atlasRegion, atlasTarget } from './atlas-region'
 
@@ -17,7 +18,12 @@ test('地形圖使用當地格，包含兩條南向道路與戶外天然屏障',
   expect(atlasRegion(world,'highlands').terrain[9][0]).toBe('cliff')
   expect(atlasRegion(world,'town').terrain[19][17]).toBe('water')
   expect(atlasRegion(world,'vault')).toEqual(huntWorld.maps.vault)
-  expect(atlasRegion(huntWorld,'field').height).toBe(56)
+  expect(atlasRegion(huntWorld,'field').height).toBe(60)
+})
+
+test.each(['home', 'north', 'south', 'west', 'east'])('四面相接時，%s 的單區圖幅就是它自己那一塊', id => {
+  const source = compassWorld()
+  expect(atlasRegion(withOverland(source), id).terrain).toEqual(source.maps[id]!.terrain)
 })
 
 test('點遠方獵物與出口時轉為共享座標，邊框、岩壁、不同空間不能直接引路', () => {
