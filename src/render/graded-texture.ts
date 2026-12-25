@@ -1,0 +1,58 @@
+/** 大型物件的原圖是暖色日光調：降飽和、壓暗成樓層的色調後另存一張，別的地圖照用原圖。乘色降不了飽和，所以不用 setTint。 */
+import type Phaser from 'phaser'
+
+export interface Grade {
+  /** 紋理鍵的前綴。 */
+  readonly name: string
+  /** 蓋上中灰的飽和度混色的強度。 */
+  readonly saturation: number
+  /** 乘色與它的不透明度。 */
+  readonly multiply: readonly [color: string, alpha: number]
+  /** 原圖裡自己會發光的部分（燈罩、火焰）維持原色：以圖寬、圖高為 1 的橢圓。 */
+  readonly lit?: Readonly<Record<string, readonly (readonly [cx: number, cy: number, rx: number, ry: number])[]>>
+}
+
+/** 封印地庫的紫色調。 */
+export const vaultGrade: Grade = { name: 'vault', saturation: .32, multiply: ['#b4a2d6', .85] }
+/** 沉鐘墓廊石磚與洞窟兩區共用：壓到和青灰地板、暖褐岩壁相近。 */
+export const cryptGrade: Grade = {
+  name: 'crypt', saturation: .6, multiply: ['#8e8c8a', 1],
+  lit: {
+    'props/lamp': [[.4, .29, .1, .1], [.595, .443, .1, .1], [.4, .578, .1, .1]],
+    'props/watch-fire': [[.497, .25, .21, .235]],
+  },
+}
+
+export function gradedTexture(scene: Phaser.Scene, path: string, { name, saturation, multiply: [color, alpha], lit }: Grade) {
+  const key = name + '-' + path
+  if (scene.textures.exists(key)) return key
+  const source = scene.textures.get(path).getSourceImage() as HTMLImageElement
+  const texture = scene.textures.createCanvas(key, source.width, source.height)!
+  const ctx = texture.getContext()
+  ctx.drawImage(source, 0, 0)
+  for (const [mode, fill, opacity] of [['saturation', '#808080', saturation], ['multiply', color, alpha]] as const) {
+    ctx.globalCompositeOperation = mode
+    ctx.globalAlpha = opacity
+    ctx.fillStyle = fill
+    ctx.fillRect(0, 0, source.width, source.height)
+  }
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.drawImage(source, 0, 0)
+  ctx.globalCompositeOperation = 'source-over'
+  const spots = lit?.[path]
+  if (spots) {
+    ctx.save()
+    ctx.beginPath()
+    for (const [cx, cy, rx, ry] of spots) {
+      ctx.moveTo((cx + rx) * source.width, cy * source.height)
+      ctx.ellipse(cx * source.width, cy * source.height, rx * source.width, ry * source.height, 0, 0, Math.PI * 2)
+    }
+    ctx.clip()
+    ctx.clearRect(0, 0, source.width, source.height)
+    ctx.drawImage(source, 0, 0)
+    ctx.restore()
+  }
+  texture.refresh()
+  return key
+}

@@ -1,0 +1,4 @@
+Use your built-in image generation tool exactly once to make ONE image, then copy the resulting PNG file to ./out.png in the current directory. Do not draw it with code, do not post-process it, do not use any API key or external CLI. Reply with only the final file size.
+
+Image description:
+Seamless tileable texture, 1:1, straight top-down orthographic view of a natural cave floor: trodden packed earth and worn uneven bedrock, small embedded stones, fine gravel, hairline cracks, slightly damp dark spots. Dark brown-grey, low contrast, no large features that would reveal repetition. Hand-painted realistic fantasy RPG texture. Even flat lighting, no vignette, no tiles, no bricks, no plants, no objects, no text. Edges must tile on all four sides.

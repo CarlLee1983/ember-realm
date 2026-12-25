@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { world } from '../data/world'
 import { unproject } from './iso'
 import { groundBounds, masonry, paintLandscape, paintMosaic } from './map-decor'
+import { floorTheme } from './floors'
 
 test('備援地圖維持取景，外景不透明，原圖四角均在可走區外，依接地位置由遠到近繪製', () => {
   const scene = { textures: { get: (key: string) => ({ getSourceImage: () => ({ key, width: 1280 }) }) } } as unknown as Phaser.Scene
@@ -91,7 +92,9 @@ test.each([
       draws.clear()
       if (stream) paintMosaic(scene, ctx, map, id, { x: 0, y: 0, size: 512 })
       else paintLandscape(scene, ctx, map, id === 'meadow' ? 'field' : id, left, top)
-      const args = draws.get(id)!
+      // 廢爐鍛坊沿用地城的底圖，不讀它自己名下的圖。
+      if (id !== floorTheme(id)) expect(draws.has(id), id).toBe(false)
+      const args = draws.get(floorTheme(id))!
       expect(args, id).toBeDefined()
       frame(id).slice(2).forEach((value, i) => expect(args[i], id).toBeCloseTo(value, 10))
       expect(args.slice(4)).toEqual([0, 0, 561, 249])

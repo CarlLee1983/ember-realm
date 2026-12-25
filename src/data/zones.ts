@@ -64,7 +64,7 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     name: '地城',
     levels: { from: 10, to: 15 },
     settlement: 'ember-hearth',
-    maps: [{ mapId: 'dungeon' }, { mapId: 'crypt' }, { mapId: 'vault' }],
+    maps: [{ mapId: 'dungeon' }, { mapId: 'foundry' }, { mapId: 'crypt' }, { mapId: 'vault' }],
     shallow: ['magma-imp', 'slag-bat', 'chain-rat', 'tile-slime', 'bellows-tick', 'tallow-shade', 'lock-jaw', 'grate-lurker', 'kiln-wasp', 'salt-mummy', 'rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'brown-mane-brute'],
     deep: ['slag-golem', 'riveter', 'anvil-back', 'chain-warden', 'slag-seer', 'hellhound', 'kiln-ogre'],
     tame: [],

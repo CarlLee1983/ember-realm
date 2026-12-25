@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { adventureClasses } from '../adventure'
 import { enhancementData } from '../data/enhancement'
 import { equipmentSlots } from '../data/equipment'
@@ -12,13 +12,12 @@ import { zoneFixture } from './balance-fixture'
 import { createGame, type Game } from './game'
 import type { MonsterSpawn, Tile } from './map'
 import { mulberry32 } from './random'
-import { chebyshev } from './sight'
-import { areaOf, gateTo, landing, nearestPack, routeOf } from './test-places'
+import { areaOf, gateTo, landing, packsOf, routeOf } from './test-places'
 import { singleMapWorld } from './test-support'
 import { openHall } from './test-worlds'
 import type { World } from './world'
 
-// 北廳骷髏的節奏驗收：10 級進場夾具加正式怪物資料，經核心入口操作。種子固定，只斷言範圍。
+// 大廳怪群的節奏驗收：10 級進場夾具加正式怪物資料，經核心入口操作。種子固定，只斷言範圍。
 // 引怪數與撤退用正式地圖，位置從地圖資料查；單挑與被圍的節奏用固定的空曠測試場。
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 const classIds = ['warden', 'ashhunter', 'flamespeaker', 'smokewalker', 'bladedancer', 'lampbearer']
@@ -32,13 +31,24 @@ const dungeon = huntWorld.maps.dungeon
 const skeletons = dungeon.monsterSpawns.filter(spawn => crowdSkeletons.includes(spawn.kind))
 const arrivals = huntWorld.maps.field.portals.filter(portal => portal.to === 'dungeon').map(portal => portal.arrival)
 const entry = landing('field', 'dungeon')
-/** 離野外入口最近的一群骷髏，也就是北廳。 */
-const hall = nearestPack(skeletons, entry)
-/** 從野外入口往餘燼渡的通路，與它落在骷髏群範圍內的那一段。 */
-const route = routeOf(dungeon, entry, gateTo('dungeon', 'ferry').at)
-const aisle = route.filter(areaOf(hall))
-const middle = aisle[Math.floor((aisle.length - 1) / 2)]!
-const deep = aisle.at(-1)!
+const stepsTo = (tile: Tile) => routeOf(dungeon, entry, tile).length
+
+const stepsFromEntry = (hall: readonly MonsterSpawn[]) => Math.min(...hall.map(spawn => stepsTo(spawn.at)))
+
+/** 從野外入口穿過大廳走到最遠那隻骷髏的通路：進入視野前一格，以及怪群範圍內那段的中點與末端。 */
+function approach(hall: readonly MonsterSpawn[]) {
+  const farthest = [...hall].sort((a, b) => stepsTo(b.at) - stepsTo(a.at))[0]!
+  const route = routeOf(dungeon, entry, farthest.at)
+  const sighted = route.findIndex(tile => hall.some(({ kind, at }) => Math.hypot(tile.x - at.x, tile.y - at.y) <= huntKinds[kind]!.sightRange!))
+  const aisle = route.filter(areaOf(hall))
+  const { x, y } = hall[0]!.at
+  return { name: `${x},${y}`, hall, outside: route[sighted - 1]!, middle: aisle[Math.floor((aisle.length - 1) / 2)]!, deep: aisle.at(-1)! }
+}
+
+/** 八座大廳，離野外入口由近到遠。 */
+const approaches = packsOf(skeletons).filter(pack => pack.length >= 5).map(approach)
+  .sort((a, b) => stepsFromEntry(a.hall) - stepsFromEntry(b.hall))
+const { hall, middle, deep } = approaches[0]!
 
 function start(world: World, classId: string, seed: number, player: Tile & { mapId: string }) {
   return createGame({
@@ -119,25 +129,20 @@ it.each(arrivals)('剛下樓站在 ($x, $y) 一分鐘，沒有骷髏追過來', 
   }
 })
 
-it.each(seeds)('種子 %i：走到北廳中央引到 2 到 3 隻，衝到深處 5 隻以上', seed => {
-  const game = enter('warden', seed, entry)
-  walkTo(game, middle)
-  run(game, 1000)
-  expect(chasing(game).length).toBeGreaterThanOrEqual(2)
-  expect(chasing(game).length).toBeLessThanOrEqual(3)
-  walkTo(game, deep)
-  run(game, 1000)
-  expect(chasing(game).length).toBeGreaterThanOrEqual(5)
-})
+describe.each(approaches)('以 $name 起算的大廳', ({ hall, outside, middle, deep }) => {
+  // 5 隻的廳要全部引到才有 5 隻，所以深處只要求 4 隻。
+  const crowd = hall.length >= 6 ? 5 : 4
 
-it.each(seeds)('種子 %i：沿中央通路直接穿過北廳，不必停下清怪', seed => {
-  // 往餘燼渡的路上，離每隻骷髏都超過 3 格就算穿過北廳。
-  const last = route.map(tile => hall.some(({ at }) => chebyshev(at, tile) <= 3)).lastIndexOf(true)
-  expect(last).toBeGreaterThan(0)
-  const game = enter('warden', seed, entry)
-  // 正式冒險每格 240 毫秒，11 格空走約 2.6 秒。
-  expect(walkTo(game, route[last + 1]!)).toBeLessThanOrEqual(4000)
-  expect(playerOf(game).hp).toBeGreaterThan(playerOf(game).derived.hpMax * 0.7)
+  it.each(seeds)(`種子 %i：走到大廳中央引到 2 到 3 隻，衝到深處 ${crowd} 隻以上`, seed => {
+    const game = enter('warden', seed, outside)
+    walkTo(game, middle)
+    run(game, 1000)
+    expect(chasing(game).length).toBeGreaterThanOrEqual(2)
+    expect(chasing(game).length).toBeLessThanOrEqual(3)
+    walkTo(game, deep)
+    run(game, 1000)
+    expect(chasing(game).length).toBeGreaterThanOrEqual(crowd)
+  })
 })
 
 const pack: readonly MonsterSpawn[] = [{ x: 8, y: 4 }, { x: 14, y: 4 }, { x: 11, y: 7 }].map(at => ({ kind: 'rust-skeleton', at }))
@@ -192,8 +197,8 @@ it.each(classIds)('%s 被圍時退回樓梯走得掉，再下樓時沒有骷髏�
   expect(chasing(game)).toEqual([])
 })
 
-/** 正式地圖上打 30 秒，把追擊或攻擊玩家的非北廳怪記進 outsiders。 */
-function fightInNorthHall(game: Game, outsiders: Set<string>) {
+/** 正式地圖上打 30 秒，把追擊或攻擊玩家的群外怪記進 outsiders。 */
+function fightInHall(game: Game, outsiders: Set<string>) {
   function note(id: number) {
     const spawn = dungeon.monsterSpawns[id - 1]!
     if (!hall.includes(spawn)) outsiders.add(spawn.kind + ' ' + spawn.at.x + ',' + spawn.at.y)
@@ -212,22 +217,22 @@ function fightInNorthHall(game: Game, outsiders: Set<string>) {
   }
 }
 
-// 各種子在樓梯口停留的時間不同，下一廳的巡邏走到的位置也就不同。
-it.each(seeds)('種子 %i：下樓後在中央與深處各打 30 秒，追擊與攻擊玩家的只有北廳怪', seed => {
+// 各種子出發前停留的時間不同，廳外的巡邏走到的位置也就不同。
+it.each(seeds)('種子 %i：進廳後在中央與深處各打 30 秒，追擊與攻擊玩家的只有這一群', seed => {
   const game = enter('warden', seed, entry)
   run(game, (seed - 1) * 5000)
   const outsiders = new Set<string>()
   for (const at of [middle, deep]) {
     walkTo(game, at)
-    fightInNorthHall(game, outsiders)
+    fightInHall(game, outsiders)
   }
   expect([...outsiders]).toEqual([])
 })
 
-it('在最西側的斷盾哨位打 30 秒，不引到下一廳', () => {
+it('在最西側的斷盾哨位打 30 秒，不引到別的群', () => {
   const { at } = hall.filter(spawn => spawn.kind === 'shield-skeleton').reduce((west, spawn) => (spawn.at.x < west.at.x ? spawn : west))
   const outsiders = new Set<string>()
-  fightInNorthHall(enter('warden', 1, at), outsiders)
+  fightInHall(enter('warden', 1, at), outsiders)
   expect([...outsiders]).toEqual([])
 })
 
@@ -235,7 +240,7 @@ it('跑遠後骷髏照規則放棄追擊', () => {
   const game = enter('warden', 1, deep, skeletons)
   run(game, 1000)
   expect(chasing(game).length).toBeGreaterThan(0)
-  walkTo(game, landing('ferry', 'dungeon'))
+  walkTo(game, entry)
   run(game, 20_000)
   expect(chasing(game)).toEqual([])
 })

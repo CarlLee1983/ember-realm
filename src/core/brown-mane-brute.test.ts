@@ -19,7 +19,7 @@ import type { MonsterSpawn, Tile } from './map'
 import { Pathfinder } from './pathfinding'
 import { mulberry32, type Random } from './random'
 import { chebyshev as gap } from './sight'
-import { beside, gateTo, landing, packsOf, routeOf } from './test-places'
+import { beside, landing, packsOf, routeOf } from './test-places'
 import { singleMapWorld } from './test-support'
 import { openHall } from './test-worlds'
 
@@ -30,13 +30,13 @@ const smash = '掄棒重砸'
 const seeds = [1, 2, 3, 4, 5, 6, 7, 8]
 const classIds = ['warden', 'ashhunter', 'flamespeaker', 'smokewalker', 'bladedancer', 'lampbearer']
 const stepMs = 250
-const dungeon = huntWorld.maps.dungeon
-const brutes = dungeon.monsterSpawns.filter(spawn => spawn.kind === id)
-const finder = new Pathfinder(dungeon)
+const foundry = huntWorld.maps.foundry
+const brutes = foundry.monsterSpawns.filter(spawn => spawn.kind === id)
+const finder = new Pathfinder(foundry)
 const packs = packsOf(brutes)
 const fixtures = new Map(classIds.map(classId => [classId, zoneFixture(classId, 'dungeon')]))
 
-/** spawns 給了就進固定的空曠測試場，只放這些怪；不給就是正式的地城。 */
+/** spawns 給了就進固定的空曠測試場，只放這些怪；不給就是正式的廢爐鍛坊。 */
 interface Entry { at: Tile; spawns?: readonly MonsterSpawn[]; random?: Random; learned?: readonly string[] }
 
 function enter(classId: string, { at, spawns, random = mulberry32(1), learned = [] }: Entry) {
@@ -45,7 +45,7 @@ function enter(classId: string, { at, spawns, random = mulberry32(1), learned = 
   return createGame({
     world, random, monsterKinds: huntKinds, items, skills, classes: adventureClasses, weaponTypes, equipmentSlots,
     enhancement: enhancementData, ...(spawns ? {} : { quests }), hitReactions: true, idlePatrol: true, autoCollectLoot: true,
-    save: { ...save, learnedSkills: [...save.learnedSkills, ...learned], player: { mapId: spawns ? 'main' : 'dungeon', ...at } },
+    save: { ...save, learnedSkills: [...save.learnedSkills, ...learned], player: { mapId: spawns ? 'main' : 'foundry', ...at } },
   })
 }
 
@@ -53,11 +53,11 @@ const playerOf = (game: Game) => game.snapshot().character!
 const chasing = (game: Game) => game.snapshot().monsters.filter(monster => monster.mode === 'aggro' && monster.kind === id)
 const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
-it('褐鬃蠻妖分成 3 群、每群 2 到 3 隻，群與群隔開，可達且與其他生成點至少隔 3 格', () => {
-  expect(packs.map(group => group.length).sort()).toEqual([2, 2, 3])
+it('褐鬃蠻妖分成 10 群、每群 2 到 3 隻，群與群隔開，可達且與其他生成點至少隔 3 格', () => {
+  expect(packs.map(group => group.length).sort()).toEqual([2, 2, 2, 2, 2, 3, 3, 3, 3, 3])
   for (const spawn of brutes) {
-    expect(finder.reaches(dungeon.spawn, spawn.at), spawn.at.x + ',' + spawn.at.y).toBe(true)
-    for (const other of dungeon.monsterSpawns) if (other !== spawn) expect(gap(other.at, spawn.at)).toBeGreaterThanOrEqual(3)
+    expect(finder.reaches(foundry.spawn, spawn.at), spawn.at.x + ',' + spawn.at.y).toBe(true)
+    for (const other of foundry.monsterSpawns) if (other !== spawn) expect(gap(other.at, spawn.at)).toBeGreaterThanOrEqual(3)
   }
 })
 
@@ -72,13 +72,14 @@ it('是地城淺處的主動怪，被替換的淺處怪在地城其他位置仍�
 it.each(seeds)('種子 %i：走近一群只引到那一群', seed => {
   for (const pack of packs) {
     const lead = pack.reduce((a, b) => (b.at.y < a.at.y ? b : a))
-    const game = enter('warden', { at: beside(dungeon, lead.at), random: mulberry32(seed) })
+    const game = enter('warden', { at: beside(foundry, lead.at), random: mulberry32(seed) })
     for (let elapsed = 0; elapsed < 3000; elapsed += stepMs) game.advance(stepMs)
     const pulled = chasing(game).length
     expect(pulled, lead.at.x + ',' + lead.at.y).toBeGreaterThanOrEqual(2)
     expect(pulled, lead.at.x + ',' + lead.at.y).toBeLessThanOrEqual(pack.length)
   }
-})
+  // 要逐一走近十群，滿載的機器上會超過預設的 5 秒。
+}, 30_000)
 
 it('任兩群都遠到沒有一格會同時落進兩群的警戒範圍，巡邏時也一樣', () => {
   const reach = (spawn: MonsterSpawn) => monsterKinds[id]!.sightRange! + spawn.patrolRadius!
@@ -93,7 +94,7 @@ it('任兩群都遠到沒有一格會同時落進兩群的警戒範圍，巡邏�
 const between = (() => {
   const pairs = packs.flatMap((a, index) => packs.slice(index + 1).flatMap(b => a.flatMap(from => b.map(to => ({ from: from.at, to: to.at })))))
   const { from, to } = pairs.reduce((best, pair) => (gap(pair.from, pair.to) < gap(best.from, best.to) ? pair : best))
-  return routeOf(dungeon, from, to).find(tile => gap(tile, from) === 4)!
+  return routeOf(foundry, from, to).find(tile => gap(tile, from) === 4)!
 })()
 
 it.each(seeds)('種子 %i：站在相鄰兩群之間、看得到其中一群的位置，只會引到同一群', seed => {
@@ -103,23 +104,17 @@ it.each(seeds)('種子 %i：站在相鄰兩群之間、看得到其中一群的�
     game.advance(stepMs)
     for (const monster of chasing(game)) pulled.add(monster.id)
   }
-  const groupOf = (monsterId: number) => packs.findIndex(group => group.includes(dungeon.monsterSpawns[monsterId - 1]!))
+  const groupOf = (monsterId: number) => packs.findIndex(group => group.includes(foundry.monsterSpawns[monsterId - 1]!))
   expect(pulled.size).toBeGreaterThan(0)
   expect(new Set([...pulled].map(groupOf)).size).toBe(1)
 })
 
-it.each(seeds)('種子 %i：沿主路走到南端出口，不會引到蠻妖', seed => {
-  const exit = landing('ferry', 'dungeon')
-  // 只走經過蠻妖地盤的那一段，前面的北廳另有測試。
-  const route = routeOf(dungeon, landing('field', 'dungeon'), exit)
-  const near = route.findIndex(tile => brutes.some(({ at }) => gap(at, tile) <= 7))
-  const game = enter('warden', { at: route[near]!, random: mulberry32(seed) })
-  game.dispatch({ type: 'move', to: exit })
-  for (let elapsed = 0; elapsed < 8000; elapsed += stepMs) {
+it.each(['dungeon', 'crypt'])('從 %s 剛走進廢爐鍛坊，在落腳點站一分鐘不會引到蠻妖', from => {
+  const game = enter('warden', { at: landing(from, 'foundry') })
+  for (let elapsed = 0; elapsed < 60_000; elapsed += stepMs) {
     game.advance(stepMs)
     expect(chasing(game)).toEqual([])
   }
-  expect(game.snapshot().player).toMatchObject(exit)
 })
 
 /** 對怪物出手：普攻，焰語者改用主力法術火矢。 */

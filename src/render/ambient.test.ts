@@ -1,5 +1,22 @@
-import { expect, test } from 'vitest'
-import { signalGlow, ambientFrame, visibleAccent } from './ambient'
+import { afterEach, expect, test, vi } from 'vitest'
+import { world } from '../data/world'
+import { Ambient, signalGlow, ambientFrame, visibleAccent } from './ambient'
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+test('染色過的火盆照原畫的鍵掛燈火，只看染色後的鍵就沒有', () => {
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
+  let halos = 0
+  const chain: unknown = new Proxy({}, { get: () => () => chain })
+  const scene = { textures: { exists: () => true }, add: { graphics: () => chain, image: () => (halos++, chain) } }
+  const ambient = new Ambient(scene as never, world.maps.vault!, 'vault', true)
+  const image = { texture: { key: 'vault-props/watch-fire' }, x: 0, y: 0, originX: .5, originY: .5, displayWidth: 64, displayHeight: 64, flipX: false }
+
+  ambient.register(image as never)
+  expect(halos).toBe(0)
+  ambient.register(image as never, 'props/watch-fire')
+  expect(halos).toBe(1)
+})
 
 test('動態風物按固定節奏更新，開啟減少動態後不再產生畫格', () => {
   expect(ambientFrame(1000, false)).toBe(ambientFrame(1010, false))

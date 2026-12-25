@@ -236,7 +236,7 @@ describe('內容資料', () => {
       (kind: string) => monsterKinds[kind]?.maxHp ?? 0,
       (kind: string) => monsterKinds[kind]?.loot?.gold?.max ?? 0,
     ]
-    // 北廳骷髏刻意做得脆、單隻收穫低，靠數量與重生補回（打怪體感規格「骷髏強度」「獎勵」）。
+    // 地城 1F 的骷髏刻意做得脆、單隻收穫低，靠數量與重生補回（打怪體感規格「骷髏強度」「獎勵」）。
     const ladder = Object.values(zones).map(kinds => kinds.filter(kind => !crowdSkeletons.includes(kind)))
     for (const measure of measures) {
       ladder.slice(1).forEach((kinds, index) => {

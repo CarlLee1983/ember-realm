@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { experienceCurveVersion, saveVersion } from '../src/core/save'
+import { dungeonLayoutVersion, experienceCurveVersion, saveVersion } from '../src/core/save'
 import { enterSelectedCharacter, worldPoint, addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
@@ -271,7 +271,7 @@ test.describe('選項視窗', () => {
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     expect((await snapshotOf(page)).character).toMatchObject({ level: 3, exp: 7, unspentPoints: 2, hp: 130 })
     expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 11, y: 1 }) })
-    expect(await storedSave(page)).toEqual({ ...importedSave, experienceCurveVersion })
+    expect(await storedSave(page)).toEqual({ ...importedSave, experienceCurveVersion, dungeonLayoutVersion })
 
     const reopened = await openOptions(page)
     const exportedTexts = await captureExports(page)

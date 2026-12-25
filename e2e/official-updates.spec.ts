@@ -1,15 +1,18 @@
 import { expect, test } from '@playwright/test'
 import manifest from '../package.json' with { type: 'json' }
 
-test('地城圍獵直連顯示新版，怪物連結可查圖鑑並返回', async ({ page }) => {
-  await page.goto('/official.html#updates/v0.5.0')
+const latestVersion = 'v' + manifest.version
+const latestName = new RegExp(latestVersion.replaceAll('.', '\\.') + '.*最新')
+
+test('地城四層直連顯示新版，怪物連結可查圖鑑並返回', async ({ page }) => {
+  await page.goto('/official.html#updates/' + latestVersion)
   const article = page.getByRole('article')
-  await expect(article.locator('h2')).toHaveText('地城圍獵')
-  await expect(article).toContainText('2026-12-23')
-  const latest = page.getByRole('link', { name: /v0\.5\.0.*最新/ })
+  await expect(article.locator('h2')).toHaveText('地城四層')
+  await expect(article).toContainText('2026-12-25')
+  const latest = page.getByRole('link', { name: latestName })
   await expect(latest).toHaveAttribute('aria-current', 'page')
   await expect(page.locator('a[href*="github.com" i]')).toHaveCount(0)
-  for (const name of ['鏽劍骷髏', '褐鬃蠻妖', '熄火監工']) {
+  for (const name of ['鏽劍骷髏', '褐鬃蠻妖', '熔鐵巨像']) {
     await article.getByRole('link', { name }).click()
     await expect(article.locator('h2')).toHaveText(name)
     await page.goBack()
@@ -66,13 +69,13 @@ for (const width of [320, 375, 1024]) {
     await page.setViewportSize({ width, height: 812 })
     await page.goto('/official.html')
     const teaser = page.getByRole('link', { name: /最新消息/ })
-    await expect(teaser).toHaveJSProperty('hash', '#updates/v' + manifest.version)
-    await expect(teaser).toContainText('地城圍獵')
+    await expect(teaser).toHaveJSProperty('hash', '#updates/' + latestVersion)
+    await expect(teaser).toContainText('地城四層')
     await expect(teaser).toBeVisible()
     await teaser.click()
-    await expect(page).toHaveURL(/#updates\/v0\.5\.0$/)
+    await expect(page).toHaveURL(url => url.hash === '#updates/' + latestVersion)
     const article = page.getByRole('article')
-    await expect(article.getByRole('heading', { name: '地城圍獵' })).toBeInViewport()
+    await expect(article.getByRole('heading', { name: '地城四層' })).toBeInViewport()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     await article.getByRole('link', { name: '褐鬃蠻妖' }).click()
     await expect(article.locator('h2')).toHaveText('褐鬃蠻妖')
@@ -89,25 +92,25 @@ for (const width of [320, 375, 1024]) {
     await expect(page.getByRole('searchbox', { name: '搜尋圖鑑', exact: true })).toHaveValue('地獄犬')
     await page.goBack()
     await expect(search).toHaveValue('')
-    await expect(article).toContainText('地城圍獵')
+    await expect(article).toContainText('地城四層')
     const versions = page.getByRole('navigation', { name: '歷次版本' })
     await versions.getByRole('link', { name: 'v0.3.0' }).click()
     await expect(article.getByRole('heading', { name: '荒原狼影與鍛造之火' })).toBeInViewport()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     await page.goBack()
-    await expect(article.locator('h2')).toHaveText('地城圍獵')
+    await expect(article.locator('h2')).toHaveText('地城四層')
   })
 }
 
 test('失效的版本直連會說明替代版本，切換與返回保留提示', async ({ page }) => {
   await page.goto('/official.html#updates/v9.9.9')
   const notice = page.getByRole('status')
-  await expect(notice).toHaveText('找不到指定版本，目前顯示最新版 v0.5.0。')
+  await expect(notice).toHaveText('找不到指定版本，目前顯示最新版 ' + latestVersion + '。')
   await page.getByRole('link', { name: /v0.2.0/ }).click()
   await expect(notice).toBeHidden()
   await expect(page.getByRole('article')).toContainText('小地圖')
   await page.goBack()
   await expect(notice).toBeVisible()
-  await page.getByRole('link', { name: /v0.5.0.*最新/ }).click()
+  await page.getByRole('link', { name: latestName }).click()
   await expect(notice).toBeHidden()
 })

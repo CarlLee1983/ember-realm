@@ -27,6 +27,12 @@ test('鏡頭外的牆不畫也不算遮擋，移進鏡頭的同一幀就恢復�
   expect(wall.alpha).toBe(.25)
 })
 
+test('剪影樓層的牆在角色前面也保持不透明，掛在牆上的陳設一樣', () => {
+  const wall = wallAt(20, 20), torch = wallAt(20, 20)
+  updateForeground([{ image: wall, solid: true }, { image: torch, parent: wall, solid: true }], [project({ x: 19, y: 19 })], onWall)
+  expect([wall.alpha, torch.alpha]).toEqual([1, 1])
+})
+
 test('淡出時離開鏡頭的牆，角色走開後再移進鏡頭是實心的', () => {
   const wall = wallAt(20, 20)
   updateForeground([{ image: wall }], [project({ x: 19, y: 19 })], onWall)

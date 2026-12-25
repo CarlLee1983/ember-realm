@@ -23,6 +23,17 @@ it('戶外只在明確指定時踏上副本門，傳統地圖仍可穿過', () =
   expect(new Pathfinder(corridor).reaches(corridor.spawn, { x: 2, y: 0 })).toBe(true)
 })
 
+it('指定入口只連同去處與落腳點都相同的切換點，其餘照樣當牆', () => {
+  const at = (x: number, to: string, arrival: number) => ({ at: { x, y: 0 }, to, arrival: { x: arrival, y: 0 } })
+  const reach = (near: ReturnType<typeof at>) => {
+    const corridor = parseMap(['...'], { x: 0, y: 0 }, [], { portals: [near, at(2, 'next', 0)] })
+    return new Pathfinder(corridor, { avoidPortals: true }).findNearest(corridor.spawn, { x: 2, y: 0 }).at(-1)
+  }
+  expect(reach(at(1, 'next', 0))).toEqual({ x: 2, y: 0 })
+  expect(reach(at(1, 'other', 0))).not.toEqual({ x: 2, y: 0 })
+  expect(reach(at(1, 'next', 1))).not.toEqual({ x: 2, y: 0 })
+})
+
 it('跨越兩段新道路到峽谷，中途不經副本或 NPC', () => {
   const player = new Pathfinder(map, { avoidPortals: true })
   const far = physicalMap(world, 'canyon').spawn

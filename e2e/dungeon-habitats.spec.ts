@@ -4,16 +4,20 @@ import { loadSave, wardenSave } from './support'
 
 const floors = [
   {
-    player: { mapId: 'dungeon', ...landing('field', 'dungeon') }, query: '地城北廳', destination: spawnOf('dungeon', 'rust-skeleton'),
+    player: { mapId: 'dungeon', ...landing('field', 'dungeon') }, query: '地城', destination: spawnOf('dungeon', 'rust-skeleton'),
     residents: [
-      ['鏽劍骷髏', 9, 'forms/bone-swordsman'],
-      ['斷盾骷髏', 3, 'forms/bone-guard'],
-      ['殘弓骷髏', 2, 'forms/bone-archer'],
+      ['鏽劍骷髏', 31, 'forms/bone-swordsman'],
+      ['斷盾骷髏', 12, 'forms/bone-guard'],
+      ['殘弓骷髏', 11, 'forms/bone-archer'],
     ],
   },
   {
-    player: { mapId: 'crypt', ...landing('dungeon', 'crypt') }, query: '沉鐘墓廊', destination: spawnOf('crypt', 'kiln-ogre'),
-    residents: [['爐腹食人魔', 5, 'monsters/kiln-ogre']],
+    player: { mapId: 'foundry', ...landing('dungeon', 'foundry') }, query: '廢爐鍛坊', destination: spawnOf('foundry', 'brown-mane-brute'),
+    residents: [['褐鬃蠻妖', 25, 'monsters/brown-mane-brute']],
+  },
+  {
+    player: { mapId: 'crypt', ...landing('foundry', 'crypt') }, query: '沉鐘墓廊', destination: spawnOf('crypt', 'kiln-ogre'),
+    residents: [['爐腹食人魔', 16, 'monsters/kiln-ogre']],
   },
 ] as const
 

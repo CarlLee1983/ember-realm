@@ -24,14 +24,15 @@ test('選項視窗列出三項倍率與休閒模式，新遊戲預設經驗 10�
 test('調高經驗倍率後擊殺同一種怪得到更多經驗（基礎 0.7，1 倍得 1，10 倍得 7）', async ({ page }) => {
   const messages = () => page.evaluate(() => window.__ember!.messages())
   await useBaseRates(page)
-  await defeatNearestMonster(page)
+  // 兩次都指定種類：怪會遊走，打完第一隻後最近的未必還是同一種。
+  await defeatNearestMonster(page, 'ash-beetle')
   await expect.poll(messages).toContain('獲得 1 點經驗')
   const options = await openOptions(page)
 
   await options.getByLabel('經驗倍率').selectOption({ value: '10' })
   await expect.poll(async () => (await snapshotOf(page)).rates.exp).toBe(10)
   await page.keyboard.press('KeyO')
-  await defeatNearestMonster(page)
+  await defeatNearestMonster(page, 'ash-beetle')
 
   await expect.poll(messages).toContain('獲得 7 點經驗')
 })

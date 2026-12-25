@@ -30,7 +30,8 @@ it.each([
 
 it.each([
   ['field', 'highlands', 'deep-field', 'normal', 'nut-slinger', 'ember-hearth'],
-  ['dungeon', 'crypt', 'dungeon', 'danger', 'salt-mummy', 'ember-hearth'],
+  ['dungeon', 'foundry', 'dungeon', 'danger', 'magma-imp', 'ember-hearth'],
+  ['foundry', 'crypt', 'dungeon', 'danger', 'salt-mummy', 'ember-hearth'],
   ['crypt', 'vault', 'dungeon', 'danger', 'slag-golem', 'ember-hearth'],
   ['mine', 'shaft', 'dead-mine', 'danger', 'rail-haunt', 'ember-ferry'],
   ['shaft', 'core', 'dead-mine', 'danger', 'vein-colossus', 'ember-ferry'],
@@ -49,7 +50,8 @@ it.each([
   expect(boundSettlement(world, id, enter.arrival).id).toBe(settlement)
   const target = game.snapshot().monsters.find(m => m.kind === prey)!
   expect(game.dispatch({ type: 'attack', monsterId: target.id }).ok).toBe(true)
-  const events = collectUntil(game, log => log.some(e => e.type === 'attack'))
+  // 走去的途中怪物可能先出手，等到玩家自己出手為止。
+  const events = collectUntil(game, log => log.some(e => e.type === 'attack' && e.attacker.kind === 'player'))
   expect(events).toContainEqual(expect.objectContaining({ type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: target.id } }))
   const zone = zoneAt(world, id, enter.arrival)!
   expect(zone.id).toBe(zoneId)
@@ -60,6 +62,9 @@ it.each([
     expect(depth(zone.deep).length).toBeGreaterThanOrEqual(12)
     const boss = map.bossSpawns[0]!
     expect(steps.get(key(boss.at))!).toBeGreaterThan(Math.max(...depth(zone.deep)))
+  } else if (id === 'foundry') {
+    expect(depth(zone.shallow).length).toBeGreaterThanOrEqual(6)
+    expect(depth(zone.deep)).toEqual([])
   } else {
     expect(depth(zone.shallow).length).toBeGreaterThanOrEqual(6)
     expect(depth(zone.deep).length).toBeGreaterThanOrEqual(8)
@@ -69,11 +74,11 @@ it.each([
 
 it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均不受 NPC 阻擋', () => {
   expect(world.maps.highlands.portals.map(p => p.to)).toEqual(['field'])
-  expect(world.maps.crypt.portals.map(p => p.to)).toEqual(['dungeon', 'vault'])
-  expect(world.maps.vault.portals.map(p => p.to)).toEqual(['crypt'])
+  expect(world.maps.crypt.portals.map(p => p.to)).toEqual([...Array(2).fill('foundry'), ...Array(6).fill('vault')])
+  expect(world.maps.vault.portals.map(p => p.to)).toEqual(['crypt', 'crypt'])
   expect(world.maps.shaft.portals.map(p => p.to)).toEqual(['mine', 'core'])
   expect(world.maps.core.portals.map(p => p.to)).toEqual(['shaft'])
-  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
+  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'foundry', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
     const map = world.maps[id]
     const occupied = new Set(map.npcs.map(n => key(n.at)))
     const terrain = map.terrain.map((row, y) => row.map((t, x) => occupied.has(key({ x, y })) ? 'building' as const : t))

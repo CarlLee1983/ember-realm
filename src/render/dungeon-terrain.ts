@@ -1,27 +1,32 @@
 import type Phaser from 'phaser'
-import { isWalkable, terrainAt, type GameMap, type Tile } from '../core/map'
+import { isWalkable, terrainAt, type GameMap, type Point, type Tile } from '../core/map'
+import { underArch } from './boss-arch'
+import { brickEdges } from './brick-edge'
+import { caveZone, isMixedFloor } from './cave-zone'
+import { floorTheme, underground } from './floors'
+import { shows, type View } from './ground-pieces'
 import { paintHallFloor } from './hall-floor'
-import { project } from './iso'
+import { depthOf, project } from './iso'
 import { lightPool } from './map-decor'
+import { behindStairwell, stairwells } from './stairwell'
 
-// 主廳兩道獨立牆段沿用實牆占格。留空的台面仍然擋路，兩端才放火盆與器械。
-export const fixtureSize = {
-  lamp: 54, ore: 54, pillar: 83, statue: 76, 'watch-fire': 42, anvil: 46, 'weapon-rack': 61,
+const fixtureSize = {
+  lamp: 54, ore: 54, pillar: 83, 'watch-fire': 42,
 }
 type Fixture = keyof typeof fixtureSize
-// 以主道兩旁（x=11、12）為對稱軸，由外往內排。
-const benches: { y: number; start: number; props: (Fixture | undefined)[] }[] = [
-  { y: 10, start: 9, props: ['watch-fire', 'statue'] },
-  { y: 26, start: 4, props: ['weapon-rack', undefined, 'anvil', undefined, 'watch-fire'] },
-]
+const floorIds = ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'] as const
+export type DungeonFloorId = typeof floorIds[number]
 
-export type DungeonFloorId = 'dungeon' | 'crypt' | 'vault' | 'mine' | 'shaft' | 'core'
+/** 這張圖的地板與牆用哪一套配色；不在清單的沿用地城。 */
+const dungeonFloorId = (id: string): DungeonFloorId => floorIds.find(each => each === floorTheme(id)) ?? 'dungeon'
 export type WallAlcove = 'grate' | 'niche'
 
 export type Wall = Tile & {
   floorId?: DungeonFloorId
   plinth?: boolean
   prop?: Fixture
+  /** 這面牆上嵌著樓口：牆照畫但不掛陳設，門洞跟著它淡出。 */
+  gate?: boolean
   torch?: Tile
   alcove?: WallAlcove
   pilaster?: boolean
@@ -29,9 +34,25 @@ export type Wall = Tile & {
   height: number
   pier: boolean
   edges: number
+  /** 要畫的立面，位元同 edges；省略代表兩面都畫。 */
+  faces?: number
+  /** 只有牆頂、往交界淡出時，牆頂四角（上、右、下、左）的不透明度。 */
+  fade?: readonly number[]
 }
 
-export const underground = new Set(['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core'])
+/** 牆格上掛的陳設與燈擺在哪裡。hall 是有壁燈圖的樓層，其他用小火盆。 */
+export function wallFixtures(wall: Wall, hall: boolean) {
+  const foot = project(wall), depth = depthOf(wall) + .1
+  const fixtures: { key: string; x: number; y: number; size: number; originY: number; flipX: boolean; depth: number }[] = []
+  if (wall.prop) fixtures.push({ key: 'props/' + wall.prop, x: foot.x, y: foot.y - wall.height, size: fixtureSize[wall.prop], originY: .84, flipX: false, depth })
+  if (wall.torch) {
+    const side = wall.torch.x > wall.x ? 1 : -1
+    fixtures.push(hall
+      ? { key: 'props/wall-sconce', x: foot.x + side * 15, y: foot.y - Math.round(wall.height * .4), size: 34, originY: .78, flipX: side > 0, depth }
+      : { key: 'props/watch-fire', x: foot.x + side * 16, y: foot.y - 13, size: 29, originY: .84, flipX: false, depth })
+  }
+  return fixtures
+}
 
 const isWallCell = (map: GameMap, x: number, y: number) => {
   if (x < 0 || y < 0 || x >= map.width || y >= map.height) {
@@ -67,13 +88,16 @@ function partitions(map: GameMap, id: string): Wall[] {
 export function dungeonWalls(map: GameMap, id: string): Wall[] {
   if (id === 'temple') return partitions(map, id)
   if (!underground.has(id)) return []
-  const floorId = id as DungeonFloorId
+  const inCave = caveZone(map, id)
+  const floorId = dungeonFloorId(id)
   const walls: Wall[] = []
+  const sites = stairwells(map, id)
   for (let y = -1; y < map.height; y++) for (let x = -1; x < map.width; x++) {
     const faces = [{ x: x + 1, y }, { x, y: y + 1 }].filter(p => isWalkable(map, p))
     if (x < 0 || y < 0) {
       if (!faces.length) continue
     } else if (map.terrain[y][x] !== 'building') continue
+    if (inCave(x, y)) continue
 
     // 4-bit 鄰接遮罩：1=北(y-1)、2=東(x+1)、4=南(y+1)、8=西(x-1)
     const mask =
@@ -82,12 +106,14 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
       (isWallCell(map, x, y + 1) ? 4 : 0) |
       (isWallCell(map, x - 1, y) ? 8 : 0)
 
-    const offset = Math.min(x, 23 - x)
-    const bench = id === 'dungeon' && benches.find(b =>
-      b.y === y && offset >= b.start && offset < b.start + b.props.length)
     const edges = faces.reduce((bits, p) => bits | (p.x === x ? 1 : 2), 0)
-    if (bench) {
-      walls.push({ x, y, floorId, plinth: true, prop: bench.props[offset - bench.start], height: 24, pier: false, mask, edges })
+    if (behindStairwell(sites, x, y)) {
+      walls.push({ x, y, floorId, gate: true, height: x <= 0 || y <= 0 ? 96 : 56, pier: false, mask, edges })
+      continue
+    }
+    // 首領房石拱門的拱腳自己畫，牆壓低才不會在淡出時露出來。
+    if (underArch(id, x, y)) {
+      walls.push({ x, y, floorId, height: 8, pier: false, mask, edges })
       continue
     }
     // 前景牆若蓋住傳送門，沿門口切低。保留實牆與碰撞，不靠玩家走近才淡出。
@@ -122,7 +148,7 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
 
     walls.push({ x, y, floorId, torch, alcove, pilaster, height, pier, mask, edges })
   }
-  return walls
+  return isMixedFloor(id) ? brickEdges(map, walls, inCave) : walls
 }
 
 // 兩段烘焙共用地圖座標和亂數序列，石板與碎石在分段處接續。
@@ -152,8 +178,11 @@ export function dungeonFloor(
   id: string,
   walls: Wall[],
   assets: DungeonFloorAssets = {},
+  view?: View,
 ) {
-  const floorId: DungeonFloorId = id === 'crypt' || id === 'vault' || id === 'mine' || id === 'shaft' || id === 'core' ? id : 'dungeon'
+  const floorId = dungeonFloorId(id)
+  // 只畫得到這塊的才送進畫布。亂數照樣抽完，圖樣不因分塊而改變。
+  const inView = (at: Point, reach: number) => shows(view, at, reach)
   const palette = floorPalettes[floorId]
   const random = noise(826)
   ctx.save()
@@ -180,6 +209,11 @@ export function dungeonFloor(
     for (let x = 0; x < map.width * 32;) {
       const w = Math.min(map.width * 32 - x, 16 * (1 + Math.floor(random() * 3)))
       const nick = .8 + random() * 2.6
+      const dark = random() < .48, alpha = .1 + random() * .34, shine = random(), cracked = random() < .18
+      if (!inView({ x: x - y, y: (x + y) / 2 - 16 }, 64)) {
+        x += w
+        continue
+      }
       ctx.beginPath()
       ctx.moveTo(x + nick, y)
       ctx.lineTo(x + w - 1, y + .3)
@@ -189,16 +223,16 @@ export function dungeonFloor(
       ctx.lineTo(x + .4, y + 15.6)
       ctx.lineTo(x, y + nick)
       ctx.closePath()
-      ctx.fillStyle = random() < .48 ? '#0a0910a8' : floorId === 'crypt' ? '#7a9e9540' : floorId === 'vault' ? '#8c7da838' : floorId === 'shaft' ? '#6b8eb03c' : floorId === 'core' ? '#7d504438' : '#b3a38d42'
-      ctx.globalAlpha = .1 + random() * .34
+      ctx.fillStyle = dark ? '#0a0910a8' : floorId === 'crypt' ? '#7a9e9540' : floorId === 'vault' ? '#8c7da838' : floorId === 'shaft' ? '#6b8eb03c' : floorId === 'core' ? '#7d504438' : '#b3a38d42'
+      ctx.globalAlpha = alpha
       ctx.fill()
       ctx.globalAlpha = .62
       ctx.lineWidth = .9
       ctx.strokeStyle = '#07070eb0'
       ctx.stroke()
       ctx.fillStyle = '#ddd4bc32'
-      ctx.fillRect(x + nick, y + .7, random() * (w - nick), .8)
-      if (random() < .18) {
+      ctx.fillRect(x + nick, y + .7, shine * (w - nick), .8)
+      if (cracked) {
         ctx.beginPath()
         ctx.moveTo(x + nick, y)
         ctx.lineTo(x + w * .38, y + 5.5)
@@ -215,6 +249,7 @@ export function dungeonFloor(
     for (let x = 0; x < map.width; x++) {
       const t = map.terrain[y][x]
       const tx = x * 32, ty = y * 32
+      if (!inView(project({ x, y }), 64)) continue
       if (t === 'road') {
         ctx.fillStyle = palette.road
         ctx.fillRect(tx, ty, 32, 32)
@@ -238,7 +273,7 @@ export function dungeonFloor(
         if (adj(0, 1)) ctx.fillRect(tx + 1, ty + 27.6, 30, 1.4)
         if (adj(-1, 0)) ctx.fillRect(tx + 3, ty + 1, 1.4, 30)
         if (adj(1, 0)) ctx.fillRect(tx + 27.6, ty + 1, 1.4, 30)
-        // 地庫金箔鑲線 / 熔核青銅爐線 / 礦道鐵軌枕木 / 墓廊青苔石邊 / 地城鐵釘
+        // 地庫金箔鑲線 / 熔核青銅爐線 / 礦道鐵軌枕木 / 墓廊青苔石邊
         if (floorId === 'vault' || floorId === 'core') {
           ctx.fillStyle = floorId === 'core' ? '#e08d4b58' : '#d4aa5a55'
           ctx.fillRect(tx + 6, ty + 6, 20, 1)
@@ -249,12 +284,6 @@ export function dungeonFloor(
           ctx.fillStyle = floorId === 'shaft' ? '#90b4cc48' : '#85786c48'
           ctx.fillRect(tx + 8, ty + 2, 2, 28)
           ctx.fillRect(tx + 22, ty + 2, 2, 28)
-        } else if (floorId === 'dungeon' && (x + y) % 3 === 0) {
-          ctx.fillStyle = '#141114aa'
-          ctx.fillRect(tx + 4, ty + 4, 2, 2)
-          ctx.fillRect(tx + 26, ty + 4, 2, 2)
-          ctx.fillRect(tx + 4, ty + 26, 2, 2)
-          ctx.fillRect(tx + 26, ty + 26, 2, 2)
         } else if (floorId === 'crypt' && (x * 7 + y * 13) % 5 === 0) {
           ctx.fillStyle = '#2d4d3a55'
           ctx.fillRect(tx + 2, ty + 2, 7, 4)
@@ -318,6 +347,11 @@ export function dungeonFloor(
   // 牆角碎石與暗部投射陰影。
   for (const wall of walls) {
     const at = project(wall)
+    if (!inView(at, 128)) {
+      // 16 顆碎石的亂數照抽：每顆 3 個，礦坑的顏色再多 1 個。
+      for (let i = 0; i < 16 * (floorId === 'mine' ? 4 : 3); i++) random()
+      continue
+    }
     ctx.save()
     const shadeReach = wall.height * .95
     const shade = ctx.createRadialGradient(at.x, at.y + 13, 4, at.x, at.y + 13, shadeReach)
@@ -348,7 +382,7 @@ export function dungeonFloor(
   for (let y = 1; y < map.height - 1; y++) {
     for (let x = 1; x < map.width - 1; x++) {
       const t = map.terrain[y][x]
-      if (!isWalkable(map, { x, y }) || t === 'road') continue
+      if (!isWalkable(map, { x, y }) || t === 'road' || !inView(project({ x, y }), 64)) continue
       if (map.portals.some(p => Math.hypot(p.at.x - x, p.at.y - y) < 2.4)) continue
       const adjWalls = [[1, 0], [-1, 0], [0, 1], [0, -1]]
         .filter(([dx, dy]) => !isWalkable(map, { x: x + dx, y: y + dy })).length
@@ -368,28 +402,8 @@ export function dungeonFloor(
         ctx.restore()
       }
 
-      // 地城排水鐵柵
-      if (floorId === 'dungeon' && adjWalls === 0 && seed % 29 === 0) {
-        ctx.save()
-        ctx.translate(at.x, at.y)
-        ctx.transform(1, .5, -1, .5, 0, 0)
-        ctx.fillStyle = '#09090fe8'
-        ctx.fillRect(-8, -8, 16, 16)
-        ctx.strokeStyle = '#3f3834'
-        ctx.lineWidth = 1.6
-        ctx.strokeRect(-8, -8, 16, 16)
-        ctx.lineWidth = 1.1
-        for (const o of [-4, 0, 4]) {
-          ctx.beginPath()
-          ctx.moveTo(o, -8); ctx.lineTo(o, 8)
-          ctx.stroke()
-        }
-        ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.stroke()
-        ctx.restore()
-      }
-
-      // 墓廊／深井積水窪與青苔邊斑（地城東蓄水池一帶亦少量出現）
-      if (((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) || (floorId === 'dungeon' && x >= 25 && y <= 14 && seed % 11 === 0)) {
+      // 墓廊／深井積水窪與青苔邊斑
+      if ((floorId === 'crypt' || floorId === 'shaft') && seed % 13 === 0) {
         ctx.save()
         ctx.translate(at.x + (seed % 9 - 4), at.y + ((seed >>> 3) % 5 - 2))
         ctx.scale(1, .5)
@@ -422,15 +436,15 @@ export function dungeonFloor(
 
   // 雙層暖色壁火光暈（內圈明亮金橘、外圈柔和擴散）。
   for (const wall of walls) {
-    if (!wall.torch) continue
+    if (!wall.torch || !inView(project(wall.torch), 165)) continue
     lightPool(ctx, wall.torch, 165, palette.warm)
     lightPool(ctx, wall.torch, 72, '#ffd07870')
   }
   // 墓廊、地庫、深井與熔核補充冷暖對比的環境光暈。
   if (floorId === 'crypt') {
-    for (const p of [{ x: 16, y: 5 }, { x: 20, y: 18 }, { x: 6, y: 28 }]) lightPool(ctx, p, 145, palette.cool)
+    for (const p of [{ x: 84, y: 77 }, { x: 81, y: 81 }, { x: 8, y: 8 }]) lightPool(ctx, p, 145, palette.cool)
   } else if (floorId === 'vault') {
-    for (const p of [{ x: 33, y: 3 }, { x: 18, y: 17 }, { x: 29, y: 26 }]) lightPool(ctx, p, 160, palette.cool)
+    for (const p of [{ x: 61, y: 13 }, { x: 37, y: 34 }, { x: 8, y: 2 }]) lightPool(ctx, p, 160, palette.cool)
   } else if (floorId === 'shaft') {
     for (const p of [{ x: 17, y: 18 }, { x: 17, y: 8 }, { x: 29, y: 10 }]) lightPool(ctx, p, 150, palette.cool)
   } else if (floorId === 'core') {
@@ -447,6 +461,12 @@ const wallGlaze: Record<DungeonFloorId, { left: string; right: string; trim: str
   mine: { left: 'rgba(48,34,22,.36)', right: 'rgba(20,16,18,.60)', trim: '#a68256', moss: 'rgba(48,40,26,.24)' },
   shaft: { left: 'rgba(20,34,50,.44)', right: 'rgba(10,16,28,.66)', trim: '#789cb8', moss: 'rgba(36,64,74,.34)' },
   core: { left: 'rgba(48,22,18,.48)', right: 'rgba(20,10,12,.70)', trim: '#d4824a', moss: 'rgba(56,22,18,.26)' },
+}
+
+/** 把牆面亮面的色調釉換算成乘色，讓牆面上的石造物件跟著樓層變色而不必另存圖；110 是石面貼圖的平均亮度。 */
+export function glazeTint(mapId: string) {
+  const [r, g, b, alpha] = wallGlaze[dungeonFloorId(mapId)].left.match(/[\d.]+/g)!.map(Number) as [number, number, number, number]
+  return [r, g, b].reduce((tint, channel) => tint * 256 + Math.round(255 * (1 - alpha + alpha * channel / 110)), 0)
 }
 
 export interface DungeonWallAssets {
@@ -471,7 +491,8 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
   const floorId: DungeonFloorId = wall.floorId ?? 'dungeon'
   const variant = Math.abs(wall.x * 7 + wall.y * 11) % 4
   const { height: wallHeight, pier, plinth, alcove, pilaster, mask } = wall
-  const key = ['underwall2', floorId, variant, wallHeight, wall.edges, mask, !!plinth, !!wall.prop, alcove ?? 'none', !!pilaster].join('-')
+  const { faces = 3, fade } = wall
+  const key = ['underwall2', floorId, variant, wallHeight, wall.edges, mask, !!plinth, !!wall.prop, alcove ?? 'none', !!pilaster, faces, fade?.join('_') ?? 'solid'].join('-')
   if (scene.textures.exists(key)) return key
 
   const surface = scene.textures.createCanvas(key, 256, (wallHeight + 32) * 4)!
@@ -487,6 +508,7 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
 
   // 左右兩面牆面（side=-1 左亮面、side=1 右暗面）
   for (const side of [-1, 1]) {
+    if (fade || !(faces & (side < 0 ? 1 : 2))) continue
     ctx.save()
     ctx.translate(32, 32)
     ctx.transform(side, -.5, 0, 1, 0, 0)
@@ -711,6 +733,22 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
     }
   }
 
+  if (fade) fadeCap(ctx, fade)
   surface.refresh()
   return key
+}
+
+/** 牆頂依四角不透明度內插；每個像素只歸一格，半透明的相鄰牆頂疊起來才不會出現格線。 */
+function fadeCap(ctx: CanvasRenderingContext2D, [top, right, bottom, left]: readonly number[]) {
+  const image = ctx.getImageData(0, 0, 256, 128)
+  for (let j = 0; j < 128; j++) {
+    for (let i = 0; i < 256; i++) {
+      const across = (i + .5) / 128 - 1, down = (j + .5) / 64
+      const u = (down + across) / 2, v = (down - across) / 2
+      const alpha = u < 0 || v < 0 || u >= 1 || v >= 1 ? 0 : (top! * (1 - u) + right! * u) * (1 - v) + (left! * (1 - u) + bottom! * u) * v
+      const k = (j * 256 + i) * 4 + 3
+      image.data[k] = image.data[k]! * alpha
+    }
+  }
+  ctx.putImageData(image, 0, 0)
 }

@@ -128,8 +128,8 @@ export const fieldMap = parseMap(
       { at: { x: 35, y: 34 }, to: 'highlands', arrival: { x: 1, y: 22 } },
       { at: { x: 11, y: 0 }, to: 'town', arrival: { x: 11, y: 18 } },
       { at: { x: 12, y: 0 }, to: 'town', arrival: { x: 12, y: 18 } },
-      { at: { x: 11, y: 55 }, to: 'dungeon', arrival: { x: 11, y: 1 } },
-      { at: { x: 12, y: 55 }, to: 'dungeon', arrival: { x: 12, y: 1 } },
+      { at: { x: 11, y: 55 }, to: 'dungeon', arrival: { x: 40, y: 1 } },
+      { at: { x: 12, y: 55 }, to: 'dungeon', arrival: { x: 41, y: 1 } },
     ],
   },
 )

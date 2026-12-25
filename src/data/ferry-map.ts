@@ -40,8 +40,8 @@ export const ferryMap = parseMap(
     settlement: { id: 'ember-ferry', name: '餘燼渡', teleportFee: 600 },
     safeZone: [{ x: 0, y: 0, width: 44, height: 24 }],
     portals: [
-      { at: { x: 11, y: 0 }, to: 'dungeon', arrival: { x: 11, y: 38 } },
-      { at: { x: 12, y: 0 }, to: 'dungeon', arrival: { x: 12, y: 38 } },
+      { at: { x: 11, y: 0 }, to: 'dungeon', arrival: { x: 51, y: 94 } },
+      { at: { x: 12, y: 0 }, to: 'dungeon', arrival: { x: 52, y: 94 } },
       { at: { x: 11, y: 23 }, to: 'wastes', arrival: { x: 11, y: 1 } },
       { at: { x: 12, y: 23 }, to: 'wastes', arrival: { x: 12, y: 1 } },
     ],
@@ -101,7 +101,7 @@ export const ferryMap = parseMap(
       { id: 'ferry-boatman', role: 'quest-giver', name: '老船工', at: { x: 8, y: 10 } },
       { id: 'ferry-teleporter', role: 'teleporter', name: '渡口傳送師', at: { x: 9, y: 18 } },
       { id: 'ferry-priest', role: 'priest', name: '渡口祭司', at: { x: 14, y: 18 } },
-      { id: 'ferry-guard', role: 'guard', name: '渡口守衛', at: { x: 13, y: 21 }, line: '東岸船具行備有回城卷軸，過橋可寄存戰利品。南門外的鏽蝕荒原有老船工要的鏽爪蜥爪片。往北回地城，從墓廊東南角下到封印地庫，祭壇前的石像會掉餘燼精華。' },
+      { id: 'ferry-guard', role: 'guard', name: '渡口守衛', at: { x: 13, y: 21 }, line: '東岸船具行備有回城卷軸，過橋可寄存戰利品。南門外的鏽蝕荒原有老船工要的鏽爪蜥爪片。往北回地城，從沉鐘墓廊下到封印地庫，那裡的石像會掉餘燼精華。' },
       { id: 'ferry-chandler', role: 'merchant', name: '船具商', at: { x: 31, y: 5 }, stock: [
         { itemId: 'ash-arrow', price: 2 },
         { itemId: 'smoked-jerky', price: 20 },

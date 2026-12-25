@@ -13,7 +13,7 @@ function vaultTrial(spawns: readonly MonsterSpawn[]): World {
   const room = parseMap([wall, ...Array<string>(13).fill(floor), wall], entrance, spawns, {
     name: vault.name,
     bossSpawns: vault.bossSpawns.map(spawn => ({ ...spawn, at: { x: 21, y: 12 } })),
-    portals: vault.portals.map(portal => ({ ...portal, at: { x: 1, y: 4 } })),
+    portals: vault.portals.slice(0, 1).map(portal => ({ ...portal, at: { x: 1, y: 4 } })),
   })
   return {
     ...world,

@@ -50,14 +50,6 @@ export function packsOf(spawns: readonly MonsterSpawn[]): readonly (readonly Mon
   }, [])
 }
 
-/** 離 at 最近的一群。 */
-export function nearestPack(spawns: readonly MonsterSpawn[], at: Tile): readonly MonsterSpawn[] {
-  const gap = (pack: readonly MonsterSpawn[]) => Math.min(...pack.map(spawn => chebyshev(spawn.at, at)))
-  const [nearest] = [...packsOf(spawns)].sort((a, b) => gap(a) - gap(b))
-  if (!nearest) throw new Error('沒有生成點可以分群')
-  return nearest
-}
-
 /** 一群生成點所佔的矩形範圍，回傳某格在不在裡面。 */
 export function areaOf(pack: readonly MonsterSpawn[]): (tile: Tile) => boolean {
   const xs = pack.map(spawn => spawn.at.x)

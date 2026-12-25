@@ -112,6 +112,8 @@ export class FrameDisplay {
   }
 
   get shownIndex() { return this.index }
+  /** 畫布內容換過幾次。 */
+  get drawn() { return this.revision }
   get shownReaction() { return this.reactionFrame }
 
   frame(elapsed?: number, kind?: AttackKind, weapon?: string | null, contactAt?: number) {
@@ -208,6 +210,11 @@ export class ActorSprite {
     if (!this.feel.frozen(now)) this.applyPose(now, breath?.progress)
     this.settle(now)
     this.display.project(drawnAt, this.creature.gait)
+  }
+
+  /** 給牆後剪影：目前畫著的圖。 */
+  get figure() {
+    return { container: this.container, image: this.image, revision: this.display.drawn }
   }
 
   /** 紋理鍵保留角色身分，當前實際畫面由 frame 回報。 */
