@@ -44,6 +44,7 @@ Label: wayfinder:map
 - **推進節奏**：四座一起納入總規劃，依序分座開工（熄火礦坑 → 熄燈聖殿 → 逆潮水道 → 回燈塔）。
 - **基準與相容**：以 `main`（`8faaf33`）開獨立 worktree，設計上相容 `world/continent`（例如熄燈聖殿預留封南門、每張圖宣告明確入口、格局遷移欄位彼此獨立）。
 - **作業流程**：沿用 `.scratch/dungeon-scale/` 的規劃流程，先建規劃地圖、決策票與 Wave 1 的 spec＋工單草案，使用者確認後才進實作。
+- **回燈塔樓層數（2026-12-25）**：定為**至少 7 層**，以 **7 層逐層收窄高塔（`64 → 60 → 56 → 52 → 48 → 44 → 40`，頂層 7F 保留望海臺與遠船點燈演出）** 為基準方案（詳見 [issues/05-tower-plan.md](issues/05-tower-plan.md)）。
 - [與連續大陸（world/continent）的相容契約](issues/06-continent-compatibility-contract.md)：彙整四座地下城在 `main` 與 `world/continent` 的場景切換點、明確入口契約、存檔遷移欄位隔離與合併衝突最小化準則。
 
 ## Open / Next decisions（待使用者拍板）
@@ -52,7 +53,7 @@ Label: wayfinder:map
 - [Wave 1：熄火礦坑改造方案](issues/02-dead-mine-plan.md)：保留 3 層擴大為 96×96 / 96×96 / 72×72（推薦）vs 拆 4 層。
 - [Wave 2：熄燈聖殿改造方案](issues/03-dim-temple-plan.md)：拆 3 層石造聖殿 96×96 / 96×96 / 72×72（推薦）vs 4 層；10 隻獵物分層疏散與南門解耦。
 - [Wave 3：逆潮水道改造方案](issues/04-sluice-plan.md)：2 層水閘迷宮 80×80 / 64×64（推薦）vs 單層 80×80。
-- [Wave 4：回燈塔改造方案](issues/05-tower-plan.md)：2 層高塔 72×72 / 64×64（推薦）vs 3 層高塔；保留望海臺遠船點燈演出與上樓口探索。
+- [Wave 4：回燈塔改造方案](issues/05-tower-plan.md)：**已定案至少 7 層**（基準 7 層逐層收窄 `64 → 40`，頂層保留望海臺與遠船點燈演出）；待 Wave 4 確認維持 4 怪或補高塔新怪、1F–6F 上樓口探索文案與雙口樓層。
 
 ## Wave Specs
 
