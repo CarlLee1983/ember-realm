@@ -29,7 +29,7 @@ it.each([
 })
 
 it.each([
-  ['field', 'highlands', 'deep-field', 'normal', 'nut-slinger', 'ember-hearth'],
+  ['town', 'highlands', 'deep-field', 'normal', 'nut-slinger', 'ember-hearth'],
   ['dungeon', 'foundry', 'dungeon', 'danger', 'magma-imp', 'ember-hearth'],
   ['foundry', 'crypt', 'dungeon', 'danger', 'salt-mummy', 'ember-hearth'],
   ['crypt', 'vault', 'dungeon', 'danger', 'slag-golem', 'ember-hearth'],
@@ -73,7 +73,7 @@ it.each([
 })
 
 it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均不受 NPC 阻擋', () => {
-  expect(world.maps.highlands.portals.map(p => p.to)).toEqual(['field', 'field'])
+  expect(world.maps.highlands.portals.map(p => p.to)).toEqual(['town', 'town', 'field', 'marsh'])
   expect(world.maps.crypt.portals.map(p => p.to)).toEqual([...Array(2).fill('foundry'), ...Array(6).fill('vault')])
   expect(world.maps.vault.portals.map(p => p.to)).toEqual(['crypt', 'crypt'])
   expect(world.maps.shaft.portals.map(p => p.to)).toEqual(['mine', 'core'])

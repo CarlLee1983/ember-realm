@@ -54,8 +54,8 @@ describe('世界資料', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
-      ['town', '城鎮', 2],
-      ['field', '野外', 12],
+      ['town', '城鎮', 4],
+      ['field', '野外', 11],
       ['dungeon', '地城', 10],
       ['foundry', '廢爐鍛坊', 8],
       ['ferry', '餘燼渡', 6],
@@ -64,7 +64,7 @@ describe('世界資料', () => {
       ['shaft', '深井礦軌', 2],
       ['core', '熔核監工層', 1],
       ['keep', '灰冠堡', 6],
-      ['marsh', '灰沼', 3],
+      ['marsh', '灰沼', 4],
       ['canyon', '焦風峽谷', 5],
       ['temple', '熄燈聖殿', 4],
       ['port', '引燈港', 4],
@@ -72,7 +72,7 @@ describe('世界資料', () => {
       ['dock', '折桅船塢', 4],
       ['sluice', '逆潮水道', 4],
       ['tower', '回燈塔', 2],
-      ['highlands', '風鳴高地', 2],
+      ['highlands', '風鳴高地', 4],
       ['crypt', '沉鐘墓廊', 8],
       ['vault', '封印地庫', 2],
     ])

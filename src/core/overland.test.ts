@@ -19,7 +19,7 @@ it('八區共用戶外座標，其餘場景與未啟用的內容世界仍獨立'
   expect(outdoorRegions(world).map(r => [r.id, r.x, r.y, r.width, r.height])).toEqual([
     // 據點排前面：矩形重疊的格子歸據點。
     ['town', 90, 4, 42, 20], ['ferry', 84, 106, 44, 24], ['keep', 182, 120, 48, 26],
-    ['field', 60, 24, 72, 82], ['highlands', 132, 20, 48, 46], ['wastes', 84, 130, 98, 50],
+    ['field', 60, 24, 72, 82], ['highlands', 132, 0, 98, 66], ['wastes', 84, 130, 98, 50],
     ['marsh', 150, 66, 80, 64], ['canyon', 182, 146, 48, 68],
   ])
   expect(new Set(Object.keys(world.maps).map(id => spaceOf(world, id)))).toEqual(
@@ -71,7 +71,7 @@ it('野外南緣的城門歸野外，斷崖、水岸阻擋捷徑，原圖與道�
       for (let x = r.x; x < r.x + r.width; x++) occupied.add(key({ x, y }))
     }
   }
-  expect(occupied.size).toBe(24060)
+  expect(occupied.size).toBe(28320)
   for (let x = 33; x < 37; x++) for (let y = 80; y < 82; y++) {
     const at = toWorld(world, 'field', { x, y })
     expect(map.terrain[at.y][at.x]).toBe('road')
@@ -82,8 +82,8 @@ it('野外南緣的城門歸野外，斷崖、水岸阻擋捷徑，原圖與道�
 })
 
 it('封住副本門、NPC 後三城可達每一格，仍可接近所有 NPC 與入口', () => {
-  // 野外、荒原東塊、灰沼與焦風峽谷依大陸白模重畫。
-  expect(free).toHaveLength(14818)
+  // 野外、風鳴高地、荒原東塊、灰沼與焦風峽谷依大陸白模重畫。
+  expect(free).toHaveLength(17187)
   expect(map.npcs).toHaveLength(26)
   for (const id of ['town', 'ferry', 'keep']) {
     const d = distancesFrom(blocked, [physicalMap(world, id).spawn])
@@ -91,22 +91,22 @@ it('封住副本門、NPC 後三城可達每一格，仍可接近所有 NPC 與�
     for (const { at: { x, y } } of [...map.npcs, ...map.portals]) {
       expect([{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 }].some(p => d.has(key(p)))).toBe(true)
     }
-    if (id === 'town') expect(d.get(key(physicalMap(world, 'keep').spawn))).toBe(254)
+    if (id === 'town') expect(d.get(key(physicalMap(world, 'keep').spawn))).toBe(206)
     if (id !== 'ferry') expect(d.get(key(physicalMap(world, 'ferry').spawn))).toBe(id === 'town' ? 110 : 144)
   }
 })
 
-it('九條接壤均有至少兩格可走，引路可雙向到達，不多接其他區域', () => {
+it('十一條接壤的切換點都接得通，引路可雙向到達，不多接其他區域', () => {
   const borders = new Map<string, number>()
   for (const p of free) for (const q of [{ x: p.x + 1, y: p.y }, { x: p.x, y: p.y + 1 }]) {
     if (!isWalkable(blocked, q) || owner(p) === owner(q)) continue
     const pair = owner(p) + '/' + owner(q)
     borders.set(pair, (borders.get(pair) ?? 0) + 1)
   }
-  const expected = ['town/field', 'field/highlands', 'field/ferry', 'marsh/keep', 'ferry/wastes', 'marsh/wastes', 'wastes/keep', 'keep/canyon', 'wastes/canyon']
+  const expected = ['town/highlands', 'town/field', 'field/highlands', 'highlands/marsh', 'field/ferry', 'marsh/keep', 'ferry/wastes', 'marsh/wastes', 'wastes/keep', 'keep/canyon', 'wastes/canyon']
   expect([...borders.keys()]).toEqual(expected)
-  // 爐火鎮南緣只有城門那一段、高地只有暫時接點兩格、餘燼渡是四格寬的城門。
-  expect([...borders.values()]).toEqual([7, 2, 4, 2, 6, 6, 2, 2, 2])
+  // 爐火鎮東門兩格、南門一段；高地到野外與灰沼各只有一格寬的小徑口；餘燼渡是四格寬的城門。
+  expect([...borders.values()]).toEqual([2, 7, 1, 1, 4, 2, 6, 6, 2, 2, 2])
   const finder = new Pathfinder(blocked)
   const routes = new Set<string>()
   for (const { id } of outdoorRegions(world)) for (const p of connectionsFrom(world, id)) {
@@ -145,7 +145,7 @@ it('真副本門依世界座標落地，不落入 NPC 或另一道門', () => {
 
 it('戶外獵物與首領生成點可達、跨區留距，近深野外首領仍比一般怪更遠', () => {
   const spawns = [...map.monsterSpawns, ...map.bossSpawns]
-  expect(spawns).toHaveLength(304)
+  expect(spawns).toHaveLength(342)
   let closest = Infinity
   const placed = spawns.map(({ at }) => ({ at, region: owner(at) }))
   for (const [i, { at, region }] of placed.entries()) {

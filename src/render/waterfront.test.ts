@@ -21,7 +21,6 @@ test('合圖後船隻仍在原地。水光只落在水上，避開木板與船�
   const outdoors = withOverland(world)
   let boats = 0, points = 0
   for (const id of ['ferry', 'highlands', 'marsh', 'field', 'town']) {
-    // 高地重畫前不併入連續戶外，要查它自己那張實體圖。
     const map = physicalMap(outdoors, id)
     for (const [y,row] of world.maps[id].terrain.entries()) {
       for (let x = 0; x < row.length; x++) {

@@ -2,7 +2,7 @@ import { parseMap } from '../core/map'
 import { buffStock } from './items'
 import { resetPrices } from './prices'
 
-/** 第一個據點爐火鎮：整張都是安全區，沒有怪物；南邊城門（兩格寬的大路盡頭）是通往野外的場景切換點。 */
+/** 第一個據點爐火鎮：整張都是安全區，沒有怪物；南邊城門與東門（兩格寬的大路盡頭）分別是通往野外與風鳴高地的場景切換點。 */
 export const townMap = parseMap(
   [
     '...........==.............................',
@@ -35,6 +35,8 @@ export const townMap = parseMap(
     portals: [
       { at: { x: 11, y: 19 }, to: 'field', arrival: { x: 41, y: 1 } },
       { at: { x: 12, y: 19 }, to: 'field', arrival: { x: 42, y: 1 } },
+      { at: { x: 41, y: 9 }, to: 'highlands', arrival: { x: 1, y: 13 } },
+      { at: { x: 41, y: 10 }, to: 'highlands', arrival: { x: 1, y: 14 } },
     ],
     npcs: [
       {

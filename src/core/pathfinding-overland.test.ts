@@ -49,7 +49,10 @@ it('跨越兩段新道路到峽谷，中途不經副本或 NPC', () => {
 })
 
 it('安全區隔開獵場，怪物只能走到本側道路末端', () => {
-  const monster = new Pathfinder(map, { avoidSafeZone: true })
+  // 灰沼山口讓怪物有一條不經任何據點的路，這支量的是安全區，所以把山口封住。
+  const pass = toWorld(world, 'marsh', { x: 32, y: 1 })
+  const terrain = map.terrain.map((row, y) => row.map((kind, x) => (x === pass.x && y === pass.y ? 'cliff' as const : kind)))
+  const monster = new Pathfinder({ ...map, terrain }, { avoidSafeZone: true })
   const from = physicalMap(world, 'field').spawn
   const to = physicalMap(world, 'wastes').spawn
   expect(monster.reaches(from, to)).toBe(false)

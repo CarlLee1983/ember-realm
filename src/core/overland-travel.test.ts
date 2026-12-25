@@ -70,7 +70,7 @@ it('續玩時站在地城回野外的門上，移到緊鄰的可走格，不換�
 it.each([
   ['town', 11, 18, 'field', 41, 1],
   ['field', 35, 77, 'ferry', 11, 1],
-  ['field', 69, 18, 'highlands', 1, 22],
+  ['field', 69, 24, 'highlands', 1, 48],
   ['ferry', 11, 22, 'wastes', 11, 1],
   ['wastes', 94, 1, 'keep', 1, 11],
   ['keep', 13, 1, 'marsh', 45, 52],
@@ -259,18 +259,18 @@ it('過界保留傭兵待命位置與契約，同時照常結算遠方首領重�
   expect(game.snapshot().monsters.filter(m => m.kind === 'ash-broodmother')).toMatchObject([at('field', 5, 34)])
 })
 
-it('爐火鎮一次點擊前往灰冠堡，經餘燼渡並原路跨城返回，全程避開副本門', () => {
+it('爐火鎮一次點擊前往灰冠堡，走東側小徑並原路返回，全程避開副本門', () => {
   const game = arrive('town', 11, 9, { ...base, visitedSettlements: ['ember-hearth'] })
   for (const [mapId, to] of [['keep', at('keep', 13, 5)], ['town', at('town', 11, 9)]] as const) {
     expect(game.dispatch({ type: 'move', to })).toEqual({ ok: true })
     expect(game.snapshot().player.destination).toEqual(to)
-    // 大陸上的灰冠堡在荒原東端，爐火鎮過去約 200 步（每步 240 毫秒）。
+    // 爐火鎮過去走東側小徑約 151 步（每步 240 毫秒）。
     game.advance(60000)
     expect(game.snapshot()).toMatchObject({ mapId, deathGrade: 'safe', player: { ...to, destination: null } })
   }
   const log = game.drainEvents()
   expect(log.filter(e => e.type === 'map-changed' || e.type === 'player-died')).toEqual([])
-  expect(log.filter(e => e.type === 'settlement-discovered').map(e => e.settlementId)).toEqual(['ember-ferry', 'ashen-keep'])
+  expect(log.filter(e => e.type === 'settlement-discovered').map(e => e.settlementId)).toEqual(['ashen-keep'])
 })
 
 it.each([11, 12])('聖殿南門第 %i 欄入港只發現一次，存檔重載可沿原路回到聖殿', x => {

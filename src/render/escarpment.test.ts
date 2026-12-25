@@ -49,7 +49,7 @@ test('岩脊後緣低於路心，主峰與坡腳投影留在地表的取景範�
 
 test('高地尖角保留格心與岩緣的間距，風化輪廓不能伸進岩後的可走格', () => {
   const cells = planEscarpments(highlandsMap, staticGround(highlandsMap, 'highlands'))
-  for (const tile of [{ x: 5, y: 31 }, { x: 13, y: 40 }, { x: 35, y: 10 }]) {
+  for (const tile of [{ x: 63, y: 18 }, { x: 22, y: 44 }, { x: 56, y: 54 }]) {
     const { x, y } = project(tile)
     const c = cells.find(c => c.at.x === x && c.at.y === y + 32)!
     expect(c.back.y - c.back.rise - y).toBeGreaterThan(6)

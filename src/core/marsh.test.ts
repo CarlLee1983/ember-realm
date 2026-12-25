@@ -121,9 +121,12 @@ describe('灰沼的接口', () => {
     expect(reached.get(key(gateSide))!).toBeGreaterThan(direct)
   })
 
-  it('往風鳴高地的山口先用地形封住', () => {
-    expect(source.terrain.slice(0, 3).every(row => row.every(kind => !walkable[kind]))).toBe(true)
+  it('往風鳴高地只開一處山口，兩圖在那裡成對相接', () => {
+    const open = source.terrain.slice(0, 3).flatMap((row, y) => row.flatMap((kind, x) => (walkable[kind] ? [{ x, y }] : [])))
+    expect(open).toEqual([{ x: 32, y: 0 }, { x: 32, y: 1 }, { x: 32, y: 2 }])
     expect(source.terrain[3]![32]).toBe('rubble')
+    expect(source.portals.filter(p => p.to === 'highlands')).toEqual([{ at: { x: 32, y: 0 }, to: 'highlands', arrival: { x: 50, y: 64 } }])
+    expect(huntWorld.maps.highlands!.portals.filter(p => p.to === 'marsh')).toEqual([{ at: { x: 50, y: 65 }, to: 'marsh', arrival: { x: 32, y: 1 } }])
   })
 
   it('在灰沼死亡回灰冠堡', () => {
@@ -151,7 +154,7 @@ describe('灰沼的接口', () => {
   })
 })
 
-/** 山口兩側 12 格以內不放主動怪；高地那一側由高地重畫時處理。 */
+/** 山口兩側 12 格以內不放主動怪；高地那一側在 highlands.test.ts 驗。 */
 const passMouth = [30, 31, 32, 33, 34].map(x => ({ x, y: 3 }))
 const trailExits = [source.entrance!, { x: 46, y: 52 }, { x: 24, y: 62 }]
 

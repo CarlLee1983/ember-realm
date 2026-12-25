@@ -80,7 +80,10 @@ describe('野外在大陸上的位置', () => {
     const field = huntWorld.maps.field!
     const terrain: Terrain[][] = field.terrain.map((row, y) => y === barrier ? row.map(() => 'cliff' as const) : [...row])
     const portals = dropMouths ? field.portals.filter(p => p.to !== 'dungeon') : field.portals
-    return withOverland({ ...huntWorld, maps: { ...huntWorld.maps, field: { ...field, terrain, portals } } })
+    // 爐火鎮另有經高地與灰沼的東側小徑，一併封住山口才看得出南北只靠官道與地城。
+    const marsh = huntWorld.maps.marsh!
+    const pass: Terrain[][] = marsh.terrain.map((row, y) => (y < 3 ? row.map(() => 'cliff' as const) : [...row]))
+    return withOverland({ ...huntWorld, maps: { ...huntWorld.maps, field: { ...field, terrain, portals }, marsh: { ...marsh, terrain: pass } } })
   }
 
   it('官道被截斷時，仍能由地城北口穿過 1F 到南口，出到餘燼渡北門外', () => {

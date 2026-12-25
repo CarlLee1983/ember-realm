@@ -68,6 +68,9 @@ describe('大陸格局', () => {
 
     const terrain = wastes.terrain.map(row => [...row])
     for (const { x, y } of column) terrain[y]![x] = 'cliff'
+    // 東側小徑經高地與灰沼也能到灰冠堡，山口一併封住才只剩礦坑。
+    const pass = at('marsh', { x: 32, y: 1 })
+    terrain[pass.y]![pass.x] = 'cliff'
     const sealed = { ...wastes, terrain }
     const fromFerry = distancesFrom(sealed, [ferrySpawn])
     const fromKeep = distancesFrom(sealed, [keepSpawn])

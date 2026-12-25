@@ -3,6 +3,7 @@ import { coastMaps } from './watercourse'
 import { beaconLamps } from './tower'
 import { trainingZones } from '../data/zones'
 import { fieldLandmarks } from '../data/field-map'
+import { highlandsCamp } from '../data/highlands-map'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors } from '../data/art'
 import { BUILDING_HEIGHT, buildingCovers, PANEL_HEIGHT, project, TILE } from './iso'
@@ -194,11 +195,10 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (tile.x === 7 || tile.x === 16) return 'props/sea-lamp'
     return north === west ? 'props/ferry-cargo' : 'terrain/ruin-0'
   }
-  if (id === 'highlands') {
-    if (tile.x >= 40 && tile.x <= 42 && tile.y >= 21 && tile.y <= 22) return size > 1 ? 'props/tent' : 'props/ferry-cargo'
-    if (tile.x === 40 && tile.y === 26) return 'props/campsite'
-    return seed % 3 ? 'props/pine' : 'props/canyon-rock'
-  }
+  const marks = id === 'field' ? fieldLandmarks.flatMap(l => l.props) : id === 'highlands' ? highlandsCamp : []
+  const mark = marks.find(p => p.x === tile.x && p.y === tile.y && p.size === size)
+  if (mark) return 'props/' + mark.prop
+  if (id === 'highlands') return seed % 3 ? 'props/pine' : 'props/canyon-rock'
   // 墓廊與封印地庫的廢牆格就是認路物件，實牆裡不擺陳設。
   if (id === 'crypt' || id === 'vault') {
     const mark = (id === 'crypt' ? cryptMarks : vaultMarks)
@@ -217,10 +217,6 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (tile.y < 10) return tile.x < 18 ? 'props/forge' : tile.x > 24 ? 'props/inn' : 'props/ash-tree'
     if (size === 3) return tile.x < 18 ? 'props/ash-tree' : 'props/shrine'
     return ['props/stall', 'props/ash-tree', 'props/ferry-cargo'][Math.floor((tile.x - 15) / 2)] ?? 'props/stall'
-  }
-  if (id === 'field') {
-    const mark = fieldLandmarks.flatMap(l => l.props).find(p => p.x === tile.x && p.y === tile.y && p.size === size)
-    if (mark) return 'props/' + mark.prop
   }
   if (region === 'meadow') {
     if (tile.x > 24 && seed % 3 !== 0) return 'props/pine'
@@ -603,8 +599,8 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     lightPool(ctx, { x: shop.x + 2, y: shop.y + 2 }, 180, '#ffc16865')
   }
   if (id === 'highlands') {
-    lightPool(ctx, { x: 22, y: 22 }, 310, '#25789183')
-    lightPool(ctx, { x: 19, y: 16 }, 150, '#fcdb945b')
+    lightPool(ctx, { x: 22, y: 57 }, 310, '#25789183')
+    lightPool(ctx, highlandsCamp[0]!, 150, '#fcdb945b')
   }
   if (id === 'vault') {
     inlay(ctx, { x: 8, y: 4 }, 5, 4, '#4b205059', '#d4ad67ac')

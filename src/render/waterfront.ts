@@ -5,7 +5,7 @@ import type { LandscapeSection } from './landscape-layout'
 const berths: Record<string, Tile[]> = {
   port: [{ x: 7, y: 22 }, { x: 23, y: 6 }],
   ferry: [{ x: 40, y: 7 }, { x: 18, y: 14 }],
-  highlands: [{ x: 20, y: 19 }],
+  highlands: [{ x: 13, y: 54 }],
 }
 const sides = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const
 
