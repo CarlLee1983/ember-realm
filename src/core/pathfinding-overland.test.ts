@@ -45,7 +45,7 @@ it('跨越兩段新道路到峽谷，中途不經副本或 NPC', () => {
   for (const { at } of map.npcs) expect(player.reaches(map.spawn, at)).toBe(false)
   expect(player.findNearest(map.spawn, at('town', 22, 19)).at(-1)).toEqual(at('town', 22, 18))
   // 點在灰冠堡北面的斷崖上，走到最近的堡內格。
-  expect(player.findNearest(map.spawn, at('keep', 46, -28)).at(-1)).toEqual(at('keep', 46, 1))
+  expect(player.findNearest(map.spawn, at('keep', 46, -1)).at(-1)).toEqual(at('keep', 46, 1))
 })
 
 it('安全區隔開獵場，怪物只能走到本側道路末端', () => {

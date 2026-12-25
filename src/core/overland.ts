@@ -51,16 +51,17 @@ export function connectionsFrom(world: World, id: string): readonly Connection[]
 
 export function withOverland(source: World): World {
   if (source.overland || !source.outdoors) return source
+  // 據點排前面：矩形重疊的格子歸據點（checkWorld 要求被蓋住的野外格不可走、沒有生成點與切換點），所以查區取第一個命中、拼接時據點最後寫。
   const regions = Object.entries(source.outdoors).map(([id, origin]) => {
     const { width, height } = mapOf(source, id)
     return { id, ...origin, width, height }
-  })
+  }).sort((a, b) => Number(!!mapOf(source, b.id).settlement) - Number(!!mapOf(source, a.id).settlement))
   const maps: Record<string, GameMap> = {}
   const world = { ...source, overland: { regions, maps } }
   const width = Math.max(...regions.map(r => r.x + r.width))
   const height = Math.max(...regions.map(r => r.y + r.height))
   const terrain = Array.from({ length: height }, () => Array<Terrain>(width).fill('cliff'))
-  for (const region of regions) {
+  for (const region of [...regions].reverse()) {
     const map = mapOf(source, region.id)
     map.terrain.forEach((row, y) => terrain[y + region.y].splice(region.x, region.width, ...row))
   }

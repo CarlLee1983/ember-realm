@@ -49,7 +49,9 @@ export class LandscapeLayout {
   private plan(r: Region) {
     let result = this.plans.get(r.id)
     if (!result) {
-      const terrain = this.map.terrain.slice(r.y, r.y + r.height).map(row => row.slice(r.x, r.x + r.width))
+      // 被據點蓋住的格子不屬於這張圖；換成不放地標的地形，免得在據點裡再蓋一座。
+      const terrain = this.map.terrain.slice(r.y, r.y + r.height).map((row, y) => row.slice(r.x, r.x + r.width)
+        .map((kind, x) => (regionAt(this.world, r.id, { x: r.x + x, y: r.y + y }) === r.id ? kind : 'road')))
       result = planLandmarks({ ...this.world.maps[r.id], terrain })
       this.plans.set(r.id, result)
     }

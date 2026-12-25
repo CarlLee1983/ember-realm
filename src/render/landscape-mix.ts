@@ -1,10 +1,17 @@
 import type Phaser from 'phaser'
 import type { World } from '../core/world'
-import { type Point, terrainAt, type GameMap } from '../core/map'
+import { overlaps, type Point, terrainAt, type GameMap } from '../core/map'
 import { project, TILE } from './iso'
 import { sceneryRegions } from './landscape-layout'
 import { deepStart, groundBounds, paintMosaic } from './map-decor'
 import { bleed, density, edge, pixels, span, type Chunk } from './landscape-stream'
+
+type Region = ReturnType<typeof sceneryRegions>[number]
+
+/** 據點矩形蓋住這張野外圖的一部分。 */
+function covers(world: World, town: Region, wild: Region) {
+  return !!world.maps[town.id].settlement && !world.maps[wild.id].settlement && overlaps(town, wild)
+}
 
 /** 量到各區外緣的帶符號格距。四格長的新路取兩岸的漸層，世界外側仍有最近的地景。 */
 export function landscapeMix(world: World, at: Point) {
@@ -12,8 +19,11 @@ export function landscapeMix(world: World, at: Point) {
   const y = at.y / TILE.height - at.x / TILE.width + .5
   const weights: Record<string, number> = {}
   let nearest = Infinity
-  for (const r of sceneryRegions(world)) {
-    const d = Math.max(r.x - x, x - r.x - r.width, r.y - y, y - r.y - r.height)
+  const regions = sceneryRegions(world)
+  const signed = (r: Region) => Math.max(r.x - x, x - r.x - r.width, r.y - y, y - r.y - r.height)
+  for (const r of regions) {
+    // 被據點蓋住的那一塊不算野外的範圍，否則據點裡會混進野外的地景。
+    const d = Math.max(signed(r), ...regions.filter(town => covers(world, town, r)).map(town => -signed(town)))
     nearest = Math.min(nearest, d)
     weights[r.id] = d
   }

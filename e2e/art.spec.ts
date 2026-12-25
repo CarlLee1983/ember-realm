@@ -14,7 +14,7 @@ const scenes = [
   { name: 'wastes', at: { x: 12, y: 2 } },
   { name: 'mine', at: { x: 12, y: 6 } },
   { name: 'keep', at: { x: 13, y: 5 } },
-  { name: 'marsh', at: { x: 11, y: 4 } },
+  { name: 'marsh', at: { x: 45, y: 50 } },
   { name: 'canyon', at: { x: 11, y: 4 } },
   { name: 'temple', at: { x: 11, y: 4 } },
 ] as const

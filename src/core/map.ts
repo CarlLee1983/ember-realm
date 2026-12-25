@@ -160,6 +160,11 @@ const glyphs: Readonly<Record<string, Terrain>> = {
   '*': 'vein',
 }
 
+/** 兩個矩形有共同的格子。 */
+export function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
 /** 這個點所在的格子在矩形內。 */
 export function inRect(rect: Rect, point: Point): boolean {
   const { x, y } = tileOf(point)

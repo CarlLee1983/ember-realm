@@ -1,6 +1,6 @@
 import type { DeathRules } from '../data/death'
 import type { MonsterKinds } from '../data/monsters'
-import { isWalkable, portalAt, type NpcRole, type Rect } from './map'
+import { inRect, isWalkable, overlaps, portalAt, type NpcRole, type Tile } from './map'
 import { mapOf, type World } from './world'
 import { checkSpawns } from './world-check-spawns'
 import { distancesFrom, hopsFrom, key, reachableTiles } from './world-paths'
@@ -23,6 +23,7 @@ function checkPortals(world: World): void {
  * 每一個切換點都查，所以只寫一半的那一半會被擋下。
  */
 function checkOutdoors(world: World): void {
+  checkOverlaps(world)
   const outdoors = world.outdoors ?? {}
   for (const [id, origin] of Object.entries(outdoors)) {
     for (const portal of mapOf(world, id).portals) {
@@ -33,6 +34,27 @@ function checkOutdoors(world: World): void {
       const paired = Math.abs(dx) + Math.abs(dy) === 1 && mapOf(world, portal.to).portals
         .some(back => back.to === id && there.x + back.at.x === at.x + dx && there.y + back.at.y === at.y + dy)
       if (!paired) throw new Error(`${id} 通往 ${portal.to} 的場景切換點沒有成對相接：(${portal.at.x}, ${portal.at.y})`)
+    }
+  }
+}
+
+/**
+ * 連續戶外的圖只允許一種重疊：據點蓋過野外。被蓋住的野外格要不可走、沒有生成點與切換點，否則拼起來會多出看不到的路或怪。
+ */
+function checkOverlaps(world: World): void {
+  const placed = Object.entries(world.outdoors ?? {}).map(([id, { x, y }]) => {
+    const map = mapOf(world, id)
+    return { id, map, rect: { x, y, width: map.width, height: map.height } }
+  })
+  for (const [index, a] of placed.entries()) {
+    for (const b of placed.slice(index + 1)) {
+      if (!overlaps(a.rect, b.rect)) continue
+      if (!a.map.settlement === !b.map.settlement) throw new Error(`戶外地圖 ${a.id} 與 ${b.id} 重疊`)
+      const [town, wild] = a.map.settlement ? [a, b] : [b, a]
+      const covered = (tile: Tile) => inRect(town.rect, { x: tile.x + wild.rect.x, y: tile.y + wild.rect.y })
+      const tiles = wild.map.terrain.flatMap((row, y) => row.flatMap((_, x) => (isWalkable(wild.map, { x, y }) ? [{ x, y }] : [])))
+      const used = [...tiles, ...[...wild.map.monsterSpawns, ...wild.map.bossSpawns, ...wild.map.portals].map(entry => entry.at)].find(covered)
+      if (used) throw new Error(`${wild.map.name}被${town.map.name}蓋住的格子要不可走、沒有生成點與切換點：(${used.x}, ${used.y})`)
     }
   }
 }
@@ -77,8 +99,6 @@ function checkSettlements(world: World, roles: readonly NpcRole[]): void {
     }
   }
 }
-
-const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 /**
  * 練功區表：id 唯一、等級段從 1 級起且下一區的下緣不高於上一區的上緣、據點與地圖與怪物與首領種類都存在、死亡分級合法；

@@ -32,8 +32,8 @@ it('舊鎮岸改成水面後，原格的戰利品仍落在最近的本區陸地'
   expect(arrive('town', 11, 9, restored).save(new Date())!.groundItems).toEqual([expected])
 })
 
-function arrive(mapId: string, x: number, y: number, save: SaveData = base) {
-  return createGame({ ...balanceGear, equipmentSlots: balanceGear.slots, world, monsterKinds: huntKinds, skills, classes, quests, random: mulberry32(1), save: { ...save, player: { mapId, x, y } } })
+function arrive(mapId: string, x: number, y: number, save: SaveData = base, scene = world) {
+  return createGame({ ...balanceGear, equipmentSlots: balanceGear.slots, world: scene, monsterKinds: huntKinds, skills, classes, quests, random: mulberry32(1), save: { ...save, player: { mapId, x, y } } })
 }
 
 it('從當地座標讀回野外深處的延伸道路，等級與回城沿用深野外', () => {
@@ -69,12 +69,12 @@ it('續玩時站在地城回野外的門上，移到緊鄰的可走格，不換�
 
 it.each([
   ['town', 11, 18, 'field', 11, 1],
-  ['field', 34, 34, 'highlands', 1, 22],
   ['field', 9, 55, 'ferry', 9, 1],
   ['ferry', 11, 22, 'wastes', 11, 1],
   ['wastes', 94, 1, 'keep', 1, 11],
-  ['keep', 13, 24, 'marsh', 11, 1],
-  ['marsh', 11, 50, 'canyon', 11, 1],
+  ['keep', 13, 1, 'marsh', 45, 52],
+  ['wastes', 90, 1, 'marsh', 24, 62],
+  ['keep', 13, 24, 'canyon', 11, 1],
 ] as const)('%s (%i,%i) 一次點擊步行至 %s 再走回，不換場景或重設路徑', (from, x, y, next, toX, toY) => {
   const game = arrive(from, x, y, { ...base, visitedSettlements: ['ember-hearth'] })
   const { x: startX, y: startY } = game.snapshot().player
@@ -107,6 +107,7 @@ it.each([
 it.each([
   ['field', 'dungeon'], ['ferry', 'dungeon'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
   ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
+  ['field', 'highlands'],
 ])('%s 與 %s 的副本門雙向只換場一次，落在正確空間', (from, to) => {
   const enter = huntWorld.maps[from].portals.find(p => p.to === to)!
   const back = huntWorld.maps[to].portals.find(p => p.to === from)!
@@ -139,33 +140,45 @@ it('走進餘燼渡後，能找老船工接受等級任務', () => {
   expect(game.dispatch({ type: 'accept-quest', questId: 'warden-rust-seal' })).toEqual({ ok: true })
 })
 
-it('灰沼施放迅影後當刻進入峽谷，保留選取的崖居索手', () => {
-  const game = arrive('marsh', 19, 51, zoneFixture('smokewalker', 'scorch-canyon'))
-  const prey = game.snapshot().monsters.find(m => m.kind === 'cliff-slinger')!
+/** 荒原小徑北端的鏽牛挪到灰沼交界正南邊，好從灰沼這一側打到它。 */
+const borderWorld = withOverland({
+  ...huntWorld,
+  maps: {
+    ...huntWorld.maps,
+    wastes: {
+      ...huntWorld.maps.wastes!,
+      monsterSpawns: huntWorld.maps.wastes!.monsterSpawns.map(spawn => (spawn.kind === 'oxide-ram' && spawn.at.x === 89 ? { ...spawn, at: { x: 90, y: 3 } } : spawn)),
+    },
+  },
+})
+
+it('灰沼施放迅影後當刻進入荒原，保留選取的鏽角公羊', () => {
+  const game = arrive('marsh', 24, 62, zoneFixture('smokewalker', 'scorch-canyon'), borderWorld)
+  const prey = game.snapshot().monsters.find(m => m.kind === 'oxide-ram' && m.y === at('wastes', 90, 3).y)!
   expect(game.dispatch({ type: 'attack', monsterId: prey.id }).ok).toBe(true)
   expect(game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'shadow-step' } }).ok).toBe(true)
   expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
-  expect(game.snapshot()).toMatchObject({ mapId: 'canyon', zone: { id: 'scorch-canyon' }, player: { ...at('canyon', 19, 3), target: prey.id } })
-  expect(game.drainEvents().filter(e => e.type === 'zone-entered').map(e => e.zoneId)).toEqual(['scorch-canyon'])
+  expect(game.snapshot()).toMatchObject({ mapId: 'wastes', zone: { id: 'rust-waste' }, player: { target: prey.id } })
+  expect(game.drainEvents().filter(e => e.type === 'zone-entered').map(e => e.zoneId)).toEqual(['rust-waste'])
 })
 
-it('灰沼發動近戰追擊至峽谷，目標身份、傷勢與仇恨跨界保留，能隔界還擊', () => {
-  const game = arrive('marsh', 19, 51)
-  const prey = game.snapshot().monsters.find(m => m.kind === 'cliff-slinger')!
+it('灰沼發動近戰追擊至荒原，目標身份、傷勢與仇恨跨界保留，退回灰沼後牠追過來還擊', () => {
+  const game = arrive('marsh', 24, 62, base, borderWorld)
+  const prey = game.snapshot().monsters.find(m => m.kind === 'oxide-ram' && m.y === at('wastes', 90, 3).y)!
   expect(game.dispatch({ type: 'attack', monsterId: prey.id }).ok).toBe(true)
-  game.advance(1000)
+  game.advance(1500)
   const hurt = game.snapshot().monsters.find(m => m.id === prey.id)!
-  expect(game.snapshot()).toMatchObject({ mapId: 'canyon', player: { target: prey.id } })
+  expect(game.snapshot()).toMatchObject({ mapId: 'wastes', player: { target: prey.id } })
   expect(hurt.hp).toBeLessThan(prey.hp)
   expect(hurt.mode).toBe('aggro')
-  game.dispatch({ type: 'move', to: at('marsh', 19, 51) })
-  game.advance(1000)
+  game.dispatch({ type: 'move', to: at('marsh', 24, 60) })
+  game.advance(1500)
   expect(game.snapshot()).toMatchObject({ mapId: 'marsh', zone: { id: 'grey-marsh' } })
   expect(game.snapshot().monsters.find(m => m.id === prey.id)).toMatchObject({ hp: hurt.hp, mode: 'aggro' })
   const hp = game.snapshot().character!.hp
   game.drainEvents()
-  game.advance(3000)
-  expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'attack', attacker: { kind: 'monster', id: prey.id }, ranged: true, hit: true }))
+  game.advance(5000)
+  expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'attack', attacker: { kind: 'monster', id: prey.id }, hit: true }))
   expect(game.snapshot().character!.hp).toBeLessThan(hp)
 })
 
@@ -194,12 +207,12 @@ it('打倒野外甲蟲再進爐火鎮，原編號仍按計時重生到野外原�
 })
 
 it('引灰沼沼燈水母至灰冠堡，進入安全區當步怪物就放棄追擊', () => {
-  const game = arrive('marsh', 5, 1)
-  const lantern = game.snapshot().monsters.find(m => m.kind === 'bog-lantern')!
+  const game = arrive('marsh', 46, 49)
+  const lantern = game.snapshot().monsters.find(m => m.kind === 'bog-lantern' && m.x === at('marsh', 47, 49).x)!
   game.dispatch({ type: 'attack', monsterId: lantern.id })
   game.advance(100)
   expect(game.snapshot().monsters.find(m => m.id === lantern.id)?.mode).toBe('aggro')
-  game.dispatch({ type: 'move', to: at('keep', 13, 25) })
+  game.dispatch({ type: 'move', to: at('keep', 13, 3) })
   for (let i = 0; i < 50 && game.snapshot().mapId === 'marsh'; i++) game.advance(40)
   const safe = game.snapshot()
   expect(safe).toMatchObject({ mapId: 'keep', zone: null, deathGrade: 'safe' })
