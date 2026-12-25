@@ -1,6 +1,6 @@
 import { isWalkable, terrainAt, type GameMap, type Tile } from '../core/map'
 import type { LandscapeSection } from './landscape-layout'
-import { drawEmbeddedSprite, fieldGroundDetailsKey, wastesRelicsKey } from './overland-details'
+import { drawEmbeddedSprite, fieldGroundDetailsKey, wastesRelicsKey, type EmbedSpriteOptions } from './overland-details'
 import { project } from './iso'
 
 type ShoreProp = 'reeds' | 'wreck' | 'anchor' | 'drift' | 'brush' | 'bones'
@@ -27,18 +27,46 @@ export function planWestShore(map: GameMap, tiles: LandscapeSection['ground']) {
   })
 }
 
+/** 每款景物烘幾種變化。 */
+const variants = 6
+const baked = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>()
+
+/** 同款景物連同陰影、土床與筆觸先烘成一張小圖；逐件畫漸層，區塊建立會多花上百毫秒。 */
+function embedded(ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, cell: number, x: number, y: number, opts: EmbedSpriteOptions) {
+  if (typeof document === 'undefined') return drawEmbeddedSprite(ctx, atlas, cell, x, y, opts)
+  const { width, height, flip, seed } = opts
+  const sprites = baked.get(atlas) ?? new Map<string, HTMLCanvasElement>()
+  baked.set(atlas, sprites)
+  const key = [cell, width, height, flip, seed].join()
+  // 四周留給陰影與土床；腳點在 (`left`, `top`)。
+  const left = width * .7 + 4, top = height * .8 + width * .3, size = { w: left * 2, h: top + height * .2 + width * .3 + 4 }
+  let sprite = sprites.get(key)
+  if (!sprite) {
+    sprite = document.createElement('canvas')
+    sprite.width = Math.ceil(size.w * 1.5)
+    sprite.height = Math.ceil(size.h * 1.5)
+    const paint = sprite.getContext('2d')!
+    paint.scale(1.5, 1.5)
+    drawEmbeddedSprite(paint, atlas, cell, left, top, opts)
+    sprites.set(key, sprite)
+  }
+  ctx.drawImage(sprite, x - left, y - top, sprite.width / 1.5, sprite.height / 1.5)
+}
+
 export function paintWestShore(ctx: CanvasRenderingContext2D, map: GameMap, tiles: LandscapeSection['ground'],
   image: (key: string) => HTMLImageElement) {
   const props = planWestShore(map, tiles).sort((a, b) => a.tile.x + a.tile.y - b.tile.x - b.tile.y)
   for (const { tile, kind, seed } of props) {
     const at = project(tile)
     const flip = seed % 2 === 0
+    const variant = (seed >>> 1) % variants
     if (kind === 'drift') {
-      drawEmbeddedSprite(ctx, image(fieldGroundDetailsKey), 2, at.x, at.y + 4, { width: 46, height: 32, biome: 'wastes-bone', flip, seed })
+      embedded(ctx, image(fieldGroundDetailsKey), 2, at.x, at.y + 4, { width: 46, height: 32, biome: 'wastes-bone', flip, seed: variant * 37 })
     } else if (kind === 'brush') {
-      drawEmbeddedSprite(ctx, image('props/ridge-growth'), 5, at.x, at.y + 4, { width: 40 + seed % 14, height: 28 + seed % 8, biome: 'wastes', flip, seed })
+      embedded(ctx, image('props/ridge-growth'), 5, at.x, at.y + 4,
+        { width: 40 + variant * 3, height: 28 + variant, biome: 'wastes', flip, seed: variant * 37 })
     } else if (kind === 'bones') {
-      drawEmbeddedSprite(ctx, image(wastesRelicsKey), 5, at.x, at.y + 4, { width: 50, height: 34, biome: 'wastes-bone', flip, seed })
+      embedded(ctx, image(wastesRelicsKey), 5, at.x, at.y + 4, { width: 50, height: 34, biome: 'wastes-bone', flip, seed: variant * 37 })
     } else {
       const [key, size, sink] = kind === 'reeds' ? ['props/water-reeds', 48 + seed % 16, .78]
         : kind === 'wreck' ? ['props/hull', 92, .76] : ['props/anchor', 40, .72]

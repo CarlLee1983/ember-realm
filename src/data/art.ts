@@ -16,7 +16,7 @@ export const artSizes = {
 } as const
 
 /** 沿世界座標連續取樣的原畫，與單格的菱形地磚分開。 */
-export const terrainMaterials = ['terrain/strata', 'terrain/spring-water', 'terrain/riverbed', 'terrain/pier-oak'] as const
+export const terrainMaterials = ['terrain/strata', 'terrain/spring-water', 'terrain/riverbed', 'terrain/pier-oak', 'terrain/trail-paving', 'terrain/trail-gravel', 'terrain/trail-stones'] as const
 
 /** 每種地形的地塊變體（依格子座標挑，避免大片重複）；建築是方塊，畫在地面之上。 */
 export const terrainArt = {

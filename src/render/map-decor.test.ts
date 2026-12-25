@@ -296,11 +296,11 @@ test('荒原的四格深坑共用岩壁，只沿外圈鋪碎石', () => {
   expect(pitEdges(wastes, { x: 29, y: 6 })).toEqual([])
 })
 
-test('地形紋理鍵完整對應 30 張高解析地磚與四種連續材質', () => {
+test('地形紋理鍵完整對應 30 張高解析地磚與七種連續材質', () => {
   const paths = artPaths.filter(key => key.startsWith('terrain/'))
   const files = Object.keys(import.meta.glob('/public/detail/terrain/*.png')).map(file => file.slice('/public'.length))
-  expect(paths).toHaveLength(34)
-  for (const name of ['strata', 'spring-water', 'riverbed', 'pier-oak']) expect(paths).toContain('terrain/' + name)
+  expect(paths).toHaveLength(37)
+  for (const name of ['strata', 'spring-water', 'riverbed', 'pier-oak', 'trail-paving', 'trail-gravel', 'trail-stones']) expect(paths).toContain('terrain/' + name)
   expect(paths.map(artUrl).sort()).toEqual(files.sort())
 })
 

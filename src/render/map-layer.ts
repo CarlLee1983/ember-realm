@@ -13,7 +13,7 @@ import type { World } from '../core/world'
 import { outdoorRegions, regionAt, spaceOf } from '../core/overland'
 import { key } from '../core/world-paths'
 import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type LandscapeSection } from './landscape-layout'
-import { canvasContext, LandscapePaint } from './landscape-mix'
+import { canvasContext, landscapeMix, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
 import { dungeonFloor, dungeonWalls, dungeonWallTexture, glazeTint, wallFixtures } from './dungeon-terrain'
@@ -427,7 +427,7 @@ class MapSection {
     ctx.restore()
     const image = (key: string) => this.image(key)
     if (regions) paintSlopes(ctx, this.map, tiles, image)
-    paintTrails(ctx, this.map, tiles, image)
+    paintTrails(ctx, this.map, tiles, image, this.world && (at => landscapeMix(this.world!, at).weights))
     paintWatercourses(ctx, this.map, tiles, image)
     // 崖頂取色會看到鄰區，要給整個大陸的範圍，各區塊畫出來才一致。
     paintEscarpments(ctx, this.map, tiles, image, regions && [...outdoorRegions(this.world!)])

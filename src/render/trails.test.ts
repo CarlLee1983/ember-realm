@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { parseMap } from '../core/map'
 import { world } from '../data/world'
 import { staticGround } from './landscape-layout'
-import { planTrails, trailLooks } from './trails'
+import { planTrails, retint, trailLooks } from './trails'
 
 const cells = (rows: string[], id: string) => {
   const map = parseMap(rows, { x: 0, y: 0 })
@@ -30,4 +30,13 @@ test('據點的街道與不在外觀表上的地圖不鋪官道與小徑', () =>
 test('每張戶外野外圖都有自己的鋪面色調', () => {
   const wild = Object.keys(world.outdoors!).filter(id => !world.maps[id]!.settlement)
   expect(Object.keys(trailLooks).sort()).toEqual(wild.sort())
+})
+
+test('材質染色後平均色落在指定色調，明暗起伏與透明度保留', () => {
+  const data = new Uint8ClampedArray([60, 60, 60, 255, 180, 180, 180, 255, 0, 0, 0, 0])
+  retint(data, [150, 120, 90], 1)
+  const [dark, light] = [data.slice(0, 4), data.slice(4, 8)]
+  expect([0, 1, 2].map(k => Math.round((dark[k]! + light[k]!) / 2))).toEqual([150, 120, 90])
+  expect(light[0]).toBeGreaterThan(dark[0]!)
+  expect([dark[3], light[3], data[11]]).toEqual([255, 255, 0])
 })

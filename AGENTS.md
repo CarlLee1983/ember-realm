@@ -282,7 +282,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 資料表在 `src/data/art.ts`（路徑即 Phaser 紋理鍵、尺寸、哪個地形／怪物／NPC／道具／技能配哪張圖）；新增怪物、道具或技能時要補圖並更新 `docs/assets.md`，`src/core/art.test.ts` 會擋漏掉的。載入在 `src/render/art.ts`，要在場景 `preload` 載完整批才進 `create`，所以 `window.__ember` 等場景建好（`launch` 的 `onReady`）才出現。
 - 鏡頭外的牆與陳設由 `foreground.ts` 隱藏並略過淡出計算，怪物與 NPC 由 `actorsInView` 裁切，戶外與獨立場景規則相同。獨立場景的動作圖集仍在進場時備妥全圖。
 - 戶外地表由 `MapLayer` 依視野分區繪製。圖集以 `frame-preload.ts` 預讀附近角色，`full-frames.ts` 先取高解析圖，解碼失敗再取普通圖。
-- 野外圖的官道（地圖上的道路）與小徑（碎石）由 `trails.ts` 整條鋪面，每張圖的路肩與調色在 `trailLooks`；崖頂與岩壁依地貌分色在 `escarpment.ts` 的 `cliffLook`；荒原西岸的鹽漬底色在 `landscape-mix.ts`、岸邊景物在 `west-shore.ts`。新增戶外野外圖要補 `trailLooks`。
+- 野外圖的官道（地圖上的道路）與小徑（碎石）由 `trails.ts` 整條鋪面：手繪材質（`public/detail/terrain/trail-*.png`，來源在 `art-source/trails/`）依每張圖的 `trailLooks` 染色，在記憶體裡疊出羽化邊緣後每區塊貼一次（多張畫布來回合成在區塊建立時太慢），交界的顏色沿用 `landscapeMix` 漸變；崖頂與岩壁依地貌分色在 `escarpment.ts` 的 `cliffLook`；荒原西岸的鹽漬底色在 `landscape-mix.ts`、岸邊景物在 `west-shore.ts`。新增戶外野外圖要補 `trailLooks`。
 - `watercourse.ts` 依相連水格建立整片水岸，`waterfront.ts` 繪製碼頭。坡面、岩壁與外緣分別在 `slopes.ts`、`escarpment.ts` 和 `landscape-layout.ts`。地貌起伏屬於畫面層，通行與視線以核心地圖為準。`e2e/landscape.spec.ts` 驗證沿岸跨區往返及區塊回收。
 - `actor-sprite.ts` 切換移動、出手與受擊整身格，`actor-shadow.ts` 依當格輪廓畫投影。修改時核對正背面、腳點、命中格及 `e2e/ground-shadow.spec.ts`，開發模式可用 `window.__ember.art()` 觀察。
 - 道具與技能圖示也出現在 DOM 視窗（`item-parts.ts` 的 `itemName`、`skillName`）與底部快捷欄；稀有度顏色仍只在名稱與外框。

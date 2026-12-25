@@ -43,6 +43,10 @@
 
 渡口船夫 `ferry-ferryman` 與引燈港船夫 `port-ferryman` 共用同一個本作原創造型，`public/illustrations/npcs/`、`public/frames/npcs/`、`public/frames-hd/npcs/`、`public/motion/npcs/` 各一份依 id 命名的相同複本。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以船具商 `ferry-chandler` 的圖集為畫風參考；4 × 4 動作圖集與單張站姿換洋紅底生成後，用腳本去背、分格、對齊腳底並縮放，圖集來自動作原稿，立繪與圖鑑大圖來自單張站姿。這些生成圖沒有標示為 CC0。提示詞、洋紅底原稿與裁切腳本 `build.py` 收在 [art-source/ferryman](../art-source/ferryman/prompts.md)。`ferryman` 身分的備援圖用 `actors/quest-giver`。
 
+### 官道與小徑
+
+官道舊鋪石 `terrain/trail-paving`、小徑碎石土路 `terrain/trail-gravel` 與路邊石塊 `terrain/trail-stones` 是本作原創素材。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以本作地景原畫為畫風參考。兩張材質用腳本沿色差最小的縫接成可拼貼的 384 × 384，石塊去除洋紅底後排成 4 × 2；`public/detail/terrain/` 是遊戲用圖，`public/art/terrain/` 是長寬各半的備援圖。遊戲裡依各地貌逐像素染色。這些生成圖沒有標示為 CC0。提示詞、原稿與 `build.py` 收在 [art-source/trails](../art-source/trails/prompts.md)。
+
 ### 引燈海岸
 
 2026 年 12 月 20 日用專案 imagegen（`gpt-image-2.6-sunburst`）按原創描述生成 44 張原稿。五張地景、30 張角色圖集、七張裝備與材料圖集、一張港岸物件圖集與一張遠船，經 Node.js 和 ImageMagick 分格、定位及轉尺寸後，新增 502 張遊戲用 PNG。這些生成圖沒有標示為 CC0。
