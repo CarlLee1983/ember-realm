@@ -179,6 +179,7 @@ html:root[data-ui=b][data-style] #overlay .window .fb-carry .fb-status.loss { co
 #overlay .forge-bag button:active { filter: brightness(.85); }
 #overlay .forge-bag :focus-visible { outline: 2px solid #fff1b7; outline-offset: -3px; }
 #overlay :is(.forge-bag,.trade-vault) .fb-tile[draggable=true] { cursor: grab; }
+#overlay .forge-bag .fb-grid .fb-tile[data-drop=true] { outline: 2px solid #e5b04b; outline-offset: -2px; }
 #overlay :is(.forge-bag,.trade-vault) .fb-tile[draggable=true]:active { cursor: grabbing; }
 html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=safe] { border-color: #ffd877; box-shadow: inset 0 0 0 2px #e9ac42, inset 0 0 14px #ffc85a88; }
 html:root[data-ui=b][data-style] #overlay .window:is(.forge-bag,.forge-gear) :is(.fb-grid button.fb-tile, .fg-board button.fg-cell)[data-enhance=risk] { border-color: #ff8169; box-shadow: inset 0 0 0 2px #d8493a, inset 0 0 14px #ff5a4688; }

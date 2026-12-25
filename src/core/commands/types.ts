@@ -7,6 +7,7 @@ import type { FormRejection } from '../forms'
 import type { EnhanceRejection } from '../enhancement'
 import type { HireCommand, HireRejection } from '../hiring'
 import type { HotbarEntry, HotbarRejection } from '../hotbar'
+import type { PackRef } from '../inventory'
 import type { LearnRejection } from '../learning'
 import type { EquipRejection } from '../equipment'
 import type { Tile } from '../map'
@@ -34,6 +35,8 @@ export type Command =
   | { readonly type: 'unequip'; readonly slot: string; readonly index?: number }
   /** 把背包裡的道具丟在腳下；quantity 預設 1，enhancement 指定是哪一階的那件（預設 0）。 */
   | { readonly type: 'drop'; readonly itemId: string; readonly quantity?: number; readonly enhancement?: number }
+  /** 手動整理背包：把 item 指到的那一筆移到 to 原本的位置（to 為 null 移到最後）；指不到回 item-not-found，順序不變。 */
+  | { readonly type: 'move-item'; readonly item: PackRef; readonly to: PackRef | null }
   /** 用背包裡的一張強化卷軸強化目標（背包裡的某個實例或身上某個欄位）；判定與亂數順序見 enhanceItem。 */
   | { readonly type: 'enhance'; readonly scrollId: string; readonly target: EnhanceTarget }
   /** 走到 NPC 旁邊，到了就發出 npc-interacted。 */

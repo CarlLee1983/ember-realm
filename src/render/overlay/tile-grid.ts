@@ -18,6 +18,13 @@ export function gridCapacity(grid: HTMLElement, filled: number): number {
   return columns * Math.max(visible, Math.ceil(filled / columns))
 }
 
+/** 讓格子區的子節點照 nodes 排列。位置沒變的節點不動，焦點與按到一半的點擊才留得住。 */
+export function arrange(grid: HTMLElement, nodes: readonly HTMLElement[]) {
+  const keep = new Set<Element>(nodes)
+  for (const child of Array.from(grid.children)) if (!keep.has(child)) child.remove()
+  nodes.forEach((node, index) => { if (grid.children[index] !== node) grid.insertBefore(node, grid.children[index] ?? null) })
+}
+
 export const emptyTile = () => el('span', { class: 'fb-tile', 'aria-hidden': 'true' })
 
 /** 左側視窗滑過格子時的提示：資訊卡沒開就放在視窗外側，否則放在格子上方。 */

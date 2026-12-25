@@ -55,25 +55,6 @@ html:root[data-ui=b][data-style] #overlay .window .shop-grid button.shop-tile:fo
 #overlay .item-card .quote-gain { color:#9be3a4; font-weight:700; }
 #overlay .item-card .quote-loss { color:#ffa38c; font-weight:700; }
 #overlay .item-card :is(.ic-count,.ic-total,.ic-reason) { flex:1 0 100%; }
-#overlay .item-card .ic-count { display:flex; gap:4px; }
-html:root[data-ui=b][data-style] #overlay .window .item-card .ic-count button { flex:none; min-width:32px; padding:0 6px; }
-html:root[data-ui=b][data-style] #overlay .window .item-card .ic-count button:disabled { color:#a08c70; border-color:#5a4530; background:#241811; cursor:not-allowed; }
-html:root[data-ui=b][data-style] #overlay .window .item-card input {
-  box-sizing:border-box;
-  flex:1;
-  width:0;
-  min-width:0;
-  height:34px;
-  padding:0 4px;
-  border:1px solid #8f6a40;
-  color:#fff2d4;
-  background:#150c07;
-  font:600 16px/1 system-ui,sans-serif;
-  text-align:center;
-  appearance:textfield;
-  color-scheme:dark;
-}
-#overlay .item-card input::-webkit-inner-spin-button { appearance:none; }
 #overlay .item-card .ic-total { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; }
 #overlay .item-card .ic-total > :nth-child(n+3) { flex:1 0 100%; white-space:nowrap; }
 #overlay .item-card .ic-total strong { font-size:16px; color:#ffd28b; }
@@ -89,5 +70,4 @@ html:root[data-ui=b][data-style] #overlay .window .item-card input {
 @media (max-height:560px) {
   #overlay .buy-open .shop-note { margin-top:2px; }
   #overlay .item-card :is(.ic-count,.ic-total,.ic-reason) { line-height:1.3; }
-  html:root[data-ui=b][data-style] #overlay .window .item-card :is(.ic-count button,input) { min-height:28px; height:28px; }
 }

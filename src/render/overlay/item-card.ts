@@ -52,9 +52,17 @@ export function createItemCard(root: HTMLElement, panel: HTMLElement, side: 'lef
     // 視窗可能連同卡片一起被移除，這時只收掉監聽。
     if (!card.isConnected) return close()
     if (!(target instanceof Element) || target.closest('.confirm-scrim')) return
+    // 地圖、怪物、掉落物與底部面板不是視窗：邊打邊看時點它們，卡片照樣留著。
+    const clicked = target.closest('.window')
+    if (!clicked) {
+      // Phaser 擋掉 canvas 的預設行為，焦點不會自己離開：留在下拉選單或數量欄會吃掉快捷鍵，留在按鈕上 Enter 會誤觸。
+      const held = document.activeElement
+      if (held instanceof HTMLElement && panel.contains(held)) held.blur()
+      return
+    }
     // 拖曳格子區的捲軸不算點空白處。
-    if (panel.contains(target) && offsetX >= target.clientWidth && target.matches('.fb-grid, .shop-grid, .book-list')) return
-    if (!panel.contains(target) || target.matches('.fb-grid, .fb-grid > span, .fg-board, .shop-grid, .book-list, .book-list > h3')) dismiss()
+    if (clicked === panel && offsetX >= target.clientWidth && target.matches('.fb-grid, .shop-grid, .book-list')) return
+    if (clicked !== panel || target.matches('.fb-grid, .fb-grid > span, .fg-board, .shop-grid, .book-list, .book-list > h3')) dismiss()
   }
 
   function onKey(event: KeyboardEvent) {
