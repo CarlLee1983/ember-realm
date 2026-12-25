@@ -96,7 +96,7 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 | 素材 | 尺寸（高解析／標準） | 畫面用途 |
 | --- | --- | --- |
 | `dungeon-masonry`、`dungeon-cap` | 512×512／256×256 | 無縫石砌牆面與岩土斷面牆頂 |
-| `stairs-down`、`stairs-up` | 384×384／192×192 | 礦坑支線的層間石階入口；`stairs-up` 另用於 1F 往餘燼渡的南口 |
+| `stairs-down`、`stairs-up` | 384×384／192×192 | 礦坑支線的層間石階入口；`stairs-up` 另用於地城 1F 回野外的兩個出口 |
 | `iron-grate` | 384×384／192×192 | 監牢鐵柵石窗（斜投至牆面） |
 | `wall-sconce` | 384×384／192×192 | 鍛鐵壁燈火把 |
 | `dungeon-bones` | 384×384／192×192 | 牆角碎石、骸骨與鏽蝕鐵鍊地貼 |
@@ -147,8 +147,8 @@ magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustratio
 | `dead-pine` | 384×384／192×192 | 野外深處暗色半枯冷杉 |
 | `wastes-ruin-masonry` | 512×512／256×256 | 無縫風化鏽蝕斷牆材質（斜投至等角連續牆面） |
 | `wastes-relics` | 1536×768／768×384 | 3×2 鏽蝕荒原殘骸圖集（巨齒輪、傾倒礦車架、路標火盆柱、瓦礫堆、玄武岩、巨獸肋骨與鏽鏈） |
-| `dungeon-entrance` | 384×384／192×192 | 野外南端地城石砌拱門入口 |
-| `mine-entrance` | 384×384／192×192 | 鏽蝕荒原南端熄火礦坑木樑坑口 |
+| `dungeon-entrance` | 384×384／192×192 | 野外兩處地城石砌拱門入口（西側小徑旁、南端小徑盡頭） |
+| `mine-entrance` | 384×384／192×192 | 鏽蝕荒原兩處熄火礦坑木樑坑口（荒原南端、山脊東側） |
 
 ```sh
 # 無縫斷牆材質

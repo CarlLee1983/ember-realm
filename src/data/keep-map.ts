@@ -92,7 +92,7 @@ export const keepMap = parseMap(
       { id: 'keep-marshal', role: 'quest-giver', name: '堡衛長', at: { x: 10, y: 14 } },
       { id: 'keep-teleporter', role: 'teleporter', name: '堡壘傳送師', at: { x: 17, y: 14 } },
       { id: 'keep-priest', role: 'priest', name: '堡壘祭司', at: { x: 10, y: 19 } },
-      { id: 'keep-guard', role: 'guard', name: '堡壘守衛', at: { x: 16, y: 22 }, line: '東翼北側有軍需官，南側是聖堂。西門的官道通餘燼渡，熄火礦坑的洞口在西門外南邊。北門出去是灰沼。找堡衛長接好任務再出南門，穿過焦風峽谷就是熄燈聖殿。' },
+      { id: 'keep-guard', role: 'guard', name: '堡壘守衛', at: { x: 16, y: 22 }, line: '東翼北側有軍需官，南側是聖堂。西門的官道通餘燼渡，熄火礦坑的洞口在西門外往西南。北門出去是灰沼。找堡衛長接好任務再出南門，穿過焦風峽谷就是熄燈聖殿。' },
       { id: 'keep-armorer', role: 'merchant', name: '軍需官', at: { x: 37, y: 5 }, stock: [
         { itemId: 'bastion-saber', price: 1500 },
         { itemId: 'bastion-helm', price: 800 },

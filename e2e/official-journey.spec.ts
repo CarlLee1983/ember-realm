@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { trainingZones } from '../src/data/zones'
+import { huntWorld } from '../src/data/hunts'
 
 test('選職業可以看到立繪、起手技能與職業圖鑑入口', async ({ page }) => {
   await page.goto('/official.html#classes')
@@ -125,9 +126,10 @@ test('點大陸圖的標籤或地面切到那一區，共用野外分得開', as
     await expect(heading(page), place).toHaveText(zone)
     await expect(page.locator('#regions .journey-choices button[aria-pressed=true]'), place).toHaveText(zone)
   }
-  await clickCell(page, 62, 90)
+  const field = huntWorld.outdoors!.field!
+  await clickCell(page, field.x + 2, field.y + 66)
   await expect(heading(page)).toHaveText('野外深處')
-  await clickCell(page, 62, 30)
+  await clickCell(page, field.x + 2, field.y + 6)
   await expect(heading(page)).toHaveText('近野外')
 })
 
