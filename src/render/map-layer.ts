@@ -10,6 +10,7 @@ import { paintEscarpments } from './escarpment'
 import { paintSlopes } from './slopes'
 import type { World } from '../core/world'
 import { regionAt, spaceOf } from '../core/overland'
+import { key } from '../core/world-paths'
 import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type LandscapeSection } from './landscape-layout'
 import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
@@ -231,9 +232,15 @@ class MapSection {
         const isDungeonGate = p.to === 'dungeon' || p.to === 'mine'
         lightPool(ctx, p.at, 88, isDungeonGate ? '#e8983c52' : '#4ef6ff68')
       }
+      // 水面導引物只歸擁有那一格的畫布，相鄰畫布不重放。
+      const owned = new Set(ground.filter(cell => cell.owned).map(cell => key(cell.tile)))
+      const marks = regions.flatMap(r => seaMarks(r.id).map(mark => ({ ...mark, x: r.x + mark.x, y: r.y + mark.y })))
+        .filter(mark => owned.has(key(mark)))
+      this.lightSeaLamps(ctx, marks)
       this.paintDetails(ctx, ground)
       this.drawBuildings([ctx], buildings)
       this.install(ctx.canvas, left, top, edge, edge)
+      this.placeSeaMarks(marks)
     } else this.drawGround()
     this.drawPortals(section?.portals ?? map.portals)
   }
@@ -303,9 +310,7 @@ class MapSection {
       if (cave && !allCave) paintCavePart(this.scene, ctx, this.map, cave, area)
       if (this.mapId === 'vault') paintVaultRoad(ctx, this.map, this.image('props/dungeon-masonry'))
       if (hasBossArch(this.mapId, this.map)) paintBossArchLight(ctx)
-      for (const mark of marks) {
-        if (mark.key === 'sea-lamp') lightPool(ctx, mark, 110, '#ffb454ac')
-      }
+      this.lightSeaLamps(ctx, marks)
       this.paintDetails(ctx, seen)
       if (this.mapId === 'tower') {
         paintTowerSigns(ctx)
@@ -327,11 +332,7 @@ class MapSection {
       return ctx
     })
     const ground = cave ? [] : (pieces.length ? pieces : strips).map(paint)
-    for (const mark of marks) {
-      const at = project(mark)
-      this.obstacle(this.scene.add.image(at.x, at.y, 'props/' + mark.key)
-        .setDisplaySize(mark.size, mark.size).setOrigin(.5, .84).setRotation(mark.tilt ?? 0).setDepth(depthOf(mark)), [])
-    }
+    this.placeSeaMarks(marks)
     for (const bed of veins) {
       if (!bed.altar) continue
       const at = project(bed.center)
@@ -375,6 +376,18 @@ class MapSection {
     }
   }
 
+  private lightSeaLamps(ctx: CanvasRenderingContext2D, marks: ReturnType<typeof seaMarks>) {
+    for (const mark of marks) if (mark.key === 'sea-lamp') lightPool(ctx, mark, 110, '#ffb454ac')
+  }
+
+  private placeSeaMarks(marks: ReturnType<typeof seaMarks>) {
+    for (const mark of marks) {
+      const at = project(mark)
+      this.obstacle(this.scene.add.image(at.x, at.y, 'props/' + mark.key)
+        .setDisplaySize(mark.size, mark.size).setOrigin(.5, .84).setRotation(mark.tilt ?? 0).setDepth(depthOf(mark)), [])
+    }
+  }
+
   private install(canvas: HTMLCanvasElement, x: number, y: number, width: number, height: number, depth = -1) {
     // 靜態地面直接使用畫布，避免 CanvasTexture 另存整張 ImageData。
     const key = `ground-${groundCounter++}`
@@ -391,8 +404,8 @@ class MapSection {
 
   private paintTiles(ctx: CanvasRenderingContext2D, tiles: LandscapeSection['ground'], regions?: LandscapeSection['regions']) {
     ctx.save()
-    const coast = coastMaps.has(this.mapId)
-    for (const { tile, local, terrain, city } of tiles) {
+    for (const { tile, id, local, terrain, city } of tiles) {
+      const coast = coastMaps.has(id)
       if (terrain === 'water') continue
       const source = this.image(variantFor(terrainArt[blockFloors[terrain] ?? terrain], local))
       const { x: cx, y: cy } = project(tile)

@@ -76,11 +76,3 @@ test('船塢直橋十格木板直通兩個岔口，外舷保留原本的主路',
   for (let y = 9; y < 19; y++) expect(planks).toContainEqual(project({ x: 11, y }))
 })
 
-test('潮橋木板由岔口沿另一岸連到匯合點，不鋪到鹽堤、水面或矮牆', () => {
-  const planks = woodAt('shoal')
-  expect(planks).toHaveLength(25)
-  for (const y of [10, 24]) {
-    for (let x = 12; x <= 17; x++) expect(planks).toContainEqual(project({ x, y }))
-  }
-  for (let y = 11; y < 24; y++) expect(planks).toContainEqual(project({ x: 17, y }))
-})

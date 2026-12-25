@@ -10,7 +10,7 @@ import { monsterRules } from '../data/monsters'
 
 const world = withOverland(huntWorld)
 
-it('八區共用戶外座標，其餘場景與未啟用的內容世界仍獨立', () => {
+it('十一區共用戶外座標，其餘場景與未啟用的內容世界仍獨立', () => {
   expect(world.maps).toBe(huntWorld.maps)
   expect(world.zones).toBe(huntWorld.zones)
   expect(outdoorRegions(huntWorld)).toEqual([])
@@ -18,12 +18,12 @@ it('八區共用戶外座標，其餘場景與未啟用的內容世界仍獨立'
   expect(sameSpace(huntWorld, 'town', 'field')).toBe(false)
   expect(outdoorRegions(world).map(r => [r.id, r.x, r.y, r.width, r.height])).toEqual([
     // 據點排前面：矩形重疊的格子歸據點。
-    ['town', 90, 4, 42, 20], ['ferry', 84, 106, 44, 24], ['keep', 182, 120, 48, 26],
+    ['town', 90, 4, 42, 20], ['ferry', 84, 106, 44, 24], ['keep', 182, 120, 48, 26], ['port', 2, 160, 28, 24],
     ['field', 60, 24, 72, 82], ['highlands', 132, 20, 48, 46], ['wastes', 84, 130, 98, 50],
-    ['marsh', 150, 66, 80, 64], ['canyon', 182, 146, 48, 68],
+    ['marsh', 150, 66, 80, 64], ['canyon', 182, 146, 48, 68], ['wastes-west', 42, 114, 42, 56], ['shoal', 0, 122, 42, 38],
   ])
   expect(new Set(Object.keys(world.maps).map(id => spaceOf(world, id)))).toEqual(
-    new Set(['overland', 'dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'port', 'shoal', 'dock', 'sluice', 'tower']))
+    new Set(['overland', 'dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'dock', 'sluice', 'tower']))
   const point = { x: 1.25, y: 0.5 }
   expect(toLocal(world, 'field', toWorld(world, 'field', point))).toEqual(point)
   expect(regionAt(world, 'town', toWorld(world, 'town', { x: 11, y: 19.5 }))).toBe('field')
@@ -71,7 +71,7 @@ it('野外南緣的城門歸野外，斷崖、水岸阻擋捷徑，原圖與道�
       for (let x = r.x; x < r.x + r.width; x++) occupied.add(key({ x, y }))
     }
   }
-  expect(occupied.size).toBe(24060)
+  expect(occupied.size).toBe(28680)
   for (let x = 33; x < 37; x++) for (let y = 80; y < 82; y++) {
     const at = toWorld(world, 'field', { x, y })
     expect(map.terrain[at.y][at.x]).toBe('road')
@@ -81,11 +81,11 @@ it('野外南緣的城門歸野外，斷崖、水岸阻擋捷徑，原圖與道�
   expect(map.terrain.every((row, y) => row.every((kind, x) => occupied.has(key({ x, y })) || kind === 'cliff'))).toBe(true)
 })
 
-it('封住副本門、NPC 後三城可達每一格，仍可接近所有 NPC 與入口', () => {
-  // 野外、荒原東塊、灰沼與焦風峽谷依大陸白模重畫。
-  expect(free).toHaveLength(14818)
-  expect(map.npcs).toHaveLength(26)
-  for (const id of ['town', 'ferry', 'keep']) {
+it('封住副本門、NPC 後四城可達每一格，仍可接近所有 NPC 與入口', () => {
+  // 野外、荒原兩塊、灰沼、焦風峽谷與鹽風灘依大陸白模重畫。
+  expect(free).toHaveLength(17417)
+  expect(map.npcs).toHaveLength(32)
+  for (const id of ['town', 'ferry', 'keep', 'port']) {
     const d = distancesFrom(blocked, [physicalMap(world, id).spawn])
     expect(d.size).toBe(free.length)
     for (const { at: { x, y } } of [...map.npcs, ...map.portals]) {
@@ -96,17 +96,17 @@ it('封住副本門、NPC 後三城可達每一格，仍可接近所有 NPC 與�
   }
 })
 
-it('九條接壤均有至少兩格可走，引路可雙向到達，不多接其他區域', () => {
+it('十二條接壤均有至少兩格可走，引路可雙向到達，不多接其他區域', () => {
   const borders = new Map<string, number>()
   for (const p of free) for (const q of [{ x: p.x + 1, y: p.y }, { x: p.x, y: p.y + 1 }]) {
     if (!isWalkable(blocked, q) || owner(p) === owner(q)) continue
     const pair = owner(p) + '/' + owner(q)
     borders.set(pair, (borders.get(pair) ?? 0) + 1)
   }
-  const expected = ['town/field', 'field/highlands', 'field/ferry', 'marsh/keep', 'ferry/wastes', 'marsh/wastes', 'wastes/keep', 'keep/canyon', 'wastes/canyon']
+  const expected = ['town/field', 'field/highlands', 'field/ferry', 'marsh/keep', 'ferry/wastes', 'marsh/wastes', 'wastes/keep', 'shoal/wastes-west', 'wastes-west/wastes', 'keep/canyon', 'shoal/port', 'wastes/canyon']
   expect([...borders.keys()]).toEqual(expected)
-  // 爐火鎮南緣只有城門那一段、高地只有暫時接點兩格、餘燼渡是四格寬的城門。
-  expect([...borders.values()]).toEqual([7, 2, 4, 2, 6, 6, 2, 2, 2])
+  // 爐火鎮南緣只有城門那一段、高地只有暫時接點兩格、餘燼渡是四格寬的城門、引燈港北門兩格。荒原西岸與東塊之間照白模是一段開闊地。
+  expect([...borders.values()]).toEqual([7, 2, 4, 2, 6, 6, 2, 6, 15, 2, 2, 2])
   const finder = new Pathfinder(blocked)
   const routes = new Set<string>()
   for (const { id } of outdoorRegions(world)) for (const p of connectionsFrom(world, id)) {
@@ -122,7 +122,7 @@ it('九條接壤均有至少兩格可走，引路可雙向到達，不多接其�
 })
 
 it('真副本門依世界座標落地，不落入 NPC 或另一道門', () => {
-  expect(map.portals).toHaveLength(10)
+  expect(map.portals).toHaveLength(12)
   for (const [id, local] of Object.entries(world.maps)) {
     expect(connectionsFrom(huntWorld, id)).toEqual(local.portals.map(p => ({ ...p, walk: false })))
     const view = physicalMap(world, id)
@@ -145,7 +145,7 @@ it('真副本門依世界座標落地，不落入 NPC 或另一道門', () => {
 
 it('戶外獵物與首領生成點可達、跨區留距，近深野外首領仍比一般怪更遠', () => {
   const spawns = [...map.monsterSpawns, ...map.bossSpawns]
-  expect(spawns).toHaveLength(304)
+  expect(spawns).toHaveLength(350)
   let closest = Infinity
   const placed = spawns.map(({ at }) => ({ at, region: owner(at) }))
   for (const [i, { at, region }] of placed.entries()) {
@@ -166,7 +166,6 @@ it('戶外獵物與首領生成點可達、跨區留距，近深野外首領仍�
 })
 
 it.each([
-  ['shoal', 'shell-king', 29, 29, 11, '11,39', 44],
   ['dock', 'severed-captain', 29, 31, 11, '11,39', 46],
   ['sluice', 'valve-colossus', 6, 31, 23, '24,39', 44],
   ['tower', 'last-watchman', 15, 18, 11, '15,37', 54],
@@ -180,21 +179,31 @@ it.each([
   expect(route.get(end)).toBe(steps)
 })
 
-it('兩種世界共二十一張圖、十二區與四據點，聖殿至回燈塔五段雙門逐欄互通', () => {
+it('shoal 走官道能繞過首領十格內的範圍，抵達荒原西岸接口', () => {
+  const area = world.maps.shoal
+  const boss = { x: 36, y: 7 }
+  expect(area.bossSpawns).toEqual([{ id: 'shoal-boss', kind: 'shell-king', at: boss }])
+  const terrain: Terrain[][] = area.terrain.map((row, y) => row.map((kind, x) =>
+    chebyshev({ x, y }, boss) <= 10 ? 'cliff' : kind))
+  const route = distancesFrom({ ...area, terrain }, [area.entrance!, { x: area.entrance!.x + 1, y: area.entrance!.y }])
+  expect(route.get('41,18')).toBe(45)
+})
+
+it('兩種世界共二十二張圖、十二區與四據點，引燈港至回燈塔三段雙門逐欄互通', () => {
   for (const gameWorld of [baseWorld, world]) {
     const maps = Object.values(gameWorld.maps)
-    expect(maps).toHaveLength(21)
+    expect(maps).toHaveLength(22)
     expect(gameWorld.zones).toHaveLength(12)
     expect(maps.filter(m => m.settlement)).toHaveLength(4)
     for (const [from, to, left, next, bottom] of [
-      ['temple', 'port', 11, 11, 51], ['port', 'shoal', 11, 11, 23], ['shoal', 'dock', 11, 11, 39],
+      ['port', 'dock', 11, 11, 23],
       ['dock', 'sluice', 11, 23, 39], ['sluice', 'tower', 23, 11, 39],
     ] as const) {
       for (const offset of [0, 1]) {
         const x = left + offset
         const nextX = next + offset
-        expect(portalAt(physicalMap(gameWorld, from), { x, y: bottom })).toMatchObject({ to, arrival: { x: nextX, y: 1 } })
-        expect(portalAt(physicalMap(gameWorld, to), { x: nextX, y: 0 })).toMatchObject({ to: from, arrival: { x, y: bottom - 1 } })
+        expect(portalAt(physicalMap(gameWorld, from), toWorld(gameWorld, from, { x, y: bottom }))).toMatchObject({ to, arrival: toWorld(gameWorld, to, { x: nextX, y: 1 }) })
+        expect(portalAt(physicalMap(gameWorld, to), toWorld(gameWorld, to, { x: nextX, y: 0 }))).toMatchObject({ to: from, arrival: toWorld(gameWorld, from, { x, y: bottom - 1 }) })
       }
     }
   }

@@ -42,8 +42,8 @@ export function seaMarks(id: string): readonly (Tile & { key: string, size: numb
     { x: 14, y: 22, key: 'pennant', size: 82 },
   ]
   if (id === 'shoal') return [
-    { x: 10, y: 13, key: 'salt-post', size: 46 },
-    { x: 12, y: 21, key: 'pennant', size: 74 },
+    { x: 32, y: 30, key: 'salt-post', size: 46 },
+    { x: 10, y: 34, key: 'pennant', size: 74 },
     { x: 9, y: 36, key: 'pennant', size: 82 },
   ]
   return []
@@ -175,11 +175,8 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (tile.x === 20 && tile.y === 28) return 'props/anchor'
     return seed % 3 ? 'props/ferry-cargo' : 'props/sea-lamp'
   }
-  if (id === 'shoal') {
-    if (tile.x === 4 || (tile.x === 9 && (tile.y === 15 || tile.y === 18))) return 'props/salt-post'
-    if (tile.x === 20 && tile.y === 8) return 'props/net-rack'
-    return size > 1 ? 'props/stone-wall' : 'terrain/ruin-0'
-  }
+  // 鹽寮殘跡依大小分：單格是鹽樁、兩格見方是網架、三格見方是石牆。
+  if (id === 'shoal') return ['props/salt-post', 'props/net-rack', 'props/stone-wall'][size - 1]!
   if (id === 'port') {
     if (tile.x === 23) return 'props/sea-lamp'
     const west = tile.x < 11, north = tile.y < 11
@@ -233,7 +230,7 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (deepPick < 8) return 'props/oak-tree'
     return 'props/ash-tree'
   }
-  if (id === 'wastes') return 'terrain/ruin-0'
+  if (floorTheme(id) === 'wastes') return 'terrain/ruin-0'
   if (id === 'canyon') return seed % 5 ? 'props/canyon-rock' : size === 1 ? native : 'props/watch-fire'
   if (id === 'mine' || id === 'shaft') {
     // 礦車只靠採掘點停放，避免整排礦車和照明混在一起。

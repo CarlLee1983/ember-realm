@@ -1,6 +1,7 @@
 import { inRect, isWalkable, terrainAt, type GameMap, type Point, type Tile, type Terrain } from '../core/map'
 import { outdoorRegions, regionAt, toLocal } from '../core/overland'
 import type { World } from '../core/world'
+import { floorTheme } from './floors'
 import { project, TILE, unproject } from './iso'
 import { planLandmarks } from './map-decor'
 import { bleed, span, type Chunk } from './landscape-stream'
@@ -209,7 +210,7 @@ export function paintExterior(ctx: CanvasRenderingContext2D, section: LandscapeS
       const gap = Math.max(r.x - x, x - r.x - r.width + 1, r.y - y, y - r.y - r.height + 1)
       if (gap < d) { d = gap; id = r.id }
     }
-    const dry = id === 'canyon' || id === 'wastes' || id === 'keep'
+    const dry = id === 'canyon' || floorTheme(id) === 'wastes' || id === 'keep'
     const lip = directions.find(([dx, dy]) => isWalkable(map, { x: x + dx, y: y + dy }))
     // 第二排必須連到外緣，不能隔著區內峭壁在後方冒出一格獨立岩台。
     const shoulder = !lip && grove > .1 && directions.some(([dx, dy]) => {
@@ -232,7 +233,7 @@ export function paintExterior(ctx: CanvasRenderingContext2D, section: LandscapeS
 
     const pickDryProp = () => {
       // 大幅壓低高辨識度白枯枝（frame 5），並混入暗灰玄武岩／瓦礫
-      if (id === 'wastes' || id === 'keep') {
+      if (floorTheme(id) === 'wastes' || id === 'keep') {
         const roll = (seed >>> 14) % 10
         if (roll < 4) {
           return { key: 'props/wastes-relics', frame: roll < 2 ? 4 : 3, tone: 'dry-relic' as const }

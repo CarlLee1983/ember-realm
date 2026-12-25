@@ -107,7 +107,7 @@ it.each([
 
 it.each([
   ['field', 'dungeon'], ['field', 'dungeon', '南口'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
-  ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
+  ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
 ])('%s 與 %s %s的副本門雙向只換場一次，落在正確空間', (from: string, to: string, mouth?: string) => {
   // 同兩張圖之間有兩處門時，南口排在北口後面。
   const gate = (id: string, other: string) => {
@@ -273,27 +273,26 @@ it('爐火鎮一次點擊前往灰冠堡，經餘燼渡並原路跨城返回，�
   expect(log.filter(e => e.type === 'settlement-discovered').map(e => e.settlementId)).toEqual(['ember-ferry', 'ashen-keep'])
 })
 
-it.each([11, 12])('聖殿南門第 %i 欄入港只發現一次，存檔重載可沿原路回到聖殿', x => {
-  const game = arrive('temple', x, 51, { ...base, visitedSettlements: ['ember-hearth'] })
+it.each([13, 14])('從鹽風灘第 %i 欄走進引燈港只發現一次，不換場景，重載後仍在港裡', x => {
+  const game = arrive('shoal', x, 36, { ...base, visitedSettlements: ['ember-hearth'] })
   expect(game.snapshot().settlements).toContainEqual({ id: 'port', name: '引燈港', fee: 3000, here: false, visited: false })
-  expect(game.dispatch({ type: 'move', to: { x, y: 51 } }).ok).toBe(true)
-  game.advance(500)
-  expect(game.snapshot()).toMatchObject({ mapId: 'port', player: { x, y: 1 }, deathGrade: 'safe', monsters: [] })
-  expect(game.drainEvents().filter(e => e.type === 'settlement-discovered').map(e => e.settlementId)).toEqual(['port'])
+  expect(game.dispatch({ type: 'move', to: at('port', x - 2, 1) })).toEqual({ ok: true })
+  game.advance(1500)
+  expect(game.snapshot()).toMatchObject({ mapId: 'port', player: at('port', x - 2, 1), deathGrade: 'safe' })
+  const events = game.drainEvents()
+  expect(events.filter(e => e.type === 'map-changed')).toEqual([])
+  expect(events.filter(e => e.type === 'settlement-discovered').map(e => e.settlementId)).toEqual(['port'])
   const save = game.save(new Date())!
-  expect(save.player).toEqual({ mapId: 'port', x, y: 1 })
+  expect(save.player).toEqual({ mapId: 'port', x: x - 2, y: 1 })
   const again = arrive(save.player.mapId, save.player.x, save.player.y, save)
   expect(again.snapshot().settlements).toContainEqual({ id: 'port', name: '引燈港', fee: 3000, here: true, visited: true })
-  expect(again.dispatch({ type: 'move', to: { x, y: 0 } }).ok).toBe(true)
-  again.advance(500)
-  expect(again.snapshot()).toMatchObject({ mapId: 'temple', player: { x, y: 50 }, deathGrade: 'danger' })
-  expect(again.dispatch({ type: 'move', to: { x, y: 51 } }).ok).toBe(true)
-  again.advance(500)
-  expect(again.snapshot().mapId).toBe('port')
+  expect(again.dispatch({ type: 'move', to: at('shoal', x, 36) })).toEqual({ ok: true })
+  again.advance(1500)
+  expect(again.snapshot()).toMatchObject({ mapId: 'shoal', deathGrade: 'normal' })
   expect(again.drainEvents().filter(e => e.type === 'settlement-discovered')).toEqual([])
 })
 
-it('南門舊存檔保留 41 級任務、裝備和兩類重生倒數，在聖殿就能撿回門上的掉落物', () => {
+it('聖殿南端的舊存檔保留 41 級任務、裝備和兩類重生倒數，撿得回原地的掉落物', () => {
   const old = zoneFixture('warden', 'dim-temple')
   const quests = { ...old.quests, 'warden-temple-wick': { state: 'active', kills: 0 } } as const
   const bossRespawns = { 'temple-boss': 32100, 'hunt-cinder-titan': 8765 }
@@ -306,27 +305,28 @@ it('南門舊存檔保留 41 級任務、裝備和兩類重生倒數，在聖殿
   expect(restored).toMatchObject({ version: 8, quests, bossRespawns, inventory: { equipment: old.inventory.equipment } })
   expect(game.dispatch({ type: 'pick-up', groundItemId: game.snapshot().groundItems[0].id })).toEqual({ ok: true })
   game.advance(300)
-  expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: { x: 11, y: 50 }, groundItems: [] })
+  expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: { x: 11, y: 51 }, groundItems: [] })
   expect(game.save(new Date())!.inventory.pack).toContainEqual({ itemId: 'rusty-sword', quantity: 1, enhancement: 3 })
 })
 
-it.each(Object.keys(classes))('%s 從舊聖殿入港，出港後回城與死亡重生皆落在港心', classId => {
+it.each(Object.keys(classes))('%s 從鹽風灘走進港，出港後回城與死亡重生皆落在港心', classId => {
   const old = zoneFixture(classId, 'shoal')
-  const game = arrive('temple', 12, 51, {
+  const game = arrive('shoal', 14, 36, {
     ...old, visitedSettlements: ['ember-hearth', 'ember-ferry', 'ashen-keep'],
     inventory: { ...old.inventory, pack: [{ itemId: 'return-scroll', enhancement: 0, quantity: 1 }] },
   })
-  expect(game.dispatch({ type: 'move', to: { x: 12, y: 51 } }).ok).toBe(true)
-  game.advance(500)
-  expect(game.snapshot()).toMatchObject({ mapId: 'port', player: { x: 12, y: 1 }, deathGrade: 'safe' })
-  expect(game.dispatch({ type: 'move', to: { x: 12, y: 23 } }).ok).toBe(true)
-  game.advance(8000)
-  expect(game.snapshot()).toMatchObject({ mapId: 'shoal', player: { x: 12, y: 1 }, deathGrade: 'normal', boundSettlement: 'port' })
+  expect(game.dispatch({ type: 'move', to: at('port', 12, 1) })).toEqual({ ok: true })
+  game.advance(1500)
+  expect(game.snapshot()).toMatchObject({ mapId: 'port', deathGrade: 'safe' })
+  expect(game.dispatch({ type: 'move', to: at('shoal', 14, 36) })).toEqual({ ok: true })
+  game.advance(1500)
+  expect(game.snapshot()).toMatchObject({ mapId: 'shoal', deathGrade: 'normal', boundSettlement: 'port' })
   const saved = game.save(new Date())!
-  const center = { mapId: 'port', player: { x: 11, y: 11 }, deathGrade: 'safe', zone: null }
+  const center = { mapId: 'port', player: at('port', 11, 11), deathGrade: 'safe', zone: null }
   expect(game.dispatch({ type: 'use-item', itemId: 'return-scroll' })).toEqual({ ok: true })
   expect(game.snapshot()).toMatchObject(center)
-  const wounded = arrive('shoal', 16, 9, { ...saved, inventory: { ...saved.inventory, ...noGear }, character: { ...saved.character, hp: 1 } })
+  const prey = huntWorld.maps.shoal!.monsterSpawns.find(s => huntKinds[s.kind]!.behaviour === 'aggressive')!
+  const wounded = arrive('shoal', prey.at.x, prey.at.y, { ...saved, inventory: { ...saved.inventory, ...noGear }, character: { ...saved.character, hp: 1 } })
   wounded.advance(12000)
   expect(wounded.drainEvents()).toContainEqual(expect.objectContaining({ type: 'player-died', mapId: 'shoal', grade: 'normal' }))
   expect(wounded.snapshot()).toMatchObject(center)

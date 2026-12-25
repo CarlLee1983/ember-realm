@@ -1,7 +1,7 @@
 import type { DeathRules } from '../data/death'
 import type { MonsterKinds } from '../data/monsters'
 import { inRect, isWalkable, overlaps, portalAt, type NpcRole, type Tile } from './map'
-import { mapOf, type World } from './world'
+import { mapOf, type MapId, type World } from './world'
 import { checkSpawns } from './world-check-spawns'
 import { distancesFrom, hopsFrom, key, reachableTiles } from './world-paths'
 import { settlementsOf } from './zones'
@@ -100,6 +100,39 @@ function checkSettlements(world: World, roles: readonly NpcRole[]): void {
   }
 }
 
+/** 只留 keep 的地圖（連同通往其他地圖的切換點一起拿掉）時，從 start 走得到哪些地圖。 */
+function reachableKeeping(world: World, start: MapId, keep: (id: MapId) => boolean): ReadonlyMap<MapId, number> {
+  const maps = Object.fromEntries(Object.entries(world.maps).filter(([id]) => keep(id))
+    .map(([id, map]) => [id, { ...map, portals: map.portals.filter(portal => keep(portal.to)) }]))
+  return hopsFrom({ ...world, maps }, start)
+}
+
+/**
+ * 大陸要有樞紐：據點有四座以上時，至少一座直接連到三座（直接是指一條不經過第三座據點的戶外路）。
+ * 沒有戶外的世界沒有大陸格局，不查。
+ */
+function checkHub(world: World): void {
+  const { outdoors } = world
+  const towns = settlementsOf(world).map(settlement => settlement.mapId)
+  if (!outdoors || towns.length < 4) return
+  const direct = (a: MapId, b: MapId) => reachableKeeping(world, a, id => !!outdoors[id] && (!towns.includes(id) || id === a || id === b)).has(b)
+  if (!towns.some(a => towns.filter(b => b !== a && direct(a, b)).length >= 3)) throw new Error('大陸沒有樞紐：要有一座據點直接連到三座據點')
+}
+
+/** 獨立場景（不在戶外的非據點地圖）不能是兩座據點之間唯一的通道。 */
+function checkPassages(world: World): void {
+  const { outdoors } = world
+  const towns = settlementsOf(world).map(settlement => settlement.mapId)
+  const [first] = towns
+  if (!outdoors || first === undefined) return
+  for (const [scene, map] of Object.entries(world.maps)) {
+    if (map.settlement || outdoors[scene]) continue
+    const reached = reachableKeeping(world, first, id => id !== scene)
+    const cut = towns.find(town => !reached.has(town))
+    if (cut !== undefined) throw new Error(`獨立場景 ${scene} 是據點之間唯一的通道：拿掉後走不到 ${cut}`)
+  }
+}
+
 /**
  * 練功區表：id 唯一、等級段從 1 級起且下一區的下緣不高於上一區的上緣、據點與地圖與怪物與首領種類都存在、死亡分級合法；
  * 區的地圖不能是據點，共用一張地圖的區各自宣告在地圖範圍內且互不重疊的矩形；每張非據點地圖至少屬於一個區。
@@ -139,7 +172,7 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
 
 /**
  * 世界資料的一致性檢查：起點存在、場景切換點通往存在的地圖且落腳點走得到、練功地圖的入口、生成點引用的怪物種類存在，
- * 加上戶外相接、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
+ * 加上戶外相接、大陸格局（樞紐與獨立場景通道）、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
  */
 export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>, roles: readonly NpcRole[] = []): void {
   mapOf(world, world.start)
@@ -147,6 +180,8 @@ export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathR
   checkPortals(world)
   checkOutdoors(world)
   checkSettlements(world, roles)
+  checkHub(world)
+  checkPassages(world)
   checkEntrances(world)
   checkZones(world, kinds, death)
   checkSpawns(world, kinds)

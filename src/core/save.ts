@@ -257,7 +257,7 @@ export type SaveParseResult =
 
 const versionProbe = z.object({ version: z.int() })
 
-// 海岸開放前，聖殿最南兩格可停留、記點或留下物品。新出口內側仍是原區、原欄。
+// 海岸開放前，聖殿最南兩格可停留、記點或留下物品；更早的舊紀錄仍照當時的做法移到內側一格。
 function migrateTempleExit(tile: SaveData['player']) {
   if (tile.mapId === 'temple' && tile.y === 51 && (tile.x === 11 || tile.x === 12)) tile.y = 50
 }

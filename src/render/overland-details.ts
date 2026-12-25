@@ -1,5 +1,6 @@
 import { terrainAt, type GameMap, type Tile } from '../core/map'
 import type { LandscapeSection } from './landscape-layout'
+import { floorTheme } from './floors'
 import { project } from './iso'
 import { fieldLandmarks } from '../data/field-map'
 
@@ -482,7 +483,7 @@ export function paintWastesDetails(
   tiles: LandscapeSection['ground'],
   relics?: HTMLImageElement,
 ) {
-  const wastesCells = tiles.filter(c => c.id === 'wastes')
+  const wastesCells = tiles.filter(c => floorTheme(c.id) === 'wastes')
   if (!wastesCells.length) return
   const lair = map.bossSpawns.find(spawn => spawn.id === 'wastes-boss')?.at
 
@@ -631,7 +632,7 @@ export function paintWastesPitAccents(
   tiles: LandscapeSection['ground'],
   relics?: HTMLImageElement,
 ) {
-  const pits = tiles.filter(c => c.id === 'wastes' && c.terrain === 'pit')
+  const pits = tiles.filter(c => floorTheme(c.id) === 'wastes' && c.terrain === 'pit')
   if (!pits.length) return
 
   ctx.save()

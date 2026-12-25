@@ -38,7 +38,7 @@ test('整片大陸的實體建物與副本門由唯一區塊擁有，城門新�
   expect(new Set(actual).size).toBe(actual.length)
   expect(actual.sort()).toEqual([...new Set(expected)].sort())
   expect(portals.sort()).toEqual(map.portals.map(p => p.to).sort())
-  expect(new Set(portals)).toEqual(new Set(['dungeon', 'mine', 'temple']))
+  expect(new Set(portals)).toEqual(new Set(['dock', 'dungeon', 'mine', 'temple']))
 })
 
 /** 只記下畫布呼叫與參數；貼圖與子畫布都用名稱代表。 */
@@ -134,7 +134,7 @@ test('爐火鎮西側的岩坡向外展寬後收窄，草叢接上外側樹林',
 test('外圍岩叢跨區塊接續，兩段聯外道路與鄰近通行格都不被遮住', () => {
   const draw = exteriorScene()
   const outdoors = withOverland(world)
-  for (const road of [toWorld(outdoors, 'town', { x: 1, y: 9 }), toWorld(outdoors, 'wastes', { x: 2, y: 13 })]) {
+  for (const road of [toWorld(outdoors, 'town', { x: 1, y: 9 }), toWorld(outdoors, 'shoal', { x: 13, y: 36 })]) {
     const p = project(road)
     const { sprites } = draw(Math.floor(p.x / span) * span, Math.floor(p.y / span) * span)
     expect(sprites.some(s => s.key === 'props/ridge-growth')).toBe(true)

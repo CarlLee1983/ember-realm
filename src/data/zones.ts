@@ -76,7 +76,8 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     name: '鏽蝕荒原',
     levels: { from: 15, to: 21 },
     settlement: 'ember-ferry',
-    maps: [{ mapId: 'wastes' }],
+    // 西岸排在前面：官網取最後一張當這一區的代表圖。
+    maps: [{ mapId: 'wastes-west' }, { mapId: 'wastes' }],
     shallow: ['rust-claw', 'soot-bat', 'tin-scarab', 'sand-ray', 'cactus-hen', 'jar-hermit', 'dust-djinn', 'wire-hound', 'glass-scorpion'],
     deep: ['ruin-golem', 'scrap-scout', 'wheel-reaver', 'oxide-ram', 'mirage-witch'],
     tame: ['rust-jerboa'],

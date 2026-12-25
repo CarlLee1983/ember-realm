@@ -138,3 +138,97 @@ describe('世界資料檢查：練功區表', () => {
     expect(build(shared([{}, { x: 8 }]))).toThrow('練功區 zone-c 在 fieldA 的區域矩形超出地圖')
   })
 })
+
+/** 戶外的 3×3 據點，成對切換點由相鄰關係生成（相鄰兩圖左上角差 3 格）。 */
+function continentOf(places: Readonly<Record<string, Tile>>, borders: readonly (readonly [string, string])[]): World {
+  const maps = Object.fromEntries(Object.entries(places).map(([id, place]) => {
+    const portals = borders.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : [])).map(to => {
+      const dx = Math.sign(places[to]!.x - place.x), dy = Math.sign(places[to]!.y - place.y)
+      // 對面的回程切換點再往內一格就是落腳點：3×3 圖的中心。
+      return { at: { x: 1 + dx, y: 1 + dy }, to, arrival: { x: 1, y: 1 } }
+    })
+    return [id, parseMap(['...', '...', '...'], { x: 1, y: 1 }, [], {
+      settlement: { id, name: id, teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 3, height: 3 }], portals,
+    })]
+  }))
+  return { maps, start: Object.keys(places)[0]!, zones: [], outdoors: places }
+}
+
+describe('世界資料檢查：大陸的樞紐', () => {
+  const places = { hub: { x: 3, y: 3 }, north: { x: 3, y: 0 }, east: { x: 6, y: 3 }, south: { x: 3, y: 6 } }
+
+  it('一座據點直接連到三座就建得起來', () => {
+    expect(build(continentOf(places, [['hub', 'north'], ['hub', 'east'], ['hub', 'south']]))).not.toThrow()
+  })
+
+  it('四座據點只串成一條線，建立失敗', () => {
+    const line = { a: { x: 0, y: 0 }, b: { x: 3, y: 0 }, c: { x: 6, y: 0 }, d: { x: 9, y: 0 } }
+    expect(build(continentOf(line, [['a', 'b'], ['b', 'c'], ['c', 'd']]))).toThrow('大陸沒有樞紐')
+  })
+
+  it('只能穿過獨立場景到的據點不算直接連到', () => {
+    const base = continentOf(places, [['hub', 'north'], ['hub', 'east']])
+    const door = (x: number, to: string, arrival: Tile) => ({ at: { x, y: 2 }, to, arrival })
+    const withDoor = (id: string, x: number) => ({ ...base.maps[id]!, portals: [...base.maps[id]!.portals, door(x, 'cave', { x, y: 1 })] })
+    const cave = parseMap(['..........', '..........', '..........'], { x: 0, y: 0 }, [], {
+      entrance: { x: 0, y: 1 }, portals: [door(0, 'hub', { x: 0, y: 1 }), door(2, 'south', { x: 2, y: 1 })],
+    })
+    const world = completeZones({ ...base, maps: { ...base.maps, hub: withDoor('hub', 0), south: withDoor('south', 2), cave }, zones: [testZone('cave', 'hub')] })
+    expect(build(world)).toThrow('大陸沒有樞紐')
+  })
+
+  it('沒有戶外的世界不查', () => {
+    const line = { a: { x: 0, y: 0 }, b: { x: 3, y: 0 }, c: { x: 6, y: 0 }, d: { x: 9, y: 0 } }
+    const { outdoors: _, ...indoor } = continentOf(line, [['a', 'b'], ['b', 'c'], ['c', 'd']])
+    expect(build(indoor)).not.toThrow()
+  })
+
+  it('三座據點串成一條線不查（不到四座）', () => {
+    const line = { a: { x: 0, y: 0 }, b: { x: 3, y: 0 }, c: { x: 6, y: 0 } }
+    expect(build(continentOf(line, [['a', 'b'], ['b', 'c']]))).not.toThrow()
+  })
+})
+
+describe('世界資料檢查：獨立場景不是唯一通道', () => {
+  const places = { left: { x: 0, y: 0 }, right: { x: 3, y: 0 } }
+
+  /** 兩座據點各開一道門到地洞；outdoorLink 決定它們之間有沒有戶外路。 */
+  const throughCave = (outdoorLink: boolean): World => {
+    const base = continentOf(places, outdoorLink ? [['left', 'right']] : [])
+    const door = (x: number, to: string, arrival: Tile) => ({ at: { x, y: 2 }, to, arrival })
+    const withDoor = (id: string, x: number) => ({ ...base.maps[id]!, portals: [...base.maps[id]!.portals, door(x, 'cave', { x, y: 1 })] })
+    const cave = parseMap(['..........', '..........', '..........'], { x: 0, y: 0 }, [], {
+      entrance: { x: 0, y: 1 }, portals: [door(0, 'left', { x: 0, y: 1 }), door(2, 'right', { x: 2, y: 1 })],
+    })
+    return completeZones({ ...base, maps: { left: withDoor('left', 0), right: withDoor('right', 2), cave }, zones: [testZone('cave', 'left')] })
+  }
+
+  it('戶外的野地是唯一通道不算獨立場景', () => {
+    const line = { a: { x: 0, y: 0 }, meadow: { x: 3, y: 0 }, b: { x: 6, y: 0 } }
+    const base = continentOf(line, [['a', 'meadow'], ['meadow', 'b']])
+    const { settlement: _, ...meadow } = base.maps.meadow!
+    const world = completeZones({ ...base, maps: { ...base.maps, meadow: { ...meadow, safeZone: [], entrance: { x: 1, y: 1 } } }, zones: [testZone('meadow', 'a')] })
+    expect(build(world)).not.toThrow()
+  })
+
+  it('另有戶外路就建得起來', () => {
+    expect(build(throughCave(true))).not.toThrow()
+  })
+
+  it('只能穿過地洞，建立失敗', () => {
+    expect(build(throughCave(false))).toThrow('獨立場景 cave 是據點之間唯一的通道')
+  })
+
+  it('不在戶外的據點夾在中間不算獨立場景', () => {
+    const line = { left: { x: 0, y: 0 }, middle: { x: 3, y: 0 }, right: { x: 6, y: 0 } }
+    const { outdoors, ...world } = continentOf(line, [['left', 'middle'], ['middle', 'right']])
+    const { middle: _, ...rest } = outdoors!
+    // 據點之間沒有戶外相接時，切換點就是一般的門。
+    expect(build({ ...world, outdoors: rest })).not.toThrow()
+  })
+
+  it('沒有戶外的世界不查', () => {
+    const { outdoors: _, ...indoor } = throughCave(false)
+    expect(build(indoor)).not.toThrow()
+  })
+})

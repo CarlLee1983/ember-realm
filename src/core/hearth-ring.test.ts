@@ -251,7 +251,8 @@ it.each([11, 12])('舊聖殿第 %i 欄的記點與掉落移到南門內，重存
   game.advance(400)
   expect(game.snapshot().inventory.gold).toBe(inventory.gold + 27)
   expect(arrive(keep, 0, game.save(new Date(0))!).dispatch(back)).toEqual({ ok: false, reason: 'ring-no-mark' })
-  expect(validHearthMark(world, old)).toBe(false)
+  // 南門封掉後那一格只是普通地面。
+  expect(validHearthMark(world, old)).toBe(true)
 })
 
 it('記點限自有三欄，不採用原型鏈座標或跨區座標', () => {

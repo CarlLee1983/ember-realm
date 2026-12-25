@@ -8,7 +8,7 @@ import { crossedWarning } from './render/overlay/labels'
 import { atlasRegion, atlasTarget } from './atlas-region'
 import { revealedConnections } from './core/stairs'
 import { deathGradeLabels } from './render/overlay/labels'
-import { localZoneAt } from './core/zones'
+import { isFloorZone, localZoneAt } from './core/zones'
 import { monsterKinds } from './data/monsters'
 import { huntForm, hunts } from './data/hunts'
 import { drawChart, type Landmark } from './atlas-chart'
@@ -42,7 +42,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
   const world = game.world
   const {maps} = world
   const floorGroups = world.zones
-    .filter(z => z.maps.length > 1 && z.maps.every(m => !m.rect))
+    .filter(z => isFloorZone(world, z))
     .map(z => z.maps.map(m => m.mapId))
   const groupOf = (id:string) => floorGroups.find(group => group.includes(id))
   const zonesFor = (id:string) => world.zones.filter(z => z.maps.some(m => m.mapId === id))

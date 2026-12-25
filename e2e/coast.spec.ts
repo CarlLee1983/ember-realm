@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { zoneFixture } from '../src/core/balance-fixture'
-import { clickNpc, clickTile, enterSelectedCharacter, loadSave, messagesOf, snapshotOf, walkTo, walkThroughPortal } from './support'
+import { clickNpc, clickTile, enterSelectedCharacter, loadSave, messagesOf, snapshotOf, walkTo, walkThroughPortal, worldPoint } from './support'
 
 test('v8 角色帶滿殘芯入港，回灰冠堡交件後可接港口任務，重載不重複發獎', async ({ page }) => {
   // 傳送時核心先切換場景。舊畫面還在時，第一次點擊只會跳過轉場。
@@ -12,11 +12,12 @@ test('v8 角色帶滿殘芯入港，回灰冠堡交件後可接港口任務，�
   delete legacy.experienceCurveVersion
   await loadSave(page, {
     ...legacy, character: { ...legacy.character, level: 50, highestLevel: 50, exp: 2_000_000, unspentPoints: 9 },
-    player: { mapId: 'temple', x: 12, y: 50 },
+    player: { mapId: 'shoal', x: 14, y: 36 },
     inventory: { ...legacy.inventory, gold: 12_000, pack: [...legacy.inventory.pack, { itemId: 'dead-wick', quantity: 10 }] },
     quests: { ...legacy.quests, 'ashhunter-temple-wick': { state: 'active', kills: 0 } },
   })
-  await walkThroughPortal(page, { x: 12, y: 51 }, 'port')
+  await walkTo(page, await worldPoint(page, 'port', { x: 11, y: 3 }))
+  await arrived('port')
   await clickNpc(page, 'port-lamplighter')
   const dialog = page.getByRole('dialog', { name: '任務' })
   const salt = dialog.locator('[data-quest-id="ashhunter-salt-glass"]')
