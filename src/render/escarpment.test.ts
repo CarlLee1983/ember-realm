@@ -98,3 +98,11 @@ test('地貌交界的崖頂互相咬合，不沿格線一刀切開', () => {
   expect(cells.some(c => c.x >= 12 && c.look === cliffLook('wastes'))).toBe(true)
   expect(cells.filter(c => c.x < 6).every(c => c.look === cliffLook('wastes'))).toBe(true)
 })
+
+test('據點沒有自己的地貌，裡面與邊上的崖頂跟著最近的野外圖', () => {
+  const map = parseMap(Array.from({ length: 24 }, () => '^'.repeat(24) + '.'), { x: 24, y: 0 })
+  const regions = [{ id: 'ferry', x: 0, y: 0, width: 25, height: 12 }, { id: 'wastes', x: 0, y: 12, width: 25, height: 12 }]
+  const ground = staticGround(map, 'wastes').map(c => ({ ...c, id: c.tile.y < 12 ? 'ferry' : 'wastes' }))
+  const cells = planEscarpments(map, ground, regions)
+  expect(cells.every(c => c.look === cliffLook('wastes'))).toBe(true)
+})

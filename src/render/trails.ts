@@ -64,10 +64,10 @@ export const trailLooks: Readonly<Record<string, TrailLook>> = {
   dock: {
     road: meadow.road,
     path: [
-      { fill: 'wear', tone: [206, 190, 160], opacity: .26, patch: .35, width: .52, feather: .32 },
-      { fill: 'gravel', tone: [176, 154, 114], opacity: .9, patch: .82, width: .3, feather: .14 },
+      { fill: 'wear', tone: [158, 148, 134], opacity: .24, patch: .35, width: .52, feather: .32 },
+      { fill: 'gravel', tone: [130, 117, 100], opacity: .95, patch: .7, width: .3, feather: .14 },
     ],
-    stones: [138, 122, 98],
+    stones: [116, 106, 90],
   },
 }
 

@@ -19,7 +19,10 @@ interface CliffLook {
 
 const verdant: CliffLook = { dry: false, crown: ['#62723846', '#7d854648'], top: ['grass', .56, .62], growth: .39 }
 const saltRust: CliffLook = { dry: true, crown: ['#8a6a5496', '#bca890a0'], top: ['rubble', .22, .2], growth: .34 }
+/** 每張野外圖的崖頂外觀；據點不列，取色時跳到最近的野外圖。 */
 const cliffLooks: Readonly<Record<string, CliffLook>> = {
+  field: verdant,
+  dock: verdant,
   highlands: { dry: false, crown: ['#8c7c3c66', '#a89a5466'], top: ['grass', .46, .52], growth: .39 },
   marsh: { dry: false, crown: ['#2c402c80', '#4a5c4080'], top: ['grass', .46, .52], growth: .39 },
   wastes: { dry: true, crown: ['#7a4026a6', '#a25c3496'], top: ['rubble', .26, .24], growth: .48 },
@@ -37,7 +40,10 @@ function lookAt(tile: Point, id: string, regions?: Regions) {
     x: tile.x + Math.round(2.6 * Math.sin(tile.y * .9 + tile.x * .35) + 1.4 * Math.sin(tile.x * 2.3 - tile.y)),
     y: tile.y + Math.round(2.6 * Math.cos(tile.x * .8 - tile.y * .3) + 1.4 * Math.cos(tile.y * 2.1 + tile.x)),
   }
-  return cliffLook(regions?.find(r => inRect(r, near))?.id ?? id)
+  // 落在哪張野外圖就用哪張；落在據點或圖外，取最近的那張。
+  const gap = (r: Regions[number]) => Math.max(r.x - near.x, near.x - r.x - r.width + 1, r.y - near.y, near.y - r.y - r.height + 1)
+  const wild = regions?.filter(r => cliffLooks[r.id]).sort((a, b) => gap(a) - gap(b))[0]
+  return cliffLook(wild?.id ?? id)
 }
 type Face = { a: Rim; b: Rim; lit: boolean; edge: Rim[] }
 
