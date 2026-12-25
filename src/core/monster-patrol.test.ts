@@ -236,14 +236,14 @@ it('正式八區首領都能在玩家附近被動巡邏，不取戰鬥亂數', (
 it('焦風峽谷東崖的裂風翼龍先預告吐息範圍，冷卻時追近肉搏', () => {
   const game = arrive('canyon', 20, 39, () => 0)
   const drake = game.snapshot().monsters.find(m => m.kind === 'rift-drake')
-  expect(drake).toMatchObject({ x: 25, y: 277 })
+  expect(drake).toMatchObject(toWorld(withOverland(huntWorld), 'canyon', { x: 23, y: 39 }))
   const melee = (e: GameEvent) => e.type === 'attack' && e.attacker.kind === 'monster' &&
     e.attacker.id === drake!.id && !e.magic && !e.ranged
   const events = collectUntil(game, found => found.some(melee))
   expect(events.some(melee)).toBe(true)
   expect(events).toContainEqual(expect.objectContaining({
     type: 'monster-spell-started', monsterId: drake!.id, name: '裂風吐息', castMs: 1200,
-    shape: expect.objectContaining({ kind: 'target-circle', radius: 1 }), center: { x: 22, y: 277 },
+    shape: expect.objectContaining({ kind: 'target-circle', radius: 1 }), center: toWorld(withOverland(huntWorld), 'canyon', { x: 20, y: 39 }),
   }))
 })
 

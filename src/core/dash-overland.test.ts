@@ -32,9 +32,10 @@ function dashTo(session: Session, monsterId: number) {
 
 function dashAtMine(overland: boolean) {
   const world = overland ? withOverland(huntWorld) : huntWorld
-  const session = enter(world, { mapId: 'wastes', x: 15, y: 51 })
+  // 礦坑北口的兩格切換點在 (42, 43)、(43, 43)，玩家從東側往門衝。
+  const session = enter(world, { mapId: 'wastes', x: 46, y: 43 })
   const golem = session.monsters.find(m => m.kind === 'ruin-golem')!
-  replaceMonster(session, { ...golem, position: toWorld(world, 'wastes', { x: 11, y: 51 }) })
+  replaceMonster(session, { ...golem, position: toWorld(world, 'wastes', { x: 42, y: 43 }) })
   dashTo(session, golem.id)
   return { session, golem }
 }
@@ -54,11 +55,11 @@ function dashIndoors() {
 
 it('戶外迅影在礦坑門前停下，保留目標，明確走入才換圖', () => {
   const { session, golem } = dashAtMine(true)
-  expect(session.player.position).toEqual({ x: 15, y: 155 })
+  expect(session.player.position).toEqual(toWorld(withOverland(huntWorld), 'wastes', { x: 44, y: 43 }))
   step(session)
   expect(session.mapId).toBe('wastes')
   expect(session.target).toBe(golem.id)
-  expect(executeCommand(session, { type: 'move', to: { x: 14, y: 155 } })).toEqual({ ok: true })
+  expect(executeCommand(session, { type: 'move', to: toWorld(withOverland(huntWorld), 'wastes', { x: 43, y: 43 }) })).toEqual({ ok: true })
   for (let i = 0; i < 12; i++) step(session)
   expect(session.mapId).toBe('mine')
 })
@@ -76,7 +77,7 @@ it('連續戶外模式下在室內貼著出口衝刺會避開出口，保留目�
 
 it('未啟用連續戶外時仍保留原本的迅影落點與切換', () => {
   const { session } = dashAtMine(false)
-  expect(session.player.position).toEqual({ x: 12, y: 51 })
+  expect(session.player.position).toEqual({ x: 43, y: 43 })
   step(session)
   expect(session.mapId).toBe('mine')
 })

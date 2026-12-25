@@ -196,8 +196,6 @@ const fieldPois = [
   { x: 18.5, y: 27.5, radius: 124 }, // 深野舊哨塔
 ] as const
 
-const wastesBoss = { x: 3, y: 50 } as const
-
 function isFieldPoiTile(lx: number, ly: number): boolean {
   return (lx >= 6 && lx <= 8 && (ly === 17 || ly === 18))
     || (lx >= 18 && lx <= 20 && (ly === 27 || ly === 28))
@@ -492,6 +490,7 @@ export function paintWastesDetails(
 ) {
   const wastesCells = tiles.filter(c => c.id === 'wastes')
   if (!wastesCells.length) return
+  const lair = map.bossSpawns.find(spawn => spawn.id === 'wastes-boss')?.at
 
   ctx.save()
   for (const { tile, local, terrain } of wastesCells) {
@@ -552,9 +551,10 @@ export function paintWastesDetails(
 
     if (terrain !== 'ash') continue
 
-    // 3. 首領領域：鏽冠蜥王 (3, 50) — 焦褐熔渣環＋高融合度埋入白骨
-    const distBoss = Math.hypot(local.x - wastesBoss.x, local.y - wastesBoss.y)
-    if (local.x === wastesBoss.x && local.y === wastesBoss.y) {
+    // 3. 鏽冠蜥王的巢穴 — 焦褐熔渣環＋高融合度埋入白骨
+    const [dx, dy] = lair ? [tile.x - lair.x, tile.y - lair.y] : [Infinity, Infinity]
+    const distBoss = Math.hypot(dx, dy)
+    if (distBoss === 0) {
       groundHalo(ctx, at.x, at.y, 114, 'rgba(26, 16, 11, 0.68)', 'rgba(26, 16, 11, 0)')
       groundHalo(ctx, at.x, at.y, 82, 'rgba(192, 84, 34, 0.22)', 'rgba(192, 84, 34, 0)', 'screen')
       ctx.save()
@@ -571,10 +571,10 @@ export function paintWastesDetails(
       }
       ctx.restore()
     } else if (relics && distBoss > 1.3 && distBoss < 3.4) {
-      const isBoneSpot = (local.x === 2 && local.y === 48) || (local.x === 5 && local.y === 50)
+      const isBoneSpot = (dx === -1 && dy === -2) || (dx === 2 && dy === 0)
       if (isBoneSpot) {
         drawEmbeddedSprite(ctx, relics, 5, at.x, at.y + 3, {
-          width: 44, height: 30, biome: 'wastes-bone', flip: local.x > 3, alpha: 0.84, seed,
+          width: 44, height: 30, biome: 'wastes-bone', flip: dx > 0, alpha: 0.84, seed,
         })
         continue
       }
@@ -594,7 +594,7 @@ export function paintWastesDetails(
     const adjRubble = nearTerrain(map, tile, 'rubble', 1)
 
     // 4. 道路兩側僅於轉折或大間距（每 ~14 格）放置 1 處深埋灰燼底座的鏽鐵火盆路標
-    if (relics && adjRoad && !adjPit && !adjRuin && local.y % 14 === 5 && local.x < 18 && seed % 2 === 0) {
+    if (relics && adjRoad && !adjPit && !adjRuin && (local.x + local.y) % 14 === 5 && seed % 2 === 0) {
       groundHalo(ctx, at.x, at.y - 6, 40, 'rgba(232, 128, 44, 0.24)', 'rgba(232, 128, 44, 0)', 'screen')
       drawEmbeddedSprite(ctx, relics, 2, at.x, at.y + 3, {
         width: 42, height: 36, biome: 'wastes', alpha: 0.90, anchorY: 0.86, seed,
@@ -677,7 +677,7 @@ export function paintWastesPitAccents(
 }
 
 /**
- * 為開放地圖上的地城拱門（field → dungeon）與礦坑坑口（wastes → mine）烘焙寬幅融合土坡裙腳
+ * 為開放地圖上的地城拱門（field → dungeon）與礦坑的兩個洞口（wastes → mine）烘焙寬幅融合土坡裙腳
  * 與左上 → 右下斜向投射影，讓入口真正像長在地形裡而非貼圖浮於路面。
  */
 export function paintEntranceApron(

@@ -5,7 +5,7 @@ test('40 級守爐衛讀回 +10 餘燼長劍，裝備顯示攻擊 +50，普攻�
   await loadSave(page, wardenSave({
     version: 8,
     character: { ...wardenSave().character, level: 40, highestLevel: 40, unspentPoints: 11, hp: 500, mp: 140 },
-    player: { mapId: 'wastes', x: 4, y: 2 },
+    player: { mapId: 'wastes', x: 13, y: 44 },
     inventory: {
       gold: 0, pack: [], ammo: null,
       equipment: {
@@ -15,13 +15,13 @@ test('40 級守爐衛讀回 +10 餘燼長劍，裝備顯示攻擊 +50，普攻�
       },
     },
   }))
-  const target = await worldPoint(page, 'wastes', { x: 3, y: 2 })
+  const target = await worldPoint(page, 'wastes', { x: 12, y: 44 })
   const before = await snapshotOf(page)
   expect(before.character).toMatchObject({ level: 40, attributes: { str: 14 }, derived: { meleeDamage: 65 } })
   expect(before.buffs).toHaveLength(0)
   expect(before.form).toBeNull()
   const enemy = before.monsters.find(m => m.kind === 'rust-claw' && m.x === target.x && m.y === target.y)
-  if (!enemy) throw new Error('鏽蝕荒原 (3, 2) 找不到鏽爪蜥')
+  if (!enemy) throw new Error('鏽蝕荒原 (12, 44) 找不到鏽爪蜥')
   expect(enemy.hp).toBe(440)
 
   await page.keyboard.press('KeyE')

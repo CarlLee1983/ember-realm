@@ -23,16 +23,17 @@ import { trainingZones } from './zones'
 import { wastesMap } from './wastes-map'
 
 /**
- * 沿一條路串起來的主線地圖：城鎮、野外、地城、第二據點餘燼渡、鏽蝕荒原、熄火礦坑、第三據點灰冠堡、灰沼、焦風峽谷、熄燈聖殿、引燈港、鹽風灘、折桅船塢、逆潮水道、回燈塔；
- * 野外連向風鳴高地，地城可經廢爐鍛坊與沉鐘墓廊深入封印地庫，熄火礦坑可經深井礦軌深入熔核監工層。六張支線沿用各自練功區與回城點。
+ * 沿一條路串起來的主線地圖：城鎮、野外、地城、第二據點餘燼渡、鏽蝕荒原、第三據點灰冠堡、灰沼、焦風峽谷、熄燈聖殿、引燈港、鹽風灘、折桅船塢、逆潮水道、回燈塔；
+ * 野外連向風鳴高地，地城可經廢爐鍛坊與沉鐘墓廊深入封印地庫，熄火礦坑兩端都開在鏽蝕荒原，可經深井礦軌深入熔核監工層。六張支線沿用各自練功區與回城點。
  * 新遊戲從第一個據點（城鎮）開始，回城與死亡重生去所在練功區綁定的據點（見 src/data/zones.ts）。
  */
 export const world: World = {
   maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, foundry: foundryMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, shaft: shaftMap, core: coreMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, tower: towerMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
   outdoors: {
-    town: { x: 2, y: 0 }, field: { x: 2, y: 20 }, highlands: { x: 38, y: 32 },
-    ferry: { x: 2, y: 80 }, wastes: { x: 2, y: 104 }, keep: { x: 0, y: 160 },
-    marsh: { x: 2, y: 186 }, canyon: { x: 2, y: 238 },
+    // 大陸座標。餘燼渡、荒原與灰冠堡是最終位置；其餘五張還沒重畫，先接在暫時位置。
+    town: { x: 84, y: 26 }, field: { x: 84, y: 46 }, highlands: { x: 120, y: 58 },
+    ferry: { x: 84, y: 106 }, wastes: { x: 84, y: 130 }, keep: { x: 182, y: 120 },
+    marsh: { x: 184, y: 146 }, canyon: { x: 184, y: 198 },
   },
   start: 'town',
   zones: trainingZones,

@@ -143,7 +143,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     await expect.poll(() => page.evaluate(() => window.__ember!.messages())).toContain('發現據點：餘燼渡')
   })
 
-  test('從餘燼渡南端的切換點走進鏽蝕荒原：怪物是第四區的、首領在最南端離大路一段的空地', async ({ page }) => {
+  test('從餘燼渡南端的切換點走進鏽蝕荒原：怪物是第四區的、首領在荒原東南角的盡頭', async ({ page }) => {
     await startAt(page, { mapId: 'ferry', x: 11, y: 22 })
 
     await walkThroughPortal(page, { x: 11, y: 23 }, 'wastes')
@@ -152,7 +152,7 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
     expect(new Set(wastes.monsters.map(monster => monster.kind))).toEqual(new Set(['rust-claw', 'soot-bat', 'rust-jerboa', 'ruin-golem', 'rust-crown-lord', 'hunt-scorch-fang', 'hunt-cinder-crow', 'hunt-moss-tapir', 'hunt-kite-rider', 'hunt-gray-werewolf',
       'cactus-hen', 'dust-djinn', 'glass-scorpion', 'jar-hermit', 'mirage-witch', 'oxide-ram', 'sand-ray', 'scrap-scout', 'tin-scarab', 'wheel-reaver', 'wire-hound',
     ]))
-    expect(wastes.monsters.find(monster => monster.kind === 'rust-crown-lord')).toMatchObject({ x: 3, y: 50, behaviour: 'passive', boss: true })
+    expect(wastes.monsters.find(monster => monster.kind === 'rust-crown-lord')).toMatchObject({ x: 93, y: 44, behaviour: 'passive', boss: true })
   })
 })
 
