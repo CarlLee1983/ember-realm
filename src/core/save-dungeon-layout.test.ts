@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
 import { huntId, huntWorld } from '../data/hunts'
 import { isWalkable, portalAt, type Tile } from './map'
-import { dungeonLayoutVersion, parseSave, parseSaveText, serializeSave, type SaveData } from './save'
+import { physicalMap, toWorld, withOverland } from './overland'
+import { dungeonLayoutVersion, parseSave, parseSaveText, relocateLayout, serializeSave, type SaveData } from './save'
 import { huntGear, loadSaved, oldSave, townSpawn } from './test-old-saves'
 import { landing } from './test-places'
 import { mapOf } from './world'
@@ -159,5 +160,47 @@ describe('舊進度搬到同層入口', () => {
 
   it('v8 以外照舊拒收', () => {
     expect(parseSave({ ...oldSave(), version: 7 }, classes, huntGear)).toEqual({ ok: false, reason: 'unsupported-version' })
+  })
+
+  it('地圖有明確 entrance 時搬移優先使用它，不依賴舊切換點表', () => {
+    const customEntrance = oldTiles('field', 'dungeon').walkable
+    const customWorld = {
+      ...huntGear.world,
+      maps: {
+        ...huntGear.world.maps,
+        dungeon: { ...mapOf(huntWorld, 'dungeon'), entrance: customEntrance },
+        field: { ...mapOf(huntWorld, 'field'), portals: [] },
+      },
+    }
+    const save = parseSave(oldSave({ player: { mapId: 'dungeon', ...oldTiles('field', 'dungeon').wall } }), classes, { ...huntGear, world: customWorld })
+    expect(save).toMatchObject({ ok: true, save: { player: { mapId: 'dungeon', ...customEntrance }, layoutMoveNotice: true } })
+  })
+
+  it('withOverland 會將戶外地圖的 entrance 轉為大陸座標，獨立地圖保持當地座標', () => {
+    const marked = {
+      ...huntWorld,
+      maps: {
+        ...huntWorld.maps,
+        field: { ...huntWorld.maps.field, entrance: { x: 11, y: 2 } },
+      },
+    }
+    const combined = withOverland(marked)
+    expect(combined.maps.field.entrance).toEqual({ x: 11, y: 2 })
+    expect(physicalMap(combined, 'field').entrance).toEqual(toWorld(combined, 'field', { x: 11, y: 2 }))
+    expect(physicalMap(combined, 'mine').entrance).toEqual({ x: 11, y: 1 })
+    expect(physicalMap(combined, 'shaft').entrance).toEqual({ x: 3, y: 3 })
+    expect(physicalMap(combined, 'core').entrance).toEqual({ x: 3, y: 3 })
+  })
+
+  it('relocateLayout 搬移指定地圖組時只對被移動的角色設提示旗標，缺少入口時直接丟錯', () => {
+    const base = read(oldSave({ player: { mapId: 'mine', x: 5, y: 5 }, groundItems: [{ mapId: 'core', x: 10, y: 10, remainingMs: 5000, loot: gold }] }))
+    relocateLayout(base, huntGear.world, new Set(['mine', 'shaft', 'core']))
+    expect(base.player).toEqual({ mapId: 'mine', x: 11, y: 1 })
+    expect(base.groundItems).toEqual([{ mapId: 'core', x: 3, y: 3, remainingMs: 5000, loot: gold }])
+    expect(base.layoutMoveNotice).toBe(true)
+
+    const noEntrance = { ...huntGear.world, maps: { ...huntGear.world.maps, mine: { ...huntGear.world.maps.mine, entrance: undefined } } }
+    const other = read(oldSave({ player: { mapId: 'mine', x: 5, y: 5 } }))
+    expect(() => relocateLayout(other, noEntrance, new Set(['mine']))).toThrow('世界資料沒有 mine 的入口')
   })
 })

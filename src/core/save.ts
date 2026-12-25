@@ -31,7 +31,7 @@ const maxExpandedItems = 4096
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
 
-/** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料；世界資料給舊進度搬移查入口落腳點。 */
+/** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料；世界資料給舊進度搬移查入口落腳點（優先讀 GameMap.entrance）。 */
 export type SaveGear = GearRules & { readonly world: World }
 
 const recordSchema = z.object({
@@ -257,18 +257,31 @@ function migrateTempleExit(tile: SaveData['player']) {
   if (tile.mapId === 'temple' && tile.y === 51 && (tile.x === 11 || tile.x === 12)) tile.y = 50
 }
 
-// 換了格局的地城圖，值是玩家從哪張圖走進來；入口落腳點就是那張圖通往它的切換點的 arrival。
+// 換了格局的地城圖，值是玩家從哪張圖走進來；地圖尚未宣告 entrance 時，回退查該圖通往它的切換點 arrival。
 const dungeonEntrances: Readonly<Record<string, string>> = { dungeon: 'field', crypt: 'foundry', vault: 'crypt' }
+const relaidDungeons: ReadonlySet<string> = new Set(Object.keys(dungeonEntrances))
 
-/** 這三張圖上的舊座標一律搬到入口（碰巧可走的格子也是隨機位置）；回傳有沒有搬。查不到入口是地圖資料錯誤，直接丟出。 */
-function moveToEntrance(tile: SaveData['player'], world: World): boolean {
-  const from = dungeonEntrances[tile.mapId]
-  if (from === undefined) return false
-  const arrival = world.maps[from]?.portals.find(portal => portal.to === tile.mapId)?.arrival
-  if (!arrival) throw new Error(`世界資料沒有 ${from} 通往 ${tile.mapId} 的場景切換點，舊進度無法搬到入口`)
+/** maps 裡列出的圖，舊座標一律搬到入口（優先讀 GameMap.entrance，缺省才回退舊切換點表）；回傳有沒有搬。查不到入口是地圖資料錯誤，直接丟出。 */
+function moveToEntrance(tile: SaveData['player'], world: World, maps: ReadonlySet<string>): boolean {
+  if (!maps.has(tile.mapId)) return false
+  const target = world.maps[tile.mapId]
+  let arrival = target?.entrance
+  if (!arrival) {
+    const from = dungeonEntrances[tile.mapId]
+    if (from === undefined) throw new Error(`世界資料沒有 ${tile.mapId} 的入口，舊進度無法搬到入口`)
+    arrival = world.maps[from]?.portals.find(portal => portal.to === tile.mapId)?.arrival
+    if (!arrival) throw new Error(`世界資料沒有 ${from} 通往 ${tile.mapId} 的場景切換點，舊進度無法搬到入口`)
+  }
   tile.x = arrival.x
   tile.y = arrival.y
   return true
+}
+
+/** 搬移指定地圖組的角色、記點與地上道具到各自入口；只有角色實際被移動時才設提示旗標。供各座獨立格局版本欄位共用。 */
+export function relocateLayout(save: SaveData, world: World, maps: ReadonlySet<string>) {
+  if (moveToEntrance(save.player, world, maps)) save.layoutMoveNotice = true
+  const mark = save.resumeEffects?.hearthMark
+  for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, world, maps)
 }
 
 // 只改驗證後的副本。舊紀錄沒有死亡前的級內經驗，從目前進度往回推，
@@ -300,9 +313,7 @@ export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveP
     save.experienceCurveVersion = experienceCurveVersion
   }
   if (save.dungeonLayoutVersion === undefined) {
-    if (moveToEntrance(save.player, gear.world)) save.layoutMoveNotice = true
-    const mark = save.resumeEffects?.hearthMark
-    for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, gear.world)
+    relocateLayout(save, gear.world, relaidDungeons)
     save.dungeonLayoutVersion = dungeonLayoutVersion
   }
   return { ok: true, save }
