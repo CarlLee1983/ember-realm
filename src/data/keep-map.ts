@@ -3,7 +3,7 @@ import { buffStock } from './items'
 import { resetPrices } from './prices'
 
 /**
- * 第三個據點灰冠堡：整張都是安全區，沒有怪物；西門接鏽蝕荒原的官道，南門接灰沼，北門洞留給之後的灰沼（目前不換圖），服務第六到第八區（見 src/data/zones.ts）。
+ * 第三個據點灰冠堡：整張都是安全區，沒有怪物；西門接鏽蝕荒原的官道，北門接灰沼，南門接焦風峽谷，服務第六到第八區（見 src/data/zones.ts）。
  * 建築排法與前兩個據點都不同：一圈外牆圍起來的堡壘，一條貫穿南北的大路加一條橫過全堡的路，兵舍、鍛爐與禮拜堂各占一角；
  * 商人賣這一段的藥水與入門裝備，不賣目標裝備。
  */
@@ -45,8 +45,10 @@ export const keepMap = parseMap(
     portals: [
       { at: { x: 0, y: 11 }, to: 'wastes', arrival: { x: 96, y: 1 } },
       { at: { x: 0, y: 12 }, to: 'wastes', arrival: { x: 96, y: 2 } },
-      { at: { x: 13, y: 25 }, to: 'marsh', arrival: { x: 11, y: 1 } },
-      { at: { x: 14, y: 25 }, to: 'marsh', arrival: { x: 12, y: 1 } },
+      { at: { x: 13, y: 0 }, to: 'marsh', arrival: { x: 45, y: 52 } },
+      { at: { x: 14, y: 0 }, to: 'marsh', arrival: { x: 46, y: 52 } },
+      { at: { x: 13, y: 25 }, to: 'canyon', arrival: { x: 11, y: 1 } },
+      { at: { x: 14, y: 25 }, to: 'canyon', arrival: { x: 12, y: 1 } },
     ],
     npcs: [
       {

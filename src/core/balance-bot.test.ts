@@ -255,7 +255,7 @@ describe('焰語者負重停回魔，耗盡 MP 仍打不倒灰燼祭司', () => 
 it.each([
   { mapId: 'temple', hpPotions: 3, hurt: false, action: '出手' },
   { mapId: 'temple', hpPotions: 3, hurt: true, action: 'canyon' },
-  { mapId: 'canyon', hpPotions: 3, hurt: false, action: 'marsh' },
+  { mapId: 'canyon', hpPotions: 3, hurt: false, action: 'keep' },
   { mapId: 'temple', hpPotions: 2, hurt: false, action: 'canyon' },
 ])('封技變身與傭兵契約中，賣光雜物仍偏重，在 $mapId 帶 $hpPotions 瓶補血藥、需要休息 $hurt', ({ mapId, hpPotions, hurt, action }) => {
   const save = zoneFixture('flamespeaker', 'dim-temple', { assist: true })

@@ -7,7 +7,7 @@ import { world as baseWorld } from '../data/world'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
 import { createGame } from './game'
-import { isWalkable, portalAt, walkable, type Tile } from './map'
+import { isWalkable, overlaps, portalAt, walkable, type Tile } from './map'
 import { outdoorRegions, physicalMap, toWorld, withOverland } from './overland'
 import { Pathfinder } from './pathfinding'
 import { mulberry32 } from './random'
@@ -24,7 +24,7 @@ const at = (mapId: string, tile: Tile) => toWorld(world, mapId, tile)
 const landings = (mapId: string, to: string) => huntWorld.maps[mapId]!.portals.filter(p => p.to === to).map(p => at(to, p.arrival))
 
 describe('大陸格局', () => {
-  it('餘燼渡、荒原東塊與灰冠堡在大陸上的最終位置，各圖互不重疊', () => {
+  it('餘燼渡、荒原東塊與灰冠堡在大陸上的最終位置，除了據點蓋過野外之外各圖互不重疊', () => {
     const regions = outdoorRegions(world)
     const place = (id: string) => regions.find(r => r.id === id)
     // 票 17 介面決定 1
@@ -32,7 +32,7 @@ describe('大陸格局', () => {
     expect(place('wastes')).toMatchObject({ x: 84, y: 130, width: 98, height: 50 })
     expect(place('keep')).toMatchObject({ x: 182, y: 120, width: 48, height: 26 })
     const overlapping = regions.flatMap((a, i) => regions.slice(i + 1)
-      .filter(b => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height)
+      .filter(b => overlaps(a, b) && !world.maps[a.id]!.settlement === !world.maps[b.id]!.settlement)
       .map(b => a.id + '/' + b.id))
     expect(overlapping).toEqual([])
   })

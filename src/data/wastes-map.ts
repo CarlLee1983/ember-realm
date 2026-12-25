@@ -2,7 +2,7 @@ import { parseMap } from '../core/map'
 
 /**
  * 第四區鏽蝕荒原（一般）的東塊：灰燼地上一條兩格寬官道從西北的餘燼渡南門斜穿過山脊隘口，通到東緣的灰冠堡西門；
- * 小徑一格寬，通往南側獵場與熄火礦坑的兩個洞口（北口在山脊西側、南口在東側）。官道兩側只放被動怪，主動怪離路面至少視野加 4 格（最多 12 格）；
+ * 小徑一格寬，通往南側獵場與熄火礦坑的兩個洞口（北口在山脊西側、南口在東側），東北角另有一條往北通灰沼。官道兩側只放被動怪，主動怪離路面至少視野加 4 格（最多 12 格）；
  * 淺處怪在山脊西側、深處怪在東側與更遠處，首領鏽冠蜥王守在東南角（見 src/data/zones.ts）。西緣是往荒原西岸的岔口，目前用斷崖封住。
  */
 export const wastesMap = parseMap(
@@ -123,6 +123,7 @@ export const wastesMap = parseMap(
     entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'wastes-boss', kind: 'rust-crown-lord', at: { x: 93, y: 44 } }],
     portals: [
+      { at: { x: 90, y: 0 }, to: 'marsh', arrival: { x: 24, y: 62 } },
       { at: { x: 11, y: 0 }, to: 'ferry', arrival: { x: 11, y: 22 } },
       { at: { x: 12, y: 0 }, to: 'ferry', arrival: { x: 12, y: 22 } },
       { at: { x: 97, y: 1 }, to: 'keep', arrival: { x: 1, y: 11 } },

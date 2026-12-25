@@ -89,8 +89,8 @@ export const canyonMap = parseMap(
     entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'canyon-boss', kind: 'gale-lord', at: { x: 26, y: 49 } }],
     portals: [
-      { at: { x: 11, y: 0 }, to: 'marsh', arrival: { x: 11, y: 50 } },
-      { at: { x: 12, y: 0 }, to: 'marsh', arrival: { x: 12, y: 50 } },
+      { at: { x: 11, y: 0 }, to: 'keep', arrival: { x: 13, y: 24 } },
+      { at: { x: 12, y: 0 }, to: 'keep', arrival: { x: 14, y: 24 } },
       { at: { x: 11, y: 51 }, to: 'temple', arrival: { x: 11, y: 1 } },
       { at: { x: 12, y: 51 }, to: 'temple', arrival: { x: 12, y: 1 } },
     ],

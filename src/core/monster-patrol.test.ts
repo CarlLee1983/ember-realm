@@ -249,7 +249,7 @@ it('焦風峽谷東崖的裂風翼龍先預告吐息範圍，冷卻時追近肉�
 
 it.each([
   ['core', 28, 4, 'rock-centipede', '碎岩穿刺', { kind: 'line', length: 4, width: 1 }],
-  ['marsh', 14, 38, 'marsh-hydra', '九首毒涎', { kind: 'single' }],
+  ['marsh', 34, 24, 'marsh-hydra', '九首毒涎', { kind: 'single' }],
   ['temple', 5, 44, 'fallen-gargoyle', '墜翼震地', { kind: 'self-circle', radius: 2 }],
 ] as const)('%s 深處支路（%i, %i）能看到 %s 的攻擊預告', (mapId, x, y, kind, name, shape) => {
   const game = arrive(mapId, x, y, () => 0)
