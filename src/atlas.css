@@ -52,6 +52,7 @@ dialog.ember-atlas[open] {display:grid}
 .ember-atlas .bands [data-grade=danger] {color:#812913}
 .ember-atlas .chart-label {position:absolute;pointer-events:none;width:max-content;max-width:100%;padding:3px 9px;background:#24180df5;color:#fff2cf;border:1px solid #f2c787;border-radius:3px;box-shadow:0 2px 5px #32190a66;font-size:14px}
 .ember-atlas .stamp.exit:hover rect,.ember-atlas .stamp.exit.selected rect {fill:#b84912;stroke:#fff;stroke-width:.18}
+.ember-atlas output .depart {margin-left:10px}
 .ember-atlas button[aria-pressed=true],.ember-atlas .depart {background:linear-gradient(#924326,#572013);border-color:#d4ab6b;color:#ffedc8}
 .ember-atlas button:enabled:hover {color:#fff5ce;background-color:#7a552f;filter:brightness(1.32);border-color:#ba9050}
 .ember-atlas section {

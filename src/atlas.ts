@@ -2,13 +2,13 @@ import { monsterTexture } from './render/art'
 import { enhanceIcon } from './render/icon-detail'
 import type { Game } from './core/game'
 import { tileOf, type Tile } from './core/map'
-import { connectionsFrom, physicalMap, regionAt, sameSpace, spaceOf, toLocal, toWorld } from './core/overland'
+import { connectionsFrom, regionAt, sameSpace, toLocal, toWorld } from './core/overland'
+import { planGuide, type Guide } from './core/guide'
+import { crossedWarning } from './render/overlay/labels'
 import { atlasRegion, atlasTarget } from './atlas-region'
 import { revealedConnections } from './core/stairs'
 import { deathGradeLabels } from './render/overlay/labels'
 import { localZoneAt } from './core/zones'
-import { Pathfinder } from './core/pathfinding'
-import { withinReach } from './core/movement'
 import { monsterKinds } from './data/monsters'
 import { huntForm, hunts } from './data/hunts'
 import { drawChart, type Landmark } from './atlas-chart'
@@ -59,32 +59,38 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
     const {mapId,player,character,zone,deathGrade,monsters,foundStairs} = game.snapshot()
     if (!character) return
     const level = character.level
-    const map = physicalMap(world,mapId)
-    const finder = new Pathfinder(map,{avoidPortals:spaceOf(world,mapId) === 'overland'})
-    const here = tileOf(player)
-    const position = toLocal(world,mapId,here)
+    const position = toLocal(world,mapId,tileOf(player))
+    // 開著地圖時角色可能還在走，每次都從當下的位置算。
+    const guideTo = (id:string, at?:Tile) => {
+      const now = game.snapshot()
+      return planGuide(world,{mapId:now.mapId,at:now.player,level,foundStairs:now.foundStairs},{mapId:id,at})
+    }
+    const guideToTile = (to:Tile) => {
+      const id = regionAt(world,game.snapshot().mapId,to)
+      return guideTo(id,toLocal(world,id,to))
+    }
     const blocked = document.querySelector('#overlay .scrim, #overlay .service-window, #overlay .dialogue-window, #overlay .forge-trade')
     const notice = '請先關閉對話或交易視窗，再使用引路。'
     const unavailable = '此處無法通行，請改選道路或空地。'
-    const depart = (to:Tile | null, npcId?:string) => {
+    /** crossed 給的是整段路要穿過的區；沒給就是走到 to 為止。 */
+    const depart = (to:Tile | null, npcId?:string, crossed?:Guide['crossed']) => {
       if (blocked) { status.value = notice; return }
-      if (!to) { status.value = unavailable; return }
-      const end = finder.findNearest(here,to).at(-1) ?? here
-      if (npcId ? !withinReach(map,end,to) : end.x !== to.x || end.y !== to.y) {
-        status.value = unavailable
-        return
+      const guide = to && guideToTile(to)
+      if (!to || !guide) { status.value = unavailable; return }
+      const go = () => {
+        const response = game.dispatch(npcId ? { type:'interact',npcId,guided:true } : { type:'move',to,guided:true })
+        if (response.ok) dialog.close()
+        else status.value = '現在無法出發。'
       }
-      const response = game.dispatch(npcId ? { type:'interact',npcId } : { type:'move',to })
-      if (response.ok) dialog.close()
-      else status.value = '現在無法出發。'
+      const over = crossed ?? guide.crossed
+      if (!over.length) return go()
+      status.value = crossedWarning(over)
+      const confirm = button('仍要出發',go)
+      confirm.className = 'depart'
+      status.append(confirm)
     }
     const place = zone && zone.name !== name(mapId) ? name(mapId) + ' · ' + zone.name : name(mapId)
     dialog.querySelector('header span')!.textContent = `▲ ${place}　(${position.x}, ${position.y}) · ${deathGradeLabels[deathGrade]}　Lv.${character.level}`
-    const routes = new Map<string,string[]>([[mapId,[mapId]]])
-    for (const [id,route] of routes) {
-      for (const p of connectionsFrom(world,id)) if (!routes.has(p.to)) routes.set(p.to,[...route,p.to])
-    }
-
     function browse(id:string) {
       const area = atlasRegion(world,id)
       const accessible = sameSpace(world,mapId,id)
@@ -92,7 +98,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       const target = (at:Tile) => atlasTarget(world,mapId,id,area,at)
       const go = (at:Tile) => depart(target(at))
       const local = id === mapId
-      const route = routes.get(id) ?? []
+      const guide = guideTo(id)
       const marks: Landmark[] = []
       const shown = revealedConnections(world,foundStairs,id)
       for (const p of shown) {
@@ -134,7 +140,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         return band
       }))
       status.value = blocked ? notice : local ? '點選空地或地標，步行前往。' :
-        route.length ? route.map(name).join(' → ') + (accessible ? '　·　點選空地或地標跨區步行。' : '　·　須經入口換圖。') : '沒有相通的出口。'
+        guide ? guide.maps.map(name).join(' → ') + (accessible ? '　·　點選空地或地標跨區步行。' : '　·　須經入口換圖。') : '目前沒有認得的路。'
       nav.querySelectorAll('button').forEach(tab => {
         tab.setAttribute('aria-pressed',String(id === tab.dataset.map))
         if (dialog.open && id === tab.dataset.map) tab.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -146,12 +152,11 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         h.textContent = label
         list.append(h)
       }
-      const next = route[1]
-      // 下一站只能走還沒找到的下樓口時不給引路，避免帶玩家直接走到它。
-      const exit = revealedConnections(world,foundStairs,mapId).find(p => p.to === next)
-      if (!accessible && exit && !blocked) {
+      // 只能走還沒找到的下樓口時沒有路，也就不給引路，不洩漏它在哪。
+      const door = guide?.door
+      if (!accessible && door && !blocked) {
         heading(places,'引路 · 先走一站')
-        const walk = button('走向' + name(next) + '出口',() => depart(exit.walk ? toWorld(world,next,exit.arrival) : toWorld(world,mapId,exit.at)))
+        const walk = button('走向' + name(door.to) + '出口',() => depart(toWorld(world,door.mapId,door.at),undefined,guide.crossed))
         walk.className = 'depart'
         places.append(walk)
       }
@@ -172,7 +177,8 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         monsters:accessible ? monsters.filter(m => m.hp > 0 && regionAt(world,mapId,tileOf(m)) === id).map(project) : [],
         route:accessible ? (at,crossing) => {
           const to = crossing ?? toWorld(world,id,at)
-          return [here,...finder.findNearest(here,to)].map(project)
+          const here = tileOf(game.snapshot().player)
+          return [here,...guideToTile(to)?.tiles ?? []].map(project)
         } : undefined,
         destination:accessible && player.destination ? project(player.destination) : null,choose,walk:go,
       })
