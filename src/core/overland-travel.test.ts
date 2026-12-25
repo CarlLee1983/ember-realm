@@ -15,6 +15,7 @@ import { gateTo } from './test-places'
 import { noGear } from './test-support'
 
 const world = withOverland(huntWorld)
+const at = (mapId: string, x: number, y: number) => toWorld(world, mapId, { x, y })
 const base = zoneFixture('warden', 'scorch-canyon')
 
 it('舊鎮岸改成水面後，原格的戰利品仍落在最近的本區陸地', () => {
@@ -38,19 +39,19 @@ function arrive(mapId: string, x: number, y: number, save: SaveData = base) {
 it('從當地座標讀回野外深處的延伸道路，等級與回城沿用深野外', () => {
   const game = arrive('field', 9, 58)
   expect(game.snapshot()).toMatchObject({
-    mapId: 'field', player: { x: 11, y: 78 }, zone: { id: 'deep-field', levels: { from: 5, to: 10 } },
+    mapId: 'field', player: at('field', 9, 58), zone: { id: 'deep-field', levels: { from: 5, to: 10 } },
     deathGrade: 'normal', boundSettlement: 'ember-hearth',
   })
 })
 
 it.each([
-  ['ferry', 8, 10, 10, 89], // 任務 NPC
-  ['field', 11, 55, 13, 74], // 地城門
-  ['town', 11, 21, 13, 19], // 當地超界，換算後落在野外
+  ['ferry', 8, 10, 8, 9], // 任務 NPC
+  ['field', 11, 55, 11, 54], // 地城門
+  ['town', 11, 21, 11, 19], // 當地超界，換算後落在野外
 ] as const)('續玩 %s 的非法位置只在同區找最近合法格', (mapId, x, y, toX, toY) => {
   const game = arrive(mapId, x, y)
   game.advance(100)
-  expect(game.snapshot()).toMatchObject({ mapId, player: { x: toX, y: toY } })
+  expect(game.snapshot()).toMatchObject({ mapId, player: at(mapId, toX, toY) })
   expect(game.drainEvents().some(e => e.type === 'map-changed')).toBe(false)
 })
 
@@ -67,17 +68,17 @@ it('續玩時站在地城回野外的門上，移到緊鄰的可走格，不換�
 })
 
 it.each([
-  ['town', 11, 18, 'field', 13, 21],
-  ['field', 34, 34, 'highlands', 39, 54],
-  ['field', 9, 55, 'ferry', 11, 81],
-  ['ferry', 11, 22, 'wastes', 13, 105],
-  ['wastes', 14, 51, 'keep', 16, 161],
-  ['keep', 13, 24, 'marsh', 13, 187],
-  ['marsh', 11, 50, 'canyon', 13, 239],
+  ['town', 11, 18, 'field', 11, 1],
+  ['field', 34, 34, 'highlands', 1, 22],
+  ['field', 9, 55, 'ferry', 9, 1],
+  ['ferry', 11, 22, 'wastes', 11, 1],
+  ['wastes', 94, 1, 'keep', 1, 11],
+  ['keep', 13, 24, 'marsh', 11, 1],
+  ['marsh', 11, 50, 'canyon', 11, 1],
 ] as const)('%s (%i,%i) 一次點擊步行至 %s 再走回，不換場景或重設路徑', (from, x, y, next, toX, toY) => {
   const game = arrive(from, x, y, { ...base, visitedSettlements: ['ember-hearth'] })
   const { x: startX, y: startY } = game.snapshot().player
-  for (const [mapId, to] of [[next, { x: toX, y: toY }], [from, { x: startX, y: startY }]] as const) {
+  for (const [mapId, to] of [[next, at(next, toX, toY)], [from, { x: startX, y: startY }]] as const) {
     expect(game.dispatch({ type: 'move', to })).toEqual({ ok: true })
     let before = game.snapshot()
     let crossed = false
@@ -105,7 +106,7 @@ it.each([
 
 it.each([
   ['field', 'dungeon'], ['ferry', 'dungeon'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
-  ['wastes', 'mine'], ['keep', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
+  ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
 ])('%s 與 %s 的副本門雙向只換場一次，落在正確空間', (from, to) => {
   const enter = huntWorld.maps[from].portals.find(p => p.to === to)!
   const back = huntWorld.maps[to].portals.find(p => p.to === from)!
@@ -119,14 +120,14 @@ it.each([
 })
 
 it('荒原延伸路回城至渡口、使用傳送師回爐火鎮，保留戶外場景', () => {
-  const game = arrive('wastes', 14, 54, { ...base, inventory: { ...base.inventory, pack: [{ itemId: 'return-scroll', enhancement: 0, quantity: 1 }] } })
-  expect(game.snapshot()).toMatchObject({ player: { x: 16, y: 158 }, zone: { id: 'rust-waste' }, boundSettlement: 'ember-ferry' })
+  const game = arrive('wastes', 96, 1, { ...base, inventory: { ...base.inventory, pack: [{ itemId: 'return-scroll', enhancement: 0, quantity: 1 }] } })
+  expect(game.snapshot()).toMatchObject({ player: at('wastes', 96, 1), zone: { id: 'rust-waste' }, boundSettlement: 'ember-ferry' })
   expect(game.dispatch({ type: 'use-item', itemId: 'return-scroll' })).toEqual({ ok: true })
-  expect(game.snapshot()).toMatchObject({ mapId: 'ferry', player: { x: 13, y: 83 }, deathGrade: 'safe', zone: null })
+  expect(game.snapshot()).toMatchObject({ mapId: 'ferry', player: at('ferry', 11, 3), deathGrade: 'safe', zone: null })
   expect(game.dispatch({ type: 'interact', npcId: 'ferry-teleporter' }).ok).toBe(true)
   game.advance(6000)
   expect(game.dispatch({ type: 'teleport', source: 'teleporter', settlementId: 'ember-hearth' })).toEqual({ ok: true })
-  expect(game.snapshot()).toMatchObject({ mapId: 'town', player: { x: 13, y: 9 }, deathGrade: 'safe', zone: null })
+  expect(game.snapshot()).toMatchObject({ mapId: 'town', player: at('town', 11, 9), deathGrade: 'safe', zone: null })
   expect(game.drainEvents().filter(e => e.type === 'map-changed')).toEqual([])
 })
 
@@ -144,7 +145,7 @@ it('灰沼施放迅影後當刻進入峽谷，保留選取的崖居索手', () =
   expect(game.dispatch({ type: 'attack', monsterId: prey.id }).ok).toBe(true)
   expect(game.dispatch({ type: 'set-hotbar', slot: 0, entry: { kind: 'skill', skillId: 'shadow-step' } }).ok).toBe(true)
   expect(game.dispatch({ type: 'use-hotbar', slot: 0 })).toEqual({ ok: true })
-  expect(game.snapshot()).toMatchObject({ mapId: 'canyon', zone: { id: 'scorch-canyon' }, player: { x: 21, y: 241, target: prey.id } })
+  expect(game.snapshot()).toMatchObject({ mapId: 'canyon', zone: { id: 'scorch-canyon' }, player: { ...at('canyon', 19, 3), target: prey.id } })
   expect(game.drainEvents().filter(e => e.type === 'zone-entered').map(e => e.zoneId)).toEqual(['scorch-canyon'])
 })
 
@@ -157,7 +158,7 @@ it('灰沼發動近戰追擊至峽谷，目標身份、傷勢與仇恨跨界保�
   expect(game.snapshot()).toMatchObject({ mapId: 'canyon', player: { target: prey.id } })
   expect(hurt.hp).toBeLessThan(prey.hp)
   expect(hurt.mode).toBe('aggro')
-  game.dispatch({ type: 'move', to: { x: 21, y: 237 } })
+  game.dispatch({ type: 'move', to: at('marsh', 19, 51) })
   game.advance(1000)
   expect(game.snapshot()).toMatchObject({ mapId: 'marsh', zone: { id: 'grey-marsh' } })
   expect(game.snapshot().monsters.find(m => m.id === prey.id)).toMatchObject({ hp: hurt.hp, mode: 'aggro' })
@@ -171,18 +172,18 @@ it('灰沼發動近戰追擊至峽谷，目標身份、傷勢與仇恨跨界保�
 it('在峽谷遭擊殺時死亡分級正確，於灰冠堡安全區重生', () => {
   const game = arrive('canyon', 13, 9, zoneFixture('warden', 'near-field'))
   game.advance(9000)
-  expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'player-died', mapId: 'canyon', grade: 'normal', tile: { x: 15, y: 247 } }))
-  expect(game.snapshot()).toMatchObject({ mapId: 'keep', player: { x: 13, y: 165 }, zone: null, deathGrade: 'safe', boundSettlement: 'ashen-keep' })
+  expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'player-died', mapId: 'canyon', grade: 'normal', tile: at('canyon', 13, 9) }))
+  expect(game.snapshot()).toMatchObject({ mapId: 'keep', player: at('keep', 13, 5), zone: null, deathGrade: 'safe', boundSettlement: 'ashen-keep' })
 })
 
 it('打倒野外甲蟲再進爐火鎮，原編號仍按計時重生到野外原位', () => {
   const game = arrive('field', 10, 4)
-  const beetle = game.snapshot().monsters.find(m => m.x === 12 && m.y === 25)!
+  const beetle = game.snapshot().monsters.find(m => m.x === at('field', 10, 5).x && m.y === at('field', 10, 5).y)!
   expect(beetle.kind).toBe('ash-beetle')
   expect(game.dispatch({ type: 'attack', monsterId: beetle.id }).ok).toBe(true)
   game.advance(1000)
   expect(game.drainEvents()).toContainEqual({ type: 'killed', monsterId: beetle.id })
-  game.dispatch({ type: 'move', to: { x: 13, y: 18 } })
+  game.dispatch({ type: 'move', to: at('town', 11, 18) })
   const delay = huntKinds['ash-beetle'].respawnMs!
   game.advance(delay - 1000)
   expect(game.snapshot().mapId).toBe('town')
@@ -198,7 +199,7 @@ it('引灰沼沼燈水母至灰冠堡，進入安全區當步怪物就放棄追�
   game.dispatch({ type: 'attack', monsterId: lantern.id })
   game.advance(100)
   expect(game.snapshot().monsters.find(m => m.id === lantern.id)?.mode).toBe('aggro')
-  game.dispatch({ type: 'move', to: { x: 13, y: 185 } })
+  game.dispatch({ type: 'move', to: at('keep', 13, 25) })
   for (let i = 0; i < 50 && game.snapshot().mapId === 'marsh'; i++) game.advance(40)
   const safe = game.snapshot()
   expect(safe).toMatchObject({ mapId: 'keep', zone: null, deathGrade: 'safe' })
@@ -216,22 +217,22 @@ it('過界保留傭兵待命位置與契約，同時照常結算遠方首領重�
   })
   const ally = game.snapshot().companions[0]
   expect(game.dispatch({ type: 'companion-command', companionId: ally.id, order: { kind: 'hold' } }).ok).toBe(true)
-  game.dispatch({ type: 'move', to: { x: 13, y: 21 } })
+  game.dispatch({ type: 'move', to: at('field', 11, 1) })
   game.advance(1000)
   expect(game.snapshot().mapId).toBe('field')
   expect(game.snapshot().companions).toMatchObject([{ id: ally.id, x: ally.x, y: ally.y, mode: 'hold', remainingMs: 9000 }])
   expect(game.snapshot().monsters.some(m => m.kind === 'ash-broodmother')).toBe(false)
   game.advance(500)
-  expect(game.snapshot().monsters.filter(m => m.kind === 'ash-broodmother')).toMatchObject([{ x: 24, y: 46 }])
+  expect(game.snapshot().monsters.filter(m => m.kind === 'ash-broodmother')).toMatchObject([at('field', 22, 26)])
 })
 
 it('爐火鎮一次點擊前往灰冠堡，經餘燼渡並原路跨城返回，全程避開副本門', () => {
   const game = arrive('town', 11, 9, { ...base, visitedSettlements: ['ember-hearth'] })
-  for (const [mapId, y] of [['keep', 165], ['town', 9]] as const) {
-    const to = { x: 13, y }
+  for (const [mapId, to] of [['keep', at('keep', 13, 5)], ['town', at('town', 11, 9)]] as const) {
     expect(game.dispatch({ type: 'move', to })).toEqual({ ok: true })
     expect(game.snapshot().player.destination).toEqual(to)
-    game.advance(42000)
+    // 大陸上的灰冠堡在荒原東端，爐火鎮過去約 200 步（每步 240 毫秒）。
+    game.advance(60000)
     expect(game.snapshot()).toMatchObject({ mapId, deathGrade: 'safe', player: { ...to, destination: null } })
   }
   const log = game.drainEvents()

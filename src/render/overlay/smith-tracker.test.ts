@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { portalAt } from '../../core/map'
 import { Pathfinder } from '../../core/pathfinding'
-import { physicalMap, withOverland } from '../../core/overland'
+import { physicalMap, toWorld, withOverland } from '../../core/overland'
 import { huntWorld } from '../../data/hunts'
 import { materialSources, workshops } from '../../smith-sources'
 import { recipeOf, recipes } from '../../data/smith'
@@ -10,7 +10,7 @@ import { guideCommand, progress, trackerNavigation } from './smith-tracker'
 const world = withOverland(huntWorld)
 it('從鎮上步行至野外，在地格換成連續戶外格，不跨副本', () => {
   const beetle = materialSources('ash-shell')[0]
-  expect(guideCommand(world,'town',beetle)).toEqual({type:'move',to:{x:beetle.x+2,y:beetle.y+20}})
+  expect(guideCommand(world,'town',beetle)).toEqual({type:'move',to:toWorld(world,beetle.mapId,{x:beetle.x,y:beetle.y})})
   expect(guideCommand(world,'dungeon',beetle)).toBeNull()
   expect(guideCommand(huntWorld,'town',beetle)).toBeNull()
 })

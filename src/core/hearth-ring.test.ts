@@ -8,13 +8,14 @@ import { balanceGear } from './balance-game'
 import { createGame } from './game'
 import { validHearthMark } from './hearth-ring'
 import { parseMap } from './map'
-import { toLocal, withOverland } from './overland'
+import { toLocal, toWorld, withOverland } from './overland'
 import { mulberry32 } from './random'
 import { gateTo, nextTo, spawnOf } from './test-places'
 import { collectUntil } from './test-support'
 import { parseSaveText, serializeSave, type SaveData } from './save'
 
 const world = withOverland(huntWorld)
+const at = (mapId: string, x: number, y: number) => toWorld(world, mapId, { x, y })
 const base = zoneFixture('warden', 'scorch-canyon')
 
 const home = { type: 'hearth-ring', action: 'home' } as const
@@ -37,14 +38,14 @@ it.each([0, 1])('戒槽 %i 滿載回城及單次返獵，保留延伸路座標�
   expect(game.snapshot()).toMatchObject({ mapId: 'town', hearthMark: road })
   expect(game.dispatch(home).ok).toBe(false)
   expect(game.dispatch(back)).toEqual({ ok: true })
-  expect(game.snapshot()).toMatchObject({ mapId: 'field', player: { x: 11, y: 78 }, monsters: before.monsters, inventory: before.inventory })
+  expect(game.snapshot()).toMatchObject({ mapId: 'field', player: at('field', 9, 58), monsters: before.monsters, inventory: before.inventory })
   expect(game.snapshot()).not.toHaveProperty('hearthMark')
   expect(game.dispatch(back).ok).toBe(false)
 })
 
 function clearBeetle(save = base) {
   const game = arrive({ mapId: 'field', x: 10, y: 6 }, 0, save)
-  const beetle = game.snapshot().monsters.find(m => m.x === 12 && m.y === 25)!
+  const beetle = game.snapshot().monsters.find(m => m.x === at('field', 10, 5).x && m.y === at('field', 10, 5).y)!
   expect(game.dispatch({ type: 'attack', monsterId: beetle.id }).ok).toBe(true)
   game.advance(1000)
   expect(game.drainEvents()).toContainEqual({ type: 'killed', monsterId: beetle.id })
@@ -53,9 +54,9 @@ function clearBeetle(save = base) {
 
 function standOnBeetleSpawn() {
   const { game, beetle } = clearBeetle()
-  expect(game.dispatch({ type: 'move', to: { x: 12, y: 25 } }).ok).toBe(true)
+  expect(game.dispatch({ type: 'move', to: at('field', 10, 5) }).ok).toBe(true)
   game.advance(500)
-  expect(game.snapshot().player).toMatchObject({ x: 12, y: 25 })
+  expect(game.snapshot().player).toMatchObject(at('field', 10, 5))
   return { game, beetle }
 }
 
@@ -64,8 +65,8 @@ it('擊殺甲蟲後從生成點回城，返獵後重開保留玩家原位，甲�
   expect(game.dispatch(home).ok).toBe(true)
   expect(game.dispatch(back).ok).toBe(true)
   const reopened = load(game.save(new Date())!).snapshot()
-  expect(reopened.player).toMatchObject({ x: 12, y: 25 })
-  expect(reopened.monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: 24 }])
+  expect(reopened.player).toMatchObject(at('field', 10, 5))
+  expect(reopened.monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: at('field', 10, 4).y }])
 })
 
 const boss = { mapId: 'vault', ...spawnOf('vault', 'forge-colossus') }
@@ -128,8 +129,8 @@ const companions = [{ kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs:
 
 it('跨空間返獵只看地城生成點，不挪動與戶外玩家、傭兵或甲蟲座標相同的怪物', () => {
   const { regions, maps } = world.overland!
-  const homes = [{ x: 13, y: 9 }, { x: 13, y: 8 }, { x: 12, y: 25 }]
-  const dungeon = parseMap(Array<string>(28).fill('.'.repeat(16)), { x: 1, y: 1 }, homes.map(at => ({ kind: 'slag-golem', at })))
+  const homes = [at('town', 11, 9), at('town', 11, 8), at('field', 10, 5)]
+  const dungeon = parseMap(Array<string>(60).fill('.'.repeat(100)), { x: 1, y: 1 }, homes.map(at => ({ kind: 'slag-golem', at })))
   const scene = { ...world, overland: { regions, maps: { ...maps, dungeon } } }
   const game = arrive({ mapId: 'dungeon', ...homes[0] }, 0, { ...base, companions }, scene)
   expect(game.dispatch(home).ok).toBe(true)
@@ -137,7 +138,7 @@ it('跨空間返獵只看地城生成點，不挪動與戶外玩家、傭兵或�
   expect(game.snapshot().monsters).toContainEqual(expect.objectContaining({ ...homes[2], kind: 'ash-beetle' }))
   expect(game.dispatch(back).ok).toBe(true)
   const result = game.snapshot()
-  expect(result.player).toMatchObject({ x: 12, y: 9 })
+  expect(result.player).toMatchObject({ x: homes[0]!.x - 1, y: homes[0]!.y })
   expect(result.monsters.filter(m => !m.boss).slice(-3)).toMatchObject(homes)
 })
 
@@ -145,11 +146,11 @@ it('返獵傭兵站在甲蟲生成點，甲蟲重生到鄰格', () => {
   const { game, beetle } = clearBeetle({ ...base, companions })
   expect(game.dispatch(home).ok).toBe(true)
   expect(game.dispatch(back).ok).toBe(true)
-  expect(game.snapshot().companions).toMatchObject([{ x: 12, y: 25 }])
+  expect(game.snapshot().companions).toMatchObject([at('field', 10, 5)])
   expect(game.dispatch({ type: 'companion-command', companionId: 1, order: { kind: 'hold' } }).ok).toBe(true)
   game.advance(huntKinds['ash-beetle'].respawnMs!)
-  expect(game.snapshot().companions).toMatchObject([{ x: 12, y: 25 }])
-  expect(game.snapshot().monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: 24 }])
+  expect(game.snapshot().companions).toMatchObject([at('field', 10, 5)])
+  expect(game.snapshot().monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: at('field', 10, 4).y }])
 })
 
 it('回城重開後返獵，首領倒數到期避開生成點上的傭兵', () => {
@@ -213,7 +214,7 @@ it('解除追擊、保留卸戒前的記點，重新出城後只能記下新位�
   expect(game.dispatch(back)).toEqual({ ok: false, reason: 'ring-required' })
   expect(game.snapshot().hearthMark).toEqual(road)
   expect(game.dispatch({ type: 'equip', slot: 'ring', itemId: 'hearth-ring' }).ok).toBe(true)
-  expect(game.dispatch({ type: 'move', to: { x: 13, y: 21 } }).ok).toBe(true)
+  expect(game.dispatch({ type: 'move', to: at('field', 11, 1) }).ok).toBe(true)
   game.advance(6000)
   expect(game.dispatch(back).ok).toBe(false)
   expect(game.dispatch(home).ok).toBe(true)

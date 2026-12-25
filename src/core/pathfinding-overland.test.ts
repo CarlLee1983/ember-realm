@@ -1,22 +1,23 @@
 import { expect, it } from 'vitest'
 import { huntWorld } from '../data/hunts'
 import { inSafeZone, parseMap, portalAt } from './map'
-import { physicalMap, withOverland } from './overland'
+import { physicalMap, toWorld, withOverland } from './overland'
 import { Pathfinder } from './pathfinding'
 
 const world = withOverland(huntWorld)
 const map = physicalMap(world, 'town')
+const at = (mapId: string, x: number, y: number) => toWorld(world, mapId, { x, y })
 
 it('戶外只在明確指定時踏上副本門，傳統地圖仍可穿過', () => {
-  const gate = { x: 13, y: 75 }
-  const from = { x: 13, y: 74 }
-  const beyond = { x: 13, y: 76 }
+  const gate = at('field', 11, 55)
+  const from = at('field', 11, 54)
+  const beyond = at('field', 11, 56)
   expect(portalAt(map, gate)?.to).toBe('dungeon')
   const player = new Pathfinder(map, { avoidPortals: true })
   expect(player.findNearest(from, gate)).toEqual([gate])
   const route = player.findNearest(from, beyond)
   expect(route.some(tile => portalAt(map, tile))).toBe(false)
-  expect(route.at(-1)).toEqual({ x: 12, y: 76 })
+  expect(route.at(-1)).toEqual(at('field', 10, 56))
   const corridor = parseMap(['...'], { x: 0, y: 0 }, [], {
     portals: [{ at: { x: 1, y: 0 }, to: 'next', arrival: { x: 0, y: 0 } }],
   })
@@ -42,8 +43,9 @@ it('跨越兩段新道路到峽谷，中途不經副本或 NPC', () => {
   expect(path.at(-1)).toEqual(far)
   expect(path.some(tile => portalAt(map, tile))).toBe(false)
   for (const { at } of map.npcs) expect(player.reaches(map.spawn, at)).toBe(false)
-  expect(player.findNearest(map.spawn, { x: 24, y: 19 }).at(-1)).toEqual({ x: 24, y: 18 })
-  expect(player.findNearest(map.spawn, { x: 82, y: 132 }).at(-1)).toEqual({ x: 46, y: 161 })
+  expect(player.findNearest(map.spawn, at('town', 22, 19)).at(-1)).toEqual(at('town', 22, 18))
+  // 點在灰冠堡北面的斷崖上，走到最近的堡內格。
+  expect(player.findNearest(map.spawn, at('keep', 46, -28)).at(-1)).toEqual(at('keep', 46, 1))
 })
 
 it('安全區隔開獵場，怪物只能走到本側道路末端', () => {
@@ -53,7 +55,7 @@ it('安全區隔開獵場，怪物只能走到本側道路末端', () => {
   expect(monster.reaches(from, to)).toBe(false)
   const path = monster.findNearest(from, to)
   expect(path.some(tile => inSafeZone(map, tile))).toBe(false)
-  expect(path.at(-1)).toEqual({ x: 12, y: 79 })
+  expect(path.at(-1)).toEqual(at('field', 10, 59))
 })
 
 it('孤島不可斜切；等距先選路程短的，再按列、欄決定', () => {

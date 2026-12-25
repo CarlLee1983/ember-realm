@@ -279,13 +279,13 @@ test('樹冠擋住角色時淡出並讓點擊穿透，角色離開後恢復遮�
   expect(obscuresActor(front, project({ x: 1, y: 6 }))).toBe(false)
 })
 
-test('荒原首領旁的四格深坑共用岩壁，只沿外圈鋪碎石', () => {
+test('荒原的四格深坑共用岩壁，只沿外圈鋪碎石', () => {
   const { wastes } = world.maps
-  const edges = pitEdges(wastes, { x: 8, y: 48 })
+  const edges = pitEdges(wastes, { x: 30, y: 6 })
   expect(edges).toEqual(expect.arrayContaining([[-1, 0], [0, -1]]))
   expect(edges).toHaveLength(2)
-  expect(pitEdges(wastes, { x: 9, y: 49 })).toEqual(expect.arrayContaining([[1, 0], [0, 1]]))
-  expect(pitEdges(wastes, { x: 7, y: 48 })).toEqual([])
+  expect(pitEdges(wastes, { x: 31, y: 7 })).toEqual(expect.arrayContaining([[1, 0], [0, 1]]))
+  expect(pitEdges(wastes, { x: 29, y: 6 })).toEqual([])
 })
 
 test('地形紋理鍵完整對應 30 張高解析地磚與四種連續材質', () => {
@@ -334,9 +334,9 @@ test('深坑遠側與近側沿用有透明輪廓的完整岩石', () => {
       stones.push(args)
     },
   } as unknown as CanvasRenderingContext2D
-  paintPit(ctx, world.maps.wastes, { x: 8, y: 48 }, rock)
+  paintPit(ctx, world.maps.wastes, { x: 30, y: 6 }, rock)
   expect(stones).toHaveLength(12)
-  paintPit(ctx, world.maps.wastes, { x: 9, y: 49 }, rock)
+  paintPit(ctx, world.maps.wastes, { x: 31, y: 7 }, rock)
   expect(stones).toHaveLength(24)
   expect(opacity.every(a => a > .4 && a < .9)).toBe(true)
   expect(new Set(stones.map(args => args[2])).size).toBeGreaterThan(8)
@@ -378,7 +378,7 @@ test('礦坑的零散障礙是採掘設備或礦石，沒有可通行的拱門�
 })
 
 test('四格深坑共用一個坑口，只在兩側各畫兩段向下的岩層', () => {
-  const pits = [{ x: 8, y: 48 }, { x: 9, y: 48 }, { x: 8, y: 49 }, { x: 9, y: 49 }]
+  const pits = [{ x: 30, y: 6 }, { x: 31, y: 6 }, { x: 30, y: 7 }, { x: 31, y: 7 }]
   const stone = { width: 1536, height: 768 } as HTMLImageElement
   const noop = () => {}
   let clips = 0, cells = 0

@@ -11,7 +11,7 @@ import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
 import { dropLoot } from './ground-items'
 import { createGame } from './game'
-import { withOverland } from './overland'
+import { toWorld, withOverland } from './overland'
 import { mulberry32 } from './random'
 import { parseSave, type SaveData } from './save'
 import { createSession } from './session'
@@ -19,6 +19,7 @@ import { buildSave } from './snapshot'
 import { die } from './travel'
 
 const world = withOverland(huntWorld)
+const at = (mapId: string, x: number, y: number) => toWorld(world, mapId, { x, y })
 const options = { world, monsterKinds: huntKinds, items, classes, skills, weaponTypes, equipmentSlots, enhancement: enhancementData, quests }
 function load(save: SaveData) {
   return createGame({ ...options, random: mulberry32(17), save })
@@ -30,12 +31,12 @@ it('戶外只顯示同空間的掉落，兩段新路都可存回原區，錯區�
   const gold = { remainingMs: 1500, loot: { kind: 'gold' as const, amount: 7 } }
   save.groundItems = [
     { ...gold, mapId: 'field', x: 9, y: 59 },
-    { ...gold, mapId: 'wastes', x: 14, y: 55 },
+    { ...gold, mapId: 'wastes', x: 96, y: 1 },
     { ...gold, mapId: 'dungeon', ...huntWorld.maps.dungeon.spawn },
     { ...gold, mapId: 'town', x: 9, y: 79 },
   ]
   const game = load(save)
-  expect(game.snapshot().groundItems).toMatchObject([{ x: 11, y: 79 }, { x: 16, y: 159 }])
+  expect(game.snapshot().groundItems).toMatchObject([at('field', 9, 59), at('wastes', 96, 1)])
   expect(game.snapshot().spaceId).toBe('overland')
   expect(game.save(new Date(0))!.groundItems).toEqual(save.groundItems.slice(0, 3))
   expect(game.dispatch({ type: 'pick-up', groundItemId: 3 })).toEqual({ ok: false, reason: 'ground-item-not-found' })
@@ -44,9 +45,9 @@ it('戶外只顯示同空間的掉落，兩段新路都可存回原區，錯區�
 })
 
 it.each([
-  { mapId: 'field', x: 9, y: 59, wx: 11, wy: 79, next: 'ferry', nx: 9 },
-  { mapId: 'wastes', x: 14, y: 55, wx: 16, wy: 159, next: 'keep', nx: 16 },
-])('$mapId 路上手丟道具後讀檔，能從相鄰據點撿回', ({ mapId, x, y, wx, wy, next, nx }) => {
+  { mapId: 'field', x: 9, y: 59, next: 'ferry', into: { x: 9, y: 0 } },
+  { mapId: 'wastes', x: 96, y: 1, next: 'keep', into: { x: 0, y: 11 } },
+])('$mapId 路上手丟道具後讀檔，能從相鄰據點撿回', ({ mapId, x, y, next, into }) => {
   const save = zoneFixture('warden', 'rust-waste')
   save.player = { mapId, x, y }
   const game = load(save)
@@ -56,19 +57,20 @@ it.each([
   expect(saved.player).toEqual(save.player)
   expect(saved.groundItems).toMatchObject([{ mapId, x, y }])
   const resumed = load(saved)
-  expect(resumed.dispatch({ type: 'move', to: { x: wx, y: wy + 1 } })).toEqual({ ok: true })
+  const target = at(next, into.x, into.y)
+  expect(resumed.dispatch({ type: 'move', to: target })).toEqual({ ok: true })
   resumed.advance(600)
-  expect(resumed.save(new Date(0))!.player).toEqual({ mapId: next, x: nx, y: 0 })
-  expect(resumed.snapshot()).toMatchObject({ mapId: next, player: { x: wx, y: wy + 1 }, groundItems: [{ x: wx, y: wy }] })
+  expect(resumed.save(new Date(0))!.player).toEqual({ mapId: next, ...into })
+  expect(resumed.snapshot()).toMatchObject({ mapId: next, player: target, groundItems: [at(mapId, x, y)] })
   expect(resumed.dispatch({ type: 'pick-up', groundItemId: 1 })).toEqual({ ok: true })
-  resumed.advance(100)
+  resumed.advance(600)
   expect(resumed.drainEvents()).toContainEqual(expect.objectContaining({ type: 'picked-up', groundItemId: 1 }))
   expect(resumed.snapshot().groundItems).toEqual([])
 })
 
 it('怪物掉落記在怪物所在區，死亡掉裝回城後仍留在死亡格', () => {
   const save = zoneFixture('warden', 'rust-waste')
-  save.player = { mapId: 'wastes', x: 14, y: 55 }
+  save.player = { mapId: 'wastes', x: 96, y: 1 }
   save.casualMode = false
   const session = createSession({ ...options, random: () => 0, save })
   const moth = session.monsters.find(m => m.kind === 'hunt-ash-moth')!
@@ -77,9 +79,9 @@ it('怪物掉落記在怪物所在區，死亡掉裝回城後仍留在死亡格'
   const saved = buildSave(session, new Date(0))!
   expect(saved.groundItems).toMatchObject([
     { mapId: 'field', x: 2, y: 5 },
-    { mapId: 'wastes', x: 14, y: 55, remainingMs: session.deathRules.gearLifetimeMs },
+    { mapId: 'wastes', x: 96, y: 1, remainingMs: session.deathRules.gearLifetimeMs },
   ])
-  expect(load(saved).snapshot().groundItems).toMatchObject([{ x: 4, y: 25 }, { x: 16, y: 159 }])
+  expect(load(saved).snapshot().groundItems).toMatchObject([at('field', 2, 5), at('wastes', 96, 1)])
 })
 
 it('未啟用戶外時維持原快照，副本只顯示原始在地座標', () => {

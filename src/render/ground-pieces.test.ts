@@ -7,12 +7,13 @@ import { groundBounds } from './map-decor'
 
 const big = Object.entries(world.maps).filter(([, map]) => map.width >= 72 || map.height >= 72)
 
-test('邊長 72 格起的地圖才把地面切塊，而且都是虛空一片漆黑的地城樓層', () => {
+test('邊長 72 格起的地圖才把地面切塊；室內的大圖都是虛空一片漆黑的地城樓層', () => {
   expect(big.map(([id]) => id)).toEqual(expect.arrayContaining(['foundry', 'vault']))
   for (const [id, map] of Object.entries(world.maps)) {
     expect(groundPieces(map).length > 0, id).toBe(map.width >= 72 || map.height >= 72)
   }
-  for (const [id] of big) expect(underground.has(id), id).toBe(true)
+  // 戶外圖由地景串流鋪底，不看這個切塊。
+  for (const [id] of big) if (!world.outdoors?.[id]) expect(underground.has(id), id).toBe(true)
 })
 
 test.each(big)('%s 的地面切塊不超過 1024 像素，落在外接矩形內的整數像素上', (_, map) => {

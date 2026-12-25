@@ -1,7 +1,7 @@
 import { parseMap } from '../core/map'
 
 /**
- * 第五區熄火礦坑 1F（表層礦道，危險）：全封閉地下礦坑迷宮，南北礦道連接鏽蝕荒原與灰冠堡，
+ * 第五區熄火礦坑 1F（表層礦道，危險）：全封閉地下礦坑迷宮，南北礦道兩端都接鏽蝕荒原，南端出口在山脊東側、灰冠堡西門外，
  * 東側石階深入 2F 深井礦軌。全層僅配置淺層 6 種坑道生物（見 src/data/zones.ts），無深層怪與首領。
  */
 export const mineMap = parseMap(
@@ -92,10 +92,10 @@ export const mineMap = parseMap(
     entrance: { x: 11, y: 1 },
     bossSpawns: [],
     portals: [
-      { at: { x: 11, y: 0 }, to: 'wastes', arrival: { x: 11, y: 50 } },
-      { at: { x: 12, y: 0 }, to: 'wastes', arrival: { x: 12, y: 50 } },
-      { at: { x: 11, y: 51 }, to: 'keep', arrival: { x: 13, y: 1 } },
-      { at: { x: 12, y: 51 }, to: 'keep', arrival: { x: 14, y: 1 } },
+      { at: { x: 11, y: 0 }, to: 'wastes', arrival: { x: 42, y: 42 } },
+      { at: { x: 12, y: 0 }, to: 'wastes', arrival: { x: 43, y: 42 } },
+      { at: { x: 11, y: 51 }, to: 'wastes', arrival: { x: 73, y: 21 } },
+      { at: { x: 12, y: 51 }, to: 'wastes', arrival: { x: 74, y: 21 } },
       { at: { x: 25, y: 25 }, to: 'shaft', arrival: { x: 3, y: 3 } },
     ],
   },

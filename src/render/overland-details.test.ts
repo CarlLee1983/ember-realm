@@ -46,6 +46,17 @@ test('paintWastesDetails 強化碎石帶、道路石轍、依附殘骸與鏽冠�
   expect(calls.filter(c => c.kind === 'grad').length).toBeGreaterThan(30)
 })
 
+test('首領巢穴的焦痕跟著首領生成點，不寫死座標', () => {
+  const map = world.maps.wastes
+  const [boss] = map.bossSpawns
+  const { ctx } = mockCtx()
+  let cracks = 0
+  ctx.stroke = () => { cracks++ }
+  paintWastesDetails(ctx, map, staticGround(map, 'wastes').filter(c => c.tile.x === boss!.at.x && c.tile.y === boss!.at.y), atlas)
+  // 王座周圍八道裂痕。
+  expect(cracks).toBe(8)
+})
+
 test('paintWastesPitAccents 只在 wastes 深坑格補上暖塵霧漸層與融合碎石', () => {
   const { ctx, calls } = mockCtx()
   paintWastesPitAccents(ctx, world.maps.wastes, staticGround(world.maps.wastes, 'wastes'), atlas)
@@ -63,7 +74,8 @@ test('paintEntranceApron 只替野外地城拱門與荒原礦坑坑口烘焙地�
 
   const { ctx: wCtx, calls: wCalls } = mockCtx()
   paintEntranceApron(wCtx, world.maps.wastes, world.maps.wastes.portals)
-  expect(wCalls.filter(c => c.kind === 'grad').length).toBe(3)
+  // 礦坑南北兩口各三層。
+  expect(wCalls.filter(c => c.kind === 'grad').length).toBe(6)
 
   // 安全區（據點城門）不畫野外土坡
   const { ctx: tCtx, calls: tCalls } = mockCtx()
