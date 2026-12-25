@@ -19,7 +19,7 @@ import { npcSnapshot, type NpcSnapshot } from './npcs'
 import { questSnapshots, savedQuests, type QuestSnapshot } from './quest-state'
 import type { Rates } from './rates'
 import { reputationTier } from './reputation'
-import { dungeonLayoutVersion, experienceCurveVersion, saveVersion, type SaveData } from './save'
+import { dungeonLayoutVersion, experienceCurveVersion, mineLayoutVersion, saveVersion, type SaveData } from './save'
 import { savedCompanions, savedForm } from './save-companions'
 import { attributesOf, bonusesFor, classOf, statsWith, type Session } from './session'
 import { captureResumeEffects } from './resume-effects'
@@ -188,6 +188,7 @@ export function buildSave(s: Session, savedAt: Date): SaveData | null {
     version: saveVersion,
     experienceCurveVersion,
     dungeonLayoutVersion,
+    mineLayoutVersion,
     // 提示還在事件流裡（場景還沒載入完）就寫檔，例如關閉分頁：旗標要留著。
     ...(s.events.some(event => event.type === 'dungeon-layout-moved') ? { layoutMoveNotice: true as const } : {}),
     savedAt: savedAt.toISOString(),

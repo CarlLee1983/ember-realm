@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { serializeSave, type SaveData } from '../core/save'
+import { dungeonLayoutVersion, serializeSave, type SaveData } from '../core/save'
 import { huntGear, loadSaved, oldSave } from '../core/test-old-saves'
 import { landing } from '../core/test-places'
 import { classes } from '../data/classes'
@@ -62,4 +62,32 @@ it('匯入舊的單角色備份得到同樣結果', () => {
   expect(storage.items.has(saveStorageKey)).toBe(true)
   expect(play(open(), '甲')).toBe(1)
   expect(play(open(), '甲')).toBe(0)
+})
+
+it('礦坑舊名冊：先玩甲並存檔、重新載入後才選乙，乙仍看得到自己的提示，看過就不重複', () => {
+  const mineEntrance = { mapId: 'mine', ...landing('wastes', 'mine') }
+  const oldMineHero = (name: string): SaveData => {
+    const { mineLayoutVersion: _, ...base } = oldSave({ dungeonLayoutVersion })
+    return { ...base, character: { ...base.character, name }, player: { mapId: 'mine', x: 0, y: 0 } }
+  }
+  const [first, second] = [oldMineHero('甲'), oldMineHero('乙')].map(({ storage: _, ...save }) => save)
+  const roster = JSON.stringify({
+    format: 'ember-realm-roster', version: 1, revision: 3, selected: 'hero-1',
+    characters: [{ id: 'hero-1', save: first }, { id: 'hero-2', save: second }], storage: [],
+  })
+  const storage = memoryStorage({ [rosterStorageKey]: roster })
+  const open = () => createSaveStore(storage, classes, huntGear)
+  const playMine = (store: SaveStore, name: string) => {
+    const save = store.choose(store.roster().findIndex(hero => hero.character.name === name))!
+    const game = loadSaved(save)
+    const notices = game.drainEvents().filter(event => event.type === 'dungeon-layout-moved').length
+    expect(game.snapshot()).toMatchObject({ mapId: 'mine', player: landing('wastes', 'mine') })
+    store.write(game.save(new Date(0))!)
+    return notices
+  }
+  expect(playMine(open(), '甲')).toBe(1)
+  expect(playMine(open(), '乙')).toBe(1)
+  expect(playMine(open(), '甲')).toBe(0)
+  expect(playMine(open(), '乙')).toBe(0)
+  expect(open().roster().map(save => save.player)).toEqual([mineEntrance, mineEntrance])
 })

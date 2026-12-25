@@ -3,7 +3,7 @@ import { classes } from '../data/classes'
 import { huntId, huntWorld } from '../data/hunts'
 import { isWalkable, portalAt, type Tile } from './map'
 import { physicalMap, toWorld, withOverland } from './overland'
-import { dungeonLayoutVersion, parseSave, parseSaveText, relocateLayout, serializeSave, type SaveData } from './save'
+import { dungeonLayoutVersion, mineLayoutVersion, parseSave, parseSaveText, relocateLayout, serializeSave, type SaveData } from './save'
 import { huntGear, loadSaved, oldSave, townSpawn } from './test-old-saves'
 import { landing } from './test-places'
 import { mapOf } from './world'
@@ -188,19 +188,79 @@ describe('舊進度搬到同層入口', () => {
     expect(combined.maps.field.entrance).toEqual({ x: 11, y: 2 })
     expect(physicalMap(combined, 'field').entrance).toEqual(toWorld(combined, 'field', { x: 11, y: 2 }))
     expect(physicalMap(combined, 'mine').entrance).toEqual(landing('wastes', 'mine'))
-    expect(physicalMap(combined, 'shaft').entrance).toEqual({ x: 3, y: 3 })
-    expect(physicalMap(combined, 'core').entrance).toEqual({ x: 3, y: 3 })
+    expect(physicalMap(combined, 'shaft').entrance).toEqual(landing('mine', 'shaft'))
+    expect(physicalMap(combined, 'core').entrance).toEqual(landing('shaft', 'core'))
   })
 
   it('relocateLayout 搬移指定地圖組時只對被移動的角色設提示旗標，缺少入口時直接丟錯', () => {
     const base = read(oldSave({ player: { mapId: 'mine', x: 5, y: 5 }, groundItems: [{ mapId: 'core', x: 10, y: 10, remainingMs: 5000, loot: gold }] }))
     relocateLayout(base, huntGear.world, new Set(['mine', 'shaft', 'core']))
     expect(base.player).toEqual({ mapId: 'mine', ...landing('wastes', 'mine') })
-    expect(base.groundItems).toEqual([{ mapId: 'core', x: 3, y: 3, remainingMs: 5000, loot: gold }])
+    expect(base.groundItems).toEqual([{ mapId: 'core', ...landing('shaft', 'core'), remainingMs: 5000, loot: gold }])
     expect(base.layoutMoveNotice).toBe(true)
 
     const noEntrance = { ...huntGear.world, maps: { ...huntGear.world.maps, mine: { ...huntGear.world.maps.mine, entrance: undefined } } }
     const other = read(oldSave({ player: { mapId: 'mine', x: 5, y: 5 } }))
     expect(() => relocateLayout(other, noEntrance, new Set(['mine']))).toThrow('世界資料沒有 mine 的入口')
+  })
+})
+
+const mineFloors = [['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core']] as const
+
+function oldMineSave(changes: Partial<SaveData> = {}): SaveData {
+  const { mineLayoutVersion: _, ...base } = oldSave({ dungeonLayoutVersion })
+  return { ...base, ...changes }
+}
+
+describe('熄火礦坑舊進度搬到同層入口', () => {
+  it.each(mineFloors)('從 %s 走進 %s：舊座標不論可走或在牆裡都到落腳點，只搬一次', (from, to) => {
+    for (const old of Object.values(oldTiles(from, to))) {
+      const save = read(oldMineSave({ player: { mapId: to, ...old } }))
+      expect(save.player).toEqual({ mapId: to, ...landing(from, to) })
+      expect(save.mineLayoutVersion).toBe(mineLayoutVersion)
+      expect(save.layoutMoveNotice).toBe(true)
+      expect(loadSaved(save).snapshot()).toMatchObject({ mapId: to, player: landing(from, to) })
+    }
+    const walked = { mapId: to, ...oldTiles(from, to).walkable }
+    const again = parseSaveText(serializeSave({ ...read(oldMineSave()), player: walked }), classes, huntGear)
+    expect(again).toMatchObject({ ok: true, save: { player: walked } })
+  })
+
+  it('死在礦坑、人在爐火鎮：掉落物與記點移到各層入口並保留剩餘時間與首領倒數，不提示', () => {
+    const groundItems = mineFloors.map(([from, to], index) => (
+      { mapId: to, ...oldTiles(from, to)[index === 0 ? 'walkable' : 'wall'], remainingMs: 200_000 + index, loot: gold }
+    ))
+    const hearthMark = { mapId: 'shaft', ...oldTiles('mine', 'shaft').wall }
+    const bossRespawns = { 'mine-boss': 300_000, [huntId('ivory-quill')]: 60_000 }
+
+    const save = read(oldMineSave({ groundItems, resumeEffects: { buffs: [], cooldowns: [], hearthMark }, bossRespawns }))
+
+    expect(save.groundItems).toEqual(mineFloors.map(([from, to], index) => (
+      { mapId: to, ...landing(from, to), remainingMs: 200_000 + index, loot: gold }
+    )))
+    expect(save.resumeEffects?.hearthMark).toEqual({ mapId: 'shaft', ...landing('mine', 'shaft') })
+    expect(save.layoutMoveNotice).toBeUndefined()
+    expect(moved(loadSaved(save))).toEqual([])
+    expect(loadSaved(save).save(new Date())!.bossRespawns).toEqual(bossRespawns)
+  })
+
+  it('與 dungeonLayoutVersion 和 experienceCurveVersion 各自獨立判斷', () => {
+    const dungeonTile = { mapId: 'dungeon', ...oldTiles('field', 'dungeon').walkable }
+    const mineTile = { mapId: 'mine', ...oldTiles('wastes', 'mine').walkable }
+
+    // 只缺 mineLayoutVersion：地城角色不動，礦坑角色搬到入口。
+    const mineOnlyDungeon = read(oldMineSave({ player: dungeonTile }))
+    expect(mineOnlyDungeon.player).toEqual(dungeonTile)
+    expect(mineOnlyDungeon.layoutMoveNotice).toBeUndefined()
+    expect(mineOnlyDungeon.mineLayoutVersion).toBe(mineLayoutVersion)
+
+    const mineOnlyMine = read(oldMineSave({ player: mineTile }))
+    expect(mineOnlyMine.player).toEqual({ mapId: 'mine', ...landing('wastes', 'mine') })
+    expect(mineOnlyMine.layoutMoveNotice).toBe(true)
+
+    // 只缺 dungeonLayoutVersion（已有 mineLayoutVersion）：礦坑角色不動。
+    const dungeonOnlyMine = read(oldSave({ player: mineTile }))
+    expect(dungeonOnlyMine.player).toEqual(mineTile)
+    expect(dungeonOnlyMine.layoutMoveNotice).toBeUndefined()
   })
 })

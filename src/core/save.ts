@@ -23,6 +23,7 @@ import { deriveStats } from './stats'
 export const saveVersion = 8
 export const experienceCurveVersion = 2
 export const dungeonLayoutVersion = 2
+export const mineLayoutVersion = 1
 
 // 正式配備最輕 0.5，負重上限約 800。預留換裝、掉落與舊存檔餘裕，
 // 防止少數合併紀錄在還原背包或拾取時展開成巨型陣列。倉庫另按實際格數檢查。
@@ -133,6 +134,8 @@ const saveObjectFor = (classes: Classes) =>
     experienceCurveVersion: z.literal(experienceCurveVersion).optional(),
     /** 沒有這個欄位的存檔，地城座標還是舊格局的，讀入時搬到入口（見 parseSave）。 */
     dungeonLayoutVersion: z.literal(dungeonLayoutVersion).optional(),
+    /** 沒有這個欄位的存檔，熄火礦坑三層座標還是舊格局的，讀入時搬到入口（見 parseSave）。 */
+    mineLayoutVersion: z.literal(mineLayoutVersion).optional(),
     /** 這個角色被搬過、還沒看到提示；提示事件被取走後寫出的存檔就不再帶它。名冊會把其他角色原樣寫回，所以要跟著角色存。 */
     layoutMoveNotice: z.literal(true).optional(),
     /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
@@ -260,6 +263,7 @@ function migrateTempleExit(tile: SaveData['player']) {
 // 換了格局的地城圖，值是玩家從哪張圖走進來；地圖尚未宣告 entrance 時，回退查該圖通往它的切換點 arrival。
 const dungeonEntrances: Readonly<Record<string, string>> = { dungeon: 'field', crypt: 'foundry', vault: 'crypt' }
 const relaidDungeons: ReadonlySet<string> = new Set(Object.keys(dungeonEntrances))
+const relaidMine: ReadonlySet<string> = new Set(['mine', 'shaft', 'core'])
 
 /** maps 裡列出的圖，舊座標一律搬到入口（優先讀 GameMap.entrance，缺省才回退舊切換點表）；回傳有沒有搬。查不到入口是地圖資料錯誤，直接丟出。 */
 function moveToEntrance(tile: SaveData['player'], world: World, maps: ReadonlySet<string>): boolean {
@@ -315,6 +319,10 @@ export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveP
   if (save.dungeonLayoutVersion === undefined) {
     relocateLayout(save, gear.world, relaidDungeons)
     save.dungeonLayoutVersion = dungeonLayoutVersion
+  }
+  if (save.mineLayoutVersion === undefined) {
+    relocateLayout(save, gear.world, relaidMine)
+    save.mineLayoutVersion = mineLayoutVersion
   }
   return { ok: true, save }
 }
