@@ -1,10 +1,12 @@
 import { inRect, isWalkable, terrainAt, type GameMap, type Point, type Tile, type Terrain } from '../core/map'
-import { outdoorRegions, regionAt, toLocal } from '../core/overland'
+import { outdoorRegions, regionAt, toLocal, toWorld } from '../core/overland'
 import type { World } from '../core/world'
 import { floorTheme } from './floors'
 import { project, TILE, unproject } from './iso'
-import { planLandmarks } from './map-decor'
+import { planLandmarks, seaMarks } from './map-decor'
 import { bleed, span, type Chunk } from './landscape-stream'
+import { planGates } from './settlement-gates'
+import { coastMaps } from './watercourse'
 
 type Cell = { id: string; tile: Tile; local: Tile; owned: boolean }
 type Ground = Cell & { terrain: Terrain; city: boolean }
@@ -22,10 +24,40 @@ export function staticBuildings(map: GameMap, id: string): Building[] {
 
 type Region = ReturnType<typeof outdoorRegions>[number]
 
+/** 離這一格最近的地區（棋盤距離），圖外的地貌跟著它。 */
+function nearestRegion(regions: readonly Region[], { x, y }: Tile) {
+  let gap = Infinity, nearest = regions[0]
+  for (const r of regions) {
+    const d = Math.max(r.x - x, x - r.x - r.width + 1, r.y - y, y - r.y - r.height + 1)
+    if (d < gap) { gap = d; nearest = r }
+  }
+  return { region: nearest, gap }
+}
+
+// 水岸規劃以 terrain 為鍵快取，每次回戶外都要拿到同一份。
+const shores = new WeakMap<GameMap['terrain'], GameMap['terrain']>()
+
+/** 海岸地區外圍的格子畫成海：實體圖把各區以外都填成峭壁，只給畫面用的這份改成水。 */
+export function withCoast(world: World, map: GameMap): GameMap {
+  let terrain = shores.get(map.terrain)
+  if (!terrain) {
+    const regions = outdoorRegions(world)
+    terrain = map.terrain.map((row, y) => row.map((kind, x) => {
+      const { region, gap } = nearestRegion(regions, { x, y })
+      return gap > 0 && coastMaps.has(region.id) ? 'water' : kind
+    }))
+    shores.set(map.terrain, terrain)
+  }
+  return { ...map, terrain }
+}
+
 /** 視野到達地區時才規劃其方陣；原點與室內配置沿用在地格，牆面則以實際通行格為準。 */
 export class LandscapeLayout {
   private readonly plans = new Map<string, ReturnType<typeof planLandmarks>>()
-  constructor(readonly world: World, private readonly map: GameMap) {}
+  private readonly gates: ReturnType<typeof planGates>
+  constructor(readonly world: World, private readonly map: GameMap) {
+    this.gates = planGates(world).map(gate => ({ ...gate, center: toWorld(world, gate.id, gate.center) }))
+  }
 
   private plan(r: Region) {
     let result = this.plans.get(r.id)
@@ -42,7 +74,7 @@ export class LandscapeLayout {
   section(chunk: Chunk) {
     const near = (at: Point, pad = 0) => at.x >= chunk.x - pad && at.x < chunk.x + span + pad
       && at.y >= chunk.y - pad && at.y < chunk.y + span + pad
-    const ground: Ground[] = [], buildings: Building[] = [], exterior: Tile[] = []
+    const ground: Ground[] = [], buildings: Building[] = [], exterior: Tile[] = [], sea: Tile[] = []
     const visible = new Set<string>()
     const regions = outdoorRegions(this.world)
     // 反投影為包住畫布與光暈的格座標範圍，不逐塊巡覽整個物理世界。
@@ -58,6 +90,16 @@ export class LandscapeLayout {
         const tile = { x, y }, at = project(tile)
         const terrain = terrainAt(this.map, tile)
         const region = regions.find(r => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height)
+        const outer = region ? undefined : nearestRegion(regions, tile).region
+        if (outer && coastMaps.has(outer.id)) {
+          // 海岸外圍是海，超出實體圖也一樣；擱著礁岩或海上物件的畫布才找得到它那一格。
+          sea.push(tile)
+          if (near(at, 60 + bleed)) {
+            visible.add(outer.id)
+            ground.push({ id: outer.id, tile, local: toLocal(this.world, outer.id, tile), terrain: 'water', owned: near(at), city: false })
+          }
+          continue
+        }
         if (!terrain || (!region && terrain === 'cliff')) {
           exterior.push(tile)
           continue
@@ -78,7 +120,8 @@ export class LandscapeLayout {
         if (near(center, halo)) buildings.push({ tile, id: r.id, local, size: local.size, owned: near(center) })
       }
     }
-    return { chunk, ground, buildings, exterior, regions: regions.filter(r => visible.has(r.id)),
+    return { chunk, ground, buildings, exterior, sea, gates: this.gates.filter(gate => near(project(gate.center))),
+      regions: regions.filter(r => visible.has(r.id)),
       portals: this.map.portals.filter(p => near(project(p.at))) }
   }
 }
@@ -193,6 +236,37 @@ function harmonizedExteriorSprite(src: HTMLImageElement, tone: ExteriorTone): HT
 
 const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
+/** 外海零星的礁岩。離可走格與海上物件都留一段水面，才不像踩得上去的陸地。 */
+export function paintReefs(ctx: CanvasRenderingContext2D, section: LandscapeSection, world: World,
+  map: GameMap, image: (key: string) => HTMLImageElement) {
+  const marks = outdoorRegions(world).flatMap(r => seaMarks(r.id).map(mark => ({ x: r.x + mark.x, y: r.y + mark.y })))
+  for (const { x, y } of section.sea) {
+    const seed = (Math.imul(x + 101, 73856093) ^ Math.imul(y + 67, 19349663)) >>> 0
+    if (seed % 100 >= 4) continue
+    const clear = (dx: number, dy: number) => !isWalkable(map, { x: x + dx, y: y + dy })
+    if (![-3, -2, -1, 0, 1, 2, 3].every(dx => [-3, -2, -1, 0, 1, 2, 3].every(dy => clear(dx, dy)))) continue
+    if (marks.some(mark => Math.max(Math.abs(mark.x - x), Math.abs(mark.y - y)) < 5)) continue
+    const rocks = image('props/bank-flora')
+    const w = rocks.width / 3, h = rocks.height / 2
+    const at = project({ x, y })
+    const width = 34 + (seed >>> 8) % 40, height = width * .75
+    ctx.save()
+    ctx.translate(at.x, at.y)
+    if (seed & 512) ctx.scale(-1, 1)
+    for (const reflected of [true, false]) {
+      ctx.save()
+      if (reflected) {
+        ctx.globalAlpha = .28
+        ctx.scale(1, -.5)
+      }
+      // 圖集下排中格是不帶草葉的深色岩塊。
+      ctx.drawImage(rocks, w, h, w, h, -width / 2, -height * .8, width, height)
+      ctx.restore()
+    }
+    ctx.restore()
+  }
+}
+
 /** 外圍的岩脊及遠景畫入地面。近處用克制錯開、融色埋土的低矮岩叢，後方沿山坡聚成林帶。 */
 export function paintExterior(ctx: CanvasRenderingContext2D, section: LandscapeSection, world: World,
   map: GameMap, image: (key: string) => HTMLImageElement) {
@@ -205,11 +279,7 @@ export function paintExterior(ctx: CanvasRenderingContext2D, section: LandscapeS
     const { x, y } = tile
     const seed = (Math.imul(x + 57, 73856093) ^ Math.imul(y + 41, 19349663)) >>> 0
     const grove = Math.sin(x * .61 + y * .27) + Math.cos(y * .73 - x * .31)
-    let d = Infinity, id = ''
-    for (const r of regions) {
-      const gap = Math.max(r.x - x, x - r.x - r.width + 1, r.y - y, y - r.y - r.height + 1)
-      if (gap < d) { d = gap; id = r.id }
-    }
+    const { region: { id }, gap: d } = nearestRegion(regions, tile)
     const dry = id === 'canyon' || floorTheme(id) === 'wastes' || id === 'keep'
     const lip = directions.find(([dx, dy]) => isWalkable(map, { x: x + dx, y: y + dy }))
     // 第二排必須連到外緣，不能隔著區內峭壁在後方冒出一格獨立岩台。

@@ -37,7 +37,16 @@ const scenery: Record<string, readonly string[]> = {
 /** 水面上的導引物只參與前景淡出，不把航道或可看穿的水格算成牆。 */
 export function seaMarks(id: string): readonly (Tile & { key: string, size: number, tilt?: number })[] {
   if (id === 'tower') return beaconLamps
+  // 西側棧橋外海礁岩上的回燈塔。
+  if (id === 'dock') return [{ x: -3, y: 18, key: 'reef-tower', size: 168 }]
+  // 兩座碼頭繫著渡船，船夫就站在旁邊。
+  if (id === 'ferry') return [
+    { x: 43, y: 2, key: 'far-sail', size: 120 },
+    { x: 41, y: 3, key: 'sea-lamp', size: 58 },
+  ]
   if (id === 'port') return [
+    { x: 27, y: 8, key: 'far-sail', size: 140 },
+    { x: 26, y: 13, key: 'sea-lamp', size: 63 },
     { x: 9, y: 1, key: 'sea-lamp', size: 63 },
     { x: 14, y: 1, key: 'sea-lamp', size: 63 },
     { x: 14, y: 22, key: 'pennant', size: 82 },
@@ -57,7 +66,7 @@ export function portalWarning(from: string, to: string) {
 export function decorImages(): readonly [string,string][] {
   const props = new Set([
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
-    'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
+    'sea-lamp', 'pennant', 'gate-stone', 'gate-harbour', 'reef-tower', 'far-sail', 'boat', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
     'portal', 'gate', 'well', 'forge-dead', 'cold-anvil', 'cinder-heap', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
     'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'stairwell-down-cave', 'stairwell-up-cave', 'iron-grate', 'wall-sconce', 'dungeon-bones', 'boss-arch', 'gate-frame',
     'field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance',

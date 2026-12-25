@@ -31,7 +31,7 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const prop of ['field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance']) {
     expect(urls).toContain(`/detail/props/${prop}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(69)
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(72)
   expect(new Set(urls).size).toBe(urls.length)
 })
 
@@ -517,4 +517,19 @@ test('光井兩側為斷牆與石柱，匯流處船刻朝望海臺、斷刃指�
     { x: 15, y: 28, key: 'blade', dy: -1 },
     { x: 15, y: 32.5, key: 'sail', dy: 1 },
   ])
+})
+
+test('兩座碼頭的渡船停在船夫旁的水面', () => {
+  for (const id of ['ferry', 'port']) {
+    const boatman = world.maps[id].npcs.find(npc => npc.role === 'ferryman')!
+    const marks = seaMarks(id)
+    for (const mark of marks) expect(world.maps[id].terrain[mark.y][mark.x]).toBe('water')
+    const boat = marks.find(mark => mark.key === 'far-sail')!
+    expect(Math.max(Math.abs(boat.x - boatman.at.x), Math.abs(boat.y - boatman.at.y))).toBeLessThanOrEqual(4)
+  }
+})
+
+test('回燈塔的礁岩立在船塢棧橋盡頭外海', () => {
+  const entry = world.maps.dock.portals.find(portal => portal.to === 'tower')!.at
+  expect(seaMarks('dock')).toEqual([{ x: entry.x - 4, y: entry.y + 1, key: 'reef-tower', size: 168 }])
 })

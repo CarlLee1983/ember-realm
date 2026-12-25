@@ -93,3 +93,8 @@ it.each([
   expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'player-died', mapId, grade }))
   expect(game.snapshot()).toMatchObject({ mapId: 'port', player: toWorld(world, 'port', { x: 11, y: 11 }), deathGrade: 'safe' })
 })
+
+it('引燈港北門的兩格是路面，官道接到鹽風灘不中斷', () => {
+  const port = huntWorld.maps.port
+  for (const { at } of port.portals.filter(portal => portal.to === 'shoal')) expect(port.terrain[at.y][at.x]).toBe('road')
+})
