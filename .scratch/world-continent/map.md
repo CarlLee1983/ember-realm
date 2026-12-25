@@ -13,7 +13,7 @@ Label: wayfinder:map
 - 內容全留，只改「世界怎麼擺、怎麼連」：不新增怪物與裝備，等級段不動；可以新增據點或把一區拆成多張圖。
 - 現況以 `src/data/zones.ts` 為準（2026-12-25 查）：四個據點（爐火鎮、餘燼渡、灰冠堡、引燈港）、十二個練功區、1–70 級；`AGENTS.md` 寫的八區三據點已過期，文件同步留給實作階段。
 - 連續戶外沿用 `src/core/overland.ts` 的縫合機制擴成二維，不換引擎；它現在把八張戶外圖疊成 86×290 格的空間（主線寬約 40，風鳴高地在右側）。
-- 地城四層迷宮（`.scratch/dungeon-scale/`）原樣保留，當作爐火鎮旁的地監；地城線的工單 18–30 已於 2026-12-25 併入 main（`c1a4aa9`，尚未發版），本分支還沒有這些改動，寫 spec 與實作前先併入 main；這張圖的規劃階段不碰 `src/data/`。
+- 地城四層迷宮（`.scratch/dungeon-scale/`）原樣保留，當作爐火鎮旁的地監；地城線的工單 18–30 已於 2026-12-25 併入 main（`c1a4aa9`，尚未發版），本分支也已併入（`7c8e1d9`）；這張圖的規劃階段不碰 `src/data/`。
 - 舊存檔要能繼續玩，角色、裝備與進度保留。
 - grilling 票同時呼叫 `grilling` 與 `domain-modeling`；prototype 票呼叫 `prototype`，另參考專案技能 `hd2d-world-builder`（只取布局與動線）與 `level-design`。
 - 工作區：分支 `world/continent`，worktree `/Users/carl/Dev/Carl/GameRepo/games/ember-realm-world`，從 `combat-feel/bow-and-cast-marks` 切出。
