@@ -91,8 +91,8 @@ export const templeMap = parseMap(
     entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'temple-boss', kind: 'dimlight-highpriest', at: { x: 26, y: 46 } }],
     portals: [
-      { at: { x: 11, y: 0 }, to: 'canyon', arrival: { x: 11, y: 50 } },
-      { at: { x: 12, y: 0 }, to: 'canyon', arrival: { x: 12, y: 50 } },
+      { at: { x: 11, y: 0 }, to: 'canyon', arrival: { x: 18, y: 59 } },
+      { at: { x: 12, y: 0 }, to: 'canyon', arrival: { x: 19, y: 59 } },
       { at: { x: 11, y: 51 }, to: 'port', arrival: { x: 11, y: 1 } },
       { at: { x: 12, y: 51 }, to: 'port', arrival: { x: 12, y: 1 } },
     ],

@@ -5,12 +5,15 @@ import { groundPieces, shows } from './ground-pieces'
 import { project, TILE } from './iso'
 import { groundBounds } from './map-decor'
 
-const big = Object.entries(world.maps).filter(([, map]) => map.width >= 72 || map.height >= 72)
+// 峽谷是 48×68 的瘦長圖，邊長不到 72 格但整片畫布超過 1600 萬像素，一樣要切。
+const oversized = (map: (typeof world.maps)[string]) =>
+  map.width >= 72 || map.height >= 72 || groundBounds(map).strips.reduce((sum, strip) => sum + strip.pixelWidth * strip.pixelHeight, 0) > 16_000_000
+const big = Object.entries(world.maps).filter(([, map]) => oversized(map))
 
-test('邊長 72 格起的地圖才把地面切塊；室內的大圖都是虛空一片漆黑的地城樓層', () => {
+test('邊長 72 格起或整片超過 1600 萬像素的地圖才把地面切塊；室內的大圖都是虛空一片漆黑的地城樓層', () => {
   expect(big.map(([id]) => id)).toEqual(expect.arrayContaining(['foundry', 'vault']))
   for (const [id, map] of Object.entries(world.maps)) {
-    expect(groundPieces(map).length > 0, id).toBe(map.width >= 72 || map.height >= 72)
+    expect(groundPieces(map).length > 0, id).toBe(oversized(map))
   }
   // 戶外圖由地景串流鋪底，不看這個切塊。
   for (const [id] of big) if (!world.outdoors?.[id]) expect(underground.has(id), id).toBe(true)

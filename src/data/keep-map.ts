@@ -47,8 +47,8 @@ export const keepMap = parseMap(
       { at: { x: 0, y: 12 }, to: 'wastes', arrival: { x: 96, y: 2 } },
       { at: { x: 13, y: 0 }, to: 'marsh', arrival: { x: 45, y: 52 } },
       { at: { x: 14, y: 0 }, to: 'marsh', arrival: { x: 46, y: 52 } },
-      { at: { x: 13, y: 25 }, to: 'canyon', arrival: { x: 11, y: 1 } },
-      { at: { x: 14, y: 25 }, to: 'canyon', arrival: { x: 12, y: 1 } },
+      { at: { x: 13, y: 25 }, to: 'canyon', arrival: { x: 13, y: 1 } },
+      { at: { x: 14, y: 25 }, to: 'canyon', arrival: { x: 14, y: 1 } },
     ],
     npcs: [
       {

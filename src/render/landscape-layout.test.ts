@@ -160,7 +160,7 @@ test('野外西側的岩坡向外展寬後收窄，草叢接上外側樹林', ()
 test('外圍岩叢跨區塊接續，兩段聯外道路與鄰近通行格都不被遮住', () => {
   const draw = exteriorScene()
   const outdoors = withOverland(world)
-  for (const road of [toWorld(outdoors, 'field', { x: 9, y: 57 }), toWorld(outdoors, 'wastes', { x: 90, y: 2 })]) {
+  for (const road of [toWorld(outdoors, 'field', { x: 9, y: 57 }), toWorld(outdoors, 'wastes', { x: 2, y: 13 })]) {
     const p = project(road)
     const { sprites } = draw(Math.floor(p.x / span) * span, Math.floor(p.y / span) * span)
     expect(sprites.some(s => s.key === 'props/ridge-growth')).toBe(true)

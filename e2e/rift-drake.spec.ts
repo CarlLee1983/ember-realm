@@ -4,7 +4,7 @@ import { loadSave } from './support'
 
 test('峽谷翼龍的範圍吐息只飛向預警中心，不對每個受擊者補射魔法彈', async ({ page }) => {
   const save = zoneFixture('warden', 'scorch-canyon')
-  await loadSave(page, { ...save, player: { mapId: 'canyon', x: 21, y: 42 } })
+  await loadSave(page, { ...save, player: { mapId: 'canyon', x: 38, y: 36 } })
   await page.evaluate(() => window.__ember!.forceRandom(0))
   // 在吐息結算幀讀取整段效果，排除其他怪物較早發射的彈體。
   const cast = await page.waitForFunction(() => {

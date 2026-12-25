@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest'
+import { parseMap } from '../core/map'
 import { world } from '../data/world'
 import { project } from './iso'
 import { staticGround } from './landscape-layout'
 import { slopeMask } from './slopes'
 
-const map = world.maps.canyon
+// 峽谷改成只有碎石小徑後，沒有正式地圖再同時具備峽谷地色與兩格寬路面，量路面混色改用固定的直路。
+const map = parseMap(Array(52).fill(':::::::::::==:::::::::::::::'), { x: 11, y: 1 }, [])
 const tiles = staticGround(map, 'canyon')
 
 test('谷底大路在兩格之間連成一片，路肩逐漸淡入灰燼地', () => {

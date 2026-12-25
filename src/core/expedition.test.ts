@@ -95,7 +95,7 @@ it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均�
 
 it('從灰沼踏進峽谷後，近戰追擊崖居索手不會誤踩回程出口', () => {
   const save = zoneFixture('smokewalker', 'scorch-canyon')
-  const game = createBalanceGame(mulberry32(1), { ...save, player: { mapId: 'canyon', x: 11, y: 1 } })
+  const game = createBalanceGame(mulberry32(1), { ...save, player: { mapId: 'canyon', x: 13, y: 1 } })
   const slinger = game.snapshot().monsters.find(m => m.kind === 'cliff-slinger')!
   expect(game.dispatch({ type: 'attack', monsterId: slinger.id }).ok).toBe(true)
   const events = collectUntil(game, log => log.some(e => e.type === 'map-changed' || e.type === 'attack'))
@@ -112,8 +112,8 @@ it('主線關口同一排不設生成點，避免近戰追擊沿邊界誤入切�
 
 it('峽谷中段近戰迎擊焦岩山羊，路旁的帆背蜥不會一起纏住玩家', () => {
   const save = zoneFixture('warden', 'scorch-canyon')
-  const game = createBalanceGame(mulberry32(1), { ...save, player: { mapId: 'canyon', x: 11, y: 22 } })
-  const goat = game.snapshot().monsters.find(m => m.kind === 'scorch-goat' && m.y > 22)!
+  const game = createBalanceGame(mulberry32(1), { ...save, player: { mapId: 'canyon', x: 13, y: 22 } })
+  const goat = game.snapshot().monsters.find(m => m.kind === 'scorch-goat' && Math.hypot(m.x - game.snapshot().player.x, m.y - game.snapshot().player.y) < 8)!
   expect(game.dispatch({ type: 'attack', monsterId: goat.id }).ok).toBe(true)
   const events = collectUntil(game, log => log.some(e => e.type === 'attack' && e.attacker.kind === 'player'))
   expect(events).toContainEqual(expect.objectContaining({ type: 'attack', attacker: { kind: 'player' }, target: { kind: 'monster', id: goat.id } }))
