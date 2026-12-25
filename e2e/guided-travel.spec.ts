@@ -4,7 +4,7 @@ import { ferryMap } from '../src/data/ferry-map'
 import { huntWorld } from '../src/data/hunts'
 import { trainingZones } from '../src/data/zones'
 import { workshops } from '../src/smith-sources'
-import { clickTile, loadSave, snapshotOf, wardenSave } from './support'
+import { clickTile, loadSave, snapshotOf, wardenSave, fieldEntrance } from './support'
 
 // 1 級角色從爐火鎮到餘燼渡，非得穿過野外深處不可。
 const zone = trainingZones.find(other => other.id === 'deep-field')!
@@ -67,7 +67,7 @@ test('製作追蹤的「走向」也是引路：越級先提示，連點與按�
   await still()
 
   // 走出南城門就換了地圖。
-  await clickTile(page, toWorld(withOverland(huntWorld), 'field', { x: 11, y: 2 }))
+  await clickTile(page, toWorld(withOverland(huntWorld), 'field', fieldEntrance))
   await expect.poll(async () => (await snapshotOf(page)).mapId).toBe('field')
   await expect(confirm).toHaveCount(0)
 
