@@ -6,6 +6,9 @@ import { huntWorld } from '../data/hunts'
 
 const continent = continentOf(withOverland(huntWorld), [])!
 
+/** 圖表寬度不到這個值（約 480 px 以下的視窗）就只寫名稱，等級段在下方選了那一區再看。 */
+const compactBelow = 440
+
 /** 旅程頁的大陸總覽圖。寬度改變就重畫；open 收到被點的圖與它的名稱。 */
 export function mountOverview(section: HTMLElement, open: (mapId: string, place?: string) => void): void {
   const figure = document.createElement('figure')
@@ -23,7 +26,7 @@ export function mountOverview(section: HTMLElement, open: (mapId: string, place?
     const size = width + '×' + height
     if (!width || !height || size === drawn) return
     drawn = size
-    chart.innerHTML = continentSvg(continent, { width, height })
+    chart.innerHTML = continentSvg(continent, { width, height, compact: width < compactBelow })
     const svg = chart.querySelector('svg')!
     svg.onclick = event => {
       const hit = continentHit(continent, svg, event)

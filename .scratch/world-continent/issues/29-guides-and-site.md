@@ -23,5 +23,5 @@
 - 2026-12-25 票 23 之後：`README.md:26`、`docs/開始遊戲.txt:59`、`src/official/region-advice.ts:13` 仍寫船塢的「直橋、外舷」。
 - 2026-12-26 全文搜尋（排除 `updates.ts`、`docs/research`、`docs/adr`；`CHANGELOG.md` 不在搜尋範圍）。指令一：`rg -n '聖殿南門|熄燈聖殿.{0,12}(進|到|抵)(引燈)?港|聖殿.{0,6}(南門)?進港|從(熄燈)?聖殿.{0,12}引燈|直橋|外舷|鹽堤|潮橋|主街向南|直接入港' src docs README.md AGENTS.md GLOSSARY.md official.html index.html -g '!updates.ts' -g '!docs/research/**' -g '!docs/adr/**'`，只剩 `src/core/west-bank.test.ts:93` 的測試名稱「聖殿南門封掉」。指令二：`rg -n '[（(][0-9]{1,3}[,，] ?[0-9]{1,3}[)）]' docs/開始遊戲.txt README.md GLOSSARY.md AGENTS.md official.html src/official src/data/town-map.ts src/data/ferry-map.ts src/data/keep-map.ts`，只剩獨立場景的座標（礦坑（24, 3）、回燈塔望海臺（15, 37））與程式碼 `scrollTo(0, 0)`。`official.html` 的世界故事原本寫「推開聖殿南門」，一併改掉。
 - 2026-12-26 查證時修正的舊座標：攻略的礦坑（25, 3）實際獵物在 (24, 3)；玩家說明的焦風峽谷（20, 42）極光弓衛早已不在該格，改寫方位。
-- 2026-12-26 320 px 寬的大陸圖沒有橫向捲動、標籤字讀得清楚，但蓋住大部分路線；下方地區按鈕可替代。
+- 2026-12-26 官網大陸圖在窄螢幕（圖寬不到 440 px）只寫名稱、同一場景只標一個門口（`continentSvg` 的 `compact`；`continent.test.ts`「窄圖的標籤不帶等級段…」、`e2e/official-journey.spec.ts`）。`29-evidence/journey-320.jpg` 的官道、小徑與海岸認得出來；遊戲內大陸頁不受影響。
 - 2026-12-26 廢爐鍛坊不另生插圖，官網沿用地城的（`src/official/map-illustration.ts`；`catalog.test.ts`「多張圖的練功區…」「每個練功區的每張地圖都有插圖檔」）。西岸插圖 `wastes-west.png` 目前是待使用者確認的樣張，未隨本票提交，`docs/assets.md` 那一筆由主代理補。

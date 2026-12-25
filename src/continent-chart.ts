@@ -1,6 +1,6 @@
 import { terrainColors } from './atlas-chart'
 import { leaderFrom, nearestOn } from './continent-labels'
-import { layoutContinent, type CoverSums } from './continent-layout'
+import { layoutContinent, type ChartSize, type CoverSums } from './continent-layout'
 import { inRect, type Terrain, type Tile } from './core/map'
 import type { Continent } from './continent'
 
@@ -89,9 +89,9 @@ const selfSvg = ({ self }: Drawing['view']) => self
 
 /**
  * 大陸圖的 SVG。寬高是圖表區的像素，viewBox 與像素一比一，字級才不會隨圖幅縮放而看不清；
- * 地圖本身置中，兩側留白給放不進地圖的標籤。here 是自己所在的大陸格子。
+ * 地圖本身置中，兩側留白給放不進地圖的標籤。
  */
-export function continentSvg(continent: Continent, size: { width: number; height: number; here?: Tile }): string {
+export function continentSvg(continent: Continent, size: ChartSize): string {
   const ground = groundOf(continent)
   const drawing = layoutContinent(continent, ground.sums, size)
   const { view, font } = drawing
