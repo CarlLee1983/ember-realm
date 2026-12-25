@@ -108,6 +108,8 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   let huntWalkTarget: string | null = null
   /** 這一步正走回據點。 */
   let walkingToTown = false
+  /** 這一趟回據點的目的地圖：出發時決定，途中穿過別區（綁定別的據點）也不改。 */
+  let homeTrip: string | null = null
   /** 死亡後還沒走到獵場：死亡不留記點，這段路沒得免。 */
   let afterDeath = false
   const points = pointPlan(classDef, strategy, start ? earnedLevelPoints(start.character.highestLevel) - start.character.unspentPoints : 0)
@@ -305,8 +307,15 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     return isWantedLoot(gear, ground, snap, hpStocked, mpStocked, town.questItem(snap))
   }
 
+  /** 回據點途中下一步要點的格子。 */
+  function homeward(snap: Snapshot): Tile {
+    homeTrip ??= homeMapOf(snap)
+    return headFor(snap, homeTrip)
+  }
+
   function act(snap: Snapshot) {
     walkingToTown = false
+    if (inSettlement(snap.mapId)) homeTrip = null
     const c = snap.character
     if (!c) return
     if (snap.player.target === null) dryFight = undefined
@@ -327,7 +336,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (canRestockArrows && arrows === 0) {
       walkingToTown = true
       if (snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) send({ type: 'return-to-settlement' })
-      else if (snap.player.destination === null) send({ type: 'move', to: headFor(snap, homeMapOf(snap)) })
+      else if (snap.player.destination === null) send({ type: 'move', to: homeward(snap) })
       return
     }
     const nearest = <T extends Tile>(list: readonly T[]) => [...list].sort((a, b) => distance(a, here) - distance(b, here))[0]
@@ -415,9 +424,10 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const questReady = boss === undefined && town.questReady(snap, peek())
     if (bagTrip || noPotions || noFood || lowOnArrows || bossRestock || questReady) {
       walkingToTown = true
-      if (snap.player.destination === null) send({ type: 'move', to: headFor(snap, homeMapOf(snap)) })
+      if (snap.player.destination === null) send({ type: 'move', to: homeward(snap) })
       return
     }
+    homeTrip = null
     // 負重超過一半（heavy）時自然回復停止，休息永遠等不到補血，所以只在負重正常時休息。
     if (resting && snap.inventory.load === 'normal') return
     const targetMap = destinationMap(snap, c.level)
