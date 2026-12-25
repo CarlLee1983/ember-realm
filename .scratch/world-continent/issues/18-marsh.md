@@ -20,7 +20,14 @@
 
 - 做法：取白模的灰沼矩形當底稿，一格寬碎石小徑依白模曲線重畫，手工加草地小島、封山口，寫成 `src/data/marsh-map.ts`（80×64、45 個一般生成點加 5 隻獵物，2675 格可走；密度與舊圖差在 1% 內）。
 - 重疊規則（主導者授權的介面決定）：`checkOutdoors` 只允許據點蓋過野外，被蓋住的野外格要不可走、沒有生成點與切換點；`withOverland` 把據點排在區域清單前面，`regionAt` 取第一個命中、拼接時據點最後寫；世界地圖單區圖幅、地標規劃與地景漸層都把被蓋住的部分排除。
-- 暫行、待使用者確認：風鳴高地的暫時位置 (120,58) 會和灰沼重疊，改地圖以外沒有不重疊的位置，所以先移出 `world.outdoors`，野外與高地以既有切換點換場景，票 20 重畫時放回。
-- 焦風峽谷放在 (184,146) 而非 (182,146)：它的路在第 11、12 欄，這樣才對齊灰冠堡南門，峽谷地圖不必改地形。
+- 暫時狀態（主導者裁定）：風鳴高地的暫時位置 (120,58) 會和灰沼重疊，不改地圖沒有不重疊的位置，所以先移出 `world.outdoors`，野外與高地以既有切換點換場景；練功區、據點、回城與死亡不變（`expedition.test.ts` 的 field/highlands、`overland-travel.test.ts`「風鳴高地」兩例）。票 19 重畫野外時（野外移到 x60–131，高地就能放在 x≥132、y<66）先放回連續戶外。
+- 票 19 放回的驗收（只能用高地驗）：
+  - `overland-travel.test.ts`：`['field', 'highlands']` 從換場那一組移回跨區步行那一組。
+  - `overland.test.ts`：戶外區域清單放回高地、獨立場景清單拿掉高地、接壤清單放回 `field/highlands`、切換點總數重算。
+  - `landscape-mix.test.ts`：放回 field 與 highlands 的漸層取樣。
+  - `landscape-layout.test.ts`：副本門集合拿掉 `highlands`。
+  - `waterfront.test.ts`：高地的泊船改回查大陸實體圖。
+- 已改用其他接壤驗同一行為：東西向跨區步行與漸層用 `wastes↔keep`，E2E `landscape.spec.ts` 的往返步行用 `wastes↔marsh` 小徑。
+- 焦風峽谷放在 (184,146) 而非 (182,146)：它的路在第 11、12 欄，這樣才對齊灰冠堡南門，峽谷地圖不必改地形；票 21 重畫時改成 (182,146)。
 - 因此調整的既有測試：`overland.test.ts`、`overland-travel.test.ts`（跨界追擊改在荒原與灰沼交界，測試內把一隻鏽角公羊挪到交界旁；追回灰沼後的遠程斷言改為近戰命中）、`town.test.ts`、`wastes-east.test.ts`、`monster-patrol.test.ts`、`pathfinding-overland.test.ts`、`balance-bot.test.ts`、`waterfront.test.ts`、`landscape-layout.test.ts`、`landscape-mix.test.ts`、E2E `art` 與 `landscape`。
 - 留給後續：灰冠堡守衛台詞的南北門走法已不符（票 29）。平衡量測（`test:balance`、`test:slow`）未跑（票 31）。

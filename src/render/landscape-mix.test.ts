@@ -7,7 +7,7 @@ import { landscapeMix } from './landscape-mix'
 test('兩條新路與東西接壤都會漸換地景，外圍也有完整底圖', () => {
   const outdoors = withOverland(world)
   for (const [a, b, x, y] of [
-    // 荒原與灰冠堡的接壤取南段，避開北邊灰沼的漸層。
+    // 荒原與灰冠堡的接壤取南段，避開北邊灰沼的漸層。票 19 放回 field 與 highlands 的接壤。
     ['field', 'ferry', 9.5, 57.5], ['wastes', 'keep', 97.5, 8], ['wastes', 'marsh', 90, -.5],
   ] as const) {
     const mid = landscapeMix(outdoors, project(toWorld(outdoors, a, { x, y }))).weights

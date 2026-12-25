@@ -103,6 +103,7 @@ it('七條接壤均有至少兩格可走，引路可雙向到達，不多接其�
     const pair = owner(p) + '/' + owner(q)
     borders.set(pair, (borders.get(pair) ?? 0) + 1)
   }
+  // 票 19 放回：field/highlands 接壤（高地併回連續戶外前走切換點）。
   const expected = ['town/field', 'field/ferry', 'marsh/keep', 'ferry/wastes', 'marsh/wastes', 'wastes/keep', 'keep/canyon']
   expect([...borders.keys()]).toEqual(expected)
   // 首條接壤 15 格：野外西北角的林地佔掉世界座標 x = 2、3 兩格，道路不受影響。

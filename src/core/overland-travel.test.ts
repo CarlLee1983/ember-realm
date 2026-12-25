@@ -107,6 +107,7 @@ it.each([
 it.each([
   ['field', 'dungeon'], ['ferry', 'dungeon'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
   ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
+  // 票 19 放回：高地併回連續戶外後，改回跨區步行那一組（('field', 34, 34) 到 ('highlands', 1, 22)）。
   ['field', 'highlands'],
 ])('%s 與 %s 的副本門雙向只換場一次，落在正確空間', (from, to) => {
   const enter = huntWorld.maps[from].portals.find(p => p.to === to)!
@@ -118,6 +119,21 @@ it.each([
     expect(game.drainEvents().filter(e => e.type === 'map-changed').map(e => e.mapId)).toEqual([gate.to])
     expect(game.snapshot()).toMatchObject({ mapId: gate.to, player: { ...toWorld(world, gate.to, gate.arrival), destination: null } })
   }
+})
+
+it('風鳴高地暫以切換點相連，仍屬野外深處，回城卷軸回爐火鎮', () => {
+  const game = arrive('highlands', 1, 22, { ...base, inventory: { ...base.inventory, pack: [{ itemId: 'return-scroll', enhancement: 0, quantity: 1 }] } })
+  expect(game.snapshot()).toMatchObject({ mapId: 'highlands', zone: { id: 'deep-field' }, boundSettlement: 'ember-hearth' })
+  expect(game.dispatch({ type: 'use-item', itemId: 'return-scroll' })).toEqual({ ok: true })
+  expect(game.snapshot()).toMatchObject({ mapId: 'town', player: at('town', 11, 9) })
+})
+
+it('在風鳴高地死亡回爐火鎮重生', () => {
+  const wolf = huntWorld.maps.highlands!.monsterSpawns.find(s => s.kind === 'ash-wolf')!
+  const game = arrive('highlands', wolf.at.x, wolf.at.y, zoneFixture('warden', 'near-field'))
+  for (let t = 0; t < 120_000 && game.snapshot().mapId !== 'town'; t += 200) game.advance(200)
+  expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'player-died', mapId: 'highlands' }))
+  expect(game.snapshot()).toMatchObject({ mapId: 'town', player: at('town', 11, 9), boundSettlement: 'ember-hearth' })
 })
 
 it('荒原延伸路回城至渡口、使用傳送師回爐火鎮，保留戶外場景', () => {
