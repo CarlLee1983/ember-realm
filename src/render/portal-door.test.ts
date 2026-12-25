@@ -10,10 +10,9 @@ const doors = (mapId: string, to: string) => {
   return portals.filter(portal => portal.to === to).flatMap(portal => doorAt(portals, portal) ?? [])
 }
 
-// 嵌牆樓口以外還在畫樓梯貼圖的地方：1F 往餘燼渡的兩格南口與礦坑支線的單格下行路口。
+// 嵌牆樓口以外還在畫樓梯貼圖的地方：1F 往餘燼渡的兩格南口與深井往熔核的單格下行路口。
 const stairs = ([
   ['dungeon', 'ferry'],
-  ['mine', 'shaft'],
   ['shaft', 'core'],
 ] as const).map(([mapId, to]) => {
   const map = world.maps[mapId]!

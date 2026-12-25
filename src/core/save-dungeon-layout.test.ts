@@ -187,7 +187,7 @@ describe('舊進度搬到同層入口', () => {
     const combined = withOverland(marked)
     expect(combined.maps.field.entrance).toEqual({ x: 11, y: 2 })
     expect(physicalMap(combined, 'field').entrance).toEqual(toWorld(combined, 'field', { x: 11, y: 2 }))
-    expect(physicalMap(combined, 'mine').entrance).toEqual({ x: 11, y: 1 })
+    expect(physicalMap(combined, 'mine').entrance).toEqual(landing('wastes', 'mine'))
     expect(physicalMap(combined, 'shaft').entrance).toEqual({ x: 3, y: 3 })
     expect(physicalMap(combined, 'core').entrance).toEqual({ x: 3, y: 3 })
   })
@@ -195,7 +195,7 @@ describe('舊進度搬到同層入口', () => {
   it('relocateLayout 搬移指定地圖組時只對被移動的角色設提示旗標，缺少入口時直接丟錯', () => {
     const base = read(oldSave({ player: { mapId: 'mine', x: 5, y: 5 }, groundItems: [{ mapId: 'core', x: 10, y: 10, remainingMs: 5000, loot: gold }] }))
     relocateLayout(base, huntGear.world, new Set(['mine', 'shaft', 'core']))
-    expect(base.player).toEqual({ mapId: 'mine', x: 11, y: 1 })
+    expect(base.player).toEqual({ mapId: 'mine', ...landing('wastes', 'mine') })
     expect(base.groundItems).toEqual([{ mapId: 'core', x: 3, y: 3, remainingMs: 5000, loot: gold }])
     expect(base.layoutMoveNotice).toBe(true)
 

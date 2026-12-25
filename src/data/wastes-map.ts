@@ -93,8 +93,8 @@ export const wastesMap = parseMap(
     portals: [
       { at: { x: 11, y: 0 }, to: 'ferry', arrival: { x: 11, y: 22 } },
       { at: { x: 12, y: 0 }, to: 'ferry', arrival: { x: 12, y: 22 } },
-      { at: { x: 11, y: 51 }, to: 'mine', arrival: { x: 11, y: 1 } },
-      { at: { x: 12, y: 51 }, to: 'mine', arrival: { x: 12, y: 1 } },
+      { at: { x: 11, y: 51 }, to: 'mine', arrival: { x: 54, y: 1 } },
+      { at: { x: 12, y: 51 }, to: 'mine', arrival: { x: 55, y: 1 } },
     ],
   },
 )

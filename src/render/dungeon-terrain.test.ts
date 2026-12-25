@@ -88,8 +88,8 @@ test.each([
   for (const spot of spots) expect(terrainAt(world.maps[id]!, spot), JSON.stringify(spot)).not.toBe('building')
 })
 
-test('礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
-  for (const [id, target] of [['mine', 'shaft'], ['shaft', 'core']] as const) {
+test('深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
+  for (const [id, target] of [['shaft', 'core']] as const) {
     const map = world.maps[id]
     const exit = map.portals.find(p => p.to === target)!.at
     const front = dungeonWalls(map, id).filter(w => w.x > exit.x && w.y > exit.y &&

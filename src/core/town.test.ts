@@ -43,11 +43,11 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('只有地城、廢爐鍛坊與沉鐘墓廊的下樓切換點標成下樓口', () => {
+  it('只有地城、廢爐鍛坊、沉鐘墓廊與熄火礦坑的下樓切換點標成下樓口', () => {
     const marked = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => portal.stairsDown).map(portal => [id, portal.to]))
 
-    // 地城 1F、廢爐鍛坊與沉鐘墓廊的下樓口各佔 2×3 共六個切換點。
-    expect(marked).toEqual([['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault']].flatMap(pair => Array(6).fill(pair)))
+    // 地城 1F、廢爐鍛坊、熄火礦坑 1F 與沉鐘墓廊的下樓口各佔 2×3 共六個切換點。
+    expect(marked).toEqual([['dungeon', 'foundry'], ['foundry', 'crypt'], ['mine', 'shaft'], ['crypt', 'vault']].flatMap(pair => Array(6).fill(pair)))
   })
 
   it('二十一張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
@@ -60,7 +60,7 @@ describe('世界資料', () => {
       ['foundry', '廢爐鍛坊', 8],
       ['ferry', '餘燼渡', 4],
       ['wastes', '鏽蝕荒原', 4],
-      ['mine', '熄火礦坑', 5],
+      ['mine', '熄火礦坑', 10],
       ['shaft', '深井礦軌', 2],
       ['core', '熔核監工層', 1],
       ['keep', '灰冠堡', 4],
