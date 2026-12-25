@@ -1,6 +1,7 @@
 import { tileOf, type Tile } from './core/map'
-import { continentMapAt, type Continent, type Levels } from './continent'
-import { continentSvg, levelText } from './continent-chart'
+import { continentMapAt, levelText, type Continent, type Levels } from './continent'
+import { continentSvg } from './continent-chart'
+import './continent.css'
 
 export const continentLegend = '<span class="key-self">▲ 自己</span><span class="key-town">據點</span><span class="key-road">官道</span>'
   + '<span class="key-trail">小徑</span><span class="key-door">入口</span><span class="key-sea">航線</span>'

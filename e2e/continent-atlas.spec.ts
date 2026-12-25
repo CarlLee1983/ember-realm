@@ -124,10 +124,35 @@ test('鍵盤 Tab 到清單按 Enter 進單區頁，焦點看得到，Esc 關閉'
   await expect(atlas).toBeHidden()
 })
 
+test('600×800 直向時引線不從別的標籤底下穿過', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 800 })
+  await loadSave(page, wardenSave(inTown))
+  const atlas = await openAtlas(page)
+  await expect(atlas.locator('.continent-label')).toHaveCount(20)
+
+  const { leaders, buried } = await atlas.locator('svg.continent').evaluate(svg => {
+    const boxes = Array.from(svg.querySelectorAll('.continent-label'), node => ({ name: node.getAttribute('data-place'), box: (node.querySelector('rect') as SVGRectElement).getBBox() }))
+    const lines = Array.from(svg.querySelectorAll('.continent-leaders path'), path => path.getAttribute('d')!.match(/[\d.]+/g)!.map(Number))
+    return {
+      leaders: lines.length,
+      // 沿引線取樣；終點落在自己的框邊上，框往內縮一像素就不會算到它。
+      buried: lines.flatMap(([x1, y1, x2, y2]) => boxes
+        .filter(({ box }) => Array.from({ length: 201 }, (_, i) => i / 200).some(t => {
+          const x = x1! + (x2! - x1!) * t, y = y1! + (y2! - y1!) * t
+          return x > box.x + 1 && x < box.x + box.width - 1 && y > box.y + 1 && y < box.y + box.height - 1
+        }))
+        .map(({ name }) => name)),
+    }
+  })
+
+  expect(leaders).toBeGreaterThan(0)
+  expect(buried).toEqual([])
+})
+
 // 南端海岸（引燈港、船塢、兩個入口）最擠；港口與聖殿入口旁各驗一次自己的記號。
 const places = [['爐火鎮', inTown], ['引燈港', { player: { mapId: 'port', x: 11, y: 12 } }], ['聖殿入口旁', { player: { mapId: 'canyon', x: 18, y: 59 } }]] as const
 for (const [where, save] of places) {
-  for (const [width, height] of [[1920, 1080], [1440, 810], [1280, 720], [960, 540], [960, 432]] as const) {
+  for (const [width, height] of [[1920, 1080], [1440, 810], [1280, 720], [960, 540], [960, 432], [800, 450], [600, 800]] as const) {
     test(`${width}×${height} 在${where}：標籤、入口與自己兩兩不重疊，也沒超出圖表區`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await loadSave(page, wardenSave(save))

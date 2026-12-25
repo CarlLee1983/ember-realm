@@ -8,6 +8,8 @@ export interface Levels {
   readonly to: number
 }
 
+export const levelText = ({ from, to }: Levels) => 'Lv.' + from + '–' + to
+
 /** 大陸上的一塊：據點，或一個練功區在一張圖上佔的範圍（大陸座標）。 */
 export interface ContinentPlace {
   readonly mapId: string
@@ -33,6 +35,7 @@ export interface Continent {
   readonly settlements: readonly ContinentPlace[]
   readonly areas: readonly ContinentPlace[]
   readonly entrances: readonly ContinentEntrance[]
+  /** 一條航線的往返只列一次。 */
   readonly routes: readonly { readonly from: Tile; readonly to: Tile }[]
 }
 
@@ -48,12 +51,13 @@ function terrainOf(world: World): Continent['terrain'] {
   return terrain
 }
 
-/** 據點與獨立場景顯示的名稱。 */
 export const placeName = (world: World, id: string) => world.maps[id]!.settlement?.name ?? world.maps[id]!.name
+
+export const zonesOn = (world: World, id: string) => world.zones.filter(zone => zone.maps.some(entry => entry.mapId === id))
 
 /** 一座場景佔好幾個區時取頭尾。 */
 export function levelsOf(world: World, id: string): Levels | undefined {
-  const zones = world.zones.filter(zone => zone.maps.some(entry => entry.mapId === id))
+  const zones = zonesOn(world, id)
   return zones.length ? { from: zones[0]!.levels.from, to: zones.at(-1)!.levels.to } : undefined
 }
 
@@ -65,14 +69,14 @@ export function continentOf(world: World, foundStairs: readonly string[]): Conti
   const settlements: ContinentPlace[] = []
   const areas: ContinentPlace[] = []
   const entrances = new Map<string, Tile[]>()
-  const routes: { from: Tile; to: Tile }[] = []
+  const routes = new Map<string, { from: Tile; to: Tile }>()
   for (const [id, origin] of Object.entries(world.outdoors!)) {
     const map = world.maps[id]!
     const whole = { x: origin.x, y: origin.y, width: map.width, height: map.height }
     if (map.settlement) {
       settlements.push({ mapId: id, name: map.settlement.name, rect: whole })
     } else {
-      const zones = world.zones.filter(zone => zone.maps.some(entry => entry.mapId === id))
+      const zones = zonesOn(world, id)
       for (const zone of zones) {
         const rect = zone.maps.find(entry => entry.mapId === id)!.rect
         areas.push({
@@ -89,11 +93,12 @@ export function continentOf(world: World, foundStairs: readonly string[]): Conti
     }
     for (const npc of map.npcs) {
       if (npc.role !== 'ferryman' || !sameSpace(world, id, npc.to)) continue
-      routes.push({ from: toWorld(world, id, npc.at), to: toWorld(world, npc.to, npc.arrival) })
+      const ends = [id, npc.to].sort().join()
+      if (!routes.has(ends)) routes.set(ends, { from: toWorld(world, id, npc.at), to: toWorld(world, npc.to, npc.arrival) })
     }
   }
   return {
-    width, height, terrain: terrainOf(world), regions, settlements, areas, routes,
+    width, height, terrain: terrainOf(world), regions, settlements, areas, routes: [...routes.values()],
     entrances: Array.from(entrances, ([mapId, doors]) => ({ mapId, name: placeName(world, mapId), levels: levelsOf(world, mapId), doors })),
   }
 }

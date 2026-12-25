@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import { huntWorld } from './data/hunts'
 import { compassWorld, detourWorld } from './core/test-worlds'
-import { withOverland } from './core/overland'
+import { toWorld, withOverland } from './core/overland'
+import { gatesTo } from './core/test-places'
 import { continentMapAt, continentOf } from './continent'
 
 const continent = continentOf(withOverland(huntWorld), [])!
@@ -26,19 +27,35 @@ test('共用野外的兩個區各佔自己那一塊', () => {
 })
 
 test('五處通往獨立場景的入口帶名稱、等級段與每個門口的大陸座標', () => {
+  // 地城與礦坑各有兩個門口，每個門口兩格寬，記的是第一格。
+  const door = (from: string, to: string, cell = 0) => toWorld(withOverland(huntWorld), from, gatesTo(from, to)[cell]!.at)
+
   expect(continent.entrances).toEqual([
-    { mapId: 'dungeon', name: '地城', levels: { from: 10, to: 15 }, doors: [{ x: 73, y: 77 }, { x: 86, y: 99 }] },
-    { mapId: 'mine', name: '熄火礦坑', levels: { from: 21, to: 27 }, doors: [{ x: 126, y: 173 }, { x: 157, y: 152 }] },
-    { mapId: 'temple', name: '熄燈聖殿', levels: { from: 41, to: 50 }, doors: [{ x: 200, y: 206 }] },
-    { mapId: 'tower', name: '回燈塔', levels: { from: 65, to: 70 }, doors: [{ x: 3, y: 201 }] },
-    { mapId: 'sluice', name: '逆潮水道', levels: { from: 60, to: 65 }, doors: [{ x: 40, y: 216 }] },
+    { mapId: 'dungeon', name: '地城', levels: { from: 10, to: 15 }, doors: [door('field', 'dungeon'), door('field', 'dungeon', 2)] },
+    { mapId: 'mine', name: '熄火礦坑', levels: { from: 21, to: 27 }, doors: [door('wastes', 'mine'), door('wastes', 'mine', 2)] },
+    { mapId: 'temple', name: '熄燈聖殿', levels: { from: 41, to: 50 }, doors: [door('canyon', 'temple')] },
+    { mapId: 'tower', name: '回燈塔', levels: { from: 65, to: 70 }, doors: [door('dock', 'tower')] },
+    { mapId: 'sluice', name: '逆潮水道', levels: { from: 60, to: 65 }, doors: [door('dock', 'sluice')] },
   ])
 })
 
-test('航線從兩端船夫連到各自的對岸落腳點', () => {
-  expect(continent.routes).toEqual([
-    { from: { x: 124, y: 110 }, to: { x: 26, y: 172 } },
-    { from: { x: 27, y: 172 }, to: { x: 123, y: 110 } },
+test('兩端船夫的往返是同一條航線，從船夫連到對岸落腳點', () => {
+  expect(continent.routes).toEqual([{ from: { x: 124, y: 110 }, to: { x: 26, y: 172 } }])
+})
+
+test('兩條航線依兩端配對，不依船夫出現的順序', () => {
+  const source = compassWorld()
+  // 船夫出現的順序是北、南、西、東，兩條航線交錯。
+  const pairs = { north: 'west', south: 'east', west: 'north', east: 'south' }
+  const maps = { ...source.maps }
+  for (const [id, to] of Object.entries(pairs)) {
+    const ferryman = { id: id + '-ferryman', role: 'ferryman' as const, name: '船夫', at: { x: 0, y: 0 }, to, arrival: { x: 1, y: 0 } }
+    maps[id] = { ...maps[id]!, npcs: [ferryman] }
+  }
+
+  expect(continentOf(withOverland({ ...source, maps }), [])!.routes).toEqual([
+    { from: { x: 6, y: 0 }, to: { x: 1, y: 4 } },
+    { from: { x: 6, y: 8 }, to: { x: 13, y: 4 } },
   ])
 })
 

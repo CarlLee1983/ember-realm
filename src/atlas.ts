@@ -12,8 +12,7 @@ import { isFloorZone, localZoneAt } from './core/zones'
 import { monsterKinds } from './data/monsters'
 import { huntForm, hunts } from './data/hunts'
 import { drawChart, type Landmark } from './atlas-chart'
-import { continentOf, levelsOf, placeName } from './continent'
-import { levelText } from './continent-chart'
+import { continentOf, levelsOf, levelText, placeName, zonesOn } from './continent'
 import { continentLegend, mountContinent } from './continent-page'
 import './atlas.css'
 
@@ -52,7 +51,6 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
     .filter(z => isFloorZone(world, z))
     .map(z => z.maps.map(m => m.mapId))
   const groupOf = (id:string) => floorGroups.find(group => group.includes(id))
-  const zonesFor = (id:string) => world.zones.filter(z => z.maps.some(m => m.mapId === id))
   const name = (id:string) => placeName(world,id)
   const button = (text:string, action:()=>void) => {
     const b = document.createElement('button')
@@ -163,7 +161,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       for (const h of quarry) marks.push({at:h.at,label:h.name})
       title.textContent = name(id)
       locate.hidden = local
-      const zones = zonesFor(id)
+      const zones = zonesOn(world,id)
       const group = groupOf(id)
       const dungeon = !!group
       title.hidden = dungeon
