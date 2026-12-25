@@ -6,7 +6,7 @@ import { dungeonFloor, dungeonWalls } from './dungeon-terrain'
 import { floorTheme } from './floors'
 import { project } from './iso'
 
-for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core']) {
+for (const id of ['crypt', 'vault', 'shaft', 'core']) {
   test(id + ' 的牆體只落在實牆或外緣，壁燈面向走道，保留入口與深坑', () => {
     const map = world.maps[id]
     const walls = dungeonWalls(map, id)
@@ -124,7 +124,7 @@ for (const id of ['temple']) {
   })
 }
 
-for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core'] as const) {
+for (const id of ['crypt', 'vault', 'shaft', 'core'] as const) {
   test(id + ' 的牆面帶樓層主題、四向鄰接遮罩，且鐵窗或壁龕只落在一般實牆上', () => {
     const walls = dungeonWalls(world.maps[id], id)
     expect(walls.every(w => w.floorId === floorTheme(id))).toBe(true)

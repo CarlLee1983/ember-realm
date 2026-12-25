@@ -15,6 +15,9 @@ interface Floor {
 const floors: readonly Floor[] = [
   { label: '1F', mapId: 'dungeon', from: 'field', to: 'ferry' },
   { label: '3F', mapId: 'crypt', from: 'foundry', to: 'vault' },
+  { label: '礦坑 1F', mapId: 'mine', from: 'wastes', to: 'shaft' },
+  { label: '礦坑 2F', mapId: 'shaft', from: 'mine', to: 'core' },
+  { label: '礦坑 3F', mapId: 'core', from: 'shaft', to: 'boss' },
 ]
 
 /** 兩個樓口落腳點之間的最短路。落腳點取自受測版本自己的地圖資料，格局改了也照樣走得完。 */
@@ -27,7 +30,8 @@ function mainPath(page: Page, floor: Floor): Promise<Tile[]> {
     const landing = (other: string) => world.maps[other]!.portals.find(portal => portal.to === mapId)!.arrival
     const key = ({ x, y }: { x: number; y: number }) => x + ',' + y
     const exits = new Set(map.portals.map(({ at }) => key(at)))
-    const start = landing(from), goal = landing(to)
+    const start = landing(from)
+    const goal = to === 'boss' ? { x: map.bossSpawns[0]!.at.x - 1, y: map.bossSpawns[0]!.at.y + 10 } : landing(to)
     const paths = [[start]], seen = new Set([key(start)])
     for (const path of paths) {
       const { x, y } = path.at(-1)!
@@ -107,6 +111,8 @@ for (const floor of floors) test(`地城 ${floor.label} 走動幀率`, async ({ 
     frameP95Ms: +quantile(frames, .95).toFixed(1),
     updateMedianMs: +quantile(samples.map(({ update }) => update), .5).toFixed(1),
     seconds: +(total / 1000).toFixed(1),
+    groundMB: +((land.ground * 4) / (1024 * 1024)).toFixed(1),
+    rockMB: +(((land.rock?.pixels ?? 0) * 4) / (1024 * 1024)).toFixed(1),
     monsters: `${land.monsters}/${land.simulatedMonsters}`,
     steps: 2 * (path.length - 1), gpu,
   }))
