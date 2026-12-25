@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 野外深處的獵場。沿中央湖泊南北兩岸到東邊的獵營，西口原路回野外。 */
+/** 野外深處的獵場。沿中央湖泊南北兩岸到東邊的獵營，西口接野外東緣（暫時接點，高地重畫時移走）。 */
 export const highlandsMap = parseMap(
   [
     '^^^^^^^^^^^^^^^^^^^^^^..^^^^^^^^^^^^^^^^^^^^^^^^',
@@ -78,7 +78,8 @@ export const highlandsMap = parseMap(
     name: '風鳴高地',
     entrance: { x: 1, y: 22 },
     portals: [
-      { at: { x: 0, y: 22 }, to: 'field', arrival: { x: 34, y: 34 } },
+      { at: { x: 0, y: 22 }, to: 'field', arrival: { x: 70, y: 18 } },
+      { at: { x: 0, y: 23 }, to: 'field', arrival: { x: 70, y: 19 } },
     ],
   },
 )

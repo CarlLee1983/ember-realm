@@ -4,14 +4,15 @@ import { world } from '../data/world'
 import { project } from './iso'
 import { landscapeMix } from './landscape-mix'
 
-test('兩條新路與東西接壤都會漸換地景，外圍也有完整底圖', () => {
+test('各接壤都會漸換地景，外圍也有完整底圖', () => {
   const outdoors = withOverland(world)
-  for (const [a, b, x, y] of [
-    // 荒原與灰冠堡的接壤取南段，避開北邊灰沼的漸層。票 19 放回 field 與 highlands 的接壤。
-    ['field', 'ferry', 9.5, 57.5], ['wastes', 'keep', 97.5, 8], ['wastes', 'marsh', 90, -.5],
+  for (const [a, b, x, y, side = a] of [
+    // 荒原與灰冠堡的接壤取南段，避開北邊灰沼的漸層。
+    ['field', 'ferry', 35.5, 81.5], // 野外北半鋪的是草坡色票。
+    ['field', 'highlands', 71.5, 18, 'meadow'], ['wastes', 'keep', 97.5, 8], ['wastes', 'marsh', 90, -.5],
   ] as const) {
     const mid = landscapeMix(outdoors, project(toWorld(outdoors, a, { x, y }))).weights
-    expect(mid[a], a).toBeCloseTo(.5)
+    expect(mid[side], side).toBeCloseTo(.5)
     expect(mid[b], b).toBeCloseTo(.5)
   }
   // 灰冠堡蓋住灰沼的那一塊只用據點自己的地景。

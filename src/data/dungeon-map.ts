@@ -1,6 +1,6 @@
 import { parseMap } from '../core/map'
 
-/** 地城 1F（石磚監牢，東側中段下到廢爐鍛坊）：寬 6 的主路從北端野外彎到南端的第二據點餘燼渡，兩側是連成環的迷宮；大廳由成群的主動骷髏佔住，走道與主路邊是零星的不主動攻擊魔物，全為淺層入門生態。 */
+/** 地城 1F（石磚監牢，東側中段下到廢爐鍛坊）：寬 6 的主路從北端的野外西側小徑彎到南端的野外最南端、餘燼渡北門外，兩側是連成環的迷宮；大廳由成群的主動骷髏佔住，走道與主路邊是零星的不主動攻擊魔物，全為淺層入門生態。 */
 export const dungeonMap = parseMap(
   [
     '########################################==######################################################',
@@ -204,10 +204,10 @@ export const dungeonMap = parseMap(
       { at: { x: 81, y: 47 }, to: 'foundry', arrival: { x: 90, y: 22 }, stairsDown: true },
       { at: { x: 80, y: 48 }, to: 'foundry', arrival: { x: 90, y: 22 }, stairsDown: true },
       { at: { x: 81, y: 48 }, to: 'foundry', arrival: { x: 90, y: 22 }, stairsDown: true },
-      { at: { x: 40, y: 0 }, to: 'field', arrival: { x: 11, y: 54 } },
-      { at: { x: 41, y: 0 }, to: 'field', arrival: { x: 12, y: 54 } },
-      { at: { x: 51, y: 95 }, to: 'ferry', arrival: { x: 11, y: 1 } },
-      { at: { x: 52, y: 95 }, to: 'ferry', arrival: { x: 12, y: 1 } },
+      { at: { x: 40, y: 0 }, to: 'field', arrival: { x: 13, y: 52 } },
+      { at: { x: 41, y: 0 }, to: 'field', arrival: { x: 14, y: 52 } },
+      { at: { x: 51, y: 95 }, to: 'field', arrival: { x: 26, y: 76 } },
+      { at: { x: 52, y: 95 }, to: 'field', arrival: { x: 27, y: 76 } },
     ],
   },
 )

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expToNextLevel } from '../src/core/character'
-import { clickNpc, loadSave, wardenSave } from './support'
+import { clickNpc, loadSave, wardenSave, fieldEntrance } from './support'
 
 const anchors = (page: Page) => page.locator('.pool, .premise, .field-guides button').evaluateAll(nodes =>
   nodes.map(node => node.getBoundingClientRect().toJSON()),
@@ -133,7 +133,7 @@ for (const [width, height] of [[1440, 810], [1280, 720], [960, 540]] as const) {
 }
 
 test('近野外地名不重複附加野外', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance } }))
   await expect(page.locator('.premise > div').first()).toHaveText('近野外')
 })
 

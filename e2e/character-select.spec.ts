@@ -26,7 +26,7 @@ test('首次直接建角，重開後先選角色，未進入世界前不啟動�
 
 test('舊 v8 允許返回選角，重複名稱與取消建角均保留原始進度', async ({ page }, info) => {
   await page.setViewportSize({ width: 960, height: 432 })
-  const original = JSON.stringify(wardenSave({ player: { mapId: 'field', x: 14, y: 4 } }))
+  const original = JSON.stringify(wardenSave({ player: { mapId: 'field', x: 41, y: 4 } }))
   await page.goto('/detail/ui/guard.png')
   await page.evaluate(({ single, original }) => localStorage.setItem(single, original), { single, original })
   await page.goto('/')
@@ -45,7 +45,7 @@ test('舊 v8 允許返回選角，重複名稱與取消建角均保留原始進�
   await expect(button(page, '進入世界')).toBeDisabled()
   await button(page, '返回選角').click()
   await expectSelector(page)
-  await expect(select(page)).toContainText('近野外 (14, 4)')
+  await expect(select(page)).toContainText('近野外 (41, 4)')
   expect(await saved(page, single)).toBe(original)
   expect(await saved(page, roster)).toBeNull()
 })

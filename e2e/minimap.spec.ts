@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { landing } from '../src/core/test-places'
-import { loadSave, walkThroughPortal, wardenSave } from './support'
+import { loadSave, walkThroughPortal, wardenSave, fieldEntrance, fieldNorthGate } from './support'
 
 test('小地圖跟隨角色換區，顯示區內座標並可收合', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance } }))
   const map = page.getByRole('region', { name: '小地圖' })
-  await expect(map).toContainText('11, 1')
+  await expect(map).toContainText('41, 1')
   await map.getByRole('button', { name: '收合小地圖' }).click()
   await expect(map.getByRole('img')).toBeHidden()
-  await walkThroughPortal(page, { x: 11, y: 0 }, 'town')
+  await walkThroughPortal(page, fieldNorthGate, 'town')
   await expect(map).toContainText('爐火鎮 11, 18')
   await map.getByRole('button', { name: '展開小地圖' }).click()
   await expect(map.getByRole('img')).toBeVisible()

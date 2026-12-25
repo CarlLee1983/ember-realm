@@ -314,7 +314,7 @@ it('舊進度沒有記點仍能續玩，損壞、據點、牆壁或傳送門的�
   expect(old.hearthMark).toBeUndefined()
   for (const hearthMark of [
     { mapId: '__proto__', x: 1, y: 1 }, { mapId: 'town', x: 11, y: 9 },
-    { mapId: 'field', x: 11, y: 55 }, { mapId: 'field', x: 25, y: 1 },
+    { mapId: 'field', x: 13, y: 53 }, { mapId: 'field', x: 25, y: 1 },
   ]) {
     const resumeEffects = { ...effects, hearthMark }
     const restored = createGame({ ...options, save: roundTrip({ ...save, resumeEffects }) }).snapshot()
@@ -334,7 +334,7 @@ it('各職業保留原始配備，僅在空戒指欄預裝一枚歸途戒指', (
 
 it('回城後關頁保留本地記點，卸戒再讀檔不能返獵，重戴返回後再讀檔已無記點', () => {
   const setup = { ...options, world: withOverland(world) }
-  const mark = { mapId: 'field', x: 9, y: 58 }
+  const mark = { mapId: 'field', x: 35, y: 80 }
   const save = saved(start())
   save.player = mark
   save.inventory.equipment.ring = [null, { itemId: 'hearth-ring', enhancement: 0 }]

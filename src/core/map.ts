@@ -104,6 +104,14 @@ export interface Portal {
   readonly stairsDown?: boolean
 }
 
+/** 一座出入口：相鄰且通往同一張圖的切換點。同一張圖可以有兩處出口通往同一個地方（1F 南北兩口都通野外）。 */
+export function doorwaysOf<P extends Portal>(portals: readonly P[]): readonly (readonly P[])[] {
+  return portals.reduce<P[][]>((found, portal) => {
+    const joined = found.filter(group => group.some(other => other.to === portal.to && Math.abs(other.at.x - portal.at.x) + Math.abs(other.at.y - portal.at.y) === 1))
+    return [...found.filter(group => !joined.includes(group)), [...joined.flat(), portal]]
+  }, [])
+}
+
 /** 據點（見 GLOSSARY）：id 在世界裡唯一，name 是顯示名稱；據點的重生點就是所在地圖的出生點。 */
 export interface Settlement {
   readonly id: string

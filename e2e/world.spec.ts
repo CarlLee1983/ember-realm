@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { gateTo, landing } from '../src/core/test-places'
 import { dungeonLayoutVersion, saveVersion } from '../src/core/save'
-import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
+import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills, fieldEntrance } from './support'
 import { world } from '../src/data/world'
 
 /** 戶外共用一張實體地圖，只統計玩家所在區域的 NPC 與怪物。 */
@@ -23,7 +22,7 @@ const nearDungeonSave = {
   dungeonLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
-  player: { mapId: 'field', x: 11, y: 54 },
+  player: { mapId: 'field', x: fieldSouthGate.x, y: fieldSouthGate.y + 1 },
   inventory: { gold: 0, pack: [], ...noGear },
   storage: [],
   learnedSkills: starterSkills,
@@ -48,7 +47,7 @@ test('從城鎮走出城門進入野外：在共用世界切換區域、顯示�
   await walkThroughPortal(page, townGate, 'field')
 
   const field = await inRegion(page)
-  expect(field.player).toMatchObject({ x: 11, y: 1, destination: null, target: null })
+  expect(field.player).toMatchObject({ ...fieldEntrance, destination: null, target: null })
   expect(field.npcs).toEqual([])
   expect(field.monsters.slice(0, 5).map(monster => monster.kind)).toEqual(Array.from({ length: 5 }, () => 'ash-beetle'))
   expect((await page.evaluate(() => window.__ember!.messages())).slice(-2)).toEqual(['進入近野外（1 到 5 級）', '進入近野外　·　一般區'])
@@ -66,7 +65,7 @@ test('野外的怪物被打倒後，過了重生時間在出生點回來（同�
   await page.clock.install()
   await enterField(page)
   const id = 1
-  const home = await worldPoint(page, 'field', { x: 7, y: 3 })
+  const home = await worldPoint(page, 'field', { x: 37, y: 2 })
   // 等甲蟲離開出生點，再固定畫面點擊牠當下的位置。
   await page.waitForFunction(({ id, home }) => {
     const beetle = window.__ember!.snapshot().monsters.find(m => m.id === id)
@@ -84,7 +83,7 @@ test('野外的怪物被打倒後，過了重生時間在出生點回來（同�
   await expect.poll(async () => (await snapshotOf(page)).monsters.some(monster => monster.id === id), { timeout: 30_000 }).toBe(false)
 
   // 追擊可能讓玩家站上出生點。先讓出，再取重生的第一幀，避免把下一段巡邏當成重生位置。
-  await walkTo(page, await worldPoint(page, 'field', { x: 11, y: 1 }))
+  await walkTo(page, await worldPoint(page, 'field', fieldEntrance))
   const respawned = await page.waitForFunction(id => window.__ember!.snapshot().monsters.find(m => m.id === id), id, { timeout: 115_000 })
   expect(await respawned.jsonValue()).toMatchObject({ id, ...home, kind: 'ash-beetle', hp: 30, maxHp: 30, mode: 'idle' })
 })
@@ -102,7 +101,8 @@ test.describe('地城入口', () => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)
-    expect(dungeon.player).toMatchObject(landing('field', 'dungeon'))
+    // 野外最南端通往地城 1F 的南口。
+    expect(dungeon.player).toMatchObject(world.maps.field!.portals.find(portal => portal.at.x === fieldSouthGate.x && portal.at.y === fieldSouthGate.y)!.arrival)
     expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set([
       'hunt-bone-swordsman', 'hunt-thorn-marten',
       'bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', 'tile-slime',
@@ -127,9 +127,13 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
   }
 
   test('走進地城南端的切換點到達餘燼渡：每個必備 NPC 都在、沒有怪物、到訪清單多一筆', async ({ page }) => {
-    await startAt(page, { mapId: 'dungeon', ...landing('ferry', 'dungeon') })
+    // 南口通野外最南端，往南再走幾步就是餘燼渡北門。
+    const south = world.maps.dungeon!.portals.filter(portal => portal.to === 'field').at(-1)!
+    await startAt(page, { mapId: 'dungeon', x: south.at.x, y: south.at.y - 1 })
 
-    await walkThroughPortal(page, gateTo('dungeon', 'ferry').at, 'ferry')
+    await walkThroughPortal(page, south.at, 'field')
+    await walkTo(page, await worldPoint(page, 'field', { x: 33, y: 77 }))
+    await walkThroughPortal(page, { x: 11, y: 0 }, 'ferry')
     const ferry = await inRegion(page)
     expect(ferry.player).toMatchObject({ x: 11, y: 1 })
     expect(new Set(ferry.npcs.map(npc => npc.role))).toEqual(new Set(['merchant', 'storekeeper', 'teleporter', 'priest', 'recruiter', 'quest-giver', 'guard']))

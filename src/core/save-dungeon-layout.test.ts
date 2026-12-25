@@ -53,8 +53,8 @@ describe('舊進度搬到同層入口', () => {
 
   it('野外有兩個通往地城的切換點、南口排在前面時，仍落在指定的北口', () => {
     const field = mapOf(huntWorld, 'field')
-    // 南口落在餘燼渡走進地城的那一格。
-    const south = { at: landing('dungeon', 'field'), to: 'dungeon', arrival: landing('ferry', 'dungeon') }
+    const south = field.portals.filter(portal => portal.to === 'dungeon').at(-1)!
+    expect(south.arrival).not.toEqual(landing('field', 'dungeon'))
     const twoGates = { ...huntGear, world: { ...huntGear.world, maps: { ...huntGear.world.maps, field: { ...field, portals: [south, ...field.portals] } } } }
 
     const parsed = parseSave(oldSave({ player: { mapId: 'dungeon', x: 0, y: 0 } }), classes, twoGates)

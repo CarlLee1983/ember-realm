@@ -110,7 +110,7 @@ test.each(caves)('%s 墊實切片底下整片鋪暗岩', id => {
 
 describe('地城 1F 南口', () => {
   const map = world.maps.dungeon!
-  const portal = map.portals.find(p => p.to === 'ferry')!
+  const portal = map.portals.find(p => p.to === 'field' && p.at.y === map.height - 1)!
   const door = doorAt(map.portals, portal)!
   const at = project(door), depth = doorDepth(portal, door, true)
   let rock: ReturnType<typeof caveRock>

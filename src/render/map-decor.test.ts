@@ -5,6 +5,7 @@ import { project, PANEL_HEIGHT } from './iso'
 import { expect, test } from 'vitest'
 import type Phaser from 'phaser'
 import { world } from '../data/world'
+import { fieldLandmarks } from '../data/field-map'
 import { areas, lanes } from '../core/test-crypt'
 import type { GameMap } from '../core/map'
 import { blockFloors } from '../data/art'
@@ -350,24 +351,22 @@ test('鏽蝕荒原的斷牆交由連續斷牆管線繪製，不再穿插突兀�
   expect(new Set(paths)).toEqual(new Set(['terrain/ruin-0']))
 })
 
-test('近野外和野外深處的旱地樹叢混生闊葉樹、老橡樹、松樹與暗色冷杉，岸柳留給水邊；具名據點落在預定座標', () => {
+test('近野外和野外深處的旱地樹叢混生闊葉樹、老橡樹、松樹與暗色冷杉，岸柳留給水邊；具名據點落在地標資料指定的建物格', () => {
   const map = world.maps.field
   const groves = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'building')
+  const marks = new Map(fieldLandmarks.flatMap(l => l.props).map(p => [`${p.x},${p.y}`, 'props/' + p.prop]))
   const poiMap = new Map<string, string>()
   const treePaths: string[] = []
   for (const p of groves) {
     const path = landmark('field', p, p.size, 'terrain/building-0')
     const coord = `${p.x},${p.y}`
-    if (['6,17', '8,18', '18,27', '20,27'].includes(coord)) poiMap.set(coord, path)
+    if (marks.has(coord)) poiMap.set(coord, path)
     else treePaths.push(path)
   }
   expect(new Set(treePaths)).toEqual(new Set(['props/ash-tree', 'props/oak-tree', 'props/pine', 'props/dead-pine']))
-  expect(Object.fromEntries(poiMap)).toEqual({
-    '6,17': 'props/tent',
-    '8,18': 'props/campsite',
-    '18,27': 'props/tower',
-    '20,27': 'props/watch-fire',
-  })
+  expect(new Set(marks.values())).toEqual(new Set(['props/tent', 'props/campsite', 'props/tower', 'props/watch-fire']))
+  // 每個地標建物都要剛好落在地圖的一塊建物格上。
+  expect(poiMap).toEqual(marks)
 })
 
 test('礦坑的零散障礙是採掘設備或礦石，沒有可通行的拱門或孤立的路燈', () => {

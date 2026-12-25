@@ -32,7 +32,7 @@ async function sample(page: Page) {
 }
 
 test('玩家、甲蟲和燼蛾都投影在地面，腳下濃度與離地高度不同', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 9, y: 6 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 34, y: 14 } }))
   const { hero, beetle, moth } = await sample(page)
   for (const shadow of [hero, beetle, moth]) {
     expect(shadow).not.toBeNull()

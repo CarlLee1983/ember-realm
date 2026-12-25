@@ -21,7 +21,7 @@ function targetBeetle() {
   game.dispatch({ type: 'move', to: edge })
   game.advance(5000)
   expect(game.snapshot()).toMatchObject({ mapId: 'town', player: edge })
-  const at = toWorld(world, 'field', { x: 7, y: 3 })
+  const at = toWorld(world, 'field', { x: 37, y: 2 })
   const beetle = game.snapshot().monsters.find(m => m.x === at.x && m.y === at.y && m.kind === 'ash-beetle')!
   expect(game.dispatch({ type: 'attack', monsterId: beetle.id })).toEqual({ ok: true })
   return { game, beetle }

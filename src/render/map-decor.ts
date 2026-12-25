@@ -2,6 +2,7 @@ import type Phaser from 'phaser'
 import { coastMaps } from './watercourse'
 import { beaconLamps } from './tower'
 import { trainingZones } from '../data/zones'
+import { fieldLandmarks } from '../data/field-map'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors } from '../data/art'
 import { BUILDING_HEIGHT, buildingCovers, PANEL_HEIGHT, project, TILE } from './iso'
@@ -218,10 +219,8 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     return ['props/stall', 'props/ash-tree', 'props/ferry-cargo'][Math.floor((tile.x - 15) / 2)] ?? 'props/stall'
   }
   if (id === 'field') {
-    if (tile.x === 6 && tile.y === 17 && size === 2) return 'props/tent'
-    if (tile.x === 8 && tile.y === 18 && size === 1) return 'props/campsite'
-    if (tile.x === 18 && tile.y === 27 && size === 2) return 'props/tower'
-    if (tile.x === 20 && tile.y === 27 && size === 1) return 'props/watch-fire'
+    const mark = fieldLandmarks.flatMap(l => l.props).find(p => p.x === tile.x && p.y === tile.y && p.size === size)
+    if (mark) return 'props/' + mark.prop
   }
   if (region === 'meadow') {
     if (tile.x > 24 && seed % 3 !== 0) return 'props/pine'

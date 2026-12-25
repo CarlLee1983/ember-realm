@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { isWalkable } from '../src/core/map'
 import { world } from '../src/data/world'
-import { clickTile, emptyHotbar, loadSave, noGear, snapshotOf, wardenSave } from './support'
+import { clickTile, emptyHotbar, loadSave, noGear, snapshotOf, wardenSave, fieldEntrance } from './support'
 
 const hudOf = (page: Page) => page.evaluate(() => window.__ember!.hud())
 
@@ -17,7 +17,7 @@ const dancerSave = (at: { x: number; y: number }) =>
 
 /** 野外最肥的野豬（HP 110，被動）旁邊一格可走的格子：刃舞者站在那裡開打，烙痕才有時間疊。 */
 async function startBesideBoar(page: Page) {
-  await loadSave(page, dancerSave({ x: 11, y: 1 }))
+  await loadSave(page, dancerSave(fieldEntrance))
   const boar = (await snapshotOf(page)).monsters.find(monster => monster.kind === 'cinder-boar')
   const field = world.maps.field
   if (!boar || !field) throw new Error('野外沒有焦野豬')

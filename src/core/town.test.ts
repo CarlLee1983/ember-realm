@@ -55,7 +55,7 @@ describe('世界資料', () => {
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
       ['town', '城鎮', 2],
-      ['field', '野外', 7],
+      ['field', '野外', 12],
       ['dungeon', '地城', 10],
       ['foundry', '廢爐鍛坊', 8],
       ['ferry', '餘燼渡', 6],
@@ -72,7 +72,7 @@ describe('世界資料', () => {
       ['dock', '折桅船塢', 4],
       ['sluice', '逆潮水道', 4],
       ['tower', '回燈塔', 2],
-      ['highlands', '風鳴高地', 1],
+      ['highlands', '風鳴高地', 2],
       ['crypt', '沉鐘墓廊', 8],
       ['vault', '封印地庫', 2],
     ])
@@ -208,7 +208,7 @@ describe('世界資料', () => {
 
     enterField(game)
 
-    expect(game.snapshot()).toMatchObject({ mapId: 'field', player: { x: 11, y: 1 } })
+    expect(game.snapshot()).toMatchObject({ mapId: 'field', player: { x: 41, y: 1 } })
     const field = world.maps.field
     const toDungeon = field.portals.find(portal => portal.to === 'dungeon')
     expect(toDungeon && reachable(field, field.spawn, toDungeon.at)).toBe(true)

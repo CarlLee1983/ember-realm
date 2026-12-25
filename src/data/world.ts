@@ -30,9 +30,8 @@ import { wastesMap } from './wastes-map'
 export const world: World = {
   maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, foundry: foundryMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, shaft: shaftMap, core: coreMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, tower: towerMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
   outdoors: {
-    // 大陸座標。餘燼渡、荒原、灰冠堡與灰沼是最終位置；其餘三張還沒重畫，先接在暫時位置。
-    // 風鳴高地的暫時位置會和灰沼重疊，野外重畫（票 19）前先不併入連續戶外，野外與高地以切換點換場景。
-    town: { x: 84, y: 26 }, field: { x: 84, y: 46 },
+    // 大陸座標。爐火鎮、野外、餘燼渡、荒原、灰冠堡與灰沼是最終位置；風鳴高地與焦風峽谷還沒重畫，先接在暫時位置。
+    town: { x: 90, y: 4 }, field: { x: 60, y: 24 }, highlands: { x: 132, y: 20 },
     ferry: { x: 84, y: 106 }, wastes: { x: 84, y: 130 }, keep: { x: 182, y: 120 },
     marsh: { x: 150, y: 66 }, canyon: { x: 184, y: 146 },
   },

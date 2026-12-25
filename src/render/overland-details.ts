@@ -1,6 +1,7 @@
 import { terrainAt, type GameMap, type Tile } from '../core/map'
 import type { LandscapeSection } from './landscape-layout'
 import { project } from './iso'
+import { fieldLandmarks } from '../data/field-map'
 
 export const fieldGroundDetailsKey = 'props/field-ground-details'
 export const wastesRelicsKey = 'props/wastes-relics'
@@ -186,19 +187,11 @@ function nearTerrain(map: GameMap, tile: Tile, target: string, radius = 1): bool
   return false
 }
 
-const fieldBosses = [
-  { id: 'broodmother', x: 22, y: 26 },
-  { id: 'packlord', x: 20, y: 50 },
-] as const
+const trampledSites = fieldLandmarks.flatMap(({ trampled }) => trampled ?? [])
 
-const fieldPois = [
-  { x: 7, y: 18, radius: 132 }, // 林間獵營
-  { x: 18.5, y: 27.5, radius: 124 }, // 深野舊哨塔
-] as const
-
-function isFieldPoiTile(lx: number, ly: number): boolean {
-  return (lx >= 6 && lx <= 8 && (ly === 17 || ly === 18))
-    || (lx >= 18 && lx <= 20 && (ly === 27 || ly === 28))
+/** 地標建物佔住的格子不鋪林蔭底毯。 */
+function isLandmarkTile(lx: number, ly: number): boolean {
+  return fieldLandmarks.some(({ props }) => props.some(p => lx >= p.x && lx < p.x + p.size && ly >= p.y && ly < p.y + p.size))
 }
 
 /** 連續世界座標微生態場（回傳約 [-1, 1]），讓花坡與暗灌木跨格連成大片有機斑塊。 */
@@ -241,6 +234,7 @@ export function paintFieldDetails(
 ) {
   const fieldCells = tiles.filter(c => c.id === 'field')
   if (!fieldCells.length) return
+  const lairs = map.bossSpawns.filter(spawn => spawn.id === 'near-field-boss' || spawn.id === 'deep-field-boss')
 
   // 第 0 層：大面積微生態斑塊（林海底毯、陽光花坡、暗灌木荒地、據點踩踏土場、路肩過渡）
   ctx.save()
@@ -250,7 +244,7 @@ export function paintFieldDetails(
     const seed = hash2(local.x, local.y, 17)
 
     // 連續林蔭底毯（將多格樹群融合成一片連續林海，保持柔和層次避免樹淡出時留下黑斑）
-    if (terrain === 'building' && !isFieldPoiTile(local.x, local.y)) {
+    if (terrain === 'building' && !isLandmarkTile(local.x, local.y)) {
       groundHalo(ctx, at.x, at.y + 2, 62, isDeep ? 'rgba(14, 22, 14, 0.24)' : 'rgba(22, 32, 16, 0.20)', 'rgba(0,0,0,0)', 'source-over', 0.50)
       groundHalo(ctx, at.x + 8, at.y + 6, 46, 'rgba(38, 34, 20, 0.14)', 'rgba(0,0,0,0)', 'source-over', 0.46)
       continue
@@ -281,7 +275,7 @@ export function paintFieldDetails(
     }
 
     // 獵營與舊哨塔踩踏土場
-    for (const poi of fieldPois) {
+    for (const poi of trampledSites) {
       const d = Math.hypot(local.x - poi.x, local.y - poi.y)
       if (d <= 2.6) {
         const fade = Math.max(0.18, 1 - d / 2.8)
@@ -398,10 +392,10 @@ export function paintFieldDetails(
     }
 
     // 3. 首領領域敘事（以柔和焦土／苔土層次為主，外緣僅點綴極少融合物件避免搶焦點）
-    for (const boss of fieldBosses) {
-      const dist = Math.hypot(local.x - boss.x, local.y - boss.y)
-      if (local.x === boss.x && local.y === boss.y) {
-        if (boss.id === 'broodmother') {
+    for (const { id, at: lair } of lairs) {
+      const dist = Math.hypot(tile.x - lair.x, tile.y - lair.y)
+      if (tile.x === lair.x && tile.y === lair.y) {
+        if (id === 'near-field-boss') {
           groundHalo(ctx, at.x, at.y, 104, 'rgba(28, 19, 13, 0.56)', 'rgba(28, 19, 13, 0)')
           groundHalo(ctx, at.x, at.y, 72, 'rgba(176, 102, 40, 0.18)', 'rgba(176, 102, 40, 0)', 'screen')
           ctx.save()
@@ -422,7 +416,7 @@ export function paintFieldDetails(
           groundHalo(ctx, at.x, at.y, 74, 'rgba(142, 168, 204, 0.14)', 'rgba(142, 168, 204, 0)', 'screen')
         }
       } else if (details && dist > 1.5 && dist < 2.9 && (seed % 9 === 0)) {
-        const cell = boss.id === 'broodmother' ? 5 : 1
+        const cell = id === 'near-field-boss' ? 5 : 1
         drawEmbeddedSprite(ctx, details, cell, at.x, at.y + 2, {
           width: 30, height: 22, biome, flip: (seed & 1) === 1, alpha: 0.70, seed,
         })

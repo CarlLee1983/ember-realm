@@ -70,7 +70,8 @@ test('paintWastesPitAccents 只在 wastes 深坑格補上暖塵霧漸層與融�
 test('paintEntranceApron 只替野外地城拱門與荒原礦坑坑口烘焙地基融合裙腳，跳過據點城門', () => {
   const { ctx, calls } = mockCtx()
   paintEntranceApron(ctx, world.maps.field, world.maps.field.portals)
-  expect(calls.filter(c => c.kind === 'grad').length).toBe(3)
+  // 地城南北兩口各三層。
+  expect(calls.filter(c => c.kind === 'grad').length).toBe(6)
 
   const { ctx: wCtx, calls: wCalls } = mockCtx()
   paintEntranceApron(wCtx, world.maps.wastes, world.maps.wastes.portals)

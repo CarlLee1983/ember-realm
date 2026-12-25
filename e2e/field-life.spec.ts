@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { loadSave, wardenSave } from './support'
 
 test('玩家站在野外不動時，多隻被動甲蟲會錯開散步，腳點和走路影格一起變化', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 9, y: 6 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 36, y: 10 } }))
   const result = await page.evaluate(async () => {
     const game = window.__ember!
     const start = game.snapshot()

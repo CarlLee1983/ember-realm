@@ -33,8 +33,8 @@ export const townMap = parseMap(
     settlement: { id: 'ember-hearth', name: '爐火鎮', teleportFee: 150 },
     safeZone: [{ x: 0, y: 0, width: 42, height: 20 }],
     portals: [
-      { at: { x: 11, y: 19 }, to: 'field', arrival: { x: 11, y: 1 } },
-      { at: { x: 12, y: 19 }, to: 'field', arrival: { x: 12, y: 1 } },
+      { at: { x: 11, y: 19 }, to: 'field', arrival: { x: 41, y: 1 } },
+      { at: { x: 12, y: 19 }, to: 'field', arrival: { x: 42, y: 1 } },
     ],
     npcs: [
       {

@@ -9,7 +9,7 @@ const outsideSave = {
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
-  player: { mapId: 'field', x: 11, y: 2 },
+  player: { mapId: 'field', x: 41, y: 2 },
   inventory: {
     gold: 0,
     pack: [
@@ -57,7 +57,7 @@ const bookSave = (level: number) => ({
 
 test('按數字鍵 6 使用回城卷軸：角色回到城鎮出生點，卷軸少一張，訊息欄提示', async ({ page }) => {
   await startOutside(page)
-  expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 11, y: 2 }) })
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 41, y: 2 }) })
 
   await page.keyboard.press('Digit6')
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { enterSelectedCharacter, clickNpc, clickTile, createCharacter, loadSave, noGear, openGame, snapshotOf, walkTo, wardenSave, worldPoint } from './support'
+import { enterSelectedCharacter, clickNpc, clickTile, createCharacter, loadSave, noGear, openGame, snapshotOf, walkTo, wardenSave, worldPoint, fieldEntrance } from './support'
 
 type Inventory = Awaited<ReturnType<typeof snapshotOf>>['inventory']
 const held = (bag: Inventory, id: string) => bag.pack.find(row => row.item.id === id)?.quantity ?? 0
@@ -12,7 +12,7 @@ test('新角色喝兩種藥水步行出城，擊倒甲蟲自動收取甲殼，�
   await page.keyboard.press('Digit7')
   await expect(page.locator('[data-status^="buff:item:"]')).toHaveCount(2)
   expect(await snapshotOf(page)).toMatchObject({ mapId: 'town', spaceId: 'overland' })
-  await walkTo(page, await worldPoint(page, 'field', { x: 11, y: 1 }))
+  await walkTo(page, await worldPoint(page, 'field', fieldEntrance))
   const field = await snapshotOf(page)
   expect(field).toMatchObject({ mapId: 'field', spaceId: 'overland' })
   const beetle = field.monsters.find(m => m.kind === 'ash-beetle')

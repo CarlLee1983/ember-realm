@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { clickTile, loadSave, noGear, snapshotOf, wardenSave } from './support'
+import { clickTile, loadSave, noGear, snapshotOf, wardenSave, fieldEntrance } from './support'
 
-const player = { mapId: 'field', x: 11, y: 1 }
+const player = { mapId: 'field', ...fieldEntrance }
 const equipment = { ...noGear.equipment, ring: [null, { itemId: 'hearth-ring', enhancement: 0 }] }
 
 test('超重提示不擋回城記點與返場確認', async ({ page }) => {

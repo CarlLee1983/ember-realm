@@ -9,10 +9,10 @@ import { world } from './world'
 
 // 變身卷軸的專屬獵場配置。末欄是同一強度的一般怪，僅借用數值，不繼承其主動性、技能或掉寶表。
 const sites: readonly [formId: string, mapId: string, x: number, y: number, peer: string][] = [
-  ['ash-moth', 'field', 2, 5, 'scorch-mantis'],
-  ['reed-eye', 'field', 15, 14, 'scorch-mantis'],
-  ['bell-toad', 'field', 2, 18, 'scorch-mantis'],
-  ['road-bandit', 'field', 26, 5, 'scorch-mantis'],
+  ['ash-moth', 'field', 12, 6, 'scorch-mantis'],
+  ['reed-eye', 'field', 65, 6, 'scorch-mantis'],
+  ['bell-toad', 'field', 5, 23, 'scorch-mantis'],
+  ['road-bandit', 'field', 29, 5, 'scorch-mantis'],
   ['ember-claw', 'highlands', 21, 2, 'cinder-boar'],
   ['silk-glider', 'highlands', 32, 43, 'cinder-boar'],
   ['clay-shell', 'foundry', 82, 92, 'slag-golem'],

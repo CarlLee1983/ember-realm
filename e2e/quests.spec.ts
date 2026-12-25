@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { zoneFixture } from '../src/core/balance-fixture'
-import { selectPackItem, clickNpc, clickTile, loadSave, messagesOf, snapshotOf, wardenSave } from './support'
+import { selectPackItem, clickNpc, clickTile, loadSave, messagesOf, snapshotOf, wardenSave, fieldEntrance } from './support'
 
 /** 守爐衛 3 級：「清掃甲蟲」（1 級，擊殺 2 隻灰燼甲蟲）與「收集鱗粉」（3 級，收集 2 個飛蛾鱗粉）都能接。 */
 const level3 = { ...wardenSave().character, level: 3, highestLevel: 3 }
@@ -56,10 +56,10 @@ test('接取任務：顯示進度與放棄鈕；已有進行中的任務時再�
 })
 
 test('擊殺型任務：真的打倒一隻灰燼甲蟲，訊息欄顯示目標達成；回報領獎勵後列在 J 視窗的已完成', async ({ page }) => {
-  await open(page, { player: { mapId: 'field', x: 11, y: 1 }, quests: { 'beetle-sweep': { state: 'active', kills: 1 } } })
+  await open(page, { player: { mapId: 'field', ...fieldEntrance }, quests: { 'beetle-sweep': { state: 'active', kills: 1 } } })
   const { monsters } = await snapshotOf(page)
-  const beetle = monsters.find(monster => monster.kind === 'ash-beetle' && monster.x === 10 && monster.y === 5)
-  if (!beetle) throw new Error('野外的 (10, 5) 沒有灰燼甲蟲')
+  const beetle = monsters.find(monster => monster.kind === 'ash-beetle' && monster.x === 37 && monster.y === 2)
+  if (!beetle) throw new Error('野外的 (37, 2) 沒有灰燼甲蟲')
 
   await clickTile(page, beetle)
 

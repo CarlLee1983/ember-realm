@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
 import { rateRules } from '../data/rates'
+import { world } from '../data/world'
 import { houndTrial } from '../dev-trials'
 import { runBalanceBot } from './balance-bot'
 import { lowHpResponse } from './balance-bot-support'
@@ -110,7 +111,11 @@ describe('換上的武器打不動這一區的怪', () => {
 
   it('只是把打得動的怪清光、在等重生時，不動用背包裡的卷軸', () => {
     const save = zoneFixture('warden', 'near-field')
-    // 蝕鏽巨劍在近野外一路秒殺，不到一分鐘就清光附近的獵物；兩分鐘內不會回城。
+    // 只留城門附近的生成點：整片近野外比重生時間還清不完，背包先滿了回城，就量不到「清光後等重生」。
+    const field = world.maps.field!
+    const near = field.monsterSpawns.filter(spawn => Math.abs(spawn.at.x - field.entrance!.x) + Math.abs(spawn.at.y - field.entrance!.y) <= 28)
+    const scene = { ...world, maps: { ...world.maps, field: { ...field, monsterSpawns: near } } }
+    // 蝕鏽巨劍在近野外一路秒殺，不到一分鐘就清光這些獵物；兩分鐘內不會回城。
     const result = runBalanceBot({
       classId: 'warden',
       rates: rateRules.defaults,
@@ -118,9 +123,10 @@ describe('換上的武器打不動這一區的怪', () => {
       limitMs: 2 * MINUTE,
       cell: {
         zone: 'near-field',
+        world: scene,
         save: {
           ...save,
-          player: { mapId: 'field', x: 11, y: 1 },
+          player: { mapId: 'field', x: 41, y: 1 },
           inventory: {
             ...save.inventory,
             gold: 0,
@@ -312,7 +318,7 @@ it('計時變身中口糧不足，撿到肉會偏重也照常補貨', () => {
     cell: {
       zone: 'dungeon', assist: true,
       save: {
-        ...save, player: { mapId: 'field', x: 11, y: 1 },
+        ...save, player: { mapId: 'field', x: 41, y: 1 },
         inventory: {
           ...save.inventory,
           equipment: { ...save.inventory.equipment, weapon: [{ itemId: 'wolf-fang', enhancement: 0 }] },
@@ -333,7 +339,7 @@ it('計時變身中口糧不足，撿到肉會偏重也照常補貨', () => {
 
 it('封技變身中剛吃掉第三份口糧，同一步就撿起腳下的野味補足三份', () => {
   const save = zoneFixture('flamespeaker', 'dungeon', { assist: true })
-  const player = { mapId: 'field', x: 11, y: 1 }
+  const player = { mapId: 'field', x: 41, y: 1 }
   const sequence: string[] = []
   runBalanceBot({
     classId: 'flamespeaker', rates: rateRules.defaults, seed: 1, limitMs: 250,

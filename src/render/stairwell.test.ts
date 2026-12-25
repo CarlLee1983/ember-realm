@@ -13,7 +13,7 @@ import { bakedPixels } from './baked-png'
 const floors = trainingZones.find(zone => zone.id === 'dungeon')!.maps.map(each => each.mapId)
 const sites = (mapId: string) => stairwells(world.maps[mapId]!, mapId)
 
-test('地城四層的上下樓口各嵌一座石階；1F 往餘燼渡的南口背後沒有牆，不算樓口', () => {
+test('地城四層的上下樓口各嵌一座石階；1F 往野外的南口背後沒有牆，不算樓口', () => {
   expect(floors.map(mapId => [mapId, sites(mapId).map(({ kind, to }) => kind + '>' + to).sort()])).toEqual([
     ['dungeon', ['down>foundry', 'up>field']],
     ['foundry', ['down>crypt', 'up>dungeon']],
@@ -32,7 +32,8 @@ const everySite = floors.flatMap(mapId => sites(mapId).map(site => ({ mapId, ...
 
 test.each(everySite)('$mapId 往 $to：下樓口 2×3、上樓口兩格寬，每一格都換到同一層', ({ mapId, kind, rows, at, to }) => {
   const map = world.maps[mapId]!
-  const cells = map.portals.filter(portal => portal.to === to).map(({ at }) => `${at.x},${at.y}`)
+  // 1F 通野外的另有南口（地圖最下排），背後沒有牆，不算樓口。
+  const cells = map.portals.filter(portal => portal.to === to && !(to === 'field' && portal.at.y === map.height - 1)).map(({ at }) => `${at.x},${at.y}`)
 
   expect(rows).toBe(kind === 'down' ? 3 : 1)
 
@@ -222,7 +223,7 @@ test('嵌牆樓口的切換點不再鋪青色光暈，其他出口照舊', () =>
   paintInteriors(ctx, map, 'dungeon')
 
   expect(lit).not.toContainEqual(project(map.portals.find(portal => portal.to === 'foundry')!.at))
-  expect(lit).toContainEqual(project(map.portals.find(portal => portal.to === 'ferry')!.at))
+  expect(lit).toContainEqual(project(map.portals.find(portal => portal.to === 'field' && portal.at.y === map.height - 1)!.at))
 })
 
 test('石階圖跟著地圖裝飾一起載入，切片都在圖內，兩套解碼後不到 4 MB', async () => {

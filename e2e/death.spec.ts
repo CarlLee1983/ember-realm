@@ -125,7 +125,7 @@ test('受敬重的商店價格較低', async ({ page }) => {
 })
 
 test('溫馴生物：明確點它才攻擊，擊殺後聲望大幅下降成惡名', async ({ page }) => {
-  await load(page, saveOf({ mapId: 'field', x: 21, y: 18 }, characterOf({ hp: 150, level: 20, highestLevel: 20, exp: 0 })))
+  await load(page, saveOf({ mapId: 'field', x: 58, y: 6 }, characterOf({ hp: 150, level: 20, highestLevel: 20, exp: 0 })))
   const fawn = (await snapshotOf(page)).monsters.find(monster => monster.tame)
   expect(fawn).toBeDefined()
   expect(fawn).toMatchObject({ mode: 'idle' })

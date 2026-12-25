@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { worldPoint, clickTile, defeatNearestMonster, enterField, snapshotOf, startNearLevelUp, useBaseRates, loadSave, wardenSave } from './support'
+import { worldPoint, clickTile, defeatNearestMonster, enterField, snapshotOf, startNearLevelUp, useBaseRates, loadSave, wardenSave, fieldEntrance } from './support'
 
-/** 野外入口附近（落腳點 (11, 1)）都是被動的灰燼甲蟲；站在這裡最近的怪還在畫面內。 */
-const fieldEntrance = { x: 11, y: 1 }
+// 野外入口附近都是被動的灰燼甲蟲；站在入口最近的怪還在畫面內。
 
 async function enterBattle(page: Page) {
   await enterField(page)
@@ -33,17 +32,17 @@ test('走到怪旁點擊，角色追上去普攻，打倒後經驗增加，訊�
 test('建築在怪物前方淡出：點擊可見的怪物可鎖定，改點地面不會觸發攻擊', async ({ page }) => {
   // 從建築旁讀檔，在甲蟲走出遮擋範圍前固定點擊畫面。
   await page.clock.install()
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 16, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 40, y: 4 } }))
   await page.clock.pauseAt(new Date(Date.now() + 1000))
-  const behind = await worldPoint(page, 'field', { x: 21, y: 4 })
-  const beetle = (await snapshotOf(page)).monsters.find(m => m.id === 5)
+  const behind = await worldPoint(page, 'field', { x: 45, y: 4 })
+  const beetle = (await snapshotOf(page)).monsters.find(m => m.id === 2)
   expect(beetle).toMatchObject({ ...behind, kind: 'ash-beetle' })
 
   // 地面只隔一格。每次點擊後只推進兩幀，在角色抵達前檢查指令。
   await clickTile(page, behind)
   await page.clock.runFor(32)
-  expect((await snapshotOf(page)).player.target).toBe(5)
-  const ground = await worldPoint(page, 'field', { x: 17, y: 1 })
+  expect((await snapshotOf(page)).player.target).toBe(2)
+  const ground = await worldPoint(page, 'field', { x: 41, y: 4 })
   await clickTile(page, ground)
   await page.clock.runFor(32)
   expect((await snapshotOf(page)).player).toMatchObject({ destination: ground, target: null })

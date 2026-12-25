@@ -37,16 +37,16 @@ function arrive(mapId: string, x: number, y: number, save: SaveData = base, scen
 }
 
 it('從當地座標讀回野外深處的延伸道路，等級與回城沿用深野外', () => {
-  const game = arrive('field', 9, 58)
+  const game = arrive('field', 35, 80)
   expect(game.snapshot()).toMatchObject({
-    mapId: 'field', player: at('field', 9, 58), zone: { id: 'deep-field', levels: { from: 5, to: 10 } },
+    mapId: 'field', player: at('field', 35, 80), zone: { id: 'deep-field', levels: { from: 5, to: 10 } },
     deathGrade: 'normal', boundSettlement: 'ember-hearth',
   })
 })
 
 it.each([
   ['ferry', 8, 10, 8, 9], // 任務 NPC
-  ['field', 11, 55, 11, 54], // 地城門
+  ['field', 13, 53, 13, 52], // 地城門
   ['town', 11, 21, 11, 19], // 當地超界，換算後落在野外
 ] as const)('續玩 %s 的非法位置只在同區找最近合法格', (mapId, x, y, toX, toY) => {
   const game = arrive(mapId, x, y)
@@ -68,8 +68,9 @@ it('續玩時站在地城回野外的門上，移到緊鄰的可走格，不換�
 })
 
 it.each([
-  ['town', 11, 18, 'field', 11, 1],
-  ['field', 9, 55, 'ferry', 9, 1],
+  ['town', 11, 18, 'field', 41, 1],
+  ['field', 35, 77, 'ferry', 11, 1],
+  ['field', 69, 18, 'highlands', 1, 22],
   ['ferry', 11, 22, 'wastes', 11, 1],
   ['wastes', 94, 1, 'keep', 1, 11],
   ['keep', 13, 1, 'marsh', 45, 52],
@@ -105,13 +106,16 @@ it.each([
 })
 
 it.each([
-  ['field', 'dungeon'], ['ferry', 'dungeon'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
+  ['field', 'dungeon'], ['field', 'dungeon', '南口'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
   ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
-  // 票 19 放回：高地併回連續戶外後，改回跨區步行那一組（('field', 34, 34) 到 ('highlands', 1, 22)）。
-  ['field', 'highlands'],
-])('%s 與 %s 的副本門雙向只換場一次，落在正確空間', (from, to) => {
-  const enter = huntWorld.maps[from].portals.find(p => p.to === to)!
-  const back = huntWorld.maps[to].portals.find(p => p.to === from)!
+])('%s 與 %s %s的副本門雙向只換場一次，落在正確空間', (from: string, to: string, mouth?: string) => {
+  // 同兩張圖之間有兩處門時，南口排在北口後面。
+  const gate = (id: string, other: string) => {
+    const gates = huntWorld.maps[id]!.portals.filter(p => p.to === other)
+    return gates.at(mouth ? -1 : 0)!
+  }
+  const enter = gate(from, to)
+  const back = gate(to, from)
   const game = arrive(from, back.arrival.x, back.arrival.y)
   for (const [id, gate] of [[from, enter], [to, back]] as const) {
     expect(game.dispatch({ type: 'move', to: toWorld(world, id, gate.at) }).ok).toBe(true)
@@ -121,7 +125,7 @@ it.each([
   }
 })
 
-it('風鳴高地暫以切換點相連，仍屬野外深處，回城卷軸回爐火鎮', () => {
+it('風鳴高地屬野外深處，回城卷軸回爐火鎮', () => {
   const game = arrive('highlands', 1, 22, { ...base, inventory: { ...base.inventory, pack: [{ itemId: 'return-scroll', enhancement: 0, quantity: 1 }] } })
   expect(game.snapshot()).toMatchObject({ mapId: 'highlands', zone: { id: 'deep-field' }, boundSettlement: 'ember-hearth' })
   expect(game.dispatch({ type: 'use-item', itemId: 'return-scroll' })).toEqual({ ok: true })
@@ -149,7 +153,7 @@ it('荒原延伸路回城至渡口、使用傳送師回爐火鎮，保留戶外�
 })
 
 it('走進餘燼渡後，能找老船工接受等級任務', () => {
-  const game = arrive('field', 9, 59, { ...base, quests: {} })
+  const game = arrive('field', 35, 81, { ...base, quests: {} })
   expect(game.dispatch({ type: 'interact', npcId: 'ferry-boatman' }).ok).toBe(true)
   game.advance(4500)
   expect(game.drainEvents()).toContainEqual({ type: 'npc-interacted', npcId: 'ferry-boatman', role: 'quest-giver' })
@@ -206,8 +210,8 @@ it('在峽谷遭擊殺時死亡分級正確，於灰冠堡安全區重生', () =
 })
 
 it('打倒野外甲蟲再進爐火鎮，原編號仍按計時重生到野外原位', () => {
-  const game = arrive('field', 10, 4)
-  const beetle = game.snapshot().monsters.find(m => m.x === at('field', 10, 5).x && m.y === at('field', 10, 5).y)!
+  const game = arrive('field', 38, 2)
+  const beetle = game.snapshot().monsters.find(m => m.x === at('field', 37, 2).x && m.y === at('field', 37, 2).y)!
   expect(beetle.kind).toBe('ash-beetle')
   expect(game.dispatch({ type: 'attack', monsterId: beetle.id }).ok).toBe(true)
   game.advance(1000)
@@ -246,13 +250,13 @@ it('過界保留傭兵待命位置與契約，同時照常結算遠方首領重�
   })
   const ally = game.snapshot().companions[0]
   expect(game.dispatch({ type: 'companion-command', companionId: ally.id, order: { kind: 'hold' } }).ok).toBe(true)
-  game.dispatch({ type: 'move', to: at('field', 11, 1) })
+  game.dispatch({ type: 'move', to: at('field', 41, 1) })
   game.advance(1000)
   expect(game.snapshot().mapId).toBe('field')
   expect(game.snapshot().companions).toMatchObject([{ id: ally.id, x: ally.x, y: ally.y, mode: 'hold', remainingMs: 9000 }])
   expect(game.snapshot().monsters.some(m => m.kind === 'ash-broodmother')).toBe(false)
   game.advance(500)
-  expect(game.snapshot().monsters.filter(m => m.kind === 'ash-broodmother')).toMatchObject([at('field', 22, 26)])
+  expect(game.snapshot().monsters.filter(m => m.kind === 'ash-broodmother')).toMatchObject([at('field', 5, 34)])
 })
 
 it('爐火鎮一次點擊前往灰冠堡，經餘燼渡並原路跨城返回，全程避開副本門', () => {

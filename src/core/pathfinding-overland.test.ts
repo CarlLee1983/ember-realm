@@ -9,15 +9,15 @@ const map = physicalMap(world, 'town')
 const at = (mapId: string, x: number, y: number) => toWorld(world, mapId, { x, y })
 
 it('戶外只在明確指定時踏上副本門，傳統地圖仍可穿過', () => {
-  const gate = at('field', 11, 55)
-  const from = at('field', 11, 54)
-  const beyond = at('field', 11, 56)
+  const gate = at('field', 13, 53)
+  const from = at('field', 13, 52)
+  const beyond = at('field', 13, 54)
   expect(portalAt(map, gate)?.to).toBe('dungeon')
   const player = new Pathfinder(map, { avoidPortals: true })
   expect(player.findNearest(from, gate)).toEqual([gate])
   const route = player.findNearest(from, beyond)
   expect(route.some(tile => portalAt(map, tile))).toBe(false)
-  expect(route.at(-1)).toEqual(at('field', 10, 56))
+  expect(route.at(-1)).toEqual(beyond)
   const corridor = parseMap(['...'], { x: 0, y: 0 }, [], {
     portals: [{ at: { x: 1, y: 0 }, to: 'next', arrival: { x: 0, y: 0 } }],
   })
@@ -55,7 +55,7 @@ it('安全區隔開獵場，怪物只能走到本側道路末端', () => {
   expect(monster.reaches(from, to)).toBe(false)
   const path = monster.findNearest(from, to)
   expect(path.some(tile => inSafeZone(map, tile))).toBe(false)
-  expect(path.at(-1)).toEqual(at('field', 10, 59))
+  expect(path.at(-1)).toEqual(at('field', 35, 81))
 })
 
 it('孤島不可斜切；等距先選路程短的，再按列、欄決定', () => {

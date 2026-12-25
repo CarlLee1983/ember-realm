@@ -3,7 +3,7 @@ import { buffStock } from './items'
 import { resetPrices } from './prices'
 
 /**
- * 第二個據點餘燼渡：整張都是安全區，沒有怪物；北邊大路接地城南端的出口與野外的接道，南邊接鏽蝕荒原，服務第四、五區（見 src/data/zones.ts）。
+ * 第二個據點餘燼渡：整張都是安全區，沒有怪物；北邊四格寬的城門接野外南緣，南邊接鏽蝕荒原，服務第四、五區（見 src/data/zones.ts）。
  * 建築排法與爐火鎮不同：一條十字路加一條橫過全圖的河，過河的橋就是大路；商人賣這一段的藥水與入門裝備，不賣目標裝備。
  */
 export const ferryMap = parseMap(
@@ -40,12 +40,12 @@ export const ferryMap = parseMap(
     settlement: { id: 'ember-ferry', name: '餘燼渡', teleportFee: 600 },
     safeZone: [{ x: 0, y: 0, width: 44, height: 24 }],
     portals: [
-      { at: { x: 11, y: 0 }, to: 'dungeon', arrival: { x: 51, y: 94 } },
-      { at: { x: 12, y: 0 }, to: 'dungeon', arrival: { x: 52, y: 94 } },
       { at: { x: 11, y: 23 }, to: 'wastes', arrival: { x: 11, y: 1 } },
       { at: { x: 12, y: 23 }, to: 'wastes', arrival: { x: 12, y: 1 } },
-      { at: { x: 9, y: 0 }, to: 'field', arrival: { x: 9, y: 58 } },
-      { at: { x: 10, y: 0 }, to: 'field', arrival: { x: 10, y: 58 } },
+      { at: { x: 9, y: 0 }, to: 'field', arrival: { x: 33, y: 80 } },
+      { at: { x: 10, y: 0 }, to: 'field', arrival: { x: 34, y: 80 } },
+      { at: { x: 11, y: 0 }, to: 'field', arrival: { x: 35, y: 80 } },
+      { at: { x: 12, y: 0 }, to: 'field', arrival: { x: 36, y: 80 } },
     ],
     npcs: [
       {

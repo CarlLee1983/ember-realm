@@ -1,5 +1,5 @@
 import type Phaser from 'phaser'
-import { isWalkable, type GameMap, type Portal, type Tile } from '../core/map'
+import { doorwaysOf, isWalkable, type GameMap, type Portal, type Tile } from '../core/map'
 import { caveStairwellArt, stairwellArt, stairwellArtScale } from '../data/stairwell-art'
 import type { StairwellPiece } from '../data/stairwell-piece'
 import { trainingZones } from '../data/zones'
@@ -18,9 +18,8 @@ export interface Stairwell {
 /** 地城各層背後靠著兩格實牆的樓口：上樓口一排、下樓口三排。背後沒有牆的出口（1F 南口）照舊畫。 */
 export function stairwells(map: GameMap, mapId: string): Stairwell[] {
   if (!floors.has(mapId)) return []
-  const groups = new Map<string, Portal[]>()
-  for (const portal of map.portals) groups.set(portal.to, [...groups.get(portal.to) ?? [], portal])
-  return [...groups].flatMap(([to, portals]) => {
+  return doorwaysOf(map.portals).flatMap(portals => {
+    const { to } = portals[0]!
     const kind = portals[0]!.stairsDown ? 'down' : 'up'
     const x = Math.min(...portals.map(portal => portal.at.x)), y = Math.min(...portals.map(portal => portal.at.y))
     const rows = kind === 'down' ? 3 : 1
@@ -31,7 +30,8 @@ export function stairwells(map: GameMap, mapId: string): Stairwell[] {
 }
 
 /** 切換點由哪一座樓口畫。 */
-export const stairwellOf = (sites: readonly Stairwell[], portal: Portal) => sites.find(site => site.to === portal.to)
+export const stairwellOf = (sites: readonly Stairwell[], { at: { x, y } }: Portal) =>
+  sites.find(({ at, rows }) => x >= at.x && x < at.x + 2 && y >= at.y && y < at.y + rows)
 
 /** 這格牆是否讓給樓口的門洞。 */
 export const behindStairwell = (sites: readonly Stairwell[], x: number, y: number) =>

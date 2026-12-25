@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { clickTile, loadSave, snapshotOf, wardenSave } from './support'
+import { clickTile, loadSave, snapshotOf, wardenSave, fieldEntrance } from './support'
 
 test('滑鼠移到可點的甲蟲上才顯示劍尖游標，移到底欄即還原', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance } }))
   const canvas = page.locator('canvas').first()
   const { monsters: [beetle], player } = await snapshotOf(page)
   const point = await page.evaluate(tile => window.__ember!.clientPointOf(tile), beetle)
@@ -29,7 +29,7 @@ test('滑鼠移到可點的甲蟲上才顯示劍尖游標，移到底欄即還�
 
 test('指到怪物就在牠頭上顯示名稱，移開消失，鎖定後只留名條', async ({ page }) => {
   await page.clock.install()
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance } }))
   await page.clock.pauseAt(new Date(Date.now() + 1000))
   const { monsters: [first, second], player } = await snapshotOf(page)
   const art = () => page.evaluate(() => window.__ember!.art())
@@ -56,7 +56,7 @@ test('指到怪物就在牠頭上顯示名稱，移開消失，鎖定後只留�
 
 test('追擊時移開滑鼠仍有鎖定劍標，換怪時移到另一隻，點地時消失', async ({ page }) => {
   await page.clock.install()
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance } }))
   await page.clock.pauseAt(new Date(Date.now() + 1000))
   const { monsters: [first, second], player } = await snapshotOf(page)
   const sword = () => page.evaluate(() => window.__ember!.art().targetSword)
@@ -81,7 +81,7 @@ test('追擊時移開滑鼠仍有鎖定劍標，換怪時移到另一隻，點�
 })
 
 test('擊倒甲蟲後鎖定劍標與血條一起消失', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance } }))
   const [beetle] = (await snapshotOf(page)).monsters
   await clickTile(page, beetle)
   const art = () => page.evaluate(() => window.__ember!.art())
@@ -91,8 +91,8 @@ test('擊倒甲蟲後鎖定劍標與血條一起消失', async ({ page }) => {
 })
 
 for (const [edge, x, y, index, scale] of [
-  ['左側', 19, 1, 0, 1], ['首領提示下方', 14, 8, 0, 1], ['右下角', 4, 6, 3, 2], ['小地圖旁', 3, 8, 0, 1],
-  ['區域資訊旁', 14, 12, 2, 1],
+  ['左側', 29, 8, 2, 1], ['首領提示下方', 44, 7, 0, 1], ['右下角', 20, 10, 3, 2], ['小地圖旁', 33, 7, 0, 1],
+  ['區域資訊旁', 17, 18, 2, 1],
 ] as const) {
   test(`鎖定畫面${edge}的甲蟲時，整把劍留在可見範圍`, async ({ page }) => {
     await page.setViewportSize({ width: 960 * scale, height: 540 * scale })

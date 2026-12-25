@@ -23,6 +23,6 @@ it('提示使用實際落腳的區內座標，原點被佔用時說明差異', (
 })
 
 it('同一張野外地圖的記點顯示和選角、畫面右上角相同的練功區', () => {
-  expect(ringPlace(realm, { ...mark, y: 27 })).toBe('近野外 (7, 27)')
-  expect(ringPlace(realm, { ...mark, y: 28 })).toBe('野外深處 (7, 28)')
+  expect(ringPlace(realm, { ...mark, y: 35 })).toBe('近野外 (7, 35)')
+  expect(ringPlace(realm, { ...mark, y: 36 })).toBe('野外深處 (7, 36)')
 })

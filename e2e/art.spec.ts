@@ -8,7 +8,7 @@ const storageKey = 'ember-realm:adventure'
 /** 十張地圖各自一個站位；背包、快捷欄與腳邊的掉落物都帶齊，截圖才看得到各種圖。 */
 const scenes = [
   { name: 'town', at: { x: 11, y: 9 } },
-  { name: 'field', at: { x: 11, y: 8 } },
+  { name: 'field', at: { x: 41, y: 8 } },
   { name: 'dungeon', at: landing('field', 'dungeon') },
   { name: 'ferry', at: { x: 11, y: 5 } },
   { name: 'wastes', at: { x: 12, y: 2 } },
@@ -151,10 +151,10 @@ test('玩家有待機、移動、攻擊三種姿勢：站著待機、走向怪�
 test('怪物有待機、移動、攻擊三種姿勢：主動怪看到玩家追上來、咬下去', async ({ page }) => {
   test.setTimeout(120_000)
   // 灰燼野狼的視野是六格。先站在七格外，等鏡頭就位再走進視野。
-  await openSavedGame(page, saveAt('field', { x: 14, y: 23 }))
+  await openSavedGame(page, saveAt('field', { x: 8, y: 31 }))
   const { spawn, target } = await page.evaluate(() => ({
-    spawn: window.__ember!.worldPoint('field', { x: 17, y: 30 }),
-    target: window.__ember!.worldPoint('field', { x: 14, y: 26 }),
+    spawn: window.__ember!.worldPoint('field', { x: 11, y: 38 }),
+    target: window.__ember!.worldPoint('field', { x: 8, y: 34 }),
   }))
   const wolf = (await snapshotOf(page)).monsters.find(m => m.kind === 'ash-wolf' && m.x === spawn.x && m.y === spawn.y)
   if (!wolf) throw new Error('野外找不到待機的灰燼野狼')

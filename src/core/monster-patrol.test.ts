@@ -28,7 +28,9 @@ function arrive(mapId: string, x: number, y: number, random: () => number = () =
 
 it('站在爐火鎮城門，鄰區的灰燼甲蟲會錯開起步，巡邏不取戰鬥亂數', () => {
   const game = arrive('town', 11, 18)
-  const group = game.snapshot().monsters.filter(m => m.kind === 'ash-beetle')
+  // 超出巡邏啟動範圍（20 格）的甲蟲本來就不動。
+  const { player, monsters: all } = game.snapshot()
+  const group = all.filter(m => m.kind === 'ash-beetle' && chebyshev(m, player) <= 20)
   expect(group.length).toBeGreaterThanOrEqual(4)
   const starts = new Map<number, number>()
   for (let ms = 100; ms <= 4000; ms += 100) {

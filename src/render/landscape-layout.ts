@@ -21,26 +21,6 @@ export function staticBuildings(map: GameMap, id: string): Building[] {
 
 type Region = ReturnType<typeof outdoorRegions>[number]
 
-const scenery = new WeakMap<World, readonly Region[]>()
-
-/**
- * 地景配置用的各區範圍。地圖尾端只有路面與斷崖的接道列不算進區塊：
- * 那幾列的斷崖要照大陸外圍來畫，鋪底原畫的取景相位也只認據點與獵場本身的大小。
- */
-export function sceneryRegions(world: World): readonly Region[] {
-  let regions = scenery.get(world)
-  if (!regions) {
-    regions = outdoorRegions(world).map(region => {
-      const rows = world.maps[region.id].terrain
-      let { height } = region
-      while (rows[height - 1]?.every(kind => kind === 'road' || kind === 'cliff')) height--
-      return { ...region, height }
-    })
-    scenery.set(world, regions)
-  }
-  return regions
-}
-
 /** 視野到達地區時才規劃其方陣；原點與室內配置沿用在地格，牆面則以實際通行格為準。 */
 export class LandscapeLayout {
   private readonly plans = new Map<string, ReturnType<typeof planLandmarks>>()
@@ -63,7 +43,7 @@ export class LandscapeLayout {
       && at.y >= chunk.y - pad && at.y < chunk.y + span + pad
     const ground: Ground[] = [], buildings: Building[] = [], exterior: Tile[] = []
     const visible = new Set<string>()
-    const regions = sceneryRegions(this.world)
+    const regions = outdoorRegions(this.world)
     // 反投影為包住畫布與光暈的格座標範圍，不逐塊巡覽整個物理世界。
     const halo = 164
     const left = chunk.x - halo, right = chunk.x + span + halo
@@ -215,7 +195,7 @@ const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 /** 外圍的岩脊及遠景畫入地面。近處用克制錯開、融色埋土的低矮岩叢，後方沿山坡聚成林帶。 */
 export function paintExterior(ctx: CanvasRenderingContext2D, section: LandscapeSection, world: World,
   map: GameMap, image: (key: string) => HTMLImageElement) {
-  const regions = sceneryRegions(world)
+  const regions = outdoorRegions(world)
   const props: {
     x: number; y: number; width: number; height: number; key: string; seed: number; dry: boolean; frame: number; tone: ExteriorTone
   }[] = []

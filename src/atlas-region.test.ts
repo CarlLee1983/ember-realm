@@ -11,14 +11,14 @@ const world = withOverland(huntWorld)
 
 test('地形圖使用當地格，包含接道、荒原官道與戶外天然屏障', () => {
   const field = atlasRegion(world,'field')
-  expect(field.height).toBe(60)
-  expect(field.terrain[59][9]).toBe('road')
-  expect(field.terrain[59][8]).toBe('cliff')
+  expect(field.height).toBe(82)
+  expect(field.terrain[81][33]).toBe('road')
+  expect(field.terrain[81][32]).toBe('cliff')
   expect(atlasRegion(world,'wastes').terrain[1][97]).toBe('road')
   expect(atlasRegion(world,'highlands').terrain[9][0]).toBe('cliff')
   expect(atlasRegion(world,'town').terrain[19][17]).toBe('water')
   expect(atlasRegion(world,'vault')).toEqual(huntWorld.maps.vault)
-  expect(atlasRegion(huntWorld,'field').height).toBe(60)
+  expect(atlasRegion(huntWorld,'field').height).toBe(82)
 })
 
 test.each(['home', 'north', 'south', 'west', 'east'])('四面相接時，%s 的單區圖幅就是它自己那一塊', id => {
@@ -28,10 +28,10 @@ test.each(['home', 'north', 'south', 'west', 'east'])('四面相接時，%s 的�
 
 test('點遠方獵物與出口時轉為共享座標，邊框、岩壁、不同空間不能直接引路', () => {
   const field = atlasRegion(world,'field')
-  expect(atlasTarget(world,'town','field',field,{x:2,y:5})).toEqual(toWorld(world,'field',{x:2,y:5}))
-  expect(atlasTarget(world,'town','field',field,{x:9,y:59})).toEqual(toWorld(world,'field',{x:9,y:59}))
-  expect(atlasTarget(world,'town','field',field,{x:9,y:60})).toBeNull()
-  expect(atlasTarget(world,'town','field',field,{x:8,y:59})).toBeNull()
+  expect(atlasTarget(world,'town','field',field,spawnOf('field',huntId('ash-moth')))).toEqual(toWorld(world,'field',spawnOf('field',huntId('ash-moth'))))
+  expect(atlasTarget(world,'town','field',field,{x:33,y:81})).toEqual(toWorld(world,'field',{x:33,y:81}))
+  expect(atlasTarget(world,'town','field',field,{x:33,y:82})).toBeNull()
+  expect(atlasTarget(world,'town','field',field,{x:32,y:81})).toBeNull()
   expect(atlasTarget(world,'town','vault',world.maps.vault,spawnOf('vault',huntId('knell-knight')))).toBeNull()
 })
 

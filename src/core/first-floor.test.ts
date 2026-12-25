@@ -12,8 +12,13 @@ import { distancesFrom } from './world-paths'
 // 地城 1F 的格局驗收：一條主路加兩側迷宮。位置從地圖資料查；死路沒有資料可查，用白模走道的端點座標。
 const floor = world.maps.dungeon!
 const exits = (to: string) => floor.portals.filter(portal => portal.to === to).map(portal => portal.at)
-const norths = exits('field')
-const souths = exits('ferry')
+// 南北兩口都通野外，用列區分。
+const mouths = floor.portals.filter(portal => portal.to === 'field')
+const norths = mouths.filter(portal => portal.at.y === 0).map(portal => portal.at)
+const southGates = mouths.filter(portal => portal.at.y !== 0)
+const souths = southGates.map(portal => portal.at)
+/** 從野外走進南口的落腳點。 */
+const southEntry = huntWorld.maps.field!.portals.filter(portal => portal.to === 'dungeon').at(-1)!.arrival
 const downs = exits('foundry')
 const tiles: readonly Tile[] = floor.terrain.flatMap((row, y) => row.map((_, x) => ({ x, y }))).filter(tile => isWalkable(floor, tile))
 const road = tiles.filter(tile => terrainAt(floor, tile) === 'road')
@@ -56,7 +61,7 @@ describe('地城 1F 的格局', () => {
 
   it('北口到南口約 95 步、北口到下樓口約 127 步', () => {
     const entry = landing('field', 'dungeon')
-    const south = steps(floor, entry, gateTo('dungeon', 'ferry').at)
+    const south = steps(floor, entry, southGates[0]!.at)
     const down = steps(floor, entry, landing('foundry', 'dungeon'))
     expect(south).toBeGreaterThanOrEqual(90)
     expect(south).toBeLessThanOrEqual(100)
@@ -68,8 +73,8 @@ describe('地城 1F 的格局', () => {
     expect(distancesFrom(floor, [floor.spawn]).size).toBe(tiles.length)
   })
 
-  it('野外、餘燼渡與廢爐鍛坊的切換點都落在出口旁', () => {
-    for (const [from, cells] of [['field', norths], ['ferry', souths], ['foundry', downs]] as const) {
+  it('野外南北兩口與廢爐鍛坊的切換點都落在出口旁', () => {
+    for (const [from, cells] of [['field', [...norths, ...souths]], ['foundry', downs]] as const) {
       for (const portal of world.maps[from]!.portals.filter(portal => portal.to === 'dungeon')) {
         expect(isWalkable(floor, portal.arrival) && !portalAt(floor, portal.arrival), from).toBe(true)
         expect(Math.min(...cells.map(at => chebyshev(at, portal.arrival))), from).toBe(1)
@@ -173,7 +178,7 @@ describe('地城 1F 的怪物配置', () => {
 
 it.each([1, 2, 3, 4, 5, 6, 7, 8])('種子 %i：沿主路從北口走到南口、再走回北口，沒有怪轉為追擊', seed => {
   const entry = landing('field', 'dungeon')
-  const turn = landing('ferry', 'dungeon')
+  const turn = southEntry
   const game = gameAt('dungeon', entry, { random: mulberry32(seed), hitReactions: true, idlePatrol: true })
   // 各種子出發前停留的時間不同，巡邏中的怪走到的位置也就不同。
   game.advance((seed - 1) * 4000)

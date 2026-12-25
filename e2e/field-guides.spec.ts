@@ -1,5 +1,5 @@
 import { landing } from '../src/core/test-places'
-import { loadSave, wardenSave } from './support'
+import { loadSave, wardenSave, fieldEntrance, worldPoint } from './support'
 import { expect, test, type Page } from '@playwright/test'
 
 async function enterWorld(page: Page) {
@@ -124,8 +124,9 @@ test('點擊地形圖的牆面不會移動，點路面才開始步行', async ({
   expect(await player()).toEqual(start)
   await pick(18, 9)
   await expect(atlas).toBeHidden()
-  await expect.poll(async () => (await player()).destination).toEqual({ x: 20, y: 9 })
-  await expect.poll(async () => (await player()).x).toBe(20)
+  const goal = await worldPoint(page, 'town', { x: 18, y: 9 })
+  await expect.poll(async () => (await player()).destination).toEqual(goal)
+  await expect.poll(async () => (await player()).x).toBe(goal.x)
 })
 
 test('生物圖鑑用防券、武卷可找到各自的獵物與基準掉率', async ({ page }) => {
@@ -173,11 +174,12 @@ test('世界地圖可辨認所在地、出口與分區獵場，返回定位不�
 
 test('野外入口旁的玩家與相鄰出口各自可辨認', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 })
-  await loadSave(page, wardenSave({ player: { mapId:'field', x:11, y:1 } }))
+  await loadSave(page, wardenSave({ player: { mapId:'field', ...fieldEntrance } }))
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
   const marks = atlas.locator('.stamp.exit rect, .chart-player')
-  await expect(marks).toHaveCount(5)
+  // 野外的地城北口與南口各自標一個。
+  await expect(marks).toHaveCount(6)
   const boxes = await marks.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) {
     expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true)

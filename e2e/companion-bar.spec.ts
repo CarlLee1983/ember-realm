@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { clickNpc, clickNearestMonster, loadSave, noGear, snapshotOf, wardenSave } from './support'
+import { clickNpc, clickNearestMonster, loadSave, noGear, snapshotOf, wardenSave, fieldEntrance } from './support'
 
 const hearthBlade = { kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs: 30 * 60_000 }
 
 /** 站在野外入口、帶一名爐邊刀手傭兵的 5 級守爐衛。 */
 const fieldSave = wardenSave({
   character: { name: '阿水', classId: 'warden', level: 5, highestLevel: 5, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
-  player: { mapId: 'field', x: 11, y: 1 },
+  player: { mapId: 'field', ...fieldEntrance },
   companions: [hearthBlade],
 })
 

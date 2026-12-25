@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { loadSave, noGear, snapshotOf, wardenSave } from './support'
+import { loadSave, noGear, snapshotOf, wardenSave, fieldEntrance } from './support'
 
 /** 灰燼甲蟲本身的點選範圍左右各約 13，這個點落在牠旁邊的地面。 */
 const beside = 20
@@ -20,7 +20,7 @@ for (const [width, height] of [[1440, 810], [960, 540]] as const) {
   test(`${width}×${height} 點在甲蟲旁邊會攻擊牠，指過去就先標出來；再遠一點才是走路`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.clock.install()
-    await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 } }))
+    await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance } }))
     await page.clock.pauseAt(new Date(Date.now() + 1000))
     const canvas = page.locator('canvas').first()
 
@@ -44,7 +44,7 @@ for (const [width, height] of [[1440, 810], [960, 540]] as const) {
 
 /** 在甲蟲旁一格放道具並凍結時間，回傳落在甲蟲本體之外、道具與補足範圍重疊處的點擊座標。 */
 async function dropBesideBeetle(page: Page, overrides: Record<string, unknown> = {}) {
-  const player = { mapId: 'field', x: 11, y: 1 }
+  const player = { mapId: 'field', ...fieldEntrance }
   await page.clock.install()
   await loadSave(page, wardenSave({ player }))
   const { player: at, monsters } = await snapshotOf(page)
@@ -87,7 +87,7 @@ test('替同伴選目標時，甲蟲旁的掉落物不會擋住點選', async ({
 
 test('超重不能攻擊時，點甲蟲旁的地面仍走得開', async ({ page }) => {
   await page.clock.install()
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 },
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance },
     inventory: { ...noGear, gold: 0, pack: [{ itemId: 'ash-shell', quantity: 1100 }] } }))
   await page.clock.pauseAt(new Date(Date.now() + 1000))
   expect((await snapshotOf(page)).inventory.load).toBe('overloaded')

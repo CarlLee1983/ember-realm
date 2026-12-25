@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
-import { enterSelectedCharacter, emptyHotbar, snapshotOf, noGear, starterSkills } from './support'
+import { enterSelectedCharacter, emptyHotbar, snapshotOf, noGear, starterSkills, fieldEntrance } from './support'
 
 const storageKey = 'ember-realm:adventure'
 
@@ -9,7 +9,7 @@ const withEssence = (level: number, essenceUsed: number) => ({
   version: saveVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
-  player: { mapId: 'field', x: 11, y: 1 },
+  player: { mapId: 'field', ...fieldEntrance },
   inventory: { gold: 0, pack: [{ itemId: 'ember-essence', quantity: 2 }], ...noGear },
   storage: [],
   learnedSkills: starterSkills,

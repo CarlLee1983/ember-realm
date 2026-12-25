@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { landing, nextTo } from '../src/core/test-places'
-import { worldPoint, clickTile, loadSave, messagesOf, snapshotOf, walkThroughPortal, wardenSave } from './support'
+import { worldPoint, clickTile, loadSave, messagesOf, snapshotOf, walkThroughPortal, wardenSave, fieldEntrance, fieldNorthGate } from './support'
 
 const hud = (page: Parameters<typeof loadSave>[0]) => page.evaluate(() => window.__ember!.hud())
 
 test('首領狀態一行字：在首領所在的地圖顯示「在場」或「N 分鐘後再現」，離開那張地圖就消失', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 1 }, bossRespawns: { 'deep-field-boss': 150_000 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', ...fieldEntrance }, bossRespawns: { 'deep-field-boss': 150_000 } }))
 
   await expect.poll(async () => (await hud(page)).boss).toBe('首領 灰燼巢母：在場　首領 灰燼狼王：3 分鐘後再現')
 
   await expect(page.locator('.boss-encounter')).toBeHidden()
-  await walkThroughPortal(page, { x: 11, y: 0 }, 'town')
+  await walkThroughPortal(page, fieldNorthGate, 'town')
 
   await expect.poll(async () => (await hud(page)).boss).toBe('')
 })
@@ -38,19 +38,19 @@ test('首領前搖的範圍預警：開始施法時地面標出格子、訊息�
 })
 
 test('在共用的野外跨過近野外與野外深處的邊界：訊息欄顯示進入野外深處與等級段', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 27 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 45, y: 35 } }))
   expect((await snapshotOf(page)).zone).toMatchObject({ id: 'near-field' })
 
-  await clickTile(page, await worldPoint(page, 'field', { x: 11, y: 29 }))
+  await clickTile(page, await worldPoint(page, 'field', { x: 43, y: 37 }))
 
   await expect.poll(async () => (await snapshotOf(page)).zone?.id).toBe('deep-field')
   await expect.poll(() => messagesOf(page)).toContain('進入野外深處（5 到 10 級）')
 })
 
 test('靠近灰燼巢母只登場一次，名號收起後保留血條，未開戰也會巡行', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 11, y: 25 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'field', x: 15, y: 33 } }))
   await expect.poll(() => page.evaluate(() => window.__ember!.audio().loaded)).toBe(true)
-  await clickTile(page, await worldPoint(page, 'field', { x: 18, y: 25 }))
+  await clickTile(page, await worldPoint(page, 'field', { x: 9, y: 33 }))
   const bar = page.getByRole('meter', { name: '灰燼巢母' })
   await expect(bar).toBeVisible({ timeout: 12000 })
   const mother = async () => (await snapshotOf(page)).monsters.find(m => m.kind === 'ash-broodmother')!

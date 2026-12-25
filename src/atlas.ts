@@ -1,7 +1,7 @@
 import { monsterTexture } from './render/art'
 import { enhanceIcon } from './render/icon-detail'
 import type { Game } from './core/game'
-import { tileOf, type Tile } from './core/map'
+import { doorwaysOf, tileOf, type Tile } from './core/map'
 import { connectionsFrom, physicalMap, regionAt, sameSpace, spaceOf, toLocal, toWorld } from './core/overland'
 import { atlasRegion, atlasTarget } from './atlas-region'
 import { revealedConnections } from './core/stairs'
@@ -95,8 +95,8 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       const route = routes.get(id) ?? []
       const marks: Landmark[] = []
       const shown = revealedConnections(world,foundStairs,id)
-      for (const p of shown) {
-        if (!marks.some(m => m.exit === p.to)) marks.push({
+      for (const p of doorwaysOf(shown).map(group => group[0]!)) {
+        marks.push({
           at:p.at, label:(p.walk ? '步行往 ' : '進入 ') + name(p.to), exit:p.to, exitName:name(p.to),
           crossing:p.walk ? toWorld(world,p.to,p.arrival) : undefined,
         })

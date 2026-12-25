@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 import { hotbarSize } from '../src/data/hotbar'
 import { dungeonLayoutVersion, saveVersion } from '../src/core/save'
+import { gateTo } from '../src/core/test-places'
+import { world } from '../src/data/world'
 
 /** 存檔裡全空的快捷欄（兩頁共 16 格）。 */
 export const emptyHotbar = Array.from({ length: hotbarSize }, () => null)
@@ -76,19 +78,21 @@ export async function snapshotOf(page: Page) {
   }
 }
 
-/** 城鎮南邊城門的場景切換點（通往野外，落在野外的 (11, 1)）。 */
+/** 城鎮南邊城門的場景切換點（通往野外，落在野外北端的入口）。 */
 export const townGate = { x: 11, y: 19 }
-/** 野外北端的場景切換點（回城鎮）與南端的（通往地城）。 */
-export const fieldNorthGate = { x: 11, y: 0 }
-export const fieldSouthGate = { x: 11, y: 55 }
+/** 野外北端的入口落腳點、回城鎮的切換點，以及最南端通往地城 1F 南口的切換點。 */
+const field = world.maps.field!
+export const fieldEntrance = field.entrance!
+export const fieldNorthGate = gateTo('field', 'town').at
+export const fieldSouthGate = field.portals.filter(portal => portal.to === 'dungeon').at(-1)!.at
 
 /** 點擊場景切換點所在的格子，等角色走上去、核心換到 mapId、畫面也重畫成那張地圖。 */
 export async function walkThroughPortal(page: Page, portal: { x: number; y: number }, mapId: string) {
   const { mapId: from, spaceId } = await snapshotOf(page)
   // 相鄰戶外區域沒有傳送，點進下一區一格並等角色走完。
   const arrival = spaceId === 'overland' && (
-    (from === 'town' && mapId === 'field') || (from === 'ferry' && mapId === 'wastes')
-      ? { x: 11, y: 1 }
+    from === 'town' && mapId === 'field' ? fieldEntrance
+      : (from === 'ferry' && mapId === 'wastes') || (from === 'field' && mapId === 'ferry') ? { x: 11, y: 1 }
       : from === 'field' && mapId === 'town' ? { x: 11, y: 18 } : null)
   await clickTile(page, await worldPoint(page, arrival ? mapId : from, arrival || portal))
   await expect.poll(async () => (await snapshotOf(page)).mapId, { timeout: 15_000 }).toBe(mapId)
@@ -112,7 +116,7 @@ export async function useBaseRates(page: Page) {
 }
 
 /**
- * 重新載入成一個野外入口（11, 1）的守爐衛：1 級、離升級還差 10 點經驗、經驗倍率 20，
+ * 重新載入成一個野外入口的守爐衛：1 級、離升級還差 10 點經驗、經驗倍率 20，
  * 打倒一隻灰燼甲蟲（0.7 × 20 = 14 點）就升到 2 級、剩 4 點；1 到 2 級要 1,500 點，從零開始打太久。
  */
 export async function startNearLevelUp(page: Page) {
@@ -120,7 +124,7 @@ export async function startNearLevelUp(page: Page) {
     version: saveVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
     character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 1490, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
-    player: { mapId: 'field', x: 11, y: 1 },
+    player: { mapId: 'field', ...fieldEntrance },
     inventory: { gold: 0, pack: [], ...noGear },
     storage: [],
     learnedSkills: starterSkills,

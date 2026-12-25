@@ -82,7 +82,10 @@ test.describe('音效與靜音', () => {
     await expect
       .poll(async () => JSON.parse(await page.evaluate(key => localStorage.getItem(key) ?? 'null', storageKey)))
       .toMatchObject({ muted: true })
+    // 焦點在核取方塊上時快捷鍵不作用，不移開焦點視窗關不掉，會蓋住要點的怪。
+    await mute.blur()
     await page.keyboard.press('KeyO')
+    await expect(options).toBeHidden()
     await defeatNearestMonster(page)
     expect(await hitsOf(page)).toBe(before)
 

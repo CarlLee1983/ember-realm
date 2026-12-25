@@ -3,28 +3,31 @@ import { world } from '../data/world'
 import { dungeonWalls } from './dungeon-terrain'
 import { depthOf } from './iso'
 import { doorAt, doorDepth, leadsDown } from './portal-door'
-import { stairwells } from './stairwell'
+import { stairwellOf, stairwells } from './stairwell'
 
 const doors = (mapId: string, to: string) => {
   const portals = world.maps[mapId]!.portals
   return portals.filter(portal => portal.to === to).flatMap(portal => doorAt(portals, portal) ?? [])
 }
 
-// 嵌牆樓口以外還在畫樓梯貼圖的地方：1F 往餘燼渡的兩格南口與礦坑支線的單格下行路口。
+// 嵌牆樓口以外還在畫樓梯貼圖的地方：1F 往野外的兩格南口與礦坑支線的單格下行路口。
 const stairs = ([
-  ['dungeon', 'ferry'],
+  ['dungeon', 'field'],
   ['mine', 'shaft'],
   ['shaft', 'core'],
 ] as const).map(([mapId, to]) => {
   const map = world.maps[mapId]!
-  const portal = map.portals.find(each => each.to === to && doorAt(map.portals, each))!
-  const cells = map.portals.filter(each => each.to === to).map(each => each.at)
+  // 1F 通野外的有南北兩口，北口是嵌牆樓口。
+  const sites = stairwells(map, mapId)
+  const plain = map.portals.filter(each => each.to === to && !stairwellOf(sites, each))
+  const portal = plain.find(each => doorAt(map.portals, each))!
+  const cells = plain.map(each => each.at)
   return { mapId, to, map, portal, door: doorAt(map.portals, portal)!, cells }
 })
 
 test('樓梯案例涵蓋單格與兩格寬，都不是嵌牆樓口', () => {
   expect([...new Set(stairs.map(each => each.cells.length))].sort()).toEqual([1, 2])
-  for (const { map, mapId, to } of stairs) expect(stairwells(map, mapId).map(site => site.to)).not.toContain(to)
+  for (const { map, mapId, portal } of stairs) expect(stairwellOf(stairwells(map, mapId), portal)).toBeUndefined()
 })
 
 test.each(stairs)('$mapId 往 $to 的樓梯蓋過門北側的牆，仍在門前一格的角色後面', ({ mapId, map, portal, door, cells }) => {

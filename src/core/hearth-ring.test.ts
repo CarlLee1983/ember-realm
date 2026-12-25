@@ -20,7 +20,7 @@ const base = zoneFixture('warden', 'scorch-canyon')
 
 const home = { type: 'hearth-ring', action: 'home' } as const
 const back = { type: 'hearth-ring', action: 'return' } as const
-const road = { mapId: 'field', x: 9, y: 58 }
+const road = { mapId: 'field', x: 35, y: 80 }
 function load(save: SaveData, scene = world) {
   return createGame({ ...balanceGear, equipmentSlots: balanceGear.slots, world: scene, monsterKinds: huntKinds, skills, classes, quests, random: mulberry32(1), save })
 }
@@ -38,14 +38,14 @@ it.each([0, 1])('戒槽 %i 滿載回城及單次返獵，保留延伸路座標�
   expect(game.snapshot()).toMatchObject({ mapId: 'town', hearthMark: road })
   expect(game.dispatch(home).ok).toBe(false)
   expect(game.dispatch(back)).toEqual({ ok: true })
-  expect(game.snapshot()).toMatchObject({ mapId: 'field', player: at('field', 9, 58), monsters: before.monsters, inventory: before.inventory })
+  expect(game.snapshot()).toMatchObject({ mapId: 'field', player: at('field', 35, 80), monsters: before.monsters, inventory: before.inventory })
   expect(game.snapshot()).not.toHaveProperty('hearthMark')
   expect(game.dispatch(back).ok).toBe(false)
 })
 
 function clearBeetle(save = base) {
-  const game = arrive({ mapId: 'field', x: 10, y: 6 }, 0, save)
-  const beetle = game.snapshot().monsters.find(m => m.x === at('field', 10, 5).x && m.y === at('field', 10, 5).y)!
+  const game = arrive({ mapId: 'field', x: 33, y: 11 }, 0, save)
+  const beetle = game.snapshot().monsters.find(m => m.x === at('field', 33, 10).x && m.y === at('field', 33, 10).y)!
   expect(game.dispatch({ type: 'attack', monsterId: beetle.id }).ok).toBe(true)
   game.advance(1000)
   expect(game.drainEvents()).toContainEqual({ type: 'killed', monsterId: beetle.id })
@@ -54,9 +54,9 @@ function clearBeetle(save = base) {
 
 function standOnBeetleSpawn() {
   const { game, beetle } = clearBeetle()
-  expect(game.dispatch({ type: 'move', to: at('field', 10, 5) }).ok).toBe(true)
+  expect(game.dispatch({ type: 'move', to: at('field', 33, 10) }).ok).toBe(true)
   game.advance(500)
-  expect(game.snapshot().player).toMatchObject(at('field', 10, 5))
+  expect(game.snapshot().player).toMatchObject(at('field', 33, 10))
   return { game, beetle }
 }
 
@@ -65,8 +65,8 @@ it('擊殺甲蟲後從生成點回城，返獵後重開保留玩家原位，甲�
   expect(game.dispatch(home).ok).toBe(true)
   expect(game.dispatch(back).ok).toBe(true)
   const reopened = load(game.save(new Date())!).snapshot()
-  expect(reopened.player).toMatchObject(at('field', 10, 5))
-  expect(reopened.monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: at('field', 10, 4).y }])
+  expect(reopened.player).toMatchObject(at('field', 33, 10))
+  expect(reopened.monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: at('field', 33, 9).y }])
 })
 
 const boss = { mapId: 'vault', ...spawnOf('vault', 'forge-colossus') }
@@ -99,7 +99,7 @@ it('封印地庫獵物被擊倒後，回城、重開與立即返獵都不能提�
   expect(outside.snapshot().monsters.filter(m => m.kind === kind)).toHaveLength(1)
 })
 
-it.each([boss, { mapId: 'field', x: 10, y: 5 }, { mapId: clayShell.mapId, ...clayShell.at }])('返獵避開 $mapId ($x,$y) 的怪物和地城進場生成點', mark => {
+it.each([boss, { mapId: 'field', x: 33, y: 10 }, { mapId: clayShell.mapId, ...clayShell.at }])('返獵避開 $mapId ($x,$y) 的怪物和地城進場生成點', mark => {
   const game = mark.mapId === 'field' ? standOnBeetleSpawn().game : arrive(mark)
   const { x, y } = game.snapshot().player
   expect(game.dispatch(home).ok).toBe(true)
@@ -129,8 +129,8 @@ const companions = [{ kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs:
 
 it('跨空間返獵只看地城生成點，不挪動與戶外玩家、傭兵或甲蟲座標相同的怪物', () => {
   const { regions, maps } = world.overland!
-  const homes = [at('town', 11, 9), at('town', 11, 8), at('field', 10, 5)]
-  const dungeon = parseMap(Array<string>(60).fill('.'.repeat(100)), { x: 1, y: 1 }, homes.map(at => ({ kind: 'slag-golem', at })))
+  const homes = [at('town', 11, 9), at('town', 11, 8), at('field', 33, 10)]
+  const dungeon = parseMap(Array<string>(60).fill('.'.repeat(140)), { x: 1, y: 1 }, homes.map(at => ({ kind: 'slag-golem', at })))
   const scene = { ...world, overland: { regions, maps: { ...maps, dungeon } } }
   const game = arrive({ mapId: 'dungeon', ...homes[0] }, 0, { ...base, companions }, scene)
   expect(game.dispatch(home).ok).toBe(true)
@@ -146,11 +146,11 @@ it('返獵傭兵站在甲蟲生成點，甲蟲重生到鄰格', () => {
   const { game, beetle } = clearBeetle({ ...base, companions })
   expect(game.dispatch(home).ok).toBe(true)
   expect(game.dispatch(back).ok).toBe(true)
-  expect(game.snapshot().companions).toMatchObject([at('field', 10, 5)])
+  expect(game.snapshot().companions).toMatchObject([at('field', 33, 10)])
   expect(game.dispatch({ type: 'companion-command', companionId: 1, order: { kind: 'hold' } }).ok).toBe(true)
   game.advance(huntKinds['ash-beetle'].respawnMs!)
-  expect(game.snapshot().companions).toMatchObject([at('field', 10, 5)])
-  expect(game.snapshot().monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: at('field', 10, 4).y }])
+  expect(game.snapshot().companions).toMatchObject([at('field', 33, 10)])
+  expect(game.snapshot().monsters.filter(m => m.id === beetle.id)).toEqual([{ ...beetle, y: at('field', 33, 9).y }])
 })
 
 it('回城重開後返獵，首領倒數到期避開生成點上的傭兵', () => {
@@ -214,11 +214,11 @@ it('解除追擊、保留卸戒前的記點，重新出城後只能記下新位�
   expect(game.dispatch(back)).toEqual({ ok: false, reason: 'ring-required' })
   expect(game.snapshot().hearthMark).toEqual(road)
   expect(game.dispatch({ type: 'equip', slot: 'ring', itemId: 'hearth-ring' }).ok).toBe(true)
-  expect(game.dispatch({ type: 'move', to: at('field', 11, 1) }).ok).toBe(true)
+  expect(game.dispatch({ type: 'move', to: at('field', 41, 1) }).ok).toBe(true)
   game.advance(6000)
   expect(game.dispatch(back).ok).toBe(false)
   expect(game.dispatch(home).ok).toBe(true)
-  expect(game.snapshot().hearthMark).toEqual({ mapId: 'field', x: 11, y: 1 })
+  expect(game.snapshot().hearthMark).toEqual({ mapId: 'field', x: 41, y: 1 })
 })
 
 it('卷軸回城不會留下記點', () => {
@@ -255,8 +255,8 @@ it.each([11, 12])('舊聖殿第 %i 欄的記點與掉落移到南門內，重存
 })
 
 it('記點限自有三欄，不採用原型鏈座標或跨區座標', () => {
-  const inherited = Object.assign(Object.create({ x: 9 }), { mapId: 'field', y: 58, extra: 9 })
+  const inherited = Object.assign(Object.create({ x: 35 }), { mapId: 'field', y: 80, extra: 9 })
   expect(validHearthMark(world, inherited)).toBe(false)
-  expect(validHearthMark(world, { ...road, y: 60 })).toBe(false)
+  expect(validHearthMark(world, { ...road, y: 82 })).toBe(false)
   expect(validHearthMark(world, { mapId: 'dungeon', ...gateTo('dungeon', 'field').at })).toBe(false)
 })
