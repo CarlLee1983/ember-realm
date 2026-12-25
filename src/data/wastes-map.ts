@@ -2,7 +2,7 @@ import { parseMap } from '../core/map'
 
 /**
  * 第四區鏽蝕荒原（一般）的東塊：灰燼地上一條兩格寬官道從西北的餘燼渡南門斜穿過山脊隘口，通到東緣的灰冠堡西門；
- * 小徑一格寬，通往南側獵場與熄火礦坑的兩個洞口（北口在山脊西側、南口在東側），東北角另有一條往北通灰沼。官道兩側只放被動怪，主動怪離路面至少視野加 4 格（最多 12 格）；
+ * 小徑一格寬，通往南側獵場與熄火礦坑的兩個洞口（北口在山脊西側、南口在東側），東北角另有一條往北通灰沼，往南在東緣中段拐進焦風峽谷（繞過堡前）。官道兩側只放被動怪，主動怪離路面至少視野加 4 格（最多 12 格）；
  * 淺處怪在山脊西側、深處怪在東側與更遠處，首領鏽冠蜥王守在東南角（見 src/data/zones.ts）。西緣是往荒原西岸的岔口，目前用斷崖封住。
  */
 export const wastesMap = parseMap(
@@ -83,11 +83,11 @@ export const wastesMap = parseMap(
     { kind: 'rust-jerboa', at: { x: 49, y: 20 } },
     { kind: 'rust-jerboa', at: { x: 36, y: 21 } },
     { kind: 'rust-jerboa', at: { x: 49, y: 36 } },
-    { kind: 'ruin-golem', at: { x: 90, y: 26 } },
+    { kind: 'ruin-golem', at: { x: 87, y: 28 } },
     { kind: 'ruin-golem', at: { x: 71, y: 32 } },
     { kind: 'ruin-golem', at: { x: 86, y: 33 } },
     { kind: 'ruin-golem', at: { x: 79, y: 34 } },
-    { kind: 'ruin-golem', at: { x: 92, y: 36 } },
+    { kind: 'ruin-golem', at: { x: 93, y: 37 } },
     { kind: 'ruin-golem', at: { x: 56, y: 37 } },
     { kind: 'ruin-golem', at: { x: 86, y: 40 } },
     { kind: 'ruin-golem', at: { x: 54, y: 44 } },
@@ -128,6 +128,7 @@ export const wastesMap = parseMap(
       { at: { x: 12, y: 0 }, to: 'ferry', arrival: { x: 12, y: 22 } },
       { at: { x: 97, y: 1 }, to: 'keep', arrival: { x: 1, y: 11 } },
       { at: { x: 97, y: 2 }, to: 'keep', arrival: { x: 1, y: 12 } },
+      { at: { x: 97, y: 31 }, to: 'canyon', arrival: { x: 1, y: 15 } },
       { at: { x: 42, y: 43 }, to: 'mine', arrival: { x: 11, y: 1 } },
       { at: { x: 43, y: 43 }, to: 'mine', arrival: { x: 12, y: 1 } },
       { at: { x: 73, y: 22 }, to: 'mine', arrival: { x: 11, y: 50 } },

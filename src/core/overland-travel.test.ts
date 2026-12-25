@@ -75,7 +75,7 @@ it.each([
   ['wastes', 94, 1, 'keep', 1, 11],
   ['keep', 13, 1, 'marsh', 45, 52],
   ['wastes', 90, 1, 'marsh', 24, 62],
-  ['keep', 13, 24, 'canyon', 11, 1],
+  ['keep', 13, 24, 'canyon', 13, 1],
 ] as const)('%s (%i,%i) 一次點擊步行至 %s 再走回，不換場景或重設路徑', (from, x, y, next, toX, toY) => {
   const game = arrive(from, x, y, { ...base, visitedSettlements: ['ember-hearth'] })
   const { x: startX, y: startY } = game.snapshot().player
