@@ -13,6 +13,7 @@ import { hireEntries } from './data/mercenaries'
 import { skills } from './data/skills'
 import { describeForm } from './render/form-text'
 import { quests } from './data/quests'
+import { boatRules } from './data/boat'
 
 export interface Entry {
   id: string
@@ -155,7 +156,7 @@ export function allies(): Entry[] {
 export function residents(): Entry[] {
   const services = {
     merchant:'買賣', storekeeper:'倉庫', priest:'祭司', teleporter:'傳送',
-    'quest-giver':'任務', recruiter:'招募', guard:'守衛',
+    'quest-giver':'任務', recruiter:'招募', guard:'守衛', ferryman:'航線',
   }
   return Object.values(huntWorld.maps).flatMap(map => map.npcs.map(npc => {
     const group = services[npc.role]
@@ -183,6 +184,7 @@ export function residents(): Entry[] {
         break
       }
       case 'guard': lines.push(['指引',npc.line]); break
+      case 'ferryman': lines.push(['服務','搭船往' + huntWorld.maps[npc.to]!.name + '，票價 ' + boatRules.fare + ' 金幣']); break
       case 'recruiter': lines.push(['傭兵',npc.offers.map(id => companionKinds[hireEntries[id].kind].name).join('、')]); break
     }
     return {id:npc.id,name:npc.name,group,zone,subtitle:zone + ' · ' + group,lines}

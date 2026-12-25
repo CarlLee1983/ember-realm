@@ -47,6 +47,7 @@ export const portMap = parseMap(
       { id: 'port-priest', role: 'priest', name: '引燈港祭司', at: { x: 8, y: 15 } },
       { id: 'port-recruiter', role: 'recruiter', name: '引燈港招募官', at: { x: 15, y: 16 }, offers: ['port-pike', 'port-arbalist'] },
       { id: 'port-lamplighter', role: 'quest-giver', name: '老引燈人', at: { x: 14, y: 9 } },
+      { id: 'port-ferryman', role: 'ferryman', name: '引燈港船夫', at: { x: 25, y: 12 }, to: 'ferry', arrival: { x: 39, y: 4 } },
     ],
   },
 )

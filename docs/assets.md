@@ -39,6 +39,10 @@
 
 敵方範圍預警由 `src/render/cast-warning.ts` 按實際受擊範圍繪製。地面痕跡由 `src/render/cast-ground.ts` 依屬性畫裂痕、霜晶、風旋、毒泡、鎖鏈或法陣，同色光圈表示倒數。地獄犬的吐息另以箭頭指示方向。
 
+### 航線船夫（暫代圖）
+
+渡口船夫 `ferry-ferryman` 與引燈港船夫 `port-ferryman` 目前沿用船具商 `ferry-chandler` 的圖：`public/illustrations/npcs/`、`public/frames/npcs/`、`public/frames-hd/npcs/`、`public/motion/npcs/` 各一份逐位元組相同的複本。imagegen 額度用完（2026-12-25）而尚未生成專屬原畫，補圖時覆蓋這八個檔案；`ferryman` 身分的備援圖暫用 `actors/quest-giver`。
+
 ### 引燈海岸
 
 2026 年 12 月 20 日用專案 imagegen（`gpt-image-2.6-sunburst`）按原創描述生成 44 張原稿。五張地景、30 張角色圖集、七張裝備與材料圖集、一張港岸物件圖集與一張遠船，經 Node.js 和 ImageMagick 分格、定位及轉尺寸後，新增 502 張遊戲用 PNG。這些生成圖沒有標示為 CC0。

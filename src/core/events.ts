@@ -26,8 +26,8 @@ export type EnhancePlace = { readonly kind: 'pack' } | { readonly kind: 'slot'; 
 export type AttackStopReason = SkillRejection
 
 /** 這三種成功事件的 at 都記錄傳送完成時的世界格。事後移動不會改變它。 */
-export function isTravel(event: GameEvent): event is Extract<GameEvent, { type: 'returned-to-settlement' | 'returned-to-hunt' | 'teleported' }> {
-  return event.type === 'returned-to-settlement' || event.type === 'returned-to-hunt' || event.type === 'teleported'
+export function isTravel(event: GameEvent): event is Extract<GameEvent, { type: 'returned-to-settlement' | 'returned-to-hunt' | 'teleported' | 'boarded-boat' }> {
+  return event.type === 'returned-to-settlement' || event.type === 'returned-to-hunt' || event.type === 'teleported' || event.type === 'boarded-boat'
 }
 
 /**
@@ -131,6 +131,7 @@ export type GameEvent =
   | { readonly type: 'teleported'; readonly at: Tile; readonly fromMapId: string; readonly settlementId: string; readonly name: string; readonly gold: number; readonly source: TeleportSource }
   /** 用了限時傳送道具：畫面據此開傳送清單視窗（道具不消耗、狀態不變）。 */
   | { readonly type: 'teleport-list-opened' }
+  | { readonly type: 'boarded-boat'; readonly at: Tile; readonly fromMapId: string; readonly mapId: string; readonly name: string; readonly gold: number }
   /** 背包裡的限時道具到期消失（之後一定接 save-due）。 */
   | (ItemRef & { readonly type: 'timed-item-expired' })
   /** 第一次走進一個據點（新遊戲的第一個據點不發）；之後一定接 save-due。 */

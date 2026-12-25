@@ -89,7 +89,7 @@ function useKeys(root:HTMLElement,game:Game,move:Bindings) {
 
 function decorate(root:HTMLElement,game:Game,buttons:Map<string,HTMLButtonElement>){
   const titles = ['背包','裝備','角色資訊','技能','任務紀錄','選項']
-  const npcs = { 'quest-window':'quest-giver','dialogue-window':'guard','priest-window':'priest','recruiter-window':'recruiter','teleport-window':'teleporter' } as const
+  const npcs = { 'quest-window':'quest-giver','dialogue-window':'guard','priest-window':'priest','recruiter-window':'recruiter','teleport-window':'teleporter','ferry-window':'ferryman' } as const
   new MutationObserver((records)=>{
     for (const record of records) {
       for (const panel of Array.from(record.addedNodes)){

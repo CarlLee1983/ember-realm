@@ -26,8 +26,9 @@ import { captureResumeEffects } from './resume-effects'
 import { buffSnapshots, skillSnapshots, type BuffSnapshot, type SkillSnapshot } from './skills'
 import { statusSnapshots, strengthOf, type StatusSnapshot } from './status'
 import { storageRules } from '../data/storage'
+import { boatRules } from '../data/boat'
 import { slotsUsed, storageSnapshot, type StorageEntrySnapshot } from './storage'
-import type { MapId } from './world'
+import { mapOf, type MapId } from './world'
 import { boundSettlement, deathGradeAt, settlementsOf, zoneAt } from './zones'
 
 export interface Snapshot {
@@ -152,7 +153,7 @@ export function buildSnapshot(s: Session): Snapshot {
       character && (itemId => learnInfo(s.items, s.skills, classOf(s, character), character.level, s.learned, itemId)),
       character ? classOf(s, character).expeditionCarry : undefined,
     ),
-    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, { highestLevel: character?.highestLevel ?? 0, reputation: character?.reputation ?? 0 }, s.reputationRules, npc.role === 'recruiter' ? hireOffersOf(s, npc.offers) : []))),
+    npcs: Object.freeze(s.map.npcs.map(npc => npcSnapshot(s.map, s.items, npc, s.player.position, { highestLevel: character?.highestLevel ?? 0, reputation: character?.reputation ?? 0 }, s.reputationRules, npc.role === 'recruiter' ? hireOffersOf(s, npc.offers) : [], npc.role === 'ferryman' ? { name: mapOf(s.world, npc.to).name, fare: boatRules.fare } : null))),
     storage: storageSnapshot(s.storage, s.gear),
     storageInfo: Object.freeze({ used: slotsUsed(s.storage), limit: storageRules.slotLimit, withdrawFee: storageRules.withdrawFee }),
     skills: skillSnapshots(s.skills, s.learned, s.cooldowns, s.timeMs),

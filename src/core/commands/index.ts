@@ -1,3 +1,4 @@
+import { takeBoat } from '../boat'
 import { useHearthRing } from '../hearth-ring'
 import type { Session } from '../session'
 import { runCharacterCommand } from './character'
@@ -51,6 +52,8 @@ export function executeCommand(s: Session, command: Command): CommandResult {
       return runFormCommand(s, command)
     case 'teleport':
       return teleport(s, command)
+    case 'take-boat':
+      return takeBoat(s)
     case 'hire':
       return hire(s, command)
     case 'accept-quest':
