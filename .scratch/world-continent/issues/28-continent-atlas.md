@@ -4,7 +4,7 @@
 
 **Blocked by:** 20（風鳴高地與東側小徑）、21（焦風峽谷與聖殿入口）、23（折桅船塢、水道與回燈塔入口）、26（航線）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 規格：[spec.md](../spec.md)
 
