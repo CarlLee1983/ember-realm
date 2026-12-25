@@ -77,6 +77,22 @@ function checkEntrances(world: World): void {
   }
 }
 
+/** 航線兩端成對：對岸地圖存在、落腳點走得到且不是場景切換點也沒站著 NPC、對岸有載回這張圖的船夫。 */
+function checkFerries(world: World): void {
+  for (const [id, map] of Object.entries(world.maps)) {
+    for (const npc of map.npcs) {
+      if (npc.role !== 'ferryman') continue
+      const target = world.maps[npc.to]
+      if (!target) throw new Error(`船夫 ${npc.id} 的對岸地圖不存在：${npc.to}`)
+      const at = `(${npc.arrival.x}, ${npc.arrival.y})`
+      if (!isWalkable(target, npc.arrival)) throw new Error(`船夫 ${npc.id} 的落腳點走不到：${at}`)
+      if (portalAt(target, npc.arrival)) throw new Error(`船夫 ${npc.id} 的落腳點本身是場景切換點：${at}`)
+      if (target.npcs.some(other => other.at.x === npc.arrival.x && other.at.y === npc.arrival.y)) throw new Error(`船夫 ${npc.id} 的落腳點站著 NPC：${at}`)
+      if (!target.npcs.some(back => back.role === 'ferryman' && back.to === id)) throw new Error(`船夫 ${npc.id} 的對岸沒有回程船夫：${npc.to}`)
+    }
+  }
+}
+
 /** 據點：id 唯一、世界至少有一個、傳送費是非負整數、含必備的 NPC 角色、從起點經場景切換點走得到，出生點走得到，每個切換點與每個 NPC 的相鄰格從出生點走得到。 */
 function checkSettlements(world: World, roles: readonly NpcRole[]): void {
   const settlements = settlementsOf(world)
@@ -188,12 +204,13 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
 
 /**
  * 世界資料的一致性檢查：起點存在、場景切換點通往存在的地圖且落腳點走得到、練功地圖的入口、生成點引用的怪物種類存在，
- * 加上戶外相接、大陸格局（樞紐、獨立場景通道與據點路網成環）、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
+ * 加上航線成對、戶外相接、大陸格局（樞紐、獨立場景通道與據點路網成環）、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
  */
 export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>, roles: readonly NpcRole[] = []): void {
   mapOf(world, world.start)
   for (const map of Object.values(world.maps)) for (const { kind } of map.monsterSpawns) if (!kinds[kind]) throw new Error(`未知的怪物種類：${kind}`)
   checkPortals(world)
+  checkFerries(world)
   checkOutdoors(world)
   checkSettlements(world, roles)
   checkHub(world)

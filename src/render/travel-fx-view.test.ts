@@ -44,6 +44,13 @@ it('暫停時加倍畫布解析度仍維持起手，舊畫面按比例填滿世�
   expect(translate).toHaveBeenLastCalledWith(190, 223)
 })
 
+it('搭船只換位置，不畫傳送光效', () => {
+  const { view, layer, drawImage } = setup()
+  view.update([{ type: 'boarded-boat', at: { x: 10, y: 4 }, fromMapId: 'ferry', mapId: 'port', name: '引燈港', gold: 300 }], 50, feet)
+  expect(layer.dataset.stage).toBe('')
+  expect(drawImage).not.toHaveBeenCalled()
+})
+
 it('畫面仍顯示出發地時只揭幕，落地後接受下一次世界點擊', () => {
   const { view, layer } = setup()
   expect(view.consumeWorldClick(0, false)).toBe(false)

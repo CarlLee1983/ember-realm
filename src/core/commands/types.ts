@@ -1,4 +1,5 @@
 import type { Gender } from '../../data/appearance'
+import type { BoatCommand } from '../boat'
 import type { AllocationRejection, Attributes, CreationRejection, ResetRejection } from '../character'
 import type { CompanionOrder, CompanionRejection } from '../companions'
 import type { ConsumeRejection, UseRejection } from '../consumables'
@@ -49,6 +50,8 @@ export type Command =
   | { readonly type: 'atone' }
   /** 傳送到到訪過的據點：來源是傳送師（要站在旁邊、付傳送費）或限時傳送道具（背包裡要有、免費、不必靠近傳送師）；規則與拒絕原因見 teleport。 */
   | TeleportCommand
+  /** 站在船夫旁付船票搭到對岸；規則與拒絕原因見 takeBoat。 */
+  | BoatCommand
   /** 等級任務：站在任務 NPC 旁接取或回報（回報領獎勵），放棄不必靠近；規則與拒絕原因見 runQuestCommand。 */
   | QuestCommand
   /** 下同伴指令：對單一同伴（編號）或全部（'all'）切換模式（跟隨、待命、攻擊指定的怪）或解散；規則與拒絕原因見 runCompanionCommand。 */

@@ -10,6 +10,7 @@ import { mountStatusBar } from './status-bar'
 import { createDialogueWindow } from './dialogue-window'
 import { createEnhancePick } from './enhance-pick'
 import { createFormWindow } from './form-window'
+import { createFerryWindow } from './ferry-window'
 import type { UnreadableSave } from './create-screen'
 import { createOptionsWindow } from './options-window'
 import { createPriestWindow } from './priest-window'
@@ -101,6 +102,7 @@ export function mountOverlay(game: Game, store: SaveStore, unreadable?: Unreadab
     priest: createPriestWindow(root, game),
     guard: createDialogueWindow(root, game),
     teleporter: createTeleporterWindow(root, game),
+    ferryman: createFerryWindow(root, game),
     recruiter: createRecruiterWindow(root, game),
     'quest-giver': createQuestWindow(root, game),
   }

@@ -12,6 +12,37 @@ const withZones = (zones: World['zones']): World => ({ ...twoTownWorld(), zones 
 const zoneA = testZone('fieldA', 'alpha', { id: 'zone-a', levels: { from: 1, to: 5 } })
 const zoneB = testZone('fieldB', 'beta', { id: 'zone-b', levels: { from: 5, to: 10 } })
 
+describe('世界資料檢查：航線', () => {
+  const ferrymanOf = (to: string, arrival: Tile) => ({ id: `boat-to-${to}`, role: 'ferryman', name: '船夫', at: { x: 3, y: 0 }, to, arrival }) as const
+  /** 甲鎮與乙鎮各一位船夫互相載客；back 換掉乙鎮那位。 */
+  function ferryWorld(outbound = ferrymanOf('beta', { x: 4, y: 0 }), back = ferrymanOf('alpha', { x: 4, y: 0 })): World {
+    const world = twoTownWorld()
+    const { alpha, beta } = world.maps
+    return { ...world, maps: { ...world.maps, alpha: { ...alpha!, npcs: [...alpha!.npcs, outbound] }, beta: { ...beta!, npcs: [...beta!.npcs, back] } } }
+  }
+
+  it('兩端成對的航線建得起來', () => {
+    expect(build(ferryWorld())).not.toThrow()
+  })
+
+  it('對岸地圖不存在、落腳點走不到或在切換點上，建立失敗', () => {
+    expect(build(ferryWorld(ferrymanOf('nowhere', { x: 4, y: 0 })))).toThrow('船夫 boat-to-nowhere 的對岸地圖不存在：nowhere')
+    expect(build(ferryWorld(ferrymanOf('beta', { x: 4, y: 9 })))).toThrow('船夫 boat-to-beta 的落腳點走不到：(4, 9)')
+    expect(build(ferryWorld(ferrymanOf('beta', { x: 9, y: 0 })))).toThrow('船夫 boat-to-beta 的落腳點本身是場景切換點：(9, 0)')
+  })
+
+  it('落腳點上站著 NPC，建立失敗', () => {
+    expect(build(ferryWorld(ferrymanOf('beta', { x: 5, y: 0 })))).toThrow('船夫 boat-to-beta 的落腳點站著 NPC：(5, 0)')
+  })
+
+  it('對岸沒有載回來的船夫，建立失敗', () => {
+    expect(build(ferryWorld(ferrymanOf('beta', { x: 4, y: 0 }), ferrymanOf('fieldB', { x: 4, y: 0 })))).toThrow('船夫 boat-to-beta 的對岸沒有回程船夫：beta')
+    const world = ferryWorld()
+    const beta = world.maps.beta!
+    expect(build({ ...world, maps: { ...world.maps, beta: { ...beta, npcs: beta.npcs.filter(npc => npc.role !== 'ferryman') } } })).toThrow('船夫 boat-to-beta 的對岸沒有回程船夫：beta')
+  })
+})
+
 describe('世界資料檢查：據點', () => {
   it('合法的兩個據點世界建得起來', () => {
     expect(build(twoTownWorld())).not.toThrow()
