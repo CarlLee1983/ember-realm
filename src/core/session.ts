@@ -298,7 +298,10 @@ export function createSession({ idlePatrol = false, hitReactions = false, autoCo
     castEndsAt: 0,
     stealthSource: null,
     nextRegenAt: 0,
-    events: save?.layoutMoveNotice ? [{ type: 'dungeon-layout-moved' }] : [],
+    events: [
+      ...(save?.layoutMoveNotice ? [{ type: 'dungeon-layout-moved' } as const] : []),
+      ...(save?.continentMoveNotice ? [{ type: 'continent-layout-moved' } as const] : []),
+    ],
     monsters: [],
     companions: [],
     nextCompanionId: 1,

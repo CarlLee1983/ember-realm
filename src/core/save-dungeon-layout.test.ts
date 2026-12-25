@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
 import { huntId, huntWorld } from '../data/hunts'
 import { isWalkable, portalAt, type Tile } from './map'
-import { dungeonLayoutVersion, parseSave, parseSaveText, serializeSave, type SaveData } from './save'
+import { continentLayoutVersion, dungeonLayoutVersion, parseSave, parseSaveText, serializeSave, type SaveData } from './save'
 import { huntGear, loadSaved, oldSave, townSpawn } from './test-old-saves'
 import { landing } from './test-places'
 import { mapOf } from './world'
@@ -96,7 +96,8 @@ describe('舊進度搬到同層入口', () => {
     const at = { mapId, ...landing(mapId === 'field' ? 'dungeon' : 'crypt', mapId) }
     const groundItems = [{ ...at, remainingMs: 1000, loot: gold }]
 
-    const save = read(oldSave({ player: at, groundItems, resumeEffects: { buffs: [], cooldowns: [], hearthMark: at } }))
+    // 野外另有大陸的搬移；這裡只驗地城那次，所以存檔已帶大陸格局版本。
+    const save = read(oldSave({ player: at, groundItems, resumeEffects: { buffs: [], cooldowns: [], hearthMark: at }, continentLayoutVersion }))
 
     expect(save).toMatchObject({ player: at, groundItems, resumeEffects: { hearthMark: at }, dungeonLayoutVersion })
     expect(moved(loadSaved(save))).toEqual([])

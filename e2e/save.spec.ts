@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dungeonLayoutVersion, experienceCurveVersion, saveVersion } from '../src/core/save'
-import { enterSelectedCharacter, worldPoint, addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
+import { continentLayoutVersion, dungeonLayoutVersion, experienceCurveVersion, saveVersion } from '../src/core/save'
+import { enterSelectedCharacter, worldPoint, addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills, fieldEntrance as entrance } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
-const fieldEntrance = { mapId: 'field', x: 11, y: 1 }
+const fieldEntrance = { mapId: 'field', ...entrance }
 const storageKey = 'ember-realm:adventure'
 const legacyKey = `${storageKey}.legacy`
 
@@ -29,6 +29,7 @@ const legacyText = JSON.stringify({
 /** 這份舊檔沒有經驗曲線標記。3 級角色匯入後只需補上標記。 */
 const importedSave = {
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: fieldEntrance,
@@ -164,7 +165,7 @@ test.describe('建角畫面的存檔入口', () => {
 
     await expect.poll(async () => (await snapshotOf(page)).character?.name, { timeout: 15_000 }).toBe('小火')
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
-    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 11, y: 1 }) })
+    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', entrance) })
   })
 })
 
@@ -270,7 +271,7 @@ test.describe('選項視窗', () => {
     await expect.poll(async () => (await snapshotOf(page)).character?.name, { timeout: 15_000 }).toBe('阿水')
     await expect(page.getByRole('dialog', { name: '建立角色' })).toBeHidden()
     expect((await snapshotOf(page)).character).toMatchObject({ level: 3, exp: 7, unspentPoints: 2, hp: 130 })
-    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', { x: 11, y: 1 }) })
+    expect(await snapshotOf(page)).toMatchObject({ mapId: 'field', player: await worldPoint(page, 'field', entrance) })
     expect(await storedSave(page)).toEqual({ ...importedSave, experienceCurveVersion, dungeonLayoutVersion })
 
     const reopened = await openOptions(page)

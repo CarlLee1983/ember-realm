@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { saveVersion, continentLayoutVersion } from '../src/core/save'
 import { enterSelectedCharacter, emptyHotbar, snapshotOf, noGear, starterSkills, fieldEntrance } from './support'
 
 const storageKey = 'ember-realm:adventure'
@@ -7,6 +7,7 @@ const storageKey = 'ember-realm:adventure'
 /** 站在野外入口、背包有餘燼精華且放在快捷欄第 1 格的守爐衛；等級與已用精華數由測試給。 */
 const withEssence = (level: number, essenceUsed: number) => ({
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', ...fieldEntrance },

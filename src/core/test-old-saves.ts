@@ -16,9 +16,9 @@ export const huntScene = withOverland(huntWorld)
 export const huntGear = { ...balanceGear, world: huntScene }
 export const townSpawn = mapOf(huntWorld, 'town').spawn
 
-/** 改版前寫出的存檔：沒有地城格局版本，角色預設站在爐火鎮。 */
+/** 改版前寫出的存檔：沒有地城與大陸格局版本，角色預設站在爐火鎮。 */
 export function oldSave(changes: Partial<SaveData> = {}): SaveData {
-  const { dungeonLayoutVersion: _, ...base } = zoneFixture('warden', 'dungeon')
+  const { dungeonLayoutVersion: _, continentLayoutVersion: __, ...base } = zoneFixture('warden', 'dungeon')
   return { ...base, player: { mapId: 'town', ...townSpawn }, ...changes }
 }
 

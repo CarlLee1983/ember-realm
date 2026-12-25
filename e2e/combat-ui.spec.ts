@@ -1,15 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { saveVersion, continentLayoutVersion } from '../src/core/save'
 import { clickNearestMonster, enterSelectedCharacter, worldPoint, clickTile, createCharacter, emptyHotbar, noGear, openGame, snapshotOf, starterSkills, townGate, walkThroughPortal, fieldEntrance } from './support'
 
 const storageKey = 'ember-realm:adventure'
-/** 弓、法杖與隱身都在野外入口（11, 1）附近的灰燼甲蟲身上試：它們是被動怪，不會先動手。 */
+/** 弓、法杖與隱身都在野外入口附近的灰燼甲蟲身上試：它們是被動怪，不會先動手。 */
 
 const hudOf = (page: Page) => page.evaluate(() => window.__ember!.hud())
 
 /** 守爐衛的存檔；hearth-wall（爐壁，護盾）30 級、hearth-quake（爐震，以自身為中心 2 格）20 級才學得到。 */
 const wardenSave = (level: number, learned: readonly string[], hotbar0: string, player: { x: number; y: number }) => ({
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level, highestLevel: level, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 100, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', ...player },
@@ -31,6 +32,7 @@ const wardenSave = (level: number, learned: readonly string[], hotbar0: string, 
 /** 獵燼者的存檔：手上拿著 weapon（null 為徒手）、彈藥欄 ammo 支灰燼箭（0 為空）。 */
 const hunterSave = (weapon: string | null, ammo: number) => ({
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿箭', classId: 'ashhunter', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 88, mp: 44, attributes: { str: 9, dex: 16, con: 10, int: 8, spi: 9 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'town', x: 11, y: 9 },

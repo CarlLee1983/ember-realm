@@ -139,6 +139,8 @@ export type GameEvent =
   | { readonly type: 'stairs-found'; readonly mapId: string; readonly to: string; readonly name: string }
   /** 改版換了地城格局、這個角色被搬到本層入口；建立遊戲時就在事件流裡，只會有一次（見存檔的 `layoutMoveNotice`）。 */
   | { readonly type: 'dungeon-layout-moved' }
+  /** 改版重畫了野外、這個角色被搬到本區入口；發出方式與 `dungeon-layout-moved` 相同（見存檔的 `continentMoveNotice`）。 */
+  | { readonly type: 'continent-layout-moved' }
   /** 進入一個練功區：換地圖進來，或在共用地圖上跨過區域邊界；from、to 是等級段。 */
   | { readonly type: 'zone-entered'; readonly zoneId: string; readonly name: string; readonly from: number; readonly to: number }
   /** 玩家走上場景切換點或被傳回城鎮，換到另一張地圖；name 是新地圖的名稱。 */

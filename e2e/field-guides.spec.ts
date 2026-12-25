@@ -1,5 +1,7 @@
+import { toWorld, withOverland } from '../src/core/overland'
 import { landing } from '../src/core/test-places'
-import { loadSave, wardenSave, fieldEntrance, worldPoint } from './support'
+import { loadSave, wardenSave, fieldEntrance } from './support'
+import { huntWorld } from '../src/data/hunts'
 import { expect, test, type Page } from '@playwright/test'
 
 async function enterWorld(page: Page) {
@@ -122,11 +124,13 @@ test('點擊地形圖的牆面不會移動，點路面才開始步行', async ({
   await pick(3, 3)
   await expect(atlas).toContainText('無法通行')
   expect(await player()).toEqual(start)
-  await pick(18, 9)
+  // 地形圖用當地格，快照是大陸座標。
+  const road = { x: 18, y: 9 }
+  const target = toWorld(withOverland(huntWorld), 'town', road)
+  await pick(road.x, road.y)
   await expect(atlas).toBeHidden()
-  const goal = await worldPoint(page, 'town', { x: 18, y: 9 })
-  await expect.poll(async () => (await player()).destination).toEqual(goal)
-  await expect.poll(async () => (await player()).x).toBe(goal.x)
+  await expect.poll(async () => (await player()).destination).toEqual(target)
+  await expect.poll(async () => (await player()).x).toBe(target.x)
 })
 
 test('生物圖鑑用防券、武卷可找到各自的獵物與基準掉率', async ({ page }) => {

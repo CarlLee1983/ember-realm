@@ -18,7 +18,7 @@ export function closeButton(close: () => void): HTMLButtonElement {
   return element
 }
 
-export function button(text: string, label: string, onClick: () => void): HTMLButtonElement {
+export function button(text: string, label: string, onClick: (event: MouseEvent) => void): HTMLButtonElement {
   const element = el('button', { type: 'button', 'aria-label': label }, text)
   element.addEventListener('click', onClick)
   return element

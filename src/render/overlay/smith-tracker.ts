@@ -5,8 +5,10 @@ import { materialSources, workshops } from '../../smith-sources'
 import { button, el } from './dom'
 import './smith-tracker.css'
 import type { Command, Game } from '../../core/game'
+import { planGuide } from '../../core/guide'
 import { sameSpace, toWorld } from '../../core/overland'
 import type { World } from '../../core/world'
+import { crossedWarning } from './labels'
 
 interface Destination {
   mapId:string
@@ -19,9 +21,9 @@ interface Destination {
 
 export function guideCommand(world:World, from:string, target:Destination):Command | null {
   if (!sameSpace(world,from,target.mapId)) return null
-  if (target.npcId) return { type:'interact',npcId:target.npcId }
+  if (target.npcId) return { type:'interact',npcId:target.npcId,guided:true }
   const {x,y} = target
-  return { type:'move',to:toWorld(world,target.mapId,{x,y}) }
+  return { type:'move',to:toWorld(world,target.mapId,{x,y}),guided:true }
 }
 
 export function progress(recipe:Recipe, counts:number[]) {
@@ -52,6 +54,8 @@ export function mountSmithTracker(root:HTMLElement, game:Game):void {
   let amounts:HTMLButtonElement[] = []
   let last = ''
   let warning = ''
+  /** 按過一次、看到越級提示、等玩家再按一次確認的那顆「走向」。 */
+  let pending:{ go:HTMLButtonElement; name:string; mapId:string } | undefined
   const blocked = () => root.querySelector('.window,.scrim,.forge-entry,[role="dialog"]')
 
   box.addEventListener('keydown',event => {
@@ -60,20 +64,45 @@ export function mountSmithTracker(root:HTMLElement, game:Game):void {
     if (event.repeat && event.code !== 'Tab') event.preventDefault()
   })
 
+  function ask(go:HTMLButtonElement, text:string, label:string) {
+    go.textContent = text
+    go.setAttribute('aria-label',label)
+  }
+
+  function withdraw() {
+    if (!pending) return
+    ask(pending.go,'走向','走向' + pending.name)
+    pending = undefined
+    warning = ''
+  }
+
   function expand(open:boolean) {
     detail.hidden = !open
     toggle.setAttribute('aria-expanded',String(open))
     if (open) toggle.focus({preventScroll:true})
-    else warning = ''
+    else {
+      withdraw()
+      warning = ''
+    }
   }
 
   function route(target:Destination, from:string, chance?:number) {
     const {name,mapName,x,y} = target
     const place = mapName + ' (' + x + ', ' + y + ')'
-    const go = button('走向','走向' + name,() => {
-      const {mapId,trackedRecipeId} = game.snapshot()
-      if (blocked() || trackedRecipeId !== current) return
-      const command = guideCommand(game.world,mapId,target)
+    const go = button('走向','走向' + name,event => {
+      const {mapId,trackedRecipeId,player,character,foundStairs} = game.snapshot()
+      // 同一串連點的第二下不算看過提示後的確認。
+      if (event.detail > 1 || blocked() || trackedRecipeId !== current || !character) return
+      const confirmed = pending?.go === go
+      withdraw()
+      const guide = planGuide(game.world,{mapId,at:player,level:character.level,foundStairs},{mapId:target.mapId,at:{x,y}})
+      if (guide?.crossed.length && !confirmed) {
+        pending = {go,name,mapId}
+        ask(go,'仍要出發','仍要出發')
+        warning = crossedWarning(guide.crossed)
+        return
+      }
+      const command = guide && guideCommand(game.world,mapId,target)
       if (command && game.dispatch(command).ok) expand(false)
       else warning = '現在無法出發'
     })
@@ -118,6 +147,8 @@ export function mountSmithTracker(root:HTMLElement, game:Game):void {
     }
     const recipe = recipeOf(id)
     if (!recipe) return
+    // 戶外走到另一張圖，先前看到的越級區就不一定對了。
+    if (pending && pending.mapId !== mapId) withdraw()
     if (id !== current || space !== (spaceId ?? mapId)) {
       current = id
       space = spaceId ?? mapId

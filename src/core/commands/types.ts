@@ -19,7 +19,8 @@ import type { TownCommand, TownRejection } from '../town-services'
 
 export type Command =
   | { readonly type: 'hearth-ring'; readonly action: 'home' | 'return' }
-  | { readonly type: 'move'; readonly to: Tile }
+  /** guided 是世界地圖的引路：照 planGuide 算的路走這一站（避開越級區、不走沒找到的下樓口），不帶時走幾何最短路。 */
+  | { readonly type: 'move'; readonly to: Tile; readonly guided?: true }
   | { readonly type: 'attack'; readonly monsterId: number }
   /** 建角：職業 id 對職業資料表（不存在回報 unknown-class），配點的點數與上限讀該職業的資料；建角後沒有換職業的指令。 */
   | { readonly type: 'create-character'; readonly name: string; readonly classId: string; readonly gender?: Gender; readonly points: Attributes }
@@ -37,7 +38,7 @@ export type Command =
   /** 用背包裡的一張強化卷軸強化目標（背包裡的某個實例或身上某個欄位）；判定與亂數順序見 enhanceItem。 */
   | { readonly type: 'enhance'; readonly scrollId: string; readonly target: EnhanceTarget }
   /** 走到 NPC 旁邊，到了就發出 npc-interacted。 */
-  | { readonly type: 'interact'; readonly npcId: string }
+  | { readonly type: 'interact'; readonly npcId: string; readonly guided?: true }
   /** 追蹤一件成品所需的材料，不必站在工坊旁；null 取消。 */
   | { readonly type: 'track-recipe'; readonly recipeId: string | null }
   /** 製作、買賣與倉庫存取（quantity 預設 1；賣出、存入、領取的 enhancement 指定是哪一階的那件，預設 0）：要站在對應 NPC 旁邊。 */
@@ -79,6 +80,7 @@ export type RejectReason =
   | 'character-exists'
   | 'ground-item-not-found'
   | 'npc-not-found'
+  | 'no-route'
   | TownRejection
   | PriestRejection
   | TeleportRejection

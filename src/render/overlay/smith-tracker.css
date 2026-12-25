@@ -31,7 +31,8 @@
 #overlay .smith-tracker > button[aria-expanded=true]:after {content:'　▴'}
 #overlay .smith-details {font-size:13px}
 #overlay .smith-cost,#overlay .smith-route {display:flex;align-items:center;justify-content:space-between;gap:8px}
-#overlay .smith-cost {padding:7px 10px;border-bottom:1px solid #705332}
+/* 和清單同寬，越級提示才換行、不把追蹤面板撐寬。 */
+#overlay .smith-cost {width:min(286px,calc(100vw - 36px));box-sizing:border-box;padding:7px 10px;border-bottom:1px solid #705332}
 #overlay .smith-routes {
   position:relative;
   width:min(286px,calc(100vw - 36px));
@@ -45,6 +46,7 @@
 #overlay .smith-routes strong {display:block;padding:6px 0;color:#edbd77;background:#30251c}
 #overlay .smith-jumps button.collected {color:#b6e8ac}
 #overlay .smith-route {padding:5px 0;border-top:1px solid #60472a80}
+#overlay .smith-cost button {flex:none}
 #overlay .smith-routes small {display:block;color:#c9b697;font-size:12px}
 #overlay .smith-jumps {display:flex;gap:3px;padding:5px 7px;justify-content:space-between}
 #overlay .smith-jumps button {font-size:12px;padding:5px;flex:auto}

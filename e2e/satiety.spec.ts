@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { saveVersion, continentLayoutVersion } from '../src/core/save'
 import { emptyHotbar, noGear, loadSave, selectPackItem, snapshotOf, starterSkills, fieldEntrance } from './support'
 
 /** 飽食度只剩 100（10%，低於 15% 門檻）、HP 50 的 1 級守爐衛，背包有 2 份爐邊麵餅。 */
 const save = {
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 50, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 100, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', ...fieldEntrance },

@@ -73,7 +73,9 @@ test('找到過下樓口的角色，從其他樓層引路照常走向它', async
 
   await atlas.getByRole('button', { name: '走向廢爐鍛坊出口' }).click()
 
-  await expect.poll(async () => (await snapshotOf(page)).player.destination).toEqual(stairs)
+  // 2×3 樓口的任一格都換層，引路走最近的那一格。
+  const cells = huntWorld.maps.dungeon.portals.filter(portal => portal.to === 'foundry').map(portal => portal.at)
+  await expect.poll(async () => cells).toContainEqual((await snapshotOf(page)).player.destination)
 })
 
 test('廢爐鍛坊的 2×3 下樓口也要走近看到才標出', async ({ page }) => {

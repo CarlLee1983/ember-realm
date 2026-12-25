@@ -120,6 +120,61 @@ export function compassWorld(): World {
 }
 
 /**
+ * 引路的小型世界：戶外 meadow (12×6，大陸座標 (0,0)，起點 (0,0))—ridge (8×2，(12,0)) 以一對接道相鄰，island (4×1，(24,0)) 不相鄰、只能穿過洞窟 cave 到。
+ * meadow 第 0 列中段 (4–7, 0) 是 20 級的越級區 hill；沿第 0 列到接道 11 步，繞第 4 列 19 步。meadow (0,5) 是找到才能走的下樓口、通往 cave，(1,5) 回據點。
+ * ridge (4,1) 有管理員，(7,1) 是洞窟門；cave (4,0) 的下樓口通往 island (1,0)。怪物種類要有 boss。
+ * ridge 自成一區（ridgeFrom 級起，調高就是沒有別的路可繞的越級區）；monsters 是 meadow 的一般生成點。
+ */
+export function detourWorld({ ridgeFrom = 1, monsters = [] }: { readonly ridgeFrom?: number; readonly monsters?: readonly MonsterSpawn[] } = {}): World {
+  const town = parseMap(['..'], { x: 0, y: 0 }, [], {
+    name: '據點',
+    settlement: home,
+    safeZone: [{ x: 0, y: 0, width: 2, height: 1 }],
+    portals: [{ at: { x: 1, y: 0 }, to: 'meadow', arrival: { x: 1, y: 4 } }],
+  })
+  const meadow = parseMap(['............', '.##########.', '.##########.', '.##########.', '............', '..##########'], { x: 0, y: 0 }, monsters, {
+    name: '草地',
+    entrance: { x: 0, y: 0 },
+    portals: [
+      { at: { x: 11, y: 0 }, to: 'ridge', arrival: { x: 1, y: 0 } },
+      { at: { x: 0, y: 5 }, to: 'cave', arrival: { x: 2, y: 0 }, stairsDown: true },
+      { at: { x: 1, y: 5 }, to: 'home', arrival: { x: 0, y: 0 } },
+    ],
+  })
+  const ridge = parseMap(['........', '........'], { x: 1, y: 0 }, [], {
+    name: '稜線',
+    entrance: { x: 1, y: 0 },
+    npcs: [{ id: 'keeper', role: 'storekeeper', name: '管理員', at: { x: 4, y: 1 } }],
+    portals: [
+      { at: { x: 0, y: 0 }, to: 'meadow', arrival: { x: 10, y: 0 } },
+      { at: { x: 7, y: 1 }, to: 'cave', arrival: { x: 1, y: 0 } },
+    ],
+  })
+  const cave = parseMap(['.....'], { x: 1, y: 0 }, [], {
+    name: '洞窟',
+    entrance: { x: 1, y: 0 },
+    portals: [
+      { at: { x: 0, y: 0 }, to: 'ridge', arrival: { x: 6, y: 1 } },
+      { at: { x: 4, y: 0 }, to: 'island', arrival: { x: 1, y: 0 }, stairsDown: true },
+    ],
+  })
+  const island = parseMap(['....'], { x: 1, y: 0 }, [], { name: '小島', entrance: { x: 1, y: 0 }, portals: [{ at: { x: 0, y: 0 }, to: 'cave', arrival: { x: 3, y: 0 } }] })
+  // completeZones 只在第一塊裡補首領，最大的那塊放前面。
+  const meadowRects = [{ x: 0, y: 1, width: 12, height: 5 }, { x: 0, y: 0, width: 4, height: 1 }, { x: 8, y: 0, width: 4, height: 1 }]
+  return completeZones({
+    maps: { home: town, meadow, ridge, cave, island },
+    outdoors: { meadow: { x: 0, y: 0 }, ridge: { x: 12, y: 0 }, island: { x: 24, y: 0 } },
+    start: 'meadow',
+    zones: [
+      testZone('low', 'home', { name: '低地', levels: { from: 1, to: 20 }, maps: meadowRects.map(rect => ({ mapId: 'meadow', rect })) }),
+      testZone('ridge', 'home', { name: '稜線', levels: { from: ridgeFrom, to: 30 } }),
+      testZone('hill', 'home', { name: '高丘', levels: { from: 20, to: 30 }, maps: [{ mapId: 'meadow', rect: { x: 4, y: 0, width: 4, height: 1 } }] }),
+      testZone('beyond', 'home', { name: '洞窟', levels: { from: 1, to: 30 }, maps: [{ mapId: 'cave' }, { mapId: 'island' }] }),
+    ],
+  })
+}
+
+/**
  * 兩個據點的小型世界：甲鎮 alpha（x 0–9）—甲野 fieldA（x 0–11）—乙鎮 beta（x 0–9）—乙野 fieldB（x 0–11）串成一條路，
  * 每張地圖兩列（切換點與倉庫管理員在第 0 列，路可以繞過去）；兩個據點都有倉庫管理員（(5, 0)）與傳送師（(7, 1)），兩張野外各有一隻木樁（(6, 1)）；甲野屬於區 zone-a、綁定 alpha，乙野是危險區 zone-b、綁定 beta。
  * 場景切換點：甲鎮 (9, 0) 到甲野 (1, 0)；甲野 (0, 0) 回甲鎮 (8, 0)、(11, 0) 到乙鎮 (1, 0)；乙鎮 (0, 0) 回甲野 (10, 0)、(9, 0) 到乙野 (1, 0)；乙野 (0, 0) 回乙鎮 (8, 0)。

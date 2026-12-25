@@ -10,6 +10,7 @@ import type { LearnStatus, SkillSource } from '../../core/learning'
 import type { HireStance } from '../../data/mercenaries'
 import type { SaveRejection } from '../../core/save'
 import type { StatusKind } from '../../core/status'
+import type { TrainingZone } from '../../data/zones'
 
 export const attributeLabels: Readonly<Record<AttributeKey, string>> = {
   str: '力量',
@@ -52,8 +53,15 @@ export const reputationLabels: Readonly<Record<ReputationTier, string>> = { resp
 /** 死亡分級的名稱；HUD 與訊息欄共用。 */
 export const deathGradeLabels: Readonly<Record<DeathGrade, string>> = { safe: '安全區', normal: '一般區', danger: '危險區' }
 
+/** 世界地圖引路必須穿過越級練功區時，出發前給玩家看的話。 */
+export function crossedWarning(zones: readonly Pick<TrainingZone, 'name' | 'levels'>[]): string {
+  const places = zones.map(({ name, levels }) => `${name}（Lv.${levels.from}–${levels.to}）`).join('、')
+  return `這條路會經過等級比你高的地區：${places}。確定要走，請按「仍要出發」。`
+}
+
 export const rejectMessages: Readonly<Record<RejectReason, string>> = {
   'ring-required': '請先戴上歸途戒指',
+  'no-route': '找不到走得過去的路',
   'ring-no-mark': '尚未記下獵場位置',
   'ring-blocked': '目前無法傳送，請換個位置或稍後再試',
   'no-character': '還沒有建立角色',

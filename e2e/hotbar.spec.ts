@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { continentLayoutVersion, saveVersion } from '../src/core/save'
 import { emptyHotbar, enterTown, loadSave, selectPackItem, worldPoint, snapshotOf, noGear, starterSkills } from './support'
 
 const townSpawn = { x: 11, y: 9 }
@@ -7,6 +7,7 @@ const townSpawn = { x: 11, y: 9 }
 /** 站在野外的 1 級守爐衛，背包有 2 張回城卷軸、1 瓶 HP 藥水；第 6 格放回城卷軸、第 4 格放 HP 藥水。 */
 const outsideSave = {
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 60, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 41, y: 2 },

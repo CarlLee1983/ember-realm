@@ -111,6 +111,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain(`已找到通往${event.name}的下樓口`)
     case 'dungeon-layout-moved':
       return plain('地城格局已改變，你回到了本層入口')
+    case 'continent-layout-moved':
+      return plain('大陸地形已改變，你回到了本區入口')
     case 'teleported':
       return plain(event.gold > 0 ? `你被傳送到${event.name}，花費 ${event.gold} 金幣` : `你被傳送到${event.name}`)
     case 'timed-item-expired':
