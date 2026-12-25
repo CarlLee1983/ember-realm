@@ -91,7 +91,8 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
         if (rect && otherRect && overlaps(rect, otherRect)) throw new Error(`${label} 與 ${other.id} 在 ${entry.mapId} 的區域矩形重疊`)
       }
       if (!hops.has(entry.mapId)) throw new Error(`${label} 的地圖 ${entry.mapId} 從起點走不到`)
-    }  })
+    }
+  })
   for (const [id, map] of Object.entries(world.maps)) {
     if (!map.settlement && !world.zones.some(zone => zone.maps.some(entry => entry.mapId === id))) throw new Error(`地圖 ${id} 不屬於任何練功區`)
   }
