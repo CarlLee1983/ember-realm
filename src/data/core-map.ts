@@ -133,8 +133,8 @@ export const coreMap = parseMap(
     entrance: { x: 7, y: 62 },
     bossSpawns: [{ id: 'mine-boss', kind: 'snuffed-overseer', at: { x: 63, y: 7 } }],
     portals: [
-      { at: { x: 7, y: 60 }, to: 'shaft', arrival: { x: 12, y: 83 } },
-      { at: { x: 8, y: 60 }, to: 'shaft', arrival: { x: 12, y: 83 } },
+      { at: { x: 7, y: 60 }, to: 'shaft', arrival: { x: 13, y: 83 } },
+      { at: { x: 8, y: 60 }, to: 'shaft', arrival: { x: 13, y: 83 } },
     ],
   },
 )

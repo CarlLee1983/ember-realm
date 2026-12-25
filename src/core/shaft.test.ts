@@ -3,9 +3,10 @@ import { huntWorld } from '../data/hunts'
 import { trainingZones } from '../data/zones'
 import { world } from '../data/world'
 import { isWalkable, portalAt, terrainAt, type Tile } from './map'
+import { Pathfinder } from './pathfinding'
 import { chebyshev } from './sight'
 import { aggressive, checkLair, crowding, gameAt, largeLandmarks, measureDeadEnd, reach, rect, sealed, steps, walkableIn } from './test-layout'
-import { landing, packsOf, routeOf, spawnOf } from './test-places'
+import { gateTo, landing, packsOf, routeOf, spawnOf } from './test-places'
 import { distancesFrom } from './world-paths'
 
 // 熄火礦坑 2F「深井礦軌」的格局驗收：東北上樓口 → 西南 2×3 下樓口，前後段由兩條寬 4 直走道相連。
@@ -81,6 +82,12 @@ describe('深井礦軌的格局', () => {
     const blocks = largeLandmarks(shaft)
     expect(blocks).toHaveLength(1)
     expect(Math.min(...downs.map(down => chebyshev(down, blocks[0]!)))).toBeLessThanOrEqual(5)
+  })
+
+  it('從熔核監工層走上來往 1F 返程時，不會踩回下樓口', () => {
+    const path = new Pathfinder(shaft, { avoidPortals: false }).findNearest(below, gateTo('shaft', 'mine').at)
+    expect(path.length).toBeGreaterThan(0)
+    expect(path.filter(tile => portalAt(shaft, tile)?.to === 'core')).toEqual([])
   })
 })
 
