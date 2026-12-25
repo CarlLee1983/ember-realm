@@ -77,7 +77,7 @@ function checkEntrances(world: World): void {
   }
 }
 
-/** 航線兩端成對：對岸地圖存在、落腳點走得到且不是場景切換點、對岸有載回這張圖的船夫。 */
+/** 航線兩端成對：對岸地圖存在、落腳點走得到且不是場景切換點也沒站著 NPC、對岸有載回這張圖的船夫。 */
 function checkFerries(world: World): void {
   for (const [id, map] of Object.entries(world.maps)) {
     for (const npc of map.npcs) {
@@ -87,6 +87,7 @@ function checkFerries(world: World): void {
       const at = `(${npc.arrival.x}, ${npc.arrival.y})`
       if (!isWalkable(target, npc.arrival)) throw new Error(`船夫 ${npc.id} 的落腳點走不到：${at}`)
       if (portalAt(target, npc.arrival)) throw new Error(`船夫 ${npc.id} 的落腳點本身是場景切換點：${at}`)
+      if (target.npcs.some(other => other.at.x === npc.arrival.x && other.at.y === npc.arrival.y)) throw new Error(`船夫 ${npc.id} 的落腳點站著 NPC：${at}`)
       if (!target.npcs.some(back => back.role === 'ferryman' && back.to === id)) throw new Error(`船夫 ${npc.id} 的對岸沒有回程船夫：${npc.to}`)
     }
   }

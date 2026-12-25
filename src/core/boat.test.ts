@@ -6,11 +6,15 @@ import { skills } from '../data/skills'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
 import { createGame, type Game } from './game'
+import type { Tile } from './map'
 import { toWorld, withOverland } from './overland'
 import { mulberry32 } from './random'
 import type { SaveData } from './save'
 import { chebyshev } from './sight'
 import { beside } from './test-places'
+import { bossKind, collectUntil, createGameWithInventory, monsterKind, noGear } from './test-support'
+import { twoTownWorld } from './test-worlds'
+import type { World } from './world'
 
 const world = withOverland(huntWorld)
 const base = zoneFixture('warden', 'scorch-canyon')
@@ -44,6 +48,23 @@ function start({ gold = 1000, save = {}, ...place }: Start = {}): Game {
 }
 
 const takeBoat = (game: Game) => game.dispatch({ type: 'take-boat' })
+
+/** 兩張不相鄰的戶外野外各一位船夫；甲野的船夫兩側各有一隻怪，站在 (4, 0) 一帶就同時搆得到船夫與怪。 */
+function shoreWorld(): World {
+  const small = twoTownWorld()
+  const { fieldA, fieldB } = small.maps
+  const ferrymanTo = (to: string, x: number, y: number, arrival: Tile) => ({ id: `boat-to-${to}`, role: 'ferryman', name: '船夫', at: { x, y }, to, arrival }) as const
+  return withOverland({
+    ...small,
+    outdoors: { fieldA: { x: 0, y: 0 }, fieldB: { x: 100, y: 0 } },
+    maps: {
+      ...small.maps,
+      fieldA: { ...fieldA!, npcs: [ferrymanTo('fieldB', 4, 1, { x: 3, y: 0 })], monsterSpawns: [{ kind: 'tough', at: { x: 6, y: 1 } }, { kind: 'frail', at: { x: 3, y: 1 } }] },
+      fieldB: { ...fieldB!, npcs: [ferrymanTo('fieldA', 3, 1, { x: 2, y: 0 })], monsterSpawns: [] },
+    },
+    zones: small.zones.map(zone => ({ ...zone, shallow: ['tough', 'frail'] })),
+  })
+}
 
 describe('航線', () => {
   it.each([
@@ -86,6 +107,8 @@ describe('航線', () => {
   it.each([
     ['金幣 299', { gold: 299 }, 'insufficient-gold'],
     ['離船夫太遠', { x: 11, y: 3 }, 'out-of-reach'],
+    // 判定順序：位置先於金幣。
+    ['離船夫太遠且金幣 299', { gold: 299, x: 11, y: 3 }, 'out-of-reach'],
   ] as const)('%s：被拒，不扣錢、不改狀態', (_label, options, reason) => {
     const game = start(options)
     const before = game.save(savedAt)
@@ -124,7 +147,7 @@ describe('航線', () => {
     expect(game.snapshot().inventory.gold).toBe(700)
   })
 
-  it('同伴一起過河，戶外怪物與首領重生計時保留', () => {
+  it('同伴一起過河，首領重生計時保留', () => {
     const bossId = huntWorld.maps.field!.bossSpawns[0]!.id
     const game = start({ save: { companions: [{ kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs: 60_000 }], bossRespawns: { [bossId]: 120_000 } } })
     const before = game.snapshot()
@@ -134,8 +157,36 @@ describe('航線', () => {
     const after = game.snapshot()
     expect(after.companions).toMatchObject([{ id: before.companions[0]!.id, remainingMs: 60_000 }])
     expect(chebyshev(after.companions[0]!, after.player)).toBeLessThanOrEqual(2)
-    expect(after.monsters).toEqual(before.monsters)
     expect(game.save(savedAt)!.bossRespawns).toEqual({ [bossId]: 120_000 })
+  })
+
+  it('受傷的戶外怪物保留血量，死掉的照原本的剩餘時間重生', () => {
+    const respawnMs = 60_000
+    const monsterKinds = { tough: monsterKind({ maxHp: 1000 }), frail: monsterKind({ maxHp: 1, respawnMs }), boss: bossKind() }
+    const scene = shoreWorld()
+    const game = createGameWithInventory(scene, { gold: 300, pack: [], ...noGear }, { monsterKinds })
+    for (const to of [{ x: 9, y: 0 }, { x: 4, y: 0 }]) {
+      game.dispatch({ type: 'move', to })
+      game.advance(3000)
+    }
+    game.drainEvents()
+    const [tough, frail] = ['tough', 'frail'].map(kind => game.snapshot().monsters.find(monster => monster.kind === kind)!)
+    const frailAlive = () => game.snapshot().monsters.some(monster => monster.id === frail!.id)
+    game.dispatch({ type: 'attack', monsterId: frail!.id })
+    collectUntil(game, () => !frailAlive())
+    const respawnsAt = game.snapshot().timeMs + respawnMs
+    game.dispatch({ type: 'attack', monsterId: tough!.id })
+    collectUntil(game, () => game.snapshot().monsters.find(monster => monster.id === tough!.id)!.hp < 1000)
+    const before = game.snapshot().monsters
+
+    expect(takeBoat(game)).toEqual({ ok: true })
+
+    expect(game.snapshot().mapId).toBe('fieldB')
+    expect(game.snapshot().monsters).toEqual(before)
+    game.advance(respawnsAt - game.snapshot().timeMs - 200)
+    expect(frailAlive()).toBe(false)
+    game.advance(400)
+    expect(frailAlive()).toBe(true)
   })
 
   it('搭船後的存檔讀回仍在對岸，金幣已扣、船票不在背包', () => {
