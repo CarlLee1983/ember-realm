@@ -4,7 +4,7 @@
 
 **Blocked by:** 06、07、08、09
 
-**Status:** ready-for-human
+**Status:** resolved
 
 規格：[spec.md](../spec.md)
 
@@ -12,7 +12,7 @@
 - [x] 移除 `src/official/region-advice.ts` 中礦坑的硬編碼座標 `（25, 3）`，改寫為樓層與方位指引
 - [x] 同步更新 `docs/assets.md`、`docs/開始遊戲.txt`、`AGENTS.md` 中的存檔欄位與地圖說明
 - [x] `pnpm run build`、`pnpm run build:web`、`pnpm test`、`pnpm run test:e2e`（含官網圖鑑與查詢）通過
-- [ ] 使用者試走認可：1F 主路與礦洞氛圍、2F 礦軌交界與找路、3F 噬岩巨蜈穿刺與熄火監工首領房
+- [x] 使用者試走認可：1F 主路與礦洞氛圍、2F 礦軌交界與找路、3F 噬岩巨蜈穿刺與熄火監工首領房
 
 ## Comments
 
@@ -43,9 +43,6 @@
 - `docs/assets.md`、`docs/開始遊戲.txt`、`AGENTS.md`：同步 `mineLayoutVersion`、`dead-mine` 回程扣除、洞窟烘焙與調色說明。
 - `tools/measure/walk-fps.spec.ts`：擴充礦坑 1F、2F、3F 路線與 `groundMB`／`rockMB` 紀錄。
 
-### 待使用者試走確認
+### 使用者試走結論
 
-請執行 `pnpm run dev` 試走熄火礦坑三層並確認：
-1. 1F 主路與暖棕礦洞氛圍、下樓口發現提示
-2. 2F 石砌礦軌與冷藍晶脈洞窟交界、找路流暢度
-3. 3F 噬岩巨蜈直線穿刺與熄火監工首領房（含石拱門與牆後剪影）
+2026-12-25 使用者回覆「接受」，認可熄火礦坑三層表現；Wave 1（`dead-mine`）工單 01–10 全數結案。

@@ -57,7 +57,7 @@ Label: wayfinder:map
 
 ## Wave Specs
 
-- [Wave 1：熄火礦坑 spec](dead-mine/spec.md)（`Status: ready-for-agent`，工單見 `dead-mine/issues/01`–`10`）。
+- [Wave 1：熄火礦坑 spec](dead-mine/spec.md)（工單 `01`–`10` 已於 2026-12-25 全數 `resolved`，含使用者試走認可）。
 - Wave 2–4 的 spec 待前一座定案並開始前再建立。
 
 ## Out of scope
