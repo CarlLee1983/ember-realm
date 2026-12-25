@@ -10,6 +10,7 @@ import { recipes } from '../data/smith'
 import { trainingZones } from '../data/zones'
 import { filterBook } from './book-filter'
 import { catalog } from './catalog'
+import { mapIllustration } from './map-illustration'
 import type { Category, RecordCard } from './types'
 
 it('官網收錄正式資料每個條目一次，包含貨幣與卷軸獵物', () => {
@@ -138,12 +139,18 @@ it('多張圖的練功區逐張列出名稱與插圖，單張圖的不另列', (
     { name: '鏽蝕荒原', image: '/illustrations/maps/wastes.png' },
   ])
   expect(catalog.zones.find(zone => zone.id === 'shoal')!.maps).toBeUndefined()
+  // 廢爐鍛坊沒有自己的插圖，沿用地城的圖，靠名稱分辨。
+  expect(catalog.zones.find(zone => zone.id === 'dungeon')!.maps!.slice(0, 2)).toEqual([
+    { name: '地城', image: '/illustrations/maps/dungeon.png' },
+    { name: '廢爐鍛坊', image: '/illustrations/maps/dungeon.png' },
+  ])
 })
 
 it('每個練功區的每張地圖都有插圖檔', () => {
   const files = import.meta.glob('/public/illustrations/maps/*.png')
-  const missing = trainingZones.flatMap(zone => zone.maps).map(({ mapId }) => '/public/illustrations/maps/' + mapId + '.png').filter(path => !(path in files))
+  const missing = trainingZones.flatMap(zone => zone.maps).map(({ mapId }) => '/public' + mapIllustration(mapId)).filter(path => !(path in files))
   expect(missing).toEqual([])
+  expect(mapIllustration('wastes-west')).toBe('/illustrations/maps/wastes-west.png')
 })
 
 it('查鹽玻璃能找到委託人、需求量與掉落怪物', () => {

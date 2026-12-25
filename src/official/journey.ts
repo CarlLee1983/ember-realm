@@ -13,6 +13,7 @@ import { deathGradeLabels } from '../render/overlay/labels'
 import { gearPower } from './book-power'
 import { bookHash } from './book-filter'
 import { mountOverview } from './journey-continent'
+import { mapIllustration } from './map-illustration'
 import { zonesOn } from '../continent'
 import './journey.css'
 
@@ -62,7 +63,7 @@ function classFeature(id: string) {
 function regionFeature(zone: TrainingZone) {
   const town = settlementsOf(huntWorld).find(t => t.id === zone.settlement)!
   return `
-    <img class="journey-landscape" loading="lazy" src="/illustrations/maps/${zone.maps.at(-1)!.mapId}.png" alt="">
+    <img class="journey-landscape" loading="lazy" src="${mapIllustration(zone.maps.at(-1)!.mapId)}" alt="">
     <div class="journey-copy">
       <span>${town.name}　·　Lv. ${zone.levels.from}–${zone.levels.to}　·　${deathGradeLabels[zone.deathGrade]}</span>
       <h3>${zone.name}</h3>
