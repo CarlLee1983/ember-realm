@@ -270,11 +270,6 @@ export function paintFieldDetails(
       }
     }
 
-    // 自然路肩暈染（柔和土霧過渡，弱化道路與草地切邊）
-    if (adjRoad) {
-      groundHalo(ctx, at.x, at.y, 44, isDeep ? 'rgba(86, 70, 44, 0.24)' : 'rgba(116, 98, 62, 0.22)', 'rgba(0,0,0,0)', 'source-over', 0.50)
-    }
-
     // 獵營與舊哨塔踩踏土場
     for (const poi of trampledSites) {
       const d = Math.hypot(local.x - poi.x, local.y - poi.y)
@@ -492,61 +487,9 @@ export function paintWastesDetails(
     const at = project(tile)
     const seed = hash2(local.x, local.y, 23)
 
-    // 1. 強化 rubble 碎石帶層次，暖褐融入灰燼地並於內部依附融合瓦礫／玄武岩
-    if (terrain === 'rubble') {
-      groundHalo(ctx, at.x, at.y, 38, 'rgba(62, 49, 39, 0.46)', 'rgba(62, 49, 39, 0)')
-      for (let i = 0; i < 6; i++) {
-        const s = hash2(local.x * 5 + i, local.y * 9 + i, 53)
-        const rx = at.x + ((s % 36) - 18)
-        const ry = at.y + (((s >>> 5) % 18) - 9)
-        const w = 1.8 + ((s >>> 10) % 3.2)
-        const h = 1.2 + ((s >>> 12) % 2.0)
-        ctx.fillStyle = 'rgba(26, 18, 13, 0.40)'
-        ctx.fillRect(rx, ry + .8, w, h)
-        ctx.fillStyle = i % 3 === 0 ? '#796552' : i % 3 === 1 ? '#615143' : '#734f38'
-        ctx.fillRect(rx, ry, w, h)
-      }
-      if (relics && !nearPortal(map, tile, 2.5) && seed % 7 === 0) {
-        drawEmbeddedSprite(ctx, relics, seed % 2 === 0 ? 3 : 4, at.x, at.y + 2, {
-          width: 28 + (seed % 10), height: 20 + (seed % 8), biome: 'wastes', flip: (seed & 1) === 1, alpha: 0.78, seed,
-        })
-      }
-      continue
-    }
-
-    // 2. 荒原主幹道：溫潤石轍，清楚引導動線
-    if (terrain === 'road') {
-      const ew = terrainAt(map, { x: tile.x + 1, y: tile.y }) === 'road'
-        || terrainAt(map, { x: tile.x - 1, y: tile.y }) === 'road'
-      const ns = terrainAt(map, { x: tile.x, y: tile.y + 1 }) === 'road'
-        || terrainAt(map, { x: tile.x, y: tile.y - 1 }) === 'road'
-      groundHalo(ctx, at.x, at.y, 32, 'rgba(148, 122, 92, 0.12)', 'rgba(148, 122, 92, 0)', 'screen')
-      ctx.save()
-      ctx.translate(at.x, at.y)
-      ctx.strokeStyle = 'rgba(34, 24, 18, 0.28)'
-      ctx.lineWidth = 2.2
-      if (ns && !ew) {
-        for (const off of [-6, 6]) {
-          ctx.beginPath()
-          ctx.moveTo(off + 14, -7)
-          ctx.lineTo(off - 14, 7)
-          ctx.stroke()
-        }
-      } else if (ew && !ns) {
-        for (const off of [-5, 5]) {
-          ctx.beginPath()
-          ctx.moveTo(-14, off - 7)
-          ctx.lineTo(14, off + 7)
-          ctx.stroke()
-        }
-      }
-      ctx.restore()
-      continue
-    }
-
     if (terrain !== 'ash') continue
 
-    // 3. 鏽冠蜥王的巢穴 — 焦褐熔渣環＋高融合度埋入白骨
+    // 鏽冠蜥王的巢穴 — 焦褐熔渣環＋高融合度埋入白骨
     const [dx, dy] = lair ? [tile.x - lair.x, tile.y - lair.y] : [Infinity, Infinity]
     const distBoss = Math.hypot(dx, dy)
     if (distBoss === 0) {

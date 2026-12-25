@@ -38,7 +38,24 @@ export function landscapeMix(world: World, at: Point) {
   const meadow = Math.min(1, Math.max(0, .5 + (field.y + deepStart + .5 - y) / 5))
   weights.meadow = weights.field * meadow
   weights.field *= 1 - meadow
+  shoreWeights(regions, weights, x - .5, y - .5)
   return { weights, nearest, tile: { x: Math.floor(x), y: Math.floor(y) } }
+}
+
+/**
+ * 荒原西岸往鹽風灘過渡：越靠西鹽漬越密。直接借鹽風灘的原畫按比例混進底色，
+ * 比例隨位置連續變化，和東塊、鹽風灘的交界不會多一條線。
+ */
+function shoreWeights(regions: ReturnType<typeof outdoorRegions>, weights: Record<string, number>, x: number, y: number) {
+  const own = weights['wastes-west']
+  if (!own) return
+  const region = regions.find(r => r.id === 'wastes-west')!
+  const local = { x: x - region.x, y: y - region.y }
+  const westward = Math.min(1, Math.max(0, 1 - local.x / region.width))
+  const patch = (Math.sin(local.x * .47 + local.y * .23) + Math.cos(local.y * .51 - local.x * .19) + Math.sin((local.x + local.y) * .9) * .5) / 2.5
+  const salt = own * Math.min(.85, Math.max(0, westward * 1.1 + patch * .55 - .2))
+  weights['wastes-west'] = own - salt
+  weights.shoal = (weights.shoal ?? 0) + salt
 }
 
 // 色票只記錄各區比例。原畫保留完整解析度，色票中心與世界格線對齊並超出畫布一圈。
@@ -90,6 +107,10 @@ export class LandscapePaint {
       paintMosaic(this.scene, target, map, id, { x, y, size: edge })
       if (id === 'highlands') {
         target.fillStyle = '#c8832c17'
+        target.fillRect(x, y, edge, edge)
+      } else if (id === 'wastes-west') {
+        // 鹽風吹白的鏽地：比東塊灰一些。
+        target.fillStyle = 'rgba(120, 132, 128, 0.2)'
         target.fillRect(x, y, edge, edge)
       } else if (id === 'field') {
         // 野外深處微冷幽蔭色罩，與陽光草坡（meadow）在混色帶自然過渡

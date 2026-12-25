@@ -5,6 +5,46 @@ import { project } from './iso'
 type Ground = LandscapeSection['ground']
 type Regions = LandscapeSection['regions']
 type Rim = Point & { rise: number }
+
+/** 崖頂與岩壁依地貌分色：`dry` 的崖面偏暖、長枯叢、沒有花草。 */
+interface CliffLook {
+  readonly dry: boolean
+  /** 崖頂的罩色（下層坡腳、上層岩台）。 */
+  readonly crown: readonly [lower: string, upper: string]
+  /** 崖頂疊的地磚與不透明度。 */
+  readonly top: readonly [tile: 'grass' | 'rubble', lower: number, upper: number]
+  /** 岩脊內側長露岩的機率。 */
+  readonly growth: number
+}
+
+const verdant: CliffLook = { dry: false, crown: ['#62723846', '#7d854648'], top: ['grass', .56, .62], growth: .39 }
+const saltRust: CliffLook = { dry: true, crown: ['#8a6a5496', '#bca890a0'], top: ['rubble', .22, .2], growth: .34 }
+/** 每張野外圖的崖頂外觀；據點不列，取色時跳到最近的野外圖。 */
+const cliffLooks: Readonly<Record<string, CliffLook>> = {
+  field: verdant,
+  dock: verdant,
+  highlands: { dry: false, crown: ['#8c7c3c66', '#a89a5466'], top: ['grass', .46, .52], growth: .39 },
+  marsh: { dry: false, crown: ['#2c402c80', '#4a5c4080'], top: ['grass', .46, .52], growth: .39 },
+  wastes: { dry: true, crown: ['#7a4026a6', '#a25c3496'], top: ['rubble', .26, .24], growth: .48 },
+  'wastes-west': saltRust,
+  // 鹽風灘自己沒有山，交界取色時別跳回草綠。
+  shoal: saltRust,
+  canyon: { dry: true, crown: ['#d9723c4f', '#f6a56178'], top: ['rubble', .3, .3], growth: .41 },
+}
+
+export const cliffLook = (id: string): CliffLook => cliffLooks[id] ?? verdant
+
+/** 兩種地貌的崖頂不在格線上一刀切開：取色的位置依世界格抖動，交界兩側互相咬合。 */
+function lookAt(tile: Point, id: string, regions?: Regions) {
+  const near = {
+    x: tile.x + Math.round(2.6 * Math.sin(tile.y * .9 + tile.x * .35) + 1.4 * Math.sin(tile.x * 2.3 - tile.y)),
+    y: tile.y + Math.round(2.6 * Math.cos(tile.x * .8 - tile.y * .3) + 1.4 * Math.cos(tile.y * 2.1 + tile.x)),
+  }
+  // 落在哪張野外圖就用哪張；落在據點或圖外，取最近的那張。
+  const gap = (r: Regions[number]) => Math.max(r.x - near.x, near.x - r.x - r.width + 1, r.y - near.y, near.y - r.y - r.height + 1)
+  const wild = regions?.filter(r => cliffLooks[r.id]).sort((a, b) => gap(a) - gap(b))[0]
+  return cliffLook(wild?.id ?? id)
+}
 type Face = { a: Rim; b: Rim; lit: boolean; edge: Rim[] }
 
 /** 斷面和其上的草皮共用侵蝕後的輪廓，在岩脈轉折處留下突出的岩鼻和低凹裂隙。 */
@@ -82,9 +122,10 @@ export function planEscarpments(map: GameMap, tiles: Ground, regions?: Regions, 
     const seed = Math.abs(Math.imul(at.x + 59, 73856093) ^ Math.imul(at.y - 23, 19349663)) >>> 9
     // 大片岩頂用跨格的疏密變化留下空隙，保留風口和細長山脊的輪廓。
     const patch = Math.sin(x * .86 - y * .53) + Math.cos(x * .45 + y * 1.08)
-    const density = id === 'canyon' ? (sheltered ? .95 : .41) : (sheltered && !faces.length ? .21 : .39)
+    const look = lookAt(tile, id, regions)
+    const density = id === 'canyon' && sheltered ? .95 : sheltered && !faces.length && id !== 'canyon' ? .21 : look.growth
     const growth = !upper && (seed % 101) / 101 < density + patch * .16
-    return { at, id, back, front, left, right, faces, nw, ne, sheltered, seed, growth }
+    return { at, id, look, back, front, left, right, faces, nw, ne, sheltered, seed, growth }
   }).sort((a, b) => a.at.y - b.at.y || a.at.x - b.at.x)
 }
 
@@ -224,8 +265,8 @@ export function paintEscarpments(ctx: Brush, map: GameMap, tiles: Ground, image:
   const shelf = planEscarpments(map, tiles, regions, true)
   if (shelf.length) terrace(ctx, shelf, image, true)
   const rocks = image('props/ridge-growth'), flora = image('props/bank-flora')
-  for (const { at, id, sheltered, faces, seed, growth } of foothills) {
-    const dry = id === 'canyon'
+  for (const { at, look, sheltered, faces, seed, growth } of foothills) {
+    const { dry } = look
     if (growth) {
       const w = sheltered ? (dry ? 56 : 36) + seed % 30 : 24 + seed % 22
       const z = sheltered ? 10 + seed % 9 : 7 + seed % 6
@@ -256,7 +297,7 @@ function terrace(ctx: Brush, ridge: ReturnType<typeof planEscarpments>, image: I
   const source = image('terrain/strata')
   const crown = bedding(ctx, source, upper ? 176 : 273, upper ? .11 : -.09, .48)
   const light = bedding(ctx, source, 206, .36, .92), dark = bedding(ctx, source, 244, -.44, 1)
-  const base = new Path2D(), green = new Path2D(), rust = new Path2D()
+  const base = new Path2D(), caps = new Map<CliffLook, Path2D>()
   function brokenEdge(cap: Path2D, a: Rim, b: Rim) {
     for (let i = 1; i < 10; i++) {
       const t = i / 10, x = a.x + (b.x - a.x) * t
@@ -268,8 +309,9 @@ function terrace(ctx: Brush, ridge: ReturnType<typeof planEscarpments>, image: I
       cap.lineTo(x, Math.min(crest, foot - .8))
     }
   }
-  for (const { back, right, front, left, id, nw, ne, faces } of ridge) {
-    const cap = id === 'canyon' ? rust : green
+  for (const { back, right, front, left, look, nw, ne, faces } of ridge) {
+    const cap = caps.get(look) ?? new Path2D()
+    caps.set(look, cap)
     base.moveTo(back.x, back.y)
     cap.moveTo(back.x, back.y - back.rise)
     if (ne) brokenEdge(cap, back, right)
@@ -291,8 +333,7 @@ function terrace(ctx: Brush, ridge: ReturnType<typeof planEscarpments>, image: I
   }
 
   // 坡腳草土過渡裙腳：沿外露岩壁底部鋪上寬幅羽化土色，讓小山堆真正長出谷地
-  for (const { faces, id } of ridge) {
-    const dry = id === 'canyon'
+  for (const { faces, look: { dry } } of ridge) {
     const apronColor = dry ? 'rgba(104, 64, 38, 0.36)' : 'rgba(72, 68, 38, 0.38)'
     for (const { edge } of faces) {
       for (let i = 1; i < edge.length; i += 3) {
@@ -315,27 +356,26 @@ function terrace(ctx: Brush, ridge: ReturnType<typeof planEscarpments>, image: I
   ctx.fill(base)
   ctx.restore()
 
-  for (const cap of [green, rust]) {
+  for (const [look, cap] of caps) {
     ctx.fillStyle = crown
     ctx.fill(cap)
-    ctx.fillStyle = cap === rust ? (upper ? '#f6a56178' : '#d9723c4f') : (upper ? '#7d854648' : '#62723846')
+    ctx.fillStyle = look.crown[upper ? 1 : 0]
     ctx.fill(cap)
   }
-  for (const cap of [green, rust]) {
+  for (const [look, cap] of caps) {
     ctx.save()
     ctx.clip(cap)
-    const dry = cap === rust
-    ctx.globalAlpha = dry ? .30 : upper ? .62 : .56
-    for (const { id, at, back, front } of ridge) {
-      if ((id === 'canyon') !== dry) continue
+    const [tile, lower, higher] = look.top
+    ctx.globalAlpha = upper ? higher : lower
+    for (const { at, back, front, ...cell } of ridge) {
+      if (cell.look !== look) continue
       const v = Math.abs(Math.floor(at.x / 32)) % 3
-      const key = dry ? 'terrain/rubble-' + v : 'terrain/grass-' + v
-      ctx.drawImage(image(key), at.x - 39, at.y - (back.rise + front.rise) / 2 - 16, 78, 32)
+      ctx.drawImage(image(`terrain/${tile}-${v}`), at.x - 39, at.y - (back.rise + front.rise) / 2 - 16, 78, 32)
     }
     ctx.restore()
   }
-  for (const { faces, id } of ridge) {
-    for (const face of faces) wall(ctx, face, face.lit ? light : dark, id === 'canyon')
+  for (const { faces, look: { dry } } of ridge) {
+    for (const face of faces) wall(ctx, face, face.lit ? light : dark, dry)
   }
   ctx.restore()
 }
