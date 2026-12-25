@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { zoneFixture } from '../core/balance-fixture'
 import { balanceGear } from '../core/balance-game'
-import { createGame } from '../core/game'
+import { createGame, type Snapshot } from '../core/game'
 import { outdoorRegions, withOverland } from '../core/overland'
 import { mulberry32 } from '../core/random'
 import { classes } from '../data/classes'
@@ -11,6 +11,14 @@ import { skills } from '../data/skills'
 import { actorsInView } from './actor-window'
 import { frameRoster } from './frame-preload'
 import { project } from './iso'
+
+it('地城只畫鏡頭附近的怪，走近後立即補上', () => {
+  const near = { id: 1, kind: 'bone-swordsman', x: 12, y: 6 }
+  const far = { id: 2, kind: 'brown-mane-brute', x: 12, y: 36 }
+  const at = (y: number) => ({ mapId: 'dungeon', player: { x: 12, y }, monsters: [near, far], npcs: [], companions: [] }) as unknown as Snapshot
+  expect(actorsInView(at(5)).monsters).toEqual([near])
+  expect(actorsInView(at(35)).monsters).toEqual([far])
+})
 
 it('八區入口保留共同模擬名單，只預載鏡頭附近的角色且不漏畫面邊緣', () => {
   const world = withOverland(huntWorld)

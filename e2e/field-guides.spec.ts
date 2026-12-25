@@ -1,3 +1,4 @@
+import { landing } from '../src/core/test-places'
 import { loadSave, wardenSave } from './support'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -184,24 +185,24 @@ test('野外入口旁的玩家與相鄰出口各自可辨認', async ({ page }) 
 })
 
 test('地城圖可逐層預覽，分清回程、深入與實際步行', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', x: 11, y: 1 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'dungeon', ...landing('field', 'dungeon') }, foundStairs: ['dungeon', 'foundry'] }))
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
   const levels = atlas.getByRole('group', { name: '地城區域' })
   await expect(levels).toBeVisible()
-  await expect(atlas.getByRole('button', { name: '進入 沉鐘墓廊' })).toContainText('深入')
+  await expect(atlas.getByRole('button', { name: '進入 廢爐鍛坊' })).toContainText('深入')
   await levels.getByRole('button', { name: '沉鐘墓廊' }).click()
-  await expect(atlas.getByRole('button', { name: '預覽進入 地城' })).toContainText('返回')
+  await expect(atlas.getByRole('button', { name: '預覽進入 廢爐鍛坊' })).toContainText('返回')
   await levels.getByRole('button', { name: '封印地庫' }).click()
   await expect(atlas.getByRole('img', { name: '封印地庫地形圖' })).toBeVisible()
-  await expect(atlas.locator('output')).toContainText('地城 → 沉鐘墓廊 → 封印地庫')
-  await expect(atlas.getByRole('button', { name: '走向沉鐘墓廊出口' })).toBeVisible()
+  await expect(atlas.locator('output')).toContainText('地城 → 廢爐鍛坊 → 沉鐘墓廊 → 封印地庫')
+  await expect(atlas.getByRole('button', { name: '走向廢爐鍛坊出口' })).toBeVisible()
   await atlas.getByRole('button', { name: '回到目前位置' }).click()
-  await expect(atlas.getByRole('button', { name: '進入 沉鐘墓廊', exact: true })).toBeVisible()
+  await expect(atlas.getByRole('button', { name: '進入 廢爐鍛坊', exact: true })).toBeVisible()
 })
 
 test('站在封印地庫時，世界地圖可直接前往熔鐵巨像巢穴', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'vault', x: 5, y: 3 } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'vault', ...landing('crypt', 'vault') } }))
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
   await expect(atlas.getByRole('button', { name: '前往熔鐵巨像巢穴' })).toBeVisible()

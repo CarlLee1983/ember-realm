@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest'
+import { classes } from '../data/classes'
+import { huntId, huntWorld } from '../data/hunts'
+import { isWalkable, portalAt, type Tile } from './map'
+import { dungeonLayoutVersion, parseSave, parseSaveText, serializeSave, type SaveData } from './save'
+import { huntGear, loadSaved, oldSave, townSpawn } from './test-old-saves'
+import { landing } from './test-places'
+import { mapOf } from './world'
+
+// 三張換了格局的圖與玩家是從哪張圖走進來的（工單 04 的 Answer）。
+const floors = [['field', 'dungeon'], ['foundry', 'crypt'], ['crypt', 'vault']] as const
+
+/** 舊地圖上的兩種座標：新格局裡碰巧可走（但不是落腳點）與落在牆裡。 */
+function oldTiles(from: string, to: string): Record<'walkable' | 'wall', Tile> {
+  const map = mapOf(huntWorld, to)
+  const at = landing(from, to)
+  const all = map.terrain.flatMap((row, y) => row.map((_, x) => ({ x, y })))
+  const walkable = all.find(tile => isWalkable(map, tile) && !portalAt(map, tile) && (tile.x !== at.x || tile.y !== at.y))
+  const wall = all.find(tile => !isWalkable(map, tile))
+  if (!walkable || !wall) throw new Error(`${to} 找不到測試用的格子`)
+  return { walkable, wall }
+}
+
+function read(save: unknown): SaveData {
+  const parsed = parseSave(save, classes, huntGear)
+  if (!parsed.ok) throw new Error(`${parsed.reason} ${parsed.detail ?? ''}`)
+  return parsed.save
+}
+
+const gold = { kind: 'gold', amount: 7 } as const
+const moved = (game: ReturnType<typeof loadSaved>) => game.drainEvents().filter(event => event.type === 'dungeon-layout-moved')
+
+describe('舊進度搬到同層入口', () => {
+  it.each(floors)('從 %s 走進 %s：舊座標不論可走或在牆裡都到落腳點，只搬一次', (from, to) => {
+    for (const old of Object.values(oldTiles(from, to))) {
+      const save = read(oldSave({ player: { mapId: to, ...old } }))
+      expect(save.player).toEqual({ mapId: to, ...landing(from, to) })
+      expect(save.dungeonLayoutVersion).toBe(dungeonLayoutVersion)
+      expect(loadSaved(save).snapshot()).toMatchObject({ mapId: to, player: landing(from, to) })
+    }
+    const walked = { mapId: to, ...oldTiles(from, to).walkable }
+    const again = parseSaveText(serializeSave({ ...read(oldSave()), player: walked }), classes, huntGear)
+    expect(again).toMatchObject({ ok: true, save: { player: walked } })
+  })
+
+  it.each(floors)('%s 通往 %s 的落腳點可走，不是場景切換點也沒有 NPC', (from, to) => {
+    const map = mapOf(huntWorld, to)
+    const at = landing(from, to)
+    expect(isWalkable(map, at)).toBe(true)
+    expect(portalAt(map, at)).toBeUndefined()
+    expect(map.npcs.filter(npc => npc.at.x === at.x && npc.at.y === at.y)).toEqual([])
+  })
+
+  it('死在地城、人在爐火鎮：掉落物與記點移到各自那層的入口，保留剩餘時間，不提示', () => {
+    const groundItems = floors.map(([from, to], index) => (
+      { mapId: to, ...oldTiles(from, to)[index === 0 ? 'walkable' : 'wall'], remainingMs: 100_000 + index, loot: gold }
+    ))
+    const hearthMark = { mapId: 'crypt', ...oldTiles('foundry', 'crypt').wall }
+
+    const save = read(oldSave({ groundItems, resumeEffects: { buffs: [], cooldowns: [], hearthMark } }))
+
+    expect(save.groundItems).toEqual(floors.map(([from, to], index) => (
+      { mapId: to, ...landing(from, to), remainingMs: 100_000 + index, loot: gold }
+    )))
+    expect(save.resumeEffects?.hearthMark).toEqual({ mapId: 'crypt', ...landing('foundry', 'crypt') })
+    expect(save.player).toEqual({ mapId: 'town', ...townSpawn })
+    const game = loadSaved(save)
+    expect(game.snapshot().hearthMark).toEqual({ mapId: 'crypt', ...landing('foundry', 'crypt') })
+    expect(moved(game)).toEqual([])
+    expect(game.save(new Date())!.groundItems).toEqual(save.groundItems)
+  })
+
+  it('用歸途戒指返回落在該層入口', () => {
+    const base = oldSave()
+    const equipment = { ...base.inventory.equipment, ring: [{ itemId: 'hearth-ring', enhancement: 0 }, null] }
+    const hearthMark = { mapId: 'vault', ...oldTiles('crypt', 'vault').wall }
+    const game = loadSaved(read({ ...base, inventory: { ...base.inventory, equipment }, resumeEffects: { buffs: [], cooldowns: [], hearthMark } }))
+
+    expect(game.dispatch({ type: 'hearth-ring', action: 'return' })).toEqual({ ok: true })
+
+    expect(game.snapshot()).toMatchObject({ mapId: 'vault', player: landing('crypt', 'vault') })
+  })
+
+  it.each(['field', 'foundry'])('%s 上的角色、地上物品與記點不動，也不提示', mapId => {
+    const at = { mapId, ...landing(mapId === 'field' ? 'dungeon' : 'crypt', mapId) }
+    const groundItems = [{ ...at, remainingMs: 1000, loot: gold }]
+
+    const save = read(oldSave({ player: at, groundItems, resumeEffects: { buffs: [], cooldowns: [], hearthMark: at } }))
+
+    expect(save).toMatchObject({ player: at, groundItems, resumeEffects: { hearthMark: at }, dungeonLayoutVersion })
+    expect(moved(loadSaved(save))).toEqual([])
+  })
+
+  it('角色被移動時第一次進入世界提示一次，寫出自己的存檔後不再提示', () => {
+    const game = loadSaved(read(oldSave({ player: { mapId: 'dungeon', ...oldTiles('field', 'dungeon').wall } })))
+    expect(moved(game)).toEqual([{ type: 'dungeon-layout-moved' }])
+
+    const next = game.save(new Date())!
+
+    expect(next.dungeonLayoutVersion).toBe(dungeonLayoutVersion)
+    expect(moved(loadSaved(read(JSON.parse(serializeSave(next)))))).toEqual([])
+  })
+
+  it('提示事件取走前寫出的存檔仍帶著提示，取走後寫出的就不帶', () => {
+    const game = loadSaved(read(oldSave({ player: { mapId: 'dungeon', ...oldTiles('field', 'dungeon').wall } })))
+    // 場景還沒載入完就關閉分頁：pagehide 寫出的存檔要留著提示。
+    const early = read(JSON.parse(serializeSave(game.save(new Date())!)))
+    expect(moved(loadSaved(early))).toEqual([{ type: 'dungeon-layout-moved' }])
+
+    expect(moved(game)).toHaveLength(1)
+
+    const shown = game.save(new Date())!
+    expect(shown).not.toHaveProperty('layoutMoveNotice')
+    expect(moved(game)).toEqual([])
+    expect(moved(loadSaved(read(JSON.parse(serializeSave(shown)))))).toEqual([])
+  })
+
+  it.each(floors)('世界資料缺少 %s 通往 %s 的切換點時直接丟出錯誤，不默默補上版本', (from, to) => {
+    const broken = { ...huntGear, world: { ...huntGear.world, maps: { ...huntGear.world.maps, [from]: { ...mapOf(huntWorld, from), portals: [] } } } }
+    const save = oldSave({ player: { mapId: to, x: 0, y: 0 } })
+    const message = `世界資料沒有 ${from} 通往 ${to} 的場景切換點`
+    expect(() => parseSave(save, classes, broken)).toThrow(message)
+    // 地圖資料錯誤不能被當成壞掉的 JSON。
+    expect(() => parseSaveText(serializeSave(save), classes, broken)).toThrow(message)
+  })
+
+  it('座標不在三張地城圖的舊存檔不需要入口，小世界也照常讀入', () => {
+    const mapId = 'town'
+    const bare = { ...huntGear, world: { ...huntGear.world, maps: {} } }
+    expect(parseSave(oldSave({ player: { mapId, x: 1, y: 1 } }), classes, bare)).toMatchObject({ ok: true, save: { player: { mapId, x: 1, y: 1 } } })
+  })
+
+  it('首領與化身獵物的重生倒數保留', () => {
+    // 化身獵物的倒數以 timerId（獵物的種類 id）為鍵。
+    const bossRespawns = { 'dungeon-boss': 400_000, [huntId('knell-knight')]: 50_000 }
+    const save = read(oldSave({ player: { mapId: 'vault', x: 0, y: 0 }, bossRespawns }))
+    expect(loadSaved(save).save(new Date())!.bossRespawns).toEqual(bossRespawns)
+  })
+
+  it('與經驗曲線版本各自獨立判斷', () => {
+    const player = { mapId: 'dungeon', ...oldTiles('field', 'dungeon').walkable }
+    const veteran = oldSave({ player, dungeonLayoutVersion })
+    const character = { ...veteran.character, level: 51, highestLevel: 51, exp: 100 }
+    const { experienceCurveVersion: _, ...legacyCurve } = { ...veteran, character }
+    const { dungeonLayoutVersion: __, ...both } = legacyCurve
+
+    // 只缺經驗曲線版本：經驗換算，位置不動。
+    const curveOnly = read(legacyCurve)
+    expect(curveOnly.character.exp).toBeGreaterThan(100)
+    expect(curveOnly.player).toEqual(player)
+    // 兩個都缺：兩種轉換都生效。
+    const old = read(both)
+    expect(old.character.exp).toBe(curveOnly.character.exp)
+    expect(old.player).toEqual({ mapId: 'dungeon', ...landing('field', 'dungeon') })
+    // 只缺地城格局版本：經驗不再換算。
+    const { dungeonLayoutVersion: ___, ...layoutOnly } = { ...veteran, character }
+    expect(read(layoutOnly).character.exp).toBe(100)
+  })
+
+  it('v8 以外照舊拒收', () => {
+    expect(parseSave({ ...oldSave(), version: 7 }, classes, huntGear)).toEqual({ ok: false, reason: 'unsupported-version' })
+  })
+})

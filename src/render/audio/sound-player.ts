@@ -35,6 +35,8 @@ export class SoundPlayer {
   private readonly samples = new Map<string, number>()
   private readonly swingOffsets: number[] = []
   private swingTake = 1
+  private bowReleased = false
+  private bowTake = 1
   private muted = false
   private musicWanted = false
   private musicStarted = false
@@ -64,6 +66,7 @@ export class SoundPlayer {
     this.muted = muted
     if (muted) {
       this.swingOffsets.length = 0
+      this.bowReleased = false
       this.warnings.clear()
     }
     this.sound.mute = muted
@@ -134,6 +137,17 @@ export class SoundPlayer {
     if (!this.muted && !this.sound.locked) this.swingOffsets.push(lateMs / 1000)
   }
 
+  /** 同一幀放出的箭共用一聲弓弦，箭雨不會疊成爆音。 */
+  bowRelease() {
+    if (!this.muted && !this.sound.locked) this.bowReleased = true
+  }
+
+  // Web Audio 快取的是 AudioBuffer。HTML5 備援會把仍鎖定的標籤排隊補播。
+  private isPlayable(key: string) {
+    const audio = this.scene.cache.audio.get(key)
+    return !!audio && !(Array.isArray(audio) && audio[0]?.dataset.locked === 'true')
+  }
+
   flushContacts() {
     const play = (key: string, volume: number, rate: number, cue?: SoundCue, seek = 0) => {
       if (this.muted || !this.sound.play(key, seek ? { volume, rate, seek } : { volume, rate })) return false
@@ -147,13 +161,19 @@ export class SoundPlayer {
       for (let attempt = 0; attempt < 3; attempt++) {
         const key = 'knell-swing-' + this.swingTake
         this.swingTake = this.swingTake % 3 + 1
-        // Web Audio 快取的是 AudioBuffer。HTML5 備援會把仍鎖定的標籤排隊補播。
-        const audio = this.scene.cache.audio.get(key)
-        if (!audio || (Array.isArray(audio) && audio[0]?.dataset.locked === 'true')) continue
+        if (!this.isPlayable(key)) continue
         if (play(key, .48 / this.swingOffsets.length, 1, undefined, seek)) break
       }
     }
     this.swingOffsets.length = 0
+    if (this.bowReleased) {
+      this.bowReleased = false
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const key = 'bowstring-' + this.bowTake
+        this.bowTake = this.bowTake % 3 + 1
+        if (this.isPlayable(key) && play(key, .42, 1)) break
+      }
+    }
     this.mix.flush(key => this.isLoaded(key), play)
   }
 

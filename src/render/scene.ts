@@ -34,8 +34,12 @@ import { cameraScroll } from './view-density'
 import { depthOf, PANEL_HEIGHT, project, TILE, unproject, VIEW } from './iso'
 import { preloadImages } from './image-packs'
 import { preloadMapDecor } from './map-decor'
+import { preloadCaves } from './cave'
+import { Silhouettes } from './silhouette'
 import { CompanionViews } from './companion-views'
 import { MapLayer } from './map-layer'
+import type { View } from './ground-pieces'
+import { EnterVeil } from './enter-veil'
 import { describeDeathLoss, describeEvent } from './messages'
 import { bladeContact, hitArt, meleeFx, showHit, type Slash } from './melee-fx'
 import { labelPoint, MonsterViews } from './monster-views'
@@ -43,7 +47,7 @@ import { epicDrop, notableDrop, goldPickup } from './notable'
 import { NpcViews } from './npc-views'
 import { rejectMessages } from './overlay/labels'
 import { characterRules } from '../data/character'
-import { maxFrameMs, meleeContact, releaseMs, SceneClock } from './frame-clock'
+import { bowRelease, maxFrameMs, meleeContact, releaseMs, SceneClock } from './frame-clock'
 import { frameStats, fullFrameFailures } from './full-frames'
 import { flyProjectile, type Flight } from './projectile'
 import { SkillPreview } from './skill-preview'
@@ -131,6 +135,7 @@ export class WorldScene extends Phaser.Scene {
   private preview!: SkillPreview
   private bossLine!: BossLine
   private castWarning!: CastWarning
+  private silhouettes!: Silhouettes
   private readonly flights: Record<Flight, number> = { arrow: 0, spell: 0 }
   private audio!: SoundPlayer
   private playerVoice!: Profile
@@ -138,6 +143,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly floated: string[] = []
   /** 目前畫著的地圖：地面、建築、切換點。換地圖時重建。 */
   private layer!: MapLayer
+  private veil!: EnterVeil
   private bounds!: ReturnType<typeof MapLayer.boundsFor>
   private mapId = ''
   private outdoorScroll?: Point
@@ -167,6 +173,7 @@ export class WorldScene extends Phaser.Scene {
     preloadImages(this, image => {
       loadArt(this, image)
       preloadMapDecor(this, image)
+      preloadCaves(this)
     }, file => {
       const fallback = typeof file.url === 'string' && fallbackTextureUrl(file.url)
       if (fallback) this.load.image(file.key, fallback)
@@ -235,6 +242,7 @@ export class WorldScene extends Phaser.Scene {
     this.playerBars = new PlayerBars(this.add.graphics())
     this.nameTag = this.add.text(0, 0, '', { ...panelLayout.labelFont, color: textColors.body, stroke: textColors.outline, strokeThickness: 3 }).setOrigin(0.5, 1)
     this.companions = new CompanionViews(this)
+    this.silhouettes = new Silhouettes(this)
     this.monsters = new MonsterViews(this, this.minimap.cornerBounds)
     this.groundItems = new GroundItemViews(this)
     this.drawPanel()
@@ -249,7 +257,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || !this.overWorld(pointer)) return
       if (this.travelFx.consumeWorldClick(this.now, this.sim.hasPendingTravel())) return
-      const { world, covered, monsterId } = this.hitAt(pointer)
+      const { world, monsterId, direct, npcId, groundItemId } = this.hitAt(pointer)
       if (spellTargeting.pending()) {
         const spell = spellTargeting.validate(this.sim.snapshot())
         if (!spell || monsterId === null) return
@@ -268,18 +276,19 @@ export class WorldScene extends Phaser.Scene {
       }
       if (monsterId !== null) {
         const result = this.sim.dispatch({ type: 'attack', monsterId })
-        if (!result.ok) this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })
+        if (result.ok) return
+        this.hud.addMessage({ text: rejectMessages[result.reason], color: textColors.damageTaken })
+        // 點的其實是怪物旁的地面，不能攻擊時照樣走過去，才撤退得了。
+        if (!direct) this.sim.dispatch({ type: 'move', to: unproject(world) })
         return
       }
-      const npcId = this.npcs.npcAt(world, covered)
       if (npcId !== null) {
         this.sim.dispatch({ type: 'interact', npcId })
         return
       }
-      const groundItemId = this.groundItems.itemAt(world, covered)
       this.sim.dispatch(groundItemId === null ? { type: 'move', to: unproject(world) } : { type: 'pick-up', groundItemId })
     })
-    this.onReady()
+    this.veil = new EnterVeil(this, this.onReady)
   }
 
   update(_time: number, delta: number) {
@@ -305,6 +314,8 @@ export class WorldScene extends Phaser.Scene {
       this.companions.reset()
     }
     const visible = this.trackView(snapshot, changed)
+    if (changed) this.veil.drop()
+    this.veil.update(this.layer.loadingRocks)
     const job = snapshot.character?.classId ?? 'warden'
     const form = snapshot.form?.id
     const { inventory } = snapshot
@@ -313,11 +324,11 @@ export class WorldScene extends Phaser.Scene {
     const weapon = equipped && form && !this.sim.forms[form].weaponClasses.includes(this.sim.weaponTypes[equipped].damageClass)
       ? null : equipped
     const baseMs = weapon ? inventory.equipment.weapon?.[0]?.intervalMs ?? this.sim.weaponTypes[weapon].intervalMs : characterRules.attackIntervalMs
-    const meleeAt = meleeContact(baseMs, snapshot.character?.derived.attackSpeed ?? 100)
+    const attackSpeed = snapshot.character?.derived.attackSpeed ?? 100
     this.playerImpact = 0
     this.monsterImpacts.clear()
     this.companionImpacts.clear()
-    if (this.battleFx.begin(events, snapshot, time, meleeAt, this.outdoorScroll)) {
+    if (this.battleFx.begin(events, snapshot, time, meleeContact(baseMs, attackSpeed), this.outdoorScroll, bowRelease(baseMs, attackSpeed))) {
       this.player.resetMotion()
       this.nameLift = 0
       this.lastSlash = null
@@ -346,6 +357,11 @@ export class WorldScene extends Phaser.Scene {
     this.monsters.sync(this.battleFx.visibleMonsters(visible.monsters), snapshot.player.target, time, player, id => this.battleFx.pendingDamage(id), spells, this.monsterImpacts)
     const visibleItems = this.battleFx.visibleItems(snapshot.groundItems)
     this.groundItems.sync(visibleItems, this.outdoorScroll)
+    this.silhouettes.update([
+      ...[this.player.figure, ...this.companions.figures()].map(figure => ({ figure, side: 'friend' as const })),
+      ...this.monsters.figures().map(figure => ({ figure, side: 'foe' as const })),
+      ...this.groundItems.figures().map(figure => ({ figure, side: 'loot' as const })),
+    ], this.layer.walls())
     const available = presentLoot(this.sim, snapshot, visibleItems, id => this.battleFx.pendingBagged(id))
     const shown = this.battleFx.hudSnapshot(available)
     this.updateNameTag(shown, at, visible.monsters, paused ? 0 : step)
@@ -368,8 +384,9 @@ export class WorldScene extends Phaser.Scene {
       const boss = this.monsters.nearbyBoss(player, { x: camera.scrollX, y: camera.scrollY }, this.bossLine.activeId, id => this.battleFx.pendingDamage(id).total)
       this.bossLine.update(shown.bosses, shown.mapId, boss, time)
     }
-    this.castWarning.update(snapshot.monsters)
-    this.preview.update(this.hoveredShape(snapshot), physicalMap(this.sim.world, this.mapId), player, snapshot.monsters, player.target)
+    const map = physicalMap(this.sim.world, this.mapId)
+    this.castWarning.update(snapshot.monsters, map)
+    this.preview.update(this.hoveredShape(snapshot), map, player, snapshot.monsters, player.target)
     this.readingFrame = paused && !events.length && !this.travelFx.texture &&
       readingGuide() && !preparingFrames() && frameStats().pending === 0
     this.updates++
@@ -420,8 +437,11 @@ export class WorldScene extends Phaser.Scene {
       scroll: { x: camera.scrollX, y: camera.scrollY },
       monsters: this.monsters.size, npcs: this.npcs.size, items: this.groundItems.size,
       simulatedMonsters: this.frameSnapshot.monsters.length, frames: frameStats(), preparing: preparingFrames(),
+      veiledItems: this.silhouettes.count('loot'), veiled: this.veil.shown,
     }
   }
+
+  groundCanvas(view: View) { return this.layer.groundCanvas(view) }
 
   /** 訊息欄目前的訊息，給 E2E 觀察。 */
   messages(): readonly string[] {
@@ -498,6 +518,7 @@ export class WorldScene extends Phaser.Scene {
       if (stroke?.aim) {
         this.playerStroke(event, stroke.aim, stroke.spell ? 'spell' : 'arrow')
         if (stroke.spell) this.flights.spell++
+        else this.battleFx.after(stroke.wait + stroke.contactAt, () => this.audio.bowRelease(), { player: true })
         if (event.skillId === 'pierce-shot') this.flights.arrow++
       }
     } else if ((event.type === 'monster-spell-started' || event.type === 'monster-spell') && current && !snapshot.muted) {
@@ -630,7 +651,9 @@ export class WorldScene extends Phaser.Scene {
       this.flights[kind]++
       const shooter = () => this.battleFx.chest(project(this.positionOf(attacker, this.frameSnapshot) ?? from),
         attacker.kind === 'monster' ? attacker.id : undefined)
-      flyProjectile(this.battleFx, shooter, chest, kind, showHit(event), release, attacker.kind === 'player', impact)
+      const byPlayer = attacker.kind === 'player'
+      if (byPlayer && kind === 'arrow') this.battleFx.after(release, () => this.audio.bowRelease(), { player: true })
+      flyProjectile(this.battleFx, shooter, chest, kind, byPlayer ? kind === 'arrow' && event.hit : showHit(event), release, byPlayer, impact)
       return impact
     }
     if (attacker.kind === 'player') {
@@ -676,7 +699,13 @@ export class WorldScene extends Phaser.Scene {
   private hitAt(pointer: Phaser.Input.Pointer) {
     const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y)
     const covered = (depth: number) => this.isBuildingInFront(world, depth)
-    return { world, covered, monsterId: this.monsters.monsterAt(world, covered) }
+    const npcId = this.npcs.npcAt(world, covered)
+    const groundItemId = this.groundItems.itemAt(world, covered)
+    const direct = this.monsters.monsterAt(world, covered)
+    // 小怪補足的範圍只搶地面的點擊，不搶 NPC 與掉落物。選目標時只有怪物能點，不必讓。
+    const picking = spellTargeting.pending() !== null || companionTargeting.pending() !== null
+    const nearby = picking || (npcId === null && groundItemId === null) ? this.monsters.monsterNear(world, covered) : null
+    return { world, monsterId: direct ?? nearby, direct: direct !== null, npcId, groundItemId }
   }
 
   /** 點擊位置被畫在深度 depth 之前的建築蓋住。 */
@@ -749,7 +778,7 @@ export class WorldScene extends Phaser.Scene {
     this.layer.updateView(scroll)
     this.outdoorScroll = snapshot.spaceId === 'overland' ? scroll : undefined
     const visible = actorsInView(snapshot, scroll)
-    this.layer.occlusion(visible)
+    this.layer.occlusion(visible, scroll)
     void syncFrameRoster(snapshot, scroll)
     this.npcs.greet(visible.npcs, project(player), snapshot.timeMs)
     return visible

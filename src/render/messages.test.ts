@@ -18,6 +18,11 @@ describe('世界階段新事件的訊息欄文字', () => {
     expect(describeEvent({ type: 'boss-killed', monsterId: 4, kind: 'forge-colossus', spawnId: 'dungeon-boss', respawnMs: 600_000 }, nameOf)?.text).toBe('熔鐵巨像被擊倒了，10 分鐘後再現')
   })
 
+  it('找到下樓口：說明通往哪一層', () => {
+    expect(describeEvent({ type: 'stairs-found', mapId: 'dungeon', to: 'crypt', name: '沉鐘墓廊' }, nameOf)?.text).toBe('已找到通往沉鐘墓廊的下樓口')
+    expect(describeEvent({ type: 'dungeon-layout-moved' }, nameOf)?.text).toBe('地城格局已改變，你回到了本層入口')
+  })
+
   it('任務進度：沒達成時只報數量，達成時提示回報', () => {
     expect(describeEvent({ type: 'quest-progress', questId: 'q', name: '清掃甲蟲', current: 1, required: 2, done: false }, nameOf)?.text).toBe('任務「清掃甲蟲」進度 1／2')
     expect(describeEvent({ type: 'quest-progress', questId: 'q', name: '清掃甲蟲', current: 2, required: 2, done: true }, nameOf)?.text).toBe('任務「清掃甲蟲」目標達成（2／2），回去回報吧')

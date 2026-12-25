@@ -1,8 +1,10 @@
 import { parseMap } from './core/map'
+import { withOverland } from './core/overland'
 import type { World } from './core/world'
 import { items, type Items } from './data/items'
 import { quests as realQuests, type Quests } from './data/quests'
 import { world as realWorld } from './data/world'
+import { houndTrial, pairTrial, swarmTrial } from './dev-trials'
 
 /** E2E 用的世界情境：世界資料、道具表與任務表（怪物、職業、技能沿用正式資料）。 */
 export interface Scenario {
@@ -59,7 +61,14 @@ function towns(): Scenario {
   }
 }
 
-const scenarios: Readonly<Record<string, () => Scenario>> = { towns }
+const trial = (world: World): Scenario => ({ world: withOverland(world), items, quests: realQuests })
+
+const scenarios: Readonly<Record<string, () => Scenario>> = {
+  towns,
+  hound: () => trial(houndTrial()),
+  swarm: () => trial(swarmTrial()),
+  pair: () => trial(pairTrial()),
+}
 
 /** 網址 ?scenario=<名稱> 選的情境；沒有指定回傳 null（用正式資料），不認得的名稱丟例外。只在開發／測試模式使用（見 main.ts）。 */
 export function devScenario(name: string | null): Scenario | null {

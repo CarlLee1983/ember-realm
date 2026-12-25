@@ -89,7 +89,7 @@ function huntingRewards(template: string, base: OrdinaryMonsterKind): Partial<Or
   }
 }
 
-// 北廳骷髏成群主動追擊；單挑約 3 秒收掉，單隻收穫跟著調低。
+// 地城 1F 大廳的骷髏成群主動追擊；單挑約 3 秒收掉，單隻收穫跟著調低。
 export const crowdSkeletons: readonly string[] = ['rust-skeleton', 'shield-skeleton', 'bow-skeleton']
 // 站定守位：巡邏會把靠入口的哨位帶進出生點視野。
 const skeletonBase = { respawnMs: 35_000, idlePatrol: false, reputation: 3 } as const
@@ -103,7 +103,7 @@ const bruteSmash: MonsterSpell = {
   chance: 0.3,
   cooldownMs: 8000,
   skill: {
-    name: '掄棒重砸', description: '高舉釘鐵木棒砸向身周，重擊周圍一格的敵人；走出紅色範圍就躲得掉，暈眩可以打斷',
+    name: '掄棒重砸', description: '高舉釘鐵木棒砸向身周，重擊周圍一格的敵人；走出地面裂痕的範圍就躲得掉，暈眩可以打斷',
     mpCost: 0, cooldownMs: 0, castMs: 1000, shape: { kind: 'self-circle', radius: 1, maxTargets: 3 },
     effect: { kind: 'strike', damageMultiplier: 1.8, hitBonus: 10 },
   },

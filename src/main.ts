@@ -39,6 +39,8 @@ declare global {
       worldPoint(mapId:string, local:Tile): Tile
       localPoint(mapId:string, point:Tile): Tile
       land(): ReturnType<WorldScene['landReport']>
+      /** 目前洞窟樓層某個世界座標範圍的地面，照畫面的鋪法現畫。 */
+      groundCanvas: WorldScene['groundCanvas']
       clientPointOf(tile: Tile): { x: number; y: number }
       /** 地上掉落物的瀏覽器座標；不在地上時為 null。 */
       clientPointOfGroundItem(id: number): { x: number; y: number } | null
@@ -71,7 +73,7 @@ const scenario = import.meta.env.DEV ? devScenario(new URLSearchParams(location.
 const { world, items, quests } = scenario ?? { world: withOverland(realWorld), items: realItems, quests: realQuests }
 
 beginAdventure((storage, activate, fail) => {
-  const gear = { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData }
+  const gear = { items, slots: equipmentSlots, weaponTypes, enhancement: enhancementData, world }
   const store = createSaveStore(storage, classes, gear)
   const stored = store.load()
   if (stored.status === 'corrupt-roster') return mountRosterRecovery(store, stored.text)
@@ -133,6 +135,7 @@ function startGame(
         worldPoint: (mapId, local) => toWorld(world, mapId, local),
         localPoint: (mapId, point) => toLocal(world, mapId, point),
         land: () => scene.landReport(),
+        groundCanvas: view => scene.groundCanvas(view),
         forceRandom: value => {
           forcedRandom = value
         },

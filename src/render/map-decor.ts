@@ -5,6 +5,8 @@ import { trainingZones } from '../data/zones'
 import { terrainAt, type GameMap, type Point, type Tile } from '../core/map'
 import { blockFloors } from '../data/art'
 import { BUILDING_HEIGHT, buildingCovers, PANEL_HEIGHT, project, TILE } from './iso'
+import { floorTheme, underground } from './floors'
+import { stairwellOf, stairwells } from './stairwell'
 
 const scenery: Record<string, readonly string[]> = {
   town: ['inn', 'ash-tree', 'stall', 'ash-tree', 'forge', 'lamp', 'town-sign'],
@@ -54,8 +56,8 @@ export function decorImages(): readonly [string,string][] {
   const props = new Set([
     ...Object.values(scenery).flat(), ...shops.map(shop => shop.display),
     'sea-lamp', 'pennant', 'salt-post', 'chart', 'beacon', 'ballista', 'anchor', 'hull', 'floodgate',
-    'portal', 'gate', 'well', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
-    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'iron-grate', 'wall-sconce', 'dungeon-bones',
+    'portal', 'gate', 'well', 'forge-dead', 'cold-anvil', 'cinder-heap', 'water-reeds', 'bank-flora', 'ridge-growth', 'mooring', 'bell', 'tent', 'sarcophagus',
+    'dungeon-masonry', 'dungeon-cap', 'stairs-down', 'stairs-up', 'stairwell-down', 'stairwell-up', 'stairwell-down-cave', 'stairwell-up-cave', 'iron-grate', 'wall-sconce', 'dungeon-bones', 'boss-arch', 'gate-frame',
     'field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance',
   ])
   const keys = [...Object.keys(scenery).map(id => 'maps/' + id), ...Array.from(props, id => 'props/' + id)]
@@ -111,6 +113,21 @@ export function summitTree(id: string, tile: Tile, size: number) {
   }
 }
 
+/** 封印地庫各庫房的範圍（左、上、右、下，格局見 `src/data/vault-map.ts`）與認路物件。 */
+const vaultMarks = [
+  [2, 2, 15, 15, 'pillar'], [5, 22, 12, 29, 'watch-fire'], [55, 38, 67, 49, 'sarcophagus'], [54, 8, 67, 19, 'bell'],
+  [32, 50, 44, 62, 'ore'], [30, 27, 43, 39, 'shrine'], [28, 4, 40, 15, 'weapon-rack'], [5, 53, 17, 65, 'statue'], [5, 36, 16, 45, 'forge'],
+] as const
+export type VaultProp = `props/${(typeof vaultMarks)[number][4]}`
+
+/** 沉鐘墓廊各廳室的範圍（左、上、右、下，格局見 `src/data/crypt-map.ts`）與認路物件，走道相連的兩間不重樣。 */
+const cryptMarks = [
+  [3, 5, 13, 12, 'lamp'], [28, 5, 35, 12, 'sarcophagus'], [52, 6, 59, 13, 'shrine'], [5, 25, 12, 32, 'pillar'],
+  [26, 24, 33, 31, 'statue'], [44, 26, 51, 33, 'sarcophagus'], [5, 45, 12, 52, 'shrine'], [25, 44, 32, 51, 'pillar'],
+  [78, 18, 88, 28, 'weapon-rack'], [59, 33, 69, 43, 'statue'], [79, 42, 89, 52, 'watch-fire'], [60, 54, 70, 64, 'sarcophagus'],
+  [37, 63, 47, 73, 'ore'], [13, 80, 23, 90, 'statue'], [41, 80, 51, 90, 'shrine'], [74, 74, 88, 88, 'bell'],
+] as const
+
 export function landmark(id: string, tile: Tile, size: number, native: string) {
   const region = biome(id, tile.y)
   const props = scenery[region]
@@ -125,6 +142,8 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     }
     return 'terrain/ruin-0'
   }
+  // 廢爐鍛坊的廢牆格就是認路地標（下樓口大廳的大爐佔 3×3），實牆裡不擺陳設。
+  if (id === 'foundry' && native.startsWith('terrain/ruin')) return size === 3 ? 'props/forge-dead' : ['props/cold-anvil', 'props/cinder-heap'][seed % 2]
   if (id === 'tower') {
     if (size === 2) return tile.y === 33 || tile.y === 12 || tile.y === 23 ? 'props/pillar' : 'props/stone-wall'
     if (tile.x === 15 || tile.x === 22 && (tile.y === 14 || tile.y === 23)) return 'props/watch-fire'
@@ -179,14 +198,11 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     if (tile.x === 40 && tile.y === 26) return 'props/campsite'
     return seed % 3 ? 'props/pine' : 'props/canyon-rock'
   }
+  // 墓廊與封印地庫的廢牆格就是認路物件，實牆裡不擺陳設。
   if (id === 'crypt' || id === 'vault') {
-    if (size === 1) return seed % 4 ? 'terrain/ruin-0' : 'props/lamp'
-    if (id === 'crypt') {
-      if (tile.x === 16 && tile.y === 3) return 'props/bell'
-      if (tile.x < 10 || tile.y > 26) return 'props/sarcophagus'
-      return tile.x < 18 ? 'props/pillar' : 'props/shrine'
-    }
-    return ['props/statue', 'props/ore', 'props/watch-fire', 'props/pillar'][seed % 4]
+    const mark = (id === 'crypt' ? cryptMarks : vaultMarks)
+      .find(([left, top, right, bottom]) => tile.x >= left && tile.x <= right && tile.y >= top && tile.y <= bottom)
+    return mark && native.startsWith('terrain/ruin') ? 'props/' + mark[4] : native
   }
   if (id === 'town' || id === 'ferry') {
     if (size === 1) return 'props/' + ['ferry-cargo', 'lamp', 'ash-tree', 'town-sign', 'ferry-cargo'][seed % 5]
@@ -305,8 +321,8 @@ export function paintMosaic(scene: Phaser.Scene, ctx: CanvasRenderingContext2D, 
     fill(region, 230)
     ctx.restore()
   }
-  fill(id)
-  mend(id)
+  fill(floorTheme(id))
+  mend(floorTheme(id))
   return { fill, mend }
 }
 
@@ -385,7 +401,7 @@ export function paintLandscape(scene: Phaser.Scene, ctx: CanvasRenderingContext2
       const gap = Math.max(back, front)
       if (gap < 10 || gap > 100) continue
       const at = project({ x, y })
-      const list = scenery[biome(id, y)]
+      const list = scenery[floorTheme(biome(id, y))]
       if (!list?.length) continue
       const key = id === 'field' && n % 8 ? 'ash-tree' : list[(n >>> 13) % list.length]
       const spacing = key === 'ash-tree' ? .36 : .4
@@ -474,6 +490,14 @@ function inlay(ctx: CanvasRenderingContext2D, tile: Tile, width: number, height:
   ctx.restore()
 }
 
+const fires = new Set(['props/forge', 'props/lamp', 'props/sea-lamp', 'props/watch-fire', 'props/campsite', 'props/altar', 'props/anvil'])
+
+/** 會發光的陳設在腳下的地面鋪一圈光。 */
+export function propLight(ctx: CanvasRenderingContext2D, id: string, path: string, at: Tile, size: number) {
+  if (fires.has(path)) lightPool(ctx, at, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
+  else if (path === 'props/ore') lightPool(ctx, at, 105, '#cc76f469')
+}
+
 /** 光圈一次畫入地表，不攔截指標，也不蓋住角色與掉落物。 */
 export function lightPool(ctx: CanvasRenderingContext2D, tile: Tile, radius: number, color: string) {
   const center = project(tile)
@@ -545,7 +569,7 @@ function paintChannels(ctx: CanvasRenderingContext2D, id: string) {
   }
 }
 
-const regionalTint: Record<string, string> = {
+export const regionalTint: Record<string, string> = {
   dungeon: '#2d0e0450',
   sluice: '#0b243836',
   crypt: '#062c352c',
@@ -554,8 +578,9 @@ const regionalTint: Record<string, string> = {
 }
 
 export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: string, outdoors = false) {
-  if (!outdoors && regionalTint[id]) {
-    ctx.fillStyle = regionalTint[id]
+  const tint = regionalTint[floorTheme(id)]
+  if (!outdoors && tint) {
+    ctx.fillStyle = tint
     const reach = (map.width + map.height) * TILE.width / 2
     ctx.fillRect(-reach, -TILE.height * 3, reach * 2, reach)
   }
@@ -582,10 +607,9 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     lightPool(ctx, { x: 22, y: 22 }, 310, '#25789183')
     lightPool(ctx, { x: 19, y: 16 }, 150, '#fcdb945b')
   }
-  if (id === 'crypt') inlay(ctx, { x: 20, y: 18 }, 4, 4, '#09343868', '#7ac0ac90')
   if (id === 'vault') {
-    inlay(ctx, { x: 29, y: 27 }, 5, 4, '#4b205059', '#d4ad67ac')
-    lightPool(ctx, { x: 29, y: 27 }, 210, '#bc6dff82')
+    inlay(ctx, { x: 8, y: 4 }, 5, 4, '#4b205059', '#d4ad67ac')
+    lightPool(ctx, { x: 8, y: 2 }, 210, '#bc6dff82')
   }
   if (id === 'shaft') {
     inlay(ctx, { x: 17, y: 18 }, 4, 4, '#0c233468', '#6fb6d890')
@@ -595,11 +619,12 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     inlay(ctx, { x: 29, y: 29 }, 5, 4, '#42191268', '#e08a4ab0')
     lightPool(ctx, { x: 29, y: 29 }, 220, '#ff7d3a78')
   }
-  if (!outdoors) for (const portal of map.portals) lightPool(ctx, portal.at, 88, '#4ef6ff68')
+  const stairs = stairwells(map, id)
+  if (!outdoors) for (const portal of map.portals) if (!stairwellOf(stairs, portal)) lightPool(ctx, portal.at, 88, '#4ef6ff68')
 }
 
 export function hasMasonry(id: string, tile: Tile, terrain: string) {
-  return terrain === 'building' && (['vault', 'crypt', 'dungeon', 'mine', 'shaft', 'core', 'keep'].includes(id) || !!roomAt(id, tile))
+  return terrain === 'building' && (underground.has(id) || id === 'keep' || !!roomAt(id, tile))
 }
 
 /** 把原有石板投影成兩面磚牆與石帽，仍沿用 64×64 的單格深度和遮擋外框。 */
@@ -618,7 +643,7 @@ export function masonry(scene: Phaser.Scene, id: string) {
     ctx.translate(32, 32)
     ctx.transform(side, -.5, 0, 1, 0, 0)
     ctx.drawImage(source, w / 4, h / 4, w / 2, h / 2, 0, 0, 32, 32)
-    ctx.fillStyle = shade[id] ?? '#65422980'
+    ctx.fillStyle = shade[floorTheme(id)] ?? '#65422980'
     ctx.fillRect(0, 0, 32, 32)
     ctx.fillStyle = side === 1 ? '#160f09a0' : '#26180947'
     ctx.fillRect(0, 0, 32, 32)
@@ -637,7 +662,7 @@ export function masonry(scene: Phaser.Scene, id: string) {
   }
   ctx.drawImage(source, 0, 0, TILE.width, TILE.height)
   ctx.globalCompositeOperation = 'source-atop'
-  ctx.fillStyle = shade[id] ?? '#65422980'
+  ctx.fillStyle = shade[floorTheme(id)] ?? '#65422980'
   ctx.beginPath()
   ctx.moveTo(32, 0)
   ctx.lineTo(64, 16)
@@ -649,6 +674,16 @@ export function masonry(scene: Phaser.Scene, id: string) {
   return key
 }
 
+/** 把 [from, to) 切成不超過 size 的段落，相鄰兩段重疊兩個世界像素。 */
+export function overlapping(from: number, to: number, size: number) {
+  const parts: { offset: number; span: number }[] = []
+  for (let offset = from; offset < to; offset += size - 2) {
+    parts.push({ offset, span: Math.min(size, to - offset) })
+    if (offset + size >= to) break
+  }
+  return parts
+}
+
 /** 相機與地面共用世界座標。分段重疊兩個世界像素，讓分數縮放時的邊緣仍有相鄰地景。 */
 export function groundBounds(map: GameMap) {
   const padX = 160, padY = 80
@@ -656,13 +691,11 @@ export function groundBounds(map: GameMap) {
   const top = -TILE.height / 2 - BUILDING_HEIGHT - padY
   const width = (map.width + map.height) * TILE.width / 2 + padX * 2
   const height = (map.width + map.height) * TILE.height / 2 + BUILDING_HEIGHT + PANEL_HEIGHT + padY * 2
-  const density = 1.5, maxWidth = 2048, overlap = 2
-  const strips = []
-  for (let offset = 0; offset < width; offset += maxWidth - overlap) {
-    const span = Math.min(maxWidth, width - offset)
-    strips.push({ offset, width: span, pixelWidth: span * density, pixelHeight: height * density })
-    if (offset + span === width) break
-  }
+  const density = 1.5, maxSide = 2048, maxTexture = 4096
+  // 整張高度放得進一張貼圖就不橫切，每多一列地板要多畫一輪。
+  const rows = overlapping(0, height, height * density > maxTexture ? maxSide : height)
+  const strips = rows.flatMap(row => overlapping(0, width, maxSide).map(({ offset, span }) =>
+    ({ offset, offsetY: row.offset, width: span, height: row.span, pixelWidth: span * density, pixelHeight: row.span * density })))
   return { left, top, width, height, strips }
 }
 
@@ -671,7 +704,7 @@ type Obstacle = Pick<Phaser.GameObjects.Image,
 
 /** 建築佔格可能超出裝飾圖。點擊時只對前方輪廓內的位置，換算回未旋轉的原圖取樣。 */
 export function foregroundCovers(
-  image: Obstacle, tiles: Tile[], world: Point, depth: number, alphaAt: (x: number, y: number) => number | null,
+  image: Obstacle, tiles: readonly Tile[], world: Point, depth: number, alphaAt: (x: number, y: number) => number | null,
 ) {
   if (image.alpha !== 1 || image.depth <= depth || !tiles.some(tile => buildingCovers(tile, world))) return false
   const x = Math.floor((world.x - image.x) / image.scaleX + image.displayOriginX)

@@ -1,0 +1,4 @@
+Use your built-in image generation tool exactly once to make ONE image, then copy the resulting PNG file to ./out.png in the current directory. Do not draw it with code, do not post-process it, do not use any API key or external CLI. Reply with only the final file size.
+
+Image description:
+Seamless tileable texture, 1:1. Natural limestone cave wall seen straight on, flat orthographic view, no perspective. Craggy broken strata, vertical fissures, chipped ledges, small damp patches, dark brown-grey with cool grey facets. Hand-painted realistic fantasy RPG texture like a late-1990s isometric MMORPG, painterly detail, medium-dark values. Even flat lighting with no directional shadow, no vignette. No bricks, no masonry, no plants, no objects, no text. Edges must tile on all four sides.

@@ -39,6 +39,7 @@ describe('存出', () => {
     expect(game.save(savedAt)).toEqual({
       version: saveVersion,
       experienceCurveVersion: 2,
+      dungeonLayoutVersion: 2,
       savedAt: '2026-12-14T03:04:05.000Z',
       resumeEffects: { buffs: [], cooldowns: [] },
       character: { name: '艾倫', gender: 'male', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },

@@ -63,5 +63,5 @@ test('金幣不足的條目停用並寫原因', async ({ page }) => {
 
   await expect(window.getByRole('button', { name: '雇用爐邊刀手' })).toBeEnabled()
   await expect(window.getByRole('button', { name: '雇用爐邊弓手' })).toBeDisabled()
-  await expect(window.getByTestId('hire-offer').nth(1).getByTestId('hire-blocked')).toHaveText('金幣不足')
+  await expect(window.getByTestId('hire-offer').nth(1).getByTestId('hire-blocked')).toHaveText('金幣不足，還差 700')
 })

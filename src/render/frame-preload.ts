@@ -10,9 +10,14 @@ export const preparingFrames = () => preparing > 0
 // 比精靈提早約三個橫向格距開始解碼，跨區不進入準備狀態。
 const preloadMargin = 288
 
+/** 戶外沿著視野預取。獨立場景一次備妥全圖，怪物移進鏡頭時不必等解碼。 */
+function rosterOf(snapshot: Snapshot, scroll?: Point) {
+  return snapshot.spaceId === 'overland' ? actorsInView(snapshot, scroll, preloadMargin) : snapshot
+}
+
 /** 開場只解碼要出場的種類，包含變身前後兩個身分。 */
 export function frameRoster(snapshot: Snapshot) {
-  return keysOf(actorsInView(snapshot, undefined, preloadMargin))
+  return keysOf(rosterOf(snapshot))
 }
 
 function keysOf(snapshot: Snapshot) {
@@ -49,7 +54,7 @@ function sameRoster(a:Snapshot, b:Snapshot) {
 }
 
 export function syncFrameRoster(current:Snapshot, scroll?:Point) {
-  const snapshot = actorsInView(current, scroll, preloadMargin)
+  const snapshot = rosterOf(current, scroll)
   if (active && sameRoster(active,snapshot)) return
   active = snapshot
   return warmFrameRoster(keysOf(snapshot),false)
@@ -57,7 +62,7 @@ export function syncFrameRoster(current:Snapshot, scroll?:Point) {
 
 export async function prepareFrames(snapshot:Snapshot) {
   preparing++
-  active = actorsInView(snapshot, undefined, preloadMargin)
+  active = rosterOf(snapshot)
   try { await warmFrameRoster(keysOf(active),true) }
   finally { preparing-- }
 }

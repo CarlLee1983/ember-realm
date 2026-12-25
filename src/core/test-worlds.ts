@@ -7,6 +7,9 @@ import { distancesFrom, entranceTiles } from './world-paths'
 
 const home: Settlement = { id: 'home', name: '據點', teleportFee: 150 }
 
+/** 固定的空曠測試場，量單挑與被圍的節奏時不受正式地圖影響。 */
+export const openHall = parseMap(Array<string>(16).fill('.'.repeat(24)), { x: 11, y: 1 })
+
 /** 把測試地圖標成據點（id 為 home）；測試地圖常在據點上放怪物或只圈一部分安全區，所以不經 parseMap 的據點檢查（正式地圖一律經 parseMap）。 */
 export function asSettlement(map: GameMap, settlement: Settlement = home): GameMap {
   return { ...map, settlement }

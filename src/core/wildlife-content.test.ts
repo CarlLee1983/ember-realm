@@ -1,12 +1,9 @@
 import { huntingSpecialties } from '../data/hunting-specialties'
 import { items } from '../data/items'
-import { isWalkable } from './map'
-import { Pathfinder } from './pathfinding'
-import { huntWorld } from '../data/hunts'
+import { chebyshev } from './sight'
 import { entryChance } from './loot'
 import { expect, it } from 'vitest'
 import { monsterKinds } from '../data/monsters'
-import { crowdSkeletons } from '../data/monsters-wildlife'
 import { rateRules } from '../data/rates'
 import { scaledExp } from './rates'
 import { world } from '../data/world'
@@ -110,59 +107,10 @@ it('特產沿用原掉落表，不重複抽選。蛛偏防卷、蛇偏武卷，�
   expect(chance('ash-wolf', 'armor-enhance-scroll')).toBeCloseTo(.03)
 })
 
-const inNorthHall = ({ at }: { at: { x: number; y: number } }) => at.x <= 22 && at.y <= 8
-
-it('地城北廳是 14 隻主動骷髏，中央留通路，弓手只有 2 隻且守在兩翼', () => {
-  const hall = world.maps.dungeon.monsterSpawns.filter(inNorthHall)
-  expect(hall.map(s => s.kind).sort()).toEqual([
-    'bow-skeleton', 'bow-skeleton', 'chain-rat', 'lock-jaw', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton',
-    'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'rust-skeleton', 'shield-skeleton', 'shield-skeleton', 'shield-skeleton',
-  ])
-  for (const { kind, at } of hall) {
-    expect(monsterKinds[kind].behaviour).toBe(crowdSkeletons.includes(kind) ? 'aggressive' : 'passive')
-    expect([11, 12]).not.toContain(at.x)
-  }
-  expect(hall.filter(s => s.kind === 'bow-skeleton').map(s => s.at.x).sort((a, b) => a - b)).toEqual([1, 21])
-})
-
-it('從入口側貼近北廳每一隻骷髏，都在下一廳主動怪的初始警戒距離外', () => {
-  const map = world.maps.dungeon
-  const skeletons = map.monsterSpawns.filter(s => inNorthHall(s) && crowdSkeletons.includes(s.kind))
-  const threats = map.monsterSpawns.filter(s => !inNorthHall(s) && monsterKinds[s.kind].behaviour === 'aggressive')
-  for (const { at } of skeletons) {
-    const front = [-1, 0, 1].map(dx => ({ x: at.x + dx, y: at.y - 1 })).filter(tile => isWalkable(map, tile))
-    expect(front.length).toBeGreaterThan(0)
-    for (const { x, y } of front) {
-      // 主動怪以直線距離索敵，隔牆也會追擊。
-      for (const threat of threats) {
-        const distance = Math.hypot(threat.at.x - x, threat.at.y - y)
-        expect(distance, threat.kind + ' → ' + x + ',' + y).toBeGreaterThan(monsterKinds[threat.kind].sightRange)
-      }
-    }
-  }
-})
-
-it('北廳的生成點與同圖其他生成點至少相隔 3 格，且都能從入口走到', () => {
-  const map = huntWorld.maps.dungeon
-  const finder = new Pathfinder(map)
-  const spawns = map.monsterSpawns
-  for (const spawn of spawns.filter(inNorthHall)) {
-    const name = spawn.kind + ' ' + spawn.at.x + ',' + spawn.at.y
-    expect(finder.reaches(map.spawn, spawn.at), name).toBe(true)
-    for (const other of spawns) {
-      if (other === spawn) continue
-      expect(Math.max(Math.abs(other.at.x - spawn.at.x), Math.abs(other.at.y - spawn.at.y)), name + ' → ' + other.kind).toBeGreaterThanOrEqual(3)
-    }
-  }
-})
-
-it('墓廊東翼兩廳各有食人魔，保留鎖獄衛', () => {
-  const east = world.maps.crypt.monsterSpawns.filter(({ at }) => at.x >= 28 && at.y <= 21)
-  expect(east.filter(s => s.kind === 'chain-warden')).toHaveLength(1)
-  const ogres = east.filter(s => s.kind === 'kiln-ogre')
-  expect(ogres.filter(s => s.at.y <= 10)).toHaveLength(2)
-  expect(ogres.filter(s => s.at.y >= 14)).toHaveLength(3)
-  expect(east).toHaveLength(6)
+it('墓廊的各種怪隻數固定，分群由 crypt.test.ts 驗', () => {
+  const { monsterSpawns } = world.maps.crypt
+  const counts = Object.fromEntries([...new Set(monsterSpawns.map(s => s.kind))].map(kind => [kind, monsterSpawns.filter(s => s.kind === kind).length]))
+  expect(counts).toEqual({ 'salt-mummy': 16, 'tallow-shade': 16, 'kiln-ogre': 16, 'chain-warden': 14, riveter: 2, 'anvil-back': 2 })
 })
 
 it('骷髏與食人魔低閃避，有區域掉落但不搶化身獵物的卷軸；骷髏主動、約 35 秒重生、單隻收穫較少', () => {
@@ -189,18 +137,20 @@ it('骷髏與食人魔低閃避，有區域掉落但不搶化身獵物的卷軸�
   expect(ogre.attackIntervalMs).toBeGreaterThan(monsterKinds['slag-golem'].attackIntervalMs)
 })
 
-it('地城三層生態分層：1F 骷髏與牢房怪、2F 亡靈法系與食人魔重裝、3F 純深層精銳與首領', () => {
+it('地城四層生態分層：1F 骷髏與牢房怪、2F 蠻妖、3F 亡靈法系與食人魔重裝、4F 純深層精銳與首領', () => {
   const dungeonZone = trainingZones.find(zone => zone.id === 'dungeon')!
-  const f1 = new Set(world.maps.dungeon.monsterSpawns.map(s => s.kind))
-  const f2 = new Set(world.maps.crypt.monsterSpawns.map(s => s.kind))
-  const f3 = new Set(world.maps.vault.monsterSpawns.map(s => s.kind))
-  for (const kind of dungeonZone.deep) expect(f1.has(kind), '1F 不放深層 ' + kind).toBe(false)
+  const dungeon = new Set(world.maps.dungeon.monsterSpawns.map(s => s.kind))
+  const foundry = new Set(world.maps.foundry.monsterSpawns.map(s => s.kind))
+  const crypt = new Set(world.maps.crypt.monsterSpawns.map(s => s.kind))
+  const vault = new Set(world.maps.vault.monsterSpawns.map(s => s.kind))
+  for (const kind of dungeonZone.deep) expect(dungeon.has(kind), '1F 不放深層 ' + kind).toBe(false)
   expect(world.maps.dungeon.bossSpawns).toEqual([])
-  expect([...f1]).toEqual(expect.arrayContaining(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'chain-rat', 'tile-slime', 'bellows-tick', 'lock-jaw', 'grate-lurker', 'magma-imp', 'slag-bat']))
-  for (const weak of ['chain-rat', 'tile-slime', 'bellows-tick', 'grate-lurker', 'magma-imp', 'slag-bat', 'slag-golem']) expect(f2.has(weak), '2F 不混弱怪或石像 ' + weak).toBe(false)
-  expect([...f2]).toEqual(expect.arrayContaining(['salt-mummy', 'tallow-shade', 'kiln-wasp', 'kiln-ogre', 'anvil-back', 'riveter', 'chain-warden']))
-  for (const kind of dungeonZone.shallow) expect(f3.has(kind), '3F 不放淺層 ' + kind).toBe(false)
-  expect([...f3]).toEqual(expect.arrayContaining(['slag-golem', 'hellhound', 'slag-seer', 'chain-warden']))
+  expect([...dungeon]).toEqual(expect.arrayContaining(['rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'chain-rat', 'tile-slime', 'bellows-tick', 'lock-jaw', 'grate-lurker']))
+  expect([...foundry].sort()).toEqual(['brown-mane-brute', 'kiln-wasp', 'magma-imp', 'slag-bat'])
+  for (const weak of ['chain-rat', 'tile-slime', 'bellows-tick', 'grate-lurker', 'magma-imp', 'slag-bat', 'slag-golem']) expect(crypt.has(weak), '3F 不混弱怪或石像 ' + weak).toBe(false)
+  expect([...crypt]).toEqual(expect.arrayContaining(['salt-mummy', 'tallow-shade', 'kiln-ogre', 'anvil-back', 'riveter', 'chain-warden']))
+  for (const kind of dungeonZone.shallow) expect(vault.has(kind), '4F 不放淺層 ' + kind).toBe(false)
+  expect([...vault]).toEqual(expect.arrayContaining(['slag-golem', 'hellhound', 'slag-seer', 'chain-warden']))
   expect(world.maps.vault.bossSpawns.map(s => s.kind)).toEqual(['forge-colossus'])
 })
 

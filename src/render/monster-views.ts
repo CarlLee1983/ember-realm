@@ -41,6 +41,11 @@ export function labelPoint(tile: Point, player: Point): Point {
   return at
 }
 
+/** 腳點以下仍算點到怪物的距離。 */
+const feetMargin = 4
+/** 每隻怪物至少有這麼大的點選範圍（世界像素），寬度不超出一格地磚。 */
+const minTarget = { width: 48, height: 44 }
+
 // 跳撲、突咬和重撞只移動畫面腳點，步距與戰鬥一律取原本的地格。
 const preciseSilhouettes = new Set(['web-spinner', 'pit-weaver', 'hellhound', 'rift-drake', 'marsh-hydra', 'fallen-gargoyle', 'rock-centipede'])
 /** 前搖中舉棒過頂、結算時砸下的物理重擊怪。 */
@@ -93,6 +98,11 @@ export class MonsterViews {
     /** 尚未播放的散架；停住時間過了才噴。 */
     burst?: { monster: MonsterSnapshot; height: number; from?: Point }
   }>()
+
+  /** 活著、畫在場上的怪物。 */
+  figures() {
+    return [...this.views.values()].filter(view => !view.defeated).map(view => view.sprite.figure)
+  }
 
   finish(id: number) {
     const view = this.views.get(id)
@@ -275,7 +285,7 @@ export class MonsterViews {
       // 站姿之外的攻擊、振翅及受擊輪廓只接受當格的實色，不能整片算進點擊框。
       // 巨蛛足間和飛龍翅下有大片留白，僅軀幹附近保留點擊容差。
       const precise = preciseSilhouettes.has(view.monster.kind)
-      const extended = (precise && (Math.abs(dx) > 13 || dy > -height * .32 || dy < -height * .78)) || Math.abs(dx) > halfWidth || dy < -height || dy > 4
+      const extended = (precise && (Math.abs(dx) > 13 || dy > -height * .32 || dy < -height * .78)) || Math.abs(dx) > halfWidth || dy < -height || dy > feetMargin
       if (extended && !view.sprite.opaqueAt(dx, dy)) continue
       const depth = depthOf(view.monster)
       if (!isCovered(depth)) hits.push({ id, depth, sprite: view.sprite, dx, dy, extended })
@@ -283,6 +293,26 @@ export class MonsterViews {
     if (hits.length < 2) return hits[0]?.id ?? null
     hits.sort((a, b) => b.depth - a.depth)
     return (hits.find(hit => hit.extended || hit.sprite.opaqueAt(hit.dx, hit.dy)) ?? hits[0]).id
+  }
+
+  /** 沒直接點中時的補救：小怪周圍補足最小點選範圍，重疊時選最近的一隻。 */
+  monsterNear(world: Point, isCovered: (depth: number) => boolean): number | null {
+    let nearest: { id: number; distance: number } | null = null
+    for (const [id, view] of this.views) {
+      // 巨蛛、飛龍這類大怪的留白刻意當成地面，不補範圍。
+      if (view.overkill !== undefined || preciseSilhouettes.has(view.monster.kind)) continue
+      const at = project(view.monster)
+      const { halfWidth, height } = view.bounds
+      const sideways = Math.abs(world.x - at.x - (view.offset?.x ?? 0)) - halfWidth
+      const dy = world.y - at.y - (view.offset?.y ?? 0)
+      const vertical = Math.max(-height - dy, dy - feetMargin)
+      const spareX = Math.max(0, minTarget.width / 2 - halfWidth)
+      const spareY = Math.max(0, (minTarget.height - height - feetMargin) / 2)
+      if (sideways > spareX || vertical > spareY) continue
+      const distance = Math.hypot(Math.max(0, sideways), Math.max(0, vertical))
+      if ((!nearest || distance < nearest.distance) && !isCovered(depthOf(view.monster))) nearest = { id, distance }
+    }
+    return nearest?.id ?? null
   }
 
   /** 換地圖時清掉所有精靈：怪物 id 每張地圖各自從 1 編起，不能沿用上一張的。 */

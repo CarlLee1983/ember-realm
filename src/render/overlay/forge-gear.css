@@ -81,7 +81,7 @@ html:root[data-ui=b][data-style] #overlay .fg-stats dl+dl{padding-top:8px;border
   #overlay .fg-stats dl{gap:0 6px;font-size:12px;line-height:1.4}
   html:root[data-ui=b][data-style] #overlay .fg-stats dl+dl{padding-top:3px}
   #overlay .fg-board{padding:4px 8px;gap:3px}
-  #overlay .fg-cell .fg-label{display:none}
+  #overlay .fg-cell .fg-label{font-size:11px;line-height:1}
   #overlay .forge-gear .fg-notice{flex-basis:20px;font-size:12px}
 }
 #overlay .realm-controls .realm-events .log-title{display:flex;align-items:center;padding:0 0 2px}

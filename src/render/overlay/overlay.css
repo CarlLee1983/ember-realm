@@ -803,4 +803,4 @@ body.picking-companion-target canvas {
 }
 #overlay .file-field:hover { filter: brightness(1.25); }
 #overlay .file-field:focus-within { outline: 2px solid #e5b755; outline-offset: 2px; }
-#overlay .options-window .actions { flex-wrap: wrap; gap: 8px; }
+#overlay .options-window .actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,0 +1,6 @@
+Use your built-in image generation tool exactly once to make ONE image, then copy the resulting PNG file to ./out.png in the current directory. Do not draw it with code, do not post-process it, do not use any API key or external CLI. Reply with only the final file size.
+
+Image description:
+Single game prop on a fully transparent background, hand-painted realistic fantasy RPG style like a late-1990s isometric MMORPG. Isometric 2:1 dimetric view (camera 30 degrees down), the footprint of the object is a 2:1 diamond, the object stands on that diamond and fills most of the frame.
+A huge ancient great furnace of a ruined underground foundry, long extinguished and cold: massive squat stone and iron smelting furnace, broken chimney stub, wide arched mouth that is completely dark inside, grey ash and cold black clinker spilling out of the mouth, rusted iron bands, a toppled empty crucible beside it. No fire, no glow, no embers, no smoke, no orange light anywhere.
+Muted desaturated colors, dim even cave lighting from upper left, dark and weathered. No ground plane, no floor tile, no cast shadow, no text.

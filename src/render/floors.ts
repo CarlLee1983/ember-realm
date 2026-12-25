@@ -1,0 +1,8 @@
+/** 畫成地城樓層（石磚牆、地板與暗角）的地圖。 */
+export const underground = new Set(['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core'])
+
+/** 牆維持不透明、靠剪影看角色的石磚樓層。 */
+export const silhouetteFloors = new Set(['crypt', 'vault'])
+
+/** 地面底圖、牆的配色、陳設清單與色調沿用哪張地圖：廢爐鍛坊比照地城 1F。寫死座標的裝飾仍看地圖自己的 id。 */
+export const floorTheme = (id: string) => id === 'foundry' ? 'dungeon' : id

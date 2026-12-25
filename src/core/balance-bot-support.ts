@@ -3,12 +3,12 @@ import { items } from '../data/items'
 import { monsterKinds } from '../data/monsters'
 import type { BotStrategy } from '../data/balance-strategies'
 import type { QuestDef } from '../data/quests'
-import { world } from '../data/world'
 import type { TrainingZone } from '../data/zones'
 import { growthRules, mapAttributes, type Attributes, type DerivedStats } from './character'
 import type { Snapshot } from './game'
 import type { ItemInfo } from './items'
 import { zoneMonsters } from './zones'
+import type { World } from './world'
 
 /** 平衡模擬腳本的純函式輔助（與 balance-bot.ts 同屬非遊戲規則，不計覆蓋率）。 */
 
@@ -64,14 +64,14 @@ export const questTargetsZone = (quest: QuestDef, zone: Pick<TrainingZone, 'shal
 }
 
 /** 該種類怪物所在的地圖。 */
-export function mapOfKind(kind: string): string {
+export function mapOfKind(world: World, kind: string): string {
   const found = Object.entries(world.maps).find(([, map]) => [...map.monsterSpawns, ...map.bossSpawns].some(spawn => spawn.kind === kind))
   if (!found) throw new Error('沒有地圖生成 ' + kind)
   return found[0]
 }
 
 /** 從 from 往 to 走時下一個要踏的場景切換點（地圖相連成圖，廣度優先找最短）。 */
-export function nextPortal(from: string, to: string): Tile {
+export function nextPortal(world: World, from: string, to: string): Tile {
   const queue: { readonly mapId: string; readonly first: Tile | null }[] = [{ mapId: from, first: null }]
   const seen = new Set([from])
   for (const { mapId, first } of queue) {

@@ -1,15 +1,25 @@
+import type { TimeUse } from './balance-bot-time'
 import type { GameEvent } from './events'
 import type { Snapshot } from './game'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
+import type { World } from './world'
+
+/** 量到一項指標當下的耗時（遊戲毫秒），以及其中從據點走回獵場的部分。 */
+export interface Milestone {
+  readonly ms: number
+  readonly huntWalkMs: number
+}
 
 /** 一個練功區的紀錄（遊戲毫秒，起點是第一次打這一區的怪）；null 表示到時限還沒完成或沒進過這一區。 */
 export interface ZoneTimes {
   readonly zone: string
   /** 升到這一區上界等級。 */
-  readonly levelSegmentMs: number | null
+  readonly levelSegment: Milestone | null
   /** 必要欄位都穿上這一區的目標裝備。 */
-  readonly targetGearMs: number | null
+  readonly targetGear: Milestone | null
+  /** 在這一區的時間分配，跑多久記多久（不只到量完指標為止）。 */
+  readonly timeUseMs: Readonly<Record<TimeUse, number>>
   /** 進這一區時的等級、結束（或到時限）時的等級。 */
   readonly enteredLevel: number | null
   readonly leftLevel: number | null
@@ -89,6 +99,8 @@ export interface BotCell {
   readonly lowerBound?: true
   /** 改用這份存檔起跑（測試要改夾具的金幣等狀態時用）；沒給就用該區的進場夾具。 */
   readonly save?: SaveData
+  /** 改用這個世界（測試要固定地形時用）；沒給就用正式世界。 */
+  readonly world?: World
 }
 
 export interface BotOptions {

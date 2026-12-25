@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
 import { rateRules } from '../data/rates'
+import { houndTrial } from '../dev-trials'
 import { runBalanceBot } from './balance-bot'
 import { lowHpResponse } from './balance-bot-support'
 import { tileOf } from './map'
@@ -366,21 +367,24 @@ it('封技變身中剛吃掉第三份口糧，同一步就撿起腳下的野味�
   expect(sequence).toEqual(['hearth-cake', 'game-meat'])
 })
 
+/** 固定石室裡的地獄犬位置，見 src/dev-trials.ts。 */
+const hound = { x: 6, y: 4 }
+
 it.each([
-  { y: 25, hp: 55, stocked: false, expected: ['預警', '回城'] },
-  { y: 26, hp: 55, stocked: false, expected: ['預警', '施放'] },
-  { y: 25, hp: 180, stocked: false, expected: ['預警', '施放'] },
-  { y: 25, hp: 55, stocked: true, expected: ['預警', '喝藥', '施放', '喝藥'] },
-])('練功時低血先喝藥，沒藥又在吐息路徑內才提前回城（起點 y=$y、HP=$hp、有藥=$stocked）', ({ y, hp, stocked, expected }) => {
+  { south: 0, hp: 55, stocked: false, expected: ['預警', '回城'] },
+  { south: 1, hp: 55, stocked: false, expected: ['預警', '施放'] },
+  { south: 0, hp: 180, stocked: false, expected: ['預警', '施放'] },
+  { south: 0, hp: 55, stocked: true, expected: ['預警', '喝藥', '施放', '喝藥'] },
+])('練功時低血先喝藥，沒藥又在吐息路徑內才提前回城（起點在地獄犬西側偏南 $south 格、HP=$hp、有藥=$stocked）', ({ south, hp, stocked, expected }) => {
   const save = zoneFixture('warden', 'dungeon')
   const sequence: string[] = []
   runBalanceBot({
     classId: 'warden', rates: rateRules.defaults, seed: 1, limitMs: 2000,
     cell: {
-      zone: 'dungeon',
+      zone: 'dungeon', world: houndTrial(),
       save: {
         ...save,
-        player: { mapId: 'vault', x: 17, y },
+        player: { mapId: 'vault', x: hound.x - 1, y: hound.y + south },
         character: { ...save.character, hp },
         inventory: { ...save.inventory, pack: save.inventory.pack.filter(entry => stocked || entry.itemId !== 'hp-potion') },
       },
@@ -402,10 +406,11 @@ it('超重無法鎖定目標時，低血沒藥而腳下有預警，選敵前就�
   runBalanceBot({
     classId: 'warden', rates: rateRules.defaults, seed: 1, limitMs: 500,
     cell: {
-      zone: 'dungeon',
+      zone: 'dungeon', world: houndTrial(),
       save: {
         ...save,
-        player: { mapId: 'vault', x: 18, y: 24 },
+        // 出口在正西，往回走時一直在火道上。
+        player: { mapId: 'vault', x: hound.x - 1, y: hound.y },
         character: { ...save.character, hp: 55 },
         inventory: {
           ...save.inventory,

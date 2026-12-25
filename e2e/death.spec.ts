@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { dungeonLayoutVersion, saveVersion } from '../src/core/save'
+import { nextTo } from '../src/core/test-places'
 import { enterSelectedCharacter, clickTile, emptyHotbar, noGear, snapshotOf, starterSkills } from './support'
 
 const storageKey = 'ember-realm:adventure'
@@ -24,6 +25,7 @@ const characterOf = (overrides: Record<string, unknown> = {}) => ({
 
 const saveOf = (player: { mapId: string; x: number; y: number }, character: Record<string, unknown>, gold = 5000) => ({
   version: saveVersion,
+  dungeonLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character,
   player,
@@ -61,7 +63,7 @@ async function clickNpc(page: Page, id: string) {
 const townPriest = { mapId: 'town', x: 13, y: 7 }
 
 test('在地城（危險區）倒下：訊息帶區域分級與經驗損失，回城重生；找祭司花金幣復原經驗', async ({ page }) => {
-  await load(page, saveOf({ mapId: 'dungeon', x: 8, y: 10 }, characterOf(), 50_000))
+  await load(page, saveOf(nextTo('dungeon', 'shield-skeleton'), characterOf(), 50_000))
   await expect.poll(async () => (await snapshotOf(page)).mapId, { timeout: 30_000 }).toBe('town')
   const died = await snapshotOf(page)
   expect(died.character).toMatchObject({ level: 11, exp: 5000 - 2794, recoveryRecords: [{ expLost: 2794, level: 11 }] })

@@ -1,0 +1,204 @@
+/**
+ * 離線烘焙嵌進牆裡的上下樓石階。重跑：node tools/bake-stairwells.mjs
+ * 只取用 dungeon-masonry 石面，只畫拱圈、門柱、洞內與石階，其餘牆面留透明露出遊戲自己的牆，所以石磚牆或岩壁上都成立。
+ * 座標是樓口左上格的相對格座標，z 是螢幕像素；切片依格子分開，遊戲才能讓牆與角色依深度互相遮擋。
+ */
+import { writeFileSync } from 'node:fs'
+import { clamp, hash, overlapSeam, packAtlas, rasterize, smooth, tiled } from './bake-lib.mjs'
+import { readPng } from './png.mjs'
+
+const root = new URL('..', import.meta.url).pathname
+/** WALL 是內牆高度，門洞不超出它。 */
+const D = 2, SUB = 2, WALL = 56
+const texel = tiled(readPng(root + 'public/detail/props/dungeon-masonry.png'))
+
+/** 石階口兩側的 x。 */
+const pit = [-.24, 1.24]
+
+/** 拱圈石以門洞邊緣為 1、往外遞增；起拱線以下只看水平距離。 */
+const ringAt = (s, x, z) => {
+  const u = (x - middle) / half, dz = z - s.spring
+  return dz > 0 ? Math.hypot(u, dz / s.rise) : Math.abs(u)
+}
+const ringWidth = 1.34
+
+/** 門洞：兩側門柱中間的半寬（格）、起拱高與拱高（像素）。 */
+const half = .72, middle = .5
+const archTop = (x, spring, rise) => {
+  const u = (x - middle) / half
+  return Math.abs(u) < 1 ? spring + rise * Math.sqrt(1 - u * u) : -Infinity
+}
+
+/** cave：牆是岩壁時，門洞只留拱門、洞內與石階，石塊的側面不畫，拱門外側直接接岩石。 */
+function scene(kind, cave) {
+  const down = kind === 'down'
+  const spring = down ? 24 : 30, rise = down ? 20 : 18
+  const front = down ? 2.5 : .5, back = -1.42
+  const boxes = [
+    // 背後兩格牆：中間挖拱洞，後壁留一層。
+    // 地面以下的洞要和石階口一樣寬，窄一點就留下一條沒有東西可畫的透明直縫。
+    { x0: -.5, x1: 1.5, y0: -1.5, y1: -.5, z0: -60, z1: WALL, part: 'gate',
+      hole: (x, y, z) => y > back && (z < archTop(x, spring, rise) || (z <= 0 && x > pit[0] && x < pit[1])) },
+    ...[[-.5, -.24], [1.24, 1.5]].flatMap(([x0, x1]) => [
+      { x0, x1, y0: -.5, y1: -.34, z0: 0, z1: spring + 4, part: 'jamb' },
+      { x0, x1, y0: -.5, y1: -.28, z0: 0, z1: 9, part: 'cap' },
+      { x0, x1, y0: -.5, y1: -.28, z0: spring - 3, z1: spring + 6, part: 'cap' },
+      // 石階兩側的緣石。
+      { x0, x1, y0: -.34, y1: down ? 2.34 : .3, z0: 0, z1: down ? 6 : 10, part: 'kerb' },
+    ]),
+  ]
+  const steps = down ? 7 : 8
+  /** 石階面的高度；沒有石階的地面是 0。 */
+  const ground = (x, y) => {
+    if (x <= pit[0] || x >= pit[1]) return 0
+    if (y >= front || y < back) return 0
+    const along = (front - y) / (front - back)
+    const step = Math.min(steps, Math.floor(along * steps) + 1)
+    return down ? -step * 6 : step * 3.4 - 1
+  }
+  const boxAt = (x, y, z) => {
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i]
+      if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && z >= b.z0 && z <= b.z1 && !b.hole?.(x, y, z)) return b
+    }
+  }
+  const stepAt = (x, y, z) => z < ground(x, y)
+  const solid = (x, y, z) => !!boxAt(x, y, z) || stepAt(x, y, z)
+  return { cave, down, spring, rise, front, back, boxAt, ground, solid, steps }
+}
+
+/** wallFront 是視線從牆面前方撞上背後那格牆的正面。 */
+function shade(s, x, y, z, wallFront) {
+  const box = s.boxAt(x, y, z)
+  const e = .04
+  const up = !s.solid(x, y, z + 1.6)
+  const east = !up && !s.solid(x + e, y, z), west = !up && !east && !s.solid(x - e, y, z)
+  const facing = up ? 1.08 : east ? .68 : west ? .5 : .9
+  // 石面貼圖沿三個方向取樣；密度和遊戲的磚牆相近。
+  const k = 150
+  let [r, g, b] = up ? texel(x * k + 37, y * k + 91) : east || west ? texel(y * k, -z * 4.6) : texel(x * k, -z * 4.6)
+  let light = facing
+  // 洞內指石階、側壁與後壁；拱圈正面與門柱不算。
+  const inside = x > -.3 && x < 1.3 && y < s.front && y >= s.back - .2 && z < s.spring + s.rise + 1 &&
+    (!box || (box.part === 'gate' && !wallFront))
+  const mortar = v => ((v % 1) + 1) % 1
+  if (box) {
+    if (box.part === 'gate') {
+      const u = (x - middle) / half, dz = z - s.spring, ring = ringAt(s, x, z)
+      if (!up && ring >= 1 && ring < ringWidth && z > 0) {
+        // 拱圈的楔形石：逐塊明暗，中央一塊是拱心石。
+        const angle = Math.atan2(Math.max(dz, 0) / s.rise, u) / Math.PI * 9
+        light *= mortar(angle) < .1 || ring > ringWidth - .07 ? .5 : Math.floor(angle) === 4 ? 1.35 : 1.08 + .12 * hash(Math.floor(angle), 3)
+      } else if (!up && (mortar((z + 200) / 13) < .1 || mortar(x * 1.45 + Math.floor((z + 200) / 13) * .5) < .045)) light *= .55
+    } else {
+      // 矮牆的頂面迎光，壓暗才不會比旁邊的牆搶眼。
+      if (box.part === 'kerb') light *= .66
+      if (!up && box.part === 'jamb' && mortar((z + 200) / 13) < .1) light *= .55
+      if (up && (mortar(x * 1.5) < .05 || mortar(y * 2.6) < .07)) light *= .6
+    }
+    if (!up && !s.solid(x, y, z + 2.4)) light *= 1.2
+    if (!up) light *= .55 + .45 * smooth(0, 22, z)
+  }
+  if (!box) {
+    // 石階：踏面前緣受光，立面壓暗，兩側靠緣石處有陰影。
+    const along = clamp((s.front - y) / (s.front - s.back)), part = (along * s.steps) % 1
+    const across = clamp(Math.min(x + .24, 1.24 - x) / .3)
+    light = (up ? .72 + .5 * (part < .16 ? 1 : part * .25) : .34) * (.6 + .4 * across)
+    if (!s.down) light *= 1 - .62 * smooth(.55, 1, along)
+  }
+  // 門洞裡面：下樓往黑暗收，上樓的盡頭透出一點冷光。
+  if (inside) {
+    // 下樓只看走了多深，石階、側壁與門洞內側一起連續變黑；上樓的內側保留石階。
+    const depth = smooth(-.45, s.back, y)
+    if (s.down) light *= 1 - .985 * smooth(.2, .72, (s.front - y) / (s.front - s.back))
+    else light *= 1 - (up ? .93 : .75) * depth
+    if (y < s.back + .06 && box) {
+      if (s.down) return [2, 2, 3]
+      const glow = smooth(30, s.spring + s.rise, z) * (1 - smooth(.25, .72, Math.abs(x - middle)))
+      return [8 + 62 * glow, 10 + 86 * glow, 18 + 118 * glow]
+    }
+  }
+  return [r, g, b].map(v => clamp(v * light, 0, 255))
+}
+
+/** 一條視線由高往低找第一個實心點；平地本身交給遊戲的地磚，只回傳石階與石造物件。 */
+function cast(s, sx, sy) {
+  const a = sx / 32
+  const at = z => { const sum = (sy + z) / 16; return [(sum + a) / 2, (sum - a) / 2] }
+  for (let z = WALL + 2; z >= -70; z -= 1) {
+    let [x, y] = at(z)
+    if (!s.solid(x, y, z) && z > 0) continue
+    if (z <= 0 && !s.solid(x, y, z)) {
+      // 穿過平地高度而沒進石階口：這一點是一般地面。
+      if (s.ground(x, y) === 0) return null
+      continue
+    }
+    let lo = z, hi = z + 1
+    for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2, [mx, my] = at(m); if (s.solid(mx, my, m)) lo = m; else hi = m }
+    // 視線是從石階口上方鑽進側壁時，實心點緊貼地面高度，但不是地面。
+    const [airX, airY] = at(hi)
+    ;[x, y] = at(lo)
+    if (!s.boxAt(x, y, lo) && Math.abs(lo) < .6 && s.ground(airX, airY) === 0) return null
+    const box = s.boxAt(x, y, lo)
+    // 只看命中點的 y 分不出正面與緊貼正面的洞壁，要看撞上前的那一點在不在牆面前方。
+    const wallFront = box?.part === 'gate' && airY > -.5
+    // 牆頂與拱圈外的牆面留給遊戲的牆。
+    if (box?.part === 'gate' && (lo > WALL - 1 || (wallFront && (lo <= 0 || ringAt(s, x, lo) >= ringWidth)))) return null
+    if (s.cave && box?.part === 'gate' && !wallFront && (x < -.3 || x > 1.3)) return null
+    // 門洞貼在牆面上，依視線穿過牆面的位置分給左右兩格，才不會被鄰格的牆蓋掉。
+    const layer = box && box.part !== 'kerb' ? 'cell' : !s.down && lo > 0 ? 'cell' : 'floor'
+    const dy = layer === 'floor' ? 0 : box && box.part !== 'kerb' ? -1 : y < -.5 ? -1 : 0
+    const cx = (dy < 0 ? sx < 32 : x < middle) ? 0 : 1
+    return { key: layer === 'floor' ? 'floor' : cx + ',' + dy, layer, dx: layer === 'floor' ? 0 : cx, dy, color: shade(s, x, y, lo, wallFront) }
+  }
+  return null
+}
+
+function bake(kind, cave = false) {
+  const s = scene(kind, cave), name = cave ? kind + '-cave' : kind
+  const left = -128, top = -160, width = 256 * D, height = 272 * D
+  const layers = rasterize((x, y) => cast(s, x, y), { left, top, width, height, scale: D, sub: SUB })
+  for (const [key, right] of layers) {
+    const left = key.startsWith('1,') && layers.get('0' + key.slice(1))
+    if (left) overlapSeam(left, right, width)
+  }
+  // 貼地層墊到其他片底下兩像素：兩片只靠相接時，縮放取樣讓雙方的邊緣都半透明，交界會透出地磚。
+  const floor = layers.get('floor')
+  if (floor) {
+    const own = new Set(floor.pixels.keys())
+    const near = k => [-2, -1, 0, 1, 2].some(dy => [-2, -1, 0, 1, 2].some(dx => own.has(k + dy * width + dx)))
+    for (const layer of layers.values()) {
+      if (layer === floor) continue
+      for (const [k, value] of layer.pixels) if (value[3] === 255 && !own.has(k) && near(k)) floor.pixels.set(k, value)
+    }
+  }
+  const { crops, atlasWidth, atlasHeight, image } = packAtlas(layers.values(), width)
+  for (const dir of ['detail', 'illustrations']) writeFileSync(root + 'public/' + dir + '/props/stairwell-' + name + '.png', image)
+  console.log(name, atlasWidth + 'x' + atlasHeight, image.length + ' bytes')
+  return {
+    width: atlasWidth, height: atlasHeight,
+    pieces: crops.map(({ layer, dx, dy, u, v, w, h, x0, y0 }) => ({ layer, dx, dy, u, v, w, h, x: x0 / D + left, y: y0 / D + top })),
+  }
+}
+
+const art = { down: bake('down'), up: bake('up') }
+const caveArt = { down: bake('down', true), up: bake('up', true) }
+const piece = p => '      ' + JSON.stringify(p).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,/g, ', ').replace(/^\{/, '{ ').replace(/\}$/, ' }') + ','
+const table = (name, note, sets) => `/** ${note} */
+export const ${name}: Readonly<Record<'down' | 'up', { readonly width: number; readonly height: number; readonly pieces: readonly StairwellPiece[] }>> = {
+${Object.entries(sets).map(([kind, a]) => `  ${kind}: {
+    width: ${a.width}, height: ${a.height},
+    pieces: [
+${a.pieces.map(piece).join('\n')}
+    ],
+  },`).join('\n')}
+}
+`
+writeFileSync(root + 'src/data/stairwell-art.ts', `// 由 tools/bake-stairwells.mjs 產生，不要手改。
+import type { StairwellPiece } from './stairwell-piece'
+
+/** 圖檔像素對世界像素的倍率。 */
+export const stairwellArtScale = ${D}
+
+${table('stairwellArt', '嵌在石磚牆上的樓口。', art)}
+${table('caveStairwellArt', '嵌在天然岩壁上的樓口：圖檔名多一個 -cave。', caveArt)}`)

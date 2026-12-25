@@ -43,13 +43,21 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('二十張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('只有地城、廢爐鍛坊與沉鐘墓廊的下樓切換點標成下樓口', () => {
+    const marked = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => portal.stairsDown).map(portal => [id, portal.to]))
+
+    // 地城 1F、廢爐鍛坊與沉鐘墓廊的下樓口各佔 2×3 共六個切換點。
+    expect(marked).toEqual([['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault']].flatMap(pair => Array(6).fill(pair)))
+  })
+
+  it('二十一張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
       ['town', '城鎮', 2],
       ['field', '野外', 5],
-      ['dungeon', '地城', 5],
+      ['dungeon', '地城', 10],
+      ['foundry', '廢爐鍛坊', 8],
       ['ferry', '餘燼渡', 4],
       ['wastes', '鏽蝕荒原', 4],
       ['mine', '熄火礦坑', 5],
@@ -65,8 +73,8 @@ describe('世界資料', () => {
       ['sluice', '逆潮水道', 4],
       ['tower', '回燈塔', 2],
       ['highlands', '風鳴高地', 1],
-      ['crypt', '沉鐘墓廊', 2],
-      ['vault', '封印地庫', 1],
+      ['crypt', '沉鐘墓廊', 8],
+      ['vault', '封印地庫', 2],
     ])
     for (const map of Object.values(world.maps)) {
       for (const portal of map.portals) {
@@ -217,7 +225,7 @@ describe('世界資料', () => {
 
     const fieldOriginals = ['ash-beetle', 'ember-moth', 'scorch-mantis', 'ash-wolf', 'ember-crow', 'cinder-spitter', 'cinder-boar']
     const dungeonOriginals = ['slag-bat', 'magma-imp', 'slag-golem']
-    const dungeonKinds = [...new Set(['dungeon', 'crypt', 'vault'].flatMap(id => kindsOf(world.maps[id])))]
+    const dungeonKinds = [...new Set(['dungeon', 'foundry', 'crypt', 'vault'].flatMap(id => kindsOf(world.maps[id])))]
     expect(kindsOf(field)).toHaveLength(28)
     expect(kindsOf(field)).toEqual(expect.arrayContaining(fieldOriginals))
     expect(behaviours(fieldOriginals)).toEqual(['passive', 'passive', 'passive', 'aggressive', 'aggressive', 'aggressive', 'aggressive'])
@@ -229,7 +237,7 @@ describe('世界資料', () => {
     expect(dungeon.bossSpawns).toEqual([])
     expect(world.maps.vault.bossSpawns.map(spawn => spawn.kind)).toEqual(['forge-colossus'])
     const strongestInField = Math.max(...kindsOf(field).map(kind => monsterKinds[kind]?.maxHp ?? 0))
-    // 北廳骷髏是刻意做脆的成群怪（打怪體感規格「骷髏強度」），不比血量。
+    // 地城 1F 的骷髏是刻意做脆的成群怪（打怪體感規格「骷髏強度」），不比血量。
     expect(Math.min(...dungeonKinds.filter(kind => !crowdSkeletons.includes(kind)).map(kind => monsterKinds[kind]?.maxHp ?? 0))).toBeGreaterThan(strongestInField)
     // 入口附近（離城門落腳點 10 格內）沒有主動怪，主動怪的視野也碰不到落腳點。
     for (const spawn of field.monsterSpawns) {

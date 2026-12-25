@@ -202,6 +202,16 @@ it('碎片與倒下的怪不佔點選，原地下一隻怪照常點得到', () =
   expect(world.views.monsterAt({ x: at.x, y: at.y - 2 }, () => false)).toBeNull()
 })
 
+it('正在倒下的小怪旁邊是地面，不會被補足的點選範圍吸住', () => {
+  const world = fight()
+  const at = project(world.monster)
+  world.show(50, [world.monster])
+  const beside = { x: at.x, y: at.y - 2 }
+  expect(world.views.monsterNear(beside, () => false)).toBe(1)
+  world.show(100, [], () => ({ total: 5, added: 5, dying: true }))
+  expect(world.views.monsterNear(beside, () => false)).toBeNull()
+})
+
 it('碎片有上限，滿了回收最舊的，消失後重複使用', () => {
   const { views, show, shown, pieces } = fight()
   for (let i = 0; i < 40; i++) views.takeHit(swordHit, 100 + i, player, attacker)

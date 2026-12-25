@@ -1,5 +1,7 @@
 import { physicalMap, regionAt } from './overland'
 import { emit, type Session } from './session'
+import { canSee } from './sight'
+import { stairsSightRange } from './stairs'
 import { boundSettlement, zoneAt } from './zones'
 
 /** 玩家站的地圖是還沒到訪的據點：加進到訪清單，發「發現據點」與存檔事件。傳送抵達與走進都走這裡。 */
@@ -8,6 +10,16 @@ export function discoverSettlement(s: Session) {
   if (!settlement || s.visited.includes(settlement.id)) return
   s.visited = [...s.visited, settlement.id]
   emit(s, { type: 'settlement-discovered', settlementId: settlement.id, name: settlement.name })
+  emit(s, { type: 'save-due' })
+}
+
+/** 這張地圖的下樓口還沒找到過、而任一下樓口格看得見且夠近：記下這張地圖，發「找到下樓口」與存檔事件。 */
+export function discoverStairs(s: Session) {
+  if (s.foundStairs.includes(s.mapId)) return
+  const stairs = s.map.portals.find(portal => portal.stairsDown && canSee(s.map, s.player.position, portal.at, stairsSightRange))
+  if (!stairs) return
+  s.foundStairs = [...s.foundStairs, s.mapId]
+  emit(s, { type: 'stairs-found', mapId: s.mapId, to: stairs.to, name: physicalMap(s.world, stairs.to).name })
   emit(s, { type: 'save-due' })
 }
 

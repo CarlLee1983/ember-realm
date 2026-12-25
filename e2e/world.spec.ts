@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { gateTo, landing } from '../src/core/test-places'
+import { dungeonLayoutVersion, saveVersion } from '../src/core/save'
 import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
 import { world } from '../src/data/world'
 
@@ -19,6 +20,7 @@ const storageKey = 'ember-realm:adventure'
 /** 站在野外南端、離地城入口一步的 1 級劍士；最近的主動怪離這裡 6 格以上，視野碰不到。 */
 const nearDungeonSave = {
   version: saveVersion,
+  dungeonLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 54 },
@@ -96,17 +98,17 @@ test.describe('地城入口', () => {
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
   })
 
-  test('走進野外最南端的切換點到達地城：區分主動怪與被動獵物（首領移至三樓封印地庫），腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
+  test('走進野外最南端的切換點到達地城：區分主動怪與被動獵物（首領移至四樓封印地庫），腳下有紅圈的主動怪外觀由快照的 behaviour 決定', async ({ page }) => {
     await walkThroughPortal(page, fieldSouthGate, 'dungeon')
 
     const dungeon = await snapshotOf(page)
-    expect(dungeon.player).toMatchObject({ x: 11, y: 1 })
-    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set(['magma-imp', 'slag-bat',
-      'hunt-bone-swordsman', 'hunt-clay-shell', 'hunt-thorn-marten',
+    expect(dungeon.player).toMatchObject(landing('field', 'dungeon'))
+    expect(new Set(dungeon.monsters.map(monster => monster.kind))).toEqual(new Set([
+      'hunt-bone-swordsman', 'hunt-thorn-marten',
       'bellows-tick', 'chain-rat', 'grate-lurker', 'lock-jaw', 'tile-slime',
-      'rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'brown-mane-brute',
+      'rust-skeleton', 'shield-skeleton', 'bow-skeleton',
     ]))
-    const aggressive = new Set(['magma-imp', 'slag-bat', 'rust-skeleton', 'shield-skeleton', 'bow-skeleton', 'brown-mane-brute'])
+    const aggressive = new Set(['rust-skeleton', 'shield-skeleton', 'bow-skeleton'])
     for (const monster of dungeon.monsters) {
       expect(monster.behaviour, monster.kind).toBe(aggressive.has(monster.kind) ? 'aggressive' : 'passive')
     }
@@ -125,9 +127,9 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
   }
 
   test('走進地城南端的切換點到達餘燼渡：每個必備 NPC 都在、沒有怪物、到訪清單多一筆', async ({ page }) => {
-    await startAt(page, { mapId: 'dungeon', x: 11, y: 38 })
+    await startAt(page, { mapId: 'dungeon', ...landing('ferry', 'dungeon') })
 
-    await walkThroughPortal(page, { x: 11, y: 39 }, 'ferry')
+    await walkThroughPortal(page, gateTo('dungeon', 'ferry').at, 'ferry')
     const ferry = await inRegion(page)
     expect(ferry.player).toMatchObject({ x: 11, y: 1 })
     expect(new Set(ferry.npcs.map(npc => npc.role))).toEqual(new Set(['merchant', 'storekeeper', 'teleporter', 'priest', 'recruiter', 'quest-giver', 'guard']))

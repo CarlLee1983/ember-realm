@@ -15,12 +15,14 @@ import { equipmentBonuses, type GearRules } from './equipment'
 import { isStackable } from './items'
 import { savedSlotsUsed } from './storage'
 import { isValidRate } from './rates'
+import type { World } from './world'
 import { savedCompanionSchema, savedFormSchema } from './save-companions'
 import { deriveStats } from './stats'
 
 /** 不相容的結構變動才遞增版本。v8 可缺性別與續玩效果，其他版本拒絕載入。 */
 export const saveVersion = 8
 export const experienceCurveVersion = 2
+export const dungeonLayoutVersion = 2
 
 // 正式配備最輕 0.5，負重上限約 800。預留換裝、掉落與舊存檔餘裕，
 // 防止少數合併紀錄在還原背包或拾取時展開成巨型陣列。倉庫另按實際格數檢查。
@@ -29,8 +31,8 @@ const maxExpandedItems = 4096
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
 
-/** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料。 */
-export type SaveGear = GearRules
+/** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料；世界資料給舊進度搬移查入口落腳點。 */
+export type SaveGear = GearRules & { readonly world: World }
 
 const recordSchema = z.object({
   id: z.int().min(1),
@@ -129,6 +131,10 @@ const saveObjectFor = (classes: Classes) =>
   z.object({
     version: z.literal(saveVersion),
     experienceCurveVersion: z.literal(experienceCurveVersion).optional(),
+    /** 沒有這個欄位的存檔，地城座標還是舊格局的，讀入時搬到入口（見 parseSave）。 */
+    dungeonLayoutVersion: z.literal(dungeonLayoutVersion).optional(),
+    /** 這個角色被搬過、還沒看到提示；提示事件被取走後寫出的存檔就不再帶它。名冊會把其他角色原樣寫回，所以要跟著角色存。 */
+    layoutMoveNotice: z.literal(true).optional(),
     /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
     savedAt: z.iso.datetime(),
     character: characterSchemaFor(classes),
@@ -141,6 +147,8 @@ const saveObjectFor = (classes: Classes) =>
     groundItems: z.array(z.object({ mapId: savedId, x: z.int().min(0), y: z.int().min(0), remainingMs: z.int().min(1), loot: groundLootSchema })),
     /** 到訪過的據點 id（見 GLOSSARY「到訪」）；只驗形狀，資料表沒有的據點載入時丟掉。 */
     visitedSettlements: z.array(savedId),
+    /** 找到過下樓口的地圖 id；沒有這個欄位就是都沒找到。只驗形狀，沒有下樓口的 id 載入時丟掉。 */
+    foundStairs: z.array(savedId).optional(),
     /** 沿用 v8 欄位，保存首領與化身獵物生成點的剩餘毫秒。載入時只採用已知生成點並按種類限制間隔。 */
     bossRespawns: savedRecord(z.int().min(0)),
     /** 等級任務的狀態（見 GLOSSARY「等級任務」）：任務 id 對進行中（帶擊殺計數，非負整數；收集型恆為 0，進度看背包）或已完成。資料表沒有的任務載入時丟掉，擊殺計數超過需要的量夾回需要的量；進行中的任務多於一個整筆拒絕。 */
@@ -249,6 +257,20 @@ function migrateTempleExit(tile: SaveData['player']) {
   if (tile.mapId === 'temple' && tile.y === 51 && (tile.x === 11 || tile.x === 12)) tile.y = 50
 }
 
+// 換了格局的地城圖，值是玩家從哪張圖走進來；入口落腳點就是那張圖通往它的切換點的 arrival。
+const dungeonEntrances: Readonly<Record<string, string>> = { dungeon: 'field', crypt: 'foundry', vault: 'crypt' }
+
+/** 這三張圖上的舊座標一律搬到入口（碰巧可走的格子也是隨機位置）；回傳有沒有搬。查不到入口是地圖資料錯誤，直接丟出。 */
+function moveToEntrance(tile: SaveData['player'], world: World): boolean {
+  const from = dungeonEntrances[tile.mapId]
+  if (from === undefined) return false
+  const arrival = world.maps[from]?.portals.find(portal => portal.to === tile.mapId)?.arrival
+  if (!arrival) throw new Error(`世界資料沒有 ${from} 通往 ${tile.mapId} 的場景切換點，舊進度無法搬到入口`)
+  tile.x = arrival.x
+  tile.y = arrival.y
+  return true
+}
+
 // 只改驗證後的副本。舊紀錄沒有死亡前的級內經驗，從目前進度往回推，
 // 若已練回 50 級，尚未復原的 50 級損失全按新比例計。
 function migrateExperience(character: SaveData['character']) {
@@ -263,7 +285,7 @@ function migrateExperience(character: SaveData['character']) {
   }
 }
 
-/** 驗證任意值是否為目前版本的存檔（職業 id 以 classes 為準，HP／MP 上限含 gear 的裝備加成）；失敗時回報原因，不丟例外。 */
+/** 驗證任意值是否為目前版本的存檔（職業 id 以 classes 為準，HP／MP 上限含 gear 的裝備加成）；存檔有問題時回報原因，不丟例外（gear.world 缺舊進度要用的切換點才丟）。 */
 export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveParseResult {
   const probe = versionProbe.safeParse(raw)
   if (probe.success && probe.data.version !== saveVersion) return { ok: false, reason: 'unsupported-version' }
@@ -277,16 +299,24 @@ export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveP
     migrateExperience(save.character)
     save.experienceCurveVersion = experienceCurveVersion
   }
+  if (save.dungeonLayoutVersion === undefined) {
+    if (moveToEntrance(save.player, gear.world)) save.layoutMoveNotice = true
+    const mark = save.resumeEffects?.hearthMark
+    for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, gear.world)
+    save.dungeonLayoutVersion = dungeonLayoutVersion
+  }
   return { ok: true, save }
 }
 
 /** 從 JSON 文字讀入存檔（匯入檔案、localStorage 都走這裡）。 */
 export function parseSaveText(text: string, classes: Classes, gear: SaveGear): SaveParseResult {
+  let raw: unknown
   try {
-    return parseSave(JSON.parse(text), classes, gear)
+    raw = JSON.parse(text)
   } catch {
     return { ok: false, reason: 'not-json' }
   }
+  return parseSave(raw, classes, gear)
 }
 
 export function serializeSave(save: SaveData): string {

@@ -90,13 +90,23 @@ export class Pathfinder {
     if (from.x === to.x && from.y === to.y) return []
     if (this.labels[to.y][to.x] > 0 && !this.accessible(from)(to)) return null
     // EasyStar 同步使用同一份 grid，僅在本次搜尋開啟指定入口。
-    const entrance = this.entrances.some(p => p.x === to.x && p.y === to.y)
-    if (entrance) this.grid[to.y][to.x] = open
+    const opened = this.entrancesWith(to)
+    for (const { x, y } of opened) this.grid[y][x] = open
     try {
       return findRoute(this.finder, from, to)
     } finally {
-      if (entrance) this.grid[to.y][to.x] = blocked
+      for (const { x, y } of opened) this.grid[y][x] = blocked
     }
+  }
+
+  /** 指定入口，連同去處與落腳點都相同的其他格：2×3 下樓口靠牆那幾格要穿過旁邊的格子才到得了。 */
+  private entrancesWith(to: Tile): readonly Tile[] {
+    if (!this.entrances.some(p => p.x === to.x && p.y === to.y)) return []
+    const chosen = portalAt(this.map, to)!
+    return this.entrances.filter(p => {
+      const portal = portalAt(this.map, p)!
+      return portal.to === chosen.to && portal.arrival.x === chosen.arrival.x && portal.arrival.y === chosen.arrival.y
+    })
   }
 
   /** 臨時遇阻只在附近繞行，取路程最短的空位；不改動共用地圖或搜尋全圖後備格。 */

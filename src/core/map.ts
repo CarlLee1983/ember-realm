@@ -100,6 +100,8 @@ export interface Portal {
   readonly to: string
   /** 在目標地圖上落腳的格子；必須可通行，且本身不能是切換點（否則會來回彈跳）。 */
   readonly arrival: Tile
+  /** 下樓口：角色走近看到過，小地圖與世界地圖才標示它（見 src/core/stairs.ts）。 */
+  readonly stairsDown?: boolean
 }
 
 /** 據點（見 GLOSSARY）：id 在世界裡唯一，name 是顯示名稱；據點的重生點就是所在地圖的出生點。 */

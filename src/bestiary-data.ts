@@ -48,8 +48,7 @@ export function monsterIllustration(id: string) {
   return form ? 'forms/' + form : 'monsters/' + id
 }
 
-const stairs = huntWorld.maps.dungeon.portals.find(p => p.to === 'crypt')!.at
-export const cryptRoute = `從地城東廳 (${stairs.x}, ${stairs.y}) 下到沉鐘墓廊`
+export const cryptRoute = '從地城下到廢爐鍛坊，再下到沉鐘墓廊'
 
 export function monsters(): Entry[] {
   return Object.entries(monsterKinds).map(([id,m]) => {
@@ -66,14 +65,11 @@ export function monsters(): Entry[] {
         const map = huntWorld.maps[mapId]
         const spawns = (m.boss ? map.bossSpawns : map.monsterSpawns).filter(s => s.kind === id)
         if (!spawns.length) continue
-        const room = mapId === 'dungeon' && skeletonForms.has(id) ? '北廳'
-          : mapId === 'dungeon' && id === 'brown-mane-brute' ? '南段'
-          : mapId === 'crypt' && id === 'kiln-ogre' ? '東翼' : ''
         const { x, y } = spawns[0].at
-        lines.push(['獵場', map.name + room + ' ' + spawns.length + ' 隻，從 (' + x + ', ' + y + ') 找起'])
+        lines.push(['獵場', map.name + ' ' + spawns.length + ' 隻，從 (' + x + ', ' + y + ') 找起'])
       }
     }
-    if (id === 'kiln-ogre') lines.push(['路線', cryptRoute + '，往東翼的兩座大廳走。'])
+    if (id === 'kiln-ogre') lines.push(['路線', cryptRoute + '，往後段的大廳走。'])
     if (m.boss) lines.push(['重生','擊敗後 ' + m.boss.respawnMs / 60000 + ' 分鐘'])
     for (const {skill} of m.spells ?? []) {
       lines.push([skill.name, [skill.description,skill.range && '射程 ' + skill.range + ' 格',skill.castMs && '前搖 ' + skill.castMs / 1000 + ' 秒'].filter(Boolean).join(' · ')])

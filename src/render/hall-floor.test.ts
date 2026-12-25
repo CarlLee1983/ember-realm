@@ -17,8 +17,8 @@ for (const id of ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
   })
 }
 
-test('地城主廳在狹口附近看得到石環', () => {
-  expect(hallCenters(world.maps.dungeon).some(p => Math.hypot(p.x - 11, p.y - 10) <= 6)).toBe(true)
+test('地城西北大廳看得到石環', () => {
+  expect(hallCenters(world.maps.dungeon).some(p => Math.hypot(p.x - 12, p.y - 11) <= 6)).toBe(true)
 })
 
 test('地庫祭壇的石座完整鋪滿三乘兩個阻擋格，沒有擴入前方通路', () => {

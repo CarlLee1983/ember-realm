@@ -228,3 +228,36 @@ it('HTML5 備援全域解鎖後，個別仍鎖定的刀聲不送進 Phaser 等�
   expect(sound.play).toHaveBeenCalledTimes(1)
   expect(sound.play).toHaveBeenCalledWith('knell-swing-2', { volume: .48, rate: 1, seek: .095 })
 })
+
+it('同幀放出的箭只響一聲弓弦，依序輪替，靜音與未解鎖時不補播', () => {
+  vi.stubGlobal('window', new EventTarget())
+  const sound = { locked: true, play: vi.fn(() => true), get: vi.fn() }
+  const load = { audio: vi.fn(), once: vi.fn(), start: vi.fn() }
+  const player = new SoundPlayer({ sound, load, cache: { audio: { exists: () => true, get: () => ({}) } } } as unknown as Phaser.Scene)
+  player.bowRelease()
+  sound.locked = false
+  player.flushContacts()
+  player.bowRelease()
+  player.setMuted(true)
+  player.setMuted(false)
+  player.flushContacts()
+  expect(sound.play).not.toHaveBeenCalled()
+  for (const arrows of [6, 1, 1, 1]) {
+    for (let i = 0; i < arrows; i++) player.bowRelease()
+    player.flushContacts()
+  }
+  expect(player.report().samples).toEqual({ 'bowstring-1': 2, 'bowstring-2': 1, 'bowstring-3': 1 })
+})
+
+it('缺一段弓弦聲時改播下一段', () => {
+  vi.stubGlobal('window', new EventTarget())
+  const sound = { locked: false, play: vi.fn(() => true), get: vi.fn() }
+  const load = { audio: vi.fn(), once: vi.fn(), start: vi.fn() }
+  const audio = { exists: () => true, get: (key: string) => key === 'bowstring-1' ? undefined : {} }
+  const player = new SoundPlayer({ sound, load, cache: { audio } } as unknown as Phaser.Scene)
+  for (let i = 0; i < 3; i++) {
+    player.bowRelease()
+    player.flushContacts()
+  }
+  expect(player.report().samples).toEqual({ 'bowstring-2': 2, 'bowstring-3': 1 })
+})

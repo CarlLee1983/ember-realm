@@ -5,17 +5,22 @@ import { project, PANEL_HEIGHT } from './iso'
 import { expect, test } from 'vitest'
 import type Phaser from 'phaser'
 import { world } from '../data/world'
+import { areas, lanes } from '../core/test-crypt'
+import type { GameMap } from '../core/map'
 import { blockFloors } from '../data/art'
-import { channelInlays, portalWarning, seaMarks, groundBounds, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, paintPitDepth, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
+import { channelInlays, portalWarning, seaMarks, groundBounds, paintInteriors, hasMasonry, landmark, masonry, obscuresActor, paintLandscape, paintPit, paintPitDepth, pitEdges, planLandmarks, preloadMapDecor, roomAt, summitTree } from './map-decor'
 import { isPier } from './waterfront'
+import { groundPieces } from './ground-pieces'
+import { floorTheme } from './floors'
 
 test('每張地圖和近野外都有獨立地景，換區前已排入載入佇列', () => {
   const urls: string[] = []
   preloadMapDecor({ load: { image: (_key: string, url: string) => urls.push(url) } } as unknown as Phaser.Scene)
   for (const id of [...Object.keys(world.maps), 'meadow']) {
-    expect(urls).toContain(`/detail/maps/${id}.png`)
+    // 廢爐鍛坊沿用地城的底圖。
+    expect(urls).toContain(`/detail/maps/${floorTheme(id)}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/maps/'))).toHaveLength(Object.keys(world.maps).length + 1)
+  expect(urls.filter(url => url.startsWith('/detail/maps/'))).toHaveLength(new Set(Object.keys(world.maps).map(floorTheme)).size + 1)
   expect(urls).toContain('/detail/props/bank-flora.png')
   expect(urls).toContain('/detail/props/ridge-growth.png')
   expect(urls).toContain('/detail/props/mooring.png')
@@ -25,7 +30,7 @@ test('每張地圖和近野外都有獨立地景，換區前已排入載入佇�
   for (const prop of ['field-ground-details', 'oak-tree', 'dead-pine', 'wastes-ruin-masonry', 'wastes-relics', 'dungeon-entrance', 'mine-entrance']) {
     expect(urls).toContain(`/detail/props/${prop}.png`)
   }
-  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(60)
+  expect(urls.filter(url => url.startsWith('/detail/props/'))).toHaveLength(69)
   expect(new Set(urls).size).toBe(urls.length)
 })
 
@@ -75,8 +80,8 @@ test('擴建店舖有各自的室內裝飾，原有廣場不會套用室內配�
   }
 })
 
-test('高地獵營、墓廊和封印地庫不會誤用民宅圖', () => {
-  for (const id of ['highlands', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
+test('高地獵營、墓廊和礦區不會誤用民宅圖', () => {
+  for (const id of ['highlands', 'mine', 'shaft', 'core']) {
     const key = landmark(id, { x: 40, y: 21 }, 2, 'terrain/building-0')
     expect(key, id).not.toBe('terrain/building-0')
   }
@@ -106,7 +111,8 @@ test('地城與店舖以連續牆面界定不可走的格子，門和露天營�
   expect(hasMasonry('town', { x: 26, y: 4 }, 'road')).toBe(false)
   expect(hasMasonry('highlands', { x: 40, y: 21 }, 'building')).toBe(false)
   expect(hasMasonry('crypt', { x: 0, y: 0 }, 'building')).toBe(true)
-  expect(hasMasonry('crypt', { x: 20, y: 18 }, 'stone')).toBe(false)
+  expect(hasMasonry('foundry', { x: 0, y: 0 }, 'building')).toBe(true)
+  expect(hasMasonry('crypt', { x: 81, y: 81 }, 'stone')).toBe(false)
 })
 
 test('渡口只有臨水的道路繪製棧橋，兩座南北橋和東岸碼頭都能看出可走範圍', () => {
@@ -133,6 +139,91 @@ test('每個地標都使用已預載的物件，各店專屬陳設不重複', ()
   expect(displays).toEqual(new Set(['anvil', 'bakery', 'net-rack', 'ferry-cargo', 'weapon-rack', 'altar'].map(name => 'props/' + name)))
 })
 
+test('廢爐鍛坊只在廢牆格放認路地標，下樓口大廳是大爐，實牆裡不擺陳設', () => {
+  const map = world.maps.foundry
+  const paths = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin').map(p => [p.size, landmark('foundry', p, p.size, 'terrain/ruin-0')])
+  expect(paths.filter(([size]) => size === 3)).toEqual([[3, 'props/forge-dead']])
+  expect([...new Set(paths.filter(([size]) => size === 1).map(([, path]) => path))].sort()).toEqual(['props/cinder-heap', 'props/cold-anvil'])
+  expect(landmark('foundry', { x: 0, y: 0 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
+})
+
+test('沉鐘墓廊每間廳室有認路物件：走道相連的不重樣，同一種至多三間，前廳與大鐘獨一無二', () => {
+  const map = world.maps.crypt
+  const marks = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
+  const found = Object.fromEntries(Object.entries(areas).map(([name, cells]) => [name,
+    [...new Set(marks.filter(p => cells.some(cell => cell.x === p.x && cell.y === p.y)).map(p => landmark('crypt', p, p.size, 'terrain/ruin-0')))]]))
+  for (const [name, paths] of Object.entries(found)) {
+    expect(paths, name).toHaveLength(1)
+    expect(paths[0], name).toMatch(/^props\//)
+  }
+  for (const [from, to] of lanes) expect(found[from]![0], from + '－' + to).not.toBe(found[to]![0])
+  const all = Object.values(found).map(paths => paths[0])
+  for (const path of all) expect(all.filter(other => other === path).length, path).toBeLessThanOrEqual(3)
+  for (const name of ['前廳', '下樓口大廳']) expect(all.filter(path => path === found[name]![0]), name).toHaveLength(1)
+  expect(found.下樓口大廳).toEqual(['props/bell'])
+  expect(landmark('crypt', { x: 30, y: 9 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
+})
+
+test('封印地庫每間庫房放不同的大型物件認路，首領房是柱子，實牆裡不擺陳設', () => {
+  const map = world.maps.vault
+  const marks = planLandmarks(map).filter(p => map.terrain[p.y][p.x] === 'ruin')
+  const found = (x0: number, y0: number, x1: number, y1: number) =>
+    [...new Set(marks.filter(p => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1).map(p => landmark('vault', p, p.size, 'terrain/ruin-0')))]
+  expect(found(55, 38, 67, 49)).toEqual(['props/sarcophagus'])
+  expect(found(54, 8, 67, 19)).toEqual(['props/bell'])
+  expect(found(32, 50, 44, 62)).toEqual(['props/ore'])
+  expect(found(30, 27, 43, 39)).toEqual(['props/shrine'])
+  expect(found(28, 4, 40, 15)).toEqual(['props/weapon-rack'])
+  expect(found(5, 53, 17, 65)).toEqual(['props/statue'])
+  expect(found(5, 36, 16, 45)).toEqual(['props/forge'])
+  expect(found(5, 22, 12, 29)).toEqual(['props/watch-fire'])
+  expect(found(2, 2, 15, 15)).toEqual(['props/pillar'])
+  expect(landmark('vault', { x: 0, y: 0 }, 3, 'terrain/building-0')).toBe('terrain/building-0')
+})
+
+test('封印地庫的祭壇地紋與紫光鋪在首領房', () => {
+  const at: unknown[] = []
+  paintInteriors(new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'translate' ? (x: number, y: number) => at.push({ x, y }) : key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
+  }) as unknown as CanvasRenderingContext2D, world.maps.vault!, 'vault')
+  expect(at).toEqual(expect.arrayContaining([project({ x: 8, y: 4 }), project({ x: 8, y: 2 })]))
+  expect(at).not.toContainEqual(project({ x: 29, y: 27 }))
+})
+
+test('沉鐘墓廊的洞窟廳堂不鑲石磚地紋', () => {
+  const at: { x: number; y: number }[] = []
+  paintInteriors(new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, key) => key === 'translate' ? (x: number, y: number) => at.push({ x, y }) : key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
+  }) as unknown as CanvasRenderingContext2D, world.maps.crypt!, 'crypt')
+  expect(at).toEqual([])
+})
+
+test('廢爐鍛坊的室內色調與牆面染色沿用地城', () => {
+  const styles = (paint: (ctx: CanvasRenderingContext2D) => void) => {
+    const used: unknown[] = []
+    paint(new Proxy({} as Record<string | symbol, unknown>, {
+      get: (target, key) => key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
+      set: (target, key, value) => { if (key === 'fillStyle') used.push(value); target[key] = value; return true },
+    }) as unknown as CanvasRenderingContext2D)
+    return used
+  }
+  const tint = (id: string) => styles(ctx => paintInteriors(ctx, world.maps.foundry!, id))
+  // 第一筆是整層的底色，後面的陳設照地圖自己的 id。
+  expect(tint('foundry')[0]).toBe(tint('dungeon')[0])
+  const wall = (id: string) => styles(context => masonry({ textures: {
+    exists: () => false,
+    createCanvas: () => ({ context, refresh: () => {} }),
+    get: () => ({ getSourceImage: () => ({ width: 64, height: 32 }) }),
+  } } as unknown as Phaser.Scene, id))
+  expect(wall('foundry')).toEqual(wall('dungeon'))
+})
+
+test('高度放得進一張貼圖的地圖不橫切', () => {
+  // 64×64 的地面高度超過單張寬度上限 2048，放大後仍在 4096 內。
+  const { strips } = groundBounds({ width: 64, height: 64 } as GameMap)
+  expect([...new Set(strips.map(strip => strip.offsetY))]).toEqual([0])
+})
+
 test('重要地標確實落在可見的實際建築格上', () => {
   for (const [id, expected] of Object.entries({
     town: ['well', 'inn', 'bakery', 'anvil'], ferry: ['boathouse', 'net-rack'], keep: ['tower', 'statue', 'weapon-rack'],
@@ -151,19 +242,32 @@ test('地圖四端在鏡頭範圍內留有角色、地名和底欄空間，高�
     expect(left + width - project({ x: map.width - 1, y: 0 }).x).toBeGreaterThanOrEqual(180)
     expect(-top).toBeGreaterThanOrEqual(125)
     expect(top + height - PANEL_HEIGHT - project({ x: map.width - 1, y: map.height - 1 }).y).toBeGreaterThanOrEqual(90)
-    let end = 0, pixels = 0
-    for (const strip of bounds.strips) {
-      expect(strip.offset).toBe(end ? end - 2 : 0)
-      expect(strip.width).toBeLessThanOrEqual(2048)
-      expect(strip.pixelWidth).toBe(strip.width * 1.5)
-      expect(strip.pixelHeight).toBe(height * 1.5)
-      expect(Number.isInteger(strip.offset * 1.5)).toBe(true)
-      expect(Math.max(strip.pixelWidth, strip.pixelHeight)).toBeLessThanOrEqual(4096)
-      pixels += strip.pixelWidth * strip.pixelHeight
-      end = strip.offset + strip.width
+    const rows = [...new Set(bounds.strips.map(strip => strip.offsetY))]
+    // 整張放得進一張貼圖的地圖不橫切。
+    if (height * 1.5 <= 4096) expect(rows).toEqual([0])
+    let bottom = 0
+    for (const offsetY of rows) {
+      const row = bounds.strips.filter(strip => strip.offsetY === offsetY)
+      expect(offsetY).toBe(bottom ? bottom - 2 : 0)
+      let end = 0
+      for (const strip of row) {
+        expect(strip.offset).toBe(end ? end - 2 : 0)
+        expect(strip.width).toBeLessThanOrEqual(2048)
+        expect(strip.height).toBe(row[0]!.height)
+        expect(strip.pixelWidth).toBe(strip.width * 1.5)
+        expect(strip.pixelHeight).toBe(strip.height * 1.5)
+        expect(Number.isInteger(strip.offset * 1.5) && Number.isInteger(strip.offsetY * 1.5)).toBe(true)
+        expect(Math.max(strip.pixelWidth, strip.pixelHeight)).toBeLessThanOrEqual(4096)
+        end = strip.offset + strip.width
+      }
+      expect(end).toBe(width)
+      bottom = offsetY + row[0]!.height
     }
-    expect(end).toBe(width)
-    expect(pixels).toBeLessThanOrEqual(16_000_000)
+    expect(bottom).toBe(height)
+    // 只算實際建立成紋理的畫布。切塊的地圖只留蓋得到菱形地面的部分，上限約 128MB。
+    const pieces = groundPieces(map)
+    const pixels = (pieces.length ? pieces : bounds.strips).reduce((sum, each) => sum + each.pixelWidth * each.pixelHeight, 0)
+    expect(pixels).toBeLessThanOrEqual(pieces.length ? 32_000_000 : 16_000_000)
   }
 })
 

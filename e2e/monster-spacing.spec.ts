@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { loadSave, snapshotOf, wardenSave } from './support'
 
-test('地城三隻怪一起追到身旁時，逐隻點選都能切換鎖定劍標和名稱', async ({ page }) => {
+test('三隻怪一起追到身旁時，逐隻點選都能切換鎖定劍標和名稱', async ({ page }) => {
   await page.clock.install()
   await loadSave(page, wardenSave({
-    player: { mapId: 'dungeon', x: 12, y: 12 },
+    player: { mapId: 'vault', x: 9, y: 7 },
     character: { ...wardenSave().character, level: 70, highestLevel: 70, unspentPoints: 20, hp: 500 },
-  }))
+  }), 'swarm')
   await page.clock.pauseAt(new Date(Date.now() + 1000))
   await page.clock.runFor(3000)
 

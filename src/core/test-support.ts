@@ -22,6 +22,7 @@ import { mulberry32, type Random } from './random'
 import type { Rates } from './rates'
 import type { SaveData } from './save'
 import { asSettlement } from './test-worlds'
+import { world as formalWorld } from '../data/world'
 import type { World } from './world'
 
 /**
@@ -161,7 +162,7 @@ export const testItems: Items = {
 }
 
 /** parseSave 驗證 HP／MP 上限時要算進身上裝備加成，所以要帶道具、欄位、武器類型與強化資料（測試用的小型道具資料）。 */
-export const saveGear = { items: testItems, slots: equipmentSlots, weaponTypes, enhancement: enhancementData }
+export const saveGear = { items: testItems, slots: equipmentSlots, weaponTypes, enhancement: enhancementData, world: formalWorld }
 
 /** 測試用的小型技能資料；守爐衛 1 級（力 14）近戰傷害 15、MP 34。 */
 export const testSkills: Skills = {

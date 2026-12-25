@@ -44,6 +44,7 @@ dialog.ember-atlas[open] {display:grid}
 .ember-atlas .categories button:last-child {width:62%}
 .ember-atlas aside h4:first-child {margin-top:0}
 .ember-atlas aside .exit {border-color:#457777;background:linear-gradient(#1b4845,#112f2f);color:#def6e9}
+.ember-atlas aside .unfound {opacity:.6}
 .ember-atlas aside .lair b {border-color:#ffc75b;box-shadow:0 0 4px #ffcc5777}
 .ember-atlas aside .exit b {border-radius:5px;background:#125452}
 .ember-atlas aside small {white-space:nowrap}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { saveVersion } from '../src/core/save'
+import { landing } from '../src/core/test-places'
 import { selectPackItem, clickTile, emptyHotbar, enterField, enterSelectedCharacter, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:adventure'
@@ -8,7 +9,7 @@ const storageKey = 'ember-realm:adventure'
 const scenes = [
   { name: 'town', at: { x: 11, y: 9 } },
   { name: 'field', at: { x: 11, y: 8 } },
-  { name: 'dungeon', at: { x: 11, y: 4 } },
+  { name: 'dungeon', at: landing('field', 'dungeon') },
   { name: 'ferry', at: { x: 11, y: 5 } },
   { name: 'wastes', at: { x: 12, y: 2 } },
   { name: 'mine', at: { x: 12, y: 6 } },

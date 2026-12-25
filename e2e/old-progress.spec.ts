@@ -1,0 +1,19 @@
+import { expect, test } from '@playwright/test'
+import { landing } from '../src/core/test-places'
+import { loadSave, messagesOf, snapshotOf, wardenSave, enterSelectedCharacter } from './support'
+
+const notice = '地城格局已改變，你回到了本層入口'
+
+test('改版前留在地城的存檔載入後站在本層入口並看到提示，重新載入後不再提示', async ({ page }) => {
+  const { dungeonLayoutVersion: _, ...old } = wardenSave({ player: { mapId: 'dungeon', x: 0, y: 0 } })
+  await loadSave(page, old)
+
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'dungeon', player: landing('field', 'dungeon') })
+  await expect.poll(() => messagesOf(page)).toContain(notice)
+
+  await page.reload()
+  await enterSelectedCharacter(page)
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'dungeon', player: landing('field', 'dungeon') })
+  expect(await messagesOf(page)).not.toContain(notice)
+})

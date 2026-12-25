@@ -1,7 +1,8 @@
 import { Pathfinder } from './core/pathfinding'
 import { chebyshev } from './core/sight'
 import { expect, test } from 'vitest'
-import { huntWorld } from './data/hunts'
+import { huntId, huntWorld } from './data/hunts'
+import { spawnOf } from './core/test-places'
 import { withOverland } from './core/overland'
 import { atlasRegion, atlasTarget } from './atlas-region'
 
@@ -25,7 +26,7 @@ test('點遠方獵物與出口時轉為共享座標，邊框、岩壁、不同�
   expect(atlasTarget(world,'town','field',field,{x:9,y:59})).toEqual({x:11,y:79})
   expect(atlasTarget(world,'town','field',field,{x:9,y:60})).toBeNull()
   expect(atlasTarget(world,'town','field',field,{x:8,y:59})).toBeNull()
-  expect(atlasTarget(world,'town','vault',world.maps.vault,{x:33,y:3})).toBeNull()
+  expect(atlasTarget(world,'town','vault',world.maps.vault,spawnOf('vault',huntId('knell-knight')))).toBeNull()
 })
 
 test('回燈塔的船形地標可引路到望海臺，路線不必經過守夜人', () => {

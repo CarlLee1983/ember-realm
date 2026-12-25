@@ -4,6 +4,7 @@ import type { Game } from './core/game'
 import { tileOf, type Tile } from './core/map'
 import { connectionsFrom, physicalMap, regionAt, sameSpace, spaceOf, toLocal, toWorld } from './core/overland'
 import { atlasRegion, atlasTarget } from './atlas-region'
+import { revealedConnections } from './core/stairs'
 import { deathGradeLabels } from './render/overlay/labels'
 import { localZoneAt } from './core/zones'
 import { Pathfinder } from './core/pathfinding'
@@ -55,7 +56,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
   }
 
   function open() {
-    const {mapId,player,character,zone,deathGrade,monsters} = game.snapshot()
+    const {mapId,player,character,zone,deathGrade,monsters,foundStairs} = game.snapshot()
     if (!character) return
     const level = character.level
     const map = physicalMap(world,mapId)
@@ -93,7 +94,8 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       const local = id === mapId
       const route = routes.get(id) ?? []
       const marks: Landmark[] = []
-      for (const p of connectionsFrom(world,id)) {
+      const shown = revealedConnections(world,foundStairs,id)
+      for (const p of shown) {
         if (!marks.some(m => m.exit === p.to)) marks.push({
           at:p.at, label:(p.walk ? '步行往 ' : '進入 ') + name(p.to), exit:p.to, exitName:name(p.to),
           crossing:p.walk ? toWorld(world,p.to,p.arrival) : undefined,
@@ -144,15 +146,23 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         h.textContent = label
         list.append(h)
       }
-      if (!accessible && route.length > 1 && !blocked) {
-        const next = route[1]
-        const exit = connectionsFrom(world,mapId).find(p => p.to === next)!
+      const next = route[1]
+      // 下一站只能走還沒找到的下樓口時不給引路，避免帶玩家直接走到它。
+      const exit = revealedConnections(world,foundStairs,mapId).find(p => p.to === next)
+      if (!accessible && exit && !blocked) {
         heading(places,'引路 · 先走一站')
         const walk = button('走向' + name(next) + '出口',() => depart(exit.walk ? toWorld(world,next,exit.arrival) : toWorld(world,mapId,exit.at)))
         walk.className = 'depart'
         places.append(walk)
       }
-      if (exitCount) heading(places,'出口')
+      const unfound = shown.length < connectionsFrom(world,id).length
+      if (exitCount || unfound) heading(places,'出口')
+      if (unfound) {
+        const row = button('下樓口：尚未找到',() => {})
+        row.disabled = true
+        row.className = 'exit unfound'
+        places.append(row)
+      }
       const choose = (mark:Landmark) => {
         if (accessible) depart(mark.crossing ?? target(mark.at),mark.npcId)
         else if (mark.exit) browse(mark.exit)
