@@ -46,7 +46,7 @@ test('4F 站在石磚牆後面的怪物照樣點得到', async ({ page }) => {
 })
 
 // 掉落物放在石磚牆後面，玩家站在它上方兩格。
-for (const [floor, mapId] of [['4F', 'vault'], ['3F 石磚區', 'crypt'], ['礦坑 3F', 'core'], ['礦坑 2F 石磚區', 'shaft']] as const) {
+for (const [floor, mapId] of [['4F', 'vault'], ['3F 石磚區', 'crypt'], ['礦坑 3F', 'core'], ['礦坑 2F 石磚區', 'shaft'], ['聖殿 1F', 'temple'], ['聖殿 2F', 'sanctum'], ['聖殿 3F', 'altar']] as const) {
   const at = behindWall(mapId), from = above(mapId, at, 2)
   test(`${floor}被石磚牆蓋住的掉落物畫剪影、牆不淡出，點得到撿得起來`, async ({ page }) => {
     await loadSave(page, wardenSave({ player: { mapId, ...from }, groundItems: [{ mapId, ...at, remainingMs: 600_000, loot: { kind: 'gold', amount: 7 } }] }))

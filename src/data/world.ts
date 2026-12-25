@@ -18,6 +18,8 @@ import { dockMap } from './dock-map'
 import { sluiceMap } from './sluice-map'
 import { towerMap } from './tower-map'
 import { templeMap } from './temple-map'
+import { sanctumMap } from './sanctum-map'
+import { altarMap } from './altar-map'
 import { townMap } from './town-map'
 import { trainingZones } from './zones'
 import { wastesMap } from './wastes-map'
@@ -28,7 +30,7 @@ import { wastesMap } from './wastes-map'
  * 新遊戲從第一個據點（城鎮）開始，回城與死亡重生去所在練功區綁定的據點（見 src/data/zones.ts）。
  */
 export const world: World = {
-  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, foundry: foundryMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, shaft: shaftMap, core: coreMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, tower: towerMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
+  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, foundry: foundryMap, ferry: ferryMap, wastes: wastesMap, mine: mineMap, shaft: shaftMap, core: coreMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, sanctum: sanctumMap, altar: altarMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, tower: towerMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
   start: 'town',
   zones: trainingZones,
 }

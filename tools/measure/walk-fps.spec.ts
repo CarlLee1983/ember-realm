@@ -18,6 +18,9 @@ const floors: readonly Floor[] = [
   { label: '礦坑 1F', mapId: 'mine', from: 'wastes', to: 'shaft' },
   { label: '礦坑 2F', mapId: 'shaft', from: 'mine', to: 'core' },
   { label: '礦坑 3F', mapId: 'core', from: 'shaft', to: 'boss' },
+  { label: '聖殿 1F', mapId: 'temple', from: 'canyon', to: 'sanctum' },
+  { label: '聖殿 2F', mapId: 'sanctum', from: 'temple', to: 'altar' },
+  { label: '聖殿 3F', mapId: 'altar', from: 'sanctum', to: 'boss' },
 ]
 
 /** 兩個樓口落腳點之間的最短路。落腳點取自受測版本自己的地圖資料，格局改了也照樣走得完。 */

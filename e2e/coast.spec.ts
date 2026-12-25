@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { zoneFixture } from '../src/core/balance-fixture'
+import { gateTo, landing } from '../src/core/test-places'
 import { clickNpc, clickTile, enterSelectedCharacter, loadSave, messagesOf, snapshotOf, walkTo, walkThroughPortal } from './support'
 
 test('v8 角色帶滿殘芯入港，回灰冠堡交件後可接港口任務，重載不重複發獎', async ({ page }) => {
@@ -11,12 +12,12 @@ test('v8 角色帶滿殘芯入港，回灰冠堡交件後可接港口任務，�
   const legacy = zoneFixture('ashhunter', 'dim-temple')
   delete legacy.experienceCurveVersion
   await loadSave(page, {
-    ...legacy, character: { ...legacy.character, level: 50, highestLevel: 50, exp: 2_000_000, unspentPoints: 9 },
-    player: { mapId: 'temple', x: 12, y: 50 },
+    ...legacy, templeLayoutVersion: 1, character: { ...legacy.character, level: 50, highestLevel: 50, exp: 2_000_000, unspentPoints: 9 },
+    player: { mapId: 'temple', ...landing('port', 'temple') },
     inventory: { ...legacy.inventory, gold: 12_000, pack: [...legacy.inventory.pack, { itemId: 'dead-wick', quantity: 10 }] },
     quests: { ...legacy.quests, 'ashhunter-temple-wick': { state: 'active', kills: 0 } },
   })
-  await walkThroughPortal(page, { x: 12, y: 51 }, 'port')
+  await walkThroughPortal(page, gateTo('temple', 'port').at, 'port')
   await clickNpc(page, 'port-lamplighter')
   const dialog = page.getByRole('dialog', { name: '任務' })
   const salt = dialog.locator('[data-quest-id="ashhunter-salt-glass"]')

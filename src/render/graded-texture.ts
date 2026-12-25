@@ -37,11 +37,37 @@ export const coreGrade: Grade = {
     'props/watch-fire': [[.497, .25, .21, .235]],
   },
 }
+/** 熄燈聖殿 1F 外殿：暮紫灰金＋冷燭。 */
+export const templeGrade: Grade = {
+  name: 'temple', saturation: .52, multiply: ['#aba0b8', .90],
+  lit: {
+    'props/lamp': [[.4, .29, .1, .1], [.595, .443, .1, .1], [.4, .578, .1, .1]],
+    'props/watch-fire': [[.497, .25, .21, .235]],
+  },
+}
+/** 熄燈聖殿 2F 暗燭迴廊：暗青灰石板＋幽藍燭光。 */
+export const sanctumGrade: Grade = {
+  name: 'sanctum', saturation: .58, multiply: ['#7c8ca8', .92],
+  lit: {
+    'props/lamp': [[.4, .29, .1, .1], [.595, .443, .1, .1], [.4, .578, .1, .1]],
+    'props/watch-fire': [[.497, .25, .21, .235]],
+  },
+}
+/** 熄燈聖殿 3F 殘燼聖壇：黑曜金箔＋暗紅餘燼。 */
+export const altarGrade: Grade = {
+  name: 'altar', saturation: .55, multiply: ['#9e7678', .90],
+  lit: {
+    'props/watch-fire': [[.497, .25, .21, .235]],
+  },
+}
 
 export function floorGrade(id: string): Grade {
   if (id === 'shaft') return shaftGrade
   if (id === 'core') return coreGrade
   if (id === 'vault') return vaultGrade
+  if (id === 'temple') return templeGrade
+  if (id === 'sanctum') return sanctumGrade
+  if (id === 'altar') return altarGrade
   return cryptGrade
 }
 

@@ -31,3 +31,17 @@ test('改版前留在熄火礦坑的存檔載入後站在本層入口並看到�
   expect(await snapshotOf(page)).toMatchObject({ mapId: 'mine', player: landing('wastes', 'mine') })
   expect(await messagesOf(page)).not.toContain(notice)
 })
+
+test('改版前留在熄燈聖殿的存檔載入後站在本層入口並看到提示，重新載入後不再提示', async ({ page }) => {
+  const { templeLayoutVersion: _, ...old } = wardenSave({ player: { mapId: 'temple', x: 0, y: 0 } })
+  await loadSave(page, old)
+
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'temple', player: landing('canyon', 'temple') })
+  await expect.poll(() => messagesOf(page)).toContain(notice)
+
+  await page.reload()
+  await enterSelectedCharacter(page)
+  await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'temple', player: landing('canyon', 'temple') })
+  expect(await messagesOf(page)).not.toContain(notice)
+})

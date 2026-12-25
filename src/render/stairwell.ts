@@ -5,7 +5,7 @@ import type { StairwellPiece } from '../data/stairwell-piece'
 import { trainingZones } from '../data/zones'
 import { depthOf, project } from './iso'
 
-const floors = new Set(trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine').flatMap(zone => zone.maps.map(each => each.mapId)))
+const floors = new Set(trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple').flatMap(zone => zone.maps.map(each => each.mapId)))
 
 /** 嵌進牆裡的一座樓口；at 是切換點範圍的左上格。 */
 export interface Stairwell {

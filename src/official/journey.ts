@@ -1,3 +1,4 @@
+import { floorTheme } from '../render/floors'
 import { advice } from './region-advice'
 import { adventureClasses } from '../adventure'
 import { speedMultiplier } from '../core/speed'
@@ -54,7 +55,7 @@ function classFeature(id: string) {
 function regionFeature(zone: TrainingZone) {
   const town = settlementsOf(huntWorld).find(t => t.id === zone.settlement)!
   return `
-    <img class="journey-landscape" loading="lazy" src="/illustrations/maps/${zone.maps.at(-1)!.mapId}.png" alt="">
+    <img class="journey-landscape" loading="lazy" src="/illustrations/maps/${floorTheme(zone.maps.at(-1)!.mapId)}.png" alt="">
     <div class="journey-copy">
       <span>${town.name}　·　Lv. ${zone.levels.from}–${zone.levels.to}　·　${deathGradeLabels[zone.deathGrade]}</span>
       <h3>${zone.name}</h3>

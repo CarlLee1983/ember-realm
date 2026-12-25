@@ -124,7 +124,7 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     name: '熄燈聖殿',
     levels: { from: 41, to: 50 },
     settlement: 'ashen-keep',
-    maps: [{ mapId: 'temple' }],
+    maps: [{ mapId: 'temple' }, { mapId: 'sanctum' }, { mapId: 'altar' }],
     shallow: ['lamp-golem', 'ash-priest', 'wax-acolyte', 'psalm-moth', 'mirror-wisp', 'pearl-serpent', 'choir-skull', 'marble-hound'],
     deep: ['dimlight-knight', 'cinder-giant', 'shroud-dancer', 'relic-thief', 'bell-titan', 'eclipse-scribe', 'altar-griffin', 'fallen-gargoyle'],
     tame: [],

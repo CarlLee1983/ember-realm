@@ -35,8 +35,8 @@ export const portMap = parseMap(
     settlement: { id: 'port', name: '引燈港', teleportFee: 3000 },
     safeZone: [{ x: 0, y: 0, width: 28, height: 24 }],
     portals: [
-      { at: { x: 11, y: 0 }, to: 'temple', arrival: { x: 11, y: 50 } },
-      { at: { x: 12, y: 0 }, to: 'temple', arrival: { x: 12, y: 50 } },
+      { at: { x: 11, y: 0 }, to: 'temple', arrival: { x: 47, y: 94 } },
+      { at: { x: 12, y: 0 }, to: 'temple', arrival: { x: 48, y: 94 } },
       { at: { x: 11, y: 23 }, to: 'shoal', arrival: { x: 11, y: 1 } },
       { at: { x: 12, y: 23 }, to: 'shoal', arrival: { x: 12, y: 1 } },
     ],

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dungeonLayoutVersion, mineLayoutVersion, saveVersion } from '../src/core/save'
+import { dungeonLayoutVersion, mineLayoutVersion, saveVersion, templeLayoutVersion } from '../src/core/save'
 import { nextTo } from '../src/core/test-places'
 import { enterSelectedCharacter, clickTile, emptyHotbar, noGear, snapshotOf, starterSkills } from './support'
 
@@ -27,6 +27,7 @@ const saveOf = (player: { mapId: string; x: number; y: number }, character: Reco
   version: saveVersion,
   dungeonLayoutVersion,
   mineLayoutVersion,
+  templeLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character,
   player,
