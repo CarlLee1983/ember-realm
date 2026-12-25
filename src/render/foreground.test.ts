@@ -61,3 +61,21 @@ test('牆頂的陳設跟著牆淡出，牆本身在鏡頭外時也一樣', () =>
   expect(torch.visible).toBe(true)
   expect(torch.alpha).toBe(.25)
 })
+
+test('同一群組的任一片擋到人，整組一起淡出，別的群組不受影響', () => {
+  const gate = {}, other = {}
+  const post = wallAt(20, 20), arch = wallAt(24, 16), far = wallAt(24, 16)
+  const pieces = [{ image: post, group: gate }, { image: arch, group: gate }, { image: far, group: other }]
+  updateForeground(pieces, [project({ x: 19, y: 19 })], onWall)
+  expect([post.alpha, arch.alpha, far.alpha]).toEqual([.25, .25, 1])
+  updateForeground(pieces, [], onWall)
+  expect([post.alpha, arch.alpha]).toEqual([1, 1])
+})
+
+test('擋到人的那一片在鏡頭外，同組看得到的片仍然淡出', () => {
+  const gate = {}
+  const wall = wallAt(20, 20), top = { ...wallAt(20, 20), y: 400, displayHeight: 40, originY: .84 }
+  updateForeground([{ image: wall, group: gate }, { image: top, group: gate }], [project({ x: 19, y: 19 })], { x: -480, y: -100 })
+  expect(wall.visible).toBe(false)
+  expect(top.alpha).toBe(.25)
+})

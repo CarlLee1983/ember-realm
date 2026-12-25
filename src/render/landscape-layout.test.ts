@@ -4,10 +4,12 @@ import { isWalkable, type Point } from '../core/map'
 import { outdoorRegions, physicalMap, toWorld, withOverland } from '../core/overland'
 import { world } from '../data/world'
 import { blockFloors } from '../data/art'
-import { LandscapeLayout, paintExterior } from './landscape-layout'
+import { LandscapeLayout, paintExterior, paintReefs, withCoast, type LandscapeSection } from './landscape-layout'
+import { seaMarks } from './map-decor'
+import { planWatercourses } from './watercourse'
 import { LandscapePaint } from './landscape-mix'
 import { span } from './landscape-stream'
-import { project } from './iso'
+import { project, unproject } from './iso'
 
 test('整片大陸的實體建物與副本門由唯一區塊擁有，城門新路不放回原有石牆', () => {
   const outdoors = withOverland(world)
@@ -134,7 +136,7 @@ test('爐火鎮西側的岩坡向外展寬後收窄，草叢接上外側樹林',
 test('外圍岩叢跨區塊接續，兩段聯外道路與鄰近通行格都不被遮住', () => {
   const draw = exteriorScene()
   const outdoors = withOverland(world)
-  for (const road of [toWorld(outdoors, 'town', { x: 1, y: 9 }), toWorld(outdoors, 'shoal', { x: 13, y: 36 })]) {
+  for (const road of [toWorld(outdoors, 'town', { x: 1, y: 9 }), toWorld(outdoors, 'field', { x: 41, y: 1 })]) {
     const p = project(road)
     const { sprites } = draw(Math.floor(p.x / span) * span, Math.floor(p.y / span) * span)
     expect(sprites.some(s => s.key === 'props/ridge-growth')).toBe(true)
@@ -147,4 +149,80 @@ test('外圍岩叢跨區塊接續，兩段聯外道路與鄰近通行格都不�
   const left = crossing(edge - span)
   expect(left.some(s => s.key === 'props/ridge-growth')).toBe(true)
   expect(crossing(edge)).toEqual(left)
+})
+
+test('海岸地區外圍畫成海，內陸地區外圍仍是峭壁', () => {
+  const outdoors = withOverland(world)
+  const map = physicalMap(outdoors, 'town')
+  const shore = withCoast(outdoors, map)
+  // 水岸快取以 terrain 為鍵，回戶外要拿到同一份。
+  expect(withCoast(outdoors, map).terrain).toBe(shore.terrain)
+  const kind = (id: string, x: number, y: number) => {
+    const tile = toWorld(outdoors, id, { x, y })
+    return shore.terrain[tile.y]?.[tile.x]
+  }
+  // 引燈港東側、鹽風灘與船塢之間的圖外格。
+  expect(kind('port', 30, 5)).toBe('water')
+  expect(kind('dock', 48, 10)).toBe('water')
+  // 爐火鎮西側與高地北側。
+  expect(kind('town', -2, 10)).toBe('cliff')
+  expect(kind('highlands', 40, -0)).toBe(world.maps.highlands.terrain[0][40])
+  expect(shore.terrain[0]).not.toContain('water')
+})
+
+test('圖外的海超出實體圖也畫成水，不再長岩叢', () => {
+  const outdoors = withOverland(world)
+  const shore = withCoast(outdoors, physicalMap(outdoors, 'town'))
+  const layout = new LandscapeLayout(outdoors, shore)
+  // 船塢西側棧橋外，超出大陸左緣。
+  const tile = toWorld(outdoors, 'dock', { x: -4, y: 17 })
+  const p = project(tile)
+  const section = layout.section({ x: Math.floor(p.x / span) * span, y: Math.floor(p.y / span) * span })
+  expect(section.ground.find(cell => cell.tile.x === tile.x && cell.tile.y === tile.y)).toMatchObject({ id: 'dock', terrain: 'water', owned: true })
+  expect(section.exterior.filter(t => t.x === tile.x && t.y === tile.y)).toEqual([])
+  // 超出實體圖的海格不另外描一片水塘。
+  const inside = section.ground.filter(cell => shore.terrain[cell.tile.y]?.[cell.tile.x] !== undefined)
+  expect(planWatercourses(shore, section.ground)).toEqual(planWatercourses(shore, inside))
+})
+
+test('外海礁岩離可走格至少四格、離海上物件至少五格', () => {
+  const outdoors = withOverland(world)
+  const map = withCoast(outdoors, physicalMap(outdoors, 'town'))
+  const layout = new LandscapeLayout(outdoors, map)
+  const marks = ['port', 'shoal', 'dock'].flatMap(id => seaMarks(id).map(mark => toWorld(outdoors, id, mark)))
+  const rocks: { x: number; y: number }[] = []
+  let at = { x: 0, y: 0 }
+  const ctx = {
+    save() {}, restore() {}, scale() {},
+    translate: (x: number, y: number) => { at = { x, y } },
+    drawImage: () => { rocks.push(unproject(at)) },
+  } as unknown as CanvasRenderingContext2D
+  // 掃過三張海岸圖周圍的每一塊畫布。
+  const chunks = new Map<string, { x: number; y: number }>()
+  for (const id of ['port', 'shoal', 'dock']) {
+    for (let y = -4; y < world.maps[id].height + 4; y += 3) {
+      for (let x = -4; x < world.maps[id].width + 4; x += 3) {
+        const p = project(toWorld(outdoors, id, { x, y }))
+        const chunk = { x: Math.floor(p.x / span) * span, y: Math.floor(p.y / span) * span }
+        chunks.set(`${chunk.x},${chunk.y}`, chunk)
+      }
+    }
+  }
+  for (const chunk of chunks.values()) {
+    paintReefs(ctx, layout.section(chunk), outdoors, map, () => ({ width: 1536, height: 768 }) as HTMLImageElement)
+  }
+  expect(rocks.length).toBeGreaterThan(5)
+  for (const rock of rocks) {
+    for (let dx = -3; dx <= 3; dx++) {
+      for (let dy = -3; dy <= 3; dy++) expect(isWalkable(map, { x: rock.x + dx, y: rock.y + dy })).toBe(false)
+    }
+    for (const mark of marks) expect(Math.max(Math.abs(mark.x - rock.x), Math.abs(mark.y - rock.y))).toBeGreaterThanOrEqual(5)
+  }
+  // 現有海岸的陸地周圍剛好沒有候選礁岩，另在一顆礁岩三格外放一塊陸地。
+  const rock = rocks.find(at => map.terrain[at.y]?.[at.x + 3] !== undefined)!
+  const terrain = map.terrain.map((row, y) => row.map((kind, x) => (x === rock.x + 3 && y === rock.y ? 'stone' as const : kind)))
+  const before = rocks.length
+  paintReefs(ctx, { sea: [rock] } as unknown as LandscapeSection, outdoors, { ...map, terrain },
+    () => ({ width: 1536, height: 768 }) as HTMLImageElement)
+  expect(rocks.length).toBe(before)
 })

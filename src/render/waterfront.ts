@@ -44,12 +44,16 @@ export function isPier(map: GameMap, tile: Tile) {
     && [1, -1].some(x => at(x, -1) === 'water' || at(x, 1) === 'water')
 }
 
+/** 引燈港東側突堤的盡頭，船夫站的地方。 */
+const isJetty = (x: number, y: number) => x >= 21 && y >= 10 && y <= 14
+
 /** 木板連續取材，橋下與船底先投影到水面。只有朝向鏡頭的臨水側露出橫梁。 */
 export function paintWaterfront(ctx: CanvasRenderingContext2D, map: GameMap, ground: LandscapeSection['ground'],
   image: (key: string) => HTMLImageElement) {
   const piers = ground.filter(({ id, terrain, tile, local: { x, y } }) => {
-    if (id === 'dock') return terrain === 'stone' && x < 4 && y === 17
-    if (id === 'port') return y >= 21 && (terrain === 'stone' || terrain === 'road')
+    // 船塢棧橋過了回燈塔入口再伸到礁岩。
+    if (id === 'dock') return y === 17 && x >= -2 && x < 4 && terrain === (x > 0 ? 'stone' : 'water')
+    if (id === 'port') return (y >= 21 && (terrain === 'stone' || terrain === 'road')) || (terrain === 'stone' && isJetty(x, y))
     return id === 'ferry' && terrain === 'road' && isPier(map, tile)
   })
   if (!piers.length) return
@@ -85,9 +89,9 @@ export function paintWaterfront(ctx: CanvasRenderingContext2D, map: GameMap, gro
       })
     }
   }
-  for (const { tile, local } of piers) {
+  for (const { id, tile, local } of piers) {
     const { x, y } = project(tile)
-    const east = local.x >= 36
+    const east = local.x >= 36 || (id === 'port' && isJetty(local.x, local.y))
     const u = east ? tile.y : tile.x, v = east ? -tile.x : tile.y
     const w = wood.width / 4, h = wood.height / 3
     ctx.save()
