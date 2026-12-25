@@ -82,6 +82,17 @@ class Launcher(unittest.TestCase):
         for folder in ("other", "spells/other"):
             self.assertEqual(self.request(f"/audio/{folder}/cast-fire.ogg")[0], 404)
 
+    def test_cave_images_use_only_the_named_cave_directory(self):
+        for folder in ("detail/caves/foundry", "detail/other/foundry", "detail/caves/foundry/other", "detail/caves"):
+            path = self.dist / folder
+            path.mkdir(parents=True, exist_ok=True)
+            (path / "-4_4.webp").write_bytes(b"RIFFcave")
+        self.start()
+        status, data, headers = self.request("/detail/caves/foundry/-4_4.webp")
+        self.assertEqual((status, data, headers.get_content_type()), (200, b"RIFFcave", "image/webp"))
+        for folder in ("detail/other/foundry", "detail/caves/foundry/other", "detail/caves"):
+            self.assertEqual(self.request(f"/{folder}/-4_4.webp")[0], 404)
+
     def test_local_only_and_no_filesystem_fallback(self):
         (self.dist / ".env").write_text("secret")
         self.start()
