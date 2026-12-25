@@ -1,0 +1,153 @@
+import { isWalkable, type Portal, type Tile } from './map'
+import { chebyshev } from './sight'
+import type { TrainingZone } from '../data/zones'
+import { mapOf, type MapId, type World } from './world'
+import { localZoneAt } from './zones'
+
+export interface RouteQuery {
+  readonly from: { readonly mapId: MapId; readonly at: Tile }
+  /** at 省略時以走進這張圖為終點。 */
+  readonly to: { readonly mapId: MapId; readonly at?: Tile }
+  readonly level: number
+}
+
+/** 路線上要走到的一個場景切換點，座標都是各圖的當地座標。 */
+export interface RouteLeg extends Portal {
+  readonly mapId: MapId
+}
+
+export interface Route {
+  /** 依序要走到的切換點；起點已經在目的地圖上、不必換圖時是空的。 */
+  readonly legs: readonly RouteLeg[]
+  readonly steps: number
+  /** 不得不穿過的越級練功區（等級段下限高於角色等級），依經過順序。 */
+  readonly crossed: readonly TrainingZone[]
+}
+
+interface Node {
+  readonly mapId: MapId
+  readonly at: Tile
+  /** 到這裡為止踏過的越級格數。 */
+  readonly over: number
+  readonly steps: number
+  /** 這一格所在的越級練功區。 */
+  readonly zone?: TrainingZone
+  readonly previous?: Node
+  /** 走到這一格用掉的切換點；一般走路沒有。 */
+  readonly leg?: RouteLeg
+}
+
+const directions = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const
+
+/**
+ * 相鄰戶外圖的成對切換點跨界時還要走的步數（踩到對面的回程切換點、再到落腳點）；換場景的切換點是瞬間的。
+ * 依大陸擺放位置算而不看有沒有拼成共用地形，兩種世界的步數才一致。
+ */
+function crossingSteps(world: World, mapId: MapId, portal: Portal): number {
+  const from = world.outdoors?.[mapId]
+  const to = world.outdoors?.[portal.to]
+  if (!from || !to) return 0
+  return chebyshev({ x: from.x + portal.at.x, y: from.y + portal.at.y }, { x: to.x + portal.arrival.x, y: to.y + portal.arrival.y })
+}
+
+/** 目的地本身所在的區。沒指定落點時，整張圖只屬於一區才算得出來；分屬兩區的圖由走進去的那一格決定。 */
+function destinationZone(world: World, { mapId, at }: RouteQuery['to']): TrainingZone | undefined {
+  if (at) return localZoneAt(world, mapId, at)
+  const [only, ...others] = world.zones.filter(zone => zone.maps.some(entry => entry.mapId === mapId))
+  return others.length ? undefined : only
+}
+
+/** 一張圖上的找路狀態；每次查詢各建一份，格子用 y * width + x 編號。 */
+function areaOf(world: World, mapId: MapId, avoided: (zone: TrainingZone) => boolean) {
+  const map = mapOf(world, mapId)
+  const index = ({ x, y }: Tile) => y * map.width + x
+  const npcs = new Set(map.npcs.map(npc => index(npc.at)))
+  return {
+    mapId,
+    index,
+    passable: (tile: Tile) => isWalkable(map, tile) && !npcs.has(index(tile)),
+    portals: new Map(map.portals.map(portal => [index(portal.at), portal])),
+    /** 整張圖沒有要避開的區時不必逐格查（平衡模擬大量呼叫，查區是主要成本）。 */
+    risky: world.zones.some(zone => avoided(zone) && zone.maps.some(entry => entry.mapId === mapId)),
+    zones: new Map<number, TrainingZone | undefined>(),
+    best: new Map<number, Node>(),
+  }
+}
+
+/**
+ * 不越級又走路步數最短的路：八方向、不切牆角，和遊戲尋路一致。避不開越級區時，取越級格數最少、同數再取步數最短的。
+ * 走不到是 null。
+ */
+export function findRoute(world: World, { from, to, level }: RouteQuery): Route | null {
+  const exempt = [localZoneAt(world, from.mapId, from.at), destinationZone(world, to)]
+  const avoided = (zone: TrainingZone) => zone.levels.from > level && !exempt.includes(zone)
+  const areas = new Map<MapId, ReturnType<typeof areaOf>>()
+  const areaFor = (mapId: MapId) => {
+    const area = areas.get(mapId) ?? areaOf(world, mapId, avoided)
+    areas.set(mapId, area)
+    return area
+  }
+  const overZone = (area: ReturnType<typeof areaOf>, at: Tile) => {
+    if (!area.risky) return undefined
+    const key = area.index(at)
+    if (!area.zones.has(key)) {
+      const zone = localZoneAt(world, area.mapId, at)
+      area.zones.set(key, zone && avoided(zone) ? zone : undefined)
+    }
+    return area.zones.get(key)
+  }
+  /** 依越級格數、再依步數分桶的待走清單：兩者每次只加 0 到數步，不必用堆積。 */
+  const queue: Node[][][] = []
+  /** tiles 是走這一段踏過的格數。 */
+  const visit = (previous: Node, mapId: MapId, at: Tile, steps: number, tiles: number, leg?: RouteLeg) => {
+    const area = areaFor(mapId)
+    const key = area.index(at)
+    const zone = overZone(area, at)
+    const over = previous.over + (zone ? tiles : 0)
+    const total = previous.steps + steps
+    const known = area.best.get(key)
+    if (known && (known.over < over || (known.over === over && known.steps <= total))) return
+    const node = { mapId, at, over, steps: total, zone, previous, leg }
+    area.best.set(key, node)
+    ;((queue[over] ??= [])[total] ??= []).push(node)
+  }
+  const start: Node = { ...from, over: 0, steps: 0 }
+  areaFor(from.mapId).best.set(areaFor(from.mapId).index(from.at), start)
+  queue[0] = [[start]]
+  for (let over = 0; over < queue.length; over += 1) {
+    const layer = queue[over] ?? []
+    for (let steps = 0; steps < layer.length; steps += 1) {
+      for (const node of layer[steps] ?? []) {
+        const { mapId, at } = node
+        const area = areaFor(mapId)
+        const key = area.index(at)
+        if (area.best.get(key) !== node) continue
+        if (mapId === to.mapId && (!to.at || (at.x === to.at.x && at.y === to.at.y))) return routeTo(node)
+        const portal = area.portals.get(key)
+        if (portal) {
+          const crossing = crossingSteps(world, mapId, portal)
+          // 換場景只踏到落腳點一格；戶外接道踏過的格子都在對面。
+          visit(node, portal.to, portal.arrival, crossing, Math.max(1, crossing), { mapId, ...portal })
+          // 踩上切換點就換圖，不能穿過它；只有起點本來就站在上面時還能走開。
+          if (node.previous) continue
+        }
+        for (const [dx, dy] of directions) {
+          const next = { x: at.x + dx, y: at.y + dy }
+          if (!area.passable(next) || !area.passable({ x: next.x, y: at.y }) || !area.passable({ x: at.x, y: next.y })) continue
+          visit(node, mapId, next, 1, 1)
+        }
+      }
+    }
+  }
+  return null
+}
+
+function routeTo(goal: Node): Route {
+  const legs: RouteLeg[] = []
+  const zones: TrainingZone[] = []
+  for (let node: Node | undefined = goal; node; node = node.previous) {
+    if (node.leg) legs.unshift(node.leg)
+    if (node.zone) zones.unshift(node.zone)
+  }
+  return { legs, steps: goal.steps, crossed: [...new Set(zones)] }
+}

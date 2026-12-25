@@ -16,8 +16,10 @@ import { createTownActions } from './balance-bot-town'
 import { satietyRules } from '../data/satiety'
 import { monsterKinds } from '../data/monsters'
 import { weaponSlotId } from '../data/equipment'
-import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, nextPortal, potionCount, pointPlan, usableBy, type Tile } from './balance-bot-support'
+import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, withoutBackDoors, potionCount, pointPlan, usableBy, type Tile } from './balance-bot-support'
 import { createBalanceGame } from './balance-game'
+import { sameSpace, toLocal, toWorld } from './overland'
+import { findRoute } from './route'
 import { zoneFixture } from './balance-fixture'
 import { emptyTimeUse, timeUseOf, type TimeUse } from './balance-bot-time'
 import { earnedLevelPoints } from './character'
@@ -134,6 +136,23 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const bossZone = () => (bossIndex >= 0 ? trainingZones[bossIndex] : undefined)
 
   const inSettlement = (mapId: string) => world.maps[mapId]?.settlement !== undefined
+  /** 一局裡世界不變，同一格、同一目的地、同一等級的結果只算一次（平衡模擬反覆從落腳點與商人旁出發）。 */
+  const heads = new Map<string, Tile>()
+  /** 往目的地圖走時下一步要點的格子。 */
+  function headFor(snap: Snapshot, mapId: string): Tile {
+    const from = { mapId: snap.mapId, at: toLocal(world, snap.mapId, tileOf(snap.player)) }
+    const query = { from, to: { mapId }, level: snap.character?.level ?? 1 }
+    const key = [from.mapId, from.at.x, from.at.y, mapId, query.level].join()
+    const known = heads.get(key)
+    if (known) return known
+    // 只有後門到得了的地方（熄燈聖殿南門是去引燈港的唯一通路）才用完整的世界再找。
+    const leg = (findRoute(withoutBackDoors(world), query) ?? findRoute(world, query))?.legs[0]
+    if (!leg) throw new Error('走不到 ' + mapId)
+    // 戶外接道在拼接地形上沒有切換點，走到切換點那格不會換圖，要走到對面的落腳點。
+    const head = sameSpace(world, leg.mapId, leg.to) ? toWorld(world, leg.to, leg.arrival) : toWorld(world, leg.mapId, leg.at)
+    heads.set(key, head)
+    return head
+  }
   /** 玩家目前位置綁定的據點所在的地圖：補給與休息要走回去的地方。 */
   const homeMapOf = (snap: Snapshot) => settlementsOf(world).find(settlement => settlement.id === snap.boundSettlement)?.mapId ?? world.start
   const send = (command: Parameters<Game['dispatch']>[0]) => game.dispatch(command).ok
@@ -308,7 +327,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (canRestockArrows && arrows === 0) {
       walkingToTown = true
       if (snap.inventory.pack.some(entry => items[entry.item.id]?.use?.kind === 'return-to-settlement')) send({ type: 'return-to-settlement' })
-      else if (snap.player.destination === null) send({ type: 'move', to: nextPortal(world, snap.mapId, homeMapOf(snap)) })
+      else if (snap.player.destination === null) send({ type: 'move', to: headFor(snap, homeMapOf(snap)) })
       return
     }
     const nearest = <T extends Tile>(list: readonly T[]) => [...list].sort((a, b) => distance(a, here) - distance(b, here))[0]
@@ -356,7 +375,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       if (!rested(hpRatio, mpRatio) && snap.inventory.load === 'normal') return
       if (snap.player.destination === null) {
         huntWalkTarget = destinationMap(game.snapshot(), c.level)
-        send({ type: 'move', to: nextPortal(world, snap.mapId, huntWalkTarget) })
+        send({ type: 'move', to: headFor(snap, huntWalkTarget) })
       }
       return
     }
@@ -396,7 +415,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const questReady = boss === undefined && town.questReady(snap, peek())
     if (bagTrip || noPotions || noFood || lowOnArrows || bossRestock || questReady) {
       walkingToTown = true
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(world, snap.mapId, homeMapOf(snap)) })
+      if (snap.player.destination === null) send({ type: 'move', to: headFor(snap, homeMapOf(snap)) })
       return
     }
     // 負重超過一半（heavy）時自然回復停止，休息永遠等不到補血，所以只在負重正常時休息。
@@ -405,7 +424,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     if (snap.mapId !== targetMap) {
       // 走到一半升級會換更深的目的地圖。
       if (huntWalkTarget !== null) huntWalkTarget = targetMap
-      if (snap.player.destination === null) send({ type: 'move', to: nextPortal(world, snap.mapId, targetMap) })
+      if (snap.player.destination === null) send({ type: 'move', to: headFor(snap, targetMap) })
       return
     }
     if (boss) {
