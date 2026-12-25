@@ -11,7 +11,7 @@ export interface Landmark {
   crossing?: Tile
 }
 
-const terrain: Record<Terrain,string> = {
+export const terrainColors: Record<Terrain,string> = {
   grass:'#b6b77d',road:'#ffde94',water:'#578886',building:'#674831',stone:'#cbb68e',ash:'#c1936d',
   rubble:'#b99873',ruin:'#554334',pit:'#473329',mud:'#969961',cliff:'#654532',vein:'#685046',
 }
@@ -30,8 +30,8 @@ interface ChartOptions {
 }
 
 export function drawChart(root:HTMLElement, {name,map,marks,dungeon,here,monsters,route,destination,choose,walk}:ChartOptions) {
-  const colors = dungeon ? { ...terrain, building:'#393338', stone:'#d3c1a3', road:'#ffdb84',
-    pit:'#191820', ruin:'#62535a', vein:'#436675' } : terrain
+  const colors = dungeon ? { ...terrainColors, building:'#393338', stone:'#d3c1a3', road:'#ffdb84',
+    pit:'#191820', ruin:'#62535a', vein:'#436675' } : terrainColors
   const painted = !dungeon && !map.settlement
   let edges = ''
   const tiles = new Map<Terrain,string>()

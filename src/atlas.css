@@ -78,6 +78,31 @@ dialog.ember-atlas[open] {display:grid}
 .ember-atlas .legend .wildlife {color:#8e2e16}
 .ember-atlas .legend span:last-child {color:#53331b}
 .ember-atlas output {border-top:1px solid #936834;margin-top:10px;padding-top:9px;font-weight:600}
+.ember-atlas svg.continent {filter:none;user-select:none}
+.ember-atlas .continent-town {fill:#3b241533;stroke:#3b2415;stroke-width:1.4}
+.ember-atlas .continent-sea {fill:none;stroke:#1d5f8a;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.ember-atlas .continent-door {fill:#125452;stroke:#fff1c7;stroke-width:1.2}
+.ember-atlas .continent-leaders {stroke:#3b2415;stroke-width:1;fill:#3b2415;pointer-events:none}
+.ember-atlas .continent-label rect {fill:#fff0cceb;stroke:#7d5a2e;stroke-width:1}
+.ember-atlas .continent-label text {fill:#2c1a0c;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.ember-atlas .continent-label[data-kind=settlement] rect {fill:#3b2415;stroke:#ffd481}
+.ember-atlas .continent-label[data-kind=settlement] text {fill:#ffe6b0}
+.ember-atlas .continent-label[data-kind=entrance] rect {fill:#123f3e;stroke:#fff1c7}
+.ember-atlas .continent-label[data-kind=entrance] text {fill:#e5f7ee}
+.ember-atlas .continent-label:hover rect,.ember-atlas .continent-label.selected rect,.ember-atlas .continent-door.selected {stroke:#e0481a;stroke-width:2.5}
+.ember-atlas .continent-town.selected {stroke:#e0481a;stroke-width:3}
+.ember-atlas .continent-self {pointer-events:none}
+.ember-atlas .continent-self circle {fill:#fff9df;stroke:#173b34;stroke-width:.14}
+.ember-atlas .continent-self path {fill:#008878;stroke:#003731;stroke-width:.1}
+/* 選擇器多疊一層 .legend：單區頁圖例依順序上色的規則不能蓋到這裡。 */
+.ember-atlas .legend.continent-legend span {color:#53331b}
+.ember-atlas .legend.continent-legend span:not(.key-self)::before {content:"";display:inline-block;width:18px;height:6px;margin-right:5px;vertical-align:middle}
+.ember-atlas .legend.continent-legend .key-self {color:#00695c}
+.ember-atlas .legend.continent-legend .key-town::before {height:10px;width:14px;border:1.5px solid #3b2415;background:#3b241533}
+.ember-atlas .legend.continent-legend .key-road::before {background:#fff1ad;border:1px solid #4a2c10;height:8px}
+.ember-atlas .legend.continent-legend .key-trail::before {background:#a8341a;height:4px}
+.ember-atlas .legend.continent-legend .key-door::before {background:#125452;width:10px;height:10px}
+.ember-atlas .legend.continent-legend .key-sea::before {height:0;border-top:2px dashed #1d5f8a}
 .ember-atlas h4 {margin:10px 4px 8px;color:#dfb778;font-weight:600;letter-spacing:.1em}
 .ember-atlas aside button {width:100%;display:flex;align-items:center;gap:7px;padding:7px;margin:4px 0}
 .ember-atlas aside small {margin-left:auto;font-size:12px;color:#ceb994}
