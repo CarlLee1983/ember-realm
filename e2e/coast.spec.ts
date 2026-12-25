@@ -140,12 +140,12 @@ function expedition(mapId: 'dock' | 'sluice' | 'tower', x: number, y: number) {
   }
 }
 
-for (const [dockX, sluiceX, width, height] of [[11, 23, 1280, 720], [12, 24, 960, 540]]) {
+for (const [dockX, sluiceX, width, height] of [[38, 23, 1280, 720], [39, 24, 960, 540]]) {
   test(`從船塢第 ${dockX} 欄進危險區，水道第 ${sluiceX} 欄重載後帶同伴原路返回`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await loadSave(page, expedition('dock', dockX, 38))
+    await loadSave(page, expedition('dock', dockX, 31))
     expect(await snapshotOf(page)).toMatchObject({ mapId: 'dock', deathGrade: 'normal', character: { level: 55 } })
-    await walkThroughPortal(page, { x: dockX, y: 39 }, 'sluice')
+    await walkThroughPortal(page, { x: dockX, y: 32 }, 'sluice')
     await expect.poll(() => messagesOf(page)).toContain('進入逆潮水道　·　危險區')
     expect((await snapshotOf(page)).player).toMatchObject({ x: sluiceX, y: 1 })
     await page.reload()
@@ -156,7 +156,8 @@ for (const [dockX, sluiceX, width, height] of [[11, 23, 1280, 720], [12, 24, 960
       companions: [{ kind: 'merc-port-arbalist', pending: false }],
     })
     await walkThroughPortal(page, { x: sluiceX, y: 0 }, 'dock')
-    expect(await snapshotOf(page)).toMatchObject({ player: { x: dockX, y: 38 }, deathGrade: 'normal' })
+    // 船塢是大陸的一塊，快照用大陸座標。
+    expect(await snapshotOf(page)).toMatchObject({ player: await worldPoint(page, 'dock', { x: dockX, y: 31 }), deathGrade: 'normal' })
   })
 }
 

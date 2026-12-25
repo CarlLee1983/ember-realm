@@ -35,7 +35,7 @@ export const world: World = {
     town: { x: 90, y: 4 }, field: { x: 60, y: 24 }, highlands: { x: 132, y: 0 },
     ferry: { x: 84, y: 106 }, wastes: { x: 84, y: 130 }, keep: { x: 182, y: 120 },
     marsh: { x: 150, y: 66 }, canyon: { x: 182, y: 146 },
-    'wastes-west': { x: 42, y: 114 }, shoal: { x: 0, y: 122 }, port: { x: 2, y: 160 },
+    'wastes-west': { x: 42, y: 114 }, shoal: { x: 0, y: 122 }, port: { x: 2, y: 160 }, dock: { x: 2, y: 184 },
   },
   start: 'town',
   zones: trainingZones,

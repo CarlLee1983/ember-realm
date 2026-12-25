@@ -61,7 +61,7 @@ function woodAt(id: string) {
   let pos = { x: 0, y: 0 }
   const noop = () => {}
   const ctx = {
-    save: noop, restore: noop, transform: noop, rotate: noop,
+    save: noop, restore: noop, transform: noop, rotate: noop, fillRect: noop,
     translate: (x: number, y: number) => { pos = { x, y } },
     drawImage: (image: HTMLImageElement) => { if (image === wood) planks.push(pos) },
   } as unknown as CanvasRenderingContext2D
@@ -69,9 +69,10 @@ function woodAt(id: string) {
   return planks
 }
 
-test('船塢直橋十格木板直通兩個岔口，外舷保留原本的主路', () => {
+test('船塢西側一格寬的棧橋用三格木板伸到回燈塔入口', () => {
   const planks = woodAt('dock')
-  expect(planks).toHaveLength(10)
-  for (let y = 9; y < 19; y++) expect(planks).toContainEqual(project({ x: 11, y }))
+  for (const x of [1, 2, 3]) expect(planks).toContainEqual(project({ x, y: 17 }))
+  // 另有盡頭與南側臨水處的承梁。
+  expect(planks).toHaveLength(6)
 })
 

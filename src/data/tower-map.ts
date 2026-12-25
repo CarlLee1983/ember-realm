@@ -67,6 +67,8 @@ export const towerMap = parseMap(
     portals: [
       { at: { x: 11, y: 0 }, to: 'sluice', arrival: { x: 23, y: 38 } },
       { at: { x: 12, y: 0 }, to: 'sluice', arrival: { x: 24, y: 38 } },
+      // 北橋西角回船塢西側棧橋。這一格四周只通往橋面，走向別處不會經過。
+      { at: { x: 10, y: 1 }, to: 'dock', arrival: { x: 2, y: 17 } },
     ],
   },
 )

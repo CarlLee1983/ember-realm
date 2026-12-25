@@ -435,12 +435,16 @@ test('港心四座街廓的小攤位和陳設各不相同', () => {
   expect(new Set(props).size).toBe(8)
 })
 
-test('船塢直橋旁架弩，外舷沿船身繞行，斷錨標出船長支路', () => {
+test('船塢北段架弩，兩艘破船隔開棧道，斷錨標出船長支路', () => {
   const blocks = planLandmarks(world.maps.dock)
   const positions = (key: string) => blocks.filter(p => landmark('dock', p, p.size, '') === key).map(p => [p.x, p.y])
-  expect(positions('props/ballista')).toContainEqual([8, 14])
-  expect(positions('props/hull')).toContainEqual([13, 11])
-  expect(positions('props/anchor')).toContainEqual([20, 28])
+  expect(positions('props/ballista')).toEqual([[11, 11]])
+  expect(positions('props/hull')).toEqual([[20, 6], [15, 18]])
+  expect(positions('props/anchor')).toEqual([[29, 18]])
+  expect(positions('props/boathouse')).toEqual([[4, 27]])
+  expect(positions('props/ferry-cargo')).toEqual([[24, 11]])
+  expect(positions('props/net-rack')).toEqual([[31, 7], [16, 27]])
+  expect(positions('props/sea-lamp')).toEqual([[39, 9], [36, 27]])
 })
 
 test('逆潮水道兩道閘口分在交會前後，東西側留出通路', () => {
@@ -450,9 +454,9 @@ test('逆潮水道兩道閘口分在交會前後，東西側留出通路', () =>
   expect(gates.every(p => p.size === 3)).toBe(true)
 })
 
-test('船塢通往水道的兩格在換區前都預告死亡代價，回程和其他出口不誤報', () => {
-  const gates = world.maps.dock.portals.filter(p => p.to === 'sluice')
-  expect(gates).toHaveLength(2)
+test('船塢通往水道與回燈塔的切換點在換區前都預告死亡代價，回程和其他出口不誤報', () => {
+  const gates = world.maps.dock.portals.filter(p => p.to === 'sluice' || p.to === 'tower')
+  expect(gates).toHaveLength(3)
   for (const gate of gates) {
     const warning = portalWarning('dock', gate.to)
     expect(warning).toContain('危險區')
@@ -461,11 +465,12 @@ test('船塢通往水道的兩格在換區前都預告死亡代價，回程和�
     expect(warning).toContain('休閒模式不掉裝')
   }
   expect(portalWarning('sluice', 'dock')).toBeUndefined()
+  expect(portalWarning('tower', 'dock')).toBeUndefined()
   expect(portalWarning('dock', 'shoal')).toBeUndefined()
 })
 
 test('進閘前雙齒刻痕跨越兩欄，在水道入口復現，銅線沿兩條支渠落在石地', () => {
-  expect(channelInlays('dock').teeth).toContainEqual({ x: 11.5, y: 36 })
+  expect(channelInlays('dock').teeth).toContainEqual({ x: 38.5, y: 29 })
   const { teeth, lines } = channelInlays('sluice')
   expect(teeth).toContainEqual({ x: 23.5, y: 3 })
   expect(lines).toContainEqual([{ x: 13, y: 8 }, { x: 13, y: 17 }])

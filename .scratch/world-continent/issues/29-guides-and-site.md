@@ -20,3 +20,4 @@
 ## Comments
 
 - 2026-12-25 前面各票留下的過期文字：爐火鎮與餘燼渡、灰冠堡守衛的指路台詞；`src/official/journey.ts`、`region-advice.ts` 仍寫「從熄燈聖殿南門進引燈港」，`region-advice.ts` 另有寫死的荒原座標（91, 16）。
+- 2026-12-25 票 23 之後：`README.md:26`、`docs/開始遊戲.txt:59`、`src/official/region-advice.ts:13` 仍寫船塢的「直橋、外舷」。

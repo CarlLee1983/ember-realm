@@ -38,7 +38,7 @@ test('整片大陸的實體建物與副本門由唯一區塊擁有，城門新�
   expect(new Set(actual).size).toBe(actual.length)
   expect(actual.sort()).toEqual([...new Set(expected)].sort())
   expect(portals.sort()).toEqual(map.portals.map(p => p.to).sort())
-  expect(new Set(portals)).toEqual(new Set(['dock', 'dungeon', 'mine', 'temple']))
+  expect(new Set(portals)).toEqual(new Set(['dungeon', 'mine', 'sluice', 'temple', 'tower']))
 })
 
 /** 只記下畫布呼叫與參數；貼圖與子畫布都用名稱代表。 */
