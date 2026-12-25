@@ -10,7 +10,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 | --- | --- |
 | `pnpm run dev` | 開發伺服器（綁 127.0.0.1） |
 | `pnpm run build` | `tsc --noEmit` 型別檢查後 `vite build` |
-| `pnpm run build:web` | 建置遊戲與官網兩個入口到 `dist-web/`，再跑 `pnpm exec node --test tools/web-loading.test.mjs` 驗證直接開啟、載入及錯誤處理 |
+| `pnpm run build:web` | 建置遊戲與官網兩個入口到 `dist-web/`，不含測試；建置後另外執行 `pnpm exec node --test tools/web-loading.test.mjs` 驗證直接開啟、載入及錯誤處理 |
 | `pnpm test` | Vitest，只跑 `src/**/*.test.ts`，不含平衡模擬，約一分鐘內跑完，每次改動都跑 |
 | `pnpm run test:balance` | 按區平衡（`balance-cells-<職業>.slow.test.ts` 六個，每格 3 個種子），不在 `pnpm test`。改怪物、掉寶、地圖、曲線或戰鬥規則時只跑受影響的部分：`pnpm run test:balance -t 地城` 跑六職業的一區，`pnpm exec vitest run --config vite.slow.config.ts balance-cells-warden -t 地城` 跑單一職業的一區。發布前跑全部 |
 | `pnpm run test:balance-chain` | 整程平衡回歸（`balance-chain-<職業>.slow.test.ts` 六個：每職業固定種子 1 從 1 級走完八區；`balance-chain-extras.slow.test.ts`：守爐衛種子 1–4 的復原價格、據點抵達、強化、聲望），不在 `pnpm test`；調曲線、怪物、掉寶、價目之後與發布前跑 |
@@ -82,7 +82,7 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 
 ## 平衡
 
-- 內容資料（道具、怪物、掉寶表、商店價目、經驗曲線）已填成正式內容。練功區表在 `src/data/zones.ts`（單一來源，`World.zones`；核心經 `src/core/zones.ts` 讀，`content.test.ts`、`zones-content.test.ts`、`balance-bot.ts` 直接讀這份表）：每區 `{ id, name, levels: { from, to }, settlement, maps, shallow, deep, tame, boss, deathGrade }`——id、名稱、等級段、綁定的據點 id、佔用的地圖（`maps`，每筆 `{ mapId, rect? }`，兩區共用一張地圖時各帶互不重疊的區域矩形）、淺處與深處的一般怪物種類（`shallow`、`deep`，不含首領與溫馴生物）、溫馴生物（`tame`）、首領種類與死亡分級（`deathGrade`），沒有目標裝備清單。現有八區：近野外 1–5、野外深處 5–10、地城 10–15（綁定爐火鎮）、鏽蝕荒原 15–21、熄火礦坑 21–27（綁定餘燼渡）、灰沼 27–34、焦風峽谷 34–41、熄燈聖殿 41–50（綁定灰冠堡）；地城、熄火礦坑、熄燈聖殿是危險區，其餘一般；等級段是依實測決定的資料值，不是先訂好再湊，改曲線或怪物經驗後要重量。
+- 內容資料（道具、怪物、掉寶表、商店價目、經驗曲線）已填成正式內容。練功區表在 `src/data/zones.ts`（單一來源，`World.zones`；核心經 `src/core/zones.ts` 讀，`content.test.ts`、`zones-content.test.ts`、`balance-bot.ts` 直接讀這份表）：每區 `{ id, name, levels: { from, to }, settlement, maps, shallow, deep, tame, boss, deathGrade }`——id、名稱、等級段、綁定的據點 id、佔用的地圖（`maps`，每筆 `{ mapId, rect? }`，兩區共用一張地圖時各帶互不重疊的區域矩形）、淺處與深處的一般怪物種類（`shallow`、`deep`，不含首領與溫馴生物）、溫馴生物（`tame`）、首領種類與死亡分級（`deathGrade`），沒有目標裝備清單。現有十二區：近野外 1–5、野外深處 5–10、地城 10–15（綁定爐火鎮）、鏽蝕荒原 15–21、熄火礦坑 21–27（綁定餘燼渡）、灰沼 27–34、焦風峽谷 34–41、熄燈聖殿 41–50（綁定灰冠堡）、鹽風灘 50–55、折桅船塢 55–60、逆潮水道 60–65、回燈塔 65–70（綁定引燈港）；地城、熄火礦坑、熄燈聖殿、逆潮水道、回燈塔是危險區，其餘一般；等級段是依實測決定的資料值，不是先訂好再湊，改曲線或怪物經驗後要重量。
 - 目標裝備由掉寶表推導（`targetGearOf`，`src/core/target-gear.ts`，內容測試與 balance-bot 共用）：只在該區怪物（含首領）掉寶表出現、稀有度為稀有或史詩的武器與防具；稀有的由一般怪掉，史詩只由首領掉。結構規則由 `zones-content.test.ts` 用正式資料強制：每區至少兩件稀有、涵蓋六種武器類型、每個要材質的必要欄位（欄位資料的 `required` 旗標）都有輕材質的稀有件（所有職業都穿得了輕材質）、身體欄另有中與重材質各一件、每區每個職業每個必要欄位都有穿得了的稀有件、每區有武器與防具的史詩、最低等級（`minLevel`）落在該區等級段內、往深一區同武器類型與同（欄位加材質）組合的最強目標裝備主要數值嚴格更高（武器看武器攻擊、法杖看魔法傷害、防具看防禦）、第一區的稀有目標強過商店賣的同類。新增職業或武器類型時這些規則會自動要求補內容。目標裝備的時間窗口靠 `minLevel` 與條目比例調：機器人遇到還穿不上的裝備不會先帶著等（背包負重吃不消，獵燼者尤其），核心拒絕穿上就賣掉、升級後再撿，所以湊齊時間 ≈ 到達最高 `minLevel` 的時間加幾分鐘找齊。`minLevel` 落在該區等級段內（內容測試強制）；守爐衛用得了的武器與身體貼近等級段上緣，頭手腳放得更早，非守爐衛的武器放得更早，讓其他職業的前進不拖長；為了讓「到了等級就找得到」，守爐衛用得了的目標裝備在同區每一種怪都掉。逐區的比例與 `minLevel` 以 `src/data/` 為準，這裡不抄數字。
 - 經驗曲線（`src/core/experience.ts`，起點 1,500、轉折 40 級，99 級）。怪物經驗以基礎值寫在怪物資料（灰燼甲蟲 0.7，預設經驗倍率 10 後每隻 7 點），隨區域遞增；掉寶機率由稀有度基準加條目比例決定（見「掉寶機率與稀有度」），目標裝備的時間窗口靠最低等級與比例調（見上一條）。曲線字面值寫在 `progression.test.ts` 與 `death.test.ts`，改曲線要同步改。
 - `src/core/balance-bot.ts`（型別在 `balance-bot-types.ts`，出手條件與撿取判斷在 `balance-bot-loot.ts`，純函式輔助在 `balance-bot-support.ts`，裝備判斷在 `balance-bot-gear.ts`，回城買賣與強化在 `balance-bot-shop.ts`）是腳本化的「典型玩家」，只經核心入口（dispatch、advance、snapshot、drainEvents）玩：點最近打得動的怪（近戰傷害扣防禦後 40 秒內打得倒）、只撿金幣、缺的藥水、不超過 6 張的普通強化卷軸與比身上好的必要欄位裝備、血低喝藥、脫戰休息、垃圾重了或沒藥就走回據點賣貨補給、有升級點數就分配（不用餘燼精華與屬性重置道具）。走路、休息、往返據點的時間都由核心照實算。
