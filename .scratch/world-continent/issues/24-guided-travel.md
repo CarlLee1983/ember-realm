@@ -30,8 +30,9 @@
 - `e2e/stairs.spec.ts` 一條斷言改為「目的地是該樓口任一格」：引路走最近的那一格，原本固定第一格。
 - 世界地圖的路線文字改用 `findRoute` 的結果；沒有認得的路時顯示「目前沒有認得的路。」。
 - 找不到路回新的拒絕原因 `no-route`。
-- 製作追蹤的「走向」不是世界地圖引路，未帶 `guided`。
+- 製作追蹤的「走向」也是引路（審查後補上）：帶 `guided`，越級時那顆按鈕改成「仍要出發」再按才走；收合面板、換配方、換地圖就還原，同一串連點不算確認。
+- `e2e/field-guides.spec.ts`「點擊地形圖的牆面不會移動」原本在 HEAD 就紅：期望值是寫死的 `{x:20,y:9}`，實際收到大陸座標 (102, 35)，即點下的當地格 (18, 9)；改由 `toWorld` 換算。
 
 耗時：正式世界上一次 `planGuide` 約 1–45 毫秒（走不到時最長約 70 毫秒），預覽只在滑到新格子時算。
 
-驗證：`pnpm exec tsc --noEmit` 通過；`pnpm test` 238 檔 3250 支全過。E2E 跑 `guided-travel`、`stairs`、`field-guides`、`world`、`old-progress`、`teleport`、`compact-companions`、`dungeon-habitats`（最後兩支與重跑時，46201 被另一條線占用超過十分鐘，改用暫時設定在 46224 跑自己的 server，設定已刪）：只有 `field-guides.spec.ts:106`「點擊地形圖的牆面不會移動」失敗，未改程式的 HEAD 副本同樣失敗。`test:balance`、`test:slow`、全套 E2E 依指示未跑。
+驗證：`pnpm exec tsc --noEmit` 通過；`pnpm test` 238 檔 3250 支全過。E2E 跑 `guided-travel`、`stairs`、`field-guides`、`world`、`old-progress`、`teleport`、`compact-companions`、`dungeon-habitats`（最後兩支與重跑時，46201 被另一條線占用超過十分鐘，改用暫時設定在 46224 跑自己的 server，設定已刪）：當時只有 `field-guides.spec.ts` 那一支失敗（見上）。審查後再跑 `guided-travel`、`field-guides`、`expedition`、`pack-sale`、`coast`、`quick-deposit`：44 支全過。`test:balance`、`test:slow`、全套 E2E 依指示未跑。
