@@ -4,7 +4,7 @@
 
 **Blocked by:** 無（Wave 1 確認後可立即開始）
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 規格：[spec.md](../spec.md)
 

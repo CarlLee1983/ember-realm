@@ -1,7 +1,7 @@
 # 03: Wave 2 — 熄燈聖殿改造方案
 
 Type: grilling
-Status: ready-for-human
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -51,3 +51,7 @@ Blocked by: 01
 1. 熄燈聖殿採用 **選項 A（3 層）**還是 **選項 B（4 層）**？
 2. 10 隻四階化身獵物是否同意照淺／深屬性拆到三層各自的獨立死路／密殿（須同步更新 `hunts.ts` 的 `shallow` 分類）？
 3. `dead-wick` 任務道具掉落保持不變，或隨新樓層分布微調？
+
+## Answer
+
+2026-12-25 與使用者確認定案：採用**選項 A（拆 3 層石造聖殿迷宮：`96×96 / 96×96 / 72×72`）**，10 隻四階化身獵物分層疏散至獨立死路／密殿，1F 南門保留為獨立可封閉的水門玄關以相容 `world/continent`。

@@ -1,7 +1,7 @@
 # 02: Wave 1 — 熄火礦坑改造方案
 
 Type: grilling
-Status: ready-for-human
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -56,3 +56,7 @@ Blocked by: 01
 請使用者確認：
 1. 是否採 **選項 A（3 層 96×96 / 96×96 / 72×72）**？
 2. 確認後即可把 [dead-mine/spec.md](../dead-mine/spec.md) 由 `needs-triage` 推進至 `ready-for-agent` 並開工 Wave 1。
+
+## Answer
+
+2026-12-25 與使用者確認定案：採用**選項 A（保留 3 層擴大為 `96×96 / 96×96 / 72×72`）**，維持 `mine`、`shaft`、`core` 地圖 id 與 `mine-boss` 重生計時 id；[dead-mine/spec.md](../dead-mine/spec.md) 已推進至 `ready-for-agent`。

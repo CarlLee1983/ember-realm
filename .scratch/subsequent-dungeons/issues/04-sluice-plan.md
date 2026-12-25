@@ -1,7 +1,7 @@
 # 04: Wave 3 — 逆潮水道改造方案
 
 Type: grilling
-Status: ready-for-human
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -43,3 +43,7 @@ Blocked by: 01
 請使用者確認：
 1. 逆潮水道採用 **選項 A（2 層 80×80 / 64×64）**還是 **選項 B（單層 80×80）**？
 2. 選項 A 的情況下，1F 通往 `tower` 的門維持放在 1F（方便直達），還是移到 2F？
+
+## Answer
+
+2026-12-25 與使用者確認定案：採用**選項 A（2 層水閘迷宮：`80×80 / 64×64`）**，對外接點（`dock` 與 `tower`）維持於 1F，2F 深閘閥室坐鎮「閘心巨像」。

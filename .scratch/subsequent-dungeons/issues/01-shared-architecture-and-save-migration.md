@@ -1,7 +1,7 @@
 # 01: 跨座共用架構與存檔遷移
 
 Type: grilling
-Status: ready-for-human
+Status: resolved
 Blocked by: 無
 
 ## Question
@@ -60,3 +60,12 @@ Blocked by: 無
 1. 存檔遷移採用「四個獨立選填頂層欄位（`mineLayoutVersion` 等）」還是「`layoutVersions` 物件」？
 2. 移動提示是否沿用統一字句或改為包含地下城名稱？
 3. 回燈塔的向上樓口是否要納入 `foundStairs` 探索機制？
+
+## Answer
+
+2026-12-25 與使用者確認定案：
+
+- 存檔格局版本採**四個獨立選填頂層欄位**（`mineLayoutVersion` / `templeLayoutVersion` / `sluiceLayoutVersion` / `towerLayoutVersion`），維持 `saveVersion = 8`，與既有的 `dungeonLayoutVersion` 及連續大陸的 `continentLayoutVersion` 互不衝突。
+- 移動提示沿用 `layoutMoveNotice?: true`（多角色名冊各自保存，後選的角色仍看得到提示）。
+- `GameMap` 採用與 `world/explicit-entrances` 一致的選填 `entrance?: Tile` 欄位；搬移優先讀 `entrance`，缺省才回退舊表。
+- 回燈塔 1F–6F 上樓口規劃納入 `foundStairs`，支援 `stairsDirection: 'up'` 顯示「上樓口」文案（留待 Wave 4 實作）。

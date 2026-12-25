@@ -1,11 +1,8 @@
 # 熄火礦坑改成天堂地監規模：三層礦洞、礦軌混用與熔核首領房
 
-Status: needs-triage
+Status: ready-for-agent
 
 決策來源：[map.md](../map.md)、[01-shared-architecture-and-save-migration.md](../issues/01-shared-architecture-and-save-migration.md)、[02-dead-mine-plan.md](../issues/02-dead-mine-plan.md) 與 [06-continent-compatibility-contract.md](../issues/06-continent-compatibility-contract.md)。
-
-> [!NOTE]
-> 本規格草案預設採用 `issues/02` 的推薦方案（保留 3 層擴大為 96×96 / 96×96 / 72×72）與 `issues/01` 的獨立選填格局版本欄位（`mineLayoutVersion`）。待使用者確認拍板後，將 `Status:` 改為 `ready-for-agent` 再進入實作。
 
 ## Problem Statement
 
