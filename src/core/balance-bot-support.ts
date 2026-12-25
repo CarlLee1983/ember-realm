@@ -7,9 +7,10 @@ import type { TrainingZone } from '../data/zones'
 import { growthRules, mapAttributes, type Attributes, type DerivedStats } from './character'
 import type { Snapshot } from './game'
 import type { ItemInfo } from './items'
-import { connectionsFrom } from './overland'
+import type { Portal } from './map'
+import { chebyshev } from './sight'
 import { zoneMonsters } from './zones'
-import type { World } from './world'
+import { mapOf, type MapId, type World } from './world'
 
 /** 平衡模擬腳本的純函式輔助（與 balance-bot.ts 同屬非遊戲規則，不計覆蓋率）。 */
 
@@ -64,26 +65,36 @@ export const questTargetsZone = (quest: QuestDef, zone: Pick<TrainingZone, 'shal
   return objective.kind === 'kill' ? kinds.includes(objective.monster) : kinds.some(kind => monsterKinds[kind]?.loot?.entries.some(entry => entry.itemId === objective.itemId))
 }
 
+/** 切換點離獨立場景入口超過這麼多格就是後門；兩格寬的門與門旁的落腳點都在範圍內。 */
+const FRONT_DOOR_RADIUS = 2
+
+const frontOnlyWorlds = new WeakMap<World, World>()
+
+/**
+ * 拿掉地監後門的世界：平衡機器人不走貫通的地監（玩家的引路照走，所以不在 findRoute 裡）。
+ * 後門是戶外或據點與獨立場景之間、離場景入口遠的切換點，進出都算；看切換點本身而不看從哪張圖來，同一座地監的兩口可能都接野外。
+ */
+export function withoutBackDoors(world: World): World {
+  const cached = frontOnlyWorlds.get(world)
+  if (cached) return cached
+  const outside = (id: MapId) => Boolean(world.outdoors?.[id] || mapOf(world, id).settlement)
+  const isBackDoor = (from: MapId, portal: Portal) => {
+    if (outside(from) === outside(portal.to)) return false
+    const [scene, door] = outside(from) ? [portal.to, portal.arrival] : [from, portal.at]
+    const { entrance } = mapOf(world, scene)
+    return entrance !== undefined && chebyshev(door, entrance) > FRONT_DOOR_RADIUS
+  }
+  const maps = Object.fromEntries(Object.entries(world.maps).map(([id, map]) => [id, { ...map, portals: map.portals.filter(portal => !isBackDoor(id, portal)) }]))
+  const filtered = { ...world, maps }
+  frontOnlyWorlds.set(world, filtered)
+  return filtered
+}
+
 /** 該種類怪物所在的地圖。 */
 export function mapOfKind(world: World, kind: string): string {
   const found = Object.entries(world.maps).find(([, map]) => [...map.monsterSpawns, ...map.bossSpawns].some(spawn => spawn.kind === kind))
   if (!found) throw new Error('沒有地圖生成 ' + kind)
   return found[0]
-}
-
-/** 從 from 往 to 走時下一個要踏的場景切換點（地圖相連成圖，廣度優先找最短）。 */
-export function nextPortal(world: World, from: string, to: string): Tile {
-  const queue: { readonly mapId: string; readonly first: Tile | null }[] = [{ mapId: from, first: null }]
-  const seen = new Set([from])
-  for (const { mapId, first } of queue) {
-    if (mapId === to && first) return first
-    for (const portal of connectionsFrom(world, mapId)) {
-      if (seen.has(portal.to)) continue
-      seen.add(portal.to)
-      queue.push({ mapId: portal.to, first: first ?? portal.at })
-    }
-  }
-  throw new Error('走不到 ' + to)
 }
 
 export const restoreOf = (itemId: string) => {
