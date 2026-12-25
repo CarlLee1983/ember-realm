@@ -12,7 +12,7 @@ const scenes = [
   { name: 'dungeon', at: landing('field', 'dungeon') },
   { name: 'ferry', at: { x: 11, y: 5 } },
   { name: 'wastes', at: { x: 12, y: 2 } },
-  { name: 'mine', at: { x: 12, y: 6 } },
+  { name: 'mine', at: landing('wastes', 'mine') },
   { name: 'keep', at: { x: 13, y: 5 } },
   { name: 'marsh', at: { x: 11, y: 4 } },
   { name: 'canyon', at: { x: 11, y: 4 } },

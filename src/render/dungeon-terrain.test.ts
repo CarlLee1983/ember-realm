@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
 import { world } from '../data/world'
-import { isWalkable, terrainAt } from '../core/map'
+import { isWalkable, parseMap, terrainAt } from '../core/map'
 import { caveZone } from './cave-zone'
 import { dungeonFloor, dungeonWalls } from './dungeon-terrain'
 import { floorTheme } from './floors'
 import { project } from './iso'
 
-for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core']) {
+for (const id of ['crypt', 'vault', 'shaft', 'core']) {
   test(id + ' 的牆體只落在實牆或外緣，壁燈面向走道，保留入口與深坑', () => {
     const map = world.maps[id]
     const walls = dungeonWalls(map, id)
@@ -88,17 +88,22 @@ test.each([
   for (const spot of spots) expect(terrainAt(world.maps[id]!, spot), JSON.stringify(spot)).not.toBe('building')
 })
 
-test('礦坑與深井的前景牆避開傳送門，從遠處就能看見門框和落腳點', () => {
-  for (const [id, target] of [['mine', 'shaft'], ['shaft', 'core']] as const) {
-    const map = world.maps[id]
-    const exit = map.portals.find(p => p.to === target)!.at
-    const front = dungeonWalls(map, id).filter(w => w.x > exit.x && w.y > exit.y &&
-      w.x - exit.x === w.y - exit.y)
-    expect(front.length).toBeGreaterThan(0)
-    for (const wall of front) {
-      expect(wall.height + 16).toBeLessThanOrEqual((wall.x - exit.x) * 32)
-      expect(wall.torch).toBeUndefined()
-    }
+test('傳送門前方牆會切低並拿掉壁燈，從遠處就能看見門框和落腳點', () => {
+  const sample = parseMap([
+    '######',
+    '#,,,,#',
+    '#,,,,#',
+    '#,,,,#',
+    '#,,,,#',
+    '######',
+  ], { x: 1, y: 1 }, [], { name: '樣本', portals: [{ at: { x: 1, y: 1 }, to: 'core', arrival: { x: 1, y: 1 } }] })
+  const withPillar = { ...sample, terrain: sample.terrain.map((row, y) => row.map((t, x) => (x === 2 && y === 2) || (x === 3 && y === 3) ? 'building' as const : t)) }
+  const exit = withPillar.portals[0]!.at
+  const front = dungeonWalls(withPillar, 'shaft').filter(w => w.x > exit.x && w.y > exit.y && w.x - exit.x === w.y - exit.y)
+  expect(front.length).toBeGreaterThan(0)
+  for (const wall of front) {
+    expect(wall.height + 16).toBeLessThanOrEqual((wall.x - exit.x) * 32)
+    expect(wall.torch).toBeUndefined()
   }
 })
 
@@ -119,7 +124,7 @@ for (const id of ['temple']) {
   })
 }
 
-for (const id of ['crypt', 'vault', 'mine', 'shaft', 'core'] as const) {
+for (const id of ['crypt', 'vault', 'shaft', 'core'] as const) {
   test(id + ' 的牆面帶樓層主題、四向鄰接遮罩，且鐵窗或壁龕只落在一般實牆上', () => {
     const walls = dungeonWalls(world.maps[id], id)
     expect(walls.every(w => w.floorId === floorTheme(id))).toBe(true)

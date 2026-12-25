@@ -85,5 +85,35 @@ describe('沉鐘墓廊的石磚與洞窟分區', () => {
 
 test('整層洞窟每一格都是洞窟，石磚樓層沒有洞窟', () => {
   const room = parseMap(['####', '#,,#', '####'], { x: 1, y: 1 }, [], { name: '' })
-  expect([caveZone(room, 'dungeon')(0, 0), caveZone(room, 'foundry')(-3, 9), caveZone(room, 'vault')(1, 1)]).toEqual([true, true, false])
+  expect([caveZone(room, 'dungeon')(0, 0), caveZone(room, 'foundry')(-3, 9), caveZone(room, 'mine')(2, 1), caveZone(room, 'vault')(1, 1), caveZone(room, 'core')(1, 1)]).toEqual([true, true, true, false, false])
+})
+
+describe('深井礦軌的石磚與洞窟分區', () => {
+  const shaft = world.maps.shaft!
+  const shaftGates = caveFloor('shaft').gates!
+  const inShaftCave = caveZone(shaft, 'shaft')
+  const shaftKeys = (index: number) => gateCells(shaft, shaftGates[index]!).map(({ x, y }) => x + ',' + y)
+
+  test('兩處石門框跨住寬 4 走道，上樓口在石磚區、下樓口在洞窟區', () => {
+    expect([shaftKeys(0), shaftKeys(1)]).toEqual([['30,16', '30,17', '30,18', '30,19'], ['39,45', '40,45', '41,45', '42,45']])
+    expect(stairwells(shaft, 'shaft').map(({ kind, at }) => [kind, inShaftCave(at.x, at.y)]).sort()).toEqual([['down', true], ['up', false]])
+  })
+
+  test('前段三種淺處怪在石磚區，後段三種深處怪在洞窟區', () => {
+    const front = new Set(['coal-centipede', 'ore-bloom', 'rail-haunt'])
+    const wrong = shaft.monsterSpawns.filter(({ kind, at }) => inShaftCave(at.x, at.y) === front.has(kind))
+    expect(wrong).toEqual([])
+  })
+
+  test('面向走道的牆和它面向的走道同一區', () => {
+    const wrong = []
+    for (let y = -1; y < shaft.height; y++) for (let x = -1; x < shaft.width; x++) {
+      if (isWalkable(shaft, { x, y })) continue
+      for (const face of [{ x: x + 1, y }, { x, y: y + 1 }]) {
+        const atGate = shaftGates.some(gate => gateCells(shaft, gate).some(cell => Math.abs(cell.x - face.x) + Math.abs(cell.y - face.y) <= 1))
+        if (isWalkable(shaft, face) && !atGate && inShaftCave(x, y) !== inShaftCave(face.x, face.y)) wrong.push([x, y])
+      }
+    }
+    expect(wrong).toEqual([])
+  })
 })

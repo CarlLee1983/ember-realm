@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { classes } from '../data/classes'
 import { rateRules } from '../data/rates'
+import { world as formalWorld } from '../data/world'
 import { houndTrial } from '../dev-trials'
 import { runBalanceBot } from './balance-bot'
 import { lowHpResponse } from './balance-bot-support'
-import { tileOf } from './map'
+import { parseMap, tileOf } from './map'
 import { zoneFixture } from './balance-fixture'
 import { expectWindow } from './balance-suite'
+import { landing } from './test-places'
+import type { World } from './world'
 
 /**
  * 機器人在據點裡的行為（ticket 30）：接並完成目前練功區有目標的等級任務、用傳送師與限時傳送道具回區所屬的據點、雇傭兵、上界組穿變身卷軸。
@@ -72,14 +75,41 @@ describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
 })
 
 describe('換上的武器打不動這一區的怪', () => {
+  // 固定空石室：兩隻眩光蝠各自相隔遠於視野，從 (6, 6) 起跑時只有 (4, 6) 會主動找上門。
+  function mineTrial(): World {
+    const { mine, wastes, keep, shaft } = formalWorld.maps
+    const entrance = { x: 2, y: 2 }
+    const wall = '#'.repeat(24)
+    const floor = '#' + ','.repeat(22) + '#'
+    const room = parseMap([wall, ...Array<string>(13).fill(floor), wall], entrance, [
+      { kind: 'glare-bat', at: { x: 4, y: 6 } },
+      { kind: 'glare-bat', at: { x: 20, y: 12 } },
+    ], {
+      name: mine.name,
+      entrance,
+      portals: [{ at: { x: 1, y: 4 }, to: 'wastes', arrival: { x: 11, y: 50 } }],
+    })
+    const redirect = (map: typeof wastes) => ({ ...map, portals: map.portals.map(p => (p.to === 'mine' ? { ...p, arrival: entrance } : p)) })
+    return {
+      ...formalWorld,
+      maps: {
+        ...formalWorld.maps,
+        mine: room,
+        wastes: redirect(wastes),
+        keep: redirect(keep),
+        shaft: redirect(shaft),
+      },
+    }
+  }
+
   // 鏽牙彎刀 +0 在熄火礦坑一隻都打不動，+4 起才打得動眩光蝠。從礦坑裡起跑，身上沒有錢，只能靠背包。
-  function huntInMine({ enhancement = 0, scrolls = [], at = { x: 11, y: 1 } }: { enhancement?: number; scrolls?: { itemId: string; quantity: number }[]; at?: { x: number; y: number } }) {
+  function huntInMine({ enhancement = 0, scrolls = [], at = landing('wastes', 'mine'), seed = 1, world }: { enhancement?: number; scrolls?: { itemId: string; quantity: number }[]; at?: { x: number; y: number }; seed?: number; world?: World }) {
     const save = zoneFixture('warden', 'dead-mine')
     const sequence: string[] = []
     const result = runBalanceBot({
       classId: 'warden',
       rates: rateRules.defaults,
-      seed: 1,
+      seed,
       limitMs: 10 * MINUTE,
       onEvent(event, snap) {
         if (event.type === 'enhanced') sequence.push((snap.mapId === 'mine' ? '礦坑強化到 +' : '據點強化到 +') + event.after)
@@ -87,6 +117,7 @@ describe('換上的武器打不動這一區的怪', () => {
       },
       cell: {
         zone: 'dead-mine',
+        ...(world ? { world } : {}),
         save: {
           ...save,
           player: { mapId: 'mine', ...at },
@@ -145,7 +176,8 @@ describe('換上的武器打不動這一區的怪', () => {
   }, 60_000)
 
   it('停住時打倒找上門的怪、撿到卷軸強化後恢復狩獵，就不再回報停住', () => {
-    const { result, sequence } = huntInMine({ enhancement: 3, at: { x: 20, y: 12 } })
+    const trial = mineTrial()
+    const { result, sequence } = huntInMine({ enhancement: 3, at: { x: 6, y: 6 }, seed: 1, world: trial })
     expect(sequence.slice(0, 3)).toEqual(['打倒', '礦坑強化到 +4', '打倒'])
     expect(result.stalled).toBeNull()
   }, 60_000)

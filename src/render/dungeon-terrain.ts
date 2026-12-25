@@ -446,9 +446,9 @@ export function dungeonFloor(
   } else if (floorId === 'vault') {
     for (const p of [{ x: 61, y: 13 }, { x: 37, y: 34 }, { x: 8, y: 2 }]) lightPool(ctx, p, 160, palette.cool)
   } else if (floorId === 'shaft') {
-    for (const p of [{ x: 17, y: 18 }, { x: 17, y: 8 }, { x: 29, y: 10 }]) lightPool(ctx, p, 150, palette.cool)
+    for (const p of [{ x: 66, y: 12 }, { x: 84, y: 12 }, { x: 62, y: 32 }, { x: 83, y: 32 }]) lightPool(ctx, p, 150, palette.cool)
   } else if (floorId === 'core') {
-    for (const p of [{ x: 16, y: 17 }, { x: 29, y: 29 }, { x: 6, y: 3 }]) lightPool(ctx, p, 165, palette.cool)
+    for (const p of [{ x: 63, y: 7 }, { x: 35, y: 38 }, { x: 12, y: 39 }, { x: 52, y: 60 }]) lightPool(ctx, p, 165, palette.cool)
   }
 
   ctx.restore()

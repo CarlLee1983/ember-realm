@@ -119,3 +119,37 @@ describe.each(caveFloor('crypt').gates!.map((gate, index) => ({ gate, index, alo
     own().forEach(({ cell }, post) => expect(alpha(post, project(cell).x, project(cell).y - 70)).toBe(255))
   })
 })
+
+describe('深井礦軌的兩座石門框', () => {
+  const shaft = world.maps.shaft!
+  const gates = caveFloor('shaft').gates!
+
+  test('兩座門框共 4 根柱子，立在實牆上並照 shaft 牆面色調染色', () => {
+    const pieces = drawn('shaft', shaft)
+    expect(pieces).toHaveLength(4)
+    const expected = gates.flatMap(gate => gatePosts(shaft, gate))
+    expect(pieces.map(piece => piece.cell)).toEqual(expected)
+    for (const { cell, depth, tint } of pieces) {
+      expect(isWalkable(shaft, cell)).toBe(false)
+      expect(depth).toBeGreaterThan(depthOf(cell))
+      expect(depth).toBeLessThan(depthOf(cell) + 1)
+      expect(tint).toBe(glazeTint('shaft'))
+    }
+  })
+
+  test('柱子不蓋住走道中線', async () => {
+    const texel = await sheet()
+    for (const gate of gates) {
+      const cells = gateCells(shaft, gate)
+      const origin = project(cells[0]!)
+      const middle = project({ x: (cells[0]!.x + cells.at(-1)!.x) / 2, y: (cells[0]!.y + cells.at(-1)!.y) / 2 })
+      const hit = [0, 1].map(post => {
+        const piece = gateFrameArt.pieces[gate.along][post]!
+        const i = Math.floor((middle.x - origin.x - piece.x) * gateFrameArtScale)
+        const j = Math.floor((middle.y - 30 - origin.y - piece.y) * gateFrameArtScale)
+        return i < 0 || j < 0 || i >= piece.w || j >= piece.h ? 0 : texel(piece.u + i, piece.v + j)
+      })
+      expect(hit).toEqual([0, 0])
+    }
+  })
+})

@@ -76,8 +76,8 @@ it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均�
   expect(world.maps.highlands.portals.map(p => p.to)).toEqual(['field'])
   expect(world.maps.crypt.portals.map(p => p.to)).toEqual([...Array(2).fill('foundry'), ...Array(6).fill('vault')])
   expect(world.maps.vault.portals.map(p => p.to)).toEqual(['crypt', 'crypt'])
-  expect(world.maps.shaft.portals.map(p => p.to)).toEqual(['mine', 'core'])
-  expect(world.maps.core.portals.map(p => p.to)).toEqual(['shaft'])
+  expect(world.maps.shaft.portals.map(p => p.to)).toEqual([...Array(2).fill('mine'), ...Array(6).fill('core')])
+  expect(world.maps.core.portals.map(p => p.to)).toEqual(['shaft', 'shaft'])
   for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'foundry', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core']) {
     const map = world.maps[id]
     const occupied = new Set(map.npcs.map(n => key(n.at)))

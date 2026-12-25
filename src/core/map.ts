@@ -122,6 +122,8 @@ export interface GameMap {
   readonly terrain: readonly (readonly Terrain[])[]
   /** 玩家出生與重生的位置。 */
   readonly spawn: Tile
+  /** 靠綁定據點那一側的落腳點（當地座標）；對齊 world/explicit-entrances，舊進度搬移優先讀它。 */
+  readonly entrance?: Tile
   readonly monsterSpawns: readonly MonsterSpawn[]
   /** 首領生成點，與一般生成點分開；首領的怪物 id 接在一般生成點之後依這份清單的順序編號。 */
   readonly bossSpawns: readonly BossSpawn[]
@@ -140,6 +142,7 @@ export interface MapLayout {
   readonly npcs?: readonly NpcDef[]
   readonly portals?: readonly Portal[]
   readonly bossSpawns?: readonly BossSpawn[]
+  readonly entrance?: Tile
 }
 
 const glyphs: Readonly<Record<string, Terrain>> = {
@@ -168,7 +171,7 @@ export function inSafeZone(map: GameMap, point: Point): boolean {
 }
 
 /** 每列一個字串，字元對應地形：. 草地、= 道路、~ 水、# 建築（不可通行）、, 石板地、: 灰燼地、; 碎石、% 廢牆（不可通行、擋視線）、O 深坑（不可通行、不擋視線）、- 泥沼（可通行）、^ 斷崖（不可通行、擋視線）、* 餘燼脈（不可通行、不擋視線）。NPC 或場景切換點站在不可通行的格子、NPC id 重複、怪物生成在安全區內、據點地圖沒有整張圈進安全區（所以也不能放怪物）都視為地圖資料錯誤。 */
-export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', settlement, safeZone = [], npcs = [], portals = [], bossSpawns = [] }: MapLayout = {}): GameMap {
+export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: readonly MonsterSpawn[] = [], { name = '', settlement, safeZone = [], npcs = [], portals = [], bossSpawns = [], entrance }: MapLayout = {}): GameMap {
   const terrain = rows.map(row =>
     [...row].map(glyph => {
       const kind = glyphs[glyph]
@@ -176,7 +179,7 @@ export function parseMap(rows: readonly string[], spawn: Tile, monsterSpawns: re
       return kind
     }),
   )
-  const map: GameMap = { name, ...(settlement ? { settlement } : {}), width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, bossSpawns, safeZone, npcs, portals }
+  const map: GameMap = { name, ...(settlement ? { settlement } : {}), ...(entrance ? { entrance } : {}), width: terrain[0]?.length ?? 0, height: terrain.length, terrain, spawn, monsterSpawns, bossSpawns, safeZone, npcs, portals }
   for (const npc of npcs) {
     if (!isWalkable(map, npc.at)) throw new Error(`NPC ${npc.id} 站在不可通行的格子`)
     if (npcs.some(other => other !== npc && other.id === npc.id)) throw new Error(`NPC id 重複：${npc.id}`)

@@ -16,14 +16,14 @@ import { bleed, density, edge, LandscapeStream, pixels } from './landscape-strea
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
 import { dungeonFloor, dungeonWalls, dungeonWallTexture, glazeTint, wallFixtures } from './dungeon-terrain'
 import { drawBossArch, hasBossArch, paintBossArchLight } from './boss-arch'
-import { drawVaultFixture, isVaultProp, paintVaultRoad } from './vault-look'
+import { drawVaultFixture, isVaultProp, paintShaftRails, paintVaultRoad } from './vault-look'
 import { silhouetteFloors, underground } from './floors'
 import { groundPieces, shows, type View } from './ground-pieces'
 import { doorAt, doorDepth, leadsDown } from './portal-door'
 import { CaveRocks, paintCaveGround, type CaveGround } from './cave'
 import { caveBraziers, paintCavePart, standOnCave, streamCaveGround } from './cave-layer'
 import { caveZone, isMixedFloor } from './cave-zone'
-import { cryptGrade, gradedTexture } from './graded-texture'
+import { floorGrade, gradedTexture } from './graded-texture'
 import { drawGateFrames } from './gate-frame'
 import { buildingGround, type GroundPainter } from './building-ground'
 import { caveFloor, isCave } from '../data/caves'
@@ -301,8 +301,9 @@ class MapSection {
       }
       if (!allCave) paintInteriors(ctx, this.map, this.mapId)
       if (cave && !allCave) paintCavePart(this.scene, ctx, this.map, cave, area)
-      if (this.mapId === 'vault') paintVaultRoad(ctx, this.map, this.image('props/dungeon-masonry'))
-      if (hasBossArch(this.mapId, this.map)) paintBossArchLight(ctx)
+      if (this.mapId === 'vault' || this.mapId === 'core') paintVaultRoad(ctx, this.map, this.image('props/dungeon-masonry'), this.mapId)
+      if (this.mapId === 'shaft') paintShaftRails(ctx, this.map)
+      if (hasBossArch(this.mapId, this.map)) paintBossArchLight(ctx, this.mapId)
       for (const mark of marks) {
         if (mark.key === 'sea-lamp') lightPool(ctx, mark, 110, '#ffb454ac')
       }
@@ -363,7 +364,7 @@ class MapSection {
       }
     }
     if (hasBossArch(this.mapId, this.map)) {
-      drawBossArch(this.scene, glazeTint(this.mapId), (image, tiles) => this.masonryPiece(image, tiles))
+      drawBossArch(this.scene, glazeTint(this.mapId), (image, tiles) => this.masonryPiece(image, tiles), this.mapId)
     }
     drawGateFrames(this.scene, this.map, this.mapId, glazeTint(this.mapId), (image, tile) => this.masonryPiece(image, [tile]))
     details = this.drawBuildings(ground.map(({ ctx }) => ctx), buildings.filter(({ tile }) =>
@@ -546,11 +547,11 @@ class MapSection {
       const at = project(center)
       const native = variantFor(terrainArt[terrain], local)
       const path = tree?.path ?? landmark(id, local, size, native)
-      // 封印地庫的庫房物件自己擺放與染色。
-      if (id === 'vault' && terrain === 'ruin' && isVaultProp(path)) {
+      // 封印地庫與熔核監工層的首領區物件自己擺放與染色。
+      if ((id === 'vault' || id === 'core') && terrain === 'ruin' && isVaultProp(path)) {
         if (owned) {
           drawVaultFixture(this.scene, contexts, { x, y }, size, path,
-            (image, tiles, lightKey) => this.obstacle(image, tiles, { lightKey }))
+            (image, tiles, lightKey) => this.obstacle(image, tiles, { lightKey }), id)
         }
         continue
       }
@@ -589,7 +590,7 @@ class MapSection {
         const jitterX = isFieldTree ? (treeSeed % 9) - 4 : 0
         const jitterY = isFieldTree ? ((treeSeed >>> 4) % 5) - 2 : 0
         const spriteKey = isOverlandTree ? this.blendedTreeTexture(path, treeTone)
-          : isMixedFloor(id) ? gradedTexture(this.scene, path, cryptGrade) : path
+          : isMixedFloor(id) ? gradedTexture(this.scene, path, floorGrade(id)) : path
         const img = this.scene.add.image(at.x + jitterX, footY + jitterY, spriteKey)
           .setDisplaySize(w * scaleVar, h * scaleVar)
           .setOrigin(.5, coffin ? .72 : prop ? .84 : .75)

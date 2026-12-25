@@ -10,11 +10,9 @@ const doors = (mapId: string, to: string) => {
   return portals.filter(portal => portal.to === to).flatMap(portal => doorAt(portals, portal) ?? [])
 }
 
-// 嵌牆樓口以外還在畫樓梯貼圖的地方：1F 往餘燼渡的兩格南口與礦坑支線的單格下行路口。
+// 嵌牆樓口以外還在畫樓梯貼圖的地方：1F 往餘燼渡的兩格南口。
 const stairs = ([
   ['dungeon', 'ferry'],
-  ['mine', 'shaft'],
-  ['shaft', 'core'],
 ] as const).map(([mapId, to]) => {
   const map = world.maps[mapId]!
   const portal = map.portals.find(each => each.to === to && doorAt(map.portals, each))!
@@ -22,8 +20,8 @@ const stairs = ([
   return { mapId, to, map, portal, door: doorAt(map.portals, portal)!, cells }
 })
 
-test('樓梯案例涵蓋單格與兩格寬，都不是嵌牆樓口', () => {
-  expect([...new Set(stairs.map(each => each.cells.length))].sort()).toEqual([1, 2])
+test('樓梯案例為兩格寬，不是嵌牆樓口', () => {
+  expect([...new Set(stairs.map(each => each.cells.length))].sort()).toEqual([2])
   for (const { map, mapId, to } of stairs) expect(stairwells(map, mapId).map(site => site.to)).not.toContain(to)
 })
 

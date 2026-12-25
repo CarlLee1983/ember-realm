@@ -184,10 +184,14 @@ function bake(id) {
   // ---- 地面陰影圖：牆腳的暗部與實心深處 ----
   const shadeW = Math.ceil((right - left) / shadeStep), shadeH = Math.ceil((bottom - top) / shadeStep)
   const dark = new Uint8Array(shadeW * shadeH * 4)
+  const half = shadeStep / 2
   for (let j = 0; j < shadeH; j++) for (let i = 0; i < shadeW; i++) {
     const sx = left + (i + .5) * shadeStep, sy = top + (j + .5) * shadeStep
+    let a = rock.shade(sx, sy)
+    // 雙線性縮放貼上時，岩壁輪廓旁的亮地會拉低淡出岩壁底下的遮罩；未滿 1 時補取四角最大值。
+    if (a < 1) a = Math.max(a, rock.shade(sx - half, sy - half), rock.shade(sx + half, sy - half), rock.shade(sx - half, sy + half), rock.shade(sx + half, sy + half))
     // 遊戲只取 alpha 當遮罩，蓋上的是暗岩底圖。
-    dark[(j * shadeW + i) * 4 + 3] = Math.round(rock.shade(sx, sy) * 255)
+    dark[(j * shadeW + i) * 4 + 3] = Math.round(a * 255)
   }
   writeFileSync(dir + 'shade.png', png(shadeW, shadeH, dark))
 
@@ -221,10 +225,8 @@ function bake(id) {
       const fill = hit.backed ? 1 - solid : 0
       for (let c = 0; c < 3; c++) colors[k * 4 + c] = clamp(rgb[c] * (1 - fill) + behind[c] * fill, 0, 255)
       colors[k * 4 + 3] = 255
-      if (solid >= .05) {
-        if (!base) base = { x0: i, x1: i, y0: j, y1: j }
-        else grow(base, i, j)
-      }
+      if (!base) base = { x0: i, x1: i, y0: j, y1: j }
+      else grow(base, i, j)
       if (!hit.standing) continue
       rows[k] = row
       const key = row + ',' + Math.floor(i / slab)
