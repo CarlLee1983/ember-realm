@@ -3,6 +3,7 @@ import { classes } from '../data/classes'
 import { huntKinds, hunts, huntWorld } from '../data/hunts'
 import { quests } from '../data/quests'
 import { skills } from '../data/skills'
+import { trainingZones } from '../data/zones'
 import { houndTrial } from '../dev-trials'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
@@ -271,9 +272,21 @@ it('熔核監工層能從地圖資料找到噬岩巨蜈並看到碎岩穿刺的�
   expect(events.find(started)).toMatchObject({ name: '碎岩穿刺', shape: { kind: 'line', length: 4, width: 1 } })
 })
 
+it('熄燈聖殿能從地圖資料找到墮翼石像鬼並看到墜翼震地的範圍預告', () => {
+  const zone = trainingZones.find(z => z.id === 'dim-temple')!
+  const mapEntry = zone.maps.find(({ mapId }) => mapOf(huntWorld, mapId).monsterSpawns.some(s => s.kind === 'fallen-gargoyle'))
+  if (!mapEntry) throw new Error('dim-temple 找不到 fallen-gargoyle')
+  const spot = clearLineSpot(mapOf(huntWorld, mapEntry.mapId), 'fallen-gargoyle', 2)
+  const game = arrive(mapEntry.mapId, spot.at.x, spot.at.y, () => 0)
+  const monster = game.snapshot().monsters.find(m => m.kind === 'fallen-gargoyle' && m.x === spot.spawn.x && m.y === spot.spawn.y)
+  expect(monster).toBeDefined()
+  const started = (e: GameEvent) => e.type === 'monster-spell-started' && e.monsterId === monster!.id
+  const events = collectUntil(game, found => found.some(started))
+  expect(events.find(started)).toMatchObject({ name: '墜翼震地', shape: { kind: 'self-circle', radius: 2 } })
+})
+
 it.each([
   ['marsh', 14, 38, 'marsh-hydra', '九首毒涎', { kind: 'single' }],
-  ['temple', 5, 44, 'fallen-gargoyle', '墜翼震地', { kind: 'self-circle', radius: 2 }],
 ] as const)('%s 深處支路（%i, %i）能看到 %s 的攻擊預告', (mapId, x, y, kind, name, shape) => {
   const game = arrive(mapId, x, y, () => 0)
   const monster = game.snapshot().monsters.find(m => m.kind === kind)

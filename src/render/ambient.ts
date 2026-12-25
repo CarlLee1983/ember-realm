@@ -93,7 +93,7 @@ export class Ambient {
       const spot = waterAccent(this.map, id, tile, local)
       if (spot) this.add('water', spot)
     } else if (terrain === 'grass' && n % (city ? 29 : 15) === 0) this.add('leaf', project(tile))
-    else if (n % 21 === 0 && (underground.has(id) || ['temple', 'wastes', 'canyon'].includes(id)))
+    else if (n % 21 === 0 && (underground.has(id) || ['wastes', 'canyon'].includes(id)))
       this.add('ember', project(tile))
   }
 
@@ -165,7 +165,7 @@ export class Ambient {
           .lineTo(x, y - tilt).fillPath()
         fx.lineStyle(.45, 0x885528, fade * .7).lineBetween(x - .7, y - tilt, x + w * .6, y)
       } else if (rise) {
-        const color = this.id === 'crypt' ? 0x72eece : this.id === 'vault' ? 0xe1b2ff : this.id === 'shaft' ? 0x76d6ff : this.id === 'core' ? 0xff7a3c : 0xffb45c
+        const color = this.id === 'crypt' ? 0x72eece : this.id === 'vault' ? 0xe1b2ff : this.id === 'shaft' ? 0x76d6ff : this.id === 'core' ? 0xff7a3c : this.id === 'temple' ? 0xe8d29c : this.id === 'sanctum' ? 0x8cb8ff : this.id === 'altar' ? 0xe8503c : 0xffb45c
         fx.fillStyle(color, .09 * fade).fillEllipse(x, y, 6, 7, 16)
         spark(fx, x, y, color, fade * .9)
       } else if (kind === 'water') {

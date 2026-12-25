@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gateTo, landing } from '../src/core/test-places'
-import { dungeonLayoutVersion, mineLayoutVersion, saveVersion } from '../src/core/save'
+import { dungeonLayoutVersion, mineLayoutVersion, saveVersion, templeLayoutVersion } from '../src/core/save'
 import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills } from './support'
 import { world } from '../src/data/world'
 
@@ -22,6 +22,7 @@ const nearDungeonSave = {
   version: saveVersion,
   dungeonLayoutVersion,
   mineLayoutVersion,
+  templeLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 54 },
@@ -157,11 +158,14 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
   })
 })
 
-for (const x of [11, 12]) {
-  test(`v8 舊角色存於熄燈聖殿南門第 ${x} 欄，讀回仍在同欄危險區`, async ({ page }) => {
-    await loadSave(page, { ...nearDungeonSave, version: 8, player: { mapId: 'temple', x, y: 51 } })
-    expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: { x, y: 50 }, deathGrade: 'danger' })
-    await walkThroughPortal(page, { x, y: 51 }, 'port')
+for (const [offset, x] of [[0, 11], [1, 12]] as const) {
+  const tx = 47 + offset
+  test(`v8 舊角色存於熄燈聖殿南門第 ${x} 欄，搬回 1F 入口後仍可往返引燈港`, async ({ page }) => {
+    const { templeLayoutVersion: _, ...old } = nearDungeonSave
+    await loadSave(page, { ...old, version: 8, player: { mapId: 'temple', x, y: 51 } })
+    expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: { x: 47, y: 1 }, deathGrade: 'danger' })
+    await loadSave(page, { ...nearDungeonSave, version: 8, player: { mapId: 'temple', x: tx, y: 94 } })
+    await walkThroughPortal(page, { x: tx, y: 95 }, 'port')
     const port = await inRegion(page)
     expect(port).toMatchObject({ player: { x, y: 1 }, deathGrade: 'safe', monsters: [] })
     expect(port.npcs.map(npc => npc.role).sort()).toEqual(['merchant', 'priest', 'quest-giver', 'recruiter', 'storekeeper', 'teleporter'])
@@ -172,7 +176,7 @@ for (const x of [11, 12]) {
     expect(reloaded).toMatchObject({ mapId: 'port', player: { x, y: 1 } })
     expect(reloaded.settlements.find(s => s.id === 'port')).toMatchObject({ visited: true, here: true })
     await walkThroughPortal(page, { x, y: 0 }, 'temple')
-    expect(await inRegion(page)).toMatchObject({ player: { x, y: 50 }, deathGrade: 'danger' })
+    expect(await inRegion(page)).toMatchObject({ player: { x: tx, y: 94 }, deathGrade: 'danger' })
   })
 }
 

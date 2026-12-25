@@ -242,13 +242,15 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     const cart = (tile.x + tile.y) % 3 === 0
     return cart ? 'props/minecart' : 'props/ore'
   }
-  if (id === 'core') {
+  if (id === 'core' || id === 'altar') {
     if (native.startsWith('terrain/ruin')) {
       if (tile.x >= 56 && tile.x <= 69 && tile.y >= 2 && tile.y <= 15) return 'props/pillar'
       if (tile.x >= 59 && tile.x <= 66 && tile.y >= 22 && tile.y <= 29) return 'props/watch-fire'
     }
     return ['props/forge', 'props/anvil', 'props/watch-fire', 'props/ore'][seed % 4]
   }
+  if (id === 'temple' && native.startsWith('terrain/ruin')) return 'props/pillar'
+  if (id === 'sanctum' && native.startsWith('terrain/ruin')) return size === 3 ? 'props/shrine' : 'props/pillar'
   if (id === 'keep' || id === 'dungeon') {
     if (size === 1) return seed % 5 ? 'terrain/ruin-0' : 'props/watch-fire'
     if (id === 'keep' && size === 3 && tile.y < 6 && tile.x < 9) return 'props/tower'
@@ -582,11 +584,14 @@ export const regionalTint: Record<string, string> = {
   mine: '#2b180624',
   shaft: '#081b2c2a',
   core: '#2b0d082e',
+  temple: '#1c15282c',
+  sanctum: '#0b142830',
+  altar: '#260b1032',
   highlands: '#c8832c17',
 }
 
 export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: string, outdoors = false) {
-  const tint = regionalTint[floorTheme(id)]
+  const tint = regionalTint[id] ?? regionalTint[floorTheme(id)]
   if (!outdoors && tint) {
     ctx.fillStyle = tint
     const reach = (map.width + map.height) * TILE.width / 2
@@ -627,6 +632,10 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     inlay(ctx, { x: 63, y: 7 }, 6, 5, '#42191268', '#d4824ab0')
     lightPool(ctx, { x: 63, y: 7 }, 240, '#ff7d3a78')
   }
+  if (id === 'altar') {
+    inlay(ctx, { x: 63, y: 7 }, 6, 5, '#2b101668', '#d4a64eb8')
+    lightPool(ctx, { x: 63, y: 7 }, 240, '#e84c3876')
+  }
   const stairs = stairwells(map, id)
   if (!outdoors) for (const portal of map.portals) if (!stairwellOf(stairs, portal)) lightPool(ctx, portal.at, 88, '#4ef6ff68')
 }
@@ -645,13 +654,13 @@ export function masonry(scene: Phaser.Scene, id: string) {
   ctx.scale(density, density)
   const source = scene.textures.get('terrain/stone-1').getSourceImage() as HTMLImageElement
   const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height
-  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', mine: '#3b2b2099', shaft: '#1c2b3c99', core: '#3c1e1a99', keep: '#37394577', dungeon: '#3e251e88' }
+  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', mine: '#3b2b2099', shaft: '#1c2b3c99', core: '#3c1e1a99', temple: '#332c3d99', sanctum: '#1a243899', altar: '#29181d99', keep: '#37394577', dungeon: '#3e251e88' }
   for (const side of [-1, 1]) {
     ctx.save()
     ctx.translate(32, 32)
     ctx.transform(side, -.5, 0, 1, 0, 0)
     ctx.drawImage(source, w / 4, h / 4, w / 2, h / 2, 0, 0, 32, 32)
-    ctx.fillStyle = shade[floorTheme(id)] ?? '#65422980'
+    ctx.fillStyle = shade[id] ?? shade[floorTheme(id)] ?? '#65422980'
     ctx.fillRect(0, 0, 32, 32)
     ctx.fillStyle = side === 1 ? '#160f09a0' : '#26180947'
     ctx.fillRect(0, 0, 32, 32)
@@ -670,7 +679,7 @@ export function masonry(scene: Phaser.Scene, id: string) {
   }
   ctx.drawImage(source, 0, 0, TILE.width, TILE.height)
   ctx.globalCompositeOperation = 'source-atop'
-  ctx.fillStyle = shade[floorTheme(id)] ?? '#65422980'
+  ctx.fillStyle = shade[id] ?? shade[floorTheme(id)] ?? '#65422980'
   ctx.beginPath()
   ctx.moveTo(32, 0)
   ctx.lineTo(64, 16)

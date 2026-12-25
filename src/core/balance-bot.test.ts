@@ -188,6 +188,35 @@ describe('換上的武器打不動這一區的怪', () => {
   })
 })
 
+// 固定空石室：單一灰燼祭司，避免大地圖偏堂怪群多隻圍攻，專注驗證補箭與乾魔回城規則。
+function priestTrial(): World {
+  const { temple, canyon, port, sanctum } = formalWorld.maps
+  const entrance = { x: 2, y: 2 }
+  const wall = '#'.repeat(24)
+  const floor = '#' + ','.repeat(22) + '#'
+  const room = parseMap([wall, ...Array<string>(13).fill(floor), wall], entrance, [
+    { kind: 'ash-priest', at: { x: 6, y: 6 } },
+  ], {
+    name: temple.name,
+    entrance,
+    portals: [
+      { at: { x: 1, y: 4 }, to: 'canyon', arrival: { x: 11, y: 50 } },
+      { at: { x: 22, y: 4 }, to: 'port', arrival: { x: 11, y: 1 } },
+    ],
+  })
+  const redirect = (map: typeof canyon) => ({ ...map, portals: map.portals.map(p => (p.to === 'temple' ? { ...p, arrival: entrance } : p)) })
+  return {
+    ...formalWorld,
+    maps: {
+      ...formalWorld.maps,
+      temple: room,
+      canyon: redirect(canyon),
+      port: redirect(port),
+      sanctum: redirect(sanctum),
+    },
+  }
+}
+
 it('獵燼者被追擊時射完最後一支箭，能活著回城補箭再繼續狩獵', () => {
   const save = zoneFixture('ashhunter', 'dim-temple')
   // 從灰燼祭司身旁起跑，回城路上就會被盯上，一支箭打不倒牠。
@@ -199,9 +228,10 @@ it('獵燼者被追擊時射完最後一支箭，能活著回城補箭再繼續�
     limitMs: 2 * MINUTE,
     cell: {
       zone: 'dim-temple',
+      world: priestTrial(),
       save: {
         ...save,
-        player: { mapId: 'temple', x: 14, y: 15 },
+        player: { mapId: 'temple', x: 5, y: 6 },
         inventory: { ...save.inventory, ammo: { itemId: 'ash-arrow', quantity: 1 } },
       },
     },
@@ -229,10 +259,11 @@ describe('焰語者負重停回魔，耗盡 MP 仍打不倒灰燼祭司', () => 
       limitMs: 2 * MINUTE,
       cell: {
         zone: 'dim-temple',
+        world: priestTrial(),
         save: {
           ...save,
           character: { ...save.character, mp, reputation },
-          player: { mapId: 'temple', x: 14, y: 15 },
+          player: { mapId: 'temple', x: 5, y: 6 },
           inventory: {
             ...save.inventory,
             gold,
@@ -299,7 +330,7 @@ it.each([
       save: {
         ...save,
         character: { ...save.character, hp: hurt ? 140 : save.character.hp },
-        player: { mapId, x: 11, y: 1 },
+        player: mapId === 'temple' ? { mapId, ...landing('canyon', 'temple') } : { mapId, x: 11, y: 1 },
         form: { formId: 'cinder-titan', remainingMs: MINUTE },
         companions: [{ kind: 'merc-keep-halberd', hp: 1245, power: 3, remainingMs: MINUTE }],
         inventory: {

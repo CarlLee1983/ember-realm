@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { dungeonLayoutVersion, serializeSave, type SaveData } from '../core/save'
+import { dungeonLayoutVersion, mineLayoutVersion, serializeSave, type SaveData } from '../core/save'
 import { huntGear, loadSaved, oldSave } from '../core/test-old-saves'
 import { landing } from '../core/test-places'
 import { classes } from '../data/classes'
@@ -90,4 +90,32 @@ it('礦坑舊名冊：先玩甲並存檔、重新載入後才選乙，乙仍看�
   expect(playMine(open(), '甲')).toBe(0)
   expect(playMine(open(), '乙')).toBe(0)
   expect(open().roster().map(save => save.player)).toEqual([mineEntrance, mineEntrance])
+})
+
+it('聖殿舊名冊：先玩甲並存檔、重新載入後才選乙，乙仍看得到自己的提示，看過就不重複', () => {
+  const templeEntrance = { mapId: 'temple', ...landing('canyon', 'temple') }
+  const oldTempleHero = (name: string): SaveData => {
+    const { templeLayoutVersion: _, ...base } = oldSave({ dungeonLayoutVersion, mineLayoutVersion })
+    return { ...base, character: { ...base.character, name }, player: { mapId: 'temple', x: 0, y: 0 } }
+  }
+  const [first, second] = [oldTempleHero('甲'), oldTempleHero('乙')].map(({ storage: _, ...save }) => save)
+  const roster = JSON.stringify({
+    format: 'ember-realm-roster', version: 1, revision: 3, selected: 'hero-1',
+    characters: [{ id: 'hero-1', save: first }, { id: 'hero-2', save: second }], storage: [],
+  })
+  const storage = memoryStorage({ [rosterStorageKey]: roster })
+  const open = () => createSaveStore(storage, classes, huntGear)
+  const playTemple = (store: SaveStore, name: string) => {
+    const save = store.choose(store.roster().findIndex(hero => hero.character.name === name))!
+    const game = loadSaved(save)
+    const notices = game.drainEvents().filter(event => event.type === 'dungeon-layout-moved').length
+    expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: landing('canyon', 'temple') })
+    store.write(game.save(new Date(0))!)
+    return notices
+  }
+  expect(playTemple(open(), '甲')).toBe(1)
+  expect(playTemple(open(), '乙')).toBe(1)
+  expect(playTemple(open(), '甲')).toBe(0)
+  expect(playTemple(open(), '乙')).toBe(0)
+  expect(open().roster().map(save => save.player)).toEqual([templeEntrance, templeEntrance])
 })

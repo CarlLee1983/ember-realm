@@ -15,7 +15,7 @@ Label: wayfinder:map
 
 ## Notes
 
-- **工作區與基準分支**：獨立 worktree `/Users/carl/Dev/Carl/GameRepo/games/ember-realm-dungeons`，分支 `dungeon/subsequent-dungeons`，切自 `main`（`8faaf33`，已含第一座地城四層 v0.6.0 與背包修正）。不更動 `games/ember-realm` 與 `games/ember-realm-world`。
+- **工作區與基準分支**：獨立 worktree `/Users/carl/Dev/Carl/GameRepo/games/ember-realm-dungeons`，分支 `dungeon/subsequent-dungeons`，已併回 Wave 1（熄火礦坑 `dead-mine`）並對齊 `main`（`547ede1`）。不更動 `games/ember-realm` 與 `games/ember-realm-world`。
 - **每個 session 先讀**：`AGENTS.md`、`docs/adr/0004-borrow-lineage-structures-high-rate-pacing.md`、`GLOSSARY.md` 與 `docs/agents/issue-tracker.md`。只借天堂地監的規模、彎曲長牆、多岔路與上下樓口相距很遠的結構；路線、名稱與造型一律原創。
 - **不變前提**：
   - 不新增怪物種類或裝備，各練功區等級段不動。
@@ -47,6 +47,11 @@ Label: wayfinder:map
 - [跨座共用架構與存檔遷移](issues/01-shared-architecture-and-save-migration.md)：採四個獨立選填頂層欄位（`mineLayoutVersion` / `templeLayoutVersion` / `sluiceLayoutVersion` / `towerLayoutVersion`）、維持 `saveVersion = 8`、`GameMap` 支援與 `world/explicit-entrances` 一致的選填 `entrance?: Tile`、回燈塔上樓口納入 `foundStairs`。
 - [Wave 1：熄火礦坑改造方案](issues/02-dead-mine-plan.md)：保留 3 層擴大為 `96×96 / 96×96 / 72×72`，維持既有地圖 id 與 `mine-boss` 計時 id。
 - [Wave 2：熄燈聖殿改造方案](issues/03-dim-temple-plan.md)：拆 3 層石造聖殿 `96×96 / 96×96 / 72×72`，10 隻四階化身獵物分層疏散，1F 南門保留獨立可封閉玄關。
+- **Wave 2 細節定案（2026-12-25）**：
+  - 10 隻化身獵物採 **4 / 3 / 3** 分層：1F `temple`（`iron-stupa`、`moon-horn`、`banyan-heart`、`mirror-moon`，皆 `shallow`）、2F `sanctum`（前段 `ember-marksman` `shallow`；後段 `saffron-tiger`、`sun-plume` `deep`）、3F `altar`（`cinder-titan`、`frost-werewolf`、`harbor-bulwark` 皆 `deep`，將傳奇 `harbor-bulwark` 移出 `hunts.ts` 的 `shallow`）。
+  - 六職業 41 級任務道具 `dead-wick` 掉落與分布維持不變（僅 `lamp-golem`、`ash-priest`，`ratio: 0.25`，集中於 1F 外殿）。
+  - 3F 殘燼聖壇首領區為 **8×8 前室 → 寬 4 長 6 直廊 → 石拱門 → 14×14 聖壇（中間淨空 10 格寬）**。
+  - 視覺採全石磚＋剪影（`underground` + `silhouetteFloors`），三層色票沿用既有素材經 `wallGlaze`／`floorPalettes`／`gradedTexture` 調色（1F 暮紫灰金＋冷燭、2F 暗青灰石板＋幽藍燭光、3F 黑曜金箔＋暗紅餘燼），不新增 `public/` 原圖。
 - [Wave 3：逆潮水道改造方案](issues/04-sluice-plan.md)：2 層水閘迷宮 `80×80 / 64×64`，對外接點維持 1F。
 - **回燈塔樓層數（2026-12-25）**：定為**至少 7 層**，以 **7 層逐層收窄高塔（`64 → 60 → 56 → 52 → 48 → 44 → 40`，頂層 7F 保留望海臺與遠船點燈演出）** 為基準方案（詳見 [issues/05-tower-plan.md](issues/05-tower-plan.md)）。
 - [與連續大陸（world/continent）的相容契約](issues/06-continent-compatibility-contract.md)：彙整四座地下城在 `main` 與 `world/continent` 的場景切換點、明確入口契約、存檔遷移欄位隔離與合併衝突最小化準則。
@@ -58,7 +63,8 @@ Label: wayfinder:map
 ## Wave Specs
 
 - [Wave 1：熄火礦坑 spec](dead-mine/spec.md)（工單 `01`–`10` 已於 2026-12-25 全數 `resolved`，含使用者試走認可）。
-- Wave 2–4 的 spec 待前一座定案並開始前再建立。
+- [Wave 2：熄燈聖殿 spec](dim-temple/spec.md)（工單 `01`–`09` 全部結案）。
+- Wave 3–4 的 spec 待前一座定案並開始前再建立。
 
 ## Out of scope
 

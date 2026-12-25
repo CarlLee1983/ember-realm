@@ -107,32 +107,15 @@ test('傳送門前方牆會切低並拿掉壁燈，從遠處就能看見門框�
   }
 })
 
-for (const id of ['temple']) {
-  test(id + ' 的隔牆連成整段，每個通道兩側各有一盞燈，獨立陳設不接牆', () => {
-    const map = world.maps[id]
-    const walls = dungeonWalls(map, id)
-    const partitions = [13, 27, 41]
-    const expected = partitions.flatMap(y => map.terrain[y].flatMap((t, x) => t === 'ruin' ? [{ x, y }] : []))
-    expect(walls.map(({ x, y }) => ({ x, y }))).toEqual(expected)
-    const lights = walls.filter(w => w.prop === 'lamp' || w.prop === 'watch-fire')
-    const posts = [[7, 13], [14, 13], [5, 27], [10, 27], [14, 27], [17, 27], [8, 41], [11, 41], [13, 41], [18, 41]]
-    expect(lights.map(w => [w.x, w.y])).toEqual(posts)
-    for (const w of lights) {
-      expect(w.prop).toBe('watch-fire')
-      expect([-1, 1].some(dx => isWalkable(map, { x: w.x + dx, y: w.y }))).toBe(true)
-    }
-  })
-}
-
-for (const id of ['crypt', 'vault', 'shaft', 'core'] as const) {
+for (const id of ['crypt', 'vault', 'shaft', 'core', 'temple', 'sanctum', 'altar'] as const) {
   test(id + ' 的牆面帶樓層主題、四向鄰接遮罩，且鐵窗或壁龕只落在一般實牆上', () => {
     const walls = dungeonWalls(world.maps[id], id)
-    expect(walls.every(w => w.floorId === floorTheme(id))).toBe(true)
+    expect(walls.every(w => w.floorId === id)).toBe(true)
     expect(walls.every(w => Number.isInteger(w.mask) && w.mask >= 0 && w.mask <= 15)).toBe(true)
     const alcoves = walls.filter(w => w.alcove)
     expect(alcoves.length).toBeGreaterThan(0)
     for (const wall of alcoves) {
-      expect(wall.alcove).toBe(floorTheme(id) === 'dungeon' ? 'grate' : 'niche')
+      expect(wall.alcove).toBe('niche')
       expect(wall.pier).toBe(false)
       expect(wall.plinth).toBeFalsy()
       expect(wall.torch).toBeUndefined()

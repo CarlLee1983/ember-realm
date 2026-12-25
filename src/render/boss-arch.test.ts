@@ -157,3 +157,26 @@ test('熔核監工層首領拱門跨在 (61,16) 寬四格開口，兩側拱腳�
   expect(pieces.length).toBeGreaterThan(0)
   expect(pieces.every(t => t === glazeTint('core'))).toBe(true)
 })
+
+test('殘燼聖壇首領拱門跨在 (61,16) 寬四格開口，兩側拱腳壓低並用 altar 色調', () => {
+  const altar = world.maps.altar!
+  const spec = bossArches.altar!
+  expect(hasBossArch('altar', altar)).toBe(true)
+  expect([spec.at.x - 1, spec.at.x, spec.at.x + spec.width - 1, spec.at.x + spec.width].map(x => isWalkable(altar, { x, y: spec.at.y }))).toEqual([false, true, true, false])
+  const walls = dungeonWalls(altar, 'altar')
+  const under = walls.filter(wall => wall.y === spec.at.y && (wall.x === spec.at.x - 1 || wall.x === spec.at.x + spec.width))
+  expect(under.map(wall => [wall.height, wall.torch, wall.alcove, wall.pilaster, wall.prop])).toEqual(Array(2).fill([8, undefined, undefined, undefined, undefined]))
+  const pieces: number[] = []
+  const scene = {
+    textures: { get: () => ({ has: () => false, add: () => {} }) },
+    add: {
+      image: () => {
+        const image = { setOrigin: () => image, setDisplaySize: () => image, setDepth: () => image, setScale: () => image, setTint: (t: number) => (pieces.push(t), image) }
+        return image
+      },
+    },
+  }
+  drawBossArch(scene as never, glazeTint('altar'), () => {}, 'altar')
+  expect(pieces.length).toBeGreaterThan(0)
+  expect(pieces.every(t => t === glazeTint('altar'))).toBe(true)
+})

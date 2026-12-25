@@ -167,3 +167,17 @@ it('熄火礦坑三層生態分層：1F 表層礦道、2F 深井礦軌、3F 純�
   expect([...f3].sort()).toEqual(['ember-miner', 'lodestone-maw', 'rock-centipede', 'vein-colossus'])
   expect(world.maps.core.bossSpawns.map(s => s.kind)).toEqual(['snuffed-overseer'])
 })
+
+it('熄燈聖殿三層生態分層：1F 外殿、2F 暗燭迴廊、3F 純深層精銳與首領', () => {
+  const templeZone = trainingZones.find(zone => zone.id === 'dim-temple')!
+  const f1 = new Set(world.maps.temple.monsterSpawns.map(s => s.kind))
+  const f2 = new Set(world.maps.sanctum.monsterSpawns.map(s => s.kind))
+  const f3 = new Set(world.maps.altar.monsterSpawns.map(s => s.kind))
+  expect([...f1].sort()).toEqual(['ash-priest', 'lamp-golem', 'mirror-wisp', 'pearl-serpent', 'psalm-moth', 'wax-acolyte'])
+  expect(world.maps.temple.bossSpawns).toEqual([])
+  expect([...f2].sort()).toEqual(['bell-titan', 'choir-skull', 'eclipse-scribe', 'marble-hound', 'relic-thief', 'shroud-dancer'])
+  expect(world.maps.sanctum.bossSpawns).toEqual([])
+  for (const kind of templeZone.shallow) expect(f3.has(kind), '3F 不放淺層 ' + kind).toBe(false)
+  expect([...f3].sort()).toEqual(['altar-griffin', 'cinder-giant', 'dimlight-knight', 'fallen-gargoyle'])
+  expect(world.maps.altar.bossSpawns.map(s => s.kind)).toEqual(['dimlight-highpriest'])
+})

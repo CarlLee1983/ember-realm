@@ -46,16 +46,16 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['aurora-archer', 'canyon', 20, 42, 'dimlight-knight'],
   ['wind-duelist', 'canyon', 2, 45, 'dimlight-knight'],
   ['knell-knight', 'vault', 64, 10, 'dimlight-knight'],
-  ['cinder-titan', 'temple', 12, 43, 'dimlight-knight'],
-  ['iron-stupa', 'temple', 10, 21, 'dimlight-knight'],
-  ['moon-horn', 'temple', 2, 9, 'dimlight-knight'],
-  ['saffron-tiger', 'temple', 7, 32, 'dimlight-knight'],
-  ['banyan-heart', 'temple', 22, 20, 'dimlight-knight'],
-  ['sun-plume', 'temple', 24, 34, 'dimlight-knight'],
-  ['mirror-moon', 'temple', 24, 11, 'dimlight-knight'],
-  ['frost-werewolf', 'temple', 2, 49, 'dimlight-knight'],
-  ['ember-marksman', 'temple', 6, 20, 'dimlight-knight'],
-  ['harbor-bulwark', 'temple', 2, 19, 'dimlight-knight'],
+  ['cinder-titan', 'altar', 11, 11, 'dimlight-knight'],
+  ['iron-stupa', 'temple', 5, 11, 'dimlight-knight'],
+  ['moon-horn', 'temple', 89, 11, 'dimlight-knight'],
+  ['saffron-tiger', 'sanctum', 33, 10, 'dimlight-knight'],
+  ['banyan-heart', 'temple', 88, 57, 'dimlight-knight'],
+  ['sun-plume', 'sanctum', 82, 87, 'dimlight-knight'],
+  ['mirror-moon', 'temple', 89, 78, 'dimlight-knight'],
+  ['frost-werewolf', 'altar', 62, 60, 'dimlight-knight'],
+  ['ember-marksman', 'sanctum', 44, 12, 'dimlight-knight'],
+  ['harbor-bulwark', 'altar', 24, 52, 'dimlight-knight'],
 ]
 
 export const huntId = (formId: string) => 'hunt-' + formId
@@ -110,7 +110,7 @@ const shallow = new Set([
   'ash-moth', 'reed-eye', 'clay-shell', 'thorn-marten', 'bone-swordsman', 'scorch-fang', 'cinder-crow',
   'glass-mantis', 'shade-civet', 'gilt-carapace', 'lotus-bear', 'smoke-orchid',
   'basalt-ox', 'rust-talon', 'ember-gazelle', 'iron-stupa', 'moon-horn',
-  'banyan-heart', 'mirror-moon', 'harbor-bulwark',
+  'banyan-heart', 'mirror-moon',
 ])
 
 export const huntWorld: World = {

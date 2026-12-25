@@ -16,7 +16,7 @@ const scenes = [
   { name: 'keep', at: { x: 13, y: 5 } },
   { name: 'marsh', at: { x: 11, y: 4 } },
   { name: 'canyon', at: { x: 11, y: 4 } },
-  { name: 'temple', at: { x: 11, y: 4 } },
+  { name: 'temple', at: landing('canyon', 'temple') },
 ] as const
 
 function saveAt(mapId: string, at: { x: number; y: number }) {

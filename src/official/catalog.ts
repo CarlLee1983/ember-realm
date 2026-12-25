@@ -6,6 +6,7 @@ import { settlementsOf, zoneAt } from '../core/zones'
 import { classes } from '../data/classes'
 import { forms, formRules, formStyles } from '../data/forms'
 import { huntKinds, hunts, huntWorld } from '../data/hunts'
+import { floorTheme } from '../render/floors'
 import { items } from '../data/items'
 import { quests } from '../data/quests'
 import { skills } from '../data/skills'
@@ -73,7 +74,7 @@ export const catalog: Record<Category, RecordCard[]> = {
         ['死亡分級', deathGradeLabels[z.deathGrade]],
         ['首領', huntKinds[z.boss].name],
       ],
-    }, 'maps/' + z.maps.at(-1)!.mapId) }
+    }, 'maps/' + floorTheme(z.maps.at(-1)!.mapId)) }
   }),
   quests: quests.map(q => {
     const npc = npcs.find(n => n.id === q.npc)!

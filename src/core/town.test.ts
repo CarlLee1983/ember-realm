@@ -47,10 +47,10 @@ describe('世界資料', () => {
     const marked = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => portal.stairsDown).map(portal => [id, portal.to]))
 
     // 地城 1F、廢爐鍛坊、熄火礦坑 1F、深井礦軌 2F 與沉鐘墓廊的下樓口各佔 2×3 共六個切換點。
-    expect(marked).toEqual([['dungeon', 'foundry'], ['foundry', 'crypt'], ['mine', 'shaft'], ['shaft', 'core'], ['crypt', 'vault']].flatMap(pair => Array(6).fill(pair)))
+    expect(marked).toEqual([['dungeon', 'foundry'], ['foundry', 'crypt'], ['mine', 'shaft'], ['shaft', 'core'], ['temple', 'sanctum'], ['sanctum', 'altar'], ['crypt', 'vault']].flatMap(pair => Array(6).fill(pair)))
   })
 
-  it('二十一張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('二十三張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
@@ -66,7 +66,9 @@ describe('世界資料', () => {
       ['keep', '灰冠堡', 4],
       ['marsh', '灰沼', 4],
       ['canyon', '焦風峽谷', 4],
-      ['temple', '熄燈聖殿', 4],
+      ['temple', '熄燈聖殿', 10],
+      ['sanctum', '暗燭迴廊', 8],
+      ['altar', '殘燼聖壇', 2],
       ['port', '引燈港', 4],
       ['shoal', '鹽風灘', 4],
       ['dock', '折桅船塢', 4],
