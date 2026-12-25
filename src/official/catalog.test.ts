@@ -99,9 +99,51 @@ it('搜尋外觀名稱同時找到變身與卷軸獵物', () => {
   }
 })
 
-it('鹽風灘地區詳情指引聖殿南門與首領支路', () => {
+it('鹽風灘地區詳情指引官道進港、碼頭搭船與首領方向', () => {
   const coast = catalog.zones.find(zone => zone.id === 'shoal')!
-  expect(coast.lines).toContainEqual(['探路', expect.stringMatching(/熄燈聖殿南門.*引燈港.*支路.*寄殼王/)])
+  expect(coast.lines).toContainEqual(['探路', expect.stringMatching(/餘燼渡.*官道.*引燈港.*船夫.*東北.*寄殼王/)])
+})
+
+// 票 29：手寫攻略不寫戶外座標，只寫方位與地標；獨立場景的座標照舊。
+it('戶外練功區的探路不寫座標，礦坑的座標與獵物所在格一致', () => {
+  const route = (id: string) => catalog.zones.find(zone => zone.id === id)!.lines.find(([label]) => label === '探路')![1]
+  for (const zone of trainingZones) {
+    if (zone.maps.every(({ mapId }) => huntWorld.outdoors![mapId])) expect(route(zone.id), zone.id).not.toMatch(/[（(]\d/)
+  }
+  const archer = catalog.monsters.find(card => card.id === 'hunt-bone-archer')!
+  expect(archer.lines).toContainEqual(['獵場', '熄火礦坑 (24, 3)'])
+  expect(route('dead-mine')).toContain('（24, 3）')
+})
+
+it('三位守衛指的是大陸上的走法', () => {
+  const guidance = (id: string) => catalog.npcs.find(npc => npc.id === id)!.lines.find(([label]) => label === '指引')![1]
+  expect(guidance('guard')).toMatch(/南門.*官道.*餘燼渡.*東門.*風鳴高地.*灰沼.*灰冠堡/)
+  expect(guidance('ferry-guard')).toMatch(/官道.*爐火鎮.*灰冠堡.*引燈港.*東側碼頭.*船夫/)
+  expect(guidance('keep-guard')).toMatch(/西門.*官道.*餘燼渡.*北門.*灰沼.*南門.*焦風峽谷.*熄燈聖殿/)
+  expect(guidance('keep-guard')).not.toContain('北門通回')
+})
+
+it('兩位船夫查得到所在據點、目的地與票價', () => {
+  const boatmen = catalog.npcs.filter(npc => npc.group === '航線')
+  expect(boatmen.map(npc => [npc.name, npc.zone, npc.lines.find(([label]) => label === '服務')![1]])).toEqual([
+    ['渡口船夫', '餘燼渡', '搭船往引燈港，票價 300 金幣'],
+    ['引燈港船夫', '引燈港', '搭船往餘燼渡，票價 300 金幣'],
+  ])
+})
+
+it('多張圖的練功區逐張列出名稱與插圖，單張圖的不另列', () => {
+  const waste = catalog.zones.find(zone => zone.id === 'rust-waste')!
+  expect(waste.maps).toEqual([
+    { name: '鏽蝕荒原西岸', image: '/illustrations/maps/wastes-west.png' },
+    { name: '鏽蝕荒原', image: '/illustrations/maps/wastes.png' },
+  ])
+  expect(catalog.zones.find(zone => zone.id === 'shoal')!.maps).toBeUndefined()
+})
+
+it('每個練功區的每張地圖都有插圖檔', () => {
+  const files = import.meta.glob('/public/illustrations/maps/*.png')
+  const missing = trainingZones.flatMap(zone => zone.maps).map(({ mapId }) => '/public/illustrations/maps/' + mapId + '.png').filter(path => !(path in files))
+  expect(missing).toEqual([])
 })
 
 it('查鹽玻璃能找到委託人、需求量與掉落怪物', () => {

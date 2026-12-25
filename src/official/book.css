@@ -135,6 +135,10 @@
   object-fit: contain;
   filter: drop-shadow(0 8px 10px #0c0706aa);
 }
+#archive article .zone-maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-block: 16px; }
+#archive article .zone-maps figure { margin: 0; }
+#archive article .zone-maps img { display: block; width: 100%; height: auto; }
+#archive article .zone-maps figcaption { color: var(--muted); padding-top: 4px; }
 #archive article[data-category="zones"] header { flex-direction: column; align-items: start; }
 #archive article[data-category="zones"] header img { width: 100%; max-height: none; }
 #archive article header small { color: var(--gold); letter-spacing: .18em; }

@@ -125,7 +125,7 @@ test('守衛：走過去出現對話框，指引往地城的方向', async ({ pa
 
   const dialogue = page.getByRole('dialog', { name: '對話' })
   await expect(dialogue).toBeVisible()
-  await expect(dialogue.getByTestId('dialogue-line')).toContainText('繼續往南才是地城')
+  await expect(dialogue.getByTestId('dialogue-line')).toContainText('離開官道往西找入口')
 })
 
 test('走開之後商店視窗自己關閉', async ({ page }) => {

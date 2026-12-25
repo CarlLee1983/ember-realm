@@ -65,7 +65,10 @@ export const catalog: Record<Category, RecordCard[]> = {
   zones: huntWorld.zones.map(z => {
     const group = settlements.find(s => s.id === z.settlement)!.name
     const level = z.levels.from
-    return { level, ...card('zones', {
+    const maps = z.maps.length > 1
+      ? { maps: z.maps.map(({ mapId }) => ({ name: huntWorld.maps[mapId]!.name, image: '/illustrations/maps/' + mapId + '.png' })) }
+      : {}
+    return { level, ...maps, ...card('zones', {
       id: z.id, name: z.name, group, subtitle: group + ' · Lv.' + level + '–' + z.levels.to,
       lines: [
         ['地圖', z.maps.map(({ mapId }) => huntWorld.maps[mapId].name).join('、')],

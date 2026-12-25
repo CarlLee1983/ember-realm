@@ -1,6 +1,7 @@
 import { advice } from './region-advice'
 import { adventureClasses } from '../adventure'
 import { speedMultiplier } from '../core/speed'
+import { boatRules } from '../data/boat'
 import { WALK_SPEED } from '../core/timing'
 import { settlementsOf } from '../core/zones'
 import { huntKinds, huntWorld } from '../data/hunts'
@@ -10,6 +11,9 @@ import { quests } from '../data/quests'
 import { skills } from '../data/skills'
 import { deathGradeLabels } from '../render/overlay/labels'
 import { gearPower } from './book-power'
+import { bookHash } from './book-filter'
+import { mountOverview } from './journey-continent'
+import { zonesOn } from '../continent'
 import './journey.css'
 
 function showcase(section: HTMLElement, choices: string[], render: (index: number) => string) {
@@ -32,6 +36,10 @@ function showcase(section: HTMLElement, choices: string[], render: (index: numbe
   row.append(...buttons)
   section.append(row, display)
   select(0)
+  return (index: number) => {
+    select(index)
+    buttons[index].scrollIntoView({ block: 'start' })
+  }
 }
 
 function classFeature(id: string) {
@@ -96,7 +104,7 @@ const lessons = [
   ['武器要強化到幾階？', `一般武器強化到 +${safeLevel} 都安全，再往上失敗會毀損武器。+${safeLevel + 1} 到 +${maxLevel} 的累計加成依序為 ${extraAttack} 點。法杖加魔法傷害，其他武器加武器攻擊。<a href="#book/items/cinder-blade">餘燼長劍</a>的基礎攻擊為 ${attack[0]}，+${maxLevel} 時為 ${attack[maxLevel]}。圖鑑可查各階數值，每刀實際傷害還要看敵人的防禦。`],
   ['躲開地獄犬的火道', '封印地庫的<a href="#book/monsters/hellhound">地獄犬</a>一吸氣，就會鎖定最遠四格的直線火道。趁牠噴火前的 1.2 秒往側面走出紅色箭頭，沿著火道後退仍可能被火焰追上。'],
   ['變身前先看武器', '在近野外狩獵攔路弓匪，拿到<a href="#book/items/transform-scroll-1">一階變身卷軸</a>。從背包使用，先看人型能拿的武器，再按「變身」消耗卷軸。武器不合會視為徒手。達 41 級後，用四階卷軸還能選擇傳奇形態。'],
-  ['從熄燈聖殿前往引燈港', `從聖殿南門進港，先找<a href="#book/npcs/port-lamplighter">老引燈人</a>接職業任務。${[...coastTasks].join('，')}。接了任務再去打當地的一般怪物，收齊後回港換裝。到訪過引燈港後，可從其他據點花 ${port.teleportFee} 金幣傳送回港。<br>${coastRoute}`],
+  ['從餘燼渡前往引燈港', `出南門走官道，在荒原的岔口往西，穿過西岸和鹽風灘就到。不想走路，就到東側碼頭找<a href="#book/npcs/ferry-ferryman">渡口船夫</a>，花 ${boatRules.fare} 金幣搭船。到港先找<a href="#book/npcs/port-lamplighter">老引燈人</a>接職業任務。${[...coastTasks].join('，')}。接了任務再去打當地的一般怪物，收齊後回港換裝。到訪過引燈港後，可從其他據點花 ${port.teleportFee} 金幣傳送回港。<br>${coastRoute}`],
   ['循船形刻痕上望海臺', '從逆潮水道到回燈塔都是危險區。一般模式下，死亡時損失的經驗和掉裝備的機率都是一般區的兩倍。首領都在支路上，可以繞過。進塔後按 G，選「船形刻痕 · 望海臺」就會往臺上走。想挑戰最後的守夜人，再循斷刃刻痕走進塔心。升到 70 級，基本同伴名額從 4 格增加到 5 格。'],
 ]
 
@@ -118,6 +126,17 @@ export function mountJourney(root: HTMLElement): void {
   showcase(root.querySelector('#classes')!, roles.map(([id, role]) =>
     `<img loading="lazy" src="/detail/emblems/${id}.png" alt="">${role.name}`),
     i => classFeature(roles[i][0]))
-  showcase(root.querySelector('#regions')!, trainingZones.map(zone => zone.name),
+  const regions = root.querySelector<HTMLElement>('#regions')!
+  mountOverview(regions, (mapId, place) => {
+    const town = huntWorld.maps[mapId]!.settlement
+    if (town) {
+      location.hash = bookHash('npcs', { zone: town.name })
+      return
+    }
+    const zones = zonesOn(huntWorld, mapId)
+    const { id } = zones.find(zone => zone.name === place) ?? zones[0]!
+    selectRegion(trainingZones.findIndex(zone => zone.id === id))
+  })
+  const selectRegion = showcase(regions, trainingZones.map(zone => zone.name),
     i => regionFeature(trainingZones[i]))
 }

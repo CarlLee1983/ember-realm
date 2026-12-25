@@ -68,6 +68,20 @@ function profile(card: RecordCard, back?: string) {
     article.append(block)
   }
   article.append(facts)
+  if (card.maps) {
+    const gallery = element('div')
+    gallery.className = 'zone-maps'
+    for (const { name, image } of card.maps) {
+      const figure = element('figure')
+      const img = element('img')
+      img.loading = 'lazy'
+      img.alt = ''
+      img.src = image
+      figure.append(img, element('figcaption', name))
+      gallery.append(figure)
+    }
+    article.append(gallery)
+  }
   for (const { label, entries } of card.links) {
     const section = element('section')
     section.append(element('h3', label))

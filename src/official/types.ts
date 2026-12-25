@@ -18,4 +18,6 @@ export interface RecordCard extends Entry, Reference {
   links: { label: string; entries: Reference[] }[]
   rarity?: string
   level?: number
+  /** 由多張圖組成的練功區逐張列出。 */
+  maps?: { name: string; image: string }[]
 }

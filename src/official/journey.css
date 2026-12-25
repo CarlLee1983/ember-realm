@@ -128,7 +128,11 @@
 .journey-lessons a { text-decoration: underline; text-underline-offset: 4px; }
 .journey-lessons p { margin-left: 34px; }
 
-#regions .journey-choices { grid-template-columns: repeat(6, 1fr); }
+.journey-continent { max-width: 960px; margin: 0 auto 32px; padding: 0 0 10px; color: #2c1a0c; background: #d8bb84; border: 1px solid var(--gold); }
+.journey-chart { position: relative; aspect-ratio: 4 / 3; }
+#journey .journey-chart svg { position: absolute; inset: 0; }
+#regions .journey-choices { grid-template-columns: repeat(6, 1fr); scroll-margin-top: var(--header-height); }
+#regions .journey-choices button { scroll-margin-top: var(--header-height); }
 #regions .journey-feature {
   min-height: min(44vw, 510px);
   padding-block: 48px;
@@ -154,6 +158,7 @@
   #journey #play { grid-template-columns: 33% 62%; }
 }
 @media (max-width: 700px) {
+  .journey-chart { aspect-ratio: 3 / 4; }
   #journey #play { display: block; }
   #play > img { mask-image: linear-gradient(#000a, transparent 200px); }
   #play h2 { margin: 0 0 48px; }
