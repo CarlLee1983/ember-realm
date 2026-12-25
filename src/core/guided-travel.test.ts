@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createGame, type Command, type Game } from './game'
-import { parseMap, tileOf, type Tile } from './map'
+import { parseMap, tileOf, type Rect, type Tile } from './map'
 import { planGuide } from './guide'
 import { withOverland } from './overland'
 import { bossKind, createGameWithCharacter, createGameWithInventory, gameOptionsOf, monsterKind, scriptedRandom, testClasses } from './test-support'
-import { detourWorld } from './test-worlds'
+import { detourWorld, testZone } from './test-worlds'
+import type { World } from './world'
 
 const world = withOverland(detourWorld())
 const biter = monsterKind({ name: '咬人蟲', behaviour: 'aggressive', sightRange: 3, attack: 20, hit: 100 })
@@ -231,5 +232,50 @@ describe('引路照選定的路線走', () => {
     game.dispatch({ type: 'move', to: beyondSeam })
     expect(game.dispatch({ type: 'move', to: { x: 2, y: 2 }, guided: true })).toEqual({ ok: false, reason: 'no-route' })
     expect(game.snapshot().player.destination).toEqual(beyondSeam)
+  })
+})
+
+/**
+ * 一張圖兩條並行的路（最上排是短的、下方繞一圈是長的），右端接一段必經的走廊：
+ * x 0、6、10 是一級區的路口，短路 x 1–5、長路 y 1–3、走廊 x 7–9 各自分區。
+ */
+function forkedWorld({ short, long, corridor = 1 }: { readonly short: number; readonly long: number; readonly corridor?: number }): World {
+  const land = parseMap(['...........', '.#####.####', '.#####.####', '.......####'], { x: 0, y: 0 }, [])
+  const zone = (id: string, from: number, ...rects: readonly Rect[]) =>
+    testZone(id, 'ember-ferry', { levels: { from, to: 99 }, maps: rects.map(rect => ({ mapId: 'land', rect })) })
+  const column = (x: number) => ({ x, y: 0, width: 1, height: 1 })
+  return {
+    maps: { land },
+    start: 'land',
+    zones: [
+      zone('junctions', 1, column(0), column(6), column(10)),
+      zone('short', short, { x: 1, y: 0, width: 5, height: 1 }),
+      zone('long', long, { x: 0, y: 1, width: 7, height: 3 }),
+      zone('corridor', corridor, { x: 7, y: 0, width: 3, height: 1 }),
+    ],
+  }
+}
+
+function across(world: World, level: number, [from, to]: readonly [Tile, Tile] = [{ x: 0, y: 0 }, { x: 10, y: 0 }]) {
+  const guide = planGuide(world, { mapId: 'land', at: from, level, foundStairs: [] }, { mapId: 'land', at: to })!
+  return { detoured: guide.tiles.some(tile => tile.y > 0), crossed: guide.crossed.map(zone => zone.id) }
+}
+
+describe('避不開越級區時的取捨', () => {
+  const world = forkedWorld({ short: 20, long: 10 })
+
+  it.each([
+    { level: 1, detoured: true, crossed: ['long'], name: '兩條都越級：寧可走遠，也走等級段下限低的那條' },
+    { level: 15, detoured: true, crossed: [], name: '遠路不越級就照樣完全避開' },
+    { level: 20, detoured: false, crossed: [], name: '兩條都不越級走短的' },
+  ])('$name', ({ level, detoured, crossed }) => {
+    expect(across(world, level)).toEqual({ detoured, crossed })
+  })
+
+  it.each([
+    { ends: [{ x: 0, y: 0 }, { x: 10, y: 0 }] as const, crossed: ['short', 'corridor'], name: '兩條路在必經的高等區之前分岔' },
+    { ends: [{ x: 10, y: 0 }, { x: 0, y: 0 }] as const, crossed: ['corridor', 'short'], name: '兩條路在必經的高等區之後分岔' },
+  ])('$name：最高下限已定，照越級格數走短路', ({ ends, crossed }) => {
+    expect(across(forkedWorld({ short: 20, long: 10, corridor: 30 }), 1, ends)).toEqual({ detoured: false, crossed })
   })
 })

@@ -98,8 +98,8 @@ function areaOf(world: World, mapId: MapId, avoided: (zone: TrainingZone) => boo
 }
 
 /**
- * 不越級又走路步數最短的路：八方向、不切牆角，和遊戲尋路一致。避不開越級區時，取越級格數最少、同數再取步數最短的。
- * 走不到是 null。
+ * 不越級又走路步數最短的路：八方向、不切牆角，和遊戲尋路一致。避不開越級區時，先讓經過的越級區裡最高的等級段下限最低，
+ * 再取越級格數最少、同數取步數最短的。走不到是 null。
  */
 export function findRoute(world: World, query: RouteQuery): Route | null {
   const { from, to, level } = query
@@ -109,63 +109,75 @@ export function findRoute(world: World, query: RouteQuery): Route | null {
     (!to.at || (npc ? withinReach(target, at, npc.at) : at.x === to.at.x && at.y === to.at.y))
   const exempt = [localZoneAt(world, from.mapId, from.at), destinationZone(world, to)]
   const avoided = (zone: TrainingZone) => zone.levels.from > level && !exempt.includes(zone)
-  const areas = new Map<MapId, ReturnType<typeof areaOf>>()
-  const areaFor = (mapId: MapId) => {
-    const area = areas.get(mapId) ?? areaOf(world, mapId, avoided, query)
-    areas.set(mapId, area)
-    return area
-  }
-  const overZone = (area: ReturnType<typeof areaOf>, at: Tile) => {
-    if (!area.risky) return undefined
-    const key = area.index(at)
-    if (!area.zones.has(key)) {
-      const zone = localZoneAt(world, area.mapId, at)
-      area.zones.set(key, zone && avoided(zone) ? zone : undefined)
+  /** 找一條路，下限高於 limit 的越級區當作不可走。 */
+  const search = (limit: number): Node | null => {
+    const areas = new Map<MapId, ReturnType<typeof areaOf>>()
+    const areaFor = (mapId: MapId) => {
+      const area = areas.get(mapId) ?? areaOf(world, mapId, avoided, query)
+      areas.set(mapId, area)
+      return area
     }
-    return area.zones.get(key)
-  }
-  /** 依越級格數、再依步數分桶的待走清單：兩者每次只加 0 到數步，不必用堆積。 */
-  const queue: Node[][][] = []
-  /** tiles 是走這一段踏過的格數。 */
-  const visit = (previous: Node, mapId: MapId, at: Tile, steps: number, tiles: number, leg?: RouteLeg) => {
-    const area = areaFor(mapId)
-    const key = area.index(at)
-    const zone = overZone(area, at)
-    const over = previous.over + (zone ? tiles : 0)
-    const total = previous.steps + steps
-    const known = area.best.get(key)
-    if (known && (known.over < over || (known.over === over && known.steps <= total))) return
-    const node = { mapId, at, over, steps: total, zone, previous, leg }
-    area.best.set(key, node)
-    ;((queue[over] ??= [])[total] ??= []).push(node)
-  }
-  const start: Node = { ...from, over: 0, steps: 0 }
-  areaFor(from.mapId).best.set(areaFor(from.mapId).index(from.at), start)
-  queue[0] = [[start]]
-  for (let over = 0; over < queue.length; over += 1) {
-    const layer = queue[over] ?? []
-    for (let steps = 0; steps < layer.length; steps += 1) {
-      for (const node of layer[steps] ?? []) {
-        const { mapId, at } = node
-        const area = areaFor(mapId)
-        const key = area.index(at)
-        if (area.best.get(key) !== node) continue
-        if (arrived(node)) return routeTo(world, node)
-        const portal = area.portals.get(key)
-        if (portal) {
-          const crossing = crossingSteps(world, mapId, portal)
-          // 換場景只踏到落腳點一格；戶外接道踏過的格子都在對面。
-          visit(node, portal.to, portal.arrival, crossing, Math.max(1, crossing), { mapId, ...portal })
-          // 踩上切換點就換圖，不能穿過它；只有起點本來就站在上面時還能走開。
-          if (node.previous) continue
-        }
-        for (const [dx, dy] of directions) {
-          const next = { x: at.x + dx, y: at.y + dy }
-          if (!area.passable(next) || !area.passable({ x: next.x, y: at.y }) || !area.passable({ x: at.x, y: next.y })) continue
-          visit(node, mapId, next, 1, 1)
+    const overZone = (area: ReturnType<typeof areaOf>, at: Tile) => {
+      if (!area.risky) return undefined
+      const key = area.index(at)
+      if (!area.zones.has(key)) {
+        const zone = localZoneAt(world, area.mapId, at)
+        area.zones.set(key, zone && avoided(zone) ? zone : undefined)
+      }
+      return area.zones.get(key)
+    }
+    /** 依越級格數、再依步數分桶的待走清單：兩者每次只加 0 到數步，不必用堆積。 */
+    const queue: Node[][][] = []
+    /** tiles 是走這一段踏過的格數。 */
+    const visit = (previous: Node, mapId: MapId, at: Tile, steps: number, tiles: number, leg?: RouteLeg) => {
+      const area = areaFor(mapId)
+      const key = area.index(at)
+      const zone = overZone(area, at)
+      if (zone && zone.levels.from > limit) return
+      const over = previous.over + (zone ? tiles : 0)
+      const total = previous.steps + steps
+      const known = area.best.get(key)
+      if (known && (known.over < over || (known.over === over && known.steps <= total))) return
+      const node = { mapId, at, over, steps: total, zone, previous, leg }
+      area.best.set(key, node)
+      ;((queue[over] ??= [])[total] ??= []).push(node)
+    }
+    const start: Node = { ...from, over: 0, steps: 0 }
+    areaFor(from.mapId).best.set(areaFor(from.mapId).index(from.at), start)
+    queue[0] = [[start]]
+    for (let over = 0; over < queue.length; over += 1) {
+      const layer = queue[over] ?? []
+      for (let steps = 0; steps < layer.length; steps += 1) {
+        for (const node of layer[steps] ?? []) {
+          const { mapId, at } = node
+          const area = areaFor(mapId)
+          const key = area.index(at)
+          if (area.best.get(key) !== node) continue
+          if (arrived(node)) return node
+          const portal = area.portals.get(key)
+          if (portal) {
+            const crossing = crossingSteps(world, mapId, portal)
+            // 換場景只踏到落腳點一格；戶外接道踏過的格子都在對面。
+            visit(node, portal.to, portal.arrival, crossing, Math.max(1, crossing), { mapId, ...portal })
+            // 踩上切換點就換圖，不能穿過它；只有起點本來就站在上面時還能走開。
+            if (node.previous) continue
+          }
+          for (const [dx, dy] of directions) {
+            const next = { x: at.x + dx, y: at.y + dy }
+            if (!area.passable(next) || !area.passable({ x: next.x, y: at.y }) || !area.passable({ x: at.x, y: next.y })) continue
+            visit(node, mapId, next, 1, 1)
+          }
         }
       }
     }
+    return null
+  }
+  // 最高下限會被路的後段蓋過，不能併進逐格比較的成本（前段較差的走法可能整體最好），所以由低到高逐級放行。
+  // 第一輪完全避開，避得開的查詢到這裡就結束。
+  const limits = [level, ...new Set(world.zones.filter(avoided).map(zone => zone.levels.from).sort((a, b) => a - b))]
+  for (const limit of limits) {
+    const goal = search(limit)
+    if (goal) return routeTo(world, goal)
   }
   return null
 }

@@ -97,15 +97,25 @@ describe('風鳴高地在大陸上的位置與接口', () => {
     expect(game.drainEvents()).toContainEqual({ type: 'zone-entered', zoneId: 'grey-marsh', name: '灰沼', from: 27, to: 34 })
   })
 
-  it.each([15, 26])('%i 級從爐火鎮引路到灰冠堡走官道，不穿越灰沼', level => {
+  // 票 20 補充決定：避不開越級區時走最高等級段下限最低的路；灰沼 27 級起，荒原 15 級起。
+  // 野外往餘燼渡的官道本身穿過 5 級起的野外深處，所以 4 級以下多列這一區。
+  it.each([
+    { level: 1, crossed: ['deep-field', 'rust-waste'] },
+    { level: 4, crossed: ['deep-field', 'rust-waste'] },
+    { level: 5, crossed: ['rust-waste'] },
+    { level: 14, crossed: ['rust-waste'] },
+    { level: 15, crossed: [] },
+    { level: 26, crossed: [] },
+  ])('$level 級從爐火鎮引路到灰冠堡走官道', ({ level, crossed }) => {
     const guide = planGuide(world, { mapId: 'town', at: townSpawn, level, foundStairs: [] }, { mapId: 'keep', at: huntWorld.maps.keep!.spawn })!
-    expect(guide.tiles.at(-1)).toEqual(keepSpawn)
-    expect(guide.crossed.map(zone => zone.id)).not.toContain('grey-marsh')
+    expect(guide.maps).toEqual(['town', 'field', 'ferry', 'wastes', 'keep'])
+    expect(guide.crossed.map(zone => zone.id)).toEqual(crossed)
   })
 
-  it('灰沼不再越級時引路改走東側小徑', () => {
+  it('27 級起引路改走東側小徑', () => {
     const guide = planGuide(world, { mapId: 'town', at: townSpawn, level: 27, foundStairs: [] }, { mapId: 'keep', at: huntWorld.maps.keep!.spawn })!
     expect(guide.maps).toEqual(['town', 'highlands', 'marsh', 'keep'])
+    expect(guide.crossed).toEqual([])
   })
 
   it.each([
