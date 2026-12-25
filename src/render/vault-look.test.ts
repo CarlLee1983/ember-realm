@@ -129,3 +129,33 @@ test('石道的石板逐格畫在地面上', () => {
   paintVaultRoad(ctx, map)
   expect(filled).toEqual(vaultRoad(map).map(project))
 })
+
+test('熔核監工層首領石道、石柱與前室火盆共用擺放與 core 調色', () => {
+  const core = world.maps.core!
+  const road = vaultRoad(core)
+  const boss = core.bossSpawns[0]!.at
+  expect([...new Set(road.map(tile => tile.x))].sort((a, b) => a - b)).toEqual([boss.x - 1, boss.x])
+  expect(road.every(tile => isWalkable(core, tile))).toBe(true)
+  const coreRuins = planLandmarks(core).filter(tile => core.terrain[tile.y]![tile.x] === 'ruin')
+  expect(coreRuins.map(tile => landmark('core', tile, tile.size, 'terrain/ruin-0')).sort())
+    .toEqual([...Array(8).fill('props/pillar'), ...Array(2).fill('props/watch-fire')].sort())
+  const made: string[] = []
+  const scene = {
+    textures: {
+      exists: (key: string) => made.includes(key),
+      get: () => ({ getSourceImage: () => ({ width: 384, height: 384 }) }),
+      createCanvas: (key: string) => { made.push(key); return { getContext: () => new Proxy({}, { get: () => () => {} }), refresh: () => {} } },
+    },
+    add: {
+      image: (_x: number, _y: number, key: string) => {
+        const image = { key, setOrigin: () => image, setDisplaySize: () => image, setDepth: () => image, texture: { key } }
+        return image
+      },
+    },
+  }
+  const layer = () => new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, key) => key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
+  }) as unknown as CanvasRenderingContext2D
+  drawVaultFixture(scene as never, [layer()], coreRuins[0]!, coreRuins[0]!.size, 'props/pillar', () => {}, 'core')
+  expect(made).toEqual(['core-props/pillar'])
+})

@@ -22,6 +22,28 @@ export const cryptGrade: Grade = {
     'props/watch-fire': [[.497, .25, .21, .235]],
   },
 }
+/** 深井礦軌石磚與冷藍晶脈洞窟共用：冷藍灰調，保留燈罩與火焰原色。 */
+export const shaftGrade: Grade = {
+  name: 'shaft', saturation: .55, multiply: ['#7c96b0', .95],
+  lit: {
+    'props/lamp': [[.4, .29, .1, .1], [.595, .443, .1, .1], [.4, .578, .1, .1]],
+    'props/watch-fire': [[.497, .25, .21, .235]],
+  },
+}
+/** 熔核監工層玄武岩石磚與青銅爐線：壓低飽和度成暖炭銅色，保留火焰原色。 */
+export const coreGrade: Grade = {
+  name: 'core', saturation: .45, multiply: ['#b88a76', .88],
+  lit: {
+    'props/watch-fire': [[.497, .25, .21, .235]],
+  },
+}
+
+export function floorGrade(id: string): Grade {
+  if (id === 'shaft') return shaftGrade
+  if (id === 'core') return coreGrade
+  if (id === 'vault') return vaultGrade
+  return cryptGrade
+}
 
 export function gradedTexture(scene: Phaser.Scene, path: string, { name, saturation, multiply: [color, alpha], lit }: Grade) {
   const key = name + '-' + path

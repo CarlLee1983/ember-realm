@@ -237,11 +237,16 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
   if (id === 'wastes') return 'terrain/ruin-0'
   if (id === 'canyon') return seed % 5 ? 'props/canyon-rock' : size === 1 ? native : 'props/watch-fire'
   if (id === 'mine' || id === 'shaft') {
+    if (id === 'shaft' && size === 3) return 'props/ore'
     // 礦車只靠採掘點停放，避免整排礦車和照明混在一起。
     const cart = (tile.x + tile.y) % 3 === 0
     return cart ? 'props/minecart' : 'props/ore'
   }
   if (id === 'core') {
+    if (native.startsWith('terrain/ruin')) {
+      if (tile.x >= 56 && tile.x <= 69 && tile.y >= 2 && tile.y <= 15) return 'props/pillar'
+      if (tile.x >= 59 && tile.x <= 66 && tile.y >= 22 && tile.y <= 29) return 'props/watch-fire'
+    }
     return ['props/forge', 'props/anvil', 'props/watch-fire', 'props/ore'][seed % 4]
   }
   if (id === 'keep' || id === 'dungeon') {
@@ -495,7 +500,7 @@ const fires = new Set(['props/forge', 'props/lamp', 'props/sea-lamp', 'props/wat
 /** 會發光的陳設在腳下的地面鋪一圈光。 */
 export function propLight(ctx: CanvasRenderingContext2D, id: string, path: string, at: Tile, size: number) {
   if (fires.has(path)) lightPool(ctx, at, 85 + size * 25, id === 'crypt' ? '#88ffe499' : '#ff872289')
-  else if (path === 'props/ore') lightPool(ctx, at, 105, '#cc76f469')
+  else if (path === 'props/ore') lightPool(ctx, at, 105, id === 'shaft' ? '#6ec6ff7a' : id === 'mine' ? '#ffbe486e' : '#cc76f469')
 }
 
 /** 光圈一次畫入地表，不攔截指標，也不蓋住角色與掉落物。 */
@@ -574,6 +579,9 @@ export const regionalTint: Record<string, string> = {
   sluice: '#0b243836',
   crypt: '#062c352c',
   vault: '#2609342c',
+  mine: '#2b180624',
+  shaft: '#081b2c2a',
+  core: '#2b0d082e',
   highlands: '#c8832c17',
 }
 
@@ -612,12 +620,12 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     lightPool(ctx, { x: 8, y: 2 }, 210, '#bc6dff82')
   }
   if (id === 'shaft') {
-    inlay(ctx, { x: 17, y: 18 }, 4, 4, '#0c233468', '#6fb6d890')
-    lightPool(ctx, { x: 17, y: 18 }, 190, '#5cc2ff58')
+    inlay(ctx, { x: 70, y: 12 }, 6, 4, '#0c233468', '#6fb6d890')
+    lightPool(ctx, { x: 70, y: 12 }, 200, '#5cc2ff58')
   }
   if (id === 'core') {
-    inlay(ctx, { x: 29, y: 29 }, 5, 4, '#42191268', '#e08a4ab0')
-    lightPool(ctx, { x: 29, y: 29 }, 220, '#ff7d3a78')
+    inlay(ctx, { x: 63, y: 7 }, 6, 5, '#42191268', '#d4824ab0')
+    lightPool(ctx, { x: 63, y: 7 }, 240, '#ff7d3a78')
   }
   const stairs = stairwells(map, id)
   if (!outdoors) for (const portal of map.portals) if (!stairwellOf(stairs, portal)) lightPool(ctx, portal.at, 88, '#4ef6ff68')

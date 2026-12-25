@@ -56,12 +56,13 @@ describe.each(caves)('%s 的岩壁', id => {
 
   test('遠的那根門柱前面的岩石壓低露出柱腳；靠鏡頭那根旁邊是磚台，過了磚台岩石照原高', () => {
     for (const gate of caveFloor(id).gates ?? []) {
-      // 洞窟在座標較大的那一側。
       const [far, near] = gatePosts(map, gate)
+      const [ax, ay] = gate.along === 'x' ? [1, 0] : [0, 1]
+      const toCave = inCave(gate.at.x + ax, gate.at.y + ay) ? 1 : -1
       const beyond = (post: Tile, step: number) => gate.along === 'x' ? height(post.x + step, post.y) : height(post.x, post.y + step)
-      expect(beyond(far!, 1)).toBeLessThanOrEqual(24)
-      expect(beyond(near!, 1)).toBe(0)
-      expect(beyond(near!, 3)).toBeGreaterThan(40)
+      if (toCave > 0) expect(beyond(far!, toCave)).toBeLessThanOrEqual(24)
+      expect(beyond(near!, toCave)).toBe(0)
+      expect(beyond(near!, toCave * 3)).toBeGreaterThan(40)
     }
   })
 

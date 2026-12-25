@@ -46,7 +46,7 @@ test('4F 站在石磚牆後面的怪物照樣點得到', async ({ page }) => {
 })
 
 // 掉落物放在石磚牆後面，玩家站在它上方兩格。
-for (const [floor, mapId] of [['4F', 'vault'], ['3F 石磚區', 'crypt']] as const) {
+for (const [floor, mapId] of [['4F', 'vault'], ['3F 石磚區', 'crypt'], ['礦坑 3F', 'core'], ['礦坑 2F 石磚區', 'shaft']] as const) {
   const at = behindWall(mapId), from = above(mapId, at, 2)
   test(`${floor}被石磚牆蓋住的掉落物畫剪影、牆不淡出，點得到撿得起來`, async ({ page }) => {
     await loadSave(page, wardenSave({ player: { mapId, ...from }, groundItems: [{ mapId, ...at, remainingMs: 600_000, loot: { kind: 'gold', amount: 7 } }] }))
@@ -62,7 +62,7 @@ for (const [floor, mapId] of [['4F', 'vault'], ['3F 石磚區', 'crypt']] as con
 }
 
 test('沒有剪影的樓層，蓋住角色的石牆照舊淡出', async ({ page }) => {
-  await loadSave(page, wardenSave({ player: { mapId: 'mine', ...behindWall('mine') } }))
+  await loadSave(page, wardenSave({ player: { mapId: 'keep', ...behindWall('keep') } }))
   await expect.poll(async () => (await land(page)).faded).toBeGreaterThan(0)
   expect((await land(page)).walls).toBe(0)
 })
@@ -83,22 +83,23 @@ function unmarkedFloor(`) })
     })
   }
 
-  const map = world.maps.crypt!
-  const sites = caveFloor('crypt').gates!.flatMap(gate => {
-    const cells = gateCells(map, gate), posts = gatePosts(map, gate)
-    // 站在緊鄰那根柱子的走道格，柱子周圍 6 格才都在畫面裡。
-    return [{ post: posts[0]!, stand: cells[0]! }, { post: posts[1]!, stand: cells.at(-1)! }]
-  })
+  for (const [label, mapId] of [['3F', 'crypt'], ['礦坑 2F', 'shaft']] as const) {
+    const map = world.maps[mapId]!
+    const sites = caveFloor(mapId).gates!.flatMap(gate => {
+      const cells = gateCells(map, gate), posts = gatePosts(map, gate)
+      // 站在緊鄰那根柱子的走道格，柱子周圍 6 格才都在畫面裡。
+      return [{ post: posts[0]!, stand: cells[0]! }, { post: posts[1]!, stand: cells.at(-1)! }]
+    })
 
-  for (const { post, stand } of sites) {
-    test(`門柱 (${post.x}, ${post.y}) 周圍 6 格內，石磚牆體的位置不露出地板`, async ({ page }) => {
-      await markStoneFloor(page)
-      await loadSave(page, wardenSave({ player: { mapId: 'crypt', ...stand } }))
-      await page.waitForFunction(() => window.__ember!.land().rock?.pending === 0)
-      const [origin, east] = await page.evaluate(({ x, y }) => [0, 1].map(step => {
-        const api = window.__ember!
-        return api.clientPointOf(api.worldPoint('crypt', { x: x + step, y }))
-      }), stand)
+    for (const { post, stand } of sites) {
+      test(`${label} 門柱 (${post.x}, ${post.y}) 周圍 6 格內，石磚牆體的位置不露出地板`, async ({ page }) => {
+        await markStoneFloor(page)
+        await loadSave(page, wardenSave({ player: { mapId, ...stand } }))
+        await page.waitForFunction(() => window.__ember!.land().rock?.pending === 0)
+        const [origin, east] = await page.evaluate(({ mapId, x, y }) => [0, 1].map(step => {
+          const api = window.__ember!
+          return api.clientPointOf(api.worldPoint(mapId, { x: x + step, y }))
+        }), { mapId, ...stand })
       const shot = (await page.screenshot()).toString('base64')
       // 螢幕上一格的半寬；半高是它的一半。
       const half = east!.x - origin!.x
@@ -134,7 +135,8 @@ function unmarkedFloor(`) })
       const bare = pixels.filter(([x, y]) => solidAt(x, y, 0) || solidAt(x, y, 56))
       expect(pixels.length, '走道地板要看得到，否則洋紅沒有畫上去').toBeGreaterThan(100)
       expect({ count: bare.length, first: bare.slice(0, 5) }).toEqual({ count: 0, first: [] })
-    })
+      })
+    }
   }
 })
 

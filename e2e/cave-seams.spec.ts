@@ -4,6 +4,7 @@ import { loadSave, wardenSave } from './support'
 
 /** 混用樓層的地面是石磚樓層的鋪法再蓋上洞窟那一區，只有場景裡畫得出來。 */
 const enterCrypt = (page: Page) => loadSave(page, wardenSave({ player: { mapId: 'crypt', ...landing('foundry', 'crypt') } }))
+const enterShaft = (page: Page) => loadSave(page, wardenSave({ player: { mapId: 'shaft', ...landing('mine', 'shaft') } }))
 
 /**
  * 在瀏覽器裡照遊戲的鋪法合成每一塊圖塊（地面含光暈、底圖、切片），找兩種接縫：
@@ -11,10 +12,14 @@ const enterCrypt = (page: Page) => loadSave(page, wardenSave({ player: { mapId: 
  * 岩石淡完的地方，圖塊蓋到與沒蓋到的兩邊都要和地面同色。
  * 門檻是實心岩石內部、沒有任何邊界處的最大差異（壓縮雜訊）。
  */
-test('岩壁切片與圖塊邊界看不出接縫', async ({ page }) => {
+for (const [label, ids, mixedId, enter] of [
+  ['地城', ['dungeon', 'foundry', 'crypt'] as const, 'crypt', enterCrypt],
+  ['礦坑', ['mine', 'shaft'] as const, 'shaft', enterShaft],
+] as const) {
+test(`${label}岩壁切片與圖塊邊界看不出接縫`, async ({ page }) => {
   test.setTimeout(400_000)
-  await enterCrypt(page)
-  const report = await page.evaluate(async () => {
+  await enter(page)
+  const report = await page.evaluate(async ({ ids, mixedId }) => {
     const load = (path: string) => import(/* @vite-ignore */ path)
     const { paintCaveGround, groundTiles } = await load('/src/render/cave.ts') as typeof import('../src/render/cave')
     const { caveArt } = await load('/src/data/cave-art.ts') as typeof import('../src/data/cave-art')
@@ -37,7 +42,7 @@ test('岩壁切片與圖塊邊界看不出接縫', async ({ page }) => {
       return Uint8Array.from({ length: side * side }, (_, i) => data[i * 4 + 3]!)
     }
     const result: Record<string, unknown> = {}
-    for (const id of ['dungeon', 'foundry', 'crypt'] as const) {
+    for (const id of ids) {
       const shared = Object.fromEntries(await Promise.all(['ground.webp', 'deep.webp', 'shade.png', 'road.webp']
         .map(async file => [file.split('.')[0]!, await image('/detail/caves/' + id + '/' + file)] as const)))
       const scene = { textures: { get: (key: string) => ({ getSourceImage: () => shared[key.split('-')[1]!] }) } }
@@ -61,7 +66,7 @@ test('岩壁切片與圖塊邊界看不出接縫', async ({ page }) => {
           ctx.drawImage(p.atlas, p.u, p.v, p.w, p.h, p.cx * caveChunk + p.x / caveScale, p.cy * caveChunk + p.y / caveScale, p.w / caveScale, p.h / caveScale)
         const world2canvas = (ctx: CanvasRenderingContext2D) => { ctx.setTransform(caveScale, 0, 0, caveScale, -left * caveScale, -top * caveScale) }
         const area = { left, top, right: left + caveChunk + margin * 2, bottom: top + caveChunk + margin * 2 }
-        const mixed = id === 'crypt' ? window.__ember!.groundCanvas(area)! : undefined
+        const mixed = id === mixedId ? window.__ember!.groundCanvas(area)! : undefined
         const ground = () => {
           const ctx = context()
           if (mixed) ctx.drawImage(mixed, 0, 0)
@@ -123,9 +128,9 @@ test('岩壁切片與圖塊邊界看不出接縫', async ({ page }) => {
       }
       result[id] = { ...worst, fadeWindows: [fadeWindows, ''] }
     }
-    return result as Record<'dungeon' | 'foundry' | 'crypt', Record<'seam' | 'seamNatural' | 'line' | 'lineNatural' | 'fade' | 'fadeWindows', [number, string]>>
-  })
-  console.log(JSON.stringify(report))
+    return result as Record<string, Record<'seam' | 'seamNatural' | 'line' | 'lineNatural' | 'fade' | 'fadeWindows', [number, string]>>
+  }, { ids, mixedId })
+  console.log(label, JSON.stringify(report))
   for (const { seam, seamNatural, line, lineNatural, fade, fadeWindows } of Object.values(report)) {
     expect(seam[0]).toBeLessThanOrEqual(seamNatural[0])
     expect(line[0]).toBeLessThanOrEqual(lineNatural[0])
@@ -133,16 +138,18 @@ test('岩壁切片與圖塊邊界看不出接縫', async ({ page }) => {
     expect(fade[0]).toBeLessThanOrEqual(seamNatural[0])
   }
 })
+}
 
-test('混用樓層分塊畫的地面與腳下陰影，和一次畫整張相同', async ({ page }) => {
+for (const [label, mapId, enter] of [['3F', 'crypt', enterCrypt], ['礦坑 2F', 'shaft', enterShaft]] as const) {
+test(`${label} 混用樓層分塊畫的地面與腳下陰影，和一次畫整張相同`, async ({ page }) => {
   test.setTimeout(200_000)
-  await enterCrypt(page)
-  const report = await page.evaluate(async () => {
+  await enter(page)
+  const report = await page.evaluate(async mapId => {
     const load = (path: string) => import(/* @vite-ignore */ path)
     const { groundTiles } = await load('/src/render/cave.ts') as typeof import('../src/render/cave')
     const { caveScale } = await load('/src/data/caves.ts') as typeof import('../src/data/caves')
     const { world } = await load('/src/data/world.ts') as typeof import('../src/data/world')
-    const tiles = groundTiles(world.maps.crypt!)
+    const tiles = groundTiles(world.maps[mapId]!)
     const left = Math.min(...tiles.map(t => t.left)), top = Math.min(...tiles.map(t => t.top))
     const whole = window.__ember!.groundCanvas({ left, top, right: Math.max(...tiles.map(t => t.right)), bottom: Math.max(...tiles.map(t => t.bottom)) })!
     const wanted = whole.getContext('2d')!
@@ -161,9 +168,10 @@ test('混用樓層分塊畫的地面與腳下陰影，和一次畫整張相同',
       }
     }
     return { tiles: tiles.length, worst, at }
-  })
-  console.log(JSON.stringify(report))
+  }, mapId)
+  console.log(label, JSON.stringify(report))
   expect(report.tiles).toBeGreaterThan(1)
   // 剪裁邊緣的反鋸齒量到約 3.2；分塊漏畫腳下陰影量到 60。
   expect(report.worst).toBeLessThanOrEqual(4)
 })
+}
