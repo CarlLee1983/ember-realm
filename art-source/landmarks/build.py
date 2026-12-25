@@ -1,5 +1,5 @@
 # 由原稿產生城門圖集與燈塔礁岩（高解析與備援兩種尺寸），並寫出城門的切片位置。
-# python build.py <專案根目錄>
+# 執行方式與相依套件見同目錄的 prompts.md。
 import sys, numpy as np
 from pathlib import Path
 from PIL import Image
@@ -37,13 +37,6 @@ def matte(im,bgc,tol,soft):
         col=col.copy(); col[...,1]=np.minimum(col[...,1],np.maximum(col[...,0],col[...,2])+2)
         for i in (0,2): col[...,i]=np.where(fix,np.minimum(col[...,i],np.maximum(col[...,1]+2,col[...,i]-sp)),col[...,i])
     return np.dstack([col/255*al[...,None],al]),bg   # 預乘
-def resize(p,w,h):
-    return np.dstack([np.asarray(Image.fromarray(p[...,i].astype('f')).resize((w,h),Image.LANCZOS)) for i in range(4)])
-def save(p,path):
-    al=np.clip(p[...,3],0,1); rgb=np.where(al[...,None]>1e-3,p[...,:3]/np.maximum(al[...,None],1e-3),0)
-    q=np.dstack([np.clip(rgb,0,1),al]); q[al<0.01]=0
-    Image.fromarray((q*255+.5).astype('uint8'),'RGBA').save(path,optimize=True)
-
 def unpremultiply(p):
     al = np.clip(p[..., 3], 0, 1)
     rgb = np.where(al[..., None] > 1e-3, p[..., :3] / np.maximum(al[..., None], 1e-3), 0)

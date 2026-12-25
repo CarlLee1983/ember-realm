@@ -28,3 +28,4 @@
   - 改動的既有斷言：`map-decor.test.ts` 道具圖數 69→72；`waterfront.test.ts` 船塢木板格數 6→8、x 由 1–3 改 0–3；`landscape-layout.test.ts`「外圍岩叢」取樣路面由鹽風灘 (13,36) 改野外深處 (41,1)，因為鹽風灘外圍已是海。
   - 驗證：`pnpm run build` 通過；`pnpm test` 3405／3406，唯一失敗是 `monster-patrol` 高負載逾時（load 20 上下），單跑 24／24；E2E `landscape`、`coast`、`boat`、`brick-walls` 24 過，`world`、`walk`、`teleport`、`quests` 25 過。沒跑 `test:slow`、`test:balance`、全套 E2E。
   - 留給後續：鏽蝕荒原、荒原西岸與餘燼渡交界的綠草崖頂，以及荒原西岸的褐色石塊堆，屬 A 線地貌範圍，本線未動。
+- 2026-12-25 B 線審查修正：城門三片改成整座一起淡出（角色在柱後或拱下都淡到 .25）。門柱只畫不擋路、角色可以穿過柱子是刻意的：要擋路得改據點地圖並重驗步數。引燈港突堤木板補到靠鏡頭那一排（y=14）。

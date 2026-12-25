@@ -34,13 +34,21 @@ function nearestRegion(regions: readonly Region[], { x, y }: Tile) {
   return { region: nearest, gap }
 }
 
+// 水岸規劃以 terrain 為鍵快取，每次回戶外都要拿到同一份。
+const shores = new WeakMap<GameMap['terrain'], GameMap['terrain']>()
+
 /** 海岸地區外圍的格子畫成海：實體圖把各區以外都填成峭壁，只給畫面用的這份改成水。 */
 export function withCoast(world: World, map: GameMap): GameMap {
-  const regions = outdoorRegions(world)
-  return { ...map, terrain: map.terrain.map((row, y) => row.map((terrain, x) => {
-    const { region, gap } = nearestRegion(regions, { x, y })
-    return gap > 0 && coastMaps.has(region.id) ? 'water' : terrain
-  })) }
+  let terrain = shores.get(map.terrain)
+  if (!terrain) {
+    const regions = outdoorRegions(world)
+    terrain = map.terrain.map((row, y) => row.map((kind, x) => {
+      const { region, gap } = nearestRegion(regions, { x, y })
+      return gap > 0 && coastMaps.has(region.id) ? 'water' : kind
+    }))
+    shores.set(map.terrain, terrain)
+  }
+  return { ...map, terrain }
 }
 
 /** 視野到達地區時才規劃其方陣；原點與室內配置沿用在地格，牆面則以實際通行格為準。 */

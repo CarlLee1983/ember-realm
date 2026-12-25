@@ -100,6 +100,8 @@ test('棧橋超出實體圖左緣的兩格也鋪板', () => {
 test('引燈港東側突堤鋪木板，看得出是船夫的碼頭', () => {
   const boatman = world.maps.port.npcs.find(npc => npc.role === 'ferryman')!
   expect(woodAt('port')).toContainEqual(project(boatman.at))
+  // 靠鏡頭那一排也是突堤。
+  for (const x of [22, 23, 24, 25]) expect(woodAt('port')).toContainEqual(project({ x, y: 14 }))
   // 突堤以外的海面不鋪。
   for (const y of [10, 11, 12, 13]) expect(woodAt('port')).not.toContainEqual(project({ x: 26, y }))
 })

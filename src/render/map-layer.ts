@@ -177,9 +177,9 @@ class MapSection {
       (x, y) => this.alphaAt(image.frame, x, y)))
   }
 
-  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[], { parent, lightKey, solid }: { parent?: Phaser.GameObjects.Image; lightKey?: string; solid?: boolean } = {}) {
+  private obstacle(image: Phaser.GameObjects.Image, tiles: Tile[], { parent, lightKey, solid, group }: { parent?: Phaser.GameObjects.Image; lightKey?: string; solid?: boolean; group?: object } = {}) {
     this.ambient.register(image, lightKey)
-    this.foreground.push({ image: this.track(image), tiles, parent, solid })
+    this.foreground.push({ image: this.track(image), tiles, parent, solid, group })
   }
 
   /** 石牆這一類陳設在剪影樓層維持不透明。 */
@@ -245,7 +245,7 @@ class MapSection {
       this.drawBuildings([ctx], buildings)
       this.install(ctx.canvas, left, top, edge, edge)
       this.placeSeaMarks(marks)
-      for (const gate of section.gates) drawGate(scene, gate, (image, tiles) => this.obstacle(image, tiles))
+      for (const gate of section.gates) drawGate(scene, gate, (image, tiles, group) => this.obstacle(image, tiles, { group }))
     } else this.drawGround()
     this.drawPortals(section?.portals ?? map.portals)
   }

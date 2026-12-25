@@ -15,6 +15,8 @@ export interface ForegroundPiece<T extends ForegroundImage = ForegroundImage> {
   readonly tiles: readonly Tile[]
   /** 掛在牆上的陳設跟著這面牆淡出。 */
   readonly parent?: T
+  /** 同一群組的片一起淡出：任一片擋到人就全部淡出。 */
+  readonly group?: object
   /** 剪影樓層的牆維持不透明：不淡出也不擋點擊，被遮住的角色由 `silhouette.ts` 畫輪廓。 */
   readonly solid?: boolean
 }
@@ -29,12 +31,15 @@ function inView({ x, y, originX, originY, displayWidth, displayHeight }: Foregro
 }
 
 /** 鏡頭外的牆與陳設不畫，也不比對角色。移進鏡頭的那一幀先算好透明度才繪製。 */
-export function updateForeground(pieces: Iterable<Pick<ForegroundPiece, 'image' | 'parent' | 'solid'>>, feet: readonly Point[], scroll: Point) {
-  for (const { image, parent = image, solid } of pieces) {
+export function updateForeground(pieces: readonly Pick<ForegroundPiece, 'image' | 'parent' | 'solid' | 'group'>[], feet: readonly Point[], scroll: Point) {
+  const obscures = (front: ForegroundImage) => feet.some(point => obscuresActor(front, point))
+  const blocked = new Set<object>()
+  for (const { image, group } of pieces) if (group && obscures(image)) blocked.add(group)
+  for (const { image, parent = image, solid, group } of pieces) {
     const shown = inView(image, scroll)
     if (image.visible !== shown) image.setVisible(shown)
     if (!shown) continue
-    const alpha = !solid && feet.some(point => obscuresActor(parent, point)) ? .25 : 1
+    const alpha = !solid && (group ? blocked.has(group) : obscures(parent)) ? .25 : 1
     if (image.alpha !== alpha) image.setAlpha(alpha)
   }
 }

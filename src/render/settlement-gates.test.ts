@@ -1,8 +1,12 @@
 import type Phaser from 'phaser'
 import { expect, test } from 'vitest'
 import { terrainAt } from '../core/map'
+import { physicalMap, toWorld, withOverland } from '../core/overland'
 import { world } from '../data/world'
-import { drawGate, hides, planGates } from './settlement-gates'
+import { gateArt } from '../data/gate-art'
+import { project } from './iso'
+import { obscuresActor } from './map-decor'
+import { drawGate, planGates, type SettlementGate } from './settlement-gates'
 
 const gates = planGates(world)
 
@@ -24,51 +28,69 @@ test('四個據點通往戶外的每個出入口各立一座門', () => {
   expect(gates.filter(gate => gate.style === 'harbour').map(gate => gate.id)).toEqual(['port', 'port'])
 })
 
-test('沒有居民一直被門柱擋住', () => {
-  for (const { id, along, center, steps } of gates) {
-    for (const side of [-steps / 2, steps / 2]) {
-      const foot = along === 'x' ? { x: Math.round(center.x + side), y: center.y } : { x: center.x, y: Math.round(center.y + side) }
-      for (const npc of world.maps[id].npcs) expect(hides(foot, npc.at), `${id} ${npc.id}`).toBe(false)
+/** 照遊戲的算式畫一座門，收下三片的畫面位置與所屬群組。 */
+function draw(gate: SettlementGate) {
+  const frames = new Map<string, [number, number]>()
+  const scene = {
+    textures: { get: () => ({ has: (name: string) => frames.has(name), add: (name: string, _: number, __: number, ___: number, w: number, h: number) => { frames.set(name, [w, h]) } }) },
+    add: {
+      image: (x: number, y: number, _: string, frame: string) => {
+        const [width, height] = frames.get(frame)!
+        const image = {
+          x, y, depth: 0, originY: .5, displayWidth: width, displayHeight: height,
+          setOrigin: (_: number, originY: number) => { image.originY = originY; return image },
+          setScale: (scale: number) => { image.displayWidth = width * scale; image.displayHeight = height * scale; return image },
+          setDepth: (depth: number) => { image.depth = depth; return image },
+        }
+        return image
+      },
+    },
+  } as unknown as Phaser.Scene
+  const pieces: { image: Phaser.GameObjects.Image; cells: { x: number; y: number }[]; group: object }[] = []
+  drawGate(scene, gate, (image, cells, group) => pieces.push({ image, cells, group }))
+  return { pieces, frames }
+}
+
+test('沒有居民一直被城門擋住', () => {
+  // 三片一起淡出，拱底下或後面站著人也不行。
+  for (const gate of gates) {
+    for (const { image } of draw(gate).pieces) {
+      for (const npc of world.maps[gate.id].npcs) expect(obscuresActor(image, project(npc.at)), `${gate.id} ${npc.id}`).toBe(false)
     }
   }
 })
 
 test('柱腳不落水，灰冠堡的柱子立在牆格上', () => {
+  const overland = withOverland(world)
   for (const { id, along, center, steps } of gates) {
+    const map = physicalMap(overland, id)
     for (const side of [-steps / 2, steps / 2]) {
       const foot = along === 'x' ? { x: Math.round(center.x + side), y: center.y } : { x: center.x, y: Math.round(center.y + side) }
-      const terrain = terrainAt(world.maps[id], foot)
+      const terrain = terrainAt(map, toWorld(overland, id, foot))
+      // 往外退的南門柱腳超出據點地圖，要在實體大陸上查。
+      expect(terrain, id).toBeDefined()
       expect(terrain, id).not.toBe('water')
       if (id === 'keep') expect(terrain).toBe('building')
     }
   }
 })
 
-test('門分左柱、拱、右柱三片，各照自己的深度，靠鏡頭那根柱子在前', () => {
-  const frames = new Set<string>()
-  const scene = {
-    textures: { get: () => ({ has: (name: string) => frames.has(name), add: (name: string) => { frames.add(name) } }) },
-    add: {
-      image: (x: number) => {
-        const image = { x, depth: 0, setOrigin: () => image, setScale: () => image, setDepth: (depth: number) => { image.depth = depth; return image } }
-        return image
-      },
-    },
-  } as unknown as Phaser.Scene
+test('門分左柱、拱、右柱三片，各照自己的深度，靠鏡頭那根柱子在前，同屬一座門', () => {
   for (const along of ['x', 'y'] as const) {
-    const pieces: { x: number; depth: number; cells: { x: number; y: number }[] }[] = []
-    drawGate(scene, { id: 'keep', style: 'stone', along, center: { x: 10, y: 10 }, steps: 3 },
-      (image, cells) => pieces.push({ x: image.x, depth: image.depth, cells }))
+    const gate = { id: 'keep', style: 'stone', along, center: { x: 10, y: 10 }, steps: 3 } as const
+    const { pieces, frames } = draw(gate)
+    expect([...frames.keys()]).toEqual([0, 1, 2].map(index => along + index))
+    expect([...frames.values()]).toEqual(gateArt.stone[along].parts.map(([, , w, h]) => [w, h]))
     const [left, arch, right] = pieces
-    expect(left.x).toBeLessThan(arch.x)
-    expect(arch.x).toBeLessThan(right.x)
+    expect(left.image.x).toBeLessThan(arch.image.x)
+    expect(arch.image.x).toBeLessThan(right.image.x)
     // 拱下面沒有東西，不佔任何一格。
     expect(arch.cells).toEqual([])
     const [rear, front] = along === 'x' ? [left, right] : [right, left]
     expect(front.cells[0][along]).toBeGreaterThan(rear.cells[0][along])
-    expect([rear.depth, arch.depth, front.depth]).toEqual([19, 20.5, 22])
+    expect([rear, arch, front].map(piece => piece.image.depth)).toEqual([19, 20.5, 22])
+    expect(pieces.map(piece => piece.group)).toEqual([gate, gate, gate])
   }
-  expect([...frames].sort()).toEqual(['x0', 'x1', 'x2', 'y0', 'y1', 'y2'])
 })
 
 test('通往獨立場景的出入口不立城門', () => {

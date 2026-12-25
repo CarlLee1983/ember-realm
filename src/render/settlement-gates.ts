@@ -54,10 +54,11 @@ export function planGates(world: World): readonly SettlementGate[] {
 }
 
 /**
- * 一座門分成左柱、拱、右柱三片，各排在自己的深度、各自淡出；center 是世界座標。
- * add 收下每一片與它立著的格子，拱懸在半空不立在任何一格。
+ * 一座門分成左柱、拱、右柱三片，各排在自己的深度、整座一起淡出；center 是世界座標。
+ * add 收下每一片、它立著的格子與整座門的群組，拱懸在半空不立在任何一格。
  */
-export function drawGate(scene: Phaser.Scene, { style, along, center, steps }: SettlementGate, add: (image: Phaser.GameObjects.Image, cells: Tile[]) => void) {
+export function drawGate(scene: Phaser.Scene, gate: SettlementGate, add: (image: Phaser.GameObjects.Image, cells: Tile[], group: SettlementGate) => void) {
+  const { style, along, center, steps } = gate
   const key = 'props/gate-' + style
   const texture = scene.textures.get(key)
   const { u, anchor, parts } = gateArt[style][along]
@@ -72,6 +73,6 @@ export function drawGate(scene: Phaser.Scene, { style, along, center, steps }: S
     const stand = along === 'x' ? { x: center.x + toward, y: center.y } : { x: center.x, y: center.y + toward }
     const image = scene.add.image(foot.x + (x + w / 2 - anchor.x) * scale, foot.y + (y - anchor.y) * scale, key, frame)
       .setOrigin(.5, 0).setScale(scale).setDepth(depthOf(stand) + .5)
-    add(image, side ? [{ x: Math.round(stand.x), y: Math.round(stand.y) }] : [])
+    add(image, side ? [{ x: Math.round(stand.x), y: Math.round(stand.y) }] : [], gate)
   })
 }

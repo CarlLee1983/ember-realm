@@ -155,6 +155,8 @@ test('海岸地區外圍畫成海，內陸地區外圍仍是峭壁', () => {
   const outdoors = withOverland(world)
   const map = physicalMap(outdoors, 'town')
   const shore = withCoast(outdoors, map)
+  // 水岸快取以 terrain 為鍵，回戶外要拿到同一份。
+  expect(withCoast(outdoors, map).terrain).toBe(shore.terrain)
   const kind = (id: string, x: number, y: number) => {
     const tile = toWorld(outdoors, id, { x, y })
     return shore.terrain[tile.y]?.[tile.x]

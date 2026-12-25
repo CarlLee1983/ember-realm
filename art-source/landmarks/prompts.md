@@ -1,6 +1,12 @@
 # 城門與回燈塔礁岩
 
-2026-12-25 以 `codex exec` 的內建生圖各產生一張（專案 imagegen 額度用完，使用者同意改用）。洋紅底原稿與 `build.py` 收在本目錄：`python build.py <專案根目錄>` 去背、分出兩個走向、把柱腳斜率校正到 2:1、切成左柱／拱／右柱，寫出 `public/` 的圖與 `src/data/gate-art.ts`。
+2026-12-25 以 `codex exec` 的內建生圖各產生一張（專案 imagegen 額度用完，使用者同意改用）。洋紅底原稿與 `build.py` 收在本目錄：`build.py` 去背、分出兩個走向、把柱腳斜率校正到 2:1、切成左柱／拱／右柱，寫出 `public/` 的圖與 `src/data/gate-art.ts`。
+
+`build.py` 需要 Pillow、NumPy、SciPy，在專案根目錄執行：
+
+```
+uv run --no-project --with pillow --with numpy --with scipy python art-source/landmarks/build.py .
+```
 
 ## gates-stone.png（參考圖：`props/gate`、`props/tower`）
 

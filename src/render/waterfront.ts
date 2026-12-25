@@ -45,7 +45,7 @@ export function isPier(map: GameMap, tile: Tile) {
 }
 
 /** 引燈港東側突堤的盡頭，船夫站的地方。 */
-const isJetty = (x: number, y: number) => x >= 21 && y >= 10 && y <= 13
+const isJetty = (x: number, y: number) => x >= 21 && y >= 10 && y <= 14
 
 /** 木板連續取材，橋下與船底先投影到水面。只有朝向鏡頭的臨水側露出橫梁。 */
 export function paintWaterfront(ctx: CanvasRenderingContext2D, map: GameMap, ground: LandscapeSection['ground'],
