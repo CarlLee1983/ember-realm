@@ -51,6 +51,17 @@ describe('舊進度搬到同層入口', () => {
     expect(map.npcs.filter(npc => npc.at.x === at.x && npc.at.y === at.y)).toEqual([])
   })
 
+  it('野外有兩個通往地城的切換點、南口排在前面時，仍落在指定的北口', () => {
+    const field = mapOf(huntWorld, 'field')
+    // 南口落在餘燼渡走進地城的那一格。
+    const south = { at: landing('dungeon', 'field'), to: 'dungeon', arrival: landing('ferry', 'dungeon') }
+    const twoGates = { ...huntGear, world: { ...huntGear.world, maps: { ...huntGear.world.maps, field: { ...field, portals: [south, ...field.portals] } } } }
+
+    const parsed = parseSave(oldSave({ player: { mapId: 'dungeon', x: 0, y: 0 } }), classes, twoGates)
+
+    expect(parsed).toMatchObject({ ok: true, save: { player: { mapId: 'dungeon', ...landing('field', 'dungeon') } } })
+  })
+
   it('死在地城、人在爐火鎮：掉落物與記點移到各自那層的入口，保留剩餘時間，不提示', () => {
     const groundItems = floors.map(([from, to], index) => (
       { mapId: to, ...oldTiles(from, to)[index === 0 ? 'walkable' : 'wall'], remainingMs: 100_000 + index, loot: gold }
@@ -115,10 +126,11 @@ describe('舊進度搬到同層入口', () => {
     expect(moved(loadSaved(read(JSON.parse(serializeSave(shown)))))).toEqual([])
   })
 
-  it.each(floors)('世界資料缺少 %s 通往 %s 的切換點時直接丟出錯誤，不默默補上版本', (from, to) => {
-    const broken = { ...huntGear, world: { ...huntGear.world, maps: { ...huntGear.world.maps, [from]: { ...mapOf(huntWorld, from), portals: [] } } } }
+  it.each(floors)('世界資料缺少 %s 走進 %s 的入口時直接丟出錯誤，不默默補上版本', (_, to) => {
+    const { entrance: __, ...map } = mapOf(huntWorld, to)
+    const broken = { ...huntGear, world: { ...huntGear.world, maps: { ...huntGear.world.maps, [to]: map } } }
     const save = oldSave({ player: { mapId: to, x: 0, y: 0 } })
-    const message = `世界資料沒有 ${from} 通往 ${to} 的場景切換點`
+    const message = `世界資料沒有 ${to} 的入口`
     expect(() => parseSave(save, classes, broken)).toThrow(message)
     // 地圖資料錯誤不能被當成壞掉的 JSON。
     expect(() => parseSaveText(serializeSave(save), classes, broken)).toThrow(message)

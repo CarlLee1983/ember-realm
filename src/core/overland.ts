@@ -77,7 +77,10 @@ export function withOverland(source: World): World {
     portals: regions.flatMap(({ id }) => gates(id)),
   }
   for (const [id, map] of Object.entries(source.maps)) {
-    maps[id] = originOf(world, id) ? { ...map, ...shared, spawn: toWorld(world, id, map.spawn) } : { ...map, portals: gates(id) }
+    // 入口和出生點一樣屬於各圖自己，不併進 shared；物理圖一律是大陸座標，world.maps 保持當地座標。
+    maps[id] = originOf(world, id)
+      ? { ...map, ...shared, spawn: toWorld(world, id, map.spawn), ...(map.entrance ? { entrance: toWorld(world, id, map.entrance) } : {}) }
+      : { ...map, portals: gates(id) }
   }
   return world
 }

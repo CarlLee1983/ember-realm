@@ -124,6 +124,7 @@ export const fieldMap = parseMap(
   ],
   {
     name: '野外',
+    entrance: { x: 11, y: 1 },
     // 首領各守所屬練功區的最深處（近野外在南緣空地、野外深處在大路盡頭東側），被動、單隻（見 src/data/zones.ts）。
     bossSpawns: [
       { id: 'near-field-boss', kind: 'ash-broodmother', at: { x: 22, y: 26 } },

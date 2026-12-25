@@ -17,6 +17,7 @@ function twoMaps(overrides: { readonly aPortal?: Partial<Portal>; readonly bMons
   })
   const b = parseMap([row(12)], { x: 1, y: 0 }, [{ kind: overrides.bMonster ?? 'dummy', at: { x: 5, y: 0 } }], {
     name: '乙',
+    entrance: { x: 1, y: 0 },
     bossSpawns: [{ id: 'b-boss', kind: 'boss', at: { x: 11, y: 0 } }],
     portals: [{ at: { x: 0, y: 0 }, to: 'a', arrival: { x: 6, y: 0 } }],
   })

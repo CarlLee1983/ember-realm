@@ -86,6 +86,7 @@ export const canyonMap = parseMap(
   ],
   {
     name: '焦風峽谷',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'canyon-boss', kind: 'gale-lord', at: { x: 26, y: 49 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'marsh', arrival: { x: 11, y: 50 } },

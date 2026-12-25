@@ -89,6 +89,7 @@ export const mineMap = parseMap(
   ],
   {
     name: '熄火礦坑',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [],
     portals: [
       { at: { x: 11, y: 0 }, to: 'wastes', arrival: { x: 11, y: 50 } },

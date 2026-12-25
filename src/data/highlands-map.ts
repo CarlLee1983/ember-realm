@@ -76,6 +76,7 @@ export const highlandsMap = parseMap(
   ],
   {
     name: '風鳴高地',
+    entrance: { x: 1, y: 22 },
     portals: [
       { at: { x: 0, y: 22 }, to: 'field', arrival: { x: 34, y: 34 } },
     ],

@@ -94,6 +94,7 @@ export const wastesMap = parseMap(
   ],
   {
     name: '鏽蝕荒原',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'wastes-boss', kind: 'rust-crown-lord', at: { x: 3, y: 50 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'ferry', arrival: { x: 11, y: 22 } },

@@ -86,6 +86,7 @@ export const marshMap = parseMap(
   ],
   {
     name: '灰沼',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'marsh-boss', kind: 'bog-elder-toad', at: { x: 1, y: 49 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'keep', arrival: { x: 13, y: 24 } },

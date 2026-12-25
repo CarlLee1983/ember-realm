@@ -185,7 +185,7 @@ describe('練功區', () => {
   const sharedWorld = (): World => {
     const field = parseMap(['....................'], { x: 0, y: 0 }, [], { name: '野外', portals: [{ at: { x: 0, y: 0 }, to: 'home', arrival: { x: 0, y: 0 } }] })
     const base = gradedWorld(field, 'normal')
-    const maps = { ...base.maps, main: { ...field, portals: [{ at: { x: 19, y: 0 }, to: 'home', arrival: { x: 0, y: 0 } }] } }
+    const maps = { ...base.maps, main: { ...field, entrance: field.spawn, portals: [{ at: { x: 19, y: 0 }, to: 'home', arrival: { x: 0, y: 0 } }] } }
     return completeZones({
       ...base,
       maps,

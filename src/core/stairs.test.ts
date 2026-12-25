@@ -27,8 +27,8 @@ function stairsWorld({ start = 'upper', middle = open, stairs = [stairsAt(15, 1)
     safeZone: [{ x: 0, y: 0, width: 3, height: 1 }],
     portals: [{ at: { x: 2, y: 0 }, to: 'upper', arrival: { x: 1, y: 0 } }],
   })
-  const upper = parseMap([open, middle, open], { x: 0, y: 1 }, [], { name: '上層', portals: [{ at: { x: 0, y: 0 }, to: 'home', arrival: { x: 1, y: 0 } }, ...stairs] })
-  const lower = parseMap(['......'], { x: 3, y: 0 }, [], { name: '下層', portals: [{ at: { x: 0, y: 0 }, to: 'upper', arrival: { x: 14, y: 1 } }] })
+  const upper = parseMap([open, middle, open], { x: 0, y: 1 }, [], { name: '上層', entrance: { x: 0, y: 1 }, portals: [{ at: { x: 0, y: 0 }, to: 'home', arrival: { x: 1, y: 0 } }, ...stairs] })
+  const lower = parseMap(['......'], { x: 3, y: 0 }, [], { name: '下層', entrance: { x: 1, y: 0 }, portals: [{ at: { x: 0, y: 0 }, to: 'upper', arrival: { x: 14, y: 1 } }] })
   return completeZones({ maps: { home, upper, lower }, start, zones: [testZone('upper', 'home', { maps: [{ mapId: 'upper' }, { mapId: 'lower' }] })] })
 }
 

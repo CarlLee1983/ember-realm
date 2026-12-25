@@ -40,6 +40,7 @@ export function questWorld(): World {
   })
   const fieldA = parseMap(['..................', '..................'], { x: 1, y: 0 }, [{ kind: 'dummy', at: { x: 5, y: 1 } }, { kind: 'dummy', at: { x: 8, y: 1 } }, { kind: 'wisp', at: { x: 11, y: 1 } }], {
     name: '甲野',
+    entrance: { x: 1, y: 0 },
     portals: [{ at: { x: 0, y: 0 }, to: 'alpha', arrival: { x: 8, y: 0 } }],
   })
   return completeZones({ maps: { alpha, fieldA }, start: 'alpha', zones: [testZone('fieldA', 'alpha', { id: 'zone-a', name: '甲野區' })] })

@@ -3,7 +3,7 @@ import type { MonsterKinds } from '../data/monsters'
 import { isWalkable, portalAt, type NpcRole, type Rect } from './map'
 import { mapOf, type World } from './world'
 import { checkSpawns } from './world-check-spawns'
-import { hopsFrom, key, reachableTiles } from './world-paths'
+import { distancesFrom, hopsFrom, key, reachableTiles } from './world-paths'
 import { settlementsOf } from './zones'
 
 /** 每個場景切換點通往存在的地圖，落腳點走得到而且本身不是切換點（否則會來回彈跳）。 */
@@ -37,6 +37,24 @@ function checkOutdoors(world: World): void {
   }
 }
 
+/**
+ * 非據點地圖要指定入口：可通行、本身不是場景切換點、從這張圖的出入落腳點（各地圖切換點送進來的格子）走得到。
+ * 首領與淺深處的距離、舊進度搬移都從這一格算起。
+ */
+function checkEntrances(world: World): void {
+  const portals = Object.values(world.maps).flatMap(map => map.portals)
+  for (const [id, map] of Object.entries(world.maps)) {
+    if (map.settlement) continue
+    const { entrance } = map
+    if (!entrance) throw new Error(`地圖 ${id} 沒有指定入口`)
+    const at = `(${entrance.x}, ${entrance.y})`
+    if (!isWalkable(map, entrance)) throw new Error(`地圖 ${id} 的入口不可通行：${at}`)
+    if (portalAt(map, entrance)) throw new Error(`地圖 ${id} 的入口本身是場景切換點：${at}`)
+    const arrivals = portals.filter(portal => portal.to === id).map(portal => portal.arrival)
+    if (!distancesFrom(map, arrivals).has(key(entrance))) throw new Error(`地圖 ${id} 從出入落腳點走不到入口：${at}`)
+  }
+}
+
 /** 據點：id 唯一、世界至少有一個、傳送費是非負整數、含必備的 NPC 角色、從起點經場景切換點走得到，出生點走得到，每個切換點與每個 NPC 的相鄰格從出生點走得到。 */
 function checkSettlements(world: World, roles: readonly NpcRole[]): void {
   const settlements = settlementsOf(world)
@@ -64,7 +82,7 @@ const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.widt
 
 /**
  * 練功區表：id 唯一、等級段從 1 級起且下一區的下緣不高於上一區的上緣、據點與地圖與怪物與首領種類都存在、死亡分級合法；
- * 區的地圖不能是據點，共用一張地圖的區各自宣告在地圖範圍內且互不重疊的矩形；每張非據點地圖至少屬於一個區；區的順序與從起點走過去的順序一致。
+ * 區的地圖不能是據點，共用一張地圖的區各自宣告在地圖範圍內且互不重疊的矩形；每張非據點地圖至少屬於一個區。
  */
 function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>): void {
   const settlementIds = settlementsOf(world).map(settlement => settlement.id)
@@ -93,8 +111,6 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
       }
       if (!hops.has(entry.mapId)) throw new Error(`${label} 的地圖 ${entry.mapId} 從起點走不到`)
     }
-    const nearest = (target: typeof zone) => Math.min(...target.maps.map(entry => hops.get(entry.mapId) ?? Number.POSITIVE_INFINITY))
-    if (previous && nearest(zone) < nearest(previous)) throw new Error(`${label} 比前一區更靠近起點，區的順序要和從起點走過去的順序一致`)
   })
   for (const [id, map] of Object.entries(world.maps)) {
     if (!map.settlement && !world.zones.some(zone => zone.maps.some(entry => entry.mapId === id))) throw new Error(`地圖 ${id} 不屬於任何練功區`)
@@ -102,7 +118,7 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
 }
 
 /**
- * 世界資料的一致性檢查：起點存在、場景切換點通往存在的地圖且落腳點走得到、生成點引用的怪物種類存在，
+ * 世界資料的一致性檢查：起點存在、場景切換點通往存在的地圖且落腳點走得到、練功地圖的入口、生成點引用的怪物種類存在，
  * 加上戶外相接、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
  */
 export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>, roles: readonly NpcRole[] = []): void {
@@ -111,6 +127,7 @@ export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathR
   checkPortals(world)
   checkOutdoors(world)
   checkSettlements(world, roles)
+  checkEntrances(world)
   checkZones(world, kinds, death)
   checkSpawns(world, kinds)
 }

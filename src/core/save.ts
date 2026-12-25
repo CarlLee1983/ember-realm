@@ -31,7 +31,7 @@ const maxExpandedItems = 4096
 const attributeValue = z.int().min(1).max(growthRules.attributeHardCap)
 const rateValue = z.number().refine(isValidRate)
 
-/** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料；世界資料給舊進度搬移查入口落腳點。 */
+/** 驗證 HP／MP 上限要算進身上裝備的加成（含強化階給的），堆疊型道具不得帶強化階，所以要帶道具、欄位、武器類型與強化資料；世界資料給舊進度搬移查地圖的指定入口。 */
 export type SaveGear = GearRules & { readonly world: World }
 
 const recordSchema = z.object({
@@ -257,17 +257,16 @@ function migrateTempleExit(tile: SaveData['player']) {
   if (tile.mapId === 'temple' && tile.y === 51 && (tile.x === 11 || tile.x === 12)) tile.y = 50
 }
 
-// 換了格局的地城圖，值是玩家從哪張圖走進來；入口落腳點就是那張圖通往它的切換點的 arrival。
-const dungeonEntrances: Readonly<Record<string, string>> = { dungeon: 'field', crypt: 'foundry', vault: 'crypt' }
+// 改版換了地城格局的圖。
+const relaidDungeons: ReadonlySet<string> = new Set(['dungeon', 'crypt', 'vault'])
 
-/** 這三張圖上的舊座標一律搬到入口（碰巧可走的格子也是隨機位置）；回傳有沒有搬。查不到入口是地圖資料錯誤，直接丟出。 */
-function moveToEntrance(tile: SaveData['player'], world: World): boolean {
-  const from = dungeonEntrances[tile.mapId]
-  if (from === undefined) return false
-  const arrival = world.maps[from]?.portals.find(portal => portal.to === tile.mapId)?.arrival
-  if (!arrival) throw new Error(`世界資料沒有 ${from} 通往 ${tile.mapId} 的場景切換點，舊進度無法搬到入口`)
-  tile.x = arrival.x
-  tile.y = arrival.y
+/** maps 裡列出的圖，舊座標一律搬到指定入口（碰巧可走的格子也是隨機位置）；回傳有沒有搬。沒有入口是地圖資料錯誤，直接丟出。 */
+function moveToEntrance(tile: SaveData['player'], world: World, maps: ReadonlySet<string>): boolean {
+  if (!maps.has(tile.mapId)) return false
+  const entrance = world.maps[tile.mapId]?.entrance
+  if (!entrance) throw new Error(`世界資料沒有 ${tile.mapId} 的入口，舊進度無法搬到入口`)
+  tile.x = entrance.x
+  tile.y = entrance.y
   return true
 }
 
@@ -285,7 +284,7 @@ function migrateExperience(character: SaveData['character']) {
   }
 }
 
-/** 驗證任意值是否為目前版本的存檔（職業 id 以 classes 為準，HP／MP 上限含 gear 的裝備加成）；存檔有問題時回報原因，不丟例外（gear.world 缺舊進度要用的切換點才丟）。 */
+/** 驗證任意值是否為目前版本的存檔（職業 id 以 classes 為準，HP／MP 上限含 gear 的裝備加成）；存檔有問題時回報原因，不丟例外（gear.world 缺舊進度要用的入口才丟）。 */
 export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveParseResult {
   const probe = versionProbe.safeParse(raw)
   if (probe.success && probe.data.version !== saveVersion) return { ok: false, reason: 'unsupported-version' }
@@ -300,9 +299,9 @@ export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveP
     save.experienceCurveVersion = experienceCurveVersion
   }
   if (save.dungeonLayoutVersion === undefined) {
-    if (moveToEntrance(save.player, gear.world)) save.layoutMoveNotice = true
+    if (moveToEntrance(save.player, gear.world, relaidDungeons)) save.layoutMoveNotice = true
     const mark = save.resumeEffects?.hearthMark
-    for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, gear.world)
+    for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, gear.world, relaidDungeons)
     save.dungeonLayoutVersion = dungeonLayoutVersion
   }
   return { ok: true, save }

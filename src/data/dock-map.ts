@@ -61,6 +61,7 @@ export const dockMap = parseMap(
   ],
   {
     name: '折桅船塢',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'dock-boss', kind: 'severed-captain', at: { x: 29, y: 31 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'shoal', arrival: { x: 11, y: 38 } },

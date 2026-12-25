@@ -195,6 +195,7 @@ export const dungeonMap = parseMap(
   ],
   {
     name: '地城',
+    entrance: { x: 40, y: 1 },
     bossSpawns: [],
     portals: [
       { at: { x: 80, y: 46 }, to: 'foundry', arrival: { x: 90, y: 22 }, stairsDown: true },
