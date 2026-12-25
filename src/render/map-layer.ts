@@ -714,7 +714,7 @@ class MapSection {
       const portalImg = this.scene.add.image(gate.x, gate.y, propKey)
         .setOrigin(.5, originY).setDisplaySize(size, size).setDepth(doorDepth(portal, door, useStairs))
       this.obstacle(portalImg, [])
-      // 船塢南門下方是海面。讓警示從門外往下排，避開兩欄進場路線與左上同伴欄。
+      // 掛警示的門，門名與警示排在門的下方，避開兩欄進場路線與左上同伴欄。
       const label = (warning ? '↑ ' : useStairs ? (down ? '↓ ' : '↑ ') : '→ ') + this.nameOfMap(portal.to) + (warning ? '　' + warning : '')
       this.track(
         this.scene.add

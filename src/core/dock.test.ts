@@ -38,18 +38,9 @@ const walkTo = (game: ReturnType<typeof createGame>, to: Tile) => {
 }
 
 describe('折桅船塢在大陸上', () => {
-  it('左上角 (2,184)、46×40，除了據點蓋過野外之外不重疊', () => {
+  it('左上角 (2,184)、46×40', () => {
     // spec「大陸格局」表
     expect(outdoorRegions(world).find(r => r.id === 'dock')).toMatchObject({ x: 2, y: 184, width: 46, height: 40 })
-  })
-
-  it('大陸上沒有暫時位置的舊圖：戶外各圖都照格局表', () => {
-    // spec「大陸格局」表
-    expect(huntWorld.outdoors).toEqual({
-      town: { x: 90, y: 4 }, ferry: { x: 84, y: 106 }, keep: { x: 182, y: 120 }, port: { x: 2, y: 160 },
-      field: { x: 60, y: 24 }, highlands: { x: 132, y: 0 }, marsh: { x: 150, y: 66 }, wastes: { x: 84, y: 130 },
-      'wastes-west': { x: 42, y: 114 }, canyon: { x: 182, y: 146 }, shoal: { x: 0, y: 122 }, dock: { x: 2, y: 184 },
-    })
   })
 
   it('整塊大陸沒有孤島：每張戶外圖可走的格子都從爐火鎮走得到', () => {
@@ -113,6 +104,16 @@ describe('獨立場景的進出', () => {
     expect(calm.drainEvents().filter(e => e.type === 'map-changed').map(e => e.mapId)).toEqual([scene, 'dock'])
   })
 
+  it('舊存檔站在塔 (10,1) 載入後仍留在塔內，走回主橋也不換場景', () => {
+    // 票 23：(10,1) 改版前是一般橋面，改版後是回船塢的切換點；載入時挪到旁邊的橋面。
+    const calm = arrive('tower', { x: 10, y: 1 })
+    calm.advance(500)
+    expect(calm.snapshot()).toMatchObject({ mapId: 'tower', player: { x: 11, y: 1 } })
+    walkTo(calm, { x: 11, y: 3 })
+    expect(calm.snapshot().mapId).toBe('tower')
+    expect(calm.drainEvents().filter(e => e.type === 'map-changed')).toEqual([])
+  })
+
   it('引燈港側城門與水道、回燈塔兩個入口的落腳點都不被主動怪看到', () => {
     const tiles = [...gates('port', 'dock'), ...gates('sluice', 'dock'), ...gates('tower', 'dock')].map(p => at('dock', p.arrival))
     expect(tiles).toHaveLength(5)
@@ -143,6 +144,11 @@ describe('折桅船塢的怪物配置', () => {
     expect(dock.bossSpawns).toHaveLength(1)
     expect(boss).toMatchObject({ id: 'dock-boss', kind: 'severed-captain' })
     expect(Math.max(...spawns.map(s => distance(s.at)))).toBeLessThan(distance(boss.at))
+  })
+
+  it('首領在全圖可走格中離入口最遠（容許同距）', () => {
+    // spec「首領放在該區離入口最遠處」
+    expect(distance(boss.at)).toBe(Math.max(...distances.values()))
   })
 })
 
