@@ -21,7 +21,7 @@
 - 做法：NPC 身分 `ferryman` 的資料帶 `to` 與 `arrival`（對岸當地座標）；指令 `take-boat`（`src/core/boat.ts`）走傳送共用的 `travelTo`，發 `boarded-boat` 與 `save-due`。票價在 `src/data/boat.ts`。世界檢查 `checkFerries`（`world-check.test.ts`「航線」）。餘燼渡船夫在東側小碼頭 (40,4)、落腳 (39,4)；引燈港在東側突堤 (25,12)、落腳 (24,12)。
 - 船票不存新狀態：付款當下就用掉、直接過河，沒有「持有船票」的期間，所以不進背包、存檔欄位不變。
 - 判斷：`boarded-boat` 列入 `isTravel`（鏡頭、受擊姿勢照瞬間換位置處理），但不畫傳送光效、不出音效（`travel-fx-view.test.ts`「搭船只換位置」）。
-- **船夫原畫是暫代圖**：imagegen 回 429「You have no credits remaining」，兩位船夫暫用船具商的圖（清單見 `docs/assets.md`「航線船夫」），備援圖暫用 `actors/quest-giver`。額度恢復後要補專屬原畫。
+- 船夫原畫：imagegen 回 429「Provider HTTP 錯誤 429: You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.」，使用者同意改用 Codex 內建生圖，造型經使用者定案。兩位船夫共用造型（`docs/assets.md`「航線船夫」、提示詞在 `art-source/ferryman/prompts.md`）；`ferryman` 身分的備援圖用 `actors/quest-giver`。
 - 因資料改變而調整的既有測試：`overland.test.ts` 可走格 19786 → 19784（兩位船夫各佔一格）、NPC 32 → 34；`full-frames.test.ts` 圖集 350 → 352、基本外觀 258 → 260。
 - 留給後續：官網攻略、旅程頁與 `README.md` 仍寫從聖殿南門進港，航線的說明一併放在票 29；大陸頁標航線屬票 28。
 - 驗證：`pnpm exec tsc --noEmit`、`pnpm run build` 通過；E2E `boat`、`art`、`official-book`、`coast`、`town-services` 共 39 支全過。`pnpm test` 第二輪 3374 支過 3373，一支 `smith-tracker.test.ts` 在負載 25–45 下逾時，單獨跑 5 支全過（第一輪逾時的是 `monster-patrol.test.ts`，單獨跑通過）。`test:balance`、`test:slow`、全套 E2E 依指示未跑。

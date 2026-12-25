@@ -39,9 +39,9 @@
 
 敵方範圍預警由 `src/render/cast-warning.ts` 按實際受擊範圍繪製。地面痕跡由 `src/render/cast-ground.ts` 依屬性畫裂痕、霜晶、風旋、毒泡、鎖鏈或法陣，同色光圈表示倒數。地獄犬的吐息另以箭頭指示方向。
 
-### 航線船夫（暫代圖）
+### 航線船夫
 
-渡口船夫 `ferry-ferryman` 與引燈港船夫 `port-ferryman` 目前沿用船具商 `ferry-chandler` 的圖：`public/illustrations/npcs/`、`public/frames/npcs/`、`public/frames-hd/npcs/`、`public/motion/npcs/` 各一份逐位元組相同的複本。imagegen 額度用完（2026-12-25）而尚未生成專屬原畫，補圖時覆蓋這八個檔案；`ferryman` 身分的備援圖暫用 `actors/quest-giver`。
+渡口船夫 `ferry-ferryman` 與引燈港船夫 `port-ferryman` 共用同一個本作原創造型，`public/illustrations/npcs/`、`public/frames/npcs/`、`public/frames-hd/npcs/`、`public/motion/npcs/` 各一份依 id 命名的相同複本。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以船具商 `ferry-chandler` 的圖集為畫風參考；4 × 4 動作圖集與單張站姿換洋紅底生成後，用腳本去背、分格、對齊腳底並縮放，圖集來自動作原稿，立繪與圖鑑大圖來自單張站姿。這些生成圖沒有標示為 CC0。提示詞收在 [art-source/ferryman](../art-source/ferryman/prompts.md)。`ferryman` 身分的備援圖用 `actors/quest-giver`。
 
 ### 引燈海岸
 
