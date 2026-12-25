@@ -28,6 +28,7 @@ export function executeCommand(s: Session, command: Command): CommandResult {
     case 'equip':
     case 'unequip':
     case 'drop':
+    case 'move-item':
     case 'enhance':
     case 'track-recipe':
     case 'craft':

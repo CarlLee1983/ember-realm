@@ -2,7 +2,7 @@ import { recipeOf } from '../../data/smith'
 import { clampVitals } from '../character'
 import { enhanceItem } from '../enhance'
 import { equipItem, unequipItem } from '../equipment'
-import { dropItem, targetCell } from '../inventory'
+import { dropItem, moveInPack, targetCell } from '../inventory'
 import { tileOf } from '../map'
 import { priceFactors } from '../reputation'
 import { classOf, emit, playerStats, type Session } from '../session'
@@ -10,7 +10,7 @@ import { placeLoot } from '../ground-items'
 import { runTownCommand, type TownCommand } from '../town-services'
 import type { CommandOf, CommandResult } from './types'
 
-type GearCommand = CommandOf<'equip' | 'unequip' | 'drop' | 'enhance' | 'track-recipe'> | TownCommand
+type GearCommand = CommandOf<'equip' | 'unequip' | 'drop' | 'move-item' | 'enhance' | 'track-recipe'> | TownCommand
 
 /** 裝備、強化、丟棄與城鎮買賣存取：改的是背包、身上裝備、倉庫與地上的道具。 */
 export function runGearCommand(s: Session, command: GearCommand): CommandResult {
@@ -37,6 +37,13 @@ export function runGearCommand(s: Session, command: GearCommand): CommandResult 
       s.inventory = dropped.inventory
       const item = placeLoot(s, dropped.loot, tileOf(s.player.position))
       emit(s, { type: 'dropped', groundItemId: item.id, loot: dropped.loot })
+      return { ok: true }
+    }
+    case 'move-item': {
+      const pack = moveInPack(s.inventory.pack, command.item, command.to)
+      if (!pack) return { ok: false, reason: 'item-not-found' }
+      s.inventory = { ...s.inventory, pack }
+      emit(s, { type: 'save-due' })
       return { ok: true }
     }
     case 'track-recipe':

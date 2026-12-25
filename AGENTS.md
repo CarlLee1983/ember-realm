@@ -225,7 +225,13 @@ Ember Realm 的遊戲專屬規則。跨遊戲共用的規則在上層 GameRepo �
 - 背包視窗：裝備欄與清單顯示「+N 名稱」、含強化的有效加成、下一階成功率（`enhance-info.ts` 的 `itemDetails`，兩處共用）、等級不足寫明最低等級（`level-requirement`）、強化卷軸寫明可強化類別、安全線與熾燃加幾階（`scroll-info`）；丟棄與賣出強化階大於 0 的裝備前彈 `confirm-dialog.ts` 的確認。測試識別：`item-bonuses`、`item-next-step`。
 - 強化成功與毀損在角色身上冒浮動文字（`強化成功 +N`、`毀損！`）。`window.__ember.hud().floats` 回報最近 50 則浮動文字（Phaser 畫的，DOM 看不到，E2E 靠它）。
 
-- `forge-bag.ts` 支援移入或聚焦預覽、雙擊使用補給或裝備，`forge-gear.ts` 提供獨立裝備視窗（左欄數值，右側剪影上擺圖示格）。單擊格子時，兩個視窗都用 `item-card.ts` 在視窗外側跳出資訊卡（完整比較與操作按鈕），點別處或 Esc 收起，Esc 先收卡再關窗；卡片不得蓋住同一視窗的格子。背包沒有下方說明區，操作結果寫在負重列的 `role=status`，格子不因訊息移動；空格數依視窗高度補滿。強化點選與賣出頁不開資訊卡。指定戒指格時用 `statsIfEquippedByIndex` 比較該格。穿卸一律送 `equip`／`unequip` 指令。`e2e/pack-direct.spec.ts` 驗證預覽與連續替換。
+- `forge-bag.ts` 支援移入或聚焦預覽、雙擊使用補給或裝備，`forge-gear.ts` 提供獨立裝備視窗（左欄數值，右側剪影上擺圖示格）。單擊格子時，兩個視窗都用 `item-card.ts` 在視窗外側跳出資訊卡（完整比較與操作按鈕），×、Esc、點同一視窗的空白格、點其他視窗、開新視窗或關掉所屬視窗才收起，Esc 先收卡再關窗；點遊戲場景（地圖、怪物、掉落物）與底部面板不收卡、不清選取（規則在 `item-card.ts`，各視窗一致，沒有選項）。此時焦點移出視窗，因為 Phaser 擋掉 canvas 的預設行為，停在下拉選單或數量欄會吃掉快捷鍵；卡片不得蓋住同一視窗的格子。背包沒有下方說明區，操作結果寫在負重列的 `role=status`，格子不因訊息移動；空格數依視窗高度補滿。強化點選與賣出頁不開資訊卡。指定戒指格時用 `statsIfEquippedByIndex` 比較該格。穿卸一律送 `equip`／`unequip` 指令。`e2e/pack-direct.spec.ts` 驗證預覽與連續替換。
+- 背包操作：
+  - 丟棄：持有超過 1 件的堆疊道具在確認框選數量（`quantity-field.ts`，與倉庫資訊卡共用），一件的只確認；持有數在確認前變少時由核心拒絕。
+  - 排序：把一格拖到另一格就排到那個位置，拖到空格排到最後（`bag-reorder.ts`）。指令 `move-item` 用道具、強化階與第幾筆指認（`PackRef`），不收畫面位置；拖放中資訊卡暫時讓開，放回原位（不送指令）、取消、沒放成或排序後回來，選取跟著原本選中的那一件，放上快捷欄則不回來（收尾不能只靠 `dragend`，Firefox 搬動來源格子後可能不發）；順序就是 `inventory.pack` 的陣列順序，存檔原樣保留。強化點選、賣單與倉庫存入時不能排序。
+  - 雙擊：裝備穿上、補給使用、強化卷軸進入點選、變身卷軸打開形態選單。
+  - 更新畫面時格子與資訊卡按鈕沿用同一批節點（`tile-grid.ts arrange`、`bag-actions.ts`），戰鬥中撿到東西不會打斷點擊、下拉選單、焦點與拖放；改這裡不要用 `replaceChildren` 重建。
+  - 驗收見 `e2e/bag-actions.spec.ts` 與 `src/core/pack-order.test.ts`。
 - 商店「購買」頁（`shop-buy.ts`）是圖示格子：單擊跳 `item-card.ts` 資訊卡（說明、換裝比較、數量與購買），雙擊買 1 件，方向鍵換格。視窗與資訊卡在購買頁期間不重建，每幀由回傳的 refresh 就地更新，所以回血或成交不會打斷輸入。成交結果寫在格子下方的 `role=status`，差額與不能買的原因寫在購買鈕上方並固定留一行，按鈕不移位。分類、報價與成交前的重新核對在 `shop-shelf.ts`。驗收見 `shop-shelf.test.ts`、`e2e/shop-buy.spec.ts`、`e2e/trade-width.spec.ts`。
 - `forge-trade.ts` 只是商店的外框（購買、賣出、製作）。
 - 倉庫（`vault-window.ts`）是左槽的圖示格子，打開時右槽同時開背包，背包進入存入模式。單擊任一邊的格子跳 `transfer-card.ts` 資訊卡選數量；雙擊背包格整疊存入（扣掉追蹤配方的保留量），雙擊倉庫格不成交，取出要收費，只能按資訊卡的按鈕。「存入同類」只收倉庫已有的消耗品與雜物。數量、差額與保留量的計算在 `vault-trade.ts`，成交仍由 `src/core/storage.ts` 判定。驗收見 `vault-trade.test.ts`、`e2e/vault-flow.spec.ts`、`e2e/vault-actions.spec.ts`、`e2e/quick-deposit.spec.ts`、`e2e/transfer-direct.spec.ts`。

@@ -7,6 +7,7 @@ import { artIcon, itemName } from './item-parts'
 import { arrowStep, createTileTip } from './tile-grid'
 import { purchase, purchaseQuote, shelfOf, shelves, type Listing, type Merchant, type Shelf } from './shop-shelf'
 import { stockHint, stockPreview } from './stock-preview'
+import './quantity-field.css'
 import './shop-buy.css'
 
 interface Offer {
