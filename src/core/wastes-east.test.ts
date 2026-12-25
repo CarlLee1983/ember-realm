@@ -158,9 +158,13 @@ describe('荒原的怪物配置', () => {
     expect(Math.min(...apart)).toBeGreaterThanOrEqual(12)
   })
 
-  it('荒原西岸的岔口先用地形封住，入口是餘燼渡南門外', () => {
+  it('西緣官道與南環接往荒原西岸、接縫兩側通行一致，入口是餘燼渡南門外', () => {
     expect(map.entrance).toEqual({ x: 11, y: 1 })
-    expect(map.terrain.every(row => row[0] === 'cliff')).toBe(true)
+    const west = huntWorld.maps['wastes-west']!
+    const seam = map.terrain.map((_, y) => isWalkable(map, { x: 0, y }))
+    expect(seam).toEqual(seam.map((_, y) => isWalkable(west, { x: west.width - 1, y: at('wastes', { x: 0, y }).y - at('wastes-west', { x: 0, y: 0 }).y })))
+    expect(map.terrain.flatMap((row, y) => row[0] === 'road' ? [y] : [])).toEqual([11, 12, 13])
+    expect(huntWorld.maps.wastes!.portals.filter(p => p.to === 'wastes-west').map(p => p.at)).toEqual([{ x: 0, y: 12 }, { x: 0, y: 13 }, { x: 0, y: 25 }])
     expect(portalAt(huntWorld.maps.wastes!, map.entrance!)).toBeUndefined()
   })
 })

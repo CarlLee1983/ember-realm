@@ -18,8 +18,8 @@ it('四地工坊限同一片區域走近交談，地城內不能直接回城', (
   expect(workshops.map(s => s.npcId)).toEqual(['hearth-smith','ferry-chandler','keep-armorer','port-merchant'])
   for (const shop of workshops) {
     const command = {type:'interact',npcId:shop.npcId,guided:true}
-    expect(guideCommand(world,'field',shop)).toEqual(shop.mapId === 'port' ? null : command)
-    expect(guideCommand(world,'port',shop)).toEqual(shop.mapId === 'port' ? command : null)
+    expect(guideCommand(world,'field',shop)).toEqual(command)
+    expect(guideCommand(world,'port',shop)).toEqual(command)
     expect(guideCommand(world,'crypt',shop)).toBeNull()
   }
 })

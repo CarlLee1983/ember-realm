@@ -1,8 +1,7 @@
 import type { DeathRules } from '../data/death'
 import type { MonsterKinds } from '../data/monsters'
 import { inRect, isWalkable, overlaps, portalAt, type NpcRole, type Tile } from './map'
-import { physicalMap, withOverland } from './overland'
-import { mapOf, type World } from './world'
+import { mapOf, type MapId, type World } from './world'
 import { checkSpawns } from './world-check-spawns'
 import { distancesFrom, hopsFrom, key, reachableTiles } from './world-paths'
 import { settlementsOf } from './zones'
@@ -61,46 +60,6 @@ function checkOverlaps(world: World): void {
 }
 
 /**
- * 戶外的據點路網至少要有一個環（ADR 0005 的推翻條件）。「直接相連」是兩據點之間有一條不經過第三座據點的戶外路，
- * 所以把據點整塊挖掉後，同一塊野外碰得到的據點兩兩相連。只算 outdoors 裡的據點，不到三座沒有環可言。
- */
-function checkSettlementRing(world: World): void {
-  const outdoors = world.outdoors ?? {}
-  const towns = settlementsOf(world).filter(({ mapId }) => outdoors[mapId])
-  if (towns.length < 3) return
-  const rects = towns.map(({ mapId }) => {
-    const { width, height } = mapOf(world, mapId)
-    return { ...outdoors[mapId]!, width, height }
-  })
-  const land = physicalMap(withOverland(world), towns[0]!.mapId)
-  const wild = { ...land, terrain: land.terrain.map((row, y) => row.map((kind, x) => (rects.some(rect => inRect(rect, { x, y })) ? 'cliff' : kind))) }
-  const patches: { readonly tiles: ReadonlyMap<string, number>; readonly towns: Set<number> }[] = []
-  rects.forEach((rect, town) => {
-    for (let y = rect.y - 1; y <= rect.y + rect.height; y += 1) {
-      for (let x = rect.x - 1; x <= rect.x + rect.width; x += 1) {
-        const outside = { x, y }
-        if (inRect(rect, outside) || !isWalkable(wild, outside)) continue
-        const enters = [{ x: x - 1, y }, { x: x + 1, y }, { x, y: y - 1 }, { x, y: y + 1 }].some(tile => inRect(rect, tile) && isWalkable(land, tile))
-        if (!enters) continue
-        const known = patches.find(patch => patch.tiles.has(key(outside)))
-        if (known) known.towns.add(town)
-        else patches.push({ tiles: distancesFrom(wild, [outside]), towns: new Set([town]) })
-      }
-    }
-  })
-  const pairs = new Set(patches.flatMap(patch => [...patch.towns].flatMap(a => [...patch.towns].filter(b => b > a).map(b => `${a},${b}`))))
-  // 併查集：一條邊的兩端已經相通，就是有環。
-  const parent = towns.map((_, index) => index)
-  const root = (node: number): number => (parent[node] === node ? node : root(parent[node]!))
-  for (const pair of pairs) {
-    const [a, b] = pair.split(',').map(Number) as [number, number]
-    if (root(a) === root(b)) return
-    parent[root(a)] = root(b)
-  }
-  throw new Error('據點之間沒有成環：戶外的據點路網只剩一條線')
-}
-
-/**
  * 非據點地圖要指定入口：可通行、本身不是場景切換點、從這張圖的出入落腳點（各地圖切換點送進來的格子）走得到。
  * 首領與淺深處的距離、舊進度搬移都從這一格算起。
  */
@@ -138,6 +97,55 @@ function checkSettlements(world: World, roles: readonly NpcRole[]): void {
       const near = [-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => ({ x: npc.at.x + dx, y: npc.at.y + dy })))
       if (!near.some(tile => reachable.has(key(tile)))) throw new Error(`據點 ${id} 的出生點走不到 NPC ${npc.id} 的旁邊`)
     }
+  }
+}
+
+/** 只留 keep 的地圖（連同通往其他地圖的切換點一起拿掉）時，從 start 走得到哪些地圖。 */
+function reachableKeeping(world: World, start: MapId, keep: (id: MapId) => boolean): ReadonlyMap<MapId, number> {
+  const maps = Object.fromEntries(Object.entries(world.maps).filter(([id]) => keep(id))
+    .map(([id, map]) => [id, { ...map, portals: map.portals.filter(portal => keep(portal.to)) }]))
+  return hopsFrom({ ...world, maps }, start)
+}
+
+/**
+ * 大陸要有樞紐：據點有四座以上時，至少一座直接連到三座（直接是指一條不經過第三座據點的戶外路）。
+ * 沒有戶外的世界沒有大陸格局，不查。
+ */
+function checkHub(world: World): void {
+  const { outdoors } = world
+  const towns = settlementsOf(world).map(settlement => settlement.mapId)
+  if (!outdoors || towns.length < 4) return
+  const direct = (a: MapId, b: MapId) => reachableKeeping(world, a, id => !!outdoors[id] && (!towns.includes(id) || id === a || id === b)).has(b)
+  if (!towns.some(a => towns.filter(b => b !== a && direct(a, b)).length >= 3)) throw new Error('大陸沒有樞紐：要有一座據點直接連到三座據點')
+}
+
+/**
+ * 戶外據點要成環（ADR 0005 的推翻條件）：拿掉任何一座，其餘的仍能沿戶外走到彼此，否則大陸又退回一條線。
+ * 只算 outdoors 裡的據點，不到三座沒有環可言。
+ */
+function checkRing(world: World): void {
+  const { outdoors } = world
+  const towns = settlementsOf(world).map(settlement => settlement.mapId).filter(id => outdoors?.[id])
+  if (!outdoors || towns.length < 3) return
+  for (const removed of towns) {
+    const [first, ...others] = towns.filter(id => id !== removed)
+    const reached = reachableKeeping(world, first!, id => !!outdoors[id] && id !== removed)
+    const cut = others.find(id => !reached.has(id))
+    if (cut !== undefined) throw new Error(`據點之間沒有成環：拿掉 ${removed} 就不能沿戶外從 ${first} 走到 ${cut}`)
+  }
+}
+
+/** 獨立場景（不在戶外的非據點地圖）不能是兩座據點之間唯一的通道。 */
+function checkPassages(world: World): void {
+  const { outdoors } = world
+  const towns = settlementsOf(world).map(settlement => settlement.mapId)
+  const [first] = towns
+  if (!outdoors || first === undefined) return
+  for (const [scene, map] of Object.entries(world.maps)) {
+    if (map.settlement || outdoors[scene]) continue
+    const reached = reachableKeeping(world, first, id => id !== scene)
+    const cut = towns.find(town => !reached.has(town))
+    if (cut !== undefined) throw new Error(`獨立場景 ${scene} 是據點之間唯一的通道：拿掉後走不到 ${cut}`)
   }
 }
 
@@ -180,7 +188,7 @@ function checkZones(world: World, kinds: MonsterKinds, death: Pick<DeathRules, '
 
 /**
  * 世界資料的一致性檢查：起點存在、場景切換點通往存在的地圖且落腳點走得到、練功地圖的入口、生成點引用的怪物種類存在，
- * 加上戶外相接、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、戶外據點路網成環、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
+ * 加上戶外相接、大陸格局（樞紐、獨立場景通道與據點路網成環）、據點（id 唯一、含必備角色、從起點走得到、出生點與 NPC 走得到）、練功區表與生成點（一般與首領，見 world-check-spawns.ts）的檢查；不合就丟例外。
  */
 export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathRules, 'grades'>, roles: readonly NpcRole[] = []): void {
   mapOf(world, world.start)
@@ -188,7 +196,9 @@ export function checkWorld(world: World, kinds: MonsterKinds, death: Pick<DeathR
   checkPortals(world)
   checkOutdoors(world)
   checkSettlements(world, roles)
-  checkSettlementRing(world)
+  checkHub(world)
+  checkRing(world)
+  checkPassages(world)
   checkEntrances(world)
   checkZones(world, kinds, death)
   checkSpawns(world, kinds)

@@ -7,7 +7,7 @@ import { skills } from '../data/skills'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear, createBalanceGame } from './balance-game'
 import { createGame } from './game'
-import { withOverland } from './overland'
+import { toWorld, withOverland } from './overland'
 import { mulberry32 } from './random'
 import type { SaveData } from './save'
 import { chebyshev } from './sight'
@@ -72,7 +72,7 @@ for (const classId of ['warden', 'ashhunter']) {
       expect(game.snapshot().monsters.find(m => m.boss)).toMatchObject({ kind: 'last-watchman', mode: 'idle' })
     }
     expect(game.dispatch({ type: 'use-item', itemId: 'return-scroll' })).toEqual({ ok: true })
-    expect(game.snapshot()).toMatchObject({ mapId: 'port', player: { x: 11, y: 11 }, deathGrade: 'safe' })
+    expect(game.snapshot()).toMatchObject({ mapId: 'port', player: toWorld(world, 'port', { x: 11, y: 11 }), deathGrade: 'safe' })
   })
 }
 
@@ -88,5 +88,5 @@ it.each([
   })
   game.advance(12000)
   expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'player-died', mapId, grade }))
-  expect(game.snapshot()).toMatchObject({ mapId: 'port', player: { x: 11, y: 11 }, deathGrade: 'safe' })
+  expect(game.snapshot()).toMatchObject({ mapId: 'port', player: toWorld(world, 'port', { x: 11, y: 11 }), deathGrade: 'safe' })
 })

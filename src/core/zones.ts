@@ -58,6 +58,11 @@ export function zoneMonsters(zone: Pick<TrainingZone, 'shallow' | 'deep'>): read
   return [...zone.shallow, ...zone.deep]
 }
 
+/** 多張圖的練功區裡，只有不在戶外、也不切區域矩形的才是一層層往下走的樓層（地城、礦坑）；戶外的多張圖是並排的獵場。 */
+export function isFloorZone(world: World, zone: TrainingZone): boolean {
+  return zone.maps.length > 1 && zone.maps.every(({ mapId, rect }) => !rect && !world.outdoors?.[mapId])
+}
+
 /**
  * 某張地圖某個位置所在的練功區；據點地圖沒有區。共用地圖以區域矩形判定，矩形沒蓋到的格子歸這張地圖上第一個列它的區。
  */

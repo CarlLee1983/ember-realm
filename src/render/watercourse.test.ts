@@ -42,6 +42,13 @@ test('兩端區塊即使僅取得各自光暈的水格，也沿用同一條起�
   expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(5)
 })
 
+test('一塊畫布同時跨陸地與海岸時，不論順序都補外海', () => {
+  const map = parseMap(['..', '..'], { x: 0, y: 0 })
+  const [land, other] = staticGround(map, 'town')
+  expect(planWatercourses(map, [land!, other!])).toEqual([])
+  expect(planWatercourses(map, [land!, { ...other!, id: 'shoal' }])).toHaveLength(1)
+})
+
 test('大陸水格預留漣漪，岸線不淹到陸地或棧橋格心', () => {
   const map = physicalMap(withOverland(world), 'town')
   const ground = staticGround(map, 'town')

@@ -99,8 +99,9 @@ export function planWatercourses(map: GameMap, tiles: LandscapeSection['ground']
   if (!index) ponds.set(map.terrain, index = new Map())
   const visible = new Set<Pond>()
   // 用一圈虛擬水格串起地圖邊界，僅把最外環推至畫布之外，保留完整島岸。
-  const id = tiles[0]?.id
-  if (coastMaps.has(id)) {
+  // 連續戶外一塊畫布可能跨海岸與陸地，只要碰到海岸就補外海，免得相鄰畫布有的有海、有的沒有。
+  const id = tiles.find(tile => coastMaps.has(tile.id))?.id
+  if (id) {
     const start = -(map.width + 2) - 1
     let sea = index.get(start)
     if (!sea) {

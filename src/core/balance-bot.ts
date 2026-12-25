@@ -7,7 +7,7 @@ import { reputationRules } from '../data/reputation'
 import { priceFactors } from './reputation'
 import { adjustedPrice, sellPrice } from './shop'
 import { world as realWorld } from '../data/world'
-import { settlementsOf, zoneMonsters } from './zones'
+import { isFloorZone, settlementsOf, zoneMonsters } from './zones'
 import { firstZone, trainingZones, type TrainingZone } from '../data/zones'
 import { createGearPolicy, targetsOf } from './balance-bot-gear'
 import { isWantedLoot, ruleApplies } from './balance-bot-loot'
@@ -147,7 +147,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const key = [from.mapId, from.at.x, from.at.y, mapId, query.level].join()
     const known = heads.get(key)
     if (known) return known
-    // 只有後門到得了的地方（熄燈聖殿南門是去引燈港的唯一通路）才用完整的世界再找。
+    // 只有後門到得了的地方才用完整的世界再找。
     const leg = (findRoute(withoutBackDoors(world), query) ?? findRoute(world, query))?.legs[0]
     if (!leg) throw new Error('走不到 ' + mapId)
     // 戶外接道在拼接地形上沒有切換點，走到切換點那格不會換圖，要走到對面的落腳點。
@@ -218,7 +218,14 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   }
 
   function huntMapFor(zone: TrainingZone, snap: Snapshot, playerLevel: number): string {
-    if (zone.maps.length <= 1 || zone.maps[0]?.rect !== undefined) return zone.maps[0]?.mapId ?? ''
+    // 自訂的小世界不一定放滿這一區的圖。
+    const maps = zone.maps.filter(({ mapId }) => world.maps[mapId])
+    if (maps.length <= 1 || maps[0]?.rect !== undefined) return maps[0]?.mapId ?? ''
+    // 戶外的多張圖並排而不是樓層，只在有首領的那一張練。
+    if (!isFloorZone(world, zone)) {
+      const lair = maps.find(({ mapId }) => world.maps[mapId]!.bossSpawns.some(spawn => spawn.kind === zone.boss))
+      return (lair ?? maps[0]!).mapId
+    }
     const span = Math.max(1, zone.levels.to - zone.levels.from)
     let index = Math.min(zone.maps.length - 1, Math.floor(Math.max(0, playerLevel - zone.levels.from) / span * zone.maps.length))
     while (index > 0 && !mapHasPrey(zone.maps[index]?.mapId ?? '', snap)) index -= 1

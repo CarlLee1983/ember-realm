@@ -2,12 +2,13 @@ import type Phaser from 'phaser'
 import { isWalkable, terrainAt, type GameMap, type Terrain, type Tile } from '../core/map'
 import type { LandscapeSection } from './landscape-layout'
 import { drawEmbeddedSprite } from './overland-details'
+import { floorTheme } from './floors'
 import { project } from './iso'
 
 export const wastesRuinMasonryKey = 'props/wastes-ruin-masonry'
 
 export function isOverlandRuinWall(id: string, terrain: Terrain | undefined): boolean {
-  return id === 'wastes' && terrain === 'ruin'
+  return floorTheme(id) === 'wastes' && terrain === 'ruin'
 }
 
 function hash2(x: number, y: number, salt = 0): number {
@@ -247,7 +248,7 @@ export function paintOverlandRuinFoot(
 ) {
   const nearRuin: LandscapeSection['ground'] = []
   for (const cell of tiles) {
-    if (cell.id !== 'wastes' || cell.terrain === 'ruin' || !isWalkable(map, cell.tile)) continue
+    if (floorTheme(cell.id) !== 'wastes' || cell.terrain === 'ruin' || !isWalkable(map, cell.tile)) continue
     const adj = cardinal.filter(([dx, dy]) => terrainAt(map, { x: cell.tile.x + dx, y: cell.tile.y + dy }) === 'ruin')
     if (adj.length) nearRuin.push(cell)
   }

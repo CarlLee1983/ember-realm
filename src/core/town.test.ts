@@ -50,7 +50,7 @@ describe('世界資料', () => {
     expect(marked).toEqual([['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault']].flatMap(pair => Array(6).fill(pair)))
   })
 
-  it('二十一張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('二十二張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
@@ -59,14 +59,15 @@ describe('世界資料', () => {
       ['dungeon', '地城', 10],
       ['foundry', '廢爐鍛坊', 8],
       ['ferry', '餘燼渡', 6],
-      ['wastes', '鏽蝕荒原', 10],
+      ['wastes', '鏽蝕荒原', 13],
+      ['wastes-west', '鏽蝕荒原西岸', 5],
       ['mine', '熄火礦坑', 5],
       ['shaft', '深井礦軌', 2],
       ['core', '熔核監工層', 1],
       ['keep', '灰冠堡', 6],
       ['marsh', '灰沼', 4],
       ['canyon', '焦風峽谷', 5],
-      ['temple', '熄燈聖殿', 4],
+      ['temple', '熄燈聖殿', 2],
       ['port', '引燈港', 4],
       ['shoal', '鹽風灘', 4],
       ['dock', '折桅船塢', 4],

@@ -409,11 +409,9 @@ test('引燈港的四座街廓分辨補給、引燈、祭司與招募，碼頭�
   expect(props).toContain('props/weapon-rack')
 })
 
-test('鹽堤側的殘牆有白鹽樁，潮橋上沒有遮蔽物', () => {
-  const blocks = planLandmarks(world.maps.shoal)
-  const posts = blocks.filter(p => landmark('shoal', p, p.size, 'terrain/ruin-0') === 'props/salt-post')
-  expect(posts.map(p => [p.x, p.y])).toEqual([[4, 15], [9, 15], [9, 18], [4, 20]])
-  expect(blocks.some(p => p.x === 17 && p.y >= 10 && p.y <= 24)).toBe(false)
+test('鹽寮殘跡依大小分出白鹽樁、網架與石牆', () => {
+  const props = planLandmarks(world.maps.shoal).map(p => [p.size, landmark('shoal', p, p.size, 'terrain/ruin-0')])
+  expect(new Set(props.map(String)), '三種大小都要出現').toEqual(new Set(['1,props/salt-post', '2,props/net-rack', '3,props/stone-wall']))
 })
 
 test('港圖在老引燈人背後，避免把可走的地格畫成牆', () => {

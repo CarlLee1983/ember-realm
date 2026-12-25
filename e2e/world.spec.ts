@@ -162,29 +162,19 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
 })
 
 for (const x of [11, 12]) {
-  test(`v8 舊角色存於熄燈聖殿南門第 ${x} 欄，讀回仍在同欄危險區`, async ({ page }) => {
+  test(`v8 舊角色存於熄燈聖殿南端第 ${x} 欄，讀回仍在同欄危險區，走到最南端不換場景`, async ({ page }) => {
+    // 這份舊存檔沒有經驗曲線版本，讀入時照舊移到內側一格。
     await loadSave(page, { ...nearDungeonSave, version: 8, player: { mapId: 'temple', x, y: 51 } })
     expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: { x, y: 50 }, deathGrade: 'danger' })
-    await walkThroughPortal(page, { x, y: 51 }, 'port')
-    const port = await inRegion(page)
-    expect(port).toMatchObject({ player: { x, y: 1 }, deathGrade: 'safe', monsters: [] })
-    expect(port.npcs.map(npc => npc.role).sort()).toEqual(['merchant', 'priest', 'quest-giver', 'recruiter', 'storekeeper', 'teleporter'])
-    await page.reload()
-    await enterSelectedCharacter(page)
-    await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
-    const reloaded = await inRegion(page)
-    expect(reloaded).toMatchObject({ mapId: 'port', player: { x, y: 1 } })
-    expect(reloaded.settlements.find(s => s.id === 'port')).toMatchObject({ visited: true, here: true })
-    await walkThroughPortal(page, { x, y: 0 }, 'temple')
-    expect(await inRegion(page)).toMatchObject({ player: { x, y: 50 }, deathGrade: 'danger' })
+    await walkTo(page, { x, y: 51 })
+    expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: { x, y: 51 }, deathGrade: 'danger' })
   })
 }
 
-test('引燈港南門走進鹽風灘，再從北門回到港內', async ({ page }) => {
-  await loadSave(page, { ...nearDungeonSave, player: { mapId: 'port', x: 11, y: 11 }, visitedSettlements: ['ember-hearth', 'port'] })
-  await walkTo(page, { x: 11, y: 22 })
-  await walkThroughPortal(page, { x: 11, y: 23 }, 'shoal')
-  expect(await inRegion(page)).toMatchObject({ player: { x: 11, y: 1 }, deathGrade: 'normal', boundSettlement: 'port' })
-  await walkThroughPortal(page, { x: 11, y: 0 }, 'port')
-  expect(await inRegion(page)).toMatchObject({ player: { x: 11, y: 22 }, deathGrade: 'safe' })
+test('引燈港北門直接走進鹽風灘，再走回港內', async ({ page }) => {
+  await loadSave(page, { ...nearDungeonSave, player: { mapId: 'port', x: 11, y: 3 }, visitedSettlements: ['ember-hearth', 'port'] })
+  await walkTo(page, await worldPoint(page, 'shoal', { x: 13, y: 36 }))
+  expect(await inRegion(page)).toMatchObject({ mapId: 'shoal', player: { x: 13, y: 36 }, deathGrade: 'normal', boundSettlement: 'port' })
+  await walkTo(page, await worldPoint(page, 'port', { x: 11, y: 3 }))
+  expect(await inRegion(page)).toMatchObject({ mapId: 'port', player: { x: 11, y: 3 }, deathGrade: 'safe' })
 })
