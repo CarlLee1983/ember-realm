@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { continentLayoutVersion, saveVersion } from '../src/core/save'
 import { enterSelectedCharacter, selectPackItem, emptyHotbar, snapshotOf, noGear, starterSkills } from './support'
 
 const storageKey = 'ember-realm:adventure'
@@ -7,6 +7,7 @@ const storageKey = 'ember-realm:adventure'
 /** 31 級、到過 33 級（升級池 4 點）、用過 1 顆餘燼精華（精華池 1 點）、背包有一個屬性重置道具的守爐衛；快捷欄第 1 格放著重置道具。 */
 const veteran = {
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 31, highestLevel: 33, exp: 0, unspentPoints: 0, essenceUsed: 1, hp: 110, mp: 34, attributes: { str: 20, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 11, y: 1 },

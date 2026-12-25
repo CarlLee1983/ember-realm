@@ -23,6 +23,10 @@ describe('世界階段新事件的訊息欄文字', () => {
     expect(describeEvent({ type: 'dungeon-layout-moved' }, nameOf)?.text).toBe('地城格局已改變，你回到了本層入口')
   })
 
+  it('舊進度搬到大陸：說明回到了本區入口', () => {
+    expect(describeEvent({ type: 'continent-layout-moved' }, nameOf)?.text).toBe('大陸地形已改變，你回到了本區入口')
+  })
+
   it('任務進度：沒達成時只報數量，達成時提示回報', () => {
     expect(describeEvent({ type: 'quest-progress', questId: 'q', name: '清掃甲蟲', current: 1, required: 2, done: false }, nameOf)?.text).toBe('任務「清掃甲蟲」進度 1／2')
     expect(describeEvent({ type: 'quest-progress', questId: 'q', name: '清掃甲蟲', current: 2, required: 2, done: true }, nameOf)?.text).toBe('任務「清掃甲蟲」目標達成（2／2），回去回報吧')

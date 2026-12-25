@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dungeonLayoutVersion, experienceCurveVersion, saveVersion } from '../src/core/save'
+import { continentLayoutVersion, dungeonLayoutVersion, experienceCurveVersion, saveVersion } from '../src/core/save'
 import { enterSelectedCharacter, worldPoint, addPoints, createCharacter, pointPlans, reachPoints, defeatNearestMonster, emptyHotbar, enterField, enterTown, openGame, snapshotOf, townGate, startNearLevelUp, useBaseRates, walkThroughPortal, noGear, starterSkills } from './support'
 
 /** 野外入口的落腳點：離最近的怪還在畫面內。 */
@@ -29,6 +29,7 @@ const legacyText = JSON.stringify({
 /** 這份舊檔沒有經驗曲線標記。3 級角色匯入後只需補上標記。 */
 const importedSave = {
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 3, highestLevel: 3, exp: 7, unspentPoints: 2, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: fieldEntrance,

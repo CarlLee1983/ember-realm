@@ -23,6 +23,7 @@ import { deriveStats } from './stats'
 export const saveVersion = 8
 export const experienceCurveVersion = 2
 export const dungeonLayoutVersion = 2
+export const continentLayoutVersion = 1
 
 // 正式配備最輕 0.5，負重上限約 800。預留換裝、掉落與舊存檔餘裕，
 // 防止少數合併紀錄在還原背包或拾取時展開成巨型陣列。倉庫另按實際格數檢查。
@@ -135,6 +136,10 @@ const saveObjectFor = (classes: Classes) =>
     dungeonLayoutVersion: z.literal(dungeonLayoutVersion).optional(),
     /** 這個角色被搬過、還沒看到提示；提示事件被取走後寫出的存檔就不再帶它。名冊會把其他角色原樣寫回，所以要跟著角色存。 */
     layoutMoveNotice: z.literal(true).optional(),
+    /** 沒有這個欄位的存檔，野外座標還是改成大陸之前的，讀入時搬到該區入口（見 parseSave）。 */
+    continentLayoutVersion: z.literal(continentLayoutVersion).optional(),
+    /** 與 layoutMoveNotice 同樣的存法，提示的是野外那次搬移。 */
+    continentMoveNotice: z.literal(true).optional(),
     /** ISO 8601 時間字串，由呼叫端提供（核心不讀時鐘）。 */
     savedAt: z.iso.datetime(),
     character: characterSchemaFor(classes),
@@ -260,6 +265,9 @@ function migrateTempleExit(tile: SaveData['player']) {
 // 改版換了地城格局的圖。
 const relaidDungeons: ReadonlySet<string> = new Set(['dungeon', 'crypt', 'vault'])
 
+// 改版重畫了野外輪廓的圖。
+const relaidOutdoors: ReadonlySet<string> = new Set(['field', 'highlands', 'wastes', 'marsh', 'canyon', 'shoal', 'dock'])
+
 /** maps 裡列出的圖，舊座標一律搬到指定入口（碰巧可走的格子也是隨機位置）；回傳有沒有搬。沒有入口是地圖資料錯誤，直接丟出。 */
 function moveToEntrance(tile: SaveData['player'], world: World, maps: ReadonlySet<string>): boolean {
   if (!maps.has(tile.mapId)) return false
@@ -268,6 +276,13 @@ function moveToEntrance(tile: SaveData['player'], world: World, maps: ReadonlySe
   tile.x = entrance.x
   tile.y = entrance.y
   return true
+}
+
+/** 角色、記點與地上物品一起搬；只回傳角色有沒有搬，因為只有這種情況要提示。 */
+function relocate(save: SaveData, world: World, maps: ReadonlySet<string>): boolean {
+  const mark = save.resumeEffects?.hearthMark
+  for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, world, maps)
+  return moveToEntrance(save.player, world, maps)
 }
 
 // 只改驗證後的副本。舊紀錄沒有死亡前的級內經驗，從目前進度往回推，
@@ -299,10 +314,12 @@ export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveP
     save.experienceCurveVersion = experienceCurveVersion
   }
   if (save.dungeonLayoutVersion === undefined) {
-    if (moveToEntrance(save.player, gear.world, relaidDungeons)) save.layoutMoveNotice = true
-    const mark = save.resumeEffects?.hearthMark
-    for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, gear.world, relaidDungeons)
+    if (relocate(save, gear.world, relaidDungeons)) save.layoutMoveNotice = true
     save.dungeonLayoutVersion = dungeonLayoutVersion
+  }
+  if (save.continentLayoutVersion === undefined) {
+    if (relocate(save, gear.world, relaidOutdoors)) save.continentMoveNotice = true
+    save.continentLayoutVersion = continentLayoutVersion
   }
   return { ok: true, save }
 }

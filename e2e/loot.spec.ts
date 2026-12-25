@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { continentLayoutVersion, saveVersion } from '../src/core/save'
 import { enterSelectedCharacter, selectPackItem, clickGroundItem, clickTile, defeatNearestMonster, emptyHotbar, enterField, noGear, snapshotOf, starterSkills } from './support'
 
 test('擊殺甲蟲後灰燼甲殼與金幣自動入袋，丟到地上的甲殼仍可點擊撿起', async ({ page }) => {
@@ -36,6 +36,7 @@ test('擊殺甲蟲後灰燼甲殼與金幣自動入袋，丟到地上的甲殼�
 /** 30 級劍士持餘燼長劍站在灰燼巢母旁（巢母在野外 (22, 26)），掉寶倍率拉到最高：巢母的兩件史詩各約 90% 掉出。 */
 const bossSave = {
   version: saveVersion,
+  continentLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 30, highestLevel: 30, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 130, mp: 40, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: 22, y: 25 },

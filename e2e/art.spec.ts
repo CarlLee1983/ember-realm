@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { saveVersion } from '../src/core/save'
+import { continentLayoutVersion, saveVersion } from '../src/core/save'
 import { landing } from '../src/core/test-places'
 import { selectPackItem, clickTile, emptyHotbar, enterField, enterSelectedCharacter, snapshotOf, noGear, starterSkills } from './support'
 
@@ -23,6 +23,7 @@ function saveAt(mapId: string, at: { x: number; y: number }) {
   const ground = (dx: number, dy: number, loot: object) => ({ mapId, x: at.x + dx, y: at.y + dy, remainingMs: 120_000, loot })
   return {
     version: saveVersion,
+    continentLayoutVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
     character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
     player: { mapId, ...at },

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { hotbarSize } from '../src/data/hotbar'
-import { dungeonLayoutVersion, saveVersion } from '../src/core/save'
+import { continentLayoutVersion, dungeonLayoutVersion, saveVersion } from '../src/core/save'
 
 /** 存檔裡全空的快捷欄（兩頁共 16 格）。 */
 export const emptyHotbar = Array.from({ length: hotbarSize }, () => null)
@@ -118,6 +118,7 @@ export async function useBaseRates(page: Page) {
 export async function startNearLevelUp(page: Page) {
   const save = {
     version: saveVersion,
+    continentLayoutVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
     character: { name: '艾倫', classId: 'warden', level: 1, highestLevel: 1, exp: 1490, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
     player: { mapId: 'field', x: 11, y: 1 },
@@ -162,6 +163,7 @@ async function waitForScene(page: Page) {
 export function wardenSave(overrides: Readonly<Record<string, unknown>> = {}) {
   return {
     version: saveVersion,
+    continentLayoutVersion,
     dungeonLayoutVersion,
     savedAt: '2026-12-01T08:00:00.000Z',
     character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
