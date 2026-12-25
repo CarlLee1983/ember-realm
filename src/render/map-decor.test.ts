@@ -81,6 +81,13 @@ test('擴建店舖有各自的室內裝飾，原有廣場不會套用室內配�
   }
 })
 
+test('高地的岩塊用灰岩，不再擺峽谷的紅岩', () => {
+  const map = world.maps.highlands!
+  const paths = new Set(planLandmarks(map).map(tile => landmark('highlands', tile, tile.size, 'terrain/building-0')))
+  expect(paths).toContain('terrain/cliff-1')
+  expect(paths).not.toContain('props/canyon-rock')
+})
+
 test('高地獵營、墓廊和礦區不會誤用民宅圖', () => {
   for (const id of ['highlands', 'mine', 'shaft', 'core']) {
     const key = landmark(id, { x: 40, y: 21 }, 2, 'terrain/building-0')

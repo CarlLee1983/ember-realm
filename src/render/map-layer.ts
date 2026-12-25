@@ -8,8 +8,9 @@ import { moored, paintSkiff, paintWaterfront } from './waterfront'
 import { aboveSea, coastMaps, paintWatercourses } from './watercourse'
 import { paintEscarpments } from './escarpment'
 import { paintSlopes } from './slopes'
+import { paintTrails, trailLooks } from './trails'
 import type { World } from '../core/world'
-import { regionAt, spaceOf } from '../core/overland'
+import { outdoorRegions, regionAt, spaceOf } from '../core/overland'
 import { key } from '../core/world-paths'
 import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type LandscapeSection } from './landscape-layout'
 import { canvasContext, LandscapePaint } from './landscape-mix'
@@ -32,6 +33,7 @@ import { drawStairwell, stairwellLabelAt, stairwellOf, stairwells, type Stairwel
 import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
 import { fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
+import { paintWestShore } from './west-shore'
 import { paintOutlook, paintTowerSigns } from './tower'
 import { Ambient } from './ambient'
 import { variantFor } from './art'
@@ -409,7 +411,8 @@ class MapSection {
       if (terrain === 'water') continue
       const source = this.image(variantFor(terrainArt[blockFloors[terrain] ?? terrain], local))
       const { x: cx, y: cy } = project(tile)
-      // 道路和碎石疊印不同尺寸的地磚。水域及岩壁在整片地表完成後再畫。
+      // 道路和碎石疊印不同尺寸的地磚；野外的官道與小徑改由 `paintTrails` 整條鋪。水域及岩壁在整片地表完成後再畫。
+      if ((terrain === 'road' || terrain === 'rubble') && !city && trailLooks[id]) continue
       if (terrain === 'road' || terrain === 'rubble') {
         const strength = terrain === 'rubble' ? .12 : coast ? .62 : city ? .13 : .28
         for (const radius of [26, 34, 43]) {
@@ -424,8 +427,10 @@ class MapSection {
     ctx.restore()
     const image = (key: string) => this.image(key)
     if (regions) paintSlopes(ctx, this.map, tiles, image)
+    paintTrails(ctx, this.map, tiles, image)
     paintWatercourses(ctx, this.map, tiles, image)
-    paintEscarpments(ctx, this.map, tiles, image, regions)
+    // 崖頂取色會看到鄰區，要給整個大陸的範圍，各區塊畫出來才一致。
+    paintEscarpments(ctx, this.map, tiles, image, regions && [...outdoorRegions(this.world!)])
     paintWaterfront(ctx, this.map, tiles, image)
   }
 
@@ -437,6 +442,7 @@ class MapSection {
     paintOverlandRuinFoot(ctx, map, tiles, wastesRelics)
     paintFieldDetails(ctx, map, tiles, deepStart, groundDetails)
     paintWastesDetails(ctx, map, tiles, wastesRelics)
+    paintWestShore(ctx, map, tiles, key => this.image(key))
     paintEntranceApron(ctx, map, map.portals, { fieldDetails: groundDetails, wastesRelics })
     const pits: Tile[] = []
     for (const { tile, id, local, terrain } of tiles) {

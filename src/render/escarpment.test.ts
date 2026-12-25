@@ -3,7 +3,7 @@ import { parseMap } from '../core/map'
 import { highlandsMap } from '../data/highlands-map'
 import { project, unproject } from './iso'
 import { staticGround } from './landscape-layout'
-import { planEscarpments } from './escarpment'
+import { cliffLook, planEscarpments } from './escarpment'
 
 test('相鄰斷崖共用頂面邊界，僅朝向谷底的兩側露出岩壁，後方道路不升高', () => {
   const map = parseMap(['====', '.^^.', '.^^.', '....'], { x: 0, y: 0 }, [])
@@ -78,4 +78,23 @@ test('高地寬闊岩台留出成片空隙，同一格納入鄰區取景時不�
   const point = unproject(groups[0].at)
   const halo = ground.find(c => c.tile.x === point.x && c.tile.y === point.y)!
   expect(planEscarpments(highlandsMap, [{ ...halo, owned: false }])).toEqual([groups[0]])
+})
+
+test('荒原兩塊與峽谷的崖頂是鏽蝕乾地貌，草原與沼澤不是', () => {
+  for (const id of ['wastes', 'wastes-west', 'canyon']) expect(cliffLook(id).dry, id).toBe(true)
+  for (const id of ['field', 'highlands', 'marsh', 'ferry']) expect(cliffLook(id).dry, id).toBe(false)
+  const map = parseMap(['^^^', '^^^', '...'], { x: 0, y: 2 })
+  const looks = (id: string) => new Set(planEscarpments(map, staticGround(map, id)).map(c => c.look))
+  expect([...looks('wastes')]).toEqual([cliffLook('wastes')])
+  expect([...looks('field')]).toEqual([cliffLook('field')])
+})
+
+test('地貌交界的崖頂互相咬合，不沿格線一刀切開', () => {
+  const map = parseMap(Array.from({ length: 24 }, () => '^'.repeat(24) + '.'), { x: 24, y: 0 })
+  const regions = [{ id: 'wastes', x: 0, y: 0, width: 12, height: 24 }, { id: 'canyon', x: 12, y: 0, width: 13, height: 24 }]
+  const ground = staticGround(map, 'wastes').map(c => ({ ...c, id: c.tile.x < 12 ? 'wastes' : 'canyon' }))
+  const cells = planEscarpments(map, ground, regions).map(c => ({ ...unproject(c.at), look: c.look }))
+  expect(cells.some(c => c.x < 12 && c.look === cliffLook('canyon'))).toBe(true)
+  expect(cells.some(c => c.x >= 12 && c.look === cliffLook('wastes'))).toBe(true)
+  expect(cells.filter(c => c.x < 6).every(c => c.look === cliffLook('wastes'))).toBe(true)
 })

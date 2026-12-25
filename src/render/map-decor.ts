@@ -16,7 +16,7 @@ const scenery: Record<string, readonly string[]> = {
   keep: ['tower', 'watch-fire', 'shrine', 'lamp'],
   meadow: ['ash-tree', 'campsite', 'town-sign'],
   field: ['ash-tree', 'oak-tree', 'willow', 'shrine'],
-  highlands: ['pine', 'canyon-rock', 'pine', 'ash-tree'],
+  highlands: ['pine', 'pine', 'ash-tree'],
   crypt: ['pillar', 'stone-wall', 'shrine'],
   vault: ['ore', 'watch-fire', 'statue', 'pillar'],
   dungeon: ['stone-wall', 'watch-fire', 'pillar'],
@@ -189,7 +189,7 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
   const marks = id === 'field' ? fieldLandmarks.flatMap(l => l.props) : id === 'highlands' ? highlandsCamp : []
   const mark = marks.find(p => p.x === tile.x && p.y === tile.y && p.size === size)
   if (mark) return 'props/' + mark.prop
-  if (id === 'highlands') return seed % 3 ? 'props/pine' : 'props/canyon-rock'
+  if (id === 'highlands') return seed % 3 ? 'props/pine' : 'terrain/cliff-1'
   // 墓廊與封印地庫的廢牆格就是認路物件，實牆裡不擺陳設。
   if (id === 'crypt' || id === 'vault') {
     const mark = (id === 'crypt' ? cryptMarks : vaultMarks)

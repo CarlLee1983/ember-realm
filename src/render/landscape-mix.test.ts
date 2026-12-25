@@ -22,3 +22,16 @@ test('各接壤都會漸換地景，外圍也有完整底圖', () => {
   const edge = landscapeMix(outdoors, project(toWorld(outdoors, 'ferry', { x: -18.75, y: 13 }))).weights
   expect(Object.values(edge).reduce((n, w) => n + w, 0)).toBeCloseTo(1)
 })
+
+test('荒原西岸越靠鹽風灘鹽漬越重，東塊不受影響', () => {
+  const outdoors = withOverland(world)
+  const salt = (mapId: string, from: number, to: number) => {
+    let sum = 0, n = 0
+    for (let x = from; x < to; x++) {
+      for (let y = 22; y < 40; y++, n++) sum += landscapeMix(outdoors, project(toWorld(outdoors, mapId, { x, y }))).weights.shoal ?? 0
+    }
+    return sum / n
+  }
+  expect(salt('wastes-west', 8, 18)).toBeGreaterThan(salt('wastes-west', 26, 36) + .2)
+  expect(salt('wastes', 10, 30)).toBe(0)
+})
