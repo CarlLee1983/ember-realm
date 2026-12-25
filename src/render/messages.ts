@@ -115,6 +115,8 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
       return plain('大陸地形已改變，你回到了本區入口')
     case 'teleported':
       return plain(event.gold > 0 ? `你被傳送到${event.name}，花費 ${event.gold} 金幣` : `你被傳送到${event.name}`)
+    case 'boarded-boat':
+      return plain(`你搭船到了${event.name}，花費 ${event.gold} 金幣`)
     case 'timed-item-expired':
       return { text: `${event.name}到期消失了`, color: rarityColors[event.rarity] }
     case 'zone-entered':

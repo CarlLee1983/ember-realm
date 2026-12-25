@@ -111,6 +111,7 @@ export const ferryMap = parseMap(
         { itemId: 'superior-hp-potion', price: 300 },
       ] },
       { id: 'ferry-porter', role: 'storekeeper', name: '河倉管事', at: { x: 37, y: 19 } },
+      { id: 'ferry-ferryman', role: 'ferryman', name: '渡口船夫', at: { x: 40, y: 4 }, to: 'port', arrival: { x: 24, y: 12 } },
     ],
   },
 )

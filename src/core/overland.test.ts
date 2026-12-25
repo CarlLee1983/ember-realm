@@ -83,8 +83,8 @@ it('野外南緣的城門歸野外，斷崖、水岸阻擋捷徑，原圖與道�
 
 it('封住副本門、NPC 後四城可達每一格，仍可接近所有 NPC 與入口', () => {
   // 野外、風鳴高地、荒原兩塊、灰沼、焦風峽谷與鹽風灘依大陸白模重畫。
-  expect(free).toHaveLength(20803)
-  expect(map.npcs).toHaveLength(32)
+  expect(free).toHaveLength(20801)
+  expect(map.npcs).toHaveLength(34)
   for (const id of ['town', 'ferry', 'keep', 'port']) {
     const d = distancesFrom(blocked, [physicalMap(world, id).spawn])
     expect(d.size).toBe(free.length)

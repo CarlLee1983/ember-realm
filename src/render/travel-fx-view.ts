@@ -82,6 +82,8 @@ export class TravelFxView {
       if (event.type === 'player-died' || event.type === 'map-changed') this.clear()
       if (!isTravel(event)) continue
       this.clear()
+      // 搭船只換位置，沒有傳送光效。
+      if (event.type === 'boarded-boat') continue
       this.timeline.begin(event, now, reducedFieldMotion())
       if (this.revealPending) this.timeline.reveal(now)
       else if (this.timeline.sample(now)?.stage === 'depart') {

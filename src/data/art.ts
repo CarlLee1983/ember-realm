@@ -44,6 +44,7 @@ export const npcArt = {
   storekeeper: 'actors/storekeeper',
   priest: 'actors/priest',
   teleporter: 'actors/teleporter',
+  ferryman: 'actors/quest-giver',
   'quest-giver': 'actors/quest-giver',
   guard: 'actors/guard',
   recruiter: 'actors/recruiter',

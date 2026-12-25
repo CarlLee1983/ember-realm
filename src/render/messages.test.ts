@@ -34,6 +34,7 @@ describe('世界階段新事件的訊息欄文字', () => {
 
   it('傳送：傳送師收費，限時傳送道具免費', () => {
     expect(describeEvent({ type: 'teleported', at: { x: 2, y: 0 }, fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 600, source: 'teleporter' }, nameOf)?.text).toBe('你被傳送到餘燼渡，花費 600 金幣')
+    expect(describeEvent({ type: 'boarded-boat', at: { x: 2, y: 0 }, fromMapId: 'ferry', mapId: 'port', name: '引燈港', gold: 300 }, nameOf)?.text).toBe('你搭船到了引燈港，花費 300 金幣')
     expect(describeEvent({ type: 'teleported', at: { x: 2, y: 0 }, fromMapId: 'field', settlementId: 'cinder-ford', name: '餘燼渡', gold: 0, source: 'charm' }, nameOf)?.text).toBe('你被傳送到餘燼渡')
   })
 

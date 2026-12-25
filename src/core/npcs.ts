@@ -26,6 +26,13 @@ export interface NpcSnapshot {
   readonly atone: AtoneOffer | null
   /** 招募官的雇用清單（價格含聲望調整、不能雇用的原因）；其他 NPC 為空。 */
   readonly hires: readonly HireOffer[]
+  /** 船夫的航線：對岸地圖的名稱與船票價格；其他 NPC 為 null。 */
+  readonly passage: Passage | null
+}
+
+export interface Passage {
+  readonly name: string
+  readonly fare: number
 }
 
 export interface AtoneOffer {
@@ -58,7 +65,7 @@ export function checkNpcStock(map: GameMap, items: Items): void {
   }
 }
 
-export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point, standing: Standing, rules: ReputationRules, hires: readonly HireOffer[] = []): NpcSnapshot {
+export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: Point, standing: Standing, rules: ReputationRules, hires: readonly HireOffer[] = [], passage: Passage | null = null): NpcSnapshot {
   const prices = priceFactors(rules, standing.reputation)
   const stock = npc.role === 'merchant' ? npc.stock.flatMap(entry => {
     const item = itemInfo(items, entry.itemId)
@@ -76,5 +83,6 @@ export function npcSnapshot(map: GameMap, items: Items, npc: NpcDef, position: P
     sellFactor: npc.role === 'merchant' ? prices.sell : 1,
     atone: npc.role === 'priest' ? atoneOffer(rules, standing) : null,
     hires,
+    passage,
   })
 }
