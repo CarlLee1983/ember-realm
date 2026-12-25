@@ -8,7 +8,7 @@ import { moored, paintSkiff, paintWaterfront } from './waterfront'
 import { aboveSea, coastMaps, paintWatercourses } from './watercourse'
 import { paintEscarpments } from './escarpment'
 import { paintSlopes } from './slopes'
-import { paintTrails, trailLooks } from './trails'
+import { paintTrails, trailLooks, warmTrails } from './trails'
 import type { World } from '../core/world'
 import { outdoorRegions, regionAt, spaceOf } from '../core/overland'
 import { key } from '../core/world-paths'
@@ -34,7 +34,7 @@ import { drawStairwell, stairwellLabelAt, stairwellOf, stairwells, type Stairwel
 import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
 import { fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
-import { paintWestShore } from './west-shore'
+import { paintWestShore, warmWestShore } from './west-shore'
 import { paintOutlook, paintTowerSigns } from './tower'
 import { Ambient } from './ambient'
 import { variantFor } from './art'
@@ -70,6 +70,9 @@ export class MapLayer {
       const shore = withCoast(world, map)
       const layout = new LandscapeLayout(world, shore)
       const paint = this.paint = new LandscapePaint(world, scene)
+      const image = (key: string) => scene.textures.get(key).getSourceImage() as HTMLImageElement
+      warmTrails(image)
+      warmWestShore(image)
       this.stream = new LandscapeStream(chunk => {
         const part = new MapSection(scene, shore, nameOfMap, mapId, world, layout.section(chunk), paint)
         this.sections.add(part)
@@ -224,7 +227,7 @@ class MapSection {
       for (const cell of ground) {
         if (cell.owned) this.ambient.terrain(cell.tile, cell.terrain, cell.id, cell.city, cell.local)
       }
-      this.paintTiles(ctx, ground, regions)
+      this.paintTiles(ctx, ground, regions, section.roads)
       paintReefs(ctx, section, world, map, key => this.image(key))
       for (const r of regions) {
         const at = project(r)
@@ -409,7 +412,8 @@ class MapSection {
     return this.scene.textures.get(key).getSourceImage() as HTMLImageElement
   }
 
-  private paintTiles(ctx: CanvasRenderingContext2D, tiles: LandscapeSection['ground'], regions?: LandscapeSection['regions']) {
+  /** `roads` 是鋪官道與小徑用的地格；大陸的區塊要連畫布外幾格的路一起給。 */
+  private paintTiles(ctx: CanvasRenderingContext2D, tiles: LandscapeSection['ground'], regions?: LandscapeSection['regions'], roads = tiles) {
     ctx.save()
     for (const { tile, id, local, terrain, city } of tiles) {
       const coast = coastMaps.has(id)
@@ -432,7 +436,7 @@ class MapSection {
     ctx.restore()
     const image = (key: string) => this.image(key)
     if (regions) paintSlopes(ctx, this.map, tiles, image)
-    paintTrails(ctx, this.map, tiles, image, this.world && (at => landscapeMix(this.world!, at).weights))
+    paintTrails(ctx, this.map, roads, image, this.world && (at => landscapeMix(this.world!, at).weights))
     paintWatercourses(ctx, this.map, tiles, image)
     // 崖頂取色會看到鄰區，要給整個大陸的範圍，各區塊畫出來才一致。
     paintEscarpments(ctx, this.map, tiles, image, regions && [...outdoorRegions(this.world!)])

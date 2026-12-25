@@ -75,6 +75,8 @@ export class LandscapeLayout {
     const near = (at: Point, pad = 0) => at.x >= chunk.x - pad && at.x < chunk.x + span + pad
       && at.y >= chunk.y - pad && at.y < chunk.y + span + pad
     const ground: Ground[] = [], buildings: Building[] = [], exterior: Tile[] = [], sea: Tile[] = []
+    // 路面照中線距離鋪，畫布外幾格的路也伸得進來；只收 `ground` 那一圈，相鄰區塊的重疊帶會對不上。
+    const roads: Ground[] = []
     const visible = new Set<string>()
     const regions = outdoorRegions(this.world)
     // 反投影為包住畫布與光暈的格座標範圍，不逐塊巡覽整個物理世界。
@@ -106,9 +108,11 @@ export class LandscapeLayout {
         }
         const id = region?.id ?? regionAt(this.world, regions[0].id, tile)
         visible.add(id)
-        if (near(at, 60 + bleed)) ground.push({
-          id, tile, local: toLocal(this.world, id, tile), terrain, owned: near(at), city: !!this.world.maps[id].settlement,
-        })
+        const road = terrain === 'road' || terrain === 'rubble'
+        if (!road && !near(at, 60 + bleed)) continue
+        const cell = { id, tile, local: toLocal(this.world, id, tile), terrain, owned: near(at), city: !!this.world.maps[id].settlement }
+        if (near(at, 60 + bleed)) ground.push(cell)
+        if (road) roads.push(cell)
       }
     }
     for (const r of regions) {
@@ -120,7 +124,7 @@ export class LandscapeLayout {
         if (near(center, halo)) buildings.push({ tile, id: r.id, local, size: local.size, owned: near(center) })
       }
     }
-    return { chunk, ground, buildings, exterior, sea, gates: this.gates.filter(gate => near(project(gate.center))),
+    return { chunk, ground, roads, buildings, exterior, sea, gates: this.gates.filter(gate => near(project(gate.center))),
       regions: regions.filter(r => visible.has(r.id)),
       portals: this.map.portals.filter(p => near(project(p.at))) }
   }

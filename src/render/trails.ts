@@ -195,16 +195,25 @@ function nearestOf(segments: readonly Segment[] | undefined, x: number, y: numbe
 const step = 4, mixStep = 64, block = 32
 type Weights = Readonly<Record<string, number>>
 
+type View = ReturnType<typeof viewOf>
+
+/** 畫布涵蓋的世界像素範圍，四邊多一個取樣點供內插。 */
+function viewOf(ctx: CanvasRenderingContext2D) {
+  const { a, d, e, f } = ctx.getTransform()
+  return { left: -e / a - step, top: -f / d - step, right: (ctx.canvas.width - e) / a + step, bottom: (ctx.canvas.height - f) / d + step }
+}
+
 /**
  * 一塊畫布上鋪得到路的取樣點：離兩種路中線各多遠（格）、邊緣抖動、磨損斑與各圖外觀的比重。
  * 中線先用低頻噪聲扭一下，走起來才不像用尺畫的。
  */
-function survey(map: GameMap, trails: readonly Trail[], mix?: (at: Point) => Weights) {
+function survey(map: GameMap, trails: readonly Trail[], view: View, mix?: (at: Point) => Weights) {
   const centres = trails.map(t => project(t.tile))
-  const left = Math.floor((Math.min(...centres.map(p => p.x)) - TILE.width * 1.5) / step) * step
-  const top = Math.floor((Math.min(...centres.map(p => p.y)) - TILE.height * 3) / step) * step
-  const width = Math.ceil((Math.max(...centres.map(p => p.x)) + TILE.width * 1.5 - left) / step)
-  const height = Math.ceil((Math.max(...centres.map(p => p.y)) + TILE.height * 3 - top) / step)
+  // 只算路面伸得到、又落在畫布上的部分。
+  const left = Math.floor(Math.max(view.left, Math.min(...centres.map(p => p.x)) - TILE.width * 1.5) / step) * step
+  const top = Math.floor(Math.max(view.top, Math.min(...centres.map(p => p.y)) - TILE.height * 3) / step) * step
+  const width = Math.max(0, Math.ceil((Math.min(view.right, Math.max(...centres.map(p => p.x)) + TILE.width * 1.5) - left) / step))
+  const height = Math.max(0, Math.ceil((Math.min(view.bottom, Math.max(...centres.map(p => p.y)) + TILE.height * 3) - top) / step))
   const looks: TrailLook[] = []
   const nets = { road: network(map, trails, 'road', looks), path: network(map, trails, 'path', looks) }
   const size = width * height
@@ -337,7 +346,9 @@ function layersOf(field: Survey, kind: Kind, rank: number, image: (key: string) 
   const { width, height, cells, distance, jitter, patch } = field
   const columns = Math.ceil(width / block)
   const drawn = new Float32Array(cells.length)
-  return field.looks.flatMap((look, which): Layer[] => {
+  // 疊色的先後會改變交界的透明度，照 `trailLooks` 的順序疊，各區塊才一致。
+  const order = Object.values(trailLooks)
+  return [...field.looks.entries()].sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1])).flatMap(([which, look]): Layer[] => {
     const coat = look[kind][rank], weight = field.weights[which]!
     if (!coat) return []
     const alpha = new Float32Array(width * height)
@@ -422,6 +433,7 @@ function compose(ctx: CanvasRenderingContext2D, field: Survey, layers: readonly 
   }
 }
 
+const stones = 'terrain/trail-stones'
 /** 石塊圖集一格 64 × 48：上排扁石板，下排小礫石。 */
 const stoneCell = { width: 64, height: 48, columns: 4 }
 
@@ -455,7 +467,7 @@ function paintStones(ctx: CanvasRenderingContext2D, map: GameMap, trails: readon
       const frame = Math.floor(noise(tile.x, tile.y, 21 + i) * stoneCell.columns)
       const size = (slab ? .5 : .28) + noise(tile.x, tile.y, 23 + i) * .36
       const w = stoneCell.width * size, h = stoneCell.height * size
-      const sheet = stoneSheet(image('terrain/trail-stones'), trailLooks[id]!.stones)
+      const sheet = stoneSheet(image(stones), trailLooks[id]!.stones)
       // 備援圖長寬各半，格子依圖寬換算。
       const scale = sheet.width / (stoneCell.width * stoneCell.columns)
       ctx.drawImage(sheet, frame * stoneCell.width * scale, (slab ? 0 : stoneCell.height) * scale,
@@ -464,12 +476,21 @@ function paintStones(ctx: CanvasRenderingContext2D, map: GameMap, trails: readon
   }
 }
 
+/** 載入時先把各外觀的色調染好；留到第一次鋪到才染，那一塊的建立會多花幾十毫秒。 */
+export function warmTrails(image: (key: string) => HTMLImageElement) {
+  if (typeof document === 'undefined') return
+  for (const look of Object.values(trailLooks)) {
+    for (const coat of [...look.road, ...look.path]) if (coat.fill !== 'wear') toned(image(materials[coat.fill]), coat.tone)
+    stoneSheet(image(stones), look.stones)
+  }
+}
+
 /** 只在地面建立時烘焙：先鋪各層路面，再撒路邊石塊。官道蓋在小徑上。 */
 export function paintTrails(ctx: CanvasRenderingContext2D, map: GameMap, tiles: LandscapeSection['ground'],
   image: (key: string) => HTMLImageElement, mix?: (at: Point) => Weights) {
   const trails = planTrails(map, tiles)
   if (!trails.length || typeof document === 'undefined' || typeof ImageData === 'undefined') return
-  const field = survey(map, trails, mix)
+  const field = survey(map, trails, viewOf(ctx), mix)
   // 小徑鋪在官道的夯土墊層之上、鋪石之下。
   compose(ctx, field, ([['road', 0], ['path', 0], ['path', 1], ['road', 1]] as const)
     .flatMap(([kind, rank]) => trails.some(t => t.kind === kind) ? layersOf(field, kind, rank, image) : []))

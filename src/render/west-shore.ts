@@ -27,13 +27,20 @@ export function planWestShore(map: GameMap, tiles: LandscapeSection['ground']) {
   })
 }
 
+const grounded = ['drift', 'brush', 'bones'] as const
 /** 每款景物烘幾種變化。 */
 const variants = 6
 const baked = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>()
 
+/** 灰地上各景物用的圖集格與尺寸；枯叢的大小隨變化款不同。 */
+function groundProp(kind: (typeof grounded)[number], variant: number) {
+  if (kind === 'drift') return { key: fieldGroundDetailsKey, cell: 2, width: 46, height: 32, biome: 'wastes-bone' } as const
+  if (kind === 'brush') return { key: 'props/ridge-growth', cell: 5, width: 40 + variant * 3, height: 28 + variant, biome: 'wastes' } as const
+  return { key: wastesRelicsKey, cell: 5, width: 50, height: 34, biome: 'wastes-bone' } as const
+}
+
 /** 同款景物連同陰影、土床與筆觸先烘成一張小圖；逐件畫漸層，區塊建立會多花上百毫秒。 */
-function embedded(ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, cell: number, x: number, y: number, opts: EmbedSpriteOptions) {
-  if (typeof document === 'undefined') return drawEmbeddedSprite(ctx, atlas, cell, x, y, opts)
+function bake(atlas: HTMLImageElement, cell: number, opts: EmbedSpriteOptions) {
   const { width, height, flip, seed } = opts
   const sprites = baked.get(atlas) ?? new Map<string, HTMLCanvasElement>()
   baked.set(atlas, sprites)
@@ -50,7 +57,26 @@ function embedded(ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, cell: 
     drawEmbeddedSprite(paint, atlas, cell, left, top, opts)
     sprites.set(key, sprite)
   }
+  return { sprite, left, top }
+}
+
+function embedded(ctx: CanvasRenderingContext2D, atlas: HTMLImageElement, cell: number, x: number, y: number, opts: EmbedSpriteOptions) {
+  if (typeof document === 'undefined') return drawEmbeddedSprite(ctx, atlas, cell, x, y, opts)
+  const { sprite, left, top } = bake(atlas, cell, opts)
   ctx.drawImage(sprite, x - left, y - top, sprite.width / 1.5, sprite.height / 1.5)
+}
+
+/** 載入時先把灰地景物的每款變化烘好，走到西岸時不必在建區塊的當下烘。 */
+export function warmWestShore(image: (key: string) => HTMLImageElement) {
+  if (typeof document === 'undefined') return
+  for (const kind of grounded) {
+    for (let variant = 0; variant < variants; variant++) {
+      for (const flip of [true, false]) {
+        const { key, cell, ...size } = groundProp(kind, variant)
+        bake(image(key), cell, { ...size, flip, seed: variant * 37 })
+      }
+    }
+  }
 }
 
 export function paintWestShore(ctx: CanvasRenderingContext2D, map: GameMap, tiles: LandscapeSection['ground'],
@@ -60,13 +86,9 @@ export function paintWestShore(ctx: CanvasRenderingContext2D, map: GameMap, tile
     const at = project(tile)
     const flip = seed % 2 === 0
     const variant = (seed >>> 1) % variants
-    if (kind === 'drift') {
-      embedded(ctx, image(fieldGroundDetailsKey), 2, at.x, at.y + 4, { width: 46, height: 32, biome: 'wastes-bone', flip, seed: variant * 37 })
-    } else if (kind === 'brush') {
-      embedded(ctx, image('props/ridge-growth'), 5, at.x, at.y + 4,
-        { width: 40 + variant * 3, height: 28 + variant, biome: 'wastes', flip, seed: variant * 37 })
-    } else if (kind === 'bones') {
-      embedded(ctx, image(wastesRelicsKey), 5, at.x, at.y + 4, { width: 50, height: 34, biome: 'wastes-bone', flip, seed: variant * 37 })
+    if (kind === 'drift' || kind === 'brush' || kind === 'bones') {
+      const { key, cell, ...size } = groundProp(kind, variant)
+      embedded(ctx, image(key), cell, at.x, at.y + 4, { ...size, flip, seed: variant * 37 })
     } else {
       const [key, size, sink] = kind === 'reeds' ? ['props/water-reeds', 48 + seed % 16, .78]
         : kind === 'wreck' ? ['props/hull', 92, .76] : ['props/anchor', 40, .72]
