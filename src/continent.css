@@ -1,0 +1,27 @@
+/* 大陸圖與它的圖例：遊戲的世界地圖與官網共用，只認自己的 class，不靠外層視窗。 */
+svg.continent {display:block;width:100%;height:100%;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;user-select:none}
+svg.continent .continent-town {fill:#3b241533;stroke:#3b2415;stroke-width:1.4}
+svg.continent .continent-sea {fill:none;stroke:#1d5f8a;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+svg.continent .continent-door {fill:#125452;stroke:#fff1c7;stroke-width:1.2}
+svg.continent .continent-leaders {stroke:#3b2415;stroke-width:1;fill:#3b2415;pointer-events:none}
+svg.continent .continent-label rect {fill:#fff0cceb;stroke:#7d5a2e;stroke-width:1}
+svg.continent .continent-label text {fill:#2c1a0c;font-weight:700;text-anchor:middle;dominant-baseline:central}
+svg.continent .continent-label[data-kind=settlement] rect {fill:#3b2415;stroke:#ffd481}
+svg.continent .continent-label[data-kind=settlement] text {fill:#ffe6b0}
+svg.continent .continent-label[data-kind=entrance] rect {fill:#123f3e;stroke:#fff1c7}
+svg.continent .continent-label[data-kind=entrance] text {fill:#e5f7ee}
+svg.continent .continent-label:hover rect,svg.continent .continent-label.selected rect,svg.continent .continent-door.selected {stroke:#e0481a;stroke-width:2.5}
+svg.continent .continent-town.selected {stroke:#e0481a;stroke-width:3}
+svg.continent .continent-self {pointer-events:none}
+svg.continent .continent-self circle {fill:#fff9df;stroke:#173b34;stroke-width:.14}
+svg.continent .continent-self path {fill:#008878;stroke:#003731;stroke-width:.1}
+
+.continent-legend {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px;font-size:14px;font-weight:600}
+.continent-legend span {color:#53331b}
+.continent-legend span:not(.key-self)::before {content:"";display:inline-block;width:18px;height:6px;margin-right:5px;vertical-align:middle}
+.continent-legend .key-self {color:#00695c}
+.continent-legend .key-town::before {height:10px;width:14px;border:1.5px solid #3b2415;background:#3b241533}
+.continent-legend .key-road::before {background:#fff1ad;border:1px solid #4a2c10;height:8px}
+.continent-legend .key-trail::before {background:#a8341a;height:4px}
+.continent-legend .key-door::before {background:#125452;width:10px;height:10px}
+.continent-legend .key-sea::before {height:0;border-top:2px dashed #1d5f8a}

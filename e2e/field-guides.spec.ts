@@ -70,6 +70,7 @@ test('世界地圖能查詢遠方路線，選取本地地標後實際步行至�
   await page.keyboard.press('Escape')
   await expect(atlas).toBeHidden()
   await page.keyboard.press('g')
+  await atlas.getByRole('button', { name: '回到目前位置' }).click()
   await expect(atlas.getByRole('img', { name: '爐火鎮地形圖' })).toBeVisible()
   await atlas.getByRole('button', { name: '前往祭司', exact: true }).click()
   await expect(atlas).toBeHidden()
@@ -109,6 +110,7 @@ test('點擊地形圖的牆面不會移動，點路面才開始步行', async ({
   await enterWorld(page)
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
+  await atlas.getByRole('button', { name: '回到目前位置' }).click()
   const grid = atlas.getByRole('img', { name: '爐火鎮地形圖' })
   async function pick(x: number, y: number) {
     const position = await grid.evaluate((element, point) => {
@@ -152,6 +154,7 @@ test('世界地圖可辨認所在地、出口與分區獵場，返回定位不�
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
   const snapshot = () => page.evaluate(() => window.__ember!.snapshot())
   const start = await snapshot()
+  await atlas.getByRole('button', { name: '回到目前位置' }).click()
   const field = atlas.getByRole('button', { name: '查看野外', exact: true })
   await expect(field).toContainText('Lv.1–10')
   await expect(atlas.locator('.chart-player')).toBeVisible()
@@ -181,6 +184,7 @@ test('野外入口旁的玩家與相鄰出口各自可辨認', async ({ page }) 
   await loadSave(page, wardenSave({ player: { mapId:'field', ...fieldEntrance } }))
   await page.keyboard.press('g')
   const atlas = page.getByRole('dialog', { name: '世界地圖' })
+  await atlas.getByRole('button', { name: '回到目前位置' }).click()
   const marks = atlas.locator('.stamp.exit rect, .chart-player')
   // 野外的地城北口與南口各自標一個。
   await expect(marks).toHaveCount(6)

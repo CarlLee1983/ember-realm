@@ -68,15 +68,16 @@ dialog.ember-atlas[open] {display:grid}
 .ember-atlas h3 {display:flex;align-items:center;gap:18px;justify-content:center}
 .ember-atlas h3::before,.ember-atlas h3::after {content:"";flex:1;max-width:130px;border-top:3px double #865e36}
 .ember-atlas .chart {min-height:0;position:relative;margin:8px 0}
-.ember-atlas svg {display:block;width:100%;height:100%;filter:drop-shadow(0 4px 4px #62331654)}
+.ember-atlas svg:where(:not(.continent)) {display:block;width:100%;height:100%;filter:drop-shadow(0 4px 4px #62331654)}
 .ember-atlas .stamp {cursor:pointer}
 .ember-atlas .stamp:hover circle,.ember-atlas .stamp.selected circle {fill:#be430a;stroke:#fff;stroke-width:.22}
 .ember-atlas .stamp:hover polygon,.ember-atlas .stamp.selected polygon {fill:#2d915c;stroke:#fff;stroke-width:.20}
 .ember-atlas .legend {justify-content:center;flex-wrap:wrap;font-weight:600;color:#1a4237;font-size:14px}
-.ember-atlas .legend span:nth-child(2) {color:#7e2c16}
-.ember-atlas .legend span:nth-child(3) {color:#103b4a}
+/* 依順序上色只給單區頁的圖例，大陸圖例的顏色在 continent.css。 */
+.ember-atlas .legend:where(:not(.continent-legend)) span:nth-child(2) {color:#7e2c16}
+.ember-atlas .legend:where(:not(.continent-legend)) span:nth-child(3) {color:#103b4a}
 .ember-atlas .legend .wildlife {color:#8e2e16}
-.ember-atlas .legend span:last-child {color:#53331b}
+.ember-atlas .legend:where(:not(.continent-legend)) span:last-child {color:#53331b}
 .ember-atlas output {border-top:1px solid #936834;margin-top:10px;padding-top:9px;font-weight:600}
 .ember-atlas h4 {margin:10px 4px 8px;color:#dfb778;font-weight:600;letter-spacing:.1em}
 .ember-atlas aside button {width:100%;display:flex;align-items:center;gap:7px;padding:7px;margin:4px 0}

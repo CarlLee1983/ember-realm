@@ -6,9 +6,12 @@ import { mapOf } from './world'
 
 // 測試從正式地圖資料查位置：依怪物種類或出口找，換地圖時不必改座標。
 
+/** 通往 to 的全部場景切換點，照地圖資料的順序。 */
+export const gatesTo = (mapId: string, to: string) => mapOf(huntWorld, mapId).portals.filter(portal => portal.to === to)
+
 /** 通往 to 的第一個場景切換點。 */
 export function gateTo(mapId: string, to: string): Portal {
-  const gate = mapOf(huntWorld, mapId).portals.find(portal => portal.to === to)
+  const [gate] = gatesTo(mapId, to)
   if (!gate) throw new Error(`${mapId} 沒有通往 ${to} 的場景切換點`)
   return gate
 }

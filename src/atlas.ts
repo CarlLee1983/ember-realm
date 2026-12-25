@@ -2,7 +2,7 @@ import { monsterTexture } from './render/art'
 import { enhanceIcon } from './render/icon-detail'
 import type { Game } from './core/game'
 import { doorwaysOf, tileOf, type Tile } from './core/map'
-import { connectionsFrom, regionAt, sameSpace, toLocal, toWorld } from './core/overland'
+import { connectionsFrom, regionAt, sameSpace, spaceOf, toLocal, toWorld } from './core/overland'
 import { planGuide, type Guide } from './core/guide'
 import { crossedWarning } from './render/overlay/labels'
 import { atlasRegion, atlasTarget } from './atlas-region'
@@ -12,6 +12,8 @@ import { isFloorZone, localZoneAt } from './core/zones'
 import { monsterKinds } from './data/monsters'
 import { huntForm, hunts } from './data/hunts'
 import { drawChart, type Landmark } from './atlas-chart'
+import { continentOf, levelsOf, levelText, placeName, zonesOn } from './continent'
+import { continentLegend, mountContinent } from './continent-page'
 import './atlas.css'
 
 export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
@@ -38,6 +40,10 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
   const categories = dialog.querySelector<HTMLElement>('.categories')!
   const [landmarks, hunting] = categories.querySelectorAll('button')
   const nav = dialog.querySelector('nav')!
+  const chart = dialog.querySelector<HTMLElement>('.chart')!
+  const legend = dialog.querySelector<HTMLElement>('.legend')!
+  const areaLegend = legend.innerHTML
+  let overview: ReturnType<typeof mountContinent> | undefined
   const status = dialog.querySelector('output')!
   const world = game.world
   const {maps} = world
@@ -45,9 +51,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
     .filter(z => isFloorZone(world, z))
     .map(z => z.maps.map(m => m.mapId))
   const groupOf = (id:string) => floorGroups.find(group => group.includes(id))
-  const zonesFor = (id:string) => world.zones.filter(z => z.maps.some(m => m.mapId === id))
-  const levelRange = (from:number, to:number) => 'Lv.' + from + '–' + to
-  const name = (id:string) => maps[id].settlement?.name ?? maps[id].name
+  const name = (id:string) => placeName(world,id)
   const button = (text:string, action:()=>void) => {
     const b = document.createElement('button')
     b.textContent = text
@@ -91,7 +95,45 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
     }
     const place = zone && zone.name !== name(mapId) ? name(mapId) + ' · ' + zone.name : name(mapId)
     dialog.querySelector('header span')!.textContent = `▲ ${place}　(${position.x}, ${position.y}) · ${deathGradeLabels[deathGrade]}　Lv.${character.level}`
+    function press(id?:string) {
+      nav.querySelectorAll('button').forEach(tab => {
+        tab.setAttribute('aria-pressed',String(id === tab.dataset.map))
+        if (dialog.open && id === tab.dataset.map) tab.scrollIntoView({block:'nearest',inline:'nearest'})
+      })
+    }
+    // 從大陸頁進單區頁時清單整個換掉，焦點交給那張圖的分頁，鍵盤才接得下去。
+    function enter(id:string) {
+      browse(id)
+      nav.querySelector<HTMLButtonElement>('[data-map="' + id + '"]')?.focus()
+    }
+    function leaveOverview() {
+      overview?.dispose()
+      overview = undefined
+      legend.innerHTML = areaLegend
+      legend.classList.remove('continent-legend')
+    }
+    function showContinent() {
+      leaveOverview()
+      title.textContent = '大陸'
+      title.hidden = false
+      floors.hidden = true
+      bands.replaceChildren()
+      categories.hidden = true
+      locate.hidden = false
+      places.hidden = false
+      grounds.hidden = true
+      grounds.replaceChildren()
+      legend.innerHTML = continentLegend
+      legend.classList.add('continent-legend')
+      status.value = '點地圖上的一區、標籤或右側清單，查看那裡的單區地圖。'
+      press('continent')
+      const {foundStairs,player,mapId} = game.snapshot()
+      overview = mountContinent(continentOf(world,foundStairs)!, {
+        chart, list:places, enter, here:spaceOf(world,mapId) === 'overland' ? tileOf(player) : undefined,
+      })
+    }
     function browse(id:string) {
+      leaveOverview()
       const area = atlasRegion(world,id)
       const accessible = sameSpace(world,mapId,id)
       const project = (point:Tile) => toLocal(world,id,point)
@@ -119,7 +161,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       for (const h of quarry) marks.push({at:h.at,label:h.name})
       title.textContent = name(id)
       locate.hidden = local
-      const zones = zonesFor(id)
+      const zones = zonesOn(world,id)
       const group = groupOf(id)
       const dungeon = !!group
       title.hidden = dungeon
@@ -135,16 +177,13 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         const { from, to } = z.levels
         const suitable = level >= from && level < to
         band.dataset.grade = z.deathGrade
-        band.textContent = (zones.length > 1 ? z.name + ' ' : '') + levelRange(from,to) +
+        band.textContent = (zones.length > 1 ? z.name + ' ' : '') + levelText(z.levels) +
           ' · ' + deathGradeLabels[z.deathGrade] + (suitable ? ' · 適合目前等級' : '')
         return band
       }))
       status.value = blocked ? notice : local ? '點選空地或地標，步行前往。' :
         guide ? guide.maps.map(name).join(' → ') + (accessible ? '　·　點選空地或地標跨區步行。' : '　·　須經入口換圖。') : '目前沒有認得的路。'
-      nav.querySelectorAll('button').forEach(tab => {
-        tab.setAttribute('aria-pressed',String(id === tab.dataset.map))
-        if (dialog.open && id === tab.dataset.map) tab.scrollIntoView({block:'nearest',inline:'nearest'})
-      })
+      press(id)
       places.replaceChildren()
       grounds.replaceChildren()
       const heading = (list:HTMLElement,label:string) => {
@@ -172,7 +211,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         if (accessible) depart(mark.crossing ?? target(mark.at),mark.npcId)
         else if (mark.exit) browse(mark.exit)
       }
-      const highlight = drawChart(dialog.querySelector<HTMLElement>('.chart')!, {
+      const highlight = drawChart(chart, {
         map:area,name:name(id),marks,dungeon,here:local ? project(player) : undefined,
         monsters:accessible ? monsters.filter(m => m.hp > 0 && regionAt(world,mapId,tileOf(m)) === id).map(project) : [],
         route:accessible ? (at,crossing) => {
@@ -231,7 +270,7 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         groups.sort((a,b) => (a.zone?.levels.from ?? 0) - (b.zone?.levels.from ?? 0))
         for (const {kind,cells,zone} of groups) {
           if (!previousZone || previousZone !== zone) {
-            heading(grounds,zone ? zone.name + ' ' + levelRange(zone.levels.from,zone.levels.to) : '生物棲地')
+            heading(grounds,zone ? zone.name + ' ' + levelText(zone.levels) : '生物棲地')
             previousZone = zone
           }
           const label = monsterKinds[kind].name
@@ -250,22 +289,34 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
       places.scrollTop = grounds.scrollTop = 0
     }
     nav.replaceChildren()
+    const continental = !!world.overland
+    if (continental) {
+      const tab = button('大陸',showContinent)
+      const meta = document.createElement('small')
+      meta.textContent = '總覽'
+      tab.append(meta)
+      tab.dataset.map = 'continent'
+      tab.setAttribute('aria-label','查看大陸')
+      nav.append(tab)
+    }
     const regions = [...new Set(Object.keys(maps).flatMap(id =>
       groupOf(id) ?? [id]))]
     for (const id of regions) {
       const tab = button(name(id),() => browse(id))
-      const zones = zonesFor(id)
+      const levels = levelsOf(world,id)
       const meta = document.createElement('small')
-      meta.textContent = zones.length ? levelRange(zones[0].levels.from,zones[zones.length-1].levels.to) : '據點'
+      meta.textContent = levels ? levelText(levels) : '據點'
       tab.append(meta)
       tab.dataset.map = id
       tab.setAttribute('aria-label','查看'+name(id))
       if (id === mapId) tab.setAttribute('aria-current','location')
       nav.append(tab)
     }
-    locate.onclick = () => browse(mapId)
-    browse(mapId)
+    locate.onclick = () => enter(mapId)
+    if (continental && spaceOf(world,mapId) === 'overland') showContinent()
+    else browse(mapId)
     dialog.showModal()
+    overview?.draw()
     nav.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'})
   }
   dialog.querySelector('header .close')!.addEventListener('click', () => dialog.close())
