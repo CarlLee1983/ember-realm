@@ -27,9 +27,9 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['gray-werewolf', 'wastes', 18, 35, 'ruin-golem'],
   ['glass-mantis', 'mine', 30, 45, 'vein-colossus'],
   ['shade-civet', 'mine', 89, 6, 'vein-colossus'],
-  ['gilt-carapace', 'shaft', 8, 10, 'vein-colossus'],
+  ['gilt-carapace', 'shaft', 48, 4, 'vein-colossus'],
   ['bone-archer', 'mine', 89, 89, 'vein-colossus'],
-  ['ivory-quill', 'core', 29, 4, 'vein-colossus'],
+  ['ivory-quill', 'core', 11, 11, 'vein-colossus'],
 
   ['lotus-bear', 'marsh', 18, 12, 'bog-bone-beast'],
   ['tide-serpent', 'marsh', 18, 31, 'bog-bone-beast'],
