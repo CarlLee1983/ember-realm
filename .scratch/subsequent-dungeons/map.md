@@ -1,0 +1,68 @@
+# Map：後續地下城改造（熄火礦坑、熄燈聖殿、逆潮水道、回燈塔）
+
+Label: wayfinder:map
+
+## Destination
+
+將四座後續危險區地下城依序改造成符合各自體量與地貌定位的天堂地監／高塔規模：
+
+1. **Wave 1：熄火礦坑**（`dead-mine`，21–27 級，餘燼渡）
+2. **Wave 2：熄燈聖殿**（`dim-temple`，41–50 級，灰冠堡）
+3. **Wave 3：逆潮水道**（`sluice`，60–65 級，引燈港）
+4. **Wave 4：回燈塔**（`tower`，65–70 級，引燈港）
+
+本規劃階段完成總體架構決策、與連續大陸分支（`world/continent`）的相容契約，以及 Wave 1（熄火礦坑）的 spec 與實作工單草案。所有決策經使用者審閱確認後，再分座進入實作。
+
+## Notes
+
+- **工作區與基準分支**：獨立 worktree `/Users/carl/Dev/Carl/GameRepo/games/ember-realm-dungeons`，分支 `dungeon/subsequent-dungeons`，切自 `main`（`8faaf33`，已含第一座地城四層 v0.6.0 與背包修正）。不更動 `games/ember-realm` 與 `games/ember-realm-world`。
+- **每個 session 先讀**：`AGENTS.md`、`docs/adr/0004-borrow-lineage-structures-high-rate-pacing.md`、`GLOSSARY.md` 與 `docs/agents/issue-tracker.md`。只借天堂地監的規模、彎曲長牆、多岔路與上下樓口相距很遠的結構；路線、名稱與造型一律原創。
+- **不變前提**：
+  - 不新增怪物種類或裝備，各練功區等級段不動。
+  - 練功節奏維持每區練過等級段與湊齊目標裝備各約 1 到 1.5 小時（預設倍率，六職業平均）。
+  - 存檔版本維持 `8`，透過選填格局版本欄位做到舊進度只搬一次、角色／裝備／任務／重生倒數全保留。
+  - 設計相容 `world/continent`（`34063ea`）與 `world/explicit-entrances`（`b17986d`），不改動戶外地圖本身。
+- **既有可複用基礎設施**（已隨第一座地城四層落地於 `main`）：
+  - 離線烘焙洞窟管線：`src/data/caves.ts` + `tools/bake-caves.mjs` + `src/render/cave-zone.ts`（支援全洞窟與門框混用）。
+  - 石磚牆與剪影：`src/render/floors.ts`（`underground`、`silhouetteFloors`、`floorTheme`）、`src/render/silhouette.ts`、`src/render/brick-edge.ts`。
+  - 嵌牆樓口與門拱：`src/render/stairwell.ts`、`src/render/boss-arch.ts`、`src/render/gate-frame.ts`（對應 `tools/bake-*.mjs`）。
+  - 樓口探索機制：`src/core/stairs.ts`（`stairsDown`、`foundStairs`、8 格切比雪夫距離＋視線）。
+  - 測試與平衡輔助：`src/core/test-places.ts`、`src/core/test-layout.ts`、`src/core/balance-bot-time.ts`（區分鎮上走回獵場時間）。
+  - 畫面層鏡頭外裁切：已於工單 16 落地，可直接承接 96×96 與 72×72 大地圖。
+
+### 四座後續地下城現況盤點（基準 `main` `8faaf33`）
+
+| 順序 | 練功區 | 等級 | 綁定據點 | 現況地圖與尺寸 | 一般怪（淺／深） | 首領 | 化身獵物 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Wave 1 | 熄火礦坑（`dead-mine`） | 21–27 | 餘燼渡 | `mine` 28×52、`shaft` 36×36、`core` 34×34（3 層） | 16（9／7） | 熄火監工（`snuffed-overseer`） | 5 隻 |
+| Wave 2 | 熄燈聖殿（`dim-temple`） | 41–50 | 灰冠堡 | `temple` 28×52（僅 1 層，廢牆分進） | 16（8／8） | 熄燈大祭司（`dimlight-highpriest`） | 10 隻 |
+| Wave 3 | 逆潮水道（`sluice`） | 60–65 | 引燈港 | `sluice` 36×40（1 層，水域＋銅邊支渠） | 4（2／2） | 閘心巨像（`valve-colossus`） | 0 隻 |
+| Wave 4 | 回燈塔（`tower`） | 65–70 | 引燈港 | `tower` 36×40（1 層，深淵＋雙環＋望海臺） | 4（2／2） | 最後的守夜人（`last-watchman`） | 0 隻 |
+
+## Decisions so far
+
+- **推進節奏**：四座一起納入總規劃，依序分座開工（熄火礦坑 → 熄燈聖殿 → 逆潮水道 → 回燈塔）。
+- **基準與相容**：以 `main`（`8faaf33`）開獨立 worktree，設計上相容 `world/continent`（例如熄燈聖殿預留封南門、每張圖宣告明確入口、格局遷移欄位彼此獨立）。
+- **作業流程**：沿用 `.scratch/dungeon-scale/` 的規劃流程，先建規劃地圖、決策票與 Wave 1 的 spec＋工單草案，使用者確認後才進實作。
+- [與連續大陸（world/continent）的相容契約](issues/06-continent-compatibility-contract.md)：彙整四座地下城在 `main` 與 `world/continent` 的場景切換點、明確入口契約、存檔遷移欄位隔離與合併衝突最小化準則。
+
+## Open / Next decisions（待使用者拍板）
+
+- [跨座共用架構與存檔遷移](issues/01-shared-architecture-and-save-migration.md)：按座獨立的格局版本欄位、明確入口、回燈塔上樓口探索泛化、硬編碼測試盤點。
+- [Wave 1：熄火礦坑改造方案](issues/02-dead-mine-plan.md)：保留 3 層擴大為 96×96 / 96×96 / 72×72（推薦）vs 拆 4 層。
+- [Wave 2：熄燈聖殿改造方案](issues/03-dim-temple-plan.md)：拆 3 層石造聖殿 96×96 / 96×96 / 72×72（推薦）vs 4 層；10 隻獵物分層疏散與南門解耦。
+- [Wave 3：逆潮水道改造方案](issues/04-sluice-plan.md)：2 層水閘迷宮 80×80 / 64×64（推薦）vs 單層 80×80。
+- [Wave 4：回燈塔改造方案](issues/05-tower-plan.md)：2 層高塔 72×72 / 64×64（推薦）vs 3 層高塔；保留望海臺遠船點燈演出與上樓口探索。
+
+## Wave Specs
+
+- [Wave 1：熄火礦坑 spec 草案](dead-mine/spec.md)（`Status: needs-triage`，預設採 `issues/02` 推薦方案，工單見 `dead-mine/issues/01`–`10`）。
+- Wave 2–4 的 spec 待前一座定案並開始前再建立。
+
+## Out of scope
+
+- 新增怪物種類、裝備、首領新招式或改動練功區等級段。
+- 戶外地圖重畫、官道／小徑與航線（屬於 `world/continent`）。
+- 第一座地城四層（`dungeon`、`foundry`、`crypt`、`vault`）的再度修改。
+- 走過才顯示的地圖迷霧、樓層傳送捷徑或迷宮內商人。
+- 歸途戒指、死亡懲罰與掉裝保留時間規則的改動。
