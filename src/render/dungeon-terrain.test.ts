@@ -132,7 +132,7 @@ for (const id of ['crypt', 'vault', 'shaft', 'core'] as const) {
     const alcoves = walls.filter(w => w.alcove)
     expect(alcoves.length).toBeGreaterThan(0)
     for (const wall of alcoves) {
-      expect(wall.alcove).toBe(floorTheme(id) === 'dungeon' || id === 'mine' ? 'grate' : 'niche')
+      expect(wall.alcove).toBe(floorTheme(id) === 'dungeon' ? 'grate' : 'niche')
       expect(wall.pier).toBe(false)
       expect(wall.plinth).toBeFalsy()
       expect(wall.torch).toBeUndefined()
