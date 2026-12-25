@@ -88,6 +88,7 @@ export const templeMap = parseMap(
   ],
   {
     name: '熄燈聖殿',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'temple-boss', kind: 'dimlight-highpriest', at: { x: 26, y: 46 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'canyon', arrival: { x: 11, y: 50 } },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMap } from './map'
+import { parseMap, type Tile } from './map'
 import { createTestGame, monsterKind, bossKind } from './test-support'
 import { completeZones, testZone, twoTownWorld } from './test-worlds'
 import type { World } from './world'
@@ -63,6 +63,36 @@ describe('世界資料檢查：據點', () => {
   })
 })
 
+describe('世界資料檢查：練功地圖的入口', () => {
+  /** 換掉甲野的地形（第 0 列，第 1 列不動）與入口。 */
+  const withField = (entrance: Tile | undefined, row = '............') => {
+    const world = twoTownWorld()
+    const { entrance: _, ...fieldA } = world.maps.fieldA!
+    const terrain = parseMap([row, row], { x: 1, y: 0 }).terrain
+    return build({ ...world, maps: { ...world.maps, fieldA: { ...fieldA, terrain, ...(entrance ? { entrance } : {}) } } })
+  }
+
+  it('沒指定入口就建立失敗（組地圖時不補預設值），據點不需要', () => {
+    expect(parseMap(['..'], { x: 0, y: 0 }).entrance).toBeUndefined()
+    expect(withField(undefined)).toThrow('地圖 fieldA 沒有指定入口')
+    expect(withField({ x: 1, y: 0 })).not.toThrow()
+  })
+
+  it('入口在不可通行的格子或地圖外，建立失敗', () => {
+    expect(withField({ x: 3, y: 0 }, '...#........')).toThrow('地圖 fieldA 的入口不可通行：(3, 0)')
+    expect(withField({ x: 12, y: 0 })).toThrow('地圖 fieldA 的入口不可通行：(12, 0)')
+  })
+
+  it('入口本身是場景切換點，建立失敗', () => {
+    expect(withField({ x: 0, y: 0 })).toThrow('地圖 fieldA 的入口本身是場景切換點：(0, 0)')
+  })
+
+  it('從這張圖的出入落腳點走不到入口，建立失敗', () => {
+    // 甲野的落腳點是 (1, 0) 與 (10, 0)；(5, 0) 被兩道牆關在中間。
+    expect(withField({ x: 5, y: 0 }, '....#.#.....')).toThrow('地圖 fieldA 從出入落腳點走不到入口：(5, 0)')
+  })
+})
+
 describe('世界資料檢查：練功區表', () => {
   it('每張非據點地圖至少屬於一個區', () => {
     expect(build(withZones([zoneA]))).toThrow('地圖 fieldB 不屬於任何練功區')
@@ -85,8 +115,10 @@ describe('世界資料檢查：練功區表', () => {
     expect(build(withZones([zoneA, { ...zoneB, deathGrade: 'doomed' as never }]))).toThrow('死亡分級不合法：doomed')
   })
 
-  it('區的順序要和從起點走過去的順序一致', () => {
-    expect(build(withZones([{ ...zoneB, levels: { from: 1, to: 5 } }, { ...zoneA, levels: { from: 5, to: 10 } }]))).toThrow('比前一區更靠近起點')
+  it('高等區離起點比低等區近也可以：區的順序只看等級段，不看地圖隔幾張', () => {
+    const low = { ...zoneB, levels: { from: 1, to: 5 }, shallow: ['dummy'] }
+    const high = { ...zoneA, levels: { from: 5, to: 10 }, shallow: ['dummy'] }
+    expect(build(withZones([low, high]))).not.toThrow()
   })
 
   it('共用一張地圖的區要各自宣告矩形，矩形不能重疊、不能超出地圖', () => {

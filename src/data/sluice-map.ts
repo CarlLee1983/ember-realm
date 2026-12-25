@@ -60,6 +60,7 @@ export const sluiceMap = parseMap(
   ],
   {
     name: '逆潮水道',
+    entrance: { x: 23, y: 1 },
     bossSpawns: [{ id: 'sluice-boss', kind: 'valve-colossus', at: { x: 6, y: 31 } }],
     portals: [
       { at: { x: 23, y: 0 }, to: 'dock', arrival: { x: 11, y: 38 } },

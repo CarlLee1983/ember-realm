@@ -38,11 +38,8 @@ export function distancesFrom(map: GameMap, starts: readonly Tile[]): ReadonlyMa
   return distances
 }
 
-/** 地圖的入口：走進這張地圖的場景切換點的落腳格，只算來自離起點較近的地圖（鏈上前一個）的那些；找不到就是出生點。 */
+/** 地圖指定的入口（GameMap.entrance），當成找路起點用；沒指定就是空的。 */
 export function entranceTiles(world: World, mapId: MapId): readonly Tile[] {
-  const hops = hopsFrom(world, world.start)
-  const mine = hops.get(mapId) ?? 0
-  const arrivals = Object.entries(world.maps).flatMap(([otherId, other]) => ((hops.get(otherId) ?? Number.POSITIVE_INFINITY) < mine ? other.portals.filter(portal => portal.to === mapId).map(portal => portal.arrival) : []))
-  const map = world.maps[mapId]
-  return arrivals.length > 0 ? arrivals : map ? [map.spawn] : []
+  const entrance = world.maps[mapId]?.entrance
+  return entrance ? [entrance] : []
 }

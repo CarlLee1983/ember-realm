@@ -188,6 +188,7 @@ export const foundryMap = parseMap(
   ],
   {
     name: '廢爐鍛坊',
+    entrance: { x: 90, y: 22 },
     bossSpawns: [],
     portals: [
       { at: { x: 90, y: 20 }, to: 'dungeon', arrival: { x: 80, y: 49 } },

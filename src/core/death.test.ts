@@ -244,7 +244,7 @@ describe('掉在野外的裝備', () => {
   const world: World = completeZones({
     maps: {
       town: parseMap([row], { x: 0, y: 0 }, [], { name: '城', settlement: { id: 'home', name: '城', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 10, height: 1 }], portals: [{ at: { x: 7, y: 0 }, to: 'field', arrival: { x: 1, y: 0 } }] }),
-      field: parseMap([row], { x: 1, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { name: '野', portals: [{ at: { x: 0, y: 0 }, to: 'town', arrival: { x: 6, y: 0 } }] }),
+      field: parseMap([row], { x: 1, y: 0 }, [{ kind: 'wolf', at: { x: 5, y: 0 } }], { name: '野', entrance: { x: 1, y: 0 }, portals: [{ at: { x: 0, y: 0 }, to: 'town', arrival: { x: 6, y: 0 } }] }),
     },
     start: 'town',
     zones: [testZone('field', 'home')],

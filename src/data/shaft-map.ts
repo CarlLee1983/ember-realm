@@ -72,6 +72,7 @@ export const shaftMap = parseMap(
   ],
   {
     name: '深井礦軌',
+    entrance: { x: 3, y: 3 },
     portals: [
       { at: { x: 2, y: 3 }, to: 'mine', arrival: { x: 24, y: 25 } },
       { at: { x: 33, y: 32 }, to: 'core', arrival: { x: 3, y: 3 } },

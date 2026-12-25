@@ -70,6 +70,7 @@ export const coreMap = parseMap(
   ],
   {
     name: '熔核監工層',
+    entrance: { x: 3, y: 3 },
     bossSpawns: [{ id: 'mine-boss', kind: 'snuffed-overseer', at: { x: 30, y: 29 } }],
     portals: [
       { at: { x: 2, y: 3 }, to: 'shaft', arrival: { x: 32, y: 32 } },

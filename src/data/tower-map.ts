@@ -62,6 +62,7 @@ export const towerMap = parseMap(
   ],
   {
     name: '回燈塔',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'tower-boss', kind: 'last-watchman', at: { x: 15, y: 18 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'sluice', arrival: { x: 23, y: 38 } },

@@ -30,6 +30,16 @@ it('八區共用戶外座標，其餘場景與未啟用的內容世界仍獨立'
   expect(regionAt(world, 'dungeon', { x: 13, y: 20 })).toBe('dungeon')
 })
 
+it('指定入口跟著座標系走：世界資料的當地圖是當地座標，戶外的物理圖是大陸座標', () => {
+  expect(world.maps.field!.entrance).toEqual({ x: 11, y: 1 })
+  expect(physicalMap(world, 'field').entrance).toEqual({ x: 13, y: 21 })
+  expect(physicalMap(world, 'highlands').entrance).toEqual({ x: 39, y: 54 })
+  // 據點沒有入口，物理圖也不該沾到別張圖的。
+  expect(physicalMap(world, 'town').entrance).toBeUndefined()
+  // 獨立場景的當地座標就是它的世界座標。
+  expect(physicalMap(world, 'dungeon').entrance).toEqual(huntWorld.maps.dungeon!.entrance)
+})
+
 const map = physicalMap(world, 'town')
 const terrain = map.terrain.map(row => [...row])
 for (const { at } of [...map.npcs, ...map.portals]) terrain[at.y][at.x] = 'cliff'

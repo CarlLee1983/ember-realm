@@ -65,6 +65,16 @@ describe('世界資料檢查：生成點', () => {
     expect(build(lairWorld({ lair: [{ kind: 'dummy', at: { x: 10, y: 0 } }] }))).toThrow('首領生成點要比這一區所有一般生成點離入口更遠')
   })
 
+  it('首領遠近與淺深處都從地圖指定的入口起算，不看切換點的落腳點', () => {
+    // 淺處怪在東、深處怪在中、首領在西：只有入口指在東端才合法。
+    const world = withLairBosses(lairWorld({ lair: [{ kind: 'dummy', at: { x: 10, y: 0 } }, { kind: 'other', at: { x: 4, y: 0 } }] }), [{ ...lairSpawn, at: { x: 1, y: 0 } }])
+    const zones = world.zones.map(zone => ({ ...zone, shallow: ['dummy'], deep: ['other'] }))
+    const eastEntrance = { ...world, zones, maps: { ...world.maps, lair: { ...world.maps.lair!, entrance: { x: 12, y: 0 } } } }
+
+    expect(build(eastEntrance)).not.toThrow()
+    expect(build({ ...world, zones })).toThrow('首領生成點要比這一區所有一般生成點離入口更遠')
+  })
+
   it('淺處怪的生成點要都比深處怪的近，否則建立失敗', () => {
     const world = withLairBosses(lairWorld({ lair: [{ kind: 'dummy', at: { x: 1, y: 0 } }, { kind: 'other', at: { x: 4, y: 0 } }] }), [{ ...lairSpawn, at: { x: 10, y: 0 } }])
     const kindsOf = (shallow: string, deep: string): World => ({ ...world, zones: world.zones.map(zone => ({ ...zone, shallow: [shallow], deep: [deep] })) })

@@ -64,7 +64,7 @@ export function gradedWorld(map: GameMap, grade: DeathGrade): World {
     safeZone: [{ x: 0, y: 0, width: 2, height: 1 }],
     portals: [{ at: { x: 1, y: 0 }, to: 'main', arrival: map.spawn }],
   })
-  return completeZones({ maps: { home: town, main: map }, start: 'main', zones: [testZone('main', 'home', { deathGrade: grade })] })
+  return completeZones({ maps: { home: town, main: { ...map, entrance: map.spawn } }, start: 'main', zones: [testZone('main', 'home', { deathGrade: grade })] })
 }
 
 /** 巢穴世界的首領生成點：id、種類（要有 boss 欄位的怪物種類 boss）與格子。 */
@@ -80,13 +80,14 @@ export function lairWorld(extra: { readonly lair?: readonly MonsterSpawn[]; read
   const home = parseMap(['...'], { x: 0, y: 0 }, [], { name: '據點', settlement: { id: 'home', name: '據點', teleportFee: 150 }, safeZone: [{ x: 0, y: 0, width: 3, height: 1 }], portals: [{ at: { x: 2, y: 0 }, to: 'lair', arrival: { x: 1, y: 0 } }] })
   const lair = parseMap(['..............'], { x: 1, y: 0 }, extra.lair ?? [], {
     name: '巢穴',
+    entrance: { x: 1, y: 0 },
     bossSpawns: [lairSpawn],
     portals: [
       { at: { x: 0, y: 0 }, to: 'home', arrival: { x: 1, y: 0 } },
       { at: { x: 13, y: 0 }, to: 'yard', arrival: { x: 1, y: 0 } },
     ],
   })
-  const yard = parseMap(['......'], { x: 1, y: 0 }, extra.yard ?? [], { name: '院子', portals: [{ at: { x: 0, y: 0 }, to: 'lair', arrival: { x: 12, y: 0 } }] })
+  const yard = parseMap(['......'], { x: 1, y: 0 }, extra.yard ?? [], { name: '院子', entrance: { x: 1, y: 0 }, portals: [{ at: { x: 0, y: 0 }, to: 'lair', arrival: { x: 12, y: 0 } }] })
   return completeZones({ maps: { home, lair, yard }, start: 'lair', zones: [testZone('lair', 'home', { id: 'lair-zone', maps: [{ mapId: 'lair' }, { mapId: 'yard' }] })] })
 }
 
@@ -108,7 +109,7 @@ export function twoTownWorld(): World {
       ],
       portals,
     })
-  const field = (name: string, portals: ReturnType<typeof parseMap>['portals']) => parseMap(['............', '............'], { x: 1, y: 0 }, [{ kind: 'dummy', at: { x: 6, y: 1 } }], { name, portals })
+  const field = (name: string, portals: ReturnType<typeof parseMap>['portals']) => parseMap(['............', '............'], { x: 1, y: 0 }, [{ kind: 'dummy', at: { x: 6, y: 1 } }], { name, entrance: { x: 1, y: 0 }, portals })
   return completeZones({
     maps: {
       alpha: town({ id: 'alpha', name: '甲鎮', teleportFee: 150 }, [{ at: { x: 9, y: 0 }, to: 'fieldA', arrival: { x: 1, y: 0 } }]),

@@ -61,6 +61,7 @@ export const shoalMap = parseMap(
   ],
   {
     name: '鹽風灘',
+    entrance: { x: 11, y: 1 },
     bossSpawns: [{ id: 'shoal-boss', kind: 'shell-king', at: { x: 29, y: 29 } }],
     portals: [
       { at: { x: 11, y: 0 }, to: 'port', arrival: { x: 11, y: 22 } },
