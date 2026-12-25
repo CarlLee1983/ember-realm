@@ -63,8 +63,8 @@ export const sluiceMap = parseMap(
     entrance: { x: 23, y: 1 },
     bossSpawns: [{ id: 'sluice-boss', kind: 'valve-colossus', at: { x: 6, y: 31 } }],
     portals: [
-      { at: { x: 23, y: 0 }, to: 'dock', arrival: { x: 11, y: 38 } },
-      { at: { x: 24, y: 0 }, to: 'dock', arrival: { x: 12, y: 38 } },
+      { at: { x: 23, y: 0 }, to: 'dock', arrival: { x: 38, y: 31 } },
+      { at: { x: 24, y: 0 }, to: 'dock', arrival: { x: 39, y: 31 } },
       { at: { x: 23, y: 39 }, to: 'tower', arrival: { x: 11, y: 1 } },
       { at: { x: 24, y: 39 }, to: 'tower', arrival: { x: 12, y: 1 } },
     ],

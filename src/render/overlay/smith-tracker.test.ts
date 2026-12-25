@@ -42,7 +42,8 @@ it('從爐火鎮能沿路走到所有標示可直達的戶外獵點，途中避�
       expect(guide?.tiles.some(tile => portalAt(map,tile))).toBe(false)
     }
   }
-})
+  // 每個獵點各算一次跨大陸的路，船塢併入戶外後全套並行時超過預設的 20 秒。
+}, 60_000)
 
 it('追蹤展開時保留正反巡覽，收合後放行遊戲換頁與背包快捷鍵', () => {
   expect(trackerNavigation('Tab',true)).toBe(true)

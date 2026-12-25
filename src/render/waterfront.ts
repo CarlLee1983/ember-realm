@@ -48,7 +48,7 @@ export function isPier(map: GameMap, tile: Tile) {
 export function paintWaterfront(ctx: CanvasRenderingContext2D, map: GameMap, ground: LandscapeSection['ground'],
   image: (key: string) => HTMLImageElement) {
   const piers = ground.filter(({ id, terrain, tile, local: { x, y } }) => {
-    if (id === 'dock') return terrain === 'stone' && x === 11 && y > 8 && y < 19
+    if (id === 'dock') return terrain === 'stone' && x < 4 && y === 17
     if (id === 'port') return y >= 21 && (terrain === 'stone' || terrain === 'road')
     return id === 'ferry' && terrain === 'road' && isPier(map, tile)
   })

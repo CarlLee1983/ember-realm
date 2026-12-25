@@ -51,7 +51,7 @@ export function seaMarks(id: string): readonly (Tile & { key: string, size: numb
 }
 
 export function portalWarning(from: string, to: string) {
-  if (from === 'dock' && to === 'sluice') return '危險區\n死亡扣經驗、掉裝風險加倍\n休閒模式不掉裝'
+  if (from === 'dock' && (to === 'sluice' || to === 'tower')) return '危險區\n死亡扣經驗、掉裝風險加倍\n休閒模式不掉裝'
 }
 
 export function decorImages(): readonly [string,string][] {
@@ -163,18 +163,12 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
   }
   if (id === 'dock') {
     if (size === 3) {
-      if (tile.x === 13 && tile.y === 11 || tile.x === 8 || tile.x === 4 && tile.y === 10) return 'props/hull'
-      if (tile.x === 16 && tile.y === 14) return 'props/net-rack'
-      return tile.x === 4 ? 'props/boathouse' : 'props/ferry-cargo'
+      if (tile.x === 24) return 'props/ferry-cargo'
+      return tile.x === 4 ? 'props/boathouse' : 'props/hull'
     }
-    if (size === 2) {
-      if (tile.x === 8 && tile.y === 14) return 'props/ballista'
-      if (tile.x === 23 && tile.y === 12 || tile.x === 11 && tile.y === 23) return 'props/anchor'
-      if (tile.x === 17 || tile.x === 4) return 'props/net-rack'
-      return tile.y % 5 === 0 ? 'props/sea-lamp' : 'props/ferry-cargo'
-    }
-    if (tile.x === 20 && tile.y === 28) return 'props/anchor'
-    return seed % 3 ? 'props/ferry-cargo' : 'props/sea-lamp'
+    if (tile.x === 11) return 'props/ballista'
+    if (tile.x === 29) return 'props/anchor'
+    return tile.x === 16 || tile.x === 31 ? 'props/net-rack' : 'props/sea-lamp'
   }
   // 鹽寮殘跡依大小分：單格是鹽樁、兩格見方是網架、三格見方是石牆。
   if (id === 'shoal') return ['props/salt-post', 'props/net-rack', 'props/stone-wall'][size - 1]!
@@ -506,7 +500,7 @@ export function lightPool(ctx: CanvasRenderingContext2D, tile: Tile, radius: num
 }
 
 export function channelInlays(id: string): { teeth: Point[], lines: [Point, Point][] } {
-  if (id === 'dock') return { teeth: [{ x: 11.5, y: 36 }], lines: [] }
+  if (id === 'dock') return { teeth: [{ x: 38.5, y: 29 }], lines: [] }
   if (id !== 'sluice') return { teeth: [], lines: [] }
   return {
     teeth: [{ x: 23.5, y: 3 }, { x: 24, y: 17 }, { x: 24, y: 29 }],

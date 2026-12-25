@@ -57,7 +57,7 @@ describe('西岸、鹽風灘與引燈港在大陸上', () => {
     expect(portalAt(west, west.entrance!)).toBeUndefined()
   })
 
-  it('引燈港北門接鹽風灘、南門暫接折桅船塢，船塢北口回引燈港', () => {
+  it('引燈港北門接鹽風灘、南門接折桅船塢，船塢北口回引燈港', () => {
     const port = local('port')
     expect(port.portals.map(p => [p.at.y, p.to])).toEqual([[0, 'shoal'], [0, 'shoal'], [23, 'dock'], [23, 'dock']])
     expect(local('dock').portals.filter(p => p.at.y === 0).map(p => p.to)).toEqual(['port', 'port'])

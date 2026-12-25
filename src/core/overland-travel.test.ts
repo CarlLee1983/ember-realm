@@ -107,7 +107,7 @@ it.each([
 
 it.each([
   ['field', 'dungeon'], ['field', 'dungeon', '南口'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
-  ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['port', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
+  ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['dock', 'sluice'], ['dock', 'tower'], ['sluice', 'tower'],
 ])('%s 與 %s %s的副本門雙向只換場一次，落在正確空間', (from: string, to: string, mouth?: string) => {
   // 同兩張圖之間有兩處門時，南口排在北口後面。
   const gate = (id: string, other: string) => {

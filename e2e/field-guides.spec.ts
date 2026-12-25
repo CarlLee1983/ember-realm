@@ -64,7 +64,7 @@ test('世界地圖能查詢遠方路線，選取本地地標後實際步行至�
   await atlas.getByRole('button', { name: '獵場', exact: true }).click()
   await expect(atlas).toContainText('背鹽螺')
   await atlas.getByRole('button', { name: '查看回燈塔' }).click()
-  await expect(atlas).toContainText('鹽風灘 → 引燈港 → 折桅船塢 → 逆潮水道 → 回燈塔')
+  await expect(atlas).toContainText('鹽風灘 → 引燈港 → 折桅船塢 → 回燈塔')
   await expect(atlas.getByRole('button', { name: '預覽船形刻痕 · 望海臺' })).toBeVisible()
   await expect(atlas.getByRole('button', { name: /斷刃刻痕.*最後的守夜人/ })).toBeVisible()
   await page.keyboard.press('Escape')
