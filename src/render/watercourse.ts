@@ -113,7 +113,8 @@ export function planWatercourses(map: GameMap, tiles: LandscapeSection['ground']
     visible.add(sea)
   }
   for (const { id, tile, terrain } of tiles) {
-    if (terrain !== 'water') continue
+    // 實體圖以外的海格由上面的外海帶過。
+    if (terrain !== 'water' || map.terrain[tile.y]?.[tile.x] === undefined) continue
     let pond = index.get(tile.y * (map.width + 2) + tile.x)
     if (!pond) {
       pond = { id, rings: [] }

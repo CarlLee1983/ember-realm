@@ -43,6 +43,10 @@
 
 渡口船夫 `ferry-ferryman` 與引燈港船夫 `port-ferryman` 共用同一個本作原創造型，`public/illustrations/npcs/`、`public/frames/npcs/`、`public/frames-hd/npcs/`、`public/motion/npcs/` 各一份依 id 命名的相同複本。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以船具商 `ferry-chandler` 的圖集為畫風參考；4 × 4 動作圖集與單張站姿換洋紅底生成後，用腳本去背、分格、對齊腳底並縮放，圖集來自動作原稿，立繪與圖鑑大圖來自單張站姿。這些生成圖沒有標示為 CC0。提示詞、洋紅底原稿與裁切腳本 `build.py` 收在 [art-source/ferryman](../art-source/ferryman/prompts.md)。`ferryman` 身分的備援圖用 `actors/quest-giver`。
 
+### 據點城門與回燈塔礁岩
+
+石塔拱門 `gate-stone`（爐火鎮、餘燼渡、灰冠堡）、港口木樑門 `gate-harbour`（引燈港）與外海礁岩上的燈塔 `reef-tower` 是本作原創圖。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以現有城門、塔樓、纜樁、海燈與燈塔為畫風參考，洋紅底生成後用腳本去背與縮放。這些生成圖沒有標示為 CC0。提示詞、原稿與 `build.py` 收在 [art-source/landmarks](../art-source/landmarks/prompts.md)。兩張門的圖集依走道走向各一幅，每幅切成左柱、拱、右柱，切片位置寫進 `src/data/gate-art.ts`；圖集在 `public/detail/props/` 與 `public/illustrations/props/` 放同一個檔案，燈塔則是兩種尺寸。
+
 ### 引燈海岸
 
 2026 年 12 月 20 日用專案 imagegen（`gpt-image-2.6-sunburst`）按原創描述生成 44 張原稿。五張地景、30 張角色圖集、七張裝備與材料圖集、一張港岸物件圖集與一張遠船，經 Node.js 和 ImageMagick 分格、定位及轉尺寸後，新增 502 張遊戲用 PNG。這些生成圖沒有標示為 CC0。

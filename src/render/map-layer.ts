@@ -11,7 +11,8 @@ import { paintSlopes } from './slopes'
 import type { World } from '../core/world'
 import { regionAt, spaceOf } from '../core/overland'
 import { key } from '../core/world-paths'
-import { LandscapeLayout, paintExterior, staticBuildings, staticGround, type LandscapeSection } from './landscape-layout'
+import { LandscapeLayout, paintExterior, paintReefs, staticBuildings, staticGround, withCoast, type LandscapeSection } from './landscape-layout'
+import { drawGate } from './settlement-gates'
 import { canvasContext, LandscapePaint } from './landscape-mix'
 import { bleed, density, edge, LandscapeStream, pixels } from './landscape-stream'
 import { hallCenters, paintPlinth, skylightTexture } from './hall-floor'
@@ -64,10 +65,11 @@ export class MapLayer {
 
   constructor(scene: Phaser.Scene, map: GameMap, nameOfMap: (id: string) => string, mapId: string, world?: World) {
     if (world && spaceOf(world, mapId) === 'overland') {
-      const layout = new LandscapeLayout(world, map)
+      const shore = withCoast(world, map)
+      const layout = new LandscapeLayout(world, shore)
       const paint = this.paint = new LandscapePaint(world, scene)
       this.stream = new LandscapeStream(chunk => {
-        const part = new MapSection(scene, map, nameOfMap, mapId, world, layout.section(chunk), paint)
+        const part = new MapSection(scene, shore, nameOfMap, mapId, world, layout.section(chunk), paint)
         this.sections.add(part)
         return () => {
           this.sections.delete(part)
@@ -221,6 +223,7 @@ class MapSection {
         if (cell.owned) this.ambient.terrain(cell.tile, cell.terrain, cell.id, cell.city, cell.local)
       }
       this.paintTiles(ctx, ground, regions)
+      paintReefs(ctx, section, world, map, key => this.image(key))
       for (const r of regions) {
         const at = project(r)
         ctx.save()
@@ -234,13 +237,15 @@ class MapSection {
       }
       // 水面導引物只歸擁有那一格的畫布，相鄰畫布不重放。
       const owned = new Set(ground.filter(cell => cell.owned).map(cell => key(cell.tile)))
-      const marks = regions.flatMap(r => seaMarks(r.id).map(mark => ({ ...mark, x: r.x + mark.x, y: r.y + mark.y })))
-        .filter(mark => owned.has(key(mark)))
-      this.lightSeaLamps(ctx, marks)
+      const nearby = regions.flatMap(r => seaMarks(r.id).map(mark => ({ ...mark, x: r.x + mark.x, y: r.y + mark.y })))
+      const marks = nearby.filter(mark => owned.has(key(mark)))
+      // 燈暈比一塊畫布的重疊邊寬，每塊都畫，才不會在交界被切出直角。
+      this.lightSeaLamps(ctx, nearby)
       this.paintDetails(ctx, ground)
       this.drawBuildings([ctx], buildings)
       this.install(ctx.canvas, left, top, edge, edge)
       this.placeSeaMarks(marks)
+      for (const gate of section.gates) drawGate(scene, gate, (image, tiles) => this.obstacle(image, tiles))
     } else this.drawGround()
     this.drawPortals(section?.portals ?? map.portals)
   }
@@ -711,9 +716,12 @@ class MapSection {
       const propKey = useWildEntrance ? this.blendedEntranceTexture(basePropKey, isMineEntrance) : basePropKey
       const size = useStairs ? (down ? 104 : 92) : useWildEntrance ? 108 : city ? 90 : 75
       const originY = useStairs ? (down ? .78 : .80) : useWildEntrance ? .84 : .86
-      const portalImg = this.scene.add.image(gate.x, gate.y, propKey)
-        .setOrigin(.5, originY).setDisplaySize(size, size).setDepth(doorDepth(portal, door, useStairs))
-      this.obstacle(portalImg, [])
+      // 回燈塔在大陸上看得到塔（見 `seaMarks`），棧橋盡頭只留光圈與門名。
+      if (!this.world || portal.to !== 'tower') {
+        const portalImg = this.scene.add.image(gate.x, gate.y, propKey)
+          .setOrigin(.5, originY).setDisplaySize(size, size).setDepth(doorDepth(portal, door, useStairs))
+        this.obstacle(portalImg, [])
+      }
       // 掛警示的門，門名與警示排在門的下方，避開兩欄進場路線與左上同伴欄。
       const label = (warning ? '↑ ' : useStairs ? (down ? '↓ ' : '↑ ') : '→ ') + this.nameOfMap(portal.to) + (warning ? '　' + warning : '')
       this.track(
