@@ -10,10 +10,10 @@ import { decorImages, paintInteriors } from './map-decor'
 import { drawStairwell, pieceDepth, stairwells } from './stairwell'
 import { bakedPixels } from './baked-png'
 
-const floors = trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple').flatMap(zone => zone.maps.map(each => each.mapId))
+const floors = trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple' || zone.id === 'sluice').flatMap(zone => zone.maps.map(each => each.mapId))
 const sites = (mapId: string) => stairwells(world.maps[mapId]!, mapId)
 
-test('地城四層、礦坑三層與聖殿三層的上下樓口各嵌一座石階；背後沒有牆的南口不算樓口', () => {
+test('地城四層、礦坑三層、聖殿三層與逆潮水道兩層的上下樓口各嵌一座石階；背後沒有牆的南口不算樓口', () => {
   expect(floors.map(mapId => [mapId, sites(mapId).map(({ kind, to }) => kind + '>' + to).sort()])).toEqual([
     ['dungeon', ['down>foundry', 'up>field']],
     ['foundry', ['down>crypt', 'up>dungeon']],
@@ -25,12 +25,14 @@ test('地城四層、礦坑三層與聖殿三層的上下樓口各嵌一座石�
     ['temple', ['down>sanctum', 'up>canyon']],
     ['sanctum', ['down>altar', 'up>temple']],
     ['altar', ['up>sanctum']],
+    ['sluice', ['down>cistern']],
+    ['cistern', ['up>sluice']],
   ])
 })
 
 test('其他地圖的切換點不換成嵌牆石階', () => {
   const others = Object.keys(world.maps).filter(id => !floors.includes(id))
-  expect(others).toContain('sluice')
+  expect(others).toContain('tower')
   expect(others.flatMap(sites)).toEqual([])
 })
 
@@ -61,7 +63,7 @@ test('背後不是兩格實牆、或下樓口排數不是三的切換點不嵌�
   expect(stairwells(room(walled, [[1, 1], [2, 1]]), 'dungeon')).toHaveLength(1)
   expect(stairwells(room(['#,##', ...walled.slice(1)], [[1, 1], [2, 1]]), 'dungeon')).toEqual([])
   // 同樣的格局放在其他地城不嵌牆；上下相疊的兩格不是兩格寬。
-  expect(stairwells(room(walled, [[1, 1], [2, 1]]), 'sluice')).toEqual([])
+  expect(stairwells(room(walled, [[1, 1], [2, 1]]), 'tower')).toEqual([])
   expect(stairwells(room(walled, [[1, 1], [1, 2]]), 'dungeon')).toEqual([])
   expect(stairwells(room(walled, [[1, 1]]), 'dungeon')).toEqual([])
   expect(stairwells(room(walled, [[1, 1], [2, 1], [1, 2], [2, 2]], true), 'dungeon')).toEqual([])

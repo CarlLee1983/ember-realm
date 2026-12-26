@@ -189,3 +189,33 @@ test('殘燼聖壇首領石道、石柱與前室火盆共用擺放與 altar 調�
   drawVaultFixture(scene as never, [layer()], altarRuins[0]!, altarRuins[0]!.size, 'props/pillar', () => {}, 'altar')
   expect(made).toEqual(['altar-props/pillar'])
 })
+
+test('深閘閥室首領石道、石柱與前室火盆共用擺放與 cistern 調色', () => {
+  const cistern = world.maps.cistern!
+  const road = vaultRoad(cistern)
+  const boss = cistern.bossSpawns[0]!.at
+  expect([...new Set(road.map(tile => tile.x))].sort((a, b) => a - b)).toEqual([boss.x - 1, boss.x])
+  expect(road.every(tile => isWalkable(cistern, tile))).toBe(true)
+  const cisternRuins = planLandmarks(cistern).filter(tile => cistern.terrain[tile.y]![tile.x] === 'ruin' && tile.y <= 29 && tile.x >= 48)
+  expect(cisternRuins.map(tile => landmark('cistern', tile, tile.size, 'terrain/ruin-0')).sort())
+    .toEqual([...Array(8).fill('props/pillar'), ...Array(2).fill('props/watch-fire')].sort())
+  const made: string[] = []
+  const scene = {
+    textures: {
+      exists: (key: string) => made.includes(key),
+      get: () => ({ getSourceImage: () => ({ width: 384, height: 384 }) }),
+      createCanvas: (key: string) => { made.push(key); return { getContext: () => new Proxy({}, { get: () => () => {} }), refresh: () => {} } },
+    },
+    add: {
+      image: (_x: number, _y: number, key: string) => {
+        const image = { key, setOrigin: () => image, setDisplaySize: () => image, setDepth: () => image, texture: { key } }
+        return image
+      },
+    },
+  }
+  const layer = () => new Proxy({} as Record<string | symbol, unknown>, {
+    get: (target, key) => key in target ? target[key] : String(key).startsWith('create') ? () => ({ addColorStop: () => {} }) : () => {},
+  }) as unknown as CanvasRenderingContext2D
+  drawVaultFixture(scene as never, [layer()], cisternRuins[0]!, cisternRuins[0]!.size, 'props/pillar', () => {}, 'cistern')
+  expect(made).toEqual(['cistern-props/pillar'])
+})

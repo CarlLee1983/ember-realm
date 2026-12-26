@@ -1,18 +1,19 @@
 import { expect, test } from 'vitest'
 import { world } from '../data/world'
 import { underground } from './floors'
+import { coastMaps } from './watercourse'
 import { groundPieces, shows } from './ground-pieces'
 import { project, TILE } from './iso'
 import { groundBounds } from './map-decor'
 
-const big = Object.entries(world.maps).filter(([, map]) => map.width >= 72 || map.height >= 72)
+const big = Object.entries(world.maps).filter(([, map]) => map.width >= 64 || map.height >= 64)
 
-test('邊長 72 格起的地圖才把地面切塊，而且都是虛空一片漆黑的地城樓層', () => {
-  expect(big.map(([id]) => id)).toEqual(expect.arrayContaining(['foundry', 'vault']))
+test('邊長 64 格起的地圖才把地面切塊，而且都是地城樓層或大型海岸水道', () => {
+  expect(big.map(([id]) => id)).toEqual(expect.arrayContaining(['foundry', 'vault', 'cistern', 'sluice']))
   for (const [id, map] of Object.entries(world.maps)) {
-    expect(groundPieces(map).length > 0, id).toBe(map.width >= 72 || map.height >= 72)
+    expect(groundPieces(map).length > 0, id).toBe(map.width >= 64 || map.height >= 64)
   }
-  for (const [id] of big) expect(underground.has(id), id).toBe(true)
+  for (const [id] of big) expect(underground.has(id) || coastMaps.has(id), id).toBe(true)
 })
 
 test.each(big)('%s 的地面切塊不超過 1024 像素，落在外接矩形內的整數像素上', (_, map) => {

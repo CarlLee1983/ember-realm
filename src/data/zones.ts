@@ -160,7 +160,7 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     name: '逆潮水道',
     levels: { from: 60, to: 65 },
     settlement: 'port',
-    maps: [{ mapId: 'sluice' }],
+    maps: [{ mapId: 'sluice' }, { mapId: 'cistern' }],
     shallow: ['moss-lizard', 'whistle-conch'],
     deep: ['tide-caller', 'gear-guard'],
     tame: [],

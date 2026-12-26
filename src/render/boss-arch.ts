@@ -12,6 +12,7 @@ export const bossArches: Readonly<Record<string, { readonly at: Tile; readonly w
   vault: { at: bossArch.at, width: bossArch.width },
   core: { at: { x: 61, y: 16 }, width: bossArchArt.span },
   altar: { at: { x: 61, y: 16 }, width: bossArchArt.span },
+  cistern: { at: { x: 53, y: 16 }, width: bossArchArt.span },
 }
 
 const archSpec = (mapId: string) => bossArches[mapId]

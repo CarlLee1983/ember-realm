@@ -21,8 +21,9 @@ export function paintVaultRoad(ctx: CanvasRenderingContext2D, map: GameMap, ston
   const west = Math.min(...xs), east = Math.max(...xs), north = Math.min(...ys), south = Math.max(...ys)
   const isCore = id === 'core'
   const isAltar = id === 'altar'
-  const tints = isCore ? ['#5c474099', '#4a3832a0', '#69524892'] : isAltar ? ['#2d212899', '#22181ea0', '#382a3292'] : ['#94849c8c', '#7f708e96', '#a394a882']
-  const trim = isCore ? '#d4824aba' : isAltar ? '#d4a64eba' : '#c9a96a9c'
+  const isCistern = id === 'cistern'
+  const tints = isCore ? ['#5c474099', '#4a3832a0', '#69524892'] : isAltar ? ['#2d212899', '#22181ea0', '#382a3292'] : isCistern ? ['#223c4899', '#192f3aa0', '#2b4a5892'] : ['#94849c8c', '#7f708e96', '#a394a882']
+  const trim = isCore ? '#d4824aba' : isAltar ? '#d4a64eba' : isCistern ? '#c29258ba' : '#c9a96a9c'
   for (const tile of road) {
     const at = project(tile)
     const seed = Math.abs(Math.imul(tile.x + 5, 73856093) ^ Math.imul(tile.y + 11, 19349663)) >>> 7

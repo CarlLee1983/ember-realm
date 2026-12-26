@@ -60,6 +60,14 @@ export const altarGrade: Grade = {
     'props/watch-fire': [[.497, .25, .21, .235]],
   },
 }
+/** 逆潮水道 2F 深閘閥室：深海青石磚＋濕潤青銅鑲線＋暗橘閥爐微光。 */
+export const cisternGrade: Grade = {
+  name: 'cistern', saturation: .56, multiply: ['#7294a6', .92],
+  lit: {
+    'props/lamp': [[.4, .29, .1, .1], [.595, .443, .1, .1], [.4, .578, .1, .1]],
+    'props/watch-fire': [[.497, .25, .21, .235]],
+  },
+}
 
 export function floorGrade(id: string): Grade {
   if (id === 'shaft') return shaftGrade
@@ -68,6 +76,7 @@ export function floorGrade(id: string): Grade {
   if (id === 'temple') return templeGrade
   if (id === 'sanctum') return sanctumGrade
   if (id === 'altar') return altarGrade
+  if (id === 'cistern') return cisternGrade
   return cryptGrade
 }
 

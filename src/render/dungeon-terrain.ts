@@ -14,12 +14,12 @@ const fixtureSize = {
   lamp: 54, ore: 54, pillar: 83, 'watch-fire': 42,
 }
 type Fixture = keyof typeof fixtureSize
-const floorIds = ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar'] as const
+const floorIds = ['dungeon', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'cistern'] as const
 export type DungeonFloorId = typeof floorIds[number]
 
-/** 這張圖的地板與牆用哪一套配色；不在清單的沿用地城。 */
+/** 這張圖的地板與牆用哪一套配色；逆潮水道 1F 的水閘屋石牆沿用 2F 深閘閥室，不在清單的沿用地城。 */
 const dungeonFloorId = (id: string): DungeonFloorId =>
-  floorIds.find(each => each === id) ?? floorIds.find(each => each === floorTheme(id)) ?? 'dungeon'
+  id === 'sluice' ? 'cistern' : floorIds.find(each => each === id) ?? floorIds.find(each => each === floorTheme(id)) ?? 'dungeon'
 export type WallAlcove = 'grate' | 'niche'
 
 export type Wall = Tile & {
@@ -65,12 +65,14 @@ const isWallCell = (map: GameMap, x: number, y: number) => {
 
 // 只向遠側補一層邊牆，近側留給鏡頭。火盆懸在有路可走的牆面，不佔地格。
 export function dungeonWalls(map: GameMap, id: string): Wall[] {
-  if (!underground.has(id)) return []
+  const gatehouse = id === 'sluice'
+  if (!underground.has(id) && !gatehouse) return []
   const inCave = caveZone(map, id)
   const floorId = dungeonFloorId(id)
   const walls: Wall[] = []
   const sites = stairwells(map, id)
-  for (let y = -1; y < map.height; y++) for (let x = -1; x < map.width; x++) {
+  const start = gatehouse ? 0 : -1
+  for (let y = start; y < map.height; y++) for (let x = start; x < map.width; x++) {
     const faces = [{ x: x + 1, y }, { x, y: y + 1 }].filter(p => isWalkable(map, p))
     if (x < 0 || y < 0) {
       if (!faces.length) continue
@@ -121,7 +123,7 @@ export function dungeonWalls(map: GameMap, id: string): Wall[] {
     if (!pier && !torch && !pilaster && faces.length === 1 && height >= 56) {
       const hash = Math.abs(Math.imul(x + 17, 73856093) ^ Math.imul(y + 29, 19349663)) >>> 8
       if ((floorId === 'dungeon' || floorId === 'mine') && hash % 4 === 0) alcove = 'grate'
-      else if ((floorId === 'crypt' || floorId === 'vault' || floorId === 'shaft' || floorId === 'core' || floorId === 'temple' || floorId === 'sanctum' || floorId === 'altar') && hash % 5 === 0) alcove = 'niche'
+      else if ((floorId === 'crypt' || floorId === 'vault' || floorId === 'shaft' || floorId === 'core' || floorId === 'temple' || floorId === 'sanctum' || floorId === 'altar' || floorId === 'cistern') && hash % 5 === 0) alcove = 'niche'
     }
 
     walls.push({ x, y, floorId, torch, alcove, pilaster, height, pier, mask, edges })
@@ -151,6 +153,7 @@ const floorPalettes: Record<DungeonFloorId, { wash: string; road: string; curb: 
   temple: { wash: '#16131c74', road: '#2b253096', curb: '#0d0b12', inlay: '#b5a27a7a', warm: '#e8d29c78', cool: '#9a8eb844' },
   sanctum: { wash: '#0c111c7a', road: '#1a223298', curb: '#070a12', inlay: '#6e84a870', warm: '#9ec4e86c', cool: '#5e88d852' },
   altar: { wash: '#120c1082', road: '#22161c9e', curb: '#080507', inlay: '#d4a64e8c', warm: '#e84c387e', cool: '#9c2c3856' },
+  cistern: { wash: '#0a18207a', road: '#16283498', curb: '#060e14', inlay: '#c2925880', warm: '#f08c387a', cool: '#4eb8c858' },
 }
 
 export function dungeonFloor(
@@ -204,7 +207,7 @@ export function dungeonFloor(
       ctx.lineTo(x + .4, y + 15.6)
       ctx.lineTo(x, y + nick)
       ctx.closePath()
-      ctx.fillStyle = dark ? '#0a0910a8' : floorId === 'crypt' ? '#7a9e9540' : floorId === 'vault' ? '#8c7da838' : floorId === 'shaft' ? '#6b8eb03c' : floorId === 'core' ? '#7d504438' : floorId === 'temple' ? '#9a8fa83c' : floorId === 'sanctum' ? '#6a7fa23c' : floorId === 'altar' ? '#6b485238' : '#b3a38d42'
+      ctx.fillStyle = dark ? '#0a0910a8' : floorId === 'crypt' ? '#7a9e9540' : floorId === 'vault' ? '#8c7da838' : floorId === 'shaft' ? '#6b8eb03c' : floorId === 'core' ? '#7d504438' : floorId === 'temple' ? '#9a8fa83c' : floorId === 'sanctum' ? '#6a7fa23c' : floorId === 'altar' ? '#6b485238' : floorId === 'cistern' ? '#4e74823c' : '#b3a38d42'
       ctx.globalAlpha = alpha
       ctx.fill()
       ctx.globalAlpha = .62
@@ -255,8 +258,8 @@ export function dungeonFloor(
         if (adj(-1, 0)) ctx.fillRect(tx + 3, ty + 1, 1.4, 30)
         if (adj(1, 0)) ctx.fillRect(tx + 27.6, ty + 1, 1.4, 30)
         // 地庫／聖壇金箔鑲線 / 外殿灰金鑲線 / 熔核青銅爐線 / 礦道鐵軌枕木 / 墓廊青苔石邊
-        if (floorId === 'vault' || floorId === 'core' || floorId === 'altar' || floorId === 'temple') {
-          ctx.fillStyle = floorId === 'core' ? '#e08d4b58' : floorId === 'altar' ? '#d4a64e5a' : floorId === 'temple' ? '#c2ae8246' : '#d4aa5a55'
+        if (floorId === 'vault' || floorId === 'core' || floorId === 'altar' || floorId === 'temple' || floorId === 'cistern') {
+          ctx.fillStyle = floorId === 'core' ? '#e08d4b58' : floorId === 'altar' ? '#d4a64e5a' : floorId === 'temple' ? '#c2ae8246' : floorId === 'cistern' ? '#c2925852' : '#d4aa5a55'
           ctx.fillRect(tx + 6, ty + 6, 20, 1)
           ctx.fillRect(tx + 6, ty + 25, 20, 1)
         } else if (floorId === 'mine' || floorId === 'shaft') {
@@ -352,7 +355,7 @@ export function dungeonFloor(
       const rx = random() * 76 - 38, ry = random() * 76 - 38, size = 1 + random() * 3.4
       ctx.fillStyle = '#09080fb8'
       ctx.fillRect(rx, ry, size, size)
-      ctx.fillStyle = floorId === 'crypt' ? '#4a5a52' : floorId === 'vault' ? '#574e63' : floorId === 'shaft' ? '#4a5868' : floorId === 'core' ? '#59423c' : floorId === 'temple' ? '#524a58' : floorId === 'sanctum' ? '#424d5e' : floorId === 'altar' ? '#48363a' : random() < .5 ? '#6d5e4e' : '#4a433e'
+      ctx.fillStyle = floorId === 'crypt' ? '#4a5a52' : floorId === 'vault' ? '#574e63' : floorId === 'shaft' ? '#4a5868' : floorId === 'core' ? '#59423c' : floorId === 'temple' ? '#524a58' : floorId === 'sanctum' ? '#424d5e' : floorId === 'altar' ? '#48363a' : floorId === 'cistern' ? '#3b525c' : random() < .5 ? '#6d5e4e' : '#4a433e'
       ctx.fillRect(rx, ry - 1.2, size * .8, size * .65)
     }
     ctx.restore()
@@ -383,8 +386,8 @@ export function dungeonFloor(
         ctx.restore()
       }
 
-      // 墓廊／深井／暗燭迴廊積水窪與青苔邊斑
-      if ((floorId === 'crypt' || floorId === 'shaft' || floorId === 'sanctum') && seed % 13 === 0) {
+      // 墓廊／深井／暗燭迴廊／深閘閥室積水窪與青苔邊斑
+      if ((floorId === 'crypt' || floorId === 'shaft' || floorId === 'sanctum' || floorId === 'cistern') && seed % 13 === 0) {
         ctx.save()
         ctx.translate(at.x + (seed % 9 - 4), at.y + ((seed >>> 3) % 5 - 2))
         ctx.scale(1, .5)
@@ -436,6 +439,8 @@ export function dungeonFloor(
     for (const p of [{ x: 84, y: 12 }, { x: 48, y: 29 }, { x: 79, y: 44 }, { x: 13, y: 83 }]) lightPool(ctx, p, 160, palette.cool)
   } else if (floorId === 'altar') {
     for (const p of [{ x: 63, y: 7 }, { x: 36, y: 38 }, { x: 11, y: 11 }, { x: 62, y: 60 }]) lightPool(ctx, p, 165, palette.cool)
+  } else if (floorId === 'cistern') {
+    for (const p of [{ x: 55, y: 7 }, { x: 32, y: 32 }, { x: 11, y: 14 }, { x: 50, y: 53 }]) lightPool(ctx, p, 165, palette.cool)
   }
 
   ctx.restore()
@@ -451,6 +456,7 @@ const wallGlaze: Record<DungeonFloorId, { left: string; right: string; trim: str
   temple: { left: 'rgba(46,38,52,.42)', right: 'rgba(18,15,24,.66)', trim: '#c2ae82', moss: 'rgba(44,38,48,.24)' },
   sanctum: { left: 'rgba(22,30,48,.48)', right: 'rgba(10,13,24,.70)', trim: '#7e94b8', moss: 'rgba(24,34,52,.30)' },
   altar: { left: 'rgba(34,20,24,.54)', right: 'rgba(12,7,10,.76)', trim: '#d6aa54', moss: 'rgba(48,16,20,.28)' },
+  cistern: { left: 'rgba(18,40,52,.46)', right: 'rgba(8,18,26,.70)', trim: '#b88c52', moss: 'rgba(24,62,64,.36)' },
 }
 
 /** 把牆面亮面的色調釉換算成乘色，讓牆面上的石造物件跟著樓層變色而不必另存圖；110 是石面貼圖的平均亮度。 */
@@ -538,9 +544,9 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
       ctx.globalAlpha = 1
       ctx.fillStyle = '#0c0a10c8'
       ctx.fillRect(0, 2.1, 32, 1.4)
-      // 封印地庫、熔核監工層、外殿與殘燼聖壇專屬金屬裝飾腰線
-      if ((floorId === 'vault' || floorId === 'core' || floorId === 'temple' || floorId === 'altar') && wallHeight >= 56) {
-        ctx.fillStyle = floorId === 'core' ? '#d984484d' : floorId === 'altar' ? '#d6aa544d' : floorId === 'temple' ? '#c2ae8240' : '#cfa75a45'
+      // 封印地庫、熔核監工層、外殿、殘燼聖壇與深閘閥室專屬金屬裝飾腰線
+      if ((floorId === 'vault' || floorId === 'core' || floorId === 'temple' || floorId === 'altar' || floorId === 'cistern') && wallHeight >= 56) {
+        ctx.fillStyle = floorId === 'core' ? '#d984484d' : floorId === 'altar' ? '#d6aa544d' : floorId === 'temple' ? '#c2ae8240' : floorId === 'cistern' ? '#b88c524a' : '#cfa75a45'
         ctx.fillRect(0, 12, 32, 1.4)
         ctx.fillStyle = '#090710aa'
         ctx.fillRect(0, 13.4, 32, 1.2)
@@ -580,12 +586,12 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
         ctx.lineTo(8.5, ny + 24)
         ctx.closePath()
         ctx.fill()
-        ctx.strokeStyle = floorId === 'vault' ? '#8c7246aa' : floorId === 'core' ? '#a6623eaa' : floorId === 'shaft' ? '#587890aa' : floorId === 'temple' ? '#a6946faa' : floorId === 'sanctum' ? '#607aa0aa' : floorId === 'altar' ? '#b88844aa' : '#616e6699'
+        ctx.strokeStyle = floorId === 'vault' ? '#8c7246aa' : floorId === 'core' ? '#a6623eaa' : floorId === 'shaft' ? '#587890aa' : floorId === 'temple' ? '#a6946faa' : floorId === 'sanctum' ? '#607aa0aa' : floorId === 'altar' ? '#b88844aa' : floorId === 'cistern' ? '#b88c52aa' : '#616e6699'
         ctx.lineWidth = 2.2
         ctx.stroke()
         // 壁龕內弱燭反光
         const g = ctx.createRadialGradient(16, ny + 18, 1, 16, ny + 18, 9)
-        g.addColorStop(0, floorId === 'vault' ? '#b37dff40' : floorId === 'core' ? '#ff8b4a42' : floorId === 'shaft' ? '#70caff38' : floorId === 'temple' ? '#e8d29c42' : floorId === 'sanctum' ? '#9ec4e83c' : floorId === 'altar' ? '#e84c3842' : '#7ae2d236')
+        g.addColorStop(0, floorId === 'vault' ? '#b37dff40' : floorId === 'core' ? '#ff8b4a42' : floorId === 'shaft' ? '#70caff38' : floorId === 'temple' ? '#e8d29c42' : floorId === 'sanctum' ? '#9ec4e83c' : floorId === 'altar' ? '#e84c3842' : floorId === 'cistern' ? '#4eb8c840' : '#7ae2d236')
         g.addColorStop(1, '#0000')
         ctx.fillStyle = g
         ctx.fillRect(8, ny + 8, 16, 16)
@@ -668,7 +674,7 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
     ctx.strokeStyle = body
     ctx.lineWidth = 4.2
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
-    ctx.strokeStyle = floorId === 'crypt' ? '#7b8c80b0' : floorId === 'vault' ? '#b89658b0' : floorId === 'shaft' ? '#789cb8b0' : floorId === 'core' ? '#c87e4ab0' : floorId === 'temple' ? '#b8a682b0' : floorId === 'sanctum' ? '#748cb0b0' : floorId === 'altar' ? '#d4a64eb0' : rim
+    ctx.strokeStyle = floorId === 'crypt' ? '#7b8c80b0' : floorId === 'vault' ? '#b89658b0' : floorId === 'shaft' ? '#789cb8b0' : floorId === 'core' ? '#c87e4ab0' : floorId === 'temple' ? '#b8a682b0' : floorId === 'sanctum' ? '#748cb0b0' : floorId === 'altar' ? '#d4a64eb0' : floorId === 'cistern' ? '#b88c52b0' : rim
     ctx.lineWidth = 1.15
     ctx.globalAlpha = .68
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
@@ -705,7 +711,7 @@ export function dungeonWallTexture(scene: Phaser.Scene, wall: Wall) {
       ctx.beginPath()
       ctx.moveTo(20, 24); ctx.lineTo(32, 18); ctx.lineTo(44, 24); ctx.lineTo(32, 30)
       ctx.closePath()
-      ctx.fillStyle = floorId === 'vault' ? '#584852' : floorId === 'core' ? '#543c38' : floorId === 'shaft' ? '#3f4f5c' : floorId === 'temple' ? '#4a4252' : floorId === 'sanctum' ? '#344056' : floorId === 'altar' ? '#3c262c' : '#4f463e'
+      ctx.fillStyle = floorId === 'vault' ? '#584852' : floorId === 'core' ? '#543c38' : floorId === 'shaft' ? '#3f4f5c' : floorId === 'temple' ? '#4a4252' : floorId === 'sanctum' ? '#344056' : floorId === 'altar' ? '#3c262c' : floorId === 'cistern' ? '#2a3f4a' : '#4f463e'
       ctx.fill()
       ctx.strokeStyle = glaze.trim
       ctx.lineWidth = .7

@@ -94,7 +94,7 @@ test('廢爐鍛坊的 2×3 下樓口也要走近看到才標出', async ({ page 
 })
 
 // 嵌牆樓口的門樓與石階不能攔下點擊：從正前方點任一欄的切換點都要換層。
-for (const mapId of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar'] as const) {
+for (const mapId of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'sluice', 'cistern'] as const) {
   for (const { rows, at, to } of stairwells(huntWorld.maps[mapId], mapId)) {
     for (const [column, dx] of [['左欄', 0], ['右欄', 1]] as const) {
       test(mapId + ' 往 ' + to + ' 的嵌牆樓口：點' + column + '的切換點走得上去', async ({ page }) => {
@@ -112,6 +112,7 @@ for (const [label, mapId, from, to, nextName] of [
   ['深井礦軌 2F', 'shaft', 'mine', 'core', '熔核監工層'],
   ['熄燈聖殿 1F', 'temple', 'canyon', 'sanctum', '暗燭迴廊'],
   ['暗燭迴廊 2F', 'sanctum', 'temple', 'altar', '殘燼聖壇'],
+  ['逆潮水道 1F', 'sluice', 'dock', 'cistern', '深閘閥室'],
 ] as const) {
   test(`${label} 的 2×3 下樓口也要走近看到才標出`, async ({ page }) => {
     const map = huntWorld.maps[mapId]

@@ -48,5 +48,5 @@ test('上下相鄰的切換點各畫一座', () => {
 
 test('下樓梯照資料上的下樓口，礦坑支線的兩處下行路口外觀不變', () => {
   const down = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => leadsDown(id, portal)).map(portal => id + '>' + portal.to))
-  expect([...new Set(down)].sort()).toEqual(['crypt>vault', 'dungeon>foundry', 'foundry>crypt', 'mine>shaft', 'sanctum>altar', 'shaft>core', 'temple>sanctum'])
+  expect([...new Set(down)].sort()).toEqual(['crypt>vault', 'dungeon>foundry', 'foundry>crypt', 'mine>shaft', 'sanctum>altar', 'shaft>core', 'sluice>cistern', 'temple>sanctum'])
 })

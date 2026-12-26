@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { dungeonLayoutVersion, mineLayoutVersion, serializeSave, type SaveData } from '../core/save'
+import { dungeonLayoutVersion, mineLayoutVersion, serializeSave, templeLayoutVersion, type SaveData } from '../core/save'
 import { huntGear, loadSaved, oldSave } from '../core/test-old-saves'
 import { landing } from '../core/test-places'
 import { classes } from '../data/classes'
@@ -118,4 +118,32 @@ it('聖殿舊名冊：先玩甲並存檔、重新載入後才選乙，乙仍看�
   expect(playTemple(open(), '甲')).toBe(0)
   expect(playTemple(open(), '乙')).toBe(0)
   expect(open().roster().map(save => save.player)).toEqual([templeEntrance, templeEntrance])
+})
+
+it('水道舊名冊：先玩甲並存檔、重新載入後才選乙，乙仍看得到自己的提示，看過就不重複', () => {
+  const sluiceEntrance = { mapId: 'sluice', ...landing('dock', 'sluice') }
+  const oldSluiceHero = (name: string): SaveData => {
+    const { sluiceLayoutVersion: _, ...base } = oldSave({ dungeonLayoutVersion, mineLayoutVersion, templeLayoutVersion })
+    return { ...base, character: { ...base.character, name }, player: { mapId: 'sluice', x: 0, y: 0 } }
+  }
+  const [first, second] = [oldSluiceHero('甲'), oldSluiceHero('乙')].map(({ storage: _, ...save }) => save)
+  const roster = JSON.stringify({
+    format: 'ember-realm-roster', version: 1, revision: 3, selected: 'hero-1',
+    characters: [{ id: 'hero-1', save: first }, { id: 'hero-2', save: second }], storage: [],
+  })
+  const storage = memoryStorage({ [rosterStorageKey]: roster })
+  const open = () => createSaveStore(storage, classes, huntGear)
+  const playSluice = (store: SaveStore, name: string) => {
+    const save = store.choose(store.roster().findIndex(hero => hero.character.name === name))!
+    const game = loadSaved(save)
+    const notices = game.drainEvents().filter(event => event.type === 'dungeon-layout-moved').length
+    expect(game.snapshot()).toMatchObject({ mapId: 'sluice', player: landing('dock', 'sluice') })
+    store.write(game.save(new Date(0))!)
+    return notices
+  }
+  expect(playSluice(open(), '甲')).toBe(1)
+  expect(playSluice(open(), '乙')).toBe(1)
+  expect(playSluice(open(), '甲')).toBe(0)
+  expect(playSluice(open(), '乙')).toBe(0)
+  expect(open().roster().map(save => save.player)).toEqual([sluiceEntrance, sluiceEntrance])
 })

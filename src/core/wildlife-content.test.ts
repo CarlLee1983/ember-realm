@@ -181,3 +181,12 @@ it('熄燈聖殿三層生態分層：1F 外殿、2F 暗燭迴廊、3F 純深層�
   expect([...f3].sort()).toEqual(['altar-griffin', 'cinder-giant', 'dimlight-knight', 'fallen-gargoyle'])
   expect(world.maps.altar.bossSpawns.map(s => s.kind)).toEqual(['dimlight-highpriest'])
 })
+
+it('逆潮水道兩層生態分層：1F 淺處水閘、2F 深閘閥室純深處與首領', () => {
+  const f1 = new Set(world.maps.sluice.monsterSpawns.map(s => s.kind))
+  const f2 = new Set(world.maps.cistern.monsterSpawns.map(s => s.kind))
+  expect([...f1].sort()).toEqual(['moss-lizard', 'whistle-conch'])
+  expect(world.maps.sluice.bossSpawns).toEqual([])
+  expect([...f2].sort()).toEqual(['gear-guard', 'tide-caller'])
+  expect(world.maps.cistern.bossSpawns.map(s => s.kind)).toEqual(['valve-colossus'])
+})
