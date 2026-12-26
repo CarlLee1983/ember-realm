@@ -63,6 +63,8 @@
 
 熄火礦坑擴建層 `public/detail/maps/shaft.png` 與 `core.png`（792 × 356，備援圖 `public/illustrations/maps/` 1280 × 600）以 `public/illustrations/maps/mine.png` 為參照，透過專案 imagegen（`gpt-image-2.6-sunburst`）原創生成潮濕石板晶粉礦道（深井礦軌）與玄武岩熔渣（熔核監工層）地景，並以 ImageMagick Lanczos 縮製。
 
+鏽蝕荒原西岸的插圖 `public/illustrations/maps/wastes-west.png`（1280 × 600，官網圖鑑用）是本作原創圖。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以本作荒原與鹽風灘地景原畫為參考，並以 ImageMagick Lanczos 裁縮。這張生成圖沒有標示為 CC0。提示詞、原稿與重建指令收在 [art-source/west-bank](../art-source/west-bank/prompts.md)。
+
 ### 裂燼披風
 
 角色立繪、正背面動作、受擊共四張獨立原稿，以及重建腳本和 SHA-256 清單，收在 [art-source/knell-knight](../art-source/knell-knight/README.md)。每一格都包含完整的角色、披風、甲冑與劍。更新圖集後，核對 `src/render/knell-light.ts` 的正反面劍刃位置。
