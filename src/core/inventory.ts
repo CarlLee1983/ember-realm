@@ -92,6 +92,26 @@ export function takeFromPack(pack: readonly PackEntry[], itemId: string, quantit
   })
 }
 
+/** 背包裡的某一筆：同道具同強化階的第 nth 筆（0 起算，依背包順序）。 */
+export interface PackRef extends ItemInstance {
+  readonly nth: number
+}
+
+function packIndex(pack: readonly PackEntry[], { itemId, enhancement, nth }: PackRef): number {
+  let seen = 0
+  return pack.findIndex(entry => entry.itemId === itemId && entry.enhancement === enhancement && seen++ === nth)
+}
+
+/** 把一筆移到 target 原本的位置，其餘依序遞補；target 為 null 就移到最後。指不到任一筆回傳 null。 */
+export function moveInPack<T extends PackEntry>(pack: readonly T[], source: PackRef, target: PackRef | null): readonly T[] | null {
+  const from = packIndex(pack, source)
+  const to = target === null ? pack.length - 1 : packIndex(pack, target)
+  const moved = pack[from]
+  if (!moved || to < 0) return null
+  const rest = pack.filter((_, index) => index !== from)
+  return [...rest.slice(0, to), moved, ...rest.slice(to)]
+}
+
 export function addItem(inventory: InventoryState, items: Items, itemId: string, quantity: number, enhancement = 0): InventoryState {
   return { ...inventory, pack: addToPack(inventory.pack, items, itemId, quantity, enhancement) }
 }

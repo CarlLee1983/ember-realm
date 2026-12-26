@@ -25,11 +25,11 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['moss-tapir', 'wastes', 72, 40, 'ruin-golem'],
   ['kite-rider', 'wastes', 92, 28, 'ruin-golem'],
   ['gray-werewolf', 'wastes', 91, 16, 'ruin-golem'],
-  ['glass-mantis', 'mine', 18, 22, 'vein-colossus'],
-  ['shade-civet', 'mine', 2, 15, 'vein-colossus'],
-  ['gilt-carapace', 'shaft', 8, 10, 'vein-colossus'],
-  ['bone-archer', 'mine', 24, 3, 'vein-colossus'],
-  ['ivory-quill', 'core', 29, 4, 'vein-colossus'],
+  ['glass-mantis', 'mine', 30, 45, 'vein-colossus'],
+  ['shade-civet', 'mine', 89, 6, 'vein-colossus'],
+  ['gilt-carapace', 'shaft', 48, 4, 'vein-colossus'],
+  ['bone-archer', 'mine', 89, 89, 'vein-colossus'],
+  ['ivory-quill', 'core', 11, 11, 'vein-colossus'],
 
   ['lotus-bear', 'marsh', 66, 49, 'bog-bone-beast'],
   ['tide-serpent', 'marsh', 49, 4, 'bog-bone-beast'],
@@ -46,16 +46,16 @@ const sites: readonly [formId: string, mapId: string, x: number, y: number, peer
   ['aurora-archer', 'canyon', 43, 39, 'dimlight-knight'],
   ['wind-duelist', 'canyon', 9, 55, 'dimlight-knight'],
   ['knell-knight', 'vault', 64, 10, 'dimlight-knight'],
-  ['cinder-titan', 'temple', 12, 43, 'dimlight-knight'],
-  ['iron-stupa', 'temple', 10, 21, 'dimlight-knight'],
-  ['moon-horn', 'temple', 2, 9, 'dimlight-knight'],
-  ['saffron-tiger', 'temple', 7, 32, 'dimlight-knight'],
-  ['banyan-heart', 'temple', 22, 20, 'dimlight-knight'],
-  ['sun-plume', 'temple', 24, 34, 'dimlight-knight'],
-  ['mirror-moon', 'temple', 24, 11, 'dimlight-knight'],
-  ['frost-werewolf', 'temple', 2, 49, 'dimlight-knight'],
-  ['ember-marksman', 'temple', 6, 20, 'dimlight-knight'],
-  ['harbor-bulwark', 'temple', 2, 19, 'dimlight-knight'],
+  ['cinder-titan', 'altar', 11, 11, 'dimlight-knight'],
+  ['iron-stupa', 'temple', 5, 11, 'dimlight-knight'],
+  ['moon-horn', 'temple', 89, 11, 'dimlight-knight'],
+  ['saffron-tiger', 'sanctum', 33, 10, 'dimlight-knight'],
+  ['banyan-heart', 'temple', 88, 57, 'dimlight-knight'],
+  ['sun-plume', 'sanctum', 82, 87, 'dimlight-knight'],
+  ['mirror-moon', 'temple', 89, 78, 'dimlight-knight'],
+  ['frost-werewolf', 'altar', 62, 60, 'dimlight-knight'],
+  ['ember-marksman', 'sanctum', 44, 12, 'dimlight-knight'],
+  ['harbor-bulwark', 'altar', 24, 52, 'dimlight-knight'],
 ]
 
 export const huntId = (formId: string) => 'hunt-' + formId
@@ -110,7 +110,7 @@ const shallow = new Set([
   'ash-moth', 'reed-eye', 'clay-shell', 'thorn-marten', 'bone-swordsman', 'scorch-fang', 'cinder-crow',
   'glass-mantis', 'shade-civet', 'gilt-carapace', 'lotus-bear', 'smoke-orchid',
   'basalt-ox', 'rust-talon', 'ember-gazelle', 'iron-stupa', 'moon-horn',
-  'banyan-heart', 'mirror-moon', 'harbor-bulwark',
+  'banyan-heart', 'mirror-moon',
 ])
 
 export const huntWorld: World = {

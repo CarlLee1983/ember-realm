@@ -12,11 +12,11 @@ const scenes = [
   { name: 'dungeon', at: landing('field', 'dungeon') },
   { name: 'ferry', at: { x: 11, y: 5 } },
   { name: 'wastes', at: { x: 12, y: 2 } },
-  { name: 'mine', at: { x: 12, y: 6 } },
+  { name: 'mine', at: landing('wastes', 'mine') },
   { name: 'keep', at: { x: 13, y: 5 } },
   { name: 'marsh', at: { x: 45, y: 50 } },
   { name: 'canyon', at: { x: 13, y: 4 } },
-  { name: 'temple', at: { x: 11, y: 4 } },
+  { name: 'temple', at: landing('canyon', 'temple') },
 ] as const
 
 function saveAt(mapId: string, at: { x: number; y: number }) {

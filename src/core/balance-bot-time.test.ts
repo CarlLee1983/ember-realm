@@ -132,9 +132,11 @@ describe('平衡窗口量的時間（工單 25）', () => {
   })
   const sample = (minutes: number, walk = 12) => ({ time: minutes * MINUTE, huntWalkMs: walk * MINUTE, stalled: null })
 
-  it('地城的樣本帶走回獵場的時間，其他練功區是 0；沒量到是無限大', () => {
+  it('地城與熄火礦坑的樣本帶走回獵場的時間，其他練功區是 0；沒量到是無限大', () => {
     const run = (zone: string) => ({ zones: [zoneTimes(zone)], stalled: null })
     expect(sampleOf(run('dungeon'), 'dungeon', 'levelSegment')).toEqual(sample(100))
+    expect(sampleOf(run('dead-mine'), 'dead-mine', 'targetGear')).toEqual({ time: Number.POSITIVE_INFINITY, huntWalkMs: 0, stalled: null })
+    expect(sampleOf({ zones: [{ ...zoneTimes('dead-mine'), targetGear: { ms: 100 * MINUTE, huntWalkMs: 12 * MINUTE } }], stalled: null }, 'dead-mine', 'targetGear')).toEqual(sample(100))
     expect(sampleOf(run('rust-waste'), 'rust-waste', 'levelSegment')).toEqual(sample(100, 0))
     expect(sampleOf(run('dungeon'), 'dungeon', 'targetGear')).toEqual({ time: Number.POSITIVE_INFINITY, huntWalkMs: 0, stalled: null })
   })

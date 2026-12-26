@@ -18,8 +18,10 @@ describe('世界階段新事件的訊息欄文字', () => {
     expect(describeEvent({ type: 'boss-killed', monsterId: 4, kind: 'forge-colossus', spawnId: 'dungeon-boss', respawnMs: 600_000 }, nameOf)?.text).toBe('熔鐵巨像被擊倒了，10 分鐘後再現')
   })
 
-  it('找到下樓口：說明通往哪一層', () => {
+  it('找到下樓口：說明通往哪一層（direction 為 up 時顯示上樓口）', () => {
     expect(describeEvent({ type: 'stairs-found', mapId: 'dungeon', to: 'crypt', name: '沉鐘墓廊' }, nameOf)?.text).toBe('已找到通往沉鐘墓廊的下樓口')
+    expect(describeEvent({ type: 'stairs-found', mapId: 'dungeon', to: 'crypt', name: '沉鐘墓廊', direction: 'down' }, nameOf)?.text).toBe('已找到通往沉鐘墓廊的下樓口')
+    expect(describeEvent({ type: 'stairs-found', mapId: 'tower', to: 'tower-2f', name: '折射鏡廊', direction: 'up' }, nameOf)?.text).toBe('已找到通往折射鏡廊的上樓口')
     expect(describeEvent({ type: 'dungeon-layout-moved' }, nameOf)?.text).toBe('地城格局已改變，你回到了本層入口')
   })
 

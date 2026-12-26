@@ -12,7 +12,7 @@ test('備援地圖維持取景，外景不透明，原圖四角均在可走區�
     let state = { x: left, y: top, alpha: 1 }
     const stack: typeof state[] = []
     const feet: number[] = []
-    const coast = ['port', 'shoal', 'dock', 'sluice', 'tower'].includes(id)
+    const coast = ['port', 'shoal', 'dock', 'sluice', 'tower', 'tower-top'].includes(id)
     let tilePasses = 0
     const noop = () => {}
     const ctx = {

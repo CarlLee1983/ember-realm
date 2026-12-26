@@ -1,4 +1,5 @@
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,7 @@ class Package(unittest.TestCase):
         self.put("dist/assets/index-12345678.js", b"game()")
         for folder in ("public", "dist"):
             self.put(folder + "/sigils/combo.png", b"\x89PNG\r\n\x1a\nimage")
+            self.put(folder + "/detail/caves/foundry/-4_4.webp", b"RIFFcave")
             self.put(folder + "/audio/title.ogg", b"OggSmusic")
             self.put(folder + "/audio/spells/cast-fire.ogg", b"OggSfire")
 
@@ -35,6 +37,14 @@ class Package(unittest.TestCase):
         return subprocess.run([sys.executable, "-I", "tools/package_game.py", self.output],
                               cwd=self.root, capture_output=True, text=True, timeout=5)
 
+    def test_launcher_serves_every_shipped_media_file(self):
+        root = Path(__file__).resolve().parents[1]
+        media = runpy.run_path(str(root / "開始遊戲.command"))["MEDIA"]
+        names = [path.relative_to(root / "public").as_posix() for path in (root / "public").rglob("*")
+                 if path.is_file() and path.name != ".DS_Store"]
+        self.assertTrue(names)
+        self.assertEqual([name for name in names if not media.fullmatch(name)], [])
+
     def test_reproducible_offline_bundle(self):
         for name in [".DS_Store", ".env", "save.json", "assets/token.js", "assets/index-old.js", "test.ts"]:
             self.put("dist/" + name, b"private")
@@ -44,7 +54,7 @@ class Package(unittest.TestCase):
             self.assertCountEqual(game.namelist(), [
                 "開始遊戲.command", "開始遊戲.txt", "dist/index.html",
                 "dist/assets/index-12345678.js", "dist/sigils/combo.png", "dist/audio/title.ogg",
-                "dist/audio/spells/cast-fire.ogg"])
+                "dist/audio/spells/cast-fire.ogg", "dist/detail/caves/foundry/-4_4.webp"])
             self.assertEqual(game.getinfo("開始遊戲.command").external_attr >> 16, 0o100755)
             self.assertEqual(game.read("開始遊戲.txt"), b"manual")
         first = self.output.read_bytes()

@@ -30,11 +30,13 @@ function shoreline(centers: Point[]) {
   return points
 }
 
-export const coastMaps = new Set(['port', 'shoal', 'dock', 'sluice', 'tower'])
+export const coastMaps = new Set(['port', 'shoal', 'dock', 'sluice', 'tower', 'tower-top'])
 
 /** 塔內的封閉光井保留下陷岩層；最外圈的深坑仍不可走，但可俯瞰海面。 */
 export function aboveSea(id: string, { x, y }: Tile) {
-  return id === 'tower' && (x < 7 || x > 23 || y < 9 || y > 27)
+  if (id === 'tower') return x < 8 || x > 55 || y < 8 || y > 55
+  if (id === 'tower-top') return x < 7 || x > 32 || y < 8 || y > 29 ? (x < 7 || x > 32 || y > 31) : false
+  return false
 }
 
 function tracePond(map: GameMap, start: Tile, pond: Pond, index: Map<number, Pond>) {
@@ -291,7 +293,7 @@ export function paintWatercourses(ctx: Brush, map: GameMap, tiles: LandscapeSect
     const { id } = pond
     const { pool, crest } = banks(pond)
     const tint = id === 'marsh' ? '#66702d7d' : id === 'highlands' ? '#12639973'
-      : id === 'tower' ? '#0b284688'
+      : id === 'tower' || id === 'tower-top' ? '#0b284688'
       : id === 'dock' ? '#2f4259a0' : id === 'sluice' ? '#092e42ac'
       : id === 'port' ? '#143b62a1' : id === 'shoal' ? '#19879680'
       : id === 'ferry' ? '#516e876a' : '#0e867442'

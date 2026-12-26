@@ -35,15 +35,15 @@ test('點遠方獵物與出口時轉為共享座標，邊框、岩壁、不同�
   expect(atlasTarget(world,'town','vault',world.maps.vault,spawnOf('vault',huntId('knell-knight')))).toBeNull()
 })
 
-test('回燈塔的船形地標可引路到望海臺，路線不必經過守夜人', () => {
-  const area = atlasRegion(world,'tower')
+test('回燈塔頂台的船形地標可引路到望海臺，路線不必經過守夜人', () => {
+  const area = atlasRegion(world, 'tower-top')
   const lookout = area.landmarks?.find(mark => mark.label === '船形刻痕 · 望海臺')
-  expect(lookout?.at).toEqual({x:15,y:37})
-  const target = atlasTarget(world,'tower','tower',area,lookout!.at)!
-  const route = new Pathfinder(area).findNearest(area.spawn,target)
+  expect(lookout?.at).toEqual({ x: 19, y: 37 })
+  const target = atlasTarget(world, 'tower-top', 'tower-top', area, lookout!.at)!
+  const route = new Pathfinder(area).findNearest(area.spawn, target)
   expect(route.at(-1)).toEqual(target)
   // 守夜人不主動攻擊。自動引路沿牆走，不進入塔心的三格熄光範圍。
-  expect(Math.min(...route.map(cell => chebyshev(cell,area.bossSpawns[0].at)))).toBeGreaterThan(3)
+  expect(Math.min(...route.map(cell => chebyshev(cell, area.bossSpawns[0].at)))).toBeGreaterThan(3)
 })
 
 test('野外的三個具名地標皆可通行，並可從北門一路走到', () => {

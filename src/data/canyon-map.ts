@@ -119,8 +119,8 @@ export const canyonMap = parseMap(
       { at: { x: 13, y: 0 }, to: 'keep', arrival: { x: 13, y: 24 } },
       { at: { x: 14, y: 0 }, to: 'keep', arrival: { x: 14, y: 24 } },
       { at: { x: 0, y: 15 }, to: 'wastes', arrival: { x: 96, y: 31 } },
-      { at: { x: 18, y: 60 }, to: 'temple', arrival: { x: 11, y: 1 } },
-      { at: { x: 19, y: 60 }, to: 'temple', arrival: { x: 12, y: 1 } },
+      { at: { x: 18, y: 60 }, to: 'temple', arrival: { x: 47, y: 1 } },
+      { at: { x: 19, y: 60 }, to: 'temple', arrival: { x: 48, y: 1 } },
     ],
   },
 )

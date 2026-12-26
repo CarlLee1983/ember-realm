@@ -3,17 +3,19 @@ import { classes } from '../data/classes'
 import { huntKinds, hunts, huntWorld } from '../data/hunts'
 import { quests } from '../data/quests'
 import { skills } from '../data/skills'
+import { trainingZones } from '../data/zones'
 import { houndTrial } from '../dev-trials'
 import { zoneFixture } from './balance-fixture'
 import { balanceGear } from './balance-game'
 import type { GameEvent } from './events'
 import { createGame } from './game'
-import { parseMap, type GameMap } from './map'
+import { blocksSightAt, isWalkable, parseMap, portalAt, type GameMap, type Tile } from './map'
 import { chebyshev } from './sight'
 import { allySkills, castOn } from './test-allies'
 import { landing, routeOf } from './test-places'
 import { bossKind, collectUntil, createGameWithCharacter, gameOptionsOf, monsterKind, testSkills } from './test-support'
 import { toWorld, withOverland } from './overland'
+import { mapOf } from './world'
 
 const world = withOverland(huntWorld)
 
@@ -249,10 +251,44 @@ it('焦風峽谷東崖的裂風翼龍先預告吐息範圍，冷卻時追近肉�
   }))
 })
 
+function clearLineSpot(map: GameMap, kind: string, distance: number): { at: Tile; spawn: Tile } {
+  const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const
+  for (const spawn of map.monsterSpawns.filter(s => s.kind === kind)) {
+    for (const [dx, dy] of dirs) {
+      const steps = Array.from({ length: distance }, (_, i) => ({ x: spawn.at.x + dx * (i + 1), y: spawn.at.y + dy * (i + 1) }))
+      if (steps.every(t => isWalkable(map, t) && !blocksSightAt(map, t) && !portalAt(map, t))) {
+        return { at: steps.at(-1)!, spawn: spawn.at }
+      }
+    }
+  }
+  throw new Error(`${map.name} 找不到適合觀察 ${kind} 直線預告的站位`)
+}
+
+it('熔核監工層能從地圖資料找到噬岩巨蜈並看到碎岩穿刺的直線預告', () => {
+  const spot = clearLineSpot(mapOf(huntWorld, 'core'), 'rock-centipede', 3)
+  const game = arrive('core', spot.at.x, spot.at.y, () => 0)
+  const monster = game.snapshot().monsters.find(m => m.kind === 'rock-centipede' && m.x === spot.spawn.x && m.y === spot.spawn.y)
+  expect(monster).toBeDefined()
+  const started = (e: GameEvent) => e.type === 'monster-spell-started' && e.monsterId === monster!.id
+  const events = collectUntil(game, found => found.some(started))
+  expect(events.find(started)).toMatchObject({ name: '碎岩穿刺', shape: { kind: 'line', length: 4, width: 1 } })
+})
+
+it('熄燈聖殿能從地圖資料找到墮翼石像鬼並看到墜翼震地的範圍預告', () => {
+  const zone = trainingZones.find(z => z.id === 'dim-temple')!
+  const mapEntry = zone.maps.find(({ mapId }) => mapOf(huntWorld, mapId).monsterSpawns.some(s => s.kind === 'fallen-gargoyle'))
+  if (!mapEntry) throw new Error('dim-temple 找不到 fallen-gargoyle')
+  const spot = clearLineSpot(mapOf(huntWorld, mapEntry.mapId), 'fallen-gargoyle', 2)
+  const game = arrive(mapEntry.mapId, spot.at.x, spot.at.y, () => 0)
+  const monster = game.snapshot().monsters.find(m => m.kind === 'fallen-gargoyle' && m.x === spot.spawn.x && m.y === spot.spawn.y)
+  expect(monster).toBeDefined()
+  const started = (e: GameEvent) => e.type === 'monster-spell-started' && e.monsterId === monster!.id
+  const events = collectUntil(game, found => found.some(started))
+  expect(events.find(started)).toMatchObject({ name: '墜翼震地', shape: { kind: 'self-circle', radius: 2 } })
+})
+
 it.each([
-  ['core', 28, 4, 'rock-centipede', '碎岩穿刺', { kind: 'line', length: 4, width: 1 }],
   ['marsh', 34, 24, 'marsh-hydra', '九首毒涎', { kind: 'single' }],
-  ['temple', 5, 44, 'fallen-gargoyle', '墜翼震地', { kind: 'self-circle', radius: 2 }],
 ] as const)('%s 深處支路（%i, %i）能看到 %s 的攻擊預告', (mapId, x, y, kind, name, shape) => {
   const game = arrive(mapId, x, y, () => 0)
   const monster = game.snapshot().monsters.find(m => m.kind === kind)

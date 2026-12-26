@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { huntWorld } from '../data/hunts'
+import { towerLookout } from '../data/tower-top-map'
 import { world as baseWorld } from '../data/world'
 import { connectionsFrom, outdoorRegions, physicalMap, regionAt, sameSpace, spaceOf, toLocal, toWorld, withOverland } from './overland'
 import { inSafeZone, isWalkable, portalAt, walkable, type Terrain, type Tile } from './map'
@@ -23,7 +24,7 @@ it('十二區共用戶外座標，其餘場景與未啟用的內容世界仍獨�
     ['marsh', 150, 66, 80, 64], ['canyon', 182, 146, 48, 68], ['wastes-west', 42, 114, 42, 56], ['shoal', 0, 122, 42, 38], ['dock', 2, 184, 46, 40],
   ])
   expect(new Set(Object.keys(world.maps).map(id => spaceOf(world, id)))).toEqual(
-    new Set(['overland', 'dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sluice', 'tower']))
+    new Set(['overland', 'dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'sluice', 'cistern', 'tower', 'tower-2f', 'tower-3f', 'tower-4f', 'tower-5f', 'tower-6f', 'tower-top']))
   const point = { x: 1.25, y: 0.5 }
   expect(toLocal(world, 'field', toWorld(world, 'field', point))).toEqual(point)
   expect(regionAt(world, 'town', toWorld(world, 'town', { x: 11, y: 19.5 }))).toBe('field')
@@ -167,8 +168,6 @@ it('戶外獵物與首領生成點可達、跨區留距，近深野外首領仍�
 
 it.each([
   ['dock', 'severed-captain', 41, 4, 11, '38,32', 57],
-  ['sluice', 'valve-colossus', 6, 31, 23, '24,39', 44],
-  ['tower', 'last-watchman', 15, 18, 11, '15,37', 54],
 ] as const)('%s 主路能繞過首領十格內的範圍，抵達南端', (id, kind, x, y, gateX, end, steps) => {
   const area = world.maps[id]
   const boss = { x, y }
@@ -189,14 +188,24 @@ it('shoal 走官道能繞過首領十格內的範圍，抵達荒原西岸接口'
   expect(route.get('41,18')).toBe(45)
 })
 
-it('兩種世界共二十二張圖、十二區與四據點，船塢經水道到回燈塔兩段雙門逐欄互通', () => {
+it('tower-top 主路能繞過首領十格內的範圍，抵達望海臺', () => {
+  const area = world.maps['tower-top']
+  const boss = area.bossSpawns[0]!.at
+  expect(area.bossSpawns).toEqual([{ id: 'tower-boss', kind: 'last-watchman', at: boss }])
+  const terrain: Terrain[][] = area.terrain.map((row, y) => row.map((kind, x) =>
+    chebyshev({ x, y }, boss) <= 10 ? 'pit' : kind))
+  const route = distancesFrom({ ...area, terrain }, [area.entrance!])
+  expect(route.has(key(towerLookout))).toBe(true)
+})
+
+it('兩種世界共三十一張圖、十二區與四據點，船塢經水道到回燈塔兩段雙門逐欄互通', () => {
   for (const gameWorld of [baseWorld, world]) {
     const maps = Object.values(gameWorld.maps)
-    expect(maps).toHaveLength(22)
+    expect(maps).toHaveLength(31)
     expect(gameWorld.zones).toHaveLength(12)
     expect(maps.filter(m => m.settlement)).toHaveLength(4)
     for (const [from, to, left, next, bottom] of [
-      ['dock', 'sluice', 38, 23, 32], ['sluice', 'tower', 23, 11, 39],
+      ['dock', 'sluice', 38, 39, 32], ['sluice', 'tower', 39, 31, 79],
     ] as const) {
       for (const offset of [0, 1]) {
         const x = left + offset

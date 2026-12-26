@@ -2,13 +2,13 @@ import { outdoorRegions, physicalMap, regionAt, sameSpace, toWorld } from './cor
 import { isWalkable, type GameMap, type Tile } from './core/map'
 import type { Landmark } from './atlas-chart'
 import { fieldLandmarks } from './data/field-map'
-import { towerLookout } from './data/tower-map'
+import { towerLookout } from './data/tower-top-map'
 import type { World } from './core/world'
 
 /** 保留地標的當地座標，地形則從實際可行走的世界裁出。 */
 export function atlasRegion(world: World, id: string): GameMap & { landmarks?: Landmark[] } {
   const area = world.maps[id]
-  if (id === 'tower') return { ...area, landmarks: [{ at: towerLookout, label: '船形刻痕 · 望海臺' }] }
+  if (id === 'tower-top') return { ...area, landmarks: [{ at: towerLookout, label: '船形刻痕 · 望海臺' }] }
   const region = outdoorRegions(world).find(r => r.id === id)
   if (!region) return area
   const map = physicalMap(world,id)

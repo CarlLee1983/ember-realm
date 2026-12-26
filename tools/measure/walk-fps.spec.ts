@@ -15,6 +15,18 @@ interface Floor {
 const floors: readonly Floor[] = [
   { label: '1F', mapId: 'dungeon', from: 'field', to: 'ferry' },
   { label: '3F', mapId: 'crypt', from: 'foundry', to: 'vault' },
+  { label: '礦坑 1F', mapId: 'mine', from: 'wastes', to: 'shaft' },
+  { label: '礦坑 2F', mapId: 'shaft', from: 'mine', to: 'core' },
+  { label: '礦坑 3F', mapId: 'core', from: 'shaft', to: 'boss' },
+  { label: '聖殿 1F', mapId: 'temple', from: 'canyon', to: 'sanctum' },
+  { label: '聖殿 2F', mapId: 'sanctum', from: 'temple', to: 'altar' },
+  { label: '聖殿 3F', mapId: 'altar', from: 'sanctum', to: 'boss' },
+  { label: '水道 1F', mapId: 'sluice', from: 'dock', to: 'cistern' },
+  { label: '閥室 2F', mapId: 'cistern', from: 'sluice', to: 'boss' },
+  { label: '回燈 1F', mapId: 'tower', from: 'sluice', to: 'tower-2f' },
+  { label: '回燈 2F', mapId: 'tower-2f', from: 'tower', to: 'tower-3f' },
+  { label: '回燈 6F', mapId: 'tower-6f', from: 'tower-5f', to: 'tower-top' },
+  { label: '回燈 7F', mapId: 'tower-top', from: 'tower-6f', to: 'boss' },
 ]
 
 /** 兩個樓口落腳點之間的最短路。落腳點取自受測版本自己的地圖資料，格局改了也照樣走得完。 */
@@ -27,7 +39,8 @@ function mainPath(page: Page, floor: Floor): Promise<Tile[]> {
     const landing = (other: string) => world.maps[other]!.portals.find(portal => portal.to === mapId)!.arrival
     const key = ({ x, y }: { x: number; y: number }) => x + ',' + y
     const exits = new Set(map.portals.map(({ at }) => key(at)))
-    const start = landing(from), goal = landing(to)
+    const start = landing(from)
+    const goal = to === 'boss' ? { x: map.bossSpawns[0]!.at.x - 1, y: map.bossSpawns[0]!.at.y + 10 } : landing(to)
     const paths = [[start]], seen = new Set([key(start)])
     for (const path of paths) {
       const { x, y } = path.at(-1)!
@@ -107,6 +120,8 @@ for (const floor of floors) test(`地城 ${floor.label} 走動幀率`, async ({ 
     frameP95Ms: +quantile(frames, .95).toFixed(1),
     updateMedianMs: +quantile(samples.map(({ update }) => update), .5).toFixed(1),
     seconds: +(total / 1000).toFixed(1),
+    groundMB: +((land.ground * 4) / (1024 * 1024)).toFixed(1),
+    rockMB: +(((land.rock?.pixels ?? 0) * 4) / (1024 * 1024)).toFixed(1),
     monsters: `${land.monsters}/${land.simulatedMonsters}`,
     steps: 2 * (path.length - 1), gpu,
   }))

@@ -78,8 +78,8 @@ describe('大陸格局', () => {
     const mouths = (from: ReadonlyMap<string, number>) => huntWorld.maps.wastes!.portals
       .filter(p => p.to === 'mine' && from.has(key(at('wastes', p.at)))).map(p => p.arrival)
     // 礦坑北口接荒原南側（山脊西）、南口接山脊東側。
-    expect(mouths(fromFerry)).toEqual([{ x: 11, y: 1 }, { x: 12, y: 1 }])
-    expect(mouths(fromKeep)).toEqual([{ x: 11, y: 50 }, { x: 12, y: 50 }])
+    expect(mouths(fromFerry)).toEqual([{ x: 54, y: 1 }, { x: 55, y: 1 }])
+    expect(mouths(fromKeep)).toEqual([{ x: 42, y: 94 }, { x: 43, y: 94 }])
   })
 
   it('從爐火鎮穿過場景切換點仍走得到每一個練功區', () => {

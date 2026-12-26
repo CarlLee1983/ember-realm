@@ -4,7 +4,8 @@ import { world } from '../data/world'
 import { parseMap, type Point } from '../core/map'
 import { staticGround } from './landscape-layout'
 import { project } from './iso'
-import { planWatercourses } from './watercourse'
+import { aboveSea, planWatercourses } from './watercourse'
+import { towerLookout } from '../data/tower-top-map'
 
 function inside(rings: Point[][], p: Point) {
   let wet = false
@@ -96,21 +97,24 @@ test('渡口水面延伸到木板下方，兩側水道保留橋心', () => {
   }
 })
 
-test('海岸五圖的外海包住四邊，塔內光井保留深坑，望海臺伸向海面', () => {
-  for (const id of ['port', 'shoal', 'dock', 'sluice', 'tower']) {
+test('海岸六圖的外海包住四邊，塔內光井保留深坑，望海臺伸向海面', () => {
+  for (const id of ['port', 'shoal', 'dock', 'sluice', 'tower', 'tower-top']) {
     const map = world.maps[id]
     const ground = staticGround(map, id)
     const rings = planWatercourses(map, ground).flatMap(p => p.rings)
-    for (const tile of [{ x: -5, y: 12 }, { x: 46, y: 10 }, { x: 15, y: 44 }, { x: 15, y: -6 }]) {
+    for (const tile of [{ x: -5, y: 12 }, { x: map.width + 10, y: 10 }, { x: 15, y: map.height + 4 }, { x: 15, y: -6 }]) {
       expect(inside(rings, project(tile)), id).toBe(true)
     }
     for (const { tile, terrain } of ground) {
-      if (terrain === 'pit' && tile.y < 33) continue
+      if (terrain === 'pit' && !aboveSea(id, tile)) continue
       expect(inside(rings, project(tile)), JSON.stringify({ id, tile })).toBe(terrain === 'water' || terrain === 'pit')
     }
     if (id === 'tower') {
-      expect(inside(rings, project({ x: 15, y: 11 }))).toBe(false)
-      expect(map.terrain[39][15]).toBe('pit')
+      expect(inside(rings, project({ x: 30, y: 25 }))).toBe(false)
+    }
+    if (id === 'tower-top') {
+      expect(inside(rings, project({ x: 19, y: 10 }))).toBe(false)
+      expect(map.terrain[map.height - 1][towerLookout.x]).toBe('pit')
     }
   }
 })

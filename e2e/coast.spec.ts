@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { zoneFixture } from '../src/core/balance-fixture'
+import { beside, gateTo, landing, spawnOf } from '../src/core/test-places'
+import { world } from '../src/data/world'
+import { towerLookout } from '../src/data/tower-top-map'
+import { trainingZones } from '../src/data/zones'
 import { clickNpc, clickTile, enterSelectedCharacter, loadSave, messagesOf, snapshotOf, walkTo, walkThroughPortal, worldPoint } from './support'
 
 test('v8 角色帶滿殘芯入港，回灰冠堡交件後可接港口任務，重載不重複發獎', async ({ page }) => {
@@ -11,7 +15,7 @@ test('v8 角色帶滿殘芯入港，回灰冠堡交件後可接港口任務，�
   const legacy = zoneFixture('ashhunter', 'dim-temple')
   delete legacy.experienceCurveVersion
   await loadSave(page, {
-    ...legacy, character: { ...legacy.character, level: 50, highestLevel: 50, exp: 2_000_000, unspentPoints: 9 },
+    ...legacy, templeLayoutVersion: 1, character: { ...legacy.character, level: 50, highestLevel: 50, exp: 2_000_000, unspentPoints: 9 },
     player: { mapId: 'shoal', x: 14, y: 36 },
     inventory: { ...legacy.inventory, gold: 12_000, pack: [...legacy.inventory.pack, { itemId: 'dead-wick', quantity: 10 }] },
     quests: { ...legacy.quests, 'ashhunter-temple-wick': { state: 'active', kills: 0 } },
@@ -132,47 +136,69 @@ test('引燈港商人在窄視窗可篩選海岸、追蹤並製作鹽晶長弓',
   expect((await snapshotOf(page)).inventory.pack).toMatchObject([{ item: { id: 'shoal-bow' }, quantity: 1 }])
 })
 
-function expedition(mapId: 'dock' | 'sluice' | 'tower', x: number, y: number) {
+function expedition(mapId: string, x: number, y: number) {
   return {
-    ...zoneFixture('warden', mapId),
+    ...zoneFixture('warden', mapId === 'cistern' ? 'sluice' : mapId),
     player: { mapId, x, y },
     companions: [{ kind: 'merc-port-arbalist', power: 4, hp: 3345, remainingMs: 120000 }],
   }
 }
 
-for (const [dockX, sluiceX, width, height] of [[38, 23, 1280, 720], [39, 24, 960, 540]]) {
-  test(`從船塢第 ${dockX} 欄進危險區，水道第 ${sluiceX} 欄重載後帶同伴原路返回`, async ({ page }) => {
+const dockToSluice = world.maps.dock.portals
+  .filter(portal => portal.to === 'sluice')
+  .map((enter, index) => {
+    const back = world.maps.sluice.portals.find(portal => portal.to === 'dock' && portal.arrival.x === enter.at.x)!
+    const [width, height] = index === 0 ? [1280, 720] : [960, 540]
+    return { enter, back, width, height }
+  })
+
+for (const { enter, back, width, height } of dockToSluice) {
+  test(`從船塢第 ${enter.at.x} 欄進危險區，水道第 ${enter.arrival.x} 欄重載後帶同伴原路返回`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await loadSave(page, expedition('dock', dockX, 31))
+    await loadSave(page, expedition('dock', back.arrival.x, back.arrival.y))
     expect(await snapshotOf(page)).toMatchObject({ mapId: 'dock', deathGrade: 'normal', character: { level: 55 } })
-    await walkThroughPortal(page, { x: dockX, y: 32 }, 'sluice')
+    await walkThroughPortal(page, enter.at, 'sluice')
     await expect.poll(() => messagesOf(page)).toContain('進入逆潮水道　·　危險區')
-    expect((await snapshotOf(page)).player).toMatchObject({ x: sluiceX, y: 1 })
+    expect((await snapshotOf(page)).player).toMatchObject(enter.arrival)
     await page.reload()
     await enterSelectedCharacter(page)
     await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
     expect(await snapshotOf(page)).toMatchObject({
-      mapId: 'sluice', player: { x: sluiceX, y: 1 }, deathGrade: 'danger',
+      mapId: 'sluice', player: enter.arrival, deathGrade: 'danger',
       companions: [{ kind: 'merc-port-arbalist', pending: false }],
     })
-    await walkThroughPortal(page, { x: sluiceX, y: 0 }, 'dock')
+    await walkThroughPortal(page, back.at, 'dock')
     // 船塢是大陸的一塊，快照用大陸座標。
-    expect(await snapshotOf(page)).toMatchObject({ player: await worldPoint(page, 'dock', { x: dockX, y: 31 }), deathGrade: 'normal' })
+    expect(await snapshotOf(page)).toMatchObject({ player: await worldPoint(page, 'dock', back.arrival), deathGrade: 'normal' })
   })
 }
 
+const sluiceZone = trainingZones.find(zone => zone.id === 'sluice')!
+const valveBossMapId = sluiceZone.maps.find(({ mapId }) => world.maps[mapId].bossSpawns.some(spawn => spawn.kind === 'valve-colossus'))!.mapId
+const valveBossStand = beside(world.maps[valveBossMapId], spawnOf(valveBossMapId, 'valve-colossus'))
+
 test('閘心巨像的施法預告同時標示地面範圍與招式名稱', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await loadSave(page, expedition('sluice', 8, 31))
+  await loadSave(page, expedition(valveBossMapId, valveBossStand.x, valveBossStand.y))
   await page.evaluate(() => window.__ember!.forceRandom(0))
   await clickTile(page, (await snapshotOf(page)).monsters.find(m => m.kind === 'valve-colossus')!)
   await page.waitForFunction(() => window.__ember!.hud().warning.tiles.length > 0, undefined, { timeout: 30000 })
   await expect.poll(() => messagesOf(page)).toContain('閘心巨像開始施放閘心噴流，快離開範圍')
 })
 
+const towerZone = trainingZones.find(zone => zone.id === 'tower')!
+const towerBossMapId = towerZone.maps.find(({ mapId }) => world.maps[mapId].bossSpawns.some(spawn => spawn.kind === 'last-watchman'))!.mapId
+const towerStart = { x: towerLookout.x, y: towerLookout.y - 7 }
+
 function towerJourney() {
-  const save = expedition('tower', 15, 30)
-  return { ...save, character: { ...save.character, level: 70, highestLevel: 70, unspentPoints: 5 } }
+  const base = zoneFixture('warden', 'tower')
+  const save = {
+    ...base,
+    character: { ...base.character, level: 70, highestLevel: 70, unspentPoints: 5 },
+    player: { mapId: towerBossMapId, ...towerStart },
+    companions: [{ kind: 'merc-port-arbalist', power: 4, hp: 3345, remainingMs: 120000 }],
+  }
+  return save
 }
 
 for (const [width, height] of [[1280, 720], [960, 540]]) {
@@ -180,20 +206,22 @@ for (const [width, height] of [[1280, 720], [960, 540]]) {
     await page.setViewportSize({ width, height })
     await loadSave(page, towerJourney())
     await expect(page.getByTestId('companion-slots')).toHaveText('名額 1 / 5')
-    await walkTo(page, { x: 15, y: 37 })
+    await walkTo(page, towerLookout)
     expect((await snapshotOf(page)).monsters.find(m => m.boss)).toMatchObject({ kind: 'last-watchman', mode: 'idle' })
     await page.reload()
     await enterSelectedCharacter(page)
-    expect(await snapshotOf(page)).toMatchObject({ mapId: 'tower', character: { level: 70 }, player: { x: 15, y: 37 } })
+    expect(await snapshotOf(page)).toMatchObject({ mapId: towerBossMapId, character: { level: 70 }, player: towerLookout })
     await expect(page.getByTestId('companion-slots')).toHaveText('名額 1 / 5')
   })
 }
 
 test('逆潮水道南端進回燈塔，走回水道仍在同一欄', async ({ page }) => {
-  const save = expedition('tower', 11, 1)
-  await loadSave(page, { ...save, player: { mapId: 'sluice', x: 23, y: 38 } })
-  await walkThroughPortal(page, { x: 23, y: 39 }, 'tower')
-  expect(await snapshotOf(page)).toMatchObject({ player: { x: 11, y: 1 }, deathGrade: 'danger' })
-  await walkThroughPortal(page, { x: 11, y: 0 }, 'sluice')
-  expect(await snapshotOf(page)).toMatchObject({ player: { x: 23, y: 38 }, deathGrade: 'danger' })
+  const enter = gateTo('sluice', 'tower')
+  const back = gateTo('tower', 'sluice')
+  const save = expedition('tower', enter.arrival.x, enter.arrival.y)
+  await loadSave(page, { ...save, player: { mapId: 'sluice', ...back.arrival } })
+  await walkThroughPortal(page, enter.at, 'tower')
+  expect(await snapshotOf(page)).toMatchObject({ player: enter.arrival, deathGrade: 'danger' })
+  await walkThroughPortal(page, back.at, 'sluice')
+  expect(await snapshotOf(page)).toMatchObject({ player: back.arrival, deathGrade: 'danger' })
 })

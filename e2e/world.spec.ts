@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dungeonLayoutVersion, saveVersion, continentLayoutVersion } from '../src/core/save'
+import { continentLayoutVersion, dungeonLayoutVersion, mineLayoutVersion, saveVersion, sluiceLayoutVersion, templeLayoutVersion, towerLayoutVersion } from '../src/core/save'
+import { landing } from '../src/core/test-places'
 import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills, fieldEntrance } from './support'
 import { world } from '../src/data/world'
 
@@ -21,6 +22,10 @@ const nearDungeonSave = {
   version: saveVersion,
   continentLayoutVersion,
   dungeonLayoutVersion,
+  mineLayoutVersion,
+  templeLayoutVersion,
+  sluiceLayoutVersion,
+  towerLayoutVersion,
   savedAt: '2026-12-01T08:00:00.000Z',
   character: { name: '阿水', classId: 'warden', level: 1, highestLevel: 1, exp: 0, unspentPoints: 0, essenceUsed: 0, hp: 110, mp: 34, attributes: { str: 14, dex: 10, con: 12, int: 8, spi: 8 }, satiety: 1000, reputation: 0, recoveryRecords: [], nextRecordId: 1 },
   player: { mapId: 'field', x: fieldSouthGate.x, y: fieldSouthGate.y + 1 },
@@ -161,13 +166,14 @@ test.describe('地城南端出口與第二據點餘燼渡', () => {
   })
 })
 
-for (const x of [11, 12]) {
-  test(`v8 舊角色存於熄燈聖殿南端第 ${x} 欄，讀回仍在同欄危險區，走到最南端不換場景`, async ({ page }) => {
-    // 這份舊存檔沒有經驗曲線版本，讀入時照舊移到內側一格。
-    await loadSave(page, { ...nearDungeonSave, version: 8, player: { mapId: 'temple', x, y: 51 } })
-    expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: { x, y: 50 }, deathGrade: 'danger' })
-    await walkTo(page, { x, y: 51 })
-    expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: { x, y: 51 }, deathGrade: 'danger' })
+for (const [offset, x] of [[0, 11], [1, 12]] as const) {
+  const tx = 47 + offset
+  test(`v8 舊角色存於熄燈聖殿南門第 ${x} 欄，搬回 1F 入口，南端已封成實牆`, async ({ page }) => {
+    const { templeLayoutVersion: _, ...old } = nearDungeonSave
+    await loadSave(page, { ...old, version: 8, player: { mapId: 'temple', x, y: 51 } })
+    expect(await inRegion(page)).toMatchObject({ mapId: 'temple', player: landing('canyon', 'temple'), deathGrade: 'danger' })
+    expect(world.maps.temple!.terrain[95]![tx]).toBe('building')
+    expect(world.maps.temple!.portals.filter(p => p.to === 'port')).toEqual([])
   })
 }
 

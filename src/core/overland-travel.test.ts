@@ -9,7 +9,7 @@ import { createGame } from './game'
 import { isWalkable, portalAt } from './map'
 import { toWorld, withOverland } from './overland'
 import { mulberry32 } from './random'
-import type { SaveData } from './save'
+import { parseSave, type SaveData } from './save'
 import { chebyshev } from './sight'
 import { gateTo } from './test-places'
 import { noGear } from './test-support'
@@ -107,7 +107,7 @@ it.each([
 
 it.each([
   ['field', 'dungeon'], ['field', 'dungeon', '南口'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
-  ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['dock', 'sluice'], ['dock', 'tower'], ['sluice', 'tower'],
+  ['wastes', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['temple', 'sanctum'], ['sanctum', 'altar'], ['dock', 'sluice'], ['sluice', 'cistern'], ['dock', 'tower'], ['sluice', 'tower'], ['tower', 'tower-2f'], ['tower-2f', 'tower-3f'], ['tower-3f', 'tower-4f'], ['tower-4f', 'tower-5f'], ['tower-5f', 'tower-6f'], ['tower-6f', 'tower-top'],
 ])('%s 與 %s %s的副本門雙向只換場一次，落在正確空間', (from: string, to: string, mouth?: string) => {
   // 同兩張圖之間有兩處門時，南口排在北口後面。
   const gate = (id: string, other: string) => {
@@ -292,20 +292,24 @@ it.each([13, 14])('從鹽風灘第 %i 欄走進引燈港只發現一次，不換
   expect(again.drainEvents().filter(e => e.type === 'settlement-discovered')).toEqual([])
 })
 
-it('聖殿南端的舊存檔保留 41 級任務、裝備和兩類重生倒數，撿得回原地的掉落物', () => {
+it('南門舊存檔保留 41 級任務、裝備和兩類重生倒數，經 parseSave 搬到 1F 入口就能撿回掉落物', () => {
   const old = zoneFixture('warden', 'dim-temple')
+  delete old.templeLayoutVersion
   const quests = { ...old.quests, 'warden-temple-wick': { state: 'active', kills: 0 } } as const
   const bossRespawns = { 'temple-boss': 32100, 'hunt-cinder-titan': 8765 }
   const loot = { kind: 'item', itemId: 'rusty-sword', quantity: 1, enhancement: 3 } as const
-  const game = arrive('temple', 11, 51, {
-    ...old, version: 8, quests, bossRespawns,
+  const entry = { x: 47, y: 1 }
+  const parsed = parseSave({
+    ...old, version: 8, player: { mapId: 'temple', x: 11, y: 51 }, quests, bossRespawns,
     groundItems: [{ mapId: 'temple', x: 11, y: 51, remainingMs: 7234, loot }],
-  })
+  }, classes, balanceGear)
+  if (!parsed.ok) throw new Error(parsed.detail ?? parsed.reason)
+  const game = arrive('temple', entry.x, entry.y, parsed.save)
   const restored = game.save(new Date())!
   expect(restored).toMatchObject({ version: 8, quests, bossRespawns, inventory: { equipment: old.inventory.equipment } })
   expect(game.dispatch({ type: 'pick-up', groundItemId: game.snapshot().groundItems[0].id })).toEqual({ ok: true })
   game.advance(300)
-  expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: { x: 11, y: 51 }, groundItems: [] })
+  expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: entry, groundItems: [] })
   expect(game.save(new Date())!.inventory.pack).toContainEqual({ itemId: 'rusty-sword', quantity: 1, enhancement: 3 })
 })
 

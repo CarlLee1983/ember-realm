@@ -69,7 +69,7 @@ describe('灰沼在大陸上的位置', () => {
     expect(start(patched('marsh', open({ x: 40, y: 60 })))).toThrow('灰沼被灰冠堡蓋住的格子')
     expect(start(patched('marsh', map => ({ ...map, monsterSpawns: [...map.monsterSpawns, { kind: 'marsh-frog', at: { x: 40, y: 60 } }] }))))
       .toThrow('灰沼被灰冠堡蓋住的格子')
-    expect(start(patched('marsh', map => ({ ...map, portals: [...map.portals, { at: { x: 40, y: 60 }, to: 'temple', arrival: { x: 11, y: 1 } }] }))))
+    expect(start(patched('marsh', map => ({ ...map, portals: [...map.portals, { at: { x: 40, y: 60 }, to: 'temple', arrival: baseWorld.maps.temple!.entrance! }] }))))
       .toThrow('灰沼被灰冠堡蓋住的格子')
   })
 
@@ -147,7 +147,7 @@ describe('灰沼的接口', () => {
 
   it('從爐火鎮穿過場景切換點仍走得到焦風峽谷首領與熄燈聖殿', () => {
     const reached = reachableAcrossSpaces(world)
-    for (const mapId of ['canyon', 'temple', 'marsh']) {
+    for (const mapId of ['canyon', 'altar', 'marsh']) {
       const space = world.outdoors![mapId] ? 'overland' : mapId
       expect(reached.has(space + ':' + key(at(mapId, huntWorld.maps[mapId]!.bossSpawns[0]!.at))), mapId).toBe(true)
     }

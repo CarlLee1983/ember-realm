@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import type { GameMap, Tile } from '../core/map'
-import { gradedTexture, vaultGrade } from './graded-texture'
+import { floorGrade, gradedTexture } from './graded-texture'
 import { depthOf, project, TILE } from './iso'
 import { propLight, type VaultProp } from './map-decor'
 
@@ -14,10 +14,16 @@ export function vaultRoad(map: GameMap): Tile[] {
   return Array.from({ length: to - from + 1 }, (_, i) => columns.map(x => ({ x, y: from + i }))).flat()
 }
 
-export function paintVaultRoad(ctx: CanvasRenderingContext2D, map: GameMap, stone?: HTMLImageElement) {
+export function paintVaultRoad(ctx: CanvasRenderingContext2D, map: GameMap, stone?: HTMLImageElement, id = 'vault') {
   const road = vaultRoad(map)
+  if (!road.length) return
   const xs = road.map(tile => tile.x), ys = road.map(tile => tile.y)
   const west = Math.min(...xs), east = Math.max(...xs), north = Math.min(...ys), south = Math.max(...ys)
+  const isCore = id === 'core'
+  const isAltar = id === 'altar'
+  const isCistern = id === 'cistern'
+  const tints = isCore ? ['#5c474099', '#4a3832a0', '#69524892'] : isAltar ? ['#2d212899', '#22181ea0', '#382a3292'] : isCistern ? ['#223c4899', '#192f3aa0', '#2b4a5892'] : ['#94849c8c', '#7f708e96', '#a394a882']
+  const trim = isCore ? '#d4824aba' : isAltar ? '#d4a64eba' : isCistern ? '#c29258ba' : '#c9a96a9c'
   for (const tile of road) {
     const at = project(tile)
     const seed = Math.abs(Math.imul(tile.x + 5, 73856093) ^ Math.imul(tile.y + 11, 19349663)) >>> 7
@@ -26,13 +32,13 @@ export function paintVaultRoad(ctx: CanvasRenderingContext2D, map: GameMap, ston
     // 換到格面座標：一格是 32×32 的方形。
     ctx.transform(1, .5, -1, .5, 0, -16)
     if (stone) ctx.drawImage(stone, seed % 320, (seed >>> 4) % 320, 160, 160, 0, 0, 32, 32)
-    ctx.fillStyle = ['#94849c8c', '#7f708e96', '#a394a882'][seed % 3]!
+    ctx.fillStyle = tints[seed % 3]!
     ctx.fillRect(0, 0, 32, 32)
     // 每格兩塊長石板，隔排錯開接縫。
     ctx.fillStyle = '#0d0914b0'
     ctx.fillRect(0, 0, 32, 1.4)
     ctx.fillRect(tile.y % 2 ? 11 : 21, 0, 1.4, 32)
-    ctx.fillStyle = '#e8dcf040'
+    ctx.fillStyle = isCore ? '#f0bc9634' : '#e8dcf040'
     ctx.fillRect(0, 1.4, 32, 1)
     // 外側緣石。
     for (const [outer, x, y, w, h] of [
@@ -40,11 +46,33 @@ export function paintVaultRoad(ctx: CanvasRenderingContext2D, map: GameMap, ston
       [tile.y === north, 0, 0, 32, 5], [tile.y === south, 0, 27, 32, 5],
     ] as const) {
       if (!outer) continue
-      ctx.fillStyle = '#171020e0'
+      ctx.fillStyle = isCore ? '#1c100de0' : '#171020e0'
       ctx.fillRect(x, y, w, h)
-      ctx.fillStyle = '#c9a96a9c'
+      ctx.fillStyle = trim
       ctx.fillRect(x + (w < h ? 2 : 0), y + (w < h ? 0 : 2), w < h ? 1.4 : w, w < h ? h : 1.4)
     }
+    ctx.restore()
+  }
+}
+
+/** 深井礦軌石砌主道的枕木與雙股鐵軌（沿 `road` 格繪製）。 */
+export function paintShaftRails(ctx: CanvasRenderingContext2D, map: GameMap) {
+  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+    if (map.terrain[y]![x] !== 'road') continue
+    const at = project({ x, y })
+    ctx.save()
+    ctx.translate(at.x, at.y)
+    ctx.transform(1, .5, -1, .5, 0, -16)
+    ctx.fillStyle = '#3b2b1ee0'
+    for (const tx of [2, 10, 18, 26]) ctx.fillRect(tx, 3, 4, 26)
+    ctx.fillStyle = '#604935a0'
+    for (const tx of [3, 11, 19, 27]) ctx.fillRect(tx, 4, 1.5, 24)
+    ctx.fillStyle = '#1b222ae6'
+    ctx.fillRect(0, 7, 32, 4)
+    ctx.fillRect(0, 21, 32, 4)
+    ctx.fillStyle = '#9bb6ccbb'
+    ctx.fillRect(0, 8, 32, 1.5)
+    ctx.fillRect(0, 22, 32, 1.5)
     ctx.restore()
   }
 }
@@ -93,15 +121,16 @@ function paintContact(ctx: CanvasRenderingContext2D, center: Tile, size: number)
 export function drawVaultFixture(
   scene: Phaser.Scene, contexts: readonly CanvasRenderingContext2D[], tile: Tile, size: number, path: VaultProp,
   add: (image: Phaser.GameObjects.Image, tiles: Tile[], lightKey: string) => void,
+  mapId = 'vault',
 ) {
   const [originX, originY, side] = fixtures[path]
   const center = { x: tile.x + (size - 1) / 2, y: tile.y + (size - 1) / 2 }
   const at = project(center)
   for (const ctx of contexts) {
     paintContact(ctx, center, size)
-    propLight(ctx, 'vault', path, center, size)
+    propLight(ctx, mapId, path, center, size)
   }
-  const image = scene.add.image(at.x, at.y, gradedTexture(scene, path, vaultGrade))
+  const image = scene.add.image(at.x, at.y, gradedTexture(scene, path, floorGrade(mapId)))
     .setOrigin(originX, originY).setDisplaySize(side, side).setDepth(depthOf(center))
   const tiles = Array.from({ length: size * size }, (_, i) => ({ x: tile.x + i % size, y: tile.y + Math.floor(i / size) }))
   add(image, tiles, path)

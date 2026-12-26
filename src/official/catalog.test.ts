@@ -112,8 +112,8 @@ it('戶外練功區的探路不寫座標，礦坑的座標與獵物所在格一�
     if (zone.maps.every(({ mapId }) => huntWorld.outdoors![mapId])) expect(route(zone.id), zone.id).not.toMatch(/[（(]\d/)
   }
   const archer = catalog.monsters.find(card => card.id === 'hunt-bone-archer')!
-  expect(archer.lines).toContainEqual(['獵場', '熄火礦坑 (24, 3)'])
-  expect(route('dead-mine')).toContain('（24, 3）')
+  expect(archer.lines).toContainEqual(['獵場', '熄火礦坑 (89, 89)'])
+  expect(route('dead-mine')).toContain('下樓口要走近才標示')
 })
 
 it('三位守衛指的是大陸上的走法', () => {

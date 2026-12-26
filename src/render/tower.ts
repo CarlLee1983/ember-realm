@@ -1,10 +1,10 @@
-import { towerLookout } from '../data/tower-map'
+import { towerLookout } from '../data/tower-top-map'
 import { project } from './iso'
 
 export const beaconLamps = [
-  { x: 12.2, y: 38.4, tilt: -.12, key: 'sea-lamp', size: 60 },
-  { x: 14.1, y: 38.4, tilt: -.07, key: 'sea-lamp', size: 62 },
-  { x: 18.1, y: 38.4, tilt: .09, key: 'sea-lamp', size: 65 },
+  { x: towerLookout.x - 2.8, y: towerLookout.y + 1.4, tilt: -.12, key: 'sea-lamp', size: 60 },
+  { x: towerLookout.x - .9, y: towerLookout.y + 1.4, tilt: -.07, key: 'sea-lamp', size: 62 },
+  { x: towerLookout.x + 3.1, y: towerLookout.y + 1.4, tilt: .09, key: 'sea-lamp', size: 65 },
 ]
 
 const sail = project({ x: towerLookout.x - .7, y: towerLookout.y + 7.5 })
@@ -53,8 +53,8 @@ export function paintOutlook(ctx: CanvasRenderingContext2D, boat: HTMLImageEleme
 }
 
 export const towerSigns = [
-  { x: 15, y: 28, key: 'blade', dy: -1 },
-  { x: 15, y: 32.5, key: 'sail', dy: 1 },
+  { x: towerLookout.x, y: 28, key: 'blade', dy: -1 },
+  { x: towerLookout.x, y: 32.5, key: 'sail', dy: 1 },
 ]
 
 /** 刻痕保留直立輪廓，外圈箭尖沿地圖的 y 軸指向塔心與海側。 */

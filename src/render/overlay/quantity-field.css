@@ -1,0 +1,24 @@
+#overlay .ic-count { display:flex; gap:4px; }
+#overlay .confirm-window .ic-count { margin-bottom:12px; }
+html:root[data-ui=b][data-style] #overlay .window .ic-count button { flex:none; min-width:32px; padding:0 6px; }
+html:root[data-ui=b][data-style] #overlay .window .ic-count button:disabled { color:#a08c70; border-color:#5a4530; background:#241811; cursor:not-allowed; }
+html:root[data-ui=b][data-style] #overlay .window .ic-count input {
+  box-sizing:border-box;
+  flex:1;
+  width:0;
+  min-width:0;
+  height:34px;
+  padding:0 4px;
+  border:1px solid #8f6a40;
+  color:#fff2d4;
+  background:#150c07;
+  font:600 16px/1 system-ui,sans-serif;
+  text-align:center;
+  appearance:textfield;
+  color-scheme:dark;
+}
+#overlay .ic-count input::-webkit-inner-spin-button { appearance:none; }
+
+@media (max-height:560px) {
+  html:root[data-ui=b][data-style] #overlay .window .item-card :is(.ic-count button,input) { min-height:28px; height:28px; }
+}

@@ -1,27 +1,26 @@
-import { currentLayout, keyLabels } from '../classic-keys'
+import { currentLayout } from '../classic-keys'
 import { buffItemHint } from '../buff-text'
-import { hotbarPages } from '../hotbar-page'
 import type { GameEvent } from '../../core/events'
 import { enhanceHint, enhanceMark, type EnhancePick } from './enhance-pick'
 import type { SaleDesk } from './shop-window'
 import type { VaultDesk } from './vault-window'
-import { emptyTile, gridCapacity } from './tile-grid'
+import { arrange, emptyTile, gridCapacity } from './tile-grid'
 import { itemUsage } from './stock-preview'
 import { tradeKey } from './vault-search'
 import { checkUse } from '../../core/consumables'
 import { bagWearWarning } from './bag-wear'
 import type { CharacterSnapshot } from '../../core/character'
 import type { Game } from '../../core/game'
-import { roundWeight, type InventorySnapshot, type PackEntrySnapshot } from '../../core/inventory'
+import { roundWeight, type InventorySnapshot, type PackEntrySnapshot, type PackRef } from '../../core/inventory'
 import { enhancedName, isStackable, slotIdOf, type ItemInfo } from '../../core/items'
 import { ammoSlotId } from '../../data/equipment'
 import { itemIcon } from '../art'
 import { describeEvent } from '../messages'
 import { carryReadout, kindLabels, lootHint, rarityLabels } from '../item-labels'
-import { confirmDialog } from './confirm-dialog'
+import { createBagActions } from './bag-actions'
+import { bagReorder, refAfterMove } from './bag-reorder'
 import { button, closeButton, el } from './dom'
 import { bonusText, nextStepText, scrollText, weaponPowerText } from './enhance-info'
-import { hotbarAssign } from './hotbar-assign'
 import { createItemCard } from './item-card'
 import { artIcon, itemName, itemTags, packKey } from './item-parts'
 import { enhanceClassLabels, learnStatusLabels, rejectMessages, statLabels } from './labels'
@@ -29,7 +28,7 @@ import { statChanges } from './stat-preview'
 import { claimSlot } from './window-slots'
 import './forge-bag.css'
 
-type Cell = { key: string; item: ItemInfo; quantity: number; entry: PackEntrySnapshot }
+type Cell = { key: string; ref: PackRef; item: ItemInfo; quantity: number; entry: PackEntrySnapshot }
 type Command = Parameters<Game['dispatch']>[0]
 type GearCallbacks = { open(slot?: string, index?: number): void; focus(slot: string, index: number): void }
 interface BagLinks {
@@ -49,6 +48,8 @@ function defaultIndex(inventory: InventorySnapshot, slot: string) {
   return Math.max(0, inventory.equipment[slot]?.indexOf(null) ?? 0)
 }
 
+const cellKey = ({ itemId, enhancement, nth }: PackRef) => `${itemId}-${enhancement}-${nth}`
+
 function deltas(changes: ReturnType<typeof statChanges>) {
   return changes.map(({ key, diff }) =>
     el('span', { class: diff > 0 ? 'gain' : 'loss' }, `${statLabels[key]} ${diff > 0 ? '+' : ''}${diff}`))
@@ -66,6 +67,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
   let frame = 0
   let shown = ''
   let cells: Cell[] = []
+  // 同一格沿用同一個節點，畫面更新時按到一半的點擊、焦點與拖放都不中斷。
+  let tiles = new Map<string, HTMLButtonElement>()
   let mode = ''
   // 同名裝備的賣單只記件數。優先標示玩家真正點過的那幾格。
   let marks: string[] = []
@@ -125,6 +128,42 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
   }
   grid.onscroll = dismiss
 
+  const actionsOf = createBagActions(root, game, { run, report })
+  // 拖放中的格子：資訊卡暫時讓開，放開後回來；放上快捷欄的不回來。
+  let dragged: { tile: HTMLButtonElement; hotbar: string } | undefined
+  const hotbarKeys = () => JSON.stringify(game.snapshot().hotbar.map(slot => slot && (slot.kind === 'skill' ? slot.skill.id : slot.item.id)))
+  const startMove = bagReorder(grid, {
+    cells: () => cells,
+    blocked: () => !!(enhance.pending() || sale() || vault()),
+    move(item, to) {
+      const chosen = cells.find(c => c.key === selected)?.ref
+      const { pack } = game.snapshot().inventory
+      const result = game.dispatch({ type: 'move-item', item, to })
+      if (!result.ok) return report(rejectMessages[result.reason], true)
+      // 同一種道具的第幾筆可能換了，選取要跟著原本那一件。
+      if (chosen) selected = cellKey(refAfterMove(pack, item, to, chosen))
+      report('')
+      shown = ''
+      sync()
+    },
+    report: text => report(text, true),
+  })
+  // 收尾不能只靠 dragend：Firefox 在來源格子被搬動後可能不發（Mozilla bug 460801）。
+  function endDrag() {
+    if (!dragged) return
+    // 放上快捷欄後卡片不回來；取消、沒成立或只是排序就恢復原本的卡片。
+    if (dragged.hotbar !== hotbarKeys()) inspecting = false
+    dragged = undefined
+    shown = ''
+  }
+  // 掛在 document 上：快捷欄與裝備格的放下也收得到，且排在它們處理完之後。
+  document.addEventListener('drop', () => {
+    endDrag()
+    if (panel.isConnected) sync()
+  })
+  // 原生拖放期間不會有 pointerdown，收到就表示拖放早已結束。
+  document.addEventListener('pointerdown', endDrag, true)
+
   function comparison(character: CharacterSnapshot, inventory: InventorySnapshot, { item, entry }: Cell) {
     const slot = slotIdOf(item)
     if (!slot) return
@@ -181,6 +220,7 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       const detail = use?.kind === 'restore' ? (use.hp ? '回復 HP ' + use.hp : '回復 MP ' + use.mp)
         : use?.kind === 'eat' ? '飽食度 +' + use.satiety : buffItemHint(item.id) || itemUsage(game, item) || kindLabels[item.kind]
       tip.append(el('div', {}, detail))
+      if (opensForms(item.id) && !trading) tip.append(el('strong', {}, '雙擊選擇變身形態'))
       if (use && !trading) tip.append(el('strong', { class: reason ? 'loss' : '' }, reason || '雙擊使用一' + unit(item.id)))
       if (item.enhanceClass && !trading) tip.append(el('strong', {}, '雙擊後點選要強化的裝備'))
     }
@@ -305,17 +345,13 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     const item = cell?.item
     const tile = Array.from(grid.querySelectorAll<HTMLButtonElement>('button')).find(node => node.dataset.key === selected)
     const store = vault()
-    if (!inspecting || !cell || !item || !tile) {
+    if (!inspecting || dragged?.tile.isConnected || !cell || !item || !tile) {
       if (card.contains(document.activeElement)) grid.focus({ preventScroll: true })
       return store && inspecting ? card.retire() : card.close()
     }
     if (store) return card.show(tile, store.card(item))
 
-    const focusAction = card.actions.contains(document.activeElement) ? document.activeElement?.getAttribute('aria-label') : null
-    const savedSlot = card.actions.dataset.previousKey === selected ? card.actions.querySelector('select')?.value : undefined
-    card.actions.dataset.previousKey = selected
     const lines: Node[] = []
-    const actions: Node[] = []
     const say = (text: string, attrs: Record<string, string> = {}) => lines.push(el('span', attrs, text))
     const { quantity, entry } = cell
     const name = enhancedName(item)
@@ -337,6 +373,7 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     }
     const hint = buffItemHint(item.id)
     if (hint) say(hint)
+    if (opensForms(item.id)) say('雙擊選擇變身形態')
     if (bonus) say(bonus, { 'data-testid': 'item-bonuses' })
     if (wear) {
       say(wear.wearing)
@@ -359,48 +396,12 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       say(learnStatusLabels[status] + '（' + requirement + '）', { 'data-testid': 'learn-status' })
     }
 
-    const primary = (text: string, label: string, command: Command, success: string) => {
-      const action = button(text, label, () => run(command, success))
-      action.className = 'ic-primary'
-      if (command.type === 'use-item' && reason && use?.kind !== 'restore') {
-        action.disabled = true
-        action.title = reason
-      }
-      if (command.type === 'equip' && warning) {
-        action.disabled = true
-        action.textContent = warning.label
-        action.title = warning.detail
-      }
-      actions.push(action)
-    }
-    if (!item.bound && !item.quest) {
-      const drop = button('丟棄', '丟棄' + name, () => confirmDialog(root, {
-        label: '確認丟棄', text: `確定丟棄「${name}」？道具掉在地上一段時間後會消失。`,
-        onConfirm: () => run({ type: 'drop', itemId: item.id, enhancement: item.enhancement }, '已丟棄 ' + name),
-      }))
-      actions.push(drop)
-    }
-    if (wear) primary(wear.current ? '換上' : '穿上', '穿上' + name, { type: 'equip', itemId: item.id, slot: wear.slot, index: wear.index, enhancement: item.enhancement }, '已穿上 ' + name)
-    if (item.kind === 'consumable') {
-      const assign = hotbarAssign(game, { kind: 'item', itemId: item.id }, name, text => report(text, !text.startsWith('已')))
-      actions.unshift(...assign)
-      const select = assign.find(node => node instanceof HTMLSelectElement)
-      if (select) {
-        const existing=game.snapshot().hotbar
-        const idx=existing.findIndex((entry,i)=>i>=hotbarPages.slotOf(0)&&i<=hotbarPages.slotOf(7)&&entry?.kind==='item'&&entry.item.id===item.id)
-        const available=existing.findIndex((entry,i)=>i>=hotbarPages.slotOf(0)&&i<=hotbarPages.slotOf(7)&&!entry)
-        Array.from(select.options).forEach((choice,i)=>{ choice.textContent=(i<8?'1':'2')+' · '+keyLabels()[i%8+4] })
-        if (savedSlot) select.value=savedSlot
-        else select.value=String(idx>=0?idx:available>=0?available:hotbarPages.slotOf(0))
-      }
-      primary('使用', '使用' + name, { type: 'use-item', itemId: item.id }, '已使用 ' + name)
-    }
-    card.show(tile, { icon: itemIcon(item.id), title, lines, actions })
-    if (focusAction) {
-      const nextFocus = Array.from(card.actions.children).find(node => node.getAttribute('aria-label') === focusAction)
-      if (nextFocus instanceof HTMLElement) nextFocus.focus({ preventScroll: true })
-      else tile.focus({ preventScroll: true })
-    }
+    const focused = card.actions.contains(document.activeElement)
+    const blocked = use?.kind === 'restore' ? '' : reason
+    card.show(tile, { icon: itemIcon(item.id), title, lines, actions: actionsOf(cell.key, { item, wear, blocked }) })
+    // 停用的按鈕會丟失焦點，接下來的 Tab 就會關掉背包。
+    const held = document.activeElement
+    if (focused && held instanceof HTMLButtonElement && held.disabled) card.focus()
   }
 
   /** 收卡後保留選取標示，之後的更新不會再把卡叫回來。 */
@@ -445,11 +446,16 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     report((marked ? '已移出賣單 ' : '已加入賣單 ') + enhancedName(item) + (marked || count === 1 ? '' : ' ×' + count))
   }
 
-  function makeTile(cell: Cell) {
-    const { item, quantity, key } = cell
+  const opensForms = (id: string) => game.enhancementRules.items[id]?.use?.kind === 'transform'
+
+  /** 格子節點會沿用，所以點擊時要重新查它現在代表的那一筆。 */
+  function makeTile({ item, key }: Cell) {
     const name = enhancedName(item)
     const slot = slotIdOf(item)
     const tile = button('', name, () => {
+      const cell = cells.find(c => c.key === key)
+      if (!cell) return
+      const { item } = cell
       if (enhance.pending()) {
         // 連點卷軸的餘下幾擊可能落在換到游標下的裝備。
         if (repeated) return
@@ -497,30 +503,30 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     tile.dataset.key = key
     tile.dataset.testid = 'pack-item'
     tile.append(artIcon(itemIcon(item.id)))
-    if (quantity > 1) tile.append(el('b', {}, String(quantity)))
     if (item.enhancement) tile.append(el('small', {}, '+' + item.enhancement))
     // 補位也會觸發 mouseenter，等游標實際移動才預覽下一件。
     tile.onmousemove = () => { if (anchor !== tile) peek(tile, key) }
     tile.onfocus = () => peek(tile, key)
     tile.onmouseleave = tile.onblur = () => { if (anchor === tile) dismiss() }
-    tile.ondragend = dismiss
-    if (item.kind === 'consumable') {
-      tile.draggable = true
-      tile.ondragstart = event => {
-        dismiss()
-        closeCard()
-        event.dataTransfer?.setData('application/x-ember-slot', JSON.stringify({ kind: 'item', itemId: item.id }))
-      }
+    tile.ondragend = () => {
+      dismiss()
+      endDrag()
+      sync()
     }
-    if (slot && callbacks) {
-      tile.draggable = true
-      tile.ondragstart = event => {
-        closeCard()
+    tile.ondragstart = event => {
+      const cell = cells.find(c => c.key === key)
+      if (!cell) return
+      dismiss()
+      dragged = { tile, hotbar: hotbarKeys() }
+      card.close()
+      startMove(event, cell.ref)
+      if (item.kind === 'consumable') event.dataTransfer?.setData('application/x-ember-slot', JSON.stringify({ kind: 'item', itemId: item.id }))
+      if (slot) {
         peek(tile, key, true)
         event.dataTransfer?.setData('application/x-ember-gear', JSON.stringify({ itemId: item.id, enhancement: item.enhancement, slot }))
       }
     }
-    if (slot || supply(item.id) || item.enhanceClass) tile.ondblclick = () => {
+    if (slot || supply(item.id) || item.enhanceClass || opensForms(item.id)) tile.ondblclick = () => {
       if (picked || enhance.pending() || sale() || vault() || selected !== key || !tile.isConnected) return
       const character = game.snapshot().character
       if (!character) return
@@ -529,6 +535,13 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       card.actions.querySelector<HTMLButtonElement>('.ic-primary')?.click()
     }
     return tile
+  }
+
+  function paintQuantity(tile: HTMLButtonElement, quantity: number) {
+    let badge = tile.querySelector('b')
+    if (quantity <= 1) return badge?.remove()
+    if (!badge) tile.insertBefore(badge = el('b'), tile.querySelector('small'))
+    badge.textContent = String(quantity)
   }
 
   /** 賣單裡每種道具有幾件，就亮幾格；點過的優先，其餘依背包順序。 */
@@ -557,7 +570,7 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       else delete tile.dataset.sale
       if (store?.ban(cell.item)) tile.dataset.vault = 'blocked'
       else delete tile.dataset.vault
-      tile.draggable = !scroll && !desk && (cell.item.kind === 'consumable' || !!slotIdOf(cell.item))
+      tile.draggable = !scroll && !desk && (!store || cell.item.kind === 'consumable' || !!slotIdOf(cell.item))
       tile.setAttribute('aria-pressed', String(!scroll && (sold ? sold.has(cell.key) : cell.key === selected)))
     })
   }
@@ -598,7 +611,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
       const base = `${entry.item.id}-${entry.item.enhancement}`
       const occurrence = occurrences.get(base) ?? 0
       occurrences.set(base, occurrence + 1)
-      return { key: `${base}-${occurrence}`, entry, item: entry.item, quantity: entry.quantity }
+      const ref = { itemId: entry.item.id, enhancement: entry.item.enhancement, nth: occurrence }
+      return { key: cellKey(ref), ref, entry, item: entry.item, quantity: entry.quantity }
     })
     filter.hidden = !!target || !!scroll
     // 開裝備視窗會取代左邊的商店或倉庫，這時不提供。
@@ -619,14 +633,20 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     if (gridKey !== signature) {
       gridKey = signature
       // 鍵盤游標可離開目前預覽的道具。喝快捷藥水時保留原格，消失時不代選相鄰格。
-      const focusedKey = grid.querySelector<HTMLButtonElement>('button:focus')?.dataset.key
+      const focused = grid.querySelector<HTMLButtonElement>('button:focus')
       const scrollTop = grid.scrollTop
-      grid.replaceChildren(...cells.map(makeTile))
-      for (let i = cells.length; i < slots; i++) grid.append(emptyTile())
+      tiles = new Map(cells.map(cell => {
+        const tile = tiles.get(cell.key) ?? makeTile(cell)
+        paintQuantity(tile, cell.quantity)
+        return [cell.key, tile]
+      }))
+      const empties = Array.from(grid.querySelectorAll<HTMLElement>(':scope > span'))
+      arrange(grid, [...tiles.values(), ...Array.from({ length: Math.max(0, slots - cells.length) }, (_, i) => empties[i] ?? emptyTile())])
       grid.scrollTop = scrollTop
-      if (focusedKey) {
-        const focus = Array.from(grid.querySelectorAll('button')).find(b => b.dataset.key === focusedKey) ?? grid
-        focus.focus({ preventScroll: true })
+      if (focused) {
+        // 移動節點會丟焦點；那一格不在了就退到格子區。
+        const home = focused.isConnected ? focused : grid
+        home.focus({ preventScroll: true })
         dismiss()
       }
     }
@@ -692,6 +712,8 @@ export function createForgeBag(root: HTMLElement, game: Game, { openReset, openF
     const requested = gearTarget(slot, index)
     if (!requested) return
     if (source === 'drop') {
+      // 拖的是選中那件就清掉選取，和按鈕穿上一致；同名的下一件才不會頂上來。
+      if (dragged?.tile.dataset.key === selected) selected = undefined
       // 拖放指定的戒指格沿用到下一次替換，其他道具仍保留選取和捲動位置。
       if (target) target = requested
       else if (slot === 'ring') preferred = requested

@@ -16,8 +16,8 @@ ADDRESS = ("127.0.0.1", 46200)
 HOST = "%s:%d" % ADDRESS
 URL = f"http://{HOST}/"
 TYPES = {"html": "text/html; charset=utf-8", "js": "text/javascript",
-         "css": "text/css", "png": "image/png", "ogg": "audio/ogg"}
-MEDIA = re.compile(r"(?:(?:art|detail|frames|frames-hd|illustrations|motion|reactions)/[\w-]+/[\w-]+\.png|sigils/[\w-]+\.png|audio/(?:(?:strikes|spells)/)?[\w-]+\.ogg)", re.ASCII)
+         "css": "text/css", "png": "image/png", "webp": "image/webp", "ogg": "audio/ogg"}
+MEDIA = re.compile(r"(?:(?:art|detail|frames|frames-hd|illustrations|motion|reactions)/[\w-]+/[\w-]+\.png|sigils/[\w-]+\.png|detail/caves/[\w-]+/[\w-]+\.(?:webp|png)|audio/(?:(?:strikes|spells)/)?[\w-]+\.ogg)", re.ASCII)
 BUNDLE = re.compile(r"assets/index-[\w-]+\.(?:js|css)", re.ASCII)
 
 

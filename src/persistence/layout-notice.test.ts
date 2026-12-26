@@ -10,6 +10,10 @@ import { createSaveStore, rosterStorageKey, saveStorageKey, type SaveStore } fro
 
 const layouts = [
   { title: '地城格局', notice: 'dungeon-layout-moved', mapId: 'dungeon', entrance: landing('field', 'dungeon') },
+  { title: '熄火礦坑格局', notice: 'dungeon-layout-moved', mapId: 'mine', entrance: mapOf(huntWorld, 'mine').entrance! },
+  { title: '熄燈聖殿格局', notice: 'dungeon-layout-moved', mapId: 'temple', entrance: mapOf(huntWorld, 'temple').entrance! },
+  { title: '逆潮水道格局', notice: 'dungeon-layout-moved', mapId: 'sluice', entrance: mapOf(huntWorld, 'sluice').entrance! },
+  { title: '回燈塔格局', notice: 'dungeon-layout-moved', mapId: 'tower', entrance: mapOf(huntWorld, 'tower').entrance! },
   { title: '大陸地形', notice: 'continent-layout-moved', mapId: 'field', entrance: mapOf(huntWorld, 'field').entrance! },
 ] as const
 

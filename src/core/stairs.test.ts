@@ -112,6 +112,24 @@ describe('找到下樓口', () => {
     expect(game.snapshot().foundStairs).toEqual([])
   })
 
+  it('標示 stairsDirection: up 的探索樓口：8 格內發現時帶 direction: up，並能存出再讀回', () => {
+    const upStairs: Portal = { at: { x: 15, y: 1 }, to: 'lower', arrival: { x: 1, y: 0 }, stairsDown: true, stairsDirection: 'up' }
+    const world = stairsWorld({ stairs: [upStairs] })
+    const game = createGameWithCharacter(world, { monsterKinds: kinds })
+
+    const events = walk(game, 7, 1)
+
+    expect(events.filter(event => event.type === 'stairs-found' || event.type === 'save-due')).toEqual([
+      { type: 'stairs-found', mapId: 'upper', to: 'lower', name: '下層', direction: 'up' },
+      { type: 'save-due' },
+    ])
+    const save = saveOf(game)
+    expect(save.foundStairs).toEqual(['upper'])
+    const loaded = load(save, world)
+    expect(loaded.snapshot().foundStairs).toEqual(['upper'])
+    expect(found(collect(loaded, STEP_MS))).toEqual([])
+  })
+
   it('判定不取用亂數', () => {
     let calls = 0
     const game = createGameWithCharacter(stairsWorld(), { monsterKinds: kinds, random: () => { calls++; return 0.5 } })

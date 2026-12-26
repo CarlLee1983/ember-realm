@@ -4,7 +4,7 @@ import { world } from '../data/world'
 import { bossArchArt, bossArchArtScale } from '../data/boss-arch-art'
 import { houndTrial } from '../dev-trials'
 import { bakedAlpha } from './baked-png'
-import { bossArch, drawBossArch, hasBossArch } from './boss-arch'
+import { bossArch, bossArches, drawBossArch, hasBossArch } from './boss-arch'
 import { dungeonWalls, glazeTint } from './dungeon-terrain'
 import { obscuresActor } from './map-decor'
 import { depthOf, project } from './iso'
@@ -133,4 +133,73 @@ test('拱門正面挖空到拱頂、上方是不透明的石材，高度照定�
   // 右拱腳朝東的側面也在圖裡：門樓東緣比右邊牆格的格心再外半格。
   const side = project({ x: right + 1.5, y: row })
   expect([20, 60, 100, 130].map(z => alpha(side.x - 2, side.y - z))).toEqual([255, 255, 255, 255])
+})
+
+test('熔核監工層首領拱門跨在 (61,16) 寬四格開口，兩側拱腳壓低並用 core 色調', () => {
+  const core = world.maps.core!
+  const spec = bossArches.core!
+  expect(hasBossArch('core', core)).toBe(true)
+  expect([spec.at.x - 1, spec.at.x, spec.at.x + spec.width - 1, spec.at.x + spec.width].map(x => isWalkable(core, { x, y: spec.at.y }))).toEqual([false, true, true, false])
+  const walls = dungeonWalls(core, 'core')
+  const under = walls.filter(wall => wall.y === spec.at.y && (wall.x === spec.at.x - 1 || wall.x === spec.at.x + spec.width))
+  expect(under.map(wall => [wall.height, wall.torch, wall.alcove, wall.pilaster, wall.prop])).toEqual(Array(2).fill([8, undefined, undefined, undefined, undefined]))
+  const pieces: number[] = []
+  const scene = {
+    textures: { get: () => ({ has: () => false, add: () => {} }) },
+    add: {
+      image: () => {
+        const image = { setOrigin: () => image, setDisplaySize: () => image, setDepth: () => image, setScale: () => image, setTint: (t: number) => (pieces.push(t), image) }
+        return image
+      },
+    },
+  }
+  drawBossArch(scene as never, glazeTint('core'), () => {}, 'core')
+  expect(pieces.length).toBeGreaterThan(0)
+  expect(pieces.every(t => t === glazeTint('core'))).toBe(true)
+})
+
+test('殘燼聖壇首領拱門跨在 (61,16) 寬四格開口，兩側拱腳壓低並用 altar 色調', () => {
+  const altar = world.maps.altar!
+  const spec = bossArches.altar!
+  expect(hasBossArch('altar', altar)).toBe(true)
+  expect([spec.at.x - 1, spec.at.x, spec.at.x + spec.width - 1, spec.at.x + spec.width].map(x => isWalkable(altar, { x, y: spec.at.y }))).toEqual([false, true, true, false])
+  const walls = dungeonWalls(altar, 'altar')
+  const under = walls.filter(wall => wall.y === spec.at.y && (wall.x === spec.at.x - 1 || wall.x === spec.at.x + spec.width))
+  expect(under.map(wall => [wall.height, wall.torch, wall.alcove, wall.pilaster, wall.prop])).toEqual(Array(2).fill([8, undefined, undefined, undefined, undefined]))
+  const pieces: number[] = []
+  const scene = {
+    textures: { get: () => ({ has: () => false, add: () => {} }) },
+    add: {
+      image: () => {
+        const image = { setOrigin: () => image, setDisplaySize: () => image, setDepth: () => image, setScale: () => image, setTint: (t: number) => (pieces.push(t), image) }
+        return image
+      },
+    },
+  }
+  drawBossArch(scene as never, glazeTint('altar'), () => {}, 'altar')
+  expect(pieces.length).toBeGreaterThan(0)
+  expect(pieces.every(t => t === glazeTint('altar'))).toBe(true)
+})
+
+test('深閘閥室首領拱門跨在 (53,16) 寬四格開口，兩側拱腳壓低並用 cistern 色調', () => {
+  const cistern = world.maps.cistern!
+  const spec = bossArches.cistern!
+  expect(hasBossArch('cistern', cistern)).toBe(true)
+  expect([spec.at.x - 1, spec.at.x, spec.at.x + spec.width - 1, spec.at.x + spec.width].map(x => isWalkable(cistern, { x, y: spec.at.y }))).toEqual([false, true, true, false])
+  const walls = dungeonWalls(cistern, 'cistern')
+  const under = walls.filter(wall => wall.y === spec.at.y && (wall.x === spec.at.x - 1 || wall.x === spec.at.x + spec.width))
+  expect(under.map(wall => [wall.height, wall.torch, wall.alcove, wall.pilaster, wall.prop])).toEqual(Array(2).fill([8, undefined, undefined, undefined, undefined]))
+  const pieces: number[] = []
+  const scene = {
+    textures: { get: () => ({ has: () => false, add: () => {} }) },
+    add: {
+      image: () => {
+        const image = { setOrigin: () => image, setDisplaySize: () => image, setDepth: () => image, setScale: () => image, setTint: (t: number) => (pieces.push(t), image) }
+        return image
+      },
+    },
+  }
+  drawBossArch(scene as never, glazeTint('cistern'), () => {}, 'cistern')
+  expect(pieces.length).toBeGreaterThan(0)
+  expect(pieces.every(t => t === glazeTint('cistern'))).toBe(true)
 })

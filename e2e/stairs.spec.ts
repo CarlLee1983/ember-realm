@@ -96,7 +96,7 @@ test('廢爐鍛坊的 2×3 下樓口也要走近看到才標出', async ({ page 
 })
 
 // 嵌牆樓口的門樓與石階不能攔下點擊：從正前方點任一欄的切換點都要換層。
-for (const mapId of ['dungeon', 'foundry', 'crypt', 'vault'] as const) {
+for (const mapId of ['dungeon', 'foundry', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'sluice', 'cistern', 'tower', 'tower-2f', 'tower-3f', 'tower-4f', 'tower-5f', 'tower-6f', 'tower-top'] as const) {
   for (const { rows, at, to } of stairwells(huntWorld.maps[mapId], mapId)) {
     for (const [column, dx] of [['左欄', 0], ['右欄', 1]] as const) {
       test(mapId + ' 往 ' + to + ' 的嵌牆樓口：點' + column + '的切換點走得上去', async ({ page }) => {
@@ -107,4 +107,52 @@ for (const mapId of ['dungeon', 'foundry', 'crypt', 'vault'] as const) {
       })
     }
   }
+}
+
+for (const [label, mapId, from, to, nextName] of [
+  ['熄火礦坑 1F', 'mine', 'wastes', 'shaft', '深井礦軌'],
+  ['深井礦軌 2F', 'shaft', 'mine', 'core', '熔核監工層'],
+  ['熄燈聖殿 1F', 'temple', 'canyon', 'sanctum', '暗燭迴廊'],
+  ['暗燭迴廊 2F', 'sanctum', 'temple', 'altar', '殘燼聖壇'],
+  ['逆潮水道 1F', 'sluice', 'dock', 'cistern', '深閘閥室'],
+] as const) {
+  test(`${label} 的 2×3 下樓口也要走近看到才標出`, async ({ page }) => {
+    const map = huntWorld.maps[mapId]
+    const gate = gateTo(mapId, to).at
+    const route = routeOf(map, landing(from, mapId), gate)
+    const cells = map.portals.filter(portal => portal.to === to)
+    const seen = route.findIndex(tile => cells.some(cell => canSee(map, tile, cell.at, stairsSightRange)))
+    await loadSave(page, wardenSave({ player: { mapId, ...route[seen - 2] } }))
+    const minimap = page.getByRole('region', { name: '小地圖' })
+    await expect(minimap.getByText(nextName)).toHaveCount(0)
+
+    await clickTile(page, await worldPoint(page, mapId, route[seen]))
+
+    await expect(page.getByRole('log', { name: '訊息欄' })).toContainText(`已找到通往${nextName}的下樓口`)
+    await expect(minimap.getByText(nextName)).toHaveCount(1)
+  })
+}
+
+for (const [label, mapId, from, to, nextName] of [
+  ['回燈塔 1F', 'tower', 'sluice', 'tower-2f', '折射鏡廊'],
+  ['逆光石階 4F', 'tower-4f', 'tower-3f', 'tower-5f', '侍衛窄橋'],
+] as const) {
+  test(`${label} 的 2×1 上樓口也要走近看到才標出，並顯示上樓口文案`, async ({ page }) => {
+    const map = huntWorld.maps[mapId]
+    const gate = gateTo(mapId, to).at
+    const route = routeOf(map, landing(from, mapId), gate)
+    const cells = map.portals.filter(portal => portal.to === to)
+    const seen = route.findIndex(tile => cells.some(cell => canSee(map, tile, cell.at, stairsSightRange)))
+    await loadSave(page, wardenSave({ player: { mapId, ...route[seen - 2] } }))
+    const minimap = page.getByRole('region', { name: '小地圖' })
+    await expect(minimap.getByText(nextName)).toHaveCount(0)
+    const atlas = await openAtlas(page)
+    await expect(atlas.getByRole('button', { name: '上樓口：尚未找到' })).toBeDisabled()
+    await page.keyboard.press('Escape')
+
+    await clickTile(page, await worldPoint(page, mapId, route[seen]))
+
+    await expect(page.getByRole('log', { name: '訊息欄' })).toContainText(`已找到通往${nextName}的上樓口`)
+    await expect(minimap.getByText(nextName)).toHaveCount(1)
+  })
 }

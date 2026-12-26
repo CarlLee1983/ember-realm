@@ -6,7 +6,7 @@ import { brickBacking } from './brick-edge'
 import { CaveGround, braziersOf, contactShadow, deepPattern, groundTiles, paintCaveGround, showGround } from './cave'
 import { isoMatrix } from './cave-rock'
 import { caveZone, isMixedFloor } from './cave-zone'
-import { cryptGrade, gradedTexture } from './graded-texture'
+import { floorGrade, gradedTexture } from './graded-texture'
 import type { View } from './ground-pieces'
 import { depthOf, project, TILE } from './iso'
 import { groundBounds } from './map-decor'
@@ -66,7 +66,7 @@ export function standOnCave(scene: Phaser.Scene, id: CaveId, path: string, cente
   const at = project(center)
   const width = TILE.width * size
   const graded = isMixedFloor(id)
-  const image = scene.add.image(at.x, at.y, graded ? gradedTexture(scene, path, cryptGrade) : path)
+  const image = scene.add.image(at.x, at.y, graded ? gradedTexture(scene, path, floorGrade(id)) : path)
     .setDisplaySize(width, width).setOrigin(.5, .74).setDepth(depthOf(center))
   if (!graded) image.setTint(caveFloor(id).tint)
   return {

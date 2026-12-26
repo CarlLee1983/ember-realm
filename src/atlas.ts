@@ -199,10 +199,12 @@ export function mountAtlas(game: Game, trigger: HTMLButtonElement): void {
         walk.className = 'depart'
         places.append(walk)
       }
-      const unfound = shown.length < connectionsFrom(world,id).length
-      if (exitCount || unfound) heading(places,'出口')
-      if (unfound) {
-        const row = button('下樓口：尚未找到',() => {})
+      const shownKeys = new Set(shown.map(portal => `${portal.to}:${portal.at.x},${portal.at.y}`))
+      const hidden = connectionsFrom(world, id).filter(portal => !shownKeys.has(`${portal.to}:${portal.at.x},${portal.at.y}`))
+      if (exitCount || hidden.length > 0) heading(places,'出口')
+      if (hidden.length > 0) {
+        const label = hidden.some(portal => portal.stairsDirection === 'up') ? '上樓口：尚未找到' : '下樓口：尚未找到'
+        const row = button(label,() => {})
         row.disabled = true
         row.className = 'exit unfound'
         places.append(row)

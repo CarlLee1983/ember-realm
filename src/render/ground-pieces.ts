@@ -22,7 +22,7 @@ const piece = (offset: number, offsetY: number, width: number, height: number): 
   ({ offset, offsetY, width, height, pixelWidth: width * 1.5, pixelHeight: height * 1.5 })
 
 /**
- * 邊長 72 格起、或整片畫布超過 1600 萬像素（瘦長的圖）的地圖整片外接矩形太耗記憶體：只建立蓋得到菱形地面的小塊，各自繪製。
+ * 邊長 72 格起、或整片畫布超過 1600 萬像素（瘦長或 52×52 以上）的地圖整片外接矩形太耗記憶體：只建立蓋得到菱形地面的小塊，各自繪製。
  * 回傳空陣列表示這張圖照 `groundBounds` 的整條畫布繪製。
  */
 export function groundPieces(map: GameMap): Piece[] {

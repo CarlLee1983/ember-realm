@@ -108,7 +108,7 @@ export function describeEvent(event: GameEvent, monsterName: (id: number) => str
     case 'settlement-discovered':
       return plain(`發現據點：${event.name}`)
     case 'stairs-found':
-      return plain(`已找到通往${event.name}的下樓口`)
+      return plain(`已找到通往${event.name}的${event.direction === 'up' ? '上' : '下'}樓口`)
     case 'dungeon-layout-moved':
       return plain('地城格局已改變，你回到了本層入口')
     case 'continent-layout-moved':

@@ -87,8 +87,8 @@ describe('折桅船塢在大陸上', () => {
 
 describe('獨立場景的進出', () => {
   it('水道與回燈塔相通的門保留', () => {
-    expect(gates('sluice', 'tower').map(p => [p.at, p.arrival])).toEqual([[{ x: 23, y: 39 }, { x: 11, y: 1 }], [{ x: 24, y: 39 }, { x: 12, y: 1 }]])
-    expect(gates('tower', 'sluice').map(p => [p.at, p.arrival])).toEqual([[{ x: 11, y: 0 }, { x: 23, y: 38 }], [{ x: 12, y: 0 }, { x: 24, y: 38 }]])
+    expect(gates('sluice', 'tower').map(p => [p.at, p.arrival])).toEqual([[{ x: 39, y: 79 }, { x: 31, y: 1 }], [{ x: 40, y: 79 }, { x: 32, y: 1 }]])
+    expect(gates('tower', 'sluice').map(p => [p.at, p.arrival])).toEqual([[{ x: 31, y: 0 }, { x: 39, y: 78 }], [{ x: 32, y: 0 }, { x: 40, y: 78 }]])
   })
 
   it.each(['sluice', 'tower'])('船塢進 %s 再走回原處，各換一次場景', scene => {
@@ -104,12 +104,12 @@ describe('獨立場景的進出', () => {
     expect(calm.drainEvents().filter(e => e.type === 'map-changed').map(e => e.mapId)).toEqual([scene, 'dock'])
   })
 
-  it('舊存檔站在塔 (10,1) 載入後仍留在塔內，走回主橋也不換場景', () => {
-    // 票 23：(10,1) 改版前是一般橋面，改版後是回船塢的切換點；載入時挪到旁邊的橋面。
-    const calm = arrive('tower', { x: 10, y: 1 })
+  it('舊存檔站在塔西棧橋出口 (1,31) 載入後仍留在塔內，走回棧橋也不換場景', () => {
+    // (1,31) 是回船塢的切換點；載入時挪到旁邊的棧橋面。
+    const calm = arrive('tower', { x: 1, y: 31 })
     calm.advance(500)
-    expect(calm.snapshot()).toMatchObject({ mapId: 'tower', player: { x: 11, y: 1 } })
-    walkTo(calm, { x: 11, y: 3 })
+    expect(calm.snapshot()).toMatchObject({ mapId: 'tower', player: { x: 1, y: 30 } })
+    walkTo(calm, { x: 4, y: 31 })
     expect(calm.snapshot().mapId).toBe('tower')
     expect(calm.drainEvents().filter(e => e.type === 'map-changed')).toEqual([])
   })

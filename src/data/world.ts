@@ -16,8 +16,17 @@ import { portMap } from './port-map'
 import { shoalMap } from './shoal-map'
 import { dockMap } from './dock-map'
 import { sluiceMap } from './sluice-map'
+import { cisternMap } from './cistern-map'
 import { towerMap } from './tower-map'
+import { tower2fMap } from './tower-2f-map'
+import { tower3fMap } from './tower-3f-map'
+import { tower4fMap } from './tower-4f-map'
+import { tower5fMap } from './tower-5f-map'
+import { tower6fMap } from './tower-6f-map'
+import { towerTopMap } from './tower-top-map'
 import { templeMap } from './temple-map'
+import { sanctumMap } from './sanctum-map'
+import { altarMap } from './altar-map'
 import { townMap } from './town-map'
 import { trainingZones } from './zones'
 import { wastesMap } from './wastes-map'
@@ -29,7 +38,7 @@ import { wastesWestMap } from './wastes-west-map'
  * 新遊戲從第一個據點（城鎮）開始，回城與死亡重生去所在練功區綁定的據點（見 src/data/zones.ts）。
  */
 export const world: World = {
-  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, foundry: foundryMap, ferry: ferryMap, wastes: wastesMap, 'wastes-west': wastesWestMap, mine: mineMap, shaft: shaftMap, core: coreMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, tower: towerMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
+  maps: { town: townMap, field: fieldMap, dungeon: dungeonMap, foundry: foundryMap, ferry: ferryMap, wastes: wastesMap, 'wastes-west': wastesWestMap, mine: mineMap, shaft: shaftMap, core: coreMap, keep: keepMap, marsh: marshMap, canyon: canyonMap, temple: templeMap, sanctum: sanctumMap, altar: altarMap, port: portMap, shoal: shoalMap, dock: dockMap, sluice: sluiceMap, cistern: cisternMap, tower: towerMap, 'tower-2f': tower2fMap, 'tower-3f': tower3fMap, 'tower-4f': tower4fMap, 'tower-5f': tower5fMap, 'tower-6f': tower6fMap, 'tower-top': towerTopMap, highlands: highlandsMap, crypt: cryptMap, vault: vaultMap },
   outdoors: {
     // 大陸座標。
     town: { x: 90, y: 4 }, field: { x: 60, y: 24 }, highlands: { x: 132, y: 0 },

@@ -35,8 +35,8 @@ it('保留原有 133 種怪物並加入海岸 22 種與地城 5 種，44 種卷�
   expect(hunts.map(h => h.formId).sort()).toEqual(Object.keys(forms).filter(id => forms[id].tier).sort())
   expect(huntForm('hunt-ember-dance')).toBeUndefined()
   expect(huntForm('ash-wolf')).toBeUndefined()
-  expect(Object.keys(huntWorld.maps)).toHaveLength(22)
-  expect(new Set(hunts.map(h => h.mapId))).toEqual(new Set(['field', 'highlands', 'dungeon', 'foundry', 'crypt', 'wastes', 'mine', 'shaft', 'core', 'marsh', 'canyon', 'vault', 'temple']))
+  expect(Object.keys(huntWorld.maps)).toHaveLength(31)
+  expect(new Set(hunts.map(h => h.mapId))).toEqual(new Set(['field', 'highlands', 'dungeon', 'foundry', 'crypt', 'wastes', 'mine', 'shaft', 'core', 'marsh', 'canyon', 'vault', 'temple', 'sanctum', 'altar']))
   for (const [id, map] of Object.entries(world.maps)) {
     const additions = hunts.filter(h => h.mapId === id)
     const spawns = huntWorld.maps[id].monsterSpawns
@@ -118,9 +118,9 @@ it.each([
 })
 
 it('燼巨沿用原重生計時，從峽谷走到聖殿南端不會撞上化身獵物', () => {
+  expect(huntWorld.maps.altar.monsterSpawns.find(s => s.kind === 'hunt-cinder-titan')?.timerId).toBe('hunt-cinder-titan')
   const temple = huntWorld.maps.temple
   const spawns = temple.monsterSpawns.filter(spawn => spawn.timerId)
-  expect(spawns.find(s => s.kind === 'hunt-cinder-titan')?.timerId).toBe('hunt-cinder-titan')
   const finder = new Pathfinder(temple, { avoidPortals: true })
   const starts = huntWorld.maps.canyon.portals.filter(p => p.to === 'temple')
   expect(starts).toHaveLength(2)

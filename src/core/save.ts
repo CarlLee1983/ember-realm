@@ -24,6 +24,10 @@ export const saveVersion = 8
 export const experienceCurveVersion = 2
 export const dungeonLayoutVersion = 2
 export const continentLayoutVersion = 1
+export const mineLayoutVersion = 1
+export const templeLayoutVersion = 1
+export const sluiceLayoutVersion = 1
+export const towerLayoutVersion = 1
 
 // 正式配備最輕 0.5，負重上限約 800。預留換裝、掉落與舊存檔餘裕，
 // 防止少數合併紀錄在還原背包或拾取時展開成巨型陣列。倉庫另按實際格數檢查。
@@ -134,6 +138,11 @@ const saveObjectFor = (classes: Classes) =>
     experienceCurveVersion: z.literal(experienceCurveVersion).optional(),
     /** 沒有這個欄位的存檔，地城座標還是舊格局的，讀入時搬到入口（見 parseSave）。 */
     dungeonLayoutVersion: z.literal(dungeonLayoutVersion).optional(),
+    /** 沒有這個欄位的存檔，熄火礦坑三層座標還是舊格局的，讀入時搬到入口（見 parseSave）。 */
+    mineLayoutVersion: z.literal(mineLayoutVersion).optional(),
+    templeLayoutVersion: z.literal(templeLayoutVersion).optional(),
+    sluiceLayoutVersion: z.literal(sluiceLayoutVersion).optional(),
+    towerLayoutVersion: z.literal(towerLayoutVersion).optional(),
     /** 這個角色被搬過、還沒看到提示；提示事件被取走後寫出的存檔就不再帶它。名冊會把其他角色原樣寫回，所以要跟著角色存。 */
     layoutMoveNotice: z.literal(true).optional(),
     /** 沒有這個欄位的存檔，野外座標還是改成大陸之前的，讀入時搬到該區入口（見 parseSave）。 */
@@ -257,13 +266,17 @@ export type SaveParseResult =
 
 const versionProbe = z.object({ version: z.int() })
 
-// 海岸開放前，聖殿最南兩格可停留、記點或留下物品；更早的舊紀錄仍照當時的做法移到內側一格。
+// 海岸開放前，聖殿最南兩格可停留、記點或留下物品；更早的舊紀錄仍照當時的做法移到內側一格，再由後續 templeLayoutVersion 搬到入口。
 function migrateTempleExit(tile: SaveData['player']) {
   if (tile.mapId === 'temple' && tile.y === 51 && (tile.x === 11 || tile.x === 12)) tile.y = 50
 }
 
-// 改版換了地城格局的圖。
+// 改版換了格局的地下城圖。
 const relaidDungeons: ReadonlySet<string> = new Set(['dungeon', 'crypt', 'vault'])
+const relaidMine: ReadonlySet<string> = new Set(['mine', 'shaft', 'core'])
+const relaidTemple: ReadonlySet<string> = new Set(['temple'])
+const relaidSluice: ReadonlySet<string> = new Set(['sluice'])
+const relaidTower: ReadonlySet<string> = new Set(['tower'])
 
 // 改版重畫了野外輪廓的圖。
 const relaidOutdoors: ReadonlySet<string> = new Set(['field', 'highlands', 'wastes', 'marsh', 'canyon', 'shoal', 'dock'])
@@ -283,6 +296,11 @@ function relocate(save: SaveData, world: World, maps: ReadonlySet<string>): bool
   const mark = save.resumeEffects?.hearthMark
   for (const tile of [...(mark ? [mark] : []), ...save.groundItems]) moveToEntrance(tile, world, maps)
   return moveToEntrance(save.player, world, maps)
+}
+
+/** 搬移指定地圖組的角色、記點與地上道具到各自入口；只有角色實際被移動時才設提示旗標。供各座獨立格局版本欄位共用。 */
+export function relocateLayout(save: SaveData, world: World, maps: ReadonlySet<string>) {
+  if (relocate(save, world, maps)) save.layoutMoveNotice = true
 }
 
 // 只改驗證後的副本。舊紀錄沒有死亡前的級內經驗，從目前進度往回推，
@@ -314,12 +332,28 @@ export function parseSave(raw: unknown, classes: Classes, gear: SaveGear): SaveP
     save.experienceCurveVersion = experienceCurveVersion
   }
   if (save.dungeonLayoutVersion === undefined) {
-    if (relocate(save, gear.world, relaidDungeons)) save.layoutMoveNotice = true
+    relocateLayout(save, gear.world, relaidDungeons)
     save.dungeonLayoutVersion = dungeonLayoutVersion
   }
   if (save.continentLayoutVersion === undefined) {
     if (relocate(save, gear.world, relaidOutdoors)) save.continentMoveNotice = true
     save.continentLayoutVersion = continentLayoutVersion
+  }
+  if (save.mineLayoutVersion === undefined) {
+    relocateLayout(save, gear.world, relaidMine)
+    save.mineLayoutVersion = mineLayoutVersion
+  }
+  if (save.templeLayoutVersion === undefined) {
+    relocateLayout(save, gear.world, relaidTemple)
+    save.templeLayoutVersion = templeLayoutVersion
+  }
+  if (save.sluiceLayoutVersion === undefined) {
+    relocateLayout(save, gear.world, relaidSluice)
+    save.sluiceLayoutVersion = sluiceLayoutVersion
+  }
+  if (save.towerLayoutVersion === undefined) {
+    relocateLayout(save, gear.world, relaidTower)
+    save.towerLayoutVersion = towerLayoutVersion
   }
   return { ok: true, save }
 }

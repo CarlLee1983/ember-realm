@@ -7,24 +7,39 @@ import { caveZone } from './cave-zone'
 import { dungeonWalls, glazeTint } from './dungeon-terrain'
 import { depthOf, project } from './iso'
 import { decorImages, paintInteriors } from './map-decor'
-import { drawStairwell, pieceDepth, stairwells } from './stairwell'
+import { drawStairwell, pieceDepth, portalLeadsDown, stairwells } from './stairwell'
 import { bakedPixels } from './baked-png'
 
-const floors = trainingZones.find(zone => zone.id === 'dungeon')!.maps.map(each => each.mapId)
+const floors = trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple' || zone.id === 'sluice' || zone.id === 'tower').flatMap(zone => zone.maps.map(each => each.mapId))
 const sites = (mapId: string) => stairwells(world.maps[mapId]!, mapId)
 
-test('地城四層的上下樓口各嵌一座石階；1F 往野外的南口背後沒有牆，不算樓口', () => {
+test('地城四層、礦坑三層、聖殿三層、逆潮水道兩層與回燈塔七層的上下樓口各嵌一座石階；背後沒有牆的南口不算樓口', () => {
   expect(floors.map(mapId => [mapId, sites(mapId).map(({ kind, to }) => kind + '>' + to).sort()])).toEqual([
     ['dungeon', ['down>foundry', 'up>field']],
     ['foundry', ['down>crypt', 'up>dungeon']],
     ['crypt', ['down>vault', 'up>foundry']],
     ['vault', ['up>crypt']],
+    ['mine', ['down>shaft', 'up>wastes']],
+    ['shaft', ['down>core', 'up>mine']],
+    ['core', ['up>shaft']],
+    ['temple', ['down>sanctum', 'up>canyon']],
+    ['sanctum', ['down>altar', 'up>temple']],
+    ['altar', ['up>sanctum']],
+    ['sluice', ['down>cistern']],
+    ['cistern', ['up>sluice']],
+    ['tower', ['up>tower-2f']],
+    ['tower-2f', ['down>tower', 'up>tower-3f']],
+    ['tower-3f', ['down>tower-2f', 'up>tower-4f']],
+    ['tower-4f', ['down>tower-3f', 'up>tower-5f']],
+    ['tower-5f', ['down>tower-4f', 'up>tower-6f']],
+    ['tower-6f', ['down>tower-5f', 'up>tower-top']],
+    ['tower-top', ['down>tower-6f']],
   ])
 })
 
 test('其他地圖的切換點不換成嵌牆石階', () => {
   const others = Object.keys(world.maps).filter(id => !floors.includes(id))
-  expect(others).toContain('mine')
+  expect(others).toContain('shoal')
   expect(others.flatMap(sites)).toEqual([])
 })
 
@@ -32,8 +47,8 @@ const everySite = floors.flatMap(mapId => sites(mapId).map(site => ({ mapId, ...
 
 test.each(everySite)('$mapId 往 $to：下樓口 2×3、上樓口兩格寬，每一格都換到同一層', ({ mapId, kind, rows, at, to }) => {
   const map = world.maps[mapId]!
-  // 1F 通野外的另有南口（地圖最下排），背後沒有牆，不算樓口。
-  const cells = map.portals.filter(portal => portal.to === to && !(to === 'field' && portal.at.y === map.height - 1)).map(({ at }) => `${at.x},${at.y}`)
+  // 1F 通野外的另有南口（地圖最下排），背後沒有牆，不算樓口；礦坑 1F 南口同理通荒原山脊東側。
+  const cells = map.portals.filter(portal => portal.to === to && !((to === 'field' || to === 'wastes') && portal.at.y === map.height - 1)).map(({ at }) => `${at.x},${at.y}`)
 
   expect(rows).toBe(kind === 'down' ? 3 : 1)
 
@@ -55,11 +70,34 @@ test('背後不是兩格實牆、或下樓口排數不是三的切換點不嵌�
   const walled = ['####', ',,,,', ',,,,', ',,,,']
   expect(stairwells(room(walled, [[1, 1], [2, 1]]), 'dungeon')).toHaveLength(1)
   expect(stairwells(room(['#,##', ...walled.slice(1)], [[1, 1], [2, 1]]), 'dungeon')).toEqual([])
-  // 同樣的格局放在其他地城不嵌牆；上下相疊的兩格不是兩格寬。
-  expect(stairwells(room(walled, [[1, 1], [2, 1]]), 'mine')).toEqual([])
+  // 同樣的格局放在非樓梯地城不嵌牆；上下相疊的兩格不是兩格寬。
+  expect(stairwells(room(walled, [[1, 1], [2, 1]]), 'shoal')).toEqual([])
   expect(stairwells(room(walled, [[1, 1], [1, 2]]), 'dungeon')).toEqual([])
   expect(stairwells(room(walled, [[1, 1]]), 'dungeon')).toEqual([])
   expect(stairwells(room(walled, [[1, 1], [2, 1], [1, 2], [2, 2]], true), 'dungeon')).toEqual([])
+})
+
+test('stairsDirection 優先決定樓梯繪製方向與排數，與 stairsDown 探索旗標脫鉤', () => {
+  const portal = { to: 'next', arrival: { x: 0, y: 0 } }
+  const room = (rows: string[], cells: [number, number][], flags: { stairsDown?: boolean; stairsDirection?: 'up' | 'down' }) => ({
+    ...parseMap(rows, { x: 0, y: 3 }, [], { name: '' }),
+    portals: cells.map(([x, y]) => ({ ...portal, at: { x, y }, ...flags })),
+  })
+  const walled = ['####', ',,,,', ',,,,', ',,,,']
+  expect(stairwells(room(walled, [[1, 1], [2, 1]], { stairsDown: true, stairsDirection: 'up' }), 'dungeon')).toEqual([
+    { kind: 'up', rows: 1, at: { x: 1, y: 1 }, to: 'next' },
+  ])
+  expect(stairwells(room(walled, [[1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]], { stairsDirection: 'down' }), 'dungeon')).toEqual([
+    { kind: 'down', rows: 3, at: { x: 1, y: 1 }, to: 'next' },
+  ])
+  expect(stairwells(room(walled, [[1, 1], [2, 1]], { stairsDirection: 'down' }), 'dungeon')).toEqual([])
+})
+
+test('portalLeadsDown 優先讀 stairsDirection，缺省回退 leadsDown', () => {
+  expect(portalLeadsDown('tower', { at: { x: 1, y: 1 }, to: 'tower-2f', arrival: { x: 1, y: 1 }, stairsDown: true, stairsDirection: 'up' })).toBe(false)
+  expect(portalLeadsDown('tower-2f', { at: { x: 1, y: 1 }, to: 'tower', arrival: { x: 1, y: 1 }, stairsDirection: 'down' })).toBe(true)
+  expect(portalLeadsDown('mine', { at: { x: 1, y: 1 }, to: 'shaft', arrival: { x: 1, y: 1 } })).toBe(true)
+  expect(portalLeadsDown('vault', { at: { x: 1, y: 1 }, to: 'crypt', arrival: { x: 1, y: 1 } })).toBe(false)
 })
 
 test.each(everySite.filter(({ mapId, at }) => !caveZone(world.maps[mapId]!, mapId)(at.x, at.y)))('$mapId 往 $to 背後的兩格牆讓給石階：不掛火把、鐵窗、壁柱與陳設', ({ mapId, at }) => {

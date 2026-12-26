@@ -137,8 +137,8 @@ export type GameEvent =
   | (ItemRef & { readonly type: 'timed-item-expired' })
   /** 第一次走進一個據點（新遊戲的第一個據點不發）；之後一定接 save-due。 */
   | { readonly type: 'settlement-discovered'; readonly settlementId: string; readonly name: string }
-  /** 第一次看到某張地圖的下樓口（之後一定接 save-due）：mapId 是下樓口所在的地圖，to 與 name 是它通往的地圖。 */
-  | { readonly type: 'stairs-found'; readonly mapId: string; readonly to: string; readonly name: string }
+  /** 第一次看到某張地圖的下樓口／上樓口（之後一定接 save-due）：mapId 是樓口所在的地圖，to 與 name 是它通往的地圖，direction 有值時標明上下方向。 */
+  | { readonly type: 'stairs-found'; readonly mapId: string; readonly to: string; readonly name: string; readonly direction?: 'up' | 'down' }
   /** 改版換了地城格局、這個角色被搬到本層入口；建立遊戲時就在事件流裡，只會有一次（見存檔的 `layoutMoveNotice`）。 */
   | { readonly type: 'dungeon-layout-moved' }
   /** 改版重畫了野外、這個角色被搬到本區入口；發出方式與 `dungeon-layout-moved` 相同（見存檔的 `continentMoveNotice`）。 */

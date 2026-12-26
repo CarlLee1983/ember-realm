@@ -103,6 +103,8 @@ export interface Portal {
   readonly arrival: Tile
   /** 下樓口：角色走近看到過，小地圖與世界地圖才標示它（見 src/core/stairs.ts）。 */
   readonly stairsDown?: boolean
+  /** 樓梯顯示與提示方向（與 stairsDown 探索旗標脫鉤；回燈塔上行樓口標 'up'、下行返程標 'down'）。 */
+  readonly stairsDirection?: 'up' | 'down'
 }
 
 /** 一座出入口：相鄰且通往同一張圖的切換點。同一張圖可以有兩處出口通往同一個地方（1F 南北兩口都通野外）。 */
