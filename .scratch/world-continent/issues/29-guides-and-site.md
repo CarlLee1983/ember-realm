@@ -4,7 +4,7 @@
 
 **Blocked by:** 28（世界地圖的「大陸」頁）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 規格：[spec.md](../spec.md)
 
