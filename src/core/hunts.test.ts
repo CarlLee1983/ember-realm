@@ -130,3 +130,11 @@ it('燼巨沿用原重生計時，從峽谷走到聖殿南端不會撞上化身�
     for (const spawn of spawns) expect(path, spawn.kind).not.toContainEqual(spawn.at)
   }
 })
+
+it.each([
+  [1.3, ['ash-moth', 'reed-eye', 'bell-toad', 'road-bandit']],
+  [5520, ['lotus-bear', 'tide-serpent', 'smoke-orchid', 'coral-stalker', 'bone-guard']],
+  [46100, ['basalt-ox', 'rust-talon', 'storm-gibbon', 'exile-blade', 'ember-gazelle']],
+] as const)('一般怪調整後，化身獵物保留原有基礎經驗 %s', (exp, formIds) => {
+  for (const id of formIds) expect(huntKinds[huntId(id)].exp, id).toBe(exp)
+})

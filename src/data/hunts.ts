@@ -77,6 +77,13 @@ export const hunts: readonly Hunt[] = sites.map(([formId, mapId, x, y]) => ({
 const identities = new Map(hunts.map(h => [h.kind, h.formId]))
 export const huntForm = (kind: string): string | undefined => identities.get(kind)
 
+// 一般怪為了練等節奏調過經驗，卷軸獵物仍給原本的獎勵。
+const quarryExp: Readonly<Partial<Record<string, number>>> = {
+  'scorch-mantis': 1.3,
+  'bog-bone-beast': 5520,
+  'wind-eroded-soldier': 46100,
+}
+
 // 以區內強敵為基準。百分比沿用形態的速度傾向，固定加成按本區的數值尺度折算。
 function quarry({ formId, name, scrollId }: Hunt, peer: string): OrdinaryMonsterKind {
   const base = monsterKinds[peer]
@@ -93,7 +100,7 @@ function quarry({ formId, name, scrollId }: Hunt, peer: string): OrdinaryMonster
     hit: base.hit + Math.round((m.hit ?? 0) / 4),
     attackIntervalMs: Math.round(base.attackIntervalMs / (1 + (m.attackSpeed ?? 0) / 100)),
     moveSpeed: base.moveSpeed * (1 + (m.moveSpeed ?? 0) / 100),
-    exp: base.exp, reputation: base.reputation,
+    exp: quarryExp[peer] ?? base.exp, reputation: base.reputation,
     // 只調整卷軸獵物這一筆，讓 1 倍掉寶時稀有度基準機率乘比例恰為 1。
     loot: { entries: [{ itemId: scrollId, ratio: 1 / rarityRules[items[scrollId].rarity].baseChance }] },
   }

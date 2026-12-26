@@ -73,7 +73,7 @@ function tactics(base: OrdinaryMonsterKind, tactic: Tactic, skillName: string): 
 // 獵場增密後，依原型調整一般怪的經驗與重生。近野外保留 1 倍經驗四捨五入後至少 1 點。
 function huntingRewards(template: string, base: OrdinaryMonsterKind): Partial<OrdinaryMonsterKind> {
   switch (template) {
-    case 'ash-beetle': case 'ember-moth': case 'scorch-mantis': return { exp: 0.5, respawnMs: 210_000 }
+    case 'scorch-mantis': return { exp: 0.5 }
     case 'ash-wolf': case 'ember-crow': case 'cinder-spitter': case 'cinder-boar':
       return { exp: base.exp * 0.7, respawnMs: 80_000 }
     case 'magma-imp': case 'slag-bat': return { exp: base.exp * 0.7, respawnMs: 100_000 }
