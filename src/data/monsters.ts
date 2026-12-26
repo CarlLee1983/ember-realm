@@ -119,12 +119,12 @@ const originalKinds: MonsterKinds = {
     dodge: 5,
     magicResist: 4,
     attackIntervalMs: 2000,
-    exp: 0.7,
+    exp: 0.5,
     reputation: 1,
     moveSpeed: 3,
     sightRange: 0,
     leashRange: 12,
-    respawnMs: 76_000,
+    respawnMs: 210_000,
     loot: {
       entries: [
         { itemId: 'ash-shell', ratio: 4 },
@@ -152,12 +152,12 @@ const originalKinds: MonsterKinds = {
     dodge: 12,
     magicResist: 6,
     attackIntervalMs: 1600,
-    exp: 0.8,
+    exp: 0.5,
     reputation: 1,
     moveSpeed: 4,
     sightRange: 0,
     leashRange: 12,
-    respawnMs: 76_000,
+    respawnMs: 210_000,
     loot: {
       entries: [
         { itemId: 'moth-whirl', ratio: 0.5 },
@@ -187,12 +187,12 @@ const originalKinds: MonsterKinds = {
     dodge: 6,
     magicResist: 5,
     attackIntervalMs: 1800,
-    exp: 1.3,
+    exp: 0.6,
     reputation: 1,
     moveSpeed: 3.5,
     sightRange: 0,
     leashRange: 12,
-    respawnMs: 76_000,
+    respawnMs: 210_000,
     loot: {
       entries: [
         { itemId: 'moth-whirl', ratio: 0.5 },

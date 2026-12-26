@@ -433,7 +433,7 @@ export const items: Items = {
   'slag-lampstaff': { name: '熔渣燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 320, minLevel: 13, bonuses: { weaponAttack: 7, mpRegen: 2, healBonus: 5 } },
   'batwing-lampstaff': { name: '蝠翼燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 720, minLevel: 20, bonuses: { weaponAttack: 10, mpRegen: 3, healBonus: 7 } },
   'shard-lampstaff': { name: '碎晶燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 1650, minLevel: 26, bonuses: { weaponAttack: 11, mpRegen: 3, healBonus: 9 } },
-  'marsh-lampstaff': { name: '沼影燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 3000, minLevel: 34, bonuses: { weaponAttack: 16, mpRegen: 4, healBonus: 11 } },
+  'marsh-lampstaff': { name: '沼影燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 3000, minLevel: 33, bonuses: { weaponAttack: 16, mpRegen: 4, healBonus: 11 } },
   'gale-lampstaff': { name: '疾風燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 6400, minLevel: 40, bonuses: { weaponAttack: 18, mpRegen: 5, healBonus: 13 } },
   'vigil-lampstaff': { name: '守夜燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 4, price: 12500, minLevel: 48, bonuses: { weaponAttack: 26, mpRegen: 6, healBonus: 16 } },
   'lampbearer-lampstaff': { name: '執燈者的引燈杖', kind: 'weapon', slot: 'weapon', weaponType: 'lamp-staff', rarity: 'rare', weight: 3, price: 600, minLevel: 15, classRestriction: ['lampbearer'], bonuses: { weaponAttack: 10, mpRegen: 3, healBonus: 8 } },
