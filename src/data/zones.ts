@@ -172,7 +172,7 @@ export const trainingZones: readonly [TrainingZone, ...TrainingZone[]] = [
     name: '回燈塔',
     levels: { from: 65, to: 70 },
     settlement: 'port',
-    maps: [{ mapId: 'tower' }],
+    maps: [{ mapId: 'tower' }, { mapId: 'tower-2f' }, { mapId: 'tower-3f' }, { mapId: 'tower-4f' }, { mapId: 'tower-5f' }, { mapId: 'tower-6f' }, { mapId: 'tower-top' }],
     shallow: ['beacon-hound', 'mirror-moth'],
     deep: ['backlit-guard', 'flameless-keeper'],
     tame: [],

@@ -6,12 +6,12 @@ import { groundPieces, shows } from './ground-pieces'
 import { project, TILE } from './iso'
 import { groundBounds } from './map-decor'
 
-const big = Object.entries(world.maps).filter(([, map]) => map.width >= 64 || map.height >= 64)
+const big = Object.entries(world.maps).filter(([, map]) => map.width + map.height >= 104)
 
-test('邊長 64 格起的地圖才把地面切塊，而且都是地城樓層或大型海岸水道', () => {
-  expect(big.map(([id]) => id)).toEqual(expect.arrayContaining(['foundry', 'vault', 'cistern', 'sluice']))
+test('寬高合計 104 格起的地圖才把地面切塊，而且都是地城樓層或大型海岸水道', () => {
+  expect(big.map(([id]) => id)).toEqual(expect.arrayContaining(['foundry', 'vault', 'cistern', 'sluice', 'tower', 'tower-2f', 'tower-3f', 'tower-4f']))
   for (const [id, map] of Object.entries(world.maps)) {
-    expect(groundPieces(map).length > 0, id).toBe(map.width >= 64 || map.height >= 64)
+    expect(groundPieces(map).length > 0, id).toBe(map.width + map.height >= 104)
   }
   for (const [id] of big) expect(underground.has(id) || coastMaps.has(id), id).toBe(true)
 })

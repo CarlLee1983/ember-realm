@@ -107,7 +107,7 @@ test('傳送門前方牆會切低並拿掉壁燈，從遠處就能看見門框�
   }
 })
 
-for (const id of ['crypt', 'vault', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'cistern'] as const) {
+for (const id of ['crypt', 'vault', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'cistern', 'tower-2f', 'tower-3f', 'tower-4f', 'tower-5f', 'tower-6f'] as const) {
   test(id + ' 的牆面帶樓層主題、四向鄰接遮罩，且鐵窗或壁龕只落在一般實牆上', () => {
     const walls = dungeonWalls(world.maps[id], id)
     expect(walls.every(w => w.floorId === id)).toBe(true)

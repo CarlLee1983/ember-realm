@@ -23,6 +23,10 @@ const floors: readonly Floor[] = [
   { label: '聖殿 3F', mapId: 'altar', from: 'sanctum', to: 'boss' },
   { label: '水道 1F', mapId: 'sluice', from: 'dock', to: 'cistern' },
   { label: '閥室 2F', mapId: 'cistern', from: 'sluice', to: 'boss' },
+  { label: '回燈 1F', mapId: 'tower', from: 'sluice', to: 'tower-2f' },
+  { label: '回燈 2F', mapId: 'tower-2f', from: 'tower', to: 'tower-3f' },
+  { label: '回燈 6F', mapId: 'tower-6f', from: 'tower-5f', to: 'tower-top' },
+  { label: '回燈 7F', mapId: 'tower-top', from: 'tower-6f', to: 'boss' },
 ]
 
 /** 兩個樓口落腳點之間的最短路。落腳點取自受測版本自己的地圖資料，格局改了也照樣走得完。 */

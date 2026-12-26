@@ -59,18 +59,24 @@ Label: wayfinder:map
   - 2F `cistern` 雙線內渠環廊（75–90 步）＋東北對角 **`8×8 前室 → 寬 4 長 6 直廊 → 石拱門 → 14×14 淨空閥廳`**，坐鎮「閘心巨像」（`sluice-boss`）。
   - 2F 室內水道改用 `paintInteriors` 銅邊暗水溝鑲線（`channelInlays('cistern')`）＋ `dungeonFloor` 積水反光（不埋 `~` 水格）；色票採深海青石磚＋濕潤青銅鑲線＋暗橘閥爐微光。
 - **回燈塔樓層數（2026-12-25）**：定為**至少 7 層**，以 **7 層逐層收窄高塔（`64 → 60 → 56 → 52 → 48 → 44 → 40`，頂層 7F 保留望海臺與遠船點燈演出）** 為基準方案（詳見 [issues/05-tower-plan.md](issues/05-tower-plan.md)）。
+- **Wave 4 細節定案（2026-12-26）**：
+  - 維持既有 4 種一般怪與 `last-watchman`（`tower-boss` id 不變），65 級 `old-lens` 任務道具維持 4 怪皆掉；零新怪、零新 `public/` 原圖。
+  - 混合管線：1F `tower`（`64×64`）與 7F `tower-top`（`40×40`）留在 `coastMaps` 露天瞰海（含 `aboveSea`）；2F–6F（`tower-2f`～`tower-6f`，`60×60`→`44×44`）進 `underground` + `silhouetteFloors`（塔內石磚剪影＋中空光井），逐層調色區分高度感。
+  - 1F–6F 共 6 個上樓口全數納入 `foundStairs`（`stairsDown: true, stairsDirection: 'up'`），`stairs-found` 支援選填 `direction?: 'up' | 'down'` 並輸出「已找到通往〈樓層名〉的上樓口」；畫面樓梯與探索脫鉤（上行 2×1 `stairwell-up`、下行 2×3 `stairwell-down`）。
+  - 雙對外入口（`sluice` 北側 2 格與未來 `world/continent` 的 `dock` 西側預留乾淨棧橋玄關）皆落於 1F。
+  - 7F `tower-top` 設為純首領（0 一般怪，露天淨空 ≥ 10×10 高台、無 `boss-arch`）＋安全外環（距首領 `> 10` 格）直達 `towerLookout` 望海臺與遠船點燈回應演出。
 - [與連續大陸（world/continent）的相容契約](issues/06-continent-compatibility-contract.md)：彙整四座地下城在 `main` 與 `world/continent` 的場景切換點、明確入口契約、存檔遷移欄位隔離與合併衝突最小化準則。
 
 ## Open / Next decisions（待使用者拍板）
 
-- [Wave 4：回燈塔改造方案](issues/05-tower-plan.md)：**已定案至少 7 層**（基準 7 層逐層收窄 `64 → 40`，頂層保留望海臺與遠船點燈演出）；待 Wave 4 確認維持 4 怪或補高塔新怪、1F–6F 上樓口探索文案與雙口樓層。
+- Wave 1–4 已全數實作、驗收並合併回 `main` 結案。
 
 ## Wave Specs
 
 - [Wave 1：熄火礦坑 spec](dead-mine/spec.md)（工單 `01`–`10` 已於 2026-12-25 全數 `resolved`，含使用者試走認可）。
 - [Wave 2：熄燈聖殿 spec](dim-temple/spec.md)（工單 `01`–`09` 全部結案）。
 - [Wave 3：逆潮水道 spec](sluice/spec.md)（工單 `01`–`08` 全部結案）。
-- Wave 4 的 spec 待 Wave 3 定案並完成後再建立。
+- [Wave 4：回燈塔 spec](tower/spec.md)（工單 `01`–`09` 全部結案）。
 
 ## Out of scope
 

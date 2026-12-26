@@ -1,12 +1,13 @@
 import type Phaser from 'phaser'
 import { terrainAt, type GameMap, type Portal, type Tile } from '../core/map'
 import { underground } from './floors'
+import { leadsDown } from './portal-door'
 import { caveStairwellArt, stairwellArt, stairwellArtScale } from '../data/stairwell-art'
 import type { StairwellPiece } from '../data/stairwell-piece'
 import { trainingZones } from '../data/zones'
 import { depthOf, project } from './iso'
 
-const floors = new Set(trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple' || zone.id === 'sluice').flatMap(zone => zone.maps.map(each => each.mapId)))
+const floors = new Set(trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple' || zone.id === 'sluice' || zone.id === 'tower').flatMap(zone => zone.maps.map(each => each.mapId)))
 
 /** 嵌進牆裡的一座樓口；at 是切換點範圍的左上格。 */
 export interface Stairwell {
@@ -22,7 +23,7 @@ export function stairwells(map: GameMap, mapId: string): Stairwell[] {
   const groups = new Map<string, Portal[]>()
   for (const portal of map.portals) groups.set(portal.to, [...groups.get(portal.to) ?? [], portal])
   return [...groups].flatMap(([to, portals]) => {
-    const kind = portals[0]!.stairsDown ? 'down' : 'up'
+    const kind = portals[0]!.stairsDirection ?? (portals[0]!.stairsDown ? 'down' : 'up')
     const x = Math.min(...portals.map(portal => portal.at.x)), y = Math.min(...portals.map(portal => portal.at.y))
     const rows = kind === 'down' ? 3 : 1
     const fits = portals.length === rows * 2 && portals.every(({ at }) => at.x - x < 2 && at.y - y < rows) &&
@@ -33,6 +34,10 @@ export function stairwells(map: GameMap, mapId: string): Stairwell[] {
     return fits ? [{ kind, rows, at: { x, y }, to }] : []
   })
 }
+
+/** 樓梯顯示與光暈方向優先讀 stairsDirection，缺省沿用既有的 leadsDown 判斷（不更動 portal-door.ts 以保留洞窟烘焙指紋）。 */
+export const portalLeadsDown = (mapId: string, portal: Portal) =>
+  portal.stairsDirection ? portal.stairsDirection === 'down' : leadsDown(mapId, portal)
 
 /** 切換點由哪一座樓口畫。 */
 export const stairwellOf = (sites: readonly Stairwell[], portal: Portal) => sites.find(site => site.to === portal.to)

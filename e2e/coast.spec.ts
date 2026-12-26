@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { zoneFixture } from '../src/core/balance-fixture'
 import { beside, gateTo, landing, spawnOf } from '../src/core/test-places'
 import { world } from '../src/data/world'
+import { towerLookout } from '../src/data/tower-top-map'
 import { trainingZones } from '../src/data/zones'
 import { clickNpc, clickTile, enterSelectedCharacter, loadSave, messagesOf, snapshotOf, walkTo, walkThroughPortal } from './support'
 
@@ -183,9 +184,19 @@ test('閘心巨像的施法預告同時標示地面範圍與招式名稱', async
   await expect.poll(() => messagesOf(page)).toContain('閘心巨像開始施放閘心噴流，快離開範圍')
 })
 
+const towerZone = trainingZones.find(zone => zone.id === 'tower')!
+const towerBossMapId = towerZone.maps.find(({ mapId }) => world.maps[mapId].bossSpawns.some(spawn => spawn.kind === 'last-watchman'))!.mapId
+const towerStart = { x: towerLookout.x, y: towerLookout.y - 7 }
+
 function towerJourney() {
-  const save = expedition('tower', 15, 30)
-  return { ...save, character: { ...save.character, level: 70, highestLevel: 70, unspentPoints: 5 } }
+  const base = zoneFixture('warden', 'tower')
+  const save = {
+    ...base,
+    character: { ...base.character, level: 70, highestLevel: 70, unspentPoints: 5 },
+    player: { mapId: towerBossMapId, ...towerStart },
+    companions: [{ kind: 'merc-port-arbalist', power: 4, hp: 3345, remainingMs: 120000 }],
+  }
+  return save
 }
 
 for (const [width, height] of [[1280, 720], [960, 540]]) {
@@ -193,11 +204,11 @@ for (const [width, height] of [[1280, 720], [960, 540]]) {
     await page.setViewportSize({ width, height })
     await loadSave(page, towerJourney())
     await expect(page.getByTestId('companion-slots')).toHaveText('名額 1 / 5')
-    await walkTo(page, { x: 15, y: 37 })
+    await walkTo(page, towerLookout)
     expect((await snapshotOf(page)).monsters.find(m => m.boss)).toMatchObject({ kind: 'last-watchman', mode: 'idle' })
     await page.reload()
     await enterSelectedCharacter(page)
-    expect(await snapshotOf(page)).toMatchObject({ mapId: 'tower', character: { level: 70 }, player: { x: 15, y: 37 } })
+    expect(await snapshotOf(page)).toMatchObject({ mapId: towerBossMapId, character: { level: 70 }, player: towerLookout })
     await expect(page.getByTestId('companion-slots')).toHaveText('名額 1 / 5')
   })
 }

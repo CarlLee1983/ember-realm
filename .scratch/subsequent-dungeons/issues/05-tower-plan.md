@@ -1,7 +1,7 @@
 # 05: Wave 4 — 回燈塔改造方案
 
 Type: grilling
-Status: ready-for-human
+Status: resolved
 Blocked by: 01
 
 ## Question
@@ -55,10 +55,13 @@ Blocked by: 01
 - 望海臺（`towerLookout`）演出需從 `tower-map.ts` 解耦為可跨層匯出（或搬至 `tower-top-map.ts` 並更新 `src/render/tower.ts` 的 `beaconLamps`、`towerSigns`）。
 - 同時改寫 `src/core/coast-travel.test.ts` 的硬編碼雙環路線斷言，改以距離首領 > 10 格且能到達望海臺作為行為契約。
 
-## Decisions Needed
+## Answer
 
-- **已定案**：樓層數**至少 7 層**（以選項 A 的 7 層逐層收窄 `64 → 40` 為基準）。
-- **待 Wave 4 拍板**：
-  1. 維持既有 4 種怪靠地形／組合變化區隔，還是放寬前提補入 2–4 種高塔新怪？
-  2. 1F–6F 上樓口是否全數納入 `foundStairs`（並新增 `stairsDirection: 'up'` 文案）？
-  3. 在 `world/continent` 雙口（接 `dock` 與 `sluice`）的情況下，兩者是否都落在 1F？
+2026-12-26 與使用者確認定案（「全依建議」）：
+
+- **樓層格局**：採 **7 層逐層收窄高塔**（`64 → 60 → 56 → 52 → 48 → 44 → 40`：`1F 回燈塔 tower`、`2F 折射鏡廊 tower-2f`、`3F 雙環風廊 tower-3f`、`4F 逆光石階 tower-4f`、`5F 侍衛窄橋 tower-5f`、`6F 無焰鏡廳 tower-6f`、`7F 回燈頂台 tower-top`）。
+- **怪物陣容（Q1）**：維持既有 4 種一般怪（`beacon-hound`、`mirror-moth`、`backlit-guard`、`flameless-keeper`）與首領 `last-watchman`（`tower-boss` 重生計時 id 不變），零新怪、零新圖，靠 7 層空間與編組變化拉開節奏。
+- **空間管線與調色（Q2）**：採**混合式**——**1F 與 7F 留在 `coastMaps` 露天瞰海**（含 `aboveSea` 海霧深淵），**2F–6F 進 `underground` + `silhouetteFloors`**（塔內石磚剪影＋中空光井）。全案不新增 `public/` 原圖，經 `floorTheme` 複用 `tower` 底圖並逐層冷暖調色區分高度感。
+- **上樓口探索與樓梯解耦（Q3）**：1F–6F 共 **6 個上樓口**全數納入 `foundStairs`（`stairsDown: true, stairsDirection: 'up'`，`saveVersion = 8` 不變）；`stairs-found` 事件加選填 `direction?: 'up' | 'down'`，訊息顯示「已找到通往〈樓層名〉的上樓口」。畫面樓梯方向與探索脫鉤：上行畫 2×1 `stairwell-up`、下行退回前一層畫 2×3 `stairwell-down`。
+- **對外雙入口（Q4）**：`sluice`（北側 2 格）與未來 `world/continent` 的 `dock`（西側預留乾淨石橋玄關，現階段封邊無 portal、零主動怪視野）**皆落於 1F（`tower`）**。
+- **7F 頂台與任務道具（Q5）**：7F `tower-top` 為**純首領＋望海臺（0 隻一般怪）**，中央露天高台淨空至少 `10×10`（無 `boss-arch`，方便躲避半徑 3「熄光」），外環全程距首領 `> 10` 格直達 `towerLookout` 望海臺並保留遠船點燈回應與地面刻痕。65 級任務道具 `old-lens` 維持 4 種回燈塔一般怪皆掉（`monsters-coast.ts` 不改）。

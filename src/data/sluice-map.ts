@@ -138,8 +138,8 @@ export const sluiceMap = parseMap(
     portals: [
       { at: { x: 39, y: 0 }, to: 'dock', arrival: { x: 11, y: 38 } },
       { at: { x: 40, y: 0 }, to: 'dock', arrival: { x: 12, y: 38 } },
-      { at: { x: 39, y: 79 }, to: 'tower', arrival: { x: 11, y: 1 } },
-      { at: { x: 40, y: 79 }, to: 'tower', arrival: { x: 12, y: 1 } },
+      { at: { x: 39, y: 79 }, to: 'tower', arrival: { x: 31, y: 1 } },
+      { at: { x: 40, y: 79 }, to: 'tower', arrival: { x: 32, y: 1 } },
       { at: { x: 62, y: 59 }, to: 'cistern', arrival: { x: 8, y: 56 }, stairsDown: true },
       { at: { x: 63, y: 59 }, to: 'cistern', arrival: { x: 8, y: 56 }, stairsDown: true },
       { at: { x: 62, y: 60 }, to: 'cistern', arrival: { x: 8, y: 56 }, stairsDown: true },

@@ -198,9 +198,11 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
 
   function huntMapFor(zone: TrainingZone, snap: Snapshot, playerLevel: number): string {
     if (zone.maps.length <= 1 || zone.maps[0]?.rect !== undefined) return zone.maps[0]?.mapId ?? ''
+    const huntMaps = zone.maps.filter(entry => (world.maps[entry.mapId]?.monsterSpawns.length ?? 0) > 0)
+    const maps = huntMaps.length > 0 ? huntMaps : zone.maps
     const span = Math.max(1, zone.levels.to - zone.levels.from)
-    let index = Math.min(zone.maps.length - 1, Math.floor(Math.max(0, playerLevel - zone.levels.from) / span * zone.maps.length))
-    while (index > 0 && !mapHasPrey(zone.maps[index]?.mapId ?? '', snap)) index -= 1
+    let index = Math.min(maps.length - 1, Math.floor(Math.max(0, playerLevel - zone.levels.from) / span * maps.length))
+    while (index > 0 && !mapHasPrey(maps[index]?.mapId ?? '', snap)) index -= 1
     const zoneIndex = trainingZones.indexOf(zone)
     const uncovered = zoneIndex >= 0 ? gear.slots.filter(slot => !gear.slotCovered(zoneIndex, slot, snap)) : []
     if (uncovered.length > 0) {
@@ -208,9 +210,9 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
         const def = items[id]
         return def !== undefined && def.rarity === 'rare' && def.slot !== undefined && uncovered.includes(def.slot) && usableBy(classDef, strategy, def)
       }))
-      if (needed.size > 0 && !mapDropsAny(zone.maps[index]?.mapId ?? '', needed)) {
+      if (needed.size > 0 && !mapDropsAny(maps[index]?.mapId ?? '', needed)) {
         for (let i = index - 1; i >= 0; i -= 1) {
-          const candidate = zone.maps[i]?.mapId ?? ''
+          const candidate = maps[i]?.mapId ?? ''
           if (mapHasPrey(candidate, snap) && mapDropsAny(candidate, needed)) {
             index = i
             break
@@ -218,7 +220,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
         }
       }
     }
-    return zone.maps[index]?.mapId ?? zone.maps[0]?.mapId ?? ''
+    return maps[index]?.mapId ?? maps[0]?.mapId ?? ''
   }
 
   /** 現在要去的地圖：主流程是練功區的地圖（多層地下城會隨等級深入），挑戰首領時是首領所在的地圖。 */

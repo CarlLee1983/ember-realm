@@ -19,7 +19,13 @@ export function discoverStairs(s: Session) {
   const stairs = s.map.portals.find(portal => portal.stairsDown && canSee(s.map, s.player.position, portal.at, stairsSightRange))
   if (!stairs) return
   s.foundStairs = [...s.foundStairs, s.mapId]
-  emit(s, { type: 'stairs-found', mapId: s.mapId, to: stairs.to, name: physicalMap(s.world, stairs.to).name })
+  emit(s, {
+    type: 'stairs-found',
+    mapId: s.mapId,
+    to: stairs.to,
+    name: physicalMap(s.world, stairs.to).name,
+    ...(stairs.stairsDirection ? { direction: stairs.stairsDirection } : {}),
+  })
   emit(s, { type: 'save-due' })
 }
 

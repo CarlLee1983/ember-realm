@@ -19,7 +19,7 @@ import { drawBossArch, hasBossArch, paintBossArchLight } from './boss-arch'
 import { drawVaultFixture, isVaultProp, paintShaftRails, paintVaultRoad } from './vault-look'
 import { silhouetteFloors, underground } from './floors'
 import { groundPieces, shows, type View } from './ground-pieces'
-import { doorAt, doorDepth, leadsDown } from './portal-door'
+import { doorAt, doorDepth } from './portal-door'
 import { CaveRocks, paintCaveGround, type CaveGround } from './cave'
 import { caveBraziers, paintCavePart, standOnCave, streamCaveGround } from './cave-layer'
 import { caveZone, isMixedFloor } from './cave-zone'
@@ -27,7 +27,7 @@ import { floorGrade, gradedTexture } from './graded-texture'
 import { drawGateFrames } from './gate-frame'
 import { buildingGround, type GroundPainter } from './building-ground'
 import { caveFloor, isCave } from '../data/caves'
-import { drawStairwell, stairwellLabelAt, stairwellOf, stairwells, type Stairwell } from './stairwell'
+import { drawStairwell, portalLeadsDown, stairwellLabelAt, stairwellOf, stairwells, type Stairwell } from './stairwell'
 import { isOverlandRuinWall, paintOverlandRuinFoot, wastesRuinMask, wastesRuinProfile, wastesRuinTexture } from './overland-ruins'
 import { fieldGroundDetailsKey, paintEntranceApron, paintFieldDetails, paintWastesDetails, paintWastesPitAccents, wastesRelicsKey } from './overland-details'
 import { paintVein, planVeins } from './veins'
@@ -308,9 +308,9 @@ class MapSection {
         if (mark.key === 'sea-lamp') lightPool(ctx, mark, 110, '#ffb454ac')
       }
       this.paintDetails(ctx, seen)
-      if (this.mapId === 'tower') {
+      if (this.mapId === 'tower-top') {
         paintTowerSigns(ctx)
-        for (const at of [{ x: 15, y: 11 }, { x: 8, y: 19 }, { x: 22, y: 19 }, { x: 12, y: 26 }, { x: 19, y: 26 }]) {
+        for (const at of [{ x: 19, y: 12 }, { x: 12, y: 19 }, { x: 26, y: 19 }, { x: 15, y: 25 }, { x: 23, y: 25 }]) {
           lightPool(ctx, at, 148, '#699bfc70')
         }
         paintOutlook(ctx, this.image('props/far-sail'))
@@ -663,7 +663,7 @@ class MapSection {
     for (const portal of portals) {
       const warning = portalWarning(this.mapId, portal.to)
       const at = project(portal.at)
-      const down = leadsDown(this.mapId, portal)
+      const down = portalLeadsDown(this.mapId, portal)
       const city = this.world ? !!this.world.maps[regionAt(this.world, this.mapId, portal.at)].settlement : !!this.map.settlement
       const isDungeonEntrance = !city && !isUnderground && portal.to === 'dungeon' && this.scene.textures.exists('props/dungeon-entrance')
       const isMineEntrance = !city && !isUnderground && portal.to === 'mine' && this.scene.textures.exists('props/mine-entrance')

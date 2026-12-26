@@ -38,6 +38,11 @@ it.each([
   ['temple', 'sanctum', 'dim-temple', 'danger', 'choir-skull', 'ashen-keep'],
   ['sanctum', 'altar', 'dim-temple', 'danger', 'dimlight-knight', 'ashen-keep'],
   ['sluice', 'cistern', 'sluice', 'danger', 'tide-caller', 'port'],
+  ['tower', 'tower-2f', 'tower', 'danger', 'mirror-moth', 'port'],
+  ['tower-2f', 'tower-3f', 'tower', 'danger', 'beacon-hound', 'port'],
+  ['tower-3f', 'tower-4f', 'tower', 'danger', 'backlit-guard', 'port'],
+  ['tower-4f', 'tower-5f', 'tower', 'danger', 'backlit-guard', 'port'],
+  ['tower-5f', 'tower-6f', 'tower', 'danger', 'flameless-keeper', 'port'],
 ])('%s 與 %s 能雙向行走，抵達後可以選怪交戰', (from, id, zoneId, grade, prey, settlement) => {
   const map = world.maps[id]
   const enter = world.maps[from].portals.find(p => p.to === id)!
@@ -65,7 +70,10 @@ it.each([
     expect(depth(zone.deep).length).toBeGreaterThanOrEqual(12)
     const boss = map.bossSpawns[0]!
     expect(steps.get(key(boss.at))!).toBeGreaterThan(Math.max(...depth(zone.deep)))
-  } else if (id === 'foundry') {
+  } else if (id === 'tower-5f' || id === 'tower-6f') {
+    expect(depth(zone.shallow)).toEqual([])
+    expect(depth(zone.deep).length).toBeGreaterThanOrEqual(12)
+  } else if (id === 'foundry' || id === 'tower-2f' || id === 'tower-3f') {
     expect(depth(zone.shallow).length).toBeGreaterThanOrEqual(6)
     expect(depth(zone.deep)).toEqual([])
   } else {
@@ -84,7 +92,8 @@ it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均�
   expect(world.maps.sanctum.portals.map(p => p.to)).toEqual([...Array(2).fill('temple'), ...Array(6).fill('altar')])
   expect(world.maps.altar.portals.map(p => p.to)).toEqual(['sanctum', 'sanctum'])
   expect(world.maps.cistern.portals.map(p => p.to)).toEqual(['sluice', 'sluice'])
-  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'foundry', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'sluice', 'cistern']) {
+  expect(world.maps['tower-top'].portals.map(p => p.to)).toEqual(Array(6).fill('tower-6f'))
+  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'foundry', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'sluice', 'cistern', 'tower', 'tower-2f', 'tower-3f', 'tower-4f', 'tower-5f', 'tower-6f', 'tower-top']) {
     const map = world.maps[id]
     const occupied = new Set(map.npcs.map(n => key(n.at)))
     const terrain = map.terrain.map((row, y) => row.map((t, x) => occupied.has(key({ x, y })) ? 'building' as const : t))

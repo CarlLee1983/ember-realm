@@ -34,7 +34,7 @@ const scenery: Record<string, readonly string[]> = {
 
 /** 水面上的導引物只參與前景淡出，不把航道或可看穿的水格算成牆。 */
 export function seaMarks(id: string): readonly (Tile & { key: string, size: number, tilt?: number })[] {
-  if (id === 'tower') return beaconLamps
+  if (id === 'tower-top') return beaconLamps
   if (id === 'port') return [
     { x: 9, y: 1, key: 'sea-lamp', size: 63 },
     { x: 14, y: 1, key: 'sea-lamp', size: 63 },
@@ -145,10 +145,18 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
   // 廢爐鍛坊的廢牆格就是認路地標（下樓口大廳的大爐佔 3×3），實牆裡不擺陳設。
   if (id === 'foundry' && native.startsWith('terrain/ruin')) return size === 3 ? 'props/forge-dead' : ['props/cold-anvil', 'props/cinder-heap'][seed % 2]
   if (id === 'tower') {
-    if (size === 2) return tile.y === 33 || tile.y === 12 || tile.y === 23 ? 'props/pillar' : 'props/stone-wall'
-    if (tile.x === 15 || tile.x === 22 && (tile.y === 14 || tile.y === 23)) return 'props/watch-fire'
-    if (tile.x === 11 || tile.x === 19 || tile.x === 26 && tile.y === 15) return 'props/pillar'
-    return 'terrain/ruin-0'
+    if (size === 2) return 'props/pillar'
+    if (tile.y === 29 || tile.y === 34) return 'props/watch-fire'
+    return ['props/pillar', 'props/stone-wall', 'props/watch-fire'][seed % 3]
+  }
+  if (id === 'tower-top') {
+    if (size === 2) return 'props/pillar'
+    if (tile.y === 33 || tile.y === 34) return tile.x === 16 || tile.x === 22 ? 'props/pillar' : 'props/watch-fire'
+    return 'props/stone-wall'
+  }
+  if (id.startsWith('tower-')) {
+    if (native.startsWith('terrain/ruin')) return ['props/pillar', 'props/watch-fire', 'props/shrine', 'props/stone-wall'][seed % 4]
+    return native
   }
   if (id === 'sluice') {
     if (!native.startsWith('terrain/ruin')) return native
@@ -351,7 +359,7 @@ export function paintLandscape(scene: Phaser.Scene, ctx: CanvasRenderingContext2
     ctx.shadowColor = '#061614bb'
     ctx.shadowOffsetY = 3
     ctx.shadowBlur = 5
-    for (const [i, key] of scenery[id].entries()) {
+    for (const [i, key] of scenery[floorTheme(id)].entries()) {
       const at = project(i === 0 ? { x: 8, y: -2 } : { x: -3, y: 15 })
       const size = i === 0 ? 54 : 42
       ctx.save()
@@ -606,6 +614,11 @@ export const regionalTint: Record<string, string> = {
   sanctum: '#0b142830',
   altar: '#260b1032',
   cistern: '#071e2c32',
+  'tower-2f': '#0c222e2c',
+  'tower-3f': '#12201c28',
+  'tower-4f': '#1e160c2e',
+  'tower-5f': '#10131834',
+  'tower-6f': '#0a0e2436',
   highlands: '#c8832c17',
 }
 
@@ -664,7 +677,7 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
 }
 
 export function hasMasonry(id: string, tile: Tile, terrain: string) {
-  return terrain === 'building' && (underground.has(id) || id === 'keep' || id === 'sluice' || !!roomAt(id, tile))
+  return terrain === 'building' && (underground.has(id) || id === 'keep' || id === 'sluice' || id === 'tower' || id === 'tower-top' || !!roomAt(id, tile))
 }
 
 /** 把原有石板投影成兩面磚牆與石帽，仍沿用 64×64 的單格深度和遮擋外框。 */
@@ -677,7 +690,7 @@ export function masonry(scene: Phaser.Scene, id: string) {
   ctx.scale(density, density)
   const source = scene.textures.get('terrain/stone-1').getSourceImage() as HTMLImageElement
   const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height
-  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', mine: '#3b2b2099', shaft: '#1c2b3c99', core: '#3c1e1a99', temple: '#332c3d99', sanctum: '#1a243899', altar: '#29181d99', cistern: '#142c3899', keep: '#37394577', dungeon: '#3e251e88' }
+  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', mine: '#3b2b2099', shaft: '#1c2b3c99', core: '#3c1e1a99', temple: '#332c3d99', sanctum: '#1a243899', altar: '#29181d99', cistern: '#142c3899', 'tower-2f': '#1c323e94', 'tower-3f': '#26323090', 'tower-4f': '#2c241b96', 'tower-5f': '#20242a9a', 'tower-6f': '#161c349c', keep: '#37394577', dungeon: '#3e251e88' }
   for (const side of [-1, 1]) {
     ctx.save()
     ctx.translate(32, 32)
