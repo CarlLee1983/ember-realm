@@ -301,7 +301,7 @@ class MapSection {
       }
       if (!allCave) paintInteriors(ctx, this.map, this.mapId)
       if (cave && !allCave) paintCavePart(this.scene, ctx, this.map, cave, area)
-      if (this.mapId === 'vault' || this.mapId === 'core' || this.mapId === 'altar') paintVaultRoad(ctx, this.map, this.image('props/dungeon-masonry'), this.mapId)
+      if (this.mapId === 'vault' || this.mapId === 'core' || this.mapId === 'altar' || this.mapId === 'cistern') paintVaultRoad(ctx, this.map, this.image('props/dungeon-masonry'), this.mapId)
       if (this.mapId === 'shaft') paintShaftRails(ctx, this.map)
       if (hasBossArch(this.mapId, this.map)) paintBossArchLight(ctx, this.mapId)
       for (const mark of marks) {
@@ -547,8 +547,8 @@ class MapSection {
       const at = project(center)
       const native = variantFor(terrainArt[terrain], local)
       const path = tree?.path ?? landmark(id, local, size, native)
-      // 封印地庫、熔核監工層與熄燈聖殿三層的擺設物件自己擺放與染色。
-      if ((id === 'vault' || id === 'core' || id === 'temple' || id === 'sanctum' || id === 'altar') && terrain === 'ruin' && isVaultProp(path)) {
+      // 封印地庫、熔核監工層、熄燈聖殿三層與深閘閥室的擺設物件自己擺放與染色。
+      if ((id === 'vault' || id === 'core' || id === 'temple' || id === 'sanctum' || id === 'altar' || id === 'cistern') && terrain === 'ruin' && isVaultProp(path)) {
         if (owned) {
           drawVaultFixture(this.scene, contexts, { x, y }, size, path,
             (image, tiles, lightKey) => this.obstacle(image, tiles, { lightKey }), id)

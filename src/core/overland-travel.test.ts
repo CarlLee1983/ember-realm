@@ -104,7 +104,7 @@ it.each([
 
 it.each([
   ['field', 'dungeon'], ['ferry', 'dungeon'], ['dungeon', 'foundry'], ['foundry', 'crypt'], ['crypt', 'vault'],
-  ['wastes', 'mine'], ['keep', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['temple', 'sanctum'], ['sanctum', 'altar'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'tower'],
+  ['wastes', 'mine'], ['keep', 'mine'], ['mine', 'shaft'], ['shaft', 'core'], ['canyon', 'temple'], ['temple', 'sanctum'], ['sanctum', 'altar'], ['port', 'shoal'], ['shoal', 'dock'], ['dock', 'sluice'], ['sluice', 'cistern'], ['sluice', 'tower'],
 ])('%s 與 %s 的副本門雙向只換場一次，落在正確空間', (from, to) => {
   const enter = huntWorld.maps[from].portals.find(p => p.to === to)!
   const back = huntWorld.maps[to].portals.find(p => p.to === from)!

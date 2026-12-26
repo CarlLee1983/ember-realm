@@ -37,6 +37,7 @@ it.each([
   ['shaft', 'core', 'dead-mine', 'danger', 'vein-colossus', 'ember-ferry'],
   ['temple', 'sanctum', 'dim-temple', 'danger', 'choir-skull', 'ashen-keep'],
   ['sanctum', 'altar', 'dim-temple', 'danger', 'dimlight-knight', 'ashen-keep'],
+  ['sluice', 'cistern', 'sluice', 'danger', 'tide-caller', 'port'],
 ])('%s 與 %s 能雙向行走，抵達後可以選怪交戰', (from, id, zoneId, grade, prey, settlement) => {
   const map = world.maps[id]
   const enter = world.maps[from].portals.find(p => p.to === id)!
@@ -59,7 +60,7 @@ it.each([
   expect(zone.id).toBe(zoneId)
   const steps = distancesFrom(map, [enter.arrival])
   const depth = (kinds: readonly string[]) => map.monsterSpawns.filter(s => kinds.includes(s.kind)).map(s => steps.get(key(s.at))!)
-  if (id === 'vault' || id === 'core' || id === 'altar') {
+  if (id === 'vault' || id === 'core' || id === 'altar' || id === 'cistern') {
     expect(depth(zone.shallow)).toEqual([])
     expect(depth(zone.deep).length).toBeGreaterThanOrEqual(12)
     const boss = map.bossSpawns[0]!
@@ -82,7 +83,8 @@ it('各條支線不跨區跳關，新增地形無孤島、樓梯與落腳格均�
   expect(world.maps.core.portals.map(p => p.to)).toEqual(['shaft', 'shaft'])
   expect(world.maps.sanctum.portals.map(p => p.to)).toEqual([...Array(2).fill('temple'), ...Array(6).fill('altar')])
   expect(world.maps.altar.portals.map(p => p.to)).toEqual(['sanctum', 'sanctum'])
-  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'foundry', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar']) {
+  expect(world.maps.cistern.portals.map(p => p.to)).toEqual(['sluice', 'sluice'])
+  for (const id of ['town', 'ferry', 'keep', 'field', 'dungeon', 'foundry', 'highlands', 'crypt', 'vault', 'mine', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'sluice', 'cistern']) {
     const map = world.maps[id]
     const occupied = new Set(map.npcs.map(n => key(n.at)))
     const terrain = map.terrain.map((row, y) => row.map((t, x) => occupied.has(key({ x, y })) ? 'building' as const : t))

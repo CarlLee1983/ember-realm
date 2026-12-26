@@ -151,13 +151,18 @@ export function landmark(id: string, tile: Tile, size: number, native: string) {
     return 'terrain/ruin-0'
   }
   if (id === 'sluice') {
-    if (size === 3) {
-      if (tile.x === 12 || tile.x === 23 && tile.y === 11) return 'props/floodgate'
-      return tile.y === 11 ? 'props/stone-wall' : 'props/pillar'
+    if (!native.startsWith('terrain/ruin')) return native
+    if (size === 3) return 'props/floodgate'
+    if (size === 2) return tile.y >= 67 ? 'props/bell' : tile.y >= 46 ? 'props/pillar' : 'props/stone-wall'
+    return seed % 2 ? 'props/sea-lamp' : 'props/watch-fire'
+  }
+  if (id === 'cistern') {
+    if (native.startsWith('terrain/ruin')) {
+      if (tile.x >= 48 && tile.x <= 61 && tile.y >= 2 && tile.y <= 15) return 'props/pillar'
+      if (tile.x >= 51 && tile.x <= 58 && tile.y >= 22 && tile.y <= 29) return 'props/watch-fire'
+      return ['props/pillar', 'props/bell', 'props/shrine', 'props/statue'][seed % 4]
     }
-    if (size === 2) return tile.x === 32 ? tile.y === 19 ? 'props/bell' : 'props/pillar' : 'props/stone-wall'
-    if (tile.x === 9 && tile.y === 13 || tile.x === 16 && tile.y === 28) return 'props/sea-lamp'
-    return seed % 7 ? 'terrain/ruin-0' : 'props/watch-fire'
+    return native
   }
   if (id === 'dock') {
     if (size === 3) {
@@ -522,15 +527,28 @@ export function lightPool(ctx: CanvasRenderingContext2D, tile: Tile, radius: num
 
 export function channelInlays(id: string): { teeth: Point[], lines: [Point, Point][] } {
   if (id === 'dock') return { teeth: [{ x: 11.5, y: 36 }], lines: [] }
+  if (id === 'cistern') return {
+    teeth: [],
+    lines: [
+      [{ x: 8, y: 26 }, { x: 8, y: 34 }],
+      [{ x: 18, y: 11 }, { x: 23, y: 11 }],
+      [{ x: 31, y: 19 }, { x: 31, y: 25 }],
+      [{ x: 16, y: 56 }, { x: 22, y: 56 }],
+      [{ x: 37, y: 57 }, { x: 42, y: 57 }],
+      [{ x: 52, y: 43 }, { x: 52, y: 45 }],
+      [{ x: 54, y: 30 }, { x: 54, y: 33 }],
+    ],
+  }
   if (id !== 'sluice') return { teeth: [], lines: [] }
   return {
-    teeth: [{ x: 23.5, y: 3 }, { x: 24, y: 17 }, { x: 24, y: 29 }],
+    teeth: [{ x: 39.5, y: 3 }, { x: 39.5, y: 39 }, { x: 39.5, y: 74 }],
     lines: [
-      [{ x: 13, y: 8 }, { x: 24, y: 8 }],
-      [{ x: 13, y: 8 }, { x: 13, y: 17 }],
-      [{ x: 13, y: 17 }, { x: 19, y: 17 }],
-      [{ x: 30, y: 17 }, { x: 30, y: 27 }],
-      [{ x: 24, y: 27 }, { x: 30, y: 27 }],
+      [{ x: 24, y: 15 }, { x: 39, y: 15 }],
+      [{ x: 40, y: 15 }, { x: 55, y: 15 }],
+      [{ x: 24, y: 39 }, { x: 39, y: 39 }],
+      [{ x: 40, y: 39 }, { x: 55, y: 39 }],
+      [{ x: 24, y: 62 }, { x: 39, y: 62 }],
+      [{ x: 40, y: 62 }, { x: 62, y: 62 }],
     ],
   }
 }
@@ -587,6 +605,7 @@ export const regionalTint: Record<string, string> = {
   temple: '#1c15282c',
   sanctum: '#0b142830',
   altar: '#260b1032',
+  cistern: '#071e2c32',
   highlands: '#c8832c17',
 }
 
@@ -597,7 +616,7 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     const reach = (map.width + map.height) * TILE.width / 2
     ctx.fillRect(-reach, -TILE.height * 3, reach * 2, reach)
   }
-  if (id === 'dock' || id === 'sluice') paintChannels(ctx, id)
+  if (id === 'dock' || id === 'sluice' || id === 'cistern') paintChannels(ctx, id)
   for (const shop of shops) {
     if (shop.map !== id || shop.right >= map.width) continue
     const center = { x: (shop.x + shop.right) / 2, y: (shop.y + shop.bottom) / 2 }
@@ -636,12 +655,16 @@ export function paintInteriors(ctx: CanvasRenderingContext2D, map: GameMap, id: 
     inlay(ctx, { x: 63, y: 7 }, 6, 5, '#2b101668', '#d4a64eb8')
     lightPool(ctx, { x: 63, y: 7 }, 240, '#e84c3876')
   }
+  if (id === 'cistern') {
+    inlay(ctx, { x: 55, y: 7 }, 6, 5, '#0c243068', '#c29258b8')
+    lightPool(ctx, { x: 55, y: 7 }, 240, '#f08c3876')
+  }
   const stairs = stairwells(map, id)
   if (!outdoors) for (const portal of map.portals) if (!stairwellOf(stairs, portal)) lightPool(ctx, portal.at, 88, '#4ef6ff68')
 }
 
 export function hasMasonry(id: string, tile: Tile, terrain: string) {
-  return terrain === 'building' && (underground.has(id) || id === 'keep' || !!roomAt(id, tile))
+  return terrain === 'building' && (underground.has(id) || id === 'keep' || id === 'sluice' || !!roomAt(id, tile))
 }
 
 /** 把原有石板投影成兩面磚牆與石帽，仍沿用 64×64 的單格深度和遮擋外框。 */
@@ -654,7 +677,7 @@ export function masonry(scene: Phaser.Scene, id: string) {
   ctx.scale(density, density)
   const source = scene.textures.get('terrain/stone-1').getSourceImage() as HTMLImageElement
   const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height
-  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', mine: '#3b2b2099', shaft: '#1c2b3c99', core: '#3c1e1a99', temple: '#332c3d99', sanctum: '#1a243899', altar: '#29181d99', keep: '#37394577', dungeon: '#3e251e88' }
+  const shade: Record<string, string> = { vault: '#31253f99', crypt: '#1b333799', mine: '#3b2b2099', shaft: '#1c2b3c99', core: '#3c1e1a99', temple: '#332c3d99', sanctum: '#1a243899', altar: '#29181d99', cistern: '#142c3899', keep: '#37394577', dungeon: '#3e251e88' }
   for (const side of [-1, 1]) {
     ctx.save()
     ctx.translate(32, 32)

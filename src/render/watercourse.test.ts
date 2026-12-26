@@ -94,7 +94,7 @@ test('海岸五圖的外海包住四邊，塔內光井保留深坑，望海臺�
     const map = world.maps[id]
     const ground = staticGround(map, id)
     const rings = planWatercourses(map, ground).flatMap(p => p.rings)
-    for (const tile of [{ x: -5, y: 12 }, { x: 46, y: 10 }, { x: 15, y: 44 }, { x: 15, y: -6 }]) {
+    for (const tile of [{ x: -5, y: 12 }, { x: map.width + 10, y: 10 }, { x: 15, y: map.height + 4 }, { x: 15, y: -6 }]) {
       expect(inside(rings, project(tile)), id).toBe(true)
     }
     for (const { tile, terrain } of ground) {

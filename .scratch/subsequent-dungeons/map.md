@@ -53,6 +53,11 @@ Label: wayfinder:map
   - 3F 殘燼聖壇首領區為 **8×8 前室 → 寬 4 長 6 直廊 → 石拱門 → 14×14 聖壇（中間淨空 10 格寬）**。
   - 視覺採全石磚＋剪影（`underground` + `silhouetteFloors`），三層色票沿用既有素材經 `wallGlaze`／`floorPalettes`／`gradedTexture` 調色（1F 暮紫灰金＋冷燭、2F 暗青灰石板＋幽藍燭光、3F 黑曜金箔＋暗紅餘燼），不新增 `public/` 原圖。
 - [Wave 3：逆潮水道改造方案](issues/04-sluice-plan.md)：2 層水閘迷宮 `80×80 / 64×64`，對外接點維持 1F。
+- **Wave 3 細節定案（2026-12-25）**：
+  - 1F `sluice`（`80×80`）保留在 `coastMaps`（開放水域 `~`＋外海＋銅邊支渠 `channelInlays`＋`floodgate` 地標），下樓口北側築 4 格寬石砌水閘屋牆（`#`，僅該處啟用 `hasMasonry` 並納入 `stairwell.ts` 嵌牆石階）；2F `cistern`（`64×64`）進 `underground` + `silhouetteFloors`，`floorTheme('cistern') = 'sluice'`；全案不新增 `public/` 原圖。
+  - 1F `dock ↔ tower` 主堤道全程避開主動怪視野（`> 2` 格），往 2F 下樓口動線零圍毆瓶頸（落腳點零驚動、過路點同時鎖定 `<= 2`），淺處怪群（`moss-lizard`、`whistle-conch`）集中在東西側支渠與閘台。
+  - 2F `cistern` 雙線內渠環廊（75–90 步）＋東北對角 **`8×8 前室 → 寬 4 長 6 直廊 → 石拱門 → 14×14 淨空閥廳`**，坐鎮「閘心巨像」（`sluice-boss`）。
+  - 2F 室內水道改用 `paintInteriors` 銅邊暗水溝鑲線（`channelInlays('cistern')`）＋ `dungeonFloor` 積水反光（不埋 `~` 水格）；色票採深海青石磚＋濕潤青銅鑲線＋暗橘閥爐微光。
 - **回燈塔樓層數（2026-12-25）**：定為**至少 7 層**，以 **7 層逐層收窄高塔（`64 → 60 → 56 → 52 → 48 → 44 → 40`，頂層 7F 保留望海臺與遠船點燈演出）** 為基準方案（詳見 [issues/05-tower-plan.md](issues/05-tower-plan.md)）。
 - [與連續大陸（world/continent）的相容契約](issues/06-continent-compatibility-contract.md)：彙整四座地下城在 `main` 與 `world/continent` 的場景切換點、明確入口契約、存檔遷移欄位隔離與合併衝突最小化準則。
 
@@ -64,7 +69,8 @@ Label: wayfinder:map
 
 - [Wave 1：熄火礦坑 spec](dead-mine/spec.md)（工單 `01`–`10` 已於 2026-12-25 全數 `resolved`，含使用者試走認可）。
 - [Wave 2：熄燈聖殿 spec](dim-temple/spec.md)（工單 `01`–`09` 全部結案）。
-- Wave 3–4 的 spec 待前一座定案並開始前再建立。
+- [Wave 3：逆潮水道 spec](sluice/spec.md)（工單 `01`–`08` 全部結案）。
+- Wave 4 的 spec 待 Wave 3 定案並完成後再建立。
 
 ## Out of scope
 

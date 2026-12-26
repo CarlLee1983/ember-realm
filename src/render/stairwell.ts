@@ -1,11 +1,12 @@
 import type Phaser from 'phaser'
-import { isWalkable, type GameMap, type Portal, type Tile } from '../core/map'
+import { terrainAt, type GameMap, type Portal, type Tile } from '../core/map'
+import { underground } from './floors'
 import { caveStairwellArt, stairwellArt, stairwellArtScale } from '../data/stairwell-art'
 import type { StairwellPiece } from '../data/stairwell-piece'
 import { trainingZones } from '../data/zones'
 import { depthOf, project } from './iso'
 
-const floors = new Set(trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple').flatMap(zone => zone.maps.map(each => each.mapId)))
+const floors = new Set(trainingZones.filter(zone => zone.id === 'dungeon' || zone.id === 'dead-mine' || zone.id === 'dim-temple' || zone.id === 'sluice').flatMap(zone => zone.maps.map(each => each.mapId)))
 
 /** 嵌進牆裡的一座樓口；at 是切換點範圍的左上格。 */
 export interface Stairwell {
@@ -25,7 +26,10 @@ export function stairwells(map: GameMap, mapId: string): Stairwell[] {
     const x = Math.min(...portals.map(portal => portal.at.x)), y = Math.min(...portals.map(portal => portal.at.y))
     const rows = kind === 'down' ? 3 : 1
     const fits = portals.length === rows * 2 && portals.every(({ at }) => at.x - x < 2 && at.y - y < rows) &&
-      [0, 1].every(dx => !isWalkable(map, { x: x + dx, y: y - 1 }))
+      [0, 1].every(dx => {
+        const behind = terrainAt(map, { x: x + dx, y: y - 1 })
+        return behind === 'building' || (underground.has(mapId) && behind === undefined)
+      })
     return fits ? [{ kind, rows, at: { x, y }, to }] : []
   })
 }
