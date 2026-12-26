@@ -13,6 +13,7 @@ import { recipes } from '../data/smith'
 import { detailedImage } from '../render/icon-detail'
 import { rarityLabels } from '../render/item-labels'
 import { deathGradeLabels } from '../render/overlay/labels'
+import { mapArt, mapIllustration } from './map-illustration'
 import type { Category, RecordCard } from './types'
 
 function card(category: Category, entry: Entry, art = category + '/' + entry.id): RecordCard {
@@ -65,7 +66,10 @@ export const catalog: Record<Category, RecordCard[]> = {
   zones: huntWorld.zones.map(z => {
     const group = settlements.find(s => s.id === z.settlement)!.name
     const level = z.levels.from
-    return { level, ...card('zones', {
+    const maps = z.maps.length > 1
+      ? { maps: z.maps.map(({ mapId }) => ({ name: huntWorld.maps[mapId]!.name, image: mapIllustration(mapId) })) }
+      : {}
+    return { level, ...maps, ...card('zones', {
       id: z.id, name: z.name, group, subtitle: group + ' · Lv.' + level + '–' + z.levels.to,
       lines: [
         ['地圖', z.maps.map(({ mapId }) => huntWorld.maps[mapId].name).join('、')],
@@ -73,7 +77,7 @@ export const catalog: Record<Category, RecordCard[]> = {
         ['死亡分級', deathGradeLabels[z.deathGrade]],
         ['首領', huntKinds[z.boss].name],
       ],
-    }, 'maps/' + z.maps.at(-1)!.mapId) }
+    }, mapArt(z.maps.at(-1)!.mapId)) }
   }),
   quests: quests.map(q => {
     const npc = npcs.find(n => n.id === q.npc)!

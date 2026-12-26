@@ -103,7 +103,7 @@ export const ferryMap = parseMap(
       { id: 'ferry-boatman', role: 'quest-giver', name: '老船工', at: { x: 8, y: 10 } },
       { id: 'ferry-teleporter', role: 'teleporter', name: '渡口傳送師', at: { x: 9, y: 18 } },
       { id: 'ferry-priest', role: 'priest', name: '渡口祭司', at: { x: 14, y: 18 } },
-      { id: 'ferry-guard', role: 'guard', name: '渡口守衛', at: { x: 13, y: 21 }, line: '東岸船具行備有回城卷軸，過橋可寄存戰利品。南門外的鏽蝕荒原有老船工要的鏽爪蜥爪片。往北回地城，從沉鐘墓廊下到封印地庫，那裡的石像會掉餘燼精華。' },
+      { id: 'ferry-guard', role: 'guard', name: '渡口守衛', at: { x: 13, y: 21 }, line: '東岸船具行備有回城卷軸，過橋可寄存戰利品。北門官道回爐火鎮，出南門沿官道往東到灰冠堡，往西到引燈港。趕著去引燈港，就到東側碼頭找船夫。南門外的鏽蝕荒原有老船工要的鏽爪蜥爪片。北門外往西北有地城入口，從沉鐘墓廊下到封印地庫，那裡的石像會掉餘燼精華。' },
       { id: 'ferry-chandler', role: 'merchant', name: '船具商', at: { x: 31, y: 5 }, stock: [
         { itemId: 'ash-arrow', price: 2 },
         { itemId: 'smoked-jerky', price: 20 },

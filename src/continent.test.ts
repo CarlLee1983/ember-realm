@@ -4,6 +4,7 @@ import { compassWorld, detourWorld } from './core/test-worlds'
 import { toWorld, withOverland } from './core/overland'
 import { gatesTo } from './core/test-places'
 import { continentMapAt, continentOf } from './continent'
+import { continentSvg } from './continent-chart'
 
 const continent = continentOf(withOverland(huntWorld), [])!
 const summary = (list: readonly { name: string; levels?: { from: number; to: number } }[]) =>
@@ -97,4 +98,23 @@ test('沒找到的下樓口不列入口，找到之後才出現', () => {
 
 test('沒有連續戶外的世界沒有大陸', () => {
   expect(continentOf(huntWorld, [])).toBeUndefined()
+})
+
+/** 大陸圖上每個標籤的名稱與寫出來的字。 */
+const labelsIn = (svg: string) => Array.from(svg.matchAll(/<g class="continent-label"[^>]*data-place="([^"]+)">(.*?)<\/g>/g), ([, place, body]) =>
+  [place, Array.from(body!.matchAll(/<text[^>]*>([^<]*)<\/text>/g), line => line[1]).join(' ')])
+
+// 票 29：官網窄螢幕的大陸圖只寫名稱，同一場景的兩個門口只標一次。
+test('窄圖的標籤不帶等級段，每座場景一個名稱、門口記號照舊', () => {
+  const size = { width: 288, height: 384 }
+  const narrow = continentSvg(continent, { ...size, compact: true })
+
+  expect(labelsIn(narrow).map(([, text]) => text).sort()).toEqual([
+    '爐火鎮', '餘燼渡', '灰冠堡', '引燈港',
+    '近野外', '野外深處', '風鳴高地', '鏽蝕荒原', '灰沼', '焦風峽谷', '鏽蝕荒原西岸', '鹽風灘', '折桅船塢',
+    '地城', '熄火礦坑', '熄燈聖殿', '回燈塔', '逆潮水道',
+  ].sort())
+  expect(narrow.match(/class="continent-door"/g)).toHaveLength(7)
+  const full = labelsIn(continentSvg(continent, size))
+  expect(full.filter(([place]) => place === '地城').map(([, text]) => text)).toEqual(['地城 Lv.10–15', '地城 Lv.10–15'])
 })

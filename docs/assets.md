@@ -63,6 +63,8 @@
 
 熄火礦坑擴建層 `public/detail/maps/shaft.png` 與 `core.png`（792 × 356，備援圖 `public/illustrations/maps/` 1280 × 600）以 `public/illustrations/maps/mine.png` 為參照，透過專案 imagegen（`gpt-image-2.6-sunburst`）原創生成潮濕石板晶粉礦道（深井礦軌）與玄武岩熔渣（熔核監工層）地景，並以 ImageMagick Lanczos 縮製。
 
+鏽蝕荒原西岸的插圖 `public/illustrations/maps/wastes-west.png`（1280 × 600，官網圖鑑用）是本作原創圖。imagegen 額度用完（2026-12-25），使用者同意改用 Codex 內建生圖，以本作荒原與鹽風灘地景原畫為參考，並以 ImageMagick Lanczos 裁縮。這張生成圖沒有標示為 CC0。提示詞、原稿與重建指令收在 [art-source/west-bank](../art-source/west-bank/prompts.md)。
+
 ### 裂燼披風
 
 角色立繪、正背面動作、受擊共四張獨立原稿，以及重建腳本和 SHA-256 清單，收在 [art-source/knell-knight](../art-source/knell-knight/README.md)。每一格都包含完整的角色、披風、甲冑與劍。更新圖集後，核對 `src/render/knell-light.ts` 的正反面劍刃位置。
@@ -96,7 +98,7 @@ magick art-source/galelord-mantle/galelord-mantle.png -filter Lanczos -resize 32
 | 素材 | 尺寸（高解析／標準） | 畫面用途 |
 | --- | --- | --- |
 | `dungeon-masonry`、`dungeon-cap` | 512×512／256×256 | 無縫石砌牆面與岩土斷面牆頂 |
-| `stairs-down`、`stairs-up` | 384×384／192×192 | 礦坑支線的層間石階入口；`stairs-up` 另用於 1F 往餘燼渡的南口 |
+| `stairs-down`、`stairs-up` | 384×384／192×192 | 礦坑支線的層間石階入口；`stairs-up` 另用於地城 1F 回野外的兩個出口 |
 | `iron-grate` | 384×384／192×192 | 監牢鐵柵石窗（斜投至牆面） |
 | `wall-sconce` | 384×384／192×192 | 鍛鐵壁燈火把 |
 | `dungeon-bones` | 384×384／192×192 | 牆角碎石、骸骨與鏽蝕鐵鍊地貼 |
@@ -147,8 +149,8 @@ magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustratio
 | `dead-pine` | 384×384／192×192 | 野外深處暗色半枯冷杉 |
 | `wastes-ruin-masonry` | 512×512／256×256 | 無縫風化鏽蝕斷牆材質（斜投至等角連續牆面） |
 | `wastes-relics` | 1536×768／768×384 | 3×2 鏽蝕荒原殘骸圖集（巨齒輪、傾倒礦車架、路標火盆柱、瓦礫堆、玄武岩、巨獸肋骨與鏽鏈） |
-| `dungeon-entrance` | 384×384／192×192 | 野外南端地城石砌拱門入口 |
-| `mine-entrance` | 384×384／192×192 | 鏽蝕荒原南端熄火礦坑木樑坑口 |
+| `dungeon-entrance` | 384×384／192×192 | 野外兩處地城石砌拱門入口（西側小徑旁、南端小徑盡頭） |
+| `mine-entrance` | 384×384／192×192 | 鏽蝕荒原兩處熄火礦坑木樑坑口（荒原南端、山脊東側） |
 
 ```sh
 # 無縫斷牆材質
