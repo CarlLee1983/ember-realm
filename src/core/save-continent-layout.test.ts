@@ -3,7 +3,7 @@ import { classes } from '../data/classes'
 import { huntId, huntWorld } from '../data/hunts'
 import { isWalkable, portalAt, type Tile } from './map'
 import { toWorld } from './overland'
-import { continentLayoutVersion, parseSave, parseSaveText, serializeSave, type SaveData } from './save'
+import { continentLayoutVersion, parseSave, parseSaveText, serializeSave, templeLayoutVersion, type SaveData } from './save'
 import { huntGear, huntScene, loadSaved, oldSave, townSpawn } from './test-old-saves'
 import { landing } from './test-places'
 import { mapOf } from './world'
@@ -93,7 +93,7 @@ describe('舊進度搬到大陸', () => {
     const at = { mapId, ...oldTiles(mapId).walkable }
     const groundItems = [{ ...at, remainingMs: 1000, loot: gold }]
 
-    const save = read(oldSave({ player: at, groundItems, resumeEffects: { ...noEffects, hearthMark: at } }))
+    const save = read(oldSave({ templeLayoutVersion, player: at, groundItems, resumeEffects: { ...noEffects, hearthMark: at } }))
 
     expect(save).toMatchObject({ player: at, groundItems, resumeEffects: { hearthMark: at }, continentLayoutVersion })
     expect(notices(loadSaved(save))).toEqual([])

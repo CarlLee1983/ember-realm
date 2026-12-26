@@ -320,7 +320,7 @@ describe('熄火礦坑舊進度搬到同層入口', () => {
     expect(mineOnlyMine.layoutMoveNotice).toBe(true)
 
     // 只缺 dungeonLayoutVersion（已有 mineLayoutVersion）：礦坑角色不動。
-    const dungeonOnlyMine = read(oldSave({ player: mineTile }))
+    const dungeonOnlyMine = read(oldSave({ mineLayoutVersion, player: mineTile }))
     expect(dungeonOnlyMine.player).toEqual(mineTile)
     expect(dungeonOnlyMine.layoutMoveNotice).toBeUndefined()
   })
@@ -380,7 +380,7 @@ describe('熄燈聖殿舊進度搬到 1F 入口', () => {
     expect(both.templeLayoutVersion).toBe(templeLayoutVersion)
     expect(both.layoutMoveNotice).toBe(true)
 
-    const mineOnlyTemple = read(oldMineSave({ player: templeTile }))
+    const mineOnlyTemple = read(oldMineSave({ templeLayoutVersion, player: templeTile }))
     expect(mineOnlyTemple.player).toEqual(templeTile)
     expect(mineOnlyTemple.layoutMoveNotice).toBeUndefined()
   })
@@ -433,7 +433,7 @@ describe('逆潮水道舊進度搬到 1F 入口', () => {
     expect(sluiceOnlySluice.player).toEqual({ mapId: 'sluice', ...landing('dock', 'sluice') })
     expect(sluiceOnlySluice.layoutMoveNotice).toBe(true)
 
-    const templeOnlySluice = read(oldTempleSave({ player: sluiceTile }))
+    const templeOnlySluice = read(oldTempleSave({ sluiceLayoutVersion, player: sluiceTile }))
     expect(templeOnlySluice.player).toEqual(sluiceTile)
     expect(templeOnlySluice.layoutMoveNotice).toBeUndefined()
   })
@@ -486,7 +486,7 @@ describe('回燈塔舊進度搬到 1F 入口', () => {
     expect(towerOnlyTower.player).toEqual({ mapId: 'tower', ...landing('sluice', 'tower') })
     expect(towerOnlyTower.layoutMoveNotice).toBe(true)
 
-    const sluiceOnlyTower = read(oldSluiceSave({ player: towerTile }))
+    const sluiceOnlyTower = read(oldSluiceSave({ towerLayoutVersion, player: towerTile }))
     expect(sluiceOnlyTower.player).toEqual(towerTile)
     expect(sluiceOnlyTower.layoutMoveNotice).toBeUndefined()
   })
