@@ -392,10 +392,10 @@ it('正式版既有 v8 在連續戶外世界原地重讀，保留全份舊欄位
   }
   const parsed = parse(legacy)
   if (!parsed.ok) throw new Error(parsed.detail ?? parsed.reason)
-  expect(parsed.save).toEqual({ ...legacy, experienceCurveVersion: 2, dungeonLayoutVersion: 2, mineLayoutVersion: 1, templeLayoutVersion: 1, sluiceLayoutVersion: 1 })
+  expect(parsed.save).toEqual({ ...legacy, experienceCurveVersion: 2, dungeonLayoutVersion: 2, mineLayoutVersion: 1, templeLayoutVersion: 1, sluiceLayoutVersion: 1, towerLayoutVersion: 1 })
   const game = createGame({ ...options, world: withOverland(world), save: parsed.save })
   expect(game.save(new Date(legacy.savedAt))).toEqual({
-    ...legacy, experienceCurveVersion: 2, dungeonLayoutVersion: 2, mineLayoutVersion: 1, templeLayoutVersion: 1, sluiceLayoutVersion: 1, character: { ...legacy.character, gender: 'male' }, resumeEffects: { buffs: [], cooldowns: [] },
+    ...legacy, experienceCurveVersion: 2, dungeonLayoutVersion: 2, mineLayoutVersion: 1, templeLayoutVersion: 1, sluiceLayoutVersion: 1, towerLayoutVersion: 1, character: { ...legacy.character, gender: 'male' }, resumeEffects: { buffs: [], cooldowns: [] },
   })
 })
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { dungeonLayoutVersion, mineLayoutVersion, serializeSave, templeLayoutVersion, type SaveData } from '../core/save'
+import { dungeonLayoutVersion, mineLayoutVersion, serializeSave, sluiceLayoutVersion, templeLayoutVersion, type SaveData } from '../core/save'
 import { huntGear, loadSaved, oldSave } from '../core/test-old-saves'
 import { landing } from '../core/test-places'
 import { classes } from '../data/classes'
@@ -146,4 +146,32 @@ it('水道舊名冊：先玩甲並存檔、重新載入後才選乙，乙仍看�
   expect(playSluice(open(), '甲')).toBe(0)
   expect(playSluice(open(), '乙')).toBe(0)
   expect(open().roster().map(save => save.player)).toEqual([sluiceEntrance, sluiceEntrance])
+})
+
+it('回燈塔舊名冊：先玩甲並存檔、重新載入後才選乙，乙仍看得到自己的提示，看過就不重複', () => {
+  const towerEntrance = { mapId: 'tower', ...landing('sluice', 'tower') }
+  const oldTowerHero = (name: string): SaveData => {
+    const { towerLayoutVersion: _, ...base } = oldSave({ dungeonLayoutVersion, mineLayoutVersion, templeLayoutVersion, sluiceLayoutVersion })
+    return { ...base, character: { ...base.character, name }, player: { mapId: 'tower', x: 0, y: 0 } }
+  }
+  const [first, second] = [oldTowerHero('甲'), oldTowerHero('乙')].map(({ storage: _, ...save }) => save)
+  const roster = JSON.stringify({
+    format: 'ember-realm-roster', version: 1, revision: 3, selected: 'hero-1',
+    characters: [{ id: 'hero-1', save: first }, { id: 'hero-2', save: second }], storage: [],
+  })
+  const storage = memoryStorage({ [rosterStorageKey]: roster })
+  const open = () => createSaveStore(storage, classes, huntGear)
+  const playTower = (store: SaveStore, name: string) => {
+    const save = store.choose(store.roster().findIndex(hero => hero.character.name === name))!
+    const game = loadSaved(save)
+    const notices = game.drainEvents().filter(event => event.type === 'dungeon-layout-moved').length
+    expect(game.snapshot()).toMatchObject({ mapId: 'tower', player: landing('sluice', 'tower') })
+    store.write(game.save(new Date(0))!)
+    return notices
+  }
+  expect(playTower(open(), '甲')).toBe(1)
+  expect(playTower(open(), '乙')).toBe(1)
+  expect(playTower(open(), '甲')).toBe(0)
+  expect(playTower(open(), '乙')).toBe(0)
+  expect(open().roster().map(save => save.player)).toEqual([towerEntrance, towerEntrance])
 })

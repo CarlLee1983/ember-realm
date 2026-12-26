@@ -101,7 +101,7 @@ export class Ambient {
     const seed = Math.abs(Math.sin(at.x * 37 + at.y * 113) * 1387) % 1
     const halo = source && softLight(this.scene, kind === 'portal' ? 'portal' : 'fire', Math.round(at.x), Math.round(at.y))
       .setDepth(this.fx.depth - .1).setVisible(false)
-    const signal = this.id === 'tower' && source?.texture.key === 'props/sea-lamp'
+    const signal = this.id === 'tower-top' && source?.texture.key === 'props/sea-lamp'
       ? beaconLamps.findIndex(mark => project(mark).x === source.x)
       : undefined
     this.accents.push({ ...at, kind, seed, source, halo, signal })
@@ -129,7 +129,7 @@ export class Ambient {
     }
     const t = frame / 20
     const camera = this.scene.cameras.main
-    if (this.id === 'tower') {
+    if (this.id === 'tower-top') {
       for (const [i, point] of replyLights.entries()) {
         if (!visibleAccent(point, camera, feet)) continue
         const pulse = signalGlow(t, i + 3)
@@ -165,7 +165,7 @@ export class Ambient {
           .lineTo(x, y - tilt).fillPath()
         fx.lineStyle(.45, 0x885528, fade * .7).lineBetween(x - .7, y - tilt, x + w * .6, y)
       } else if (rise) {
-        const color = this.id === 'crypt' ? 0x72eece : this.id === 'vault' ? 0xe1b2ff : this.id === 'shaft' ? 0x76d6ff : this.id === 'core' ? 0xff7a3c : this.id === 'temple' ? 0xe8d29c : this.id === 'sanctum' ? 0x8cb8ff : this.id === 'altar' ? 0xe8503c : this.id === 'cistern' ? 0x68d4de : 0xffb45c
+        const color = this.id === 'crypt' ? 0x72eece : this.id === 'vault' ? 0xe1b2ff : this.id === 'shaft' ? 0x76d6ff : this.id === 'core' ? 0xff7a3c : this.id === 'temple' ? 0xe8d29c : this.id === 'sanctum' ? 0x8cb8ff : this.id === 'altar' ? 0xe8503c : this.id === 'cistern' ? 0x68d4de : this.id === 'tower-2f' ? 0x8ce0f0 : this.id === 'tower-3f' ? 0x8ee2c8 : this.id === 'tower-4f' ? 0xf2be68 : this.id === 'tower-5f' ? 0xd8a868 : this.id === 'tower-6f' ? 0xb8d8ff : 0xffb45c
         fx.fillStyle(color, .09 * fade).fillEllipse(x, y, 6, 7, 16)
         spark(fx, x, y, color, fade * .9)
       } else if (kind === 'water') {

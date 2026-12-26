@@ -482,9 +482,9 @@ test('進閘前雙齒刻痕跨越兩欄，在水道入口復現，銅線沿東�
 })
 
 test('望海臺三盞歪燈分列在玩家兩側，主角站在終點仍能看到回航帆船與三點回光', () => {
-  const feet = project({ x: 15, y: 37 })
-  const camera = cameraScroll(feet, groundBounds(world.maps.tower), 2, 2)
-  const lamps = seaMarks('tower').filter(mark => mark.key === 'sea-lamp')
+  const feet = project({ x: 19, y: 37 })
+  const camera = cameraScroll(feet, groundBounds(world.maps['tower-top']), 2, 2)
+  const lamps = seaMarks('tower-top').filter(mark => mark.key === 'sea-lamp')
   expect(lamps).toHaveLength(3)
   for (const lamp of lamps) {
     const at = project(lamp)
@@ -502,11 +502,11 @@ test('望海臺三盞歪燈分列在玩家兩側，主角站在終點仍能看�
 })
 
 test('光井兩側為斷牆與石柱，匯流處船刻朝望海臺、斷刃指向塔心', () => {
-  const blocks = planLandmarks(world.maps.tower)
-  expect(new Set(blocks.map(p => landmark('tower', p, p.size, ''))))
-    .toEqual(new Set(['props/stone-wall', 'props/pillar', 'terrain/ruin-0', 'props/watch-fire']))
+  const blocks = planLandmarks(world.maps['tower-top'])
+  expect(new Set(blocks.map(p => landmark('tower-top', p, p.size, ''))))
+    .toEqual(new Set(['props/stone-wall', 'props/pillar', 'props/watch-fire']))
   expect(towerSigns).toEqual([
-    { x: 15, y: 28, key: 'blade', dy: -1 },
-    { x: 15, y: 32.5, key: 'sail', dy: 1 },
+    { x: 19, y: 28, key: 'blade', dy: -1 },
+    { x: 19, y: 32.5, key: 'sail', dy: 1 },
   ])
 })

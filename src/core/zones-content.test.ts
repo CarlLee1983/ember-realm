@@ -156,8 +156,13 @@ describe('首領', () => {
       const distances = distancesFrom(spawn.map, entranceTiles(world, spawn.mapId))
       const distanceOf = (at: Tile) => distances.get(key(at)) ?? -1
       const regular = spawn.map.monsterSpawns.filter(other => zoneAt(world, spawn.mapId, other.at)?.id === zone.id)
-      expect(regular.length, zone.name + ' 同一張地圖有這一區的一般怪').toBeGreaterThan(0)
-      for (const other of regular) expect(distanceOf(spawn.at), zone.name + ' ' + other.kind).toBeGreaterThan(distanceOf(other.at))
+      if (regular.length === 0 && zone.maps.length > 1) {
+        const elsewhere = zone.maps.some(({ mapId }) => mapId !== spawn.mapId && world.maps[mapId]!.monsterSpawns.some(other => zoneAt(world, mapId, other.at)?.id === zone.id))
+        expect(elsewhere, zone.name + ' 多層純首領頂層須於其他樓層含一般怪').toBe(true)
+      } else {
+        expect(regular.length, zone.name + ' 同一張地圖有這一區的一般怪').toBeGreaterThan(0)
+        for (const other of regular) expect(distanceOf(spawn.at), zone.name + ' ' + other.kind).toBeGreaterThan(distanceOf(other.at))
+      }
     }
   })
 

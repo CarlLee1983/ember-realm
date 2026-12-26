@@ -43,14 +43,18 @@ function enterField(game: Game) {
 }
 
 describe('世界資料', () => {
-  it('只有地城、廢爐鍛坊、熄火礦坑、深井礦軌與沉鐘墓廊的下樓切換點標成下樓口', () => {
+  it('只有地城、廢爐鍛坊、熄火礦坑、深井礦軌、熄燈聖殿、逆潮水道、沉鐘墓廊與回燈塔的樓口標成探索樓口', () => {
     const marked = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => portal.stairsDown).map(portal => [id, portal.to]))
 
-    // 地城 1F、廢爐鍛坊、熄火礦坑 1F、深井礦軌 2F、熄燈聖殿 1F、暗燭迴廊 2F、逆潮水道 1F 與沉鐘墓廊的下樓口各佔 2×3 共六個切換點。
-    expect(marked).toEqual([['dungeon', 'foundry'], ['foundry', 'crypt'], ['mine', 'shaft'], ['shaft', 'core'], ['temple', 'sanctum'], ['sanctum', 'altar'], ['sluice', 'cistern'], ['crypt', 'vault']].flatMap(pair => Array(6).fill(pair)))
+    // 前四座地下城下樓口各佔 2×3 共六個切換點；回燈塔 1F–6F 上樓口各佔 2×1 共兩個切換點。
+    expect(marked).toEqual([
+      ...[['dungeon', 'foundry'], ['foundry', 'crypt'], ['mine', 'shaft'], ['shaft', 'core'], ['temple', 'sanctum'], ['sanctum', 'altar'], ['sluice', 'cistern']].flatMap(pair => Array(6).fill(pair)),
+      ...[['tower', 'tower-2f'], ['tower-2f', 'tower-3f'], ['tower-3f', 'tower-4f'], ['tower-4f', 'tower-5f'], ['tower-5f', 'tower-6f'], ['tower-6f', 'tower-top']].flatMap(pair => Array(2).fill(pair)),
+      ...Array(6).fill(['crypt', 'vault']),
+    ])
   })
 
-  it('二十四張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
+  it('三十張地圖含高地、地下支線與引燈海岸；每個場景切換點的目標地圖都存在、落腳點走得到，每個切換點從所在地圖的出生點走得到', () => {
     expect(() => newGame()).not.toThrow()
 
     expect(Object.entries(world.maps).map(([id, map]) => [id, map.name, map.portals.length])).toEqual([
@@ -74,7 +78,13 @@ describe('世界資料', () => {
       ['dock', '折桅船塢', 4],
       ['sluice', '逆潮水道', 10],
       ['cistern', '深閘閥室', 2],
-      ['tower', '回燈塔', 2],
+      ['tower', '回燈塔', 4],
+      ['tower-2f', '折射鏡廊', 8],
+      ['tower-3f', '雙環風廊', 8],
+      ['tower-4f', '逆光石階', 8],
+      ['tower-5f', '侍衛窄橋', 8],
+      ['tower-6f', '無焰鏡廳', 8],
+      ['tower-top', '回燈頂台', 6],
       ['highlands', '風鳴高地', 1],
       ['crypt', '沉鐘墓廊', 8],
       ['vault', '封印地庫', 2],

@@ -3,7 +3,7 @@ import { classes } from '../data/classes'
 import { huntId, huntWorld } from '../data/hunts'
 import { isWalkable, portalAt, type Tile } from './map'
 import { physicalMap, toWorld, withOverland } from './overland'
-import { dungeonLayoutVersion, mineLayoutVersion, parseSave, parseSaveText, relocateLayout, serializeSave, sluiceLayoutVersion, templeLayoutVersion, type SaveData } from './save'
+import { dungeonLayoutVersion, mineLayoutVersion, parseSave, parseSaveText, relocateLayout, serializeSave, sluiceLayoutVersion, templeLayoutVersion, towerLayoutVersion, type SaveData } from './save'
 import { huntGear, loadSaved, oldSave, townSpawn } from './test-old-saves'
 import { landing } from './test-places'
 import { mapOf } from './world'
@@ -192,6 +192,7 @@ describe('舊進度搬到同層入口', () => {
     expect(physicalMap(combined, 'core').entrance).toEqual(landing('shaft', 'core'))
     expect(physicalMap(combined, 'temple').entrance).toEqual(landing('canyon', 'temple'))
     expect(physicalMap(combined, 'sluice').entrance).toEqual(landing('dock', 'sluice'))
+    expect(physicalMap(combined, 'tower').entrance).toEqual(landing('sluice', 'tower'))
   })
 
   it('relocateLayout 搬移指定地圖組時只對被移動的角色設提示旗標，缺少入口時直接丟錯', () => {
@@ -234,6 +235,21 @@ describe('舊進度搬到同層入口', () => {
     const noSluiceEntrance = { ...huntGear.world, maps: { ...huntGear.world.maps, sluice: { ...huntGear.world.maps.sluice, entrance: undefined } } }
     const sluiceOther = read(oldSave({ player: { mapId: 'sluice', x: 5, y: 5 } }))
     expect(() => relocateLayout(sluiceOther, noSluiceEntrance, new Set(['sluice']))).toThrow('世界資料沒有 sluice 的入口')
+
+    const towerBase = read(oldSave({
+      player: { mapId: 'tower', x: 5, y: 5 },
+      groundItems: [{ mapId: 'tower', x: 10, y: 10, remainingMs: 5000, loot: gold }],
+      resumeEffects: { buffs: [], cooldowns: [], hearthMark: { mapId: 'tower', x: 12, y: 12 } },
+    }))
+    relocateLayout(towerBase, huntGear.world, new Set(['tower']))
+    expect(towerBase.player).toEqual({ mapId: 'tower', ...landing('sluice', 'tower') })
+    expect(towerBase.groundItems).toEqual([{ mapId: 'tower', ...landing('sluice', 'tower'), remainingMs: 5000, loot: gold }])
+    expect(towerBase.resumeEffects?.hearthMark).toEqual({ mapId: 'tower', ...landing('sluice', 'tower') })
+    expect(towerBase.layoutMoveNotice).toBe(true)
+
+    const noTowerEntrance = { ...huntGear.world, maps: { ...huntGear.world.maps, tower: { ...huntGear.world.maps.tower, entrance: undefined } } }
+    const towerOther = read(oldSave({ player: { mapId: 'tower', x: 5, y: 5 } }))
+    expect(() => relocateLayout(towerOther, noTowerEntrance, new Set(['tower']))).toThrow('世界資料沒有 tower 的入口')
   })
 })
 
@@ -407,5 +423,58 @@ describe('逆潮水道舊進度搬到 1F 入口', () => {
     const templeOnlySluice = read(oldTempleSave({ player: sluiceTile }))
     expect(templeOnlySluice.player).toEqual(sluiceTile)
     expect(templeOnlySluice.layoutMoveNotice).toBeUndefined()
+  })
+})
+
+function oldTowerSave(changes: Partial<SaveData> = {}): SaveData {
+  const { towerLayoutVersion: _, ...base } = oldSave({ dungeonLayoutVersion, mineLayoutVersion, templeLayoutVersion, sluiceLayoutVersion })
+  return { ...base, ...changes }
+}
+
+describe('回燈塔舊進度搬到 1F 入口', () => {
+  it('舊座標不論可走或牆內都搬到 1F 入口，只搬一次', () => {
+    for (const old of Object.values(oldTiles('sluice', 'tower'))) {
+      const save = read(oldTowerSave({ player: { mapId: 'tower', ...old } }))
+      expect(save.player).toEqual({ mapId: 'tower', ...landing('sluice', 'tower') })
+      expect(save.towerLayoutVersion).toBe(towerLayoutVersion)
+      expect(save.layoutMoveNotice).toBe(true)
+      expect(loadSaved(save).snapshot()).toMatchObject({ mapId: 'tower', player: landing('sluice', 'tower') })
+    }
+    const walked = { mapId: 'tower', ...oldTiles('sluice', 'tower').walkable }
+    const again = parseSaveText(serializeSave({ ...read(oldTowerSave()), player: walked }), classes, huntGear)
+    expect(again).toMatchObject({ ok: true, save: { player: walked } })
+  })
+
+  it('死在回燈塔、人在引燈港：掉落物與記點移到 1F 入口並保留剩餘時間與首領倒數，不提示', () => {
+    const oldDrop = oldTiles('sluice', 'tower').wall
+    const groundItems = [{ mapId: 'tower', ...oldDrop, remainingMs: 180_000, loot: gold }]
+    const hearthMark = { mapId: 'tower', ...oldTiles('sluice', 'tower').walkable }
+    const bossRespawns = { 'tower-boss': 300_000 }
+
+    const save = read(oldTowerSave({ groundItems, resumeEffects: { buffs: [], cooldowns: [], hearthMark }, bossRespawns }))
+
+    expect(save.groundItems).toEqual([{ mapId: 'tower', ...landing('sluice', 'tower'), remainingMs: 180_000, loot: gold }])
+    expect(save.resumeEffects?.hearthMark).toEqual({ mapId: 'tower', ...landing('sluice', 'tower') })
+    expect(save.layoutMoveNotice).toBeUndefined()
+    expect(moved(loadSaved(save))).toEqual([])
+    expect(loadSaved(save).save(new Date())!.bossRespawns).toEqual(bossRespawns)
+  })
+
+  it('與 dungeonLayoutVersion、mineLayoutVersion、templeLayoutVersion、sluiceLayoutVersion 和 experienceCurveVersion 各自獨立判斷', () => {
+    const sluiceTile = { mapId: 'sluice', ...oldTiles('dock', 'sluice').walkable }
+    const towerTile = { mapId: 'tower', ...oldTiles('sluice', 'tower').walkable }
+
+    const towerOnlySluice = read(oldTowerSave({ player: sluiceTile }))
+    expect(towerOnlySluice.player).toEqual(sluiceTile)
+    expect(towerOnlySluice.layoutMoveNotice).toBeUndefined()
+    expect(towerOnlySluice.towerLayoutVersion).toBe(towerLayoutVersion)
+
+    const towerOnlyTower = read(oldTowerSave({ player: towerTile }))
+    expect(towerOnlyTower.player).toEqual({ mapId: 'tower', ...landing('sluice', 'tower') })
+    expect(towerOnlyTower.layoutMoveNotice).toBe(true)
+
+    const sluiceOnlyTower = read(oldSluiceSave({ player: towerTile }))
+    expect(sluiceOnlyTower.player).toEqual(towerTile)
+    expect(sluiceOnlyTower.layoutMoveNotice).toBeUndefined()
   })
 })

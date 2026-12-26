@@ -128,6 +128,8 @@ magick <src>.png -filter Lanczos -resize 192x192 -strip PNG32:public/illustratio
 
 逆潮水道兩層（`sluice`、`cistern`）同樣複用既有海岸水域、銅邊支渠、石磚、`stairwell`、`boss-arch`、`dungeon-masonry` 與陳設原圖，2F `cistern` 載入時套用 `cisternGrade` 調色（`src/render/graded-texture.ts`），沒有新增任何 `public/` 原圖或第三方圖檔。
 
+回燈塔七層（`tower`、`tower-2f`～`tower-6f`、`tower-top`）同樣全部複用既有海岸海霧、石磚、`stairwell`、`dungeon-masonry` 與陳設原圖，2F–6F 載入時依序套用 `tower2fGrade`～`tower6fGrade` 調色（`src/render/graded-texture.ts`），沒有新增任何 `public/` 原圖或第三方圖檔。
+
 岩壁與地面的成品在 `public/detail/caves/<地圖>/`，由離線腳本 `node tools/bake-caves.mjs` 合成（需要 `cwebp`），切片位置寫進 `src/data/cave-art.ts`。清單裡的指紋涵蓋地形、配置、兩張貼圖與烘焙程式（`src/render/cave-signature.ts`），任一改了沒重跑，`cave-shape.test.ts` 就紅。樓口另有嵌在岩壁上的 `stairwell-up-cave`、`stairwell-down-cave`，與石磚版同由 `node tools/bake-stairwells.mjs` 合成。只有高解析一套。
 
 ### 開放地圖環境與荒原斷牆（野外、鏽蝕荒原）

@@ -190,3 +190,22 @@ it('逆潮水道兩層生態分層：1F 淺處水閘、2F 深閘閥室純深處�
   expect([...f2].sort()).toEqual(['gear-guard', 'tide-caller'])
   expect(world.maps.cistern.bossSpawns.map(s => s.kind)).toEqual(['valve-colossus'])
 })
+
+it('回燈塔七層生態分層：1F–3F 淺處、4F 淺深過渡、5F–6F 純深處、7F 純首領頂台', () => {
+  const towerZone = trainingZones.find(zone => zone.id === 'tower')!
+  for (const id of ['tower', 'tower-2f', 'tower-3f'] as const) {
+    const kinds = new Set(world.maps[id].monsterSpawns.map(s => s.kind))
+    for (const kind of towerZone.deep) expect(kinds.has(kind), id + ' 不放深處 ' + kind).toBe(false)
+    expect(world.maps[id].bossSpawns).toEqual([])
+  }
+  const f4 = new Set(world.maps['tower-4f'].monsterSpawns.map(s => s.kind))
+  expect([...f4].sort()).toEqual(['backlit-guard', 'beacon-hound', 'mirror-moth'])
+  expect(world.maps['tower-4f'].bossSpawns).toEqual([])
+  for (const id of ['tower-5f', 'tower-6f'] as const) {
+    const kinds = new Set(world.maps[id].monsterSpawns.map(s => s.kind))
+    for (const kind of towerZone.shallow) expect(kinds.has(kind), id + ' 不放淺處 ' + kind).toBe(false)
+    expect(world.maps[id].bossSpawns).toEqual([])
+  }
+  expect(world.maps['tower-top'].monsterSpawns).toEqual([])
+  expect(world.maps['tower-top'].bossSpawns.map(s => s.kind)).toEqual(['last-watchman'])
+})

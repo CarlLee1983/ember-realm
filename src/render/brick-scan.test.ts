@@ -74,7 +74,7 @@ function sprites(name: string, atlas: readonly { u: number; v: number; w: number
   return pieces
 }
 
-async function furnishings(mapId: 'crypt' | 'vault' | 'shaft' | 'core' | 'temple' | 'sanctum' | 'altar' | 'cistern') {
+async function furnishings(mapId: 'crypt' | 'vault' | 'shaft' | 'core' | 'temple' | 'sanctum' | 'altar' | 'cistern' | 'tower-2f' | 'tower-3f' | 'tower-4f' | 'tower-5f' | 'tower-6f') {
   const map = world.maps[mapId]!
   const pieces: Piece[] = []
   for (const wall of dungeonWalls(map, mapId)) {
@@ -101,7 +101,7 @@ async function furnishings(mapId: 'crypt' | 'vault' | 'shaft' | 'core' | 'temple
 /** 站在格心的角色身上的取樣點（相對腳點的像素）：腳下的圈到頭頂。 */
 const body = Array.from({ length: 16 }, (_, row) => -56 + row * 4).flatMap(dy => [-12, -6, 0, 6, 12].map(dx => ({ dx, dy })))
 
-describe.each(['crypt', 'vault', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'cistern'] as const)('%s 石磚區逐格掃過', id => {
+describe.each(['crypt', 'vault', 'shaft', 'core', 'temple', 'sanctum', 'altar', 'cistern', 'tower-2f', 'tower-3f', 'tower-4f', 'tower-5f', 'tower-6f'] as const)('%s 石磚區逐格掃過', id => {
   test('背後的牆與陳設不切到身體', async () => {
     const map = world.maps[id]!
     const inCave = caveZone(map, id)
@@ -116,6 +116,6 @@ describe.each(['crypt', 'vault', 'shaft', 'core', 'temple', 'sanctum', 'altar', 
         .map(piece => [cell.x, cell.y, piece.name])
     })
     // 掃過的格數寫死：地圖改了或篩選壞掉，這裡會先紅。
-    expect({ cells: cells.length, cut }).toEqual({ cells: { crypt: 1282, vault: 2227, shaft: 1237, core: 2122, temple: 2930, sanctum: 2951, altar: 2124, cistern: 1890 }[id], cut: [] })
+    expect({ cells: cells.length, cut }).toEqual({ cells: { crypt: 1282, vault: 2227, shaft: 1237, core: 2122, temple: 2930, sanctum: 2951, altar: 2124, cistern: 1890, 'tower-2f': 2214, 'tower-3f': 2112, 'tower-4f': 2171, 'tower-5f': 1348, 'tower-6f': 1265 }[id], cut: [] })
   }, 60_000)
 })

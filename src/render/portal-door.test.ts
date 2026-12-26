@@ -46,7 +46,7 @@ test('上下相鄰的切換點各畫一座', () => {
   expect(column.map(each => doorAt(column, each))).toEqual([{ x: 0, y: 0 }, { x: 0, y: 1 }])
 })
 
-test('下樓梯照資料上的下樓口，礦坑支線的兩處下行路口外觀不變', () => {
+test('下樓梯照資料上的下樓口，礦坑支線的兩處下行路口外觀不變（回燈塔實際繪製方向由 stairwell.ts portalLeadsDown 依 stairsDirection 決定）', () => {
   const down = Object.entries(world.maps).flatMap(([id, map]) => map.portals.filter(portal => leadsDown(id, portal)).map(portal => id + '>' + portal.to))
-  expect([...new Set(down)].sort()).toEqual(['crypt>vault', 'dungeon>foundry', 'foundry>crypt', 'mine>shaft', 'sanctum>altar', 'shaft>core', 'sluice>cistern', 'temple>sanctum'])
+  expect([...new Set(down)].sort()).toEqual(['crypt>vault', 'dungeon>foundry', 'foundry>crypt', 'mine>shaft', 'sanctum>altar', 'shaft>core', 'sluice>cistern', 'temple>sanctum', 'tower-2f>tower-3f', 'tower-3f>tower-4f', 'tower-4f>tower-5f', 'tower-5f>tower-6f', 'tower-6f>tower-top', 'tower>tower-2f'])
 })
