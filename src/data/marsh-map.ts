@@ -105,7 +105,7 @@ export const marshMap = parseMap(
     { kind: 'bog-bone-beast', at: { x: 65, y: 25 } },
     { kind: 'bog-bone-beast', at: { x: 24, y: 32 } },
     { kind: 'bog-bone-beast', at: { x: 7, y: 38 } },
-    { kind: 'bog-bone-beast', at: { x: 23, y: 41 } },
+    { kind: 'bog-bone-beast', at: { x: 28, y: 35 } },
     { kind: 'bog-bone-beast', at: { x: 75, y: 42 } },
     { kind: 'bog-bone-beast', at: { x: 15, y: 52 } },
     { kind: 'water-strider', at: { x: 27, y: 23 } },

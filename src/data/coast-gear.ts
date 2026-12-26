@@ -8,8 +8,9 @@ function gearSet(zone: string, material: string, boss: string, level: number, ti
   const attack = tier * 4
   const defense = tier * 2
   // 各區三至五級內錯開換裝，不讓同一職業的五個欄位全在封頂才開放。
-  const bowLevel = [55, 58, 63, 67][tier]
-  const staffLevel = [55, 59, 64, 67][tier]
+  const bowLevel = [55, 60, 63, 67][tier]
+  const staffLevel = [55, 60, 64, 67][tier]
+  const lampstaffLevel = [53, 60, 63, 70][tier]
   const hoodLevel = [53, 59, 64, 68][tier]
   const tower = zone === 'tower'
   return {
@@ -20,7 +21,7 @@ function gearSet(zone: string, material: string, boss: string, level: number, ti
     [zone + '-staff']: { ...weapon, minLevel: staffLevel, name: material + '法杖', weaponType: 'staff', weight: 5, bonuses: { weaponAttack: 7, magicDamage: 170 + tier * 18, mpRegen: 7 } },
     [zone + '-daggers']: { ...weapon, minLevel: level + 2, name: material + '雙刃', weaponType: 'dual-daggers', weight: 4, bonuses: { weaponAttack: 38 + attack, weaponHit: 9, attackSpeed: 6 } },
     [zone + '-whirl']: { ...weapon, minLevel: level + 2, name: material + '迴旋刃', weaponType: 'whirl-blade', weight: 4, bonuses: { weaponAttack: 38 + attack, weaponHit: 9 } },
-    [zone + '-lampstaff']: { ...weapon, minLevel: tower ? 70 : level + 3, name: material + '燈杖', weaponType: 'lamp-staff', weight: 4, bonuses: { weaponAttack: [48, 57, 65, 71][tier], mpRegen: 7, healBonus: 18 + tier * 2 } },
+    [zone + '-lampstaff']: { ...weapon, minLevel: lampstaffLevel, name: material + '燈杖', weaponType: 'lamp-staff', weight: 4, bonuses: { weaponAttack: [48, 57, 65, 71][tier], mpRegen: 7, healBonus: 18 + tier * 2 } },
     [zone + '-hood']: { ...armor, minLevel: hoodLevel, name: material + '兜帽', slot: 'head', weight: 1, bonuses: { defense: 23 + defense, magicResist: 3 } },
     [zone + '-gloves']: { ...armor, minLevel: level + 2, name: material + '手套', slot: 'hands', weight: 2, bonuses: { defense: 18 + defense, meleeHit: 5, meleeDamage: 6 } },
     [zone + '-boots']: { ...armor, minLevel: tower ? 69 : armor.minLevel, name: material + '長靴', slot: 'feet', weight: 2, bonuses: { defense: 24 + defense, moveSpeed: 33 } },

@@ -125,7 +125,7 @@ it.each([boss, { mapId: 'field', x: 33, y: 10 }, { mapId: clayShell.mapId, ...cl
   expect(result.monsters.some(m => m.x === result.player.x && m.y === result.player.y)).toBe(false)
 })
 
-const companions = [{ kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs: 120000 }]
+const companions = [{ kind: 'merc-hearth-blade', power: 1, hp: 105, remainingMs: 300_000 }]
 
 it('跨空間返獵只看地城生成點，不挪動與戶外玩家、傭兵或甲蟲座標相同的怪物', () => {
   const { regions, maps } = world.overland!

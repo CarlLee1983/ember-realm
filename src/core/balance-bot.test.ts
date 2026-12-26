@@ -142,16 +142,16 @@ describe('換上的武器打不動這一區的怪', () => {
 
   it('只是把打得動的怪清光、在等重生時，不動用背包裡的卷軸', () => {
     const save = zoneFixture('warden', 'near-field')
-    // 只留城門附近的生成點：整片近野外比重生時間還清不完，背包先滿了回城，就量不到「清光後等重生」。
+    // 只留城門附近的生成點，讓機器人能在背包裝滿前清空獵場。
     const field = world.maps.field!
     const near = field.monsterSpawns.filter(spawn => Math.abs(spawn.at.x - field.entrance!.x) + Math.abs(spawn.at.y - field.entrance!.y) <= 28)
     const scene = { ...world, maps: { ...world.maps, field: { ...field, monsterSpawns: near } } }
-    // 蝕鏽巨劍在近野外一路秒殺，不到一分鐘就清光這些獵物；兩分鐘內不會回城。
+    // 蝕鏽巨劍在近野外一路秒殺，不到一分鐘就清光這些獵物；跑五分鐘涵蓋等待與第二輪擊殺。
     const result = runBalanceBot({
       classId: 'warden',
       rates: rateRules.defaults,
       seed: 1,
-      limitMs: 2 * MINUTE,
+      limitMs: 5 * MINUTE,
       cell: {
         zone: 'near-field',
         world: scene,
@@ -171,6 +171,7 @@ describe('換上的武器打不動這一區的怪', () => {
       },
     })
     expect(result.kills).toBeGreaterThan(20)
+    expect(result.zones.find(z => z.zone === 'near-field')?.timeUseMs.wait).toBeGreaterThan(MINUTE)
     expect(result.enhanced).toBe(0)
     expect(result.stalled).toBeNull()
   }, 60_000)
