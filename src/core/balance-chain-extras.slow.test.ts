@@ -83,7 +83,7 @@ for (const zoneLimit of chainZoneCounts) {
     })
 
     if (zoneLimit > templeZoneCount) {
-      it('通過熄燈聖殿後抵達引燈港，抵達時間早於最後一區的終點', () => {
+      it('練完熄燈聖殿後抵達引燈港，抵達時間早於最後一區的終點', () => {
         for (const run of runs()) {
           const arrived = run.settlementArrivalMs.port ?? Number.POSITIVE_INFINITY
           expect(arrived).toBeGreaterThanOrEqual(run.reachedMs[50])

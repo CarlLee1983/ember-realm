@@ -37,7 +37,8 @@ test('切到賣出就並排打開背包，單擊格子加入整疊，再點移�
 
 test('賣出頁雙擊藥水與裝備只會放進賣單，切回購買後才恢復雙擊使用', async ({ page }) => {
   const save = packOf({ itemId: 'hp-potion', quantity: 3 }, { itemId: 'rusty-sword', quantity: 1 })
-  const { shop, tile, gold } = await openSale(page, { ...save, character: { ...save.character, hp: 10 } })
+  // 關閉自然回復，避免操作賣單時已回滿而無法喝藥。
+  const { shop, tile, gold } = await openSale(page, { ...save, character: { ...save.character, hp: 10, satiety: 0 } })
   await tile('HP 藥水').dblclick({ delay: 60 })
   await tile('生鏽短劍').dblclick({ delay: 60 })
   await expect(shop.getByTestId('sale-line')).toHaveCount(2)

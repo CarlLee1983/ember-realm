@@ -54,6 +54,20 @@ export interface Game {
 export function createGame(options: GameOptions): Game {
   const session = createSession(options)
   let pending = 0
+  let cached: Snapshot | undefined
+  let writing = 0
+
+  // 同一步內共用凍結快照。亂數回呼可能在結算中讀取，這時不讀寫快取。
+  function change<T>(action: () => T): T {
+    cached = undefined
+    writing++
+    try {
+      return action()
+    } finally {
+      writing--
+    }
+  }
+
   return {
     world: options.world,
     classes: options.classes,
@@ -63,20 +77,23 @@ export function createGame(options: GameOptions): Game {
     forms: session.forms,
     formRules: session.formRules,
     enhancementRules: { items: options.items, slots: options.equipmentSlots, enhancement: options.enhancement },
-    dispatch(command) {
+    dispatch: command => change(() => {
       const result = executeCommand(session, command)
       reportLoad(session)
       return result
-    },
-    receiveImpact: event => session.hitReactions?.receive(session, event) ?? 0,
+    }),
+    receiveImpact: event => change(() => session.hitReactions?.receive(session, event) ?? 0),
     advance(ms) {
       pending += ms
-      while (pending >= STEP_MS) {
-        pending -= STEP_MS
-        step(session)
-      }
+      if (pending < STEP_MS) return
+      change(() => {
+        while (pending >= STEP_MS) {
+          pending -= STEP_MS
+          step(session)
+        }
+      })
     },
-    snapshot: () => buildSnapshot(session),
+    snapshot: () => writing ? buildSnapshot(session) : (cached ??= buildSnapshot(session)),
     previewEquipment: itemId => previewEquipment(session, itemId),
     hasPendingTravel: () => session.events.some(isTravel),
     drainEvents() {

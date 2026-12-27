@@ -36,7 +36,10 @@ for (const [width, height] of [[1440, 810], [960, 540]] as const) {
     await page.mouse.move(away.x, away.y)
     await page.clock.runFor(32)
     await expect(canvas).not.toHaveClass(/attack-hover/)
-    await page.mouse.click(away.x, away.y)
+    // 追擊時鏡頭會跟著角色移動，滑過後用同一隻甲蟲當下的位置重算點擊座標。
+    const ground = await beetleAt(page, beside + 20)
+    expect(ground.id).toBe(near.id)
+    await page.mouse.click(ground.x, ground.y)
     await page.clock.runFor(32)
     expect((await snapshotOf(page)).player.target).toBeNull()
   })

@@ -29,7 +29,7 @@ export const balanceTargets = {
   /** 傭兵契約價格佔「契約時限內該階適用練功區金幣收入」的比例。 */
   hirePriceShare: { min: 0.1, max: 0.2 },
   /** 首領史詩（指標二，長線時間）：種子平均要落在這個窗口內，每區每個種子的死亡次數不得超過 deathLimit。seeds.front 是前三區、seeds.all 是整程終點的種子數。 */
-  bossEpic: { minMs: 0.25 * HOUR, maxMs: 3 * HOUR, deathLimit: 3, seeds: { front: 24, all: 4 } },
+  bossEpic: { minMs: 0.25 * HOUR, maxMs: 3 * HOUR, deathLimit: 3, seeds: { front: 24, all: 24 } },
   /** 一次一般損失的復原價格相當於該區幾分鐘的金幣收入。 */
   recoveryMinutes: { min: 5, max: 15 },
   /** 進場夾具的起始金幣（起始補給之外，讓機器人第一趟補給不必空手）。 */

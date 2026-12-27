@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { continentLayoutVersion, dungeonLayoutVersion, mineLayoutVersion, saveVersion, sluiceLayoutVersion, templeLayoutVersion, towerLayoutVersion } from '../src/core/save'
-import { landing } from '../src/core/test-places'
+import { landing, spawnOf } from '../src/core/test-places'
 import { loadSave, worldPoint, clickTile, emptyHotbar, enterField, enterTown, fieldNorthGate, fieldSouthGate, enterSelectedCharacter, snapshotOf, townGate, walkTo, walkThroughPortal, noGear, starterSkills, fieldEntrance } from './support'
+import { monsterKinds } from '../src/data/monsters'
 import { world } from '../src/data/world'
 
 /** 戶外共用一張實體地圖，只統計玩家所在區域的 NPC 與怪物。 */
@@ -67,18 +68,22 @@ test('從城鎮走出城門進入野外：在共用世界切換區域、顯示�
 })
 
 test('野外的怪物被打倒後，過了重生時間在出生點回來（同一個 id、滿 HP）', async ({ page }) => {
-  test.setTimeout(160_000)
+  const respawnMs = monsterKinds['ash-beetle'].respawnMs!
+  // 每幀只推進有限的遊戲時間。慢機器要留足實際時間，另給進場、追擊和折返的餘裕。
+  const respawnTimeout = respawnMs * 3
+  test.setTimeout(respawnTimeout + 90_000)
   await page.clock.install()
   await enterField(page)
   const id = 1
-  const home = await worldPoint(page, 'field', { x: 37, y: 2 })
+  const home = await worldPoint(page, 'field', spawnOf('field', 'ash-beetle'))
   // 等甲蟲離開出生點，再固定畫面點擊牠當下的位置。
   await page.waitForFunction(({ id, home }) => {
     const beetle = window.__ember!.snapshot().monsters.find(m => m.id === id)
     return beetle && Math.hypot(beetle.x - home.x, beetle.y - home.y) > 0.5
   }, { id, home })
   await page.clock.pauseAt(new Date(Date.now() + 1000))
-  const first = (await snapshotOf(page)).monsters.find(m => m.id === id)
+  const { timeMs: beforeAttack, monsters } = await snapshotOf(page)
+  const first = monsters.find(m => m.id === id)
   if (!first) throw new Error('場上沒有甲蟲')
   expect(first).toMatchObject({ kind: 'ash-beetle', mode: 'idle' })
   expect(first).not.toMatchObject(home)
@@ -90,8 +95,14 @@ test('野外的怪物被打倒後，過了重生時間在出生點回來（同�
 
   // 追擊可能讓玩家站上出生點。先讓出，再取重生的第一幀，避免把下一段巡邏當成重生位置。
   await walkTo(page, await worldPoint(page, 'field', fieldEntrance))
-  const respawned = await page.waitForFunction(id => window.__ember!.snapshot().monsters.find(m => m.id === id), id, { timeout: 115_000 })
-  expect(await respawned.jsonValue()).toMatchObject({ id, ...home, kind: 'ash-beetle', hp: 30, maxHp: 30, mode: 'idle' })
+  const respawned = await page.waitForFunction(id => {
+    const { timeMs, monsters } = window.__ember!.snapshot()
+    const beetle = monsters.find(m => m.id === id)
+    return beetle && { timeMs, beetle }
+  }, id, { timeout: respawnTimeout })
+  const { timeMs, beetle } = (await respawned.jsonValue())!
+  expect(timeMs - beforeAttack).toBeGreaterThanOrEqual(respawnMs)
+  expect(beetle).toMatchObject({ id, ...home, kind: 'ash-beetle', hp: 30, maxHp: 30, mode: 'idle' })
 })
 
 test.describe('地城入口', () => {

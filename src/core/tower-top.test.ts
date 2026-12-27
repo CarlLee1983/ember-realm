@@ -62,7 +62,7 @@ describe('回燈塔 7F 頂台與全塔跑屍驗證', () => {
     const chain: [string, string | null, string | null][] = [
       ['port', null, 'dock'],
       ['dock', 'port', 'tower'],
-      ['tower', 'sluice', 'tower-2f'],
+      ['tower', 'dock', 'tower-2f'],
       ['tower-2f', 'tower', 'tower-3f'],
       ['tower-3f', 'tower-2f', 'tower-4f'],
       ['tower-4f', 'tower-3f', 'tower-5f'],

@@ -91,18 +91,23 @@ describe('戶外的多張圖是並排獵場，不是樓層', () => {
 })
 
 describe('聖殿南門封掉', () => {
-  it('聖殿沒有通往引燈港的切換點，原本的兩格仍可站', () => {
-    const temple = local('temple')
+  const temple = local('temple')
+  const south = temple.height - 2 // 最底列是封住水門的牆
+  const ends = temple.terrain[south]!.flatMap((kind, x) => kind === 'road' ? [{ x, y: south }] : [])
+
+  it('聖殿沒有通往引燈港的切換點，南端主路兩格仍可站', () => {
     expect(temple.portals.filter(p => p.to === 'port')).toEqual([])
-    for (const x of [11, 12]) expect(isWalkable(temple, { x, y: 51 })).toBe(true)
+    expect(ends).toHaveLength(2)
+    for (const at of ends) expect(isWalkable(temple, at)).toBe(true)
   })
 
-  it.each([11, 12])('舊存檔站在聖殿南端 (%i, 51) 照常載入，走得回聖殿裡面', x => {
-    const game = arrive('temple', { x, y: 51 }, zoneFixture('warden', 'dim-temple'))
-    expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: { x, y: 51 } })
-    expect(game.dispatch({ type: 'move', to: { x, y: 49 } })).toEqual({ ok: true })
+  it.each(ends)('存檔站在聖殿南端 ($x, $y) 照常載入，走得回聖殿裡面', at => {
+    const game = arrive('temple', at, zoneFixture('warden', 'dim-temple'))
+    expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: at })
+    const inward = { x: at.x, y: at.y - 2 }
+    expect(game.dispatch({ type: 'move', to: inward })).toEqual({ ok: true })
     game.advance(1000)
-    expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: { x, y: 49 } })
+    expect(game.snapshot()).toMatchObject({ mapId: 'temple', player: inward })
   })
 })
 

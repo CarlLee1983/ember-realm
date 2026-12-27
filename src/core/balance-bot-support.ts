@@ -5,9 +5,10 @@ import type { BotStrategy } from '../data/balance-strategies'
 import type { QuestDef } from '../data/quests'
 import type { TrainingZone } from '../data/zones'
 import { growthRules, mapAttributes, type Attributes, type DerivedStats } from './character'
-import type { Snapshot } from './game'
+import type { Command, Snapshot } from './game'
 import type { ItemInfo } from './items'
-import type { Portal } from './map'
+import { portalAt, tileOf, type Portal } from './map'
+import { Pathfinder } from './pathfinding'
 import { chebyshev } from './sight'
 import { zoneMonsters } from './zones'
 import { mapOf, type MapId, type World } from './world'
@@ -145,4 +146,14 @@ export function lowHpResponse(hpRatio: number, state: { boss: boolean; targeted:
   if (!state.targeted && !danger) return null
   if (state.hasPotion) return 'drink'
   return hpRatio < 0.25 || danger ? 'escape' : null
+}
+
+/** 直追首領會踩進其他場景時，先沿引路接近，避免從礦坑回來又踩進同一個入口。 */
+export function bossCommand(world: World, snap: Snapshot, lord: Snapshot['monsters'][number]): Command {
+  const map = mapOf(world, snap.mapId)
+  const to = tileOf(lord)
+  if (!world.overland && new Pathfinder(map).findNearest(tileOf(snap.player), to).slice(0, -1).some(tile => portalAt(map, tile))) {
+    return { type: 'move', to, guided: true }
+  }
+  return { type: 'attack', monsterId: lord.id }
 }

@@ -5,6 +5,8 @@ import { trainingZones } from '../data/zones'
 import { runBalanceBot, type BotRun } from './balance-bot'
 import { seedsOf } from './balance-suite'
 
+declare const process: { readonly env: Readonly<Record<string, string | undefined>> }
+
 const HOUR = 60 * 60_000
 
 /** 首領史詩的窗口與每一區挑戰首領時的死亡次數上限（寬鬆：只擋「機器人打不贏首領」）都讀 balance-targets.ts。 */
@@ -26,7 +28,11 @@ const bossOf = (run: BotRun, zone: string) => run.bosses.find(entry => entry.zon
  */
 export function defineBossMetric(zoneCount: number, seedCount: number, timeoutMs: number): void {
   const seeds = seedsOf(seedCount)
-  const runs = lazy(() => seeds.map(seed => runBalanceBot({ classId: 'warden', rates: rateRules.defaults, seed, limitMs: 72 * HOUR, bosses: true, zoneLimit: zoneCount })))
+  const runs = lazy(() => seeds.map(seed => {
+    const run = runBalanceBot({ classId: 'warden', rates: rateRules.defaults, seed, limitMs: 72 * HOUR, bosses: true, zoneLimit: zoneCount })
+    if (process.env.BALANCE_BOSS_REPORT === '1') console.log(JSON.stringify({ zoneCount, seed, bosses: run.bosses.slice(0, zoneCount) }))
+    return run
+  }))
 
   describe('平衡模擬：每區首領的第一件史詩（前 ' + zoneCount + ' 區）', () => {
     for (const zone of trainingZones.slice(0, zoneCount)) {

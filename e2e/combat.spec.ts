@@ -38,11 +38,11 @@ test('建築在怪物前方淡出：點擊可見的怪物可鎖定，改點地�
   const beetle = (await snapshotOf(page)).monsters.find(m => m.id === 2)
   expect(beetle).toMatchObject({ ...behind, kind: 'ash-beetle' })
 
-  // 地面只隔一格。每次點擊後只推進兩幀，在角色抵達前檢查指令。
+  // 改點追擊路徑外三格遠的空地，避免沿途已經抵達。每次點擊後只推進兩幀，在角色抵達前檢查指令。
   await clickTile(page, behind)
   await page.clock.runFor(32)
   expect((await snapshotOf(page)).player.target).toBe(2)
-  const ground = await worldPoint(page, 'field', { x: 41, y: 4 })
+  const ground = await worldPoint(page, 'field', { x: 40, y: 7 })
   await clickTile(page, ground)
   await page.clock.runFor(32)
   expect((await snapshotOf(page)).player).toMatchObject({ destination: ground, target: null })
@@ -72,9 +72,9 @@ test('角色資訊視窗開著時隨戰鬥即時更新；30 級以前升級不�
   await expect(page.getByTestId('info-exp')).toHaveText('1,490 / 1,500　99.3%')
   await expect(characterWindow.getByRole('button', { name: /增加/ })).toHaveCount(0)
 
-  await defeatNearestMonster(page)
+  await defeatNearestMonster(page, 'ash-beetle')
   await expect(page.getByTestId('info-level')).toHaveText('2')
-  await expect(page.getByTestId('info-exp')).toHaveText(/^4 \/ [\d,]+　0\.\d%$/)
+  await expect(page.getByTestId('info-exp')).toHaveText('4 / 1,875　0.2%')
   await expect(page.getByTestId('info-hp')).toHaveText('120 / 120')
   await characterWindow.getByRole('button', { name: '屬性' }).click()
   await expect(page.getByTestId('remaining')).toHaveText('0')

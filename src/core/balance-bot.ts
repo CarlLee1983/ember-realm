@@ -1,6 +1,7 @@
 import { balanceLowerBounds, balanceStrategies } from '../data/balance-strategies'
 import { items } from '../data/items'
-import { tileOf } from './map'
+import { portalAt, tileOf } from './map'
+import { Pathfinder } from './pathfinding'
 import { loadBand } from './encumbrance'
 import { roundWeight } from './inventory'
 import { reputationRules } from '../data/reputation'
@@ -16,7 +17,7 @@ import { createTownActions } from './balance-bot-town'
 import { satietyRules } from '../data/satiety'
 import { monsterKinds } from '../data/monsters'
 import { weaponSlotId } from '../data/equipment'
-import { KILL_WITHIN_MS, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, withoutBackDoors, potionCount, pointPlan, usableBy, type Tile } from './balance-bot-support'
+import { KILL_WITHIN_MS, bossCommand, arrowCount, bestPotion, lowHpResponse, foodCount, foodSatiety, smallestFood, canKill, distance, mapOfKind, withoutBackDoors, potionCount, pointPlan, usableBy, type Tile } from './balance-bot-support'
 import { createBalanceGame } from './balance-game'
 import { sameSpace, toLocal, toWorld } from './overland'
 import { findRoute } from './route'
@@ -140,6 +141,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
   const inSettlement = (mapId: string) => world.maps[mapId]?.settlement !== undefined
   /** 一局裡世界不變，同一格、同一目的地、同一等級的結果只算一次（平衡模擬反覆從落腳點與商人旁出發）。 */
   const heads = new Map<string, Tile>()
+  const finders = new Map<string, Pathfinder>()
   /** 往目的地圖走時下一步要點的格子。 */
   function headFor(snap: Snapshot, mapId: string): Tile {
     const from = { mapId: snap.mapId, at: toLocal(world, snap.mapId, tileOf(snap.player)) }
@@ -148,10 +150,23 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
     const known = heads.get(key)
     if (known) return known
     // 只有後門到得了的地方才用完整的世界再找。
-    const leg = (findRoute(withoutBackDoors(world), query) ?? findRoute(world, query))?.legs[0]
+    const route = findRoute(withoutBackDoors(world), query) ?? findRoute(world, query)
+    const leg = route?.legs[0]
     if (!leg) throw new Error('走不到 ' + mapId)
     // 戶外接道在拼接地形上沒有切換點，走到切換點那格不會換圖，要走到對面的落腳點。
-    const head = sameSpace(world, leg.mapId, leg.to) ? toWorld(world, leg.to, leg.arrival) : toWorld(world, leg.mapId, leg.at)
+    let head = sameSpace(world, leg.mapId, leg.to) ? toWorld(world, leg.to, leg.arrival) : toWorld(world, leg.mapId, leg.at)
+    // 獨立地圖上直接點出口，最短路可能先踩到別的切換點（地城北口回野外再往餘燼渡）。
+    // 僅在會誤換圖時先走跨圖路線的第一格，獵場內的追擊與拾取照舊。
+    const map = world.maps[from.mapId]
+    if (!world.overland && map && route?.tiles[0]) {
+      const finder = finders.get(from.mapId) ?? new Pathfinder(map)
+      finders.set(from.mapId, finder)
+      if (finder.findNearest(from.at, head).slice(0, -1).some(tile => portalAt(map, tile))) {
+        // 拿掉後門的世界仍把該格當成地面，第一步踩到它時改用原圖避開切換點。
+        const first = route.tiles[0].at
+        head = portalAt(map, first) ? new Pathfinder(map, { avoidPortals: true }).findNearest(from.at, head)[0] ?? head : first
+      }
+    }
     heads.set(key, head)
     return head
   }
@@ -450,7 +465,7 @@ export function runBalanceBot({ classId, rates, seed, limitMs, untilLevel, bosse
       bossArrivedMs ??= now
       const lord = snap.monsters.find(monster => monster.kind === boss.boss)
       // 首領的重生計時跨地圖保留：被擊殺後不在快照裡，站著等它再現。
-      if (lord) send({ type: 'attack', monsterId: lord.id })
+      if (lord && snap.player.destination === null) send(bossCommand(world, snap, lord))
       return
     }
     const zone = huntZone(snap, c.level)

@@ -13,7 +13,7 @@ interface Floor {
 }
 
 const floors: readonly Floor[] = [
-  { label: '1F', mapId: 'dungeon', from: 'field', to: 'ferry' },
+  { label: '1F', mapId: 'dungeon', from: 'field', to: 'south' },
   { label: '3F', mapId: 'crypt', from: 'foundry', to: 'vault' },
   { label: '礦坑 1F', mapId: 'mine', from: 'wastes', to: 'shaft' },
   { label: '礦坑 2F', mapId: 'shaft', from: 'mine', to: 'core' },
@@ -40,7 +40,11 @@ function mainPath(page: Page, floor: Floor): Promise<Tile[]> {
     const key = ({ x, y }: { x: number; y: number }) => x + ',' + y
     const exits = new Set(map.portals.map(({ at }) => key(at)))
     const start = landing(from)
-    const goal = to === 'boss' ? { x: map.bossSpawns[0]!.at.x - 1, y: map.bossSpawns[0]!.at.y + 10 } : landing(to)
+    // 地城南口在舊版通餘燼渡，大陸版則與北口同通野外。以落腳點的列區分兩端。
+    const goal = to === 'south'
+      ? Object.values(world.maps).flatMap(other => other.portals.filter(p => p.to === mapId).map(p => p.arrival))
+        .reduce((south, tile) => tile.y > south.y ? tile : south)
+      : to === 'boss' ? { x: map.bossSpawns[0]!.at.x - 1, y: map.bossSpawns[0]!.at.y + 10 } : landing(to)
     const paths = [[start]], seen = new Set([key(start)])
     for (const path of paths) {
       const { x, y } = path.at(-1)!

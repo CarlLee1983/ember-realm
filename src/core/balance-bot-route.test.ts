@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { quests } from '../data/quests'
 import { rateRules } from '../data/rates'
+import { world as formalWorld } from '../data/world'
+import { gatesTo, landing } from './test-places'
 import { trainingZones } from '../data/zones'
+import { bossCommand } from './balance-bot-support'
+import { createBalanceGame } from './balance-game'
+import { mulberry32 } from './random'
 import { runBalanceBot } from './balance-bot'
 import { zoneFixture } from './balance-fixture'
 import { parseMap, tileOf, type NpcDef, type Portal, type Rect, type Tile } from './map'
@@ -62,13 +67,13 @@ function worldOf(maps: World['maps'], high?: ZoneSpec, lowRects: Readonly<Record
   })
 }
 
-/** 機器人走到 wastes 為止依序換到的地圖與落腳格（不含起點那張）。 */
-function arrivals(world: World, start = { mapId: 'camp', x: 0, y: 1 }): readonly { readonly mapId: string; readonly x: number; readonly y: number }[] {
-  const save = zoneFixture('warden', 'rust-waste')
+/** 機器人往練功區走時依序換到的地圖與落腳格（不含起點那張）。 */
+function arrivals(world: World, start = { mapId: 'camp', x: 0, y: 1 }, zone = 'rust-waste'): readonly { readonly mapId: string; readonly x: number; readonly y: number }[] {
+  const save = zoneFixture('warden', zone)
   const walked = [start]
   runBalanceBot({
     classId: 'warden', rates: rateRules.defaults, seed: 1, limitMs: 30_000,
-    cell: { zone: 'rust-waste', world, save: { ...save, player: start } },
+    cell: { zone, world, save: { ...save, player: start } },
     // 走過戶外接道不換場景，跨進另一個練功區時看得到目前的地圖。
     onEvent(_event, snap) {
       if (snap.mapId !== walked.at(-1)!.mapId) walked.push({ mapId: snap.mapId, ...tileOf(snap.player) })
@@ -237,4 +242,36 @@ describe('找路：平衡機器人不走地監後門', () => {
     const world = worldOf({ camp, cave: exits, long: strip(30, 'wastes'), wastes: wastesMap })
     expect(arrivals(world, { mapId: 'cave', x: 6, y: 0 }).map(arrival => arrival.mapId)).toEqual(['long', 'wastes'])
   })
+})
+
+it('從地城北口回野外改往荒原，不會斜踩回地城', () => {
+  const route = arrivals(formalWorld, { mapId: 'field', ...landing('dungeon', 'field') })
+  expect(route[0]?.mapId).toBe('ferry')
+})
+
+it('站在地城南口外要走北口時，不會斜踩進南口', () => {
+  const route = arrivals(formalWorld, { mapId: 'field', ...gatesTo('dungeon', 'field').at(-1)!.arrival }, 'dungeon')
+  expect(route[0]).toEqual({ mapId: 'dungeon', ...landing('field', 'dungeon') })
+})
+
+it.each(['ferry', 'mine'])('從 %s 進荒原挑戰首領時，不會誤踩礦坑南口', from => {
+  const player = { mapId: 'wastes', ...landing(from, 'wastes') }
+  const game = createBalanceGame(mulberry32(1), { ...zoneFixture('warden', 'shoal'), player })
+  for (let step = 0; step < 240; step++) {
+    const snap = game.snapshot()
+    expect(snap.mapId).toBe('wastes')
+    const lord = snap.monsters.find(monster => monster.kind === 'rust-crown-lord')!
+    if (lord.hp < lord.maxHp) return
+    if (snap.player.target === null && snap.player.destination === null) game.dispatch(bossCommand(game.world, snap, lord))
+    game.advance(250)
+  }
+  throw new Error('未傷到荒原首領')
+})
+
+it('從灰冠堡進荒原，追擊途中沒有切換點就直接攻擊首領', () => {
+  const player = { mapId: 'wastes', ...landing('keep', 'wastes') }
+  const game = createBalanceGame(mulberry32(1), { ...zoneFixture('warden', 'shoal'), player })
+  const snap = game.snapshot()
+  const lord = snap.monsters.find(monster => monster.kind === 'rust-crown-lord')!
+  expect(bossCommand(game.world, snap, lord)).toEqual({ type: 'attack', monsterId: lord.id })
 })

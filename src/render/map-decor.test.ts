@@ -5,6 +5,7 @@ import { project, PANEL_HEIGHT } from './iso'
 import { expect, test } from 'vitest'
 import type Phaser from 'phaser'
 import { world } from '../data/world'
+import { physicalMap, withOverland } from '../core/overland'
 import { fieldLandmarks } from '../data/field-map'
 import { areas, lanes } from '../core/test-crypt'
 import type { GameMap } from '../core/map'
@@ -459,6 +460,13 @@ test('逆潮水道四座閘口分在東西平台，保留通路', () => {
   const gates = blocks.filter(p => landmark('sluice', p, p.size, 'terrain/ruin-0') === 'props/floodgate')
   expect(gates.map(p => [p.x, p.y])).toEqual([[18, 10], [59, 10], [18, 33], [59, 33]])
   expect(gates.every(p => p.size === 3)).toBe(true)
+})
+
+test('從引燈港共用同一片戶外圖走到船塢，只有水道與回燈塔的入口格預告危險區', () => {
+  const outdoors = withOverland(world)
+  const gates = physicalMap(outdoors, 'port').portals
+  const warned = gates.filter(gate => portalWarning('port', gate.to, { world: outdoors, at: gate.at }))
+  expect(warned.map(gate => gate.to).sort()).toEqual(['sluice', 'sluice', 'tower'])
 })
 
 test('船塢通往水道與回燈塔的切換點在換區前都預告死亡代價，回程和其他出口不誤報', () => {

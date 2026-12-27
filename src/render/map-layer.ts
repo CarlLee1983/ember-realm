@@ -689,7 +689,7 @@ class MapSection {
     const sites = stairwells(this.map, this.mapId)
     this.drawStairwells(sites)
     for (const portal of portals) {
-      const warning = portalWarning(this.mapId, portal.to)
+      const warning = portalWarning(this.mapId, portal.to, this.world && { world: this.world, at: portal.at })
       const at = project(portal.at)
       const down = portalLeadsDown(this.mapId, portal)
       const city = this.world ? !!this.world.maps[regionAt(this.world, this.mapId, portal.at)].settlement : !!this.map.settlement

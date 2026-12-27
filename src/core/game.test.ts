@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { STEP_MS } from './game'
 import { parseMap, type GameMap } from './map'
-import { createGameWithCharacter } from './test-support'
+import { createGameWithCharacter, monsterKind } from './test-support'
 
 function walkUntilStill(map: GameMap, target: { x: number; y: number }, maxMs = 20_000) {
   const game = createGameWithCharacter(map)
@@ -121,5 +121,57 @@ describe('移動到某格', () => {
         expect(game.snapshot().player).toMatchObject(to)
       }
     }
+  })
+})
+
+describe('同一局的唯讀快照', () => {
+  const map = parseMap(['...'], { x: 0, y: 0 })
+
+  it('同一步重讀、取走事件和不足一步的時間都沿用快照，指令和新步長立即反映', () => {
+    const game = createGameWithCharacter(map)
+    const initial = game.snapshot()
+    expect(game.snapshot()).toBe(initial)
+
+    game.dispatch({ type: 'set-rates', exp: 5 })
+    const changed = game.snapshot()
+    expect(changed.rates.exp).toBe(5)
+    expect(initial.rates.exp).toBe(1)
+    expect(game.drainEvents()).toEqual([{ type: 'save-due' }])
+    expect(game.snapshot()).toBe(changed)
+    expect(game.drainEvents()).toEqual([])
+
+    game.advance(STEP_MS - 1)
+    expect(game.snapshot()).toBe(changed)
+    game.advance(1)
+    expect(game.snapshot().timeMs).toBe(STEP_MS)
+    expect(changed.timeMs).toBe(0)
+  })
+
+  it('兩局共用同一張圖，各自保有自己的快照', () => {
+    const first = createGameWithCharacter(map)
+    const second = createGameWithCharacter(map)
+    const before = second.snapshot()
+    expect(first.snapshot()).not.toBe(before)
+    first.dispatch({ type: 'move', to: { x: 2, y: 0 } })
+    first.advance(STEP_MS)
+    expect(first.snapshot().player.x).toBeGreaterThan(0)
+    expect(second.snapshot()).toBe(before)
+    expect(second.snapshot().player.x).toBe(0)
+  })
+
+  it('亂數回呼中讀到的攻擊前快照不會蓋過該步結算結果', () => {
+    const arena = parseMap(['...'], { x: 0, y: 0 }, [{ kind: 'dummy', at: { x: 1, y: 0 } }])
+    let during: number | undefined
+    const game = createGameWithCharacter(arena, {
+      monsterKinds: { dummy: monsterKind({ maxHp: 1 }) },
+      random: () => {
+        during ??= game.snapshot().monsters.length
+        return 0.5
+      },
+    })
+    game.dispatch({ type: 'attack', monsterId: 1 })
+    game.advance(STEP_MS)
+    expect(during).toBe(1)
+    expect(game.snapshot().monsters).toHaveLength(0)
   })
 })

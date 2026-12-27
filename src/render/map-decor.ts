@@ -1,4 +1,6 @@
 import type Phaser from 'phaser'
+import { regionAt } from '../core/overland'
+import type { World } from '../core/world'
 import { coastMaps } from './watercourse'
 import { beaconLamps } from './tower'
 import { trainingZones } from '../data/zones'
@@ -59,8 +61,11 @@ export function seaMarks(id: string): readonly (Tile & { key: string, size: numb
   return []
 }
 
-export function portalWarning(from: string, to: string) {
-  if (from === 'dock' && (to === 'sluice' || to === 'tower')) return '危險區\n死亡扣經驗、掉裝風險加倍\n休閒模式不掉裝'
+export function portalWarning(mapId: string, to: string, outdoor?: { world: World; at: Tile }) {
+  if (to !== 'sluice' && to !== 'tower') return
+  // 戶外圖層跨區沿用，入口所在區可能與建立圖層的起點不同。
+  const from = outdoor ? regionAt(outdoor.world, mapId, outdoor.at) : mapId
+  if (from === 'dock') return '危險區\n死亡扣經驗、掉裝風險加倍\n休閒模式不掉裝'
 }
 
 export function decorImages(): readonly [string,string][] {

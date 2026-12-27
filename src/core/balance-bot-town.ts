@@ -71,7 +71,8 @@ export function createTownActions({ game, send, hireStance, assist, afterReport 
 
   /** 在任務 NPC 所在的據點：可接取（沒有別的進行中任務）就接，達成就回報；NPC 不在這張地圖就不做。 */
   function questStep(snap: Snapshot, zone: Pick<TrainingZone, 'shallow' | 'deep'>): boolean {
-    const quest = questOf(snap, zone)
+    // 換練功區後才湊齊的任務，路過同一據點仍可交回，否則會一直占用任務名額。
+    const quest = snap.quests.find(other => other.mapId === snap.mapId && other.status === 'ready') ?? questOf(snap, zone)
     if (!quest || quest.mapId !== snap.mapId || tried.has(quest.id + quest.status)) return false
     const busy = snap.quests.some(other => other.id !== quest.id && (other.status === 'active' || other.status === 'ready'))
     if (quest.status !== 'ready' && (quest.status !== 'available' || busy)) return false

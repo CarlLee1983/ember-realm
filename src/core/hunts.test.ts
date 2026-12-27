@@ -124,7 +124,10 @@ it('燼巨沿用原重生計時，從峽谷走到聖殿南端不會撞上化身�
   const finder = new Pathfinder(temple, { avoidPortals: true })
   const starts = huntWorld.maps.canyon.portals.filter(p => p.to === 'temple')
   expect(starts).toHaveLength(2)
-  for (const { arrival } of starts) for (const at of [{ x: 11, y: 51 }, { x: 12, y: 51 }]) {
+  const y = temple.height - 2 // 最底列是封住水門的牆
+  const ends = temple.terrain[y]!.flatMap((kind, x) => kind === 'road' ? [{ x, y }] : [])
+  expect(ends).toHaveLength(2)
+  for (const { arrival } of starts) for (const at of ends) {
     const path = finder.findNearest(arrival, at)
     expect(path.at(-1)).toEqual(at)
     for (const spawn of spawns) expect(path, spawn.kind).not.toContainEqual(spawn.at)

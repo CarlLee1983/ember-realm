@@ -21,6 +21,18 @@ const run = (classId: string, zone: string, minutes: number, extra: { readonly a
   runBalanceBot({ classId, rates: rateRules.defaults, seed: 1, limitMs: minutes * MINUTE, maxDeaths: 30, cell: { zone, ...extra } })
 
 describe('balance-bot：據點裡的任務、傳送、傭兵與變身', () => {
+  it('換練熄火礦坑後回到餘燼渡，仍回報已收齊的荒原任務', () => {
+    const base = zoneFixture('warden', 'dead-mine')
+    const pack = [...base.inventory.pack, { itemId: 'rust-claw-shard', quantity: 8, enhancement: 0 }]
+    const result = run('warden', 'dead-mine', 1, { save: {
+      ...base,
+      player: { mapId: 'ferry', ...landing('wastes', 'ferry') },
+      quests: { 'warden-rust-seal': { state: 'active', kills: 0 } },
+      inventory: { ...base.inventory, pack },
+    } })
+    expect(result.questsDone.map(entry => entry.questId)).toEqual(['warden-rust-seal'])
+  })
+
   it('收集型任務：守爐衛在鏽蝕荒原接任務、收齊碎片回報；限時傳送道具還沒到期，免費傳送回渡口', () => {
     const result = run('warden', 'rust-waste', 60)
     expect(result.teleports).toEqual({ charm: 1, teleporter: 0, gold: 0 })

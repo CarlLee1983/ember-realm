@@ -81,12 +81,12 @@ test('改版前留在回燈塔的存檔載入後站在本層入口並看到提�
   const { towerLayoutVersion: _, ...old } = wardenSave({ player: { mapId: 'tower', x: 0, y: 0 } })
   await loadSave(page, old)
 
-  expect(await snapshotOf(page)).toMatchObject({ mapId: 'tower', player: landing('sluice', 'tower') })
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'tower', player: landing('dock', 'tower') })
   await expect.poll(() => messagesOf(page)).toContain(notice)
 
   await page.reload()
   await enterSelectedCharacter(page)
   await expect.poll(async () => (await snapshotOf(page)).timeMs).toBeGreaterThan(200)
-  expect(await snapshotOf(page)).toMatchObject({ mapId: 'tower', player: landing('sluice', 'tower') })
+  expect(await snapshotOf(page)).toMatchObject({ mapId: 'tower', player: landing('dock', 'tower') })
   expect(await messagesOf(page)).not.toContain(notice)
 })

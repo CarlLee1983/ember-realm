@@ -1,7 +1,7 @@
 import { parseMap } from '../core/map'
 
 /**
- * 第十二區回燈塔 1F（64×64，露天海霧雙環，北接逆潮水道、西側預留未來船塢棧橋玄關）。
+ * 第十二區回燈塔 1F（64×64，露天海霧雙環，北接逆潮水道、西接折桅船塢棧橋）。
  */
 export const towerMap = parseMap(
   [
@@ -70,7 +70,7 @@ export const towerMap = parseMap(
     'OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
     'OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
   ],
-  { x: 31, y: 1 },
+  { x: 2, y: 31 },
   [
     { kind: 'beacon-hound', at: { x: 19, y: 21 } },
     { kind: 'beacon-hound', at: { x: 56, y: 7 } },
@@ -103,7 +103,7 @@ export const towerMap = parseMap(
   ],
   {
     name: '回燈塔',
-    entrance: { x: 31, y: 1 },
+    entrance: { x: 2, y: 31 },
     bossSpawns: [],
     portals: [
       { at: { x: 31, y: 0 }, to: 'sluice', arrival: { x: 39, y: 78 } },
